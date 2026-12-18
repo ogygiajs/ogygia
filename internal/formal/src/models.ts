@@ -3502,7 +3502,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'HistoryPlace',
 		code: ['packages/core/src/runtime/router.ts'],
-		states: 9840,
+		states: 10936,
 		constants: { MaxSteps: '5' },
 		invariants: ['AtMostOnce', 'MovesNowhere', 'KnowsWhere'],
 		properties: [],
@@ -3514,9 +3514,9 @@ export const MODELS: readonly Model[] = [
 				what: "a Back or Forward onto the page's own entry (the visitor steps back from an entry the app pushed) is taken as a step of the visitor's: the page is left, its place kept again, as if it were going"
 			},
 			{
-				name: 'own_left_off',
+				name: 'stops_short',
 				breaks: 'KnowsWhere',
-				what: "a Back or Forward onto the page's own entry leaves the router's place off the page, so its next link goes in after the entry the browser left, and its next step back misses the page"
+				what: "the router's own step, landing on the entry it went to after a step the guard let through moved the page on while it was out, ends there: the router says the browser is on the page's entry, the one it left"
 			},
 			{
 				name: 'own_step_judged',
@@ -3536,7 +3536,12 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'guesses_own_step',
 				breaks: 'AtMostOnce',
-				what: "while its own step back is out, the router takes a step that lands where its own would, by its lines, for its own, and any other for the visitor's: two quick Backs, the second onto an entry the app pushed before the page, leave its step out unknown, and the guard is asked for it as for the visitor's (#2885); a Back and a Forward together, the Forward taken for its step, let the router's own step onto an entry the app pushed be judged even when the counts come out even"
+				what: "while its own step back is out, the router takes a step that lands where its own would, counted on its lines from where the browser was, for its own, and any other for the visitor's, as it did before #2885: two quick Backs, the second onto an entry the app pushed before the page, and the guard is asked about the router's own step as about the visitor's"
+			},
+			{
+				name: 'ends_on_landing',
+				breaks: 'AtMostOnce',
+				what: "the router tells its own step back by where it lands, not by its mark: a Back the guard refuses and a quick Forward onto the page's entry are taken for its step, the next Back is let through, and the router's own step, landing late, is judged (#2885)"
 			},
 			{
 				name: 'never_returns',
@@ -3544,7 +3549,7 @@ export const MODELS: readonly Model[] = [
 				what: 'the router says it steps back after a refused Back, and never asks the browser to: it waits for its own step for ever'
 			}
 		],
-		today: [{ bug: 'guesses_own_step', issue: 2885 }],
+		today: [],
 		rig: {
 			sizes: { MaxSteps: '5' },
 			rests: (s) => (s.line as unknown[]).length === 0,

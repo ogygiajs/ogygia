@@ -1,0 +1,110 @@
+HistoryPlace, with the planted bug ends_on_landing: the router tells its own step back by where it lands, not by its mark: a Back the guard refuses and a quick Forward onto the page's entry are taken for its step, the next Back is let through, and the router's own step, landing late, is judged (#2885)
+It breaks AtMostOnce.
+
+1. It starts.
+     steps = 0
+     made = 1
+     at = 1
+     cur = 1
+     line = <<>>
+     screen = 1
+     credit = 0
+     hist = <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+     guard = "cancels"
+     last = [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+     sent = 0
+     ents = <<[line |-> 1, index |-> 0, key |-> 1]>>
+     place = [at |-> 1, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 1]
+2. Link.
+     steps: 0
+       -> 1
+     made: 1
+       -> 2
+     at: 1
+       -> 2
+     cur: 1
+       -> 2
+     screen: 1
+       -> 2
+     hist: <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1]>>
+       -> <<[n |-> 1, e |-> 1, id |-> 1, was |-> 1], [n |-> 2, e |-> 2, id |-> 2, was |-> 2]>>
+     last: [kind |-> "start", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
+     ents: <<[line |-> 1, index |-> 0, key |-> 1]>>
+       -> <<[line |-> 1, index |-> 0, key |-> 1], [line |-> 1, index |-> 1, key |-> 2]>>
+     place: [at |-> 1, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 1]
+       -> [at |-> 2, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 2]
+3. Press.
+     steps: 1
+       -> 2
+     line: <<>>
+       -> <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
+     last: [kind |-> "link", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> TRUE, fetched |-> 2]
+       -> [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+4. Press.
+     steps: 2
+       -> 3
+     line: <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
+       -> <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"], [to |-> 0, by |-> 1, sid |-> 0, who |-> "visitor"]>>
+5. Press.
+     steps: 3
+       -> 4
+     line: <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"], [to |-> 0, by |-> 1, sid |-> 0, who |-> "visitor"]>>
+       -> <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"], [to |-> 0, by |-> 1, sid |-> 0, who |-> "visitor"], [to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
+6. Browse.
+     at: 2
+       -> 1
+     line: <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"], [to |-> 0, by |-> 1, sid |-> 0, who |-> "visitor"], [to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"]>>
+       -> <<[to |-> 0, by |-> 1, sid |-> 0, who |-> "visitor"], [to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"], [to |-> 2, by |-> 0, sid |-> 1, who |-> "router"]>>
+     last: [kind |-> "press", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 0]
+     sent: 0
+       -> 1
+     place: [at |-> 2, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 2]
+       -> [at |-> 2, kind |-> "returning", to |-> 2, by |-> 1, sid |-> 1, pos |-> 1]
+7. Set guard.
+     steps: 4
+       -> 5
+     guard: "cancels"
+       -> "lets"
+     last: [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 0]
+       -> [kind |-> "guard", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+8. Browse.
+     at: 1
+       -> 2
+     line: <<[to |-> 0, by |-> 1, sid |-> 0, who |-> "visitor"], [to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"], [to |-> 2, by |-> 0, sid |-> 1, who |-> "router"]>>
+       -> <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"], [to |-> 2, by |-> 0, sid |-> 1, who |-> "router"]>>
+     credit: 0
+       -> 1
+     last: [kind |-> "guard", who |-> "", own |-> FALSE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> [kind |-> "browse", who |-> "visitor", own |-> TRUE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+     place: [at |-> 2, kind |-> "returning", to |-> 2, by |-> 1, sid |-> 1, pos |-> 1]
+       -> [at |-> 2, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 2]
+9. Browse.
+     at: 2
+       -> 1
+     cur: 2
+       -> 1
+     line: <<[to |-> 0, by |-> -1, sid |-> 0, who |-> "visitor"], [to |-> 2, by |-> 0, sid |-> 1, who |-> "router"]>>
+       -> <<[to |-> 2, by |-> 0, sid |-> 1, who |-> "router"]>>
+     screen: 2
+       -> 1
+     last: [kind |-> "browse", who |-> "visitor", own |-> TRUE, asked |-> FALSE, left |-> FALSE, fetched |-> 0]
+       -> [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 1]
+     place: [at |-> 2, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 2]
+       -> [at |-> 1, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 1]
+10. Browse.
+     at: 1
+       -> 2
+     cur: 1
+       -> 2
+     line: <<[to |-> 2, by |-> 0, sid |-> 1, who |-> "router"]>>
+       -> <<>>
+     screen: 1
+       -> 2
+     credit: 1
+       -> 0
+     last: [kind |-> "browse", who |-> "visitor", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 1]
+       -> [kind |-> "browse", who |-> "router", own |-> FALSE, asked |-> TRUE, left |-> TRUE, fetched |-> 2]
+     place: [at |-> 1, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 1]
+       -> [at |-> 2, kind |-> "on", to |-> 0, by |-> 0, sid |-> 0, pos |-> 2]

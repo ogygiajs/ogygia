@@ -254,6 +254,12 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/router.ts > RouterHistory > returning > stale:0",
+			"reason": "the router's step back, still out when its place moved on (a step of the visitor's landed, or its own step landed and it stepped again): the wait on the step's promises is STALE, and only the place's newest wait steps the router again",
+			"test": "packages/core/test/browser/router-history-own-step.test.ts",
+			"name": "the router's step back, landing after a Forward onto the page's entry and a Back the guard lets through, is the router's own: the guard is asked once a visitor's step, and the browser ends on the page the visitor went to"
+		},
+		{
 			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > import:0",
 			"reason": "a start that fails (mdsvex's highlighter or a language that does not load) is not kept: the next highlight starts the highlighter again",
 			"test": "packages/content/test/markdown-start.test.ts",

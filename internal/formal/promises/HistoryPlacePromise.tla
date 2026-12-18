@@ -16,7 +16,7 @@ MovesNowhere(onto_own, left) == onto_own => ~left
 
 \* `refuse`: "The browser already moved, so it steps back to the page's entry, and the page on
 \* screen stays at its address (#2807)." Once no step is on its way, the browser is on the page's
-\* entry, unless it is on one the router "cannot step back from (no line holds both)".
+\* entry, unless it is on one the router "cannot step back from".
 Back(pending, on_page, can_step) == ~pending /\ (can_step => on_page)
 
 \* The router's place: "Where the browser is in the visitor's history, against the page's entry":

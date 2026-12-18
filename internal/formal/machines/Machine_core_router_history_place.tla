@@ -12,7 +12,8 @@ Steps == [s \in States |->
       [] s = "on" -> {"on", "off", "returning"}
       [] s = "off" -> {"on", "off", "returning"}
       [] s = "returning" -> {"on", "off", "returning"}]
-After == [s \in {} |-> "none"]
+After == [s \in {"returning"} |->
+    CASE s = "returning" -> "off"]
 Final == {s \in States : Steps[s] = {}}
 
 Init == state = Initial /\ stopped = FALSE
@@ -27,6 +28,7 @@ Go_off_returning == ~stopped /\ state = "off" /\ state' = "returning" /\ UNCHANG
 Go_returning_on == ~stopped /\ state = "returning" /\ state' = "on" /\ UNCHANGED stopped
 Go_returning_off == ~stopped /\ state = "returning" /\ state' = "off" /\ UNCHANGED stopped
 Go_returning_returning == ~stopped /\ state = "returning" /\ state' = "returning" /\ UNCHANGED stopped
+After_returning_off == ~stopped /\ state = "returning" /\ state' = "off" /\ UNCHANGED stopped
 Stop == ~stopped /\ stopped' = TRUE /\ UNCHANGED state
 
 Next ==
@@ -40,6 +42,7 @@ Next ==
     \/ Go_returning_on
     \/ Go_returning_off
     \/ Go_returning_returning
+    \/ After_returning_off
     \/ Stop
 
 Spec == Init /\ [][Next]_vars

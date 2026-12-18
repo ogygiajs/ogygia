@@ -13,10 +13,12 @@
  * page)` (the entry's state copied, the router's id with it) and
  * `history.replaceState({ app: 1 }, '')`. The
  * browser's line of steps is the rig's: a Back or Forward the visitor presses, and each
- * `history.go` the router calls (held, never run at once), wait in it in the order they were
- * asked for, and each is run by the real `history.go` when the design's browser takes it, so the
- * popstate it fires is the browser's own, with the Navigation API's key of the entry it lands on.
- * A step the design says goes nowhere (past either end of the walk's entries) is dropped unrun. A
+ * `navigation.traverseTo` the router calls (held, never run at once, with the `info` it was asked
+ * with), wait in it in the order they were asked for, and each is run by the real `history.go` or
+ * `navigation.traverseTo` when the design's browser takes it, so the `navigate` event and the
+ * popstate it fires are the browser's own, with the Navigation API's key of the entry it lands on.
+ * A Back or Forward the design says goes nowhere (past either end of the walk's entries) is dropped
+ * unrun; a step of the router's that goes nowhere is run, so the browser settles it. A
  * page fetch is answered at once with a page that asks for no view transition, and each step ends
  * once the router is idle again.
  *
@@ -53,8 +55,13 @@ const html_of = (page: string) =>
 	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><meta name="ogygia-csr" content="false"><title>${page}</title></head><body>${body_of(page)}</body></html>`;
 
 type Entry = { n: number; e: number; id: number; was: number };
-type Place = { kind: string; at: number; pos: number; by: number };
-type Step = { by: number; who: string };
+type Place = { kind: string; at: number; pos: number; to: number };
+type Step = { by: number; to: number; who: string };
+/** A step in the rig's line: a Back or Forward of the visitor's, or the router's held step to the
+ *  entry with `key` (at address `page` when it was asked for), run by `run`. */
+type Held =
+	| { who: 'visitor'; by: number }
+	| { who: 'router'; key: string; page: string; run: () => Promise<unknown> };
 type Last = {
 	kind: string;
 	who: string;
@@ -67,22 +74,27 @@ const hist_of = (s: State) => s.hist as Entry[];
 const last_of = (s: State) => s.last as Last;
 const line_of = (s: State) => s.line as Step[];
 
-type CodePlace = { kind: string; at?: HistoryEntry; pos?: HistoryEntry; by?: number };
+type CodePlace = {
+	kind: string;
+	at?: HistoryEntry;
+	pos?: HistoryEntry;
+	by?: HistoryEntry | number;
+};
 
 let fetched: string[] = [];
 let said: unknown[][] = [];
 let stray_clicks: string[] = [];
 let uncaught: unknown[] = [];
 let pops = 0;
-let line: Step[] = [];
+let line: Held[] = [];
 let guard = 'cancels';
 let asked = 0;
 let left = 0;
 let place: CodePlace = { kind: 'none' };
 let setup: Scope = scope();
 
-/** Answers the router's page fetches at once, holds the router's `history.go`, and hears what the
- *  code says and where its place moves. */
+/** Answers the router's page fetches at once, holds the router's `navigation.traverseTo`, and
+ *  hears what the code says and where its place moves. */
 export function rig_setup(): void {
 	setup = scope();
 	init(link_boot());
@@ -96,8 +108,22 @@ export function rig_setup(): void {
 			})
 		);
 	});
-	patch(setup, history, 'go', () => (by?: number) => {
-		line.push({ by: by ?? 0, who: 'router' });
+	patch(setup, navigation, 'traverseTo', (go) => (key, options) => {
+		const committed = Promise.withResolvers<NavigationHistoryEntry>();
+		const finished = Promise.withResolvers<NavigationHistoryEntry>();
+		const url = navigation.entries().find((e) => e.key === key)?.url;
+		line.push({
+			who: 'router',
+			key,
+			page: url ? page_of(new URL(url).pathname) : '?',
+			run: () => {
+				const step = go.call(navigation, key, options) as Required<NavigationResult>;
+				step.committed.then(committed.resolve, committed.reject);
+				step.finished.then(finished.resolve, finished.reject);
+				return Promise.allSettled([step.committed, step.finished]);
+			}
+		});
+		return { committed: committed.promise, finished: finished.promise };
 	});
 	for (const level of ['error', 'warn'] as const)
 		patch(
@@ -171,7 +197,7 @@ function start_router(walk: Scope): SpaRouter {
 	const added: Array<[EventTarget, string, EventListenerOrEventListenerObject | null, unknown]> =
 		[];
 	const hearing = scope();
-	for (const target of [window, document] as EventTarget[])
+	for (const target of [window, document, navigation] as EventTarget[])
 		patch(
 			hearing,
 			target,
@@ -261,8 +287,10 @@ const place_of = (p: CodePlace) => ({
 	kind: p.kind,
 	at: p.at?.id ?? null,
 	pos: p.kind === 'on' ? null : (p.pos?.id ?? null),
-	by: p.kind === 'returning' ? (p.by ?? null) : null
+	to: p.kind === 'returning' && typeof p.by === 'object' ? p.by.id : null
 });
+
+const step_of = (s: Held) => (s.who === 'router' ? `router ${s.page}` : `visitor ${s.by}`);
 
 /** What the code shows. */
 function seen(r: SpaRouter) {
@@ -273,7 +301,7 @@ function seen(r: SpaRouter) {
 		mark,
 		current: mark === null ? null : current_id(r),
 		place: place_of(place),
-		line: line.map((s) => `${s.who} ${s.by}`),
+		line: line.map(step_of),
 		asked,
 		left,
 		fetched: [...fetched],
@@ -295,9 +323,9 @@ function wanted(s: State, ids: Ids) {
 			kind: p.kind,
 			at: ids.of(p.at),
 			pos: p.kind === 'on' ? null : ids.of(p.pos),
-			by: p.kind === 'returning' ? p.by : null
+			to: p.kind === 'returning' ? ids.of(p.to) : null
 		},
-		line: line_of(s).map((t) => `${t.who} ${t.by}`),
+		line: line_of(s).map((t) => (t.who === 'router' ? `router p${t.to}` : `visitor ${t.by}`)),
 		asked: last.asked ? 1 : 0,
 		left: last.left ? 1 : 0,
 		fetched: last.fetched === 0 ? [] : [`p${last.fetched}`],
@@ -328,7 +356,8 @@ function describe(s: State, t: State): string {
 		case 'browse': {
 			const head = line_of(s)[0]!;
 			const to = hist_of(t)[(t.at as number) - 1]!;
-			return `the browser takes the ${head.who}'s step of ${head.by} onto p${to.n}${last.asked ? ' (the guard asked)' : ''}`;
+			const what = head.who === 'router' ? `step to p${head.to}` : `step of ${head.by}`;
+			return `the browser takes the ${head.who}'s ${what} onto p${to.n}${last.asked ? ' (the guard asked)' : ''}`;
 		}
 		default:
 			return `${last.kind}`;
@@ -425,14 +454,17 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 				case 'press':
 					line.push({ by: line_of(t).at(-1)!.by, who: 'visitor' });
 					break;
-				case 'nowhere':
-					line.shift();
+				case 'nowhere': {
+					const head = line.shift();
+					if (head?.who === 'router') await head.run();
 					break;
+				}
 				case 'browse': {
 					const head = line.shift();
 					if (head === undefined) return `${label(i)}: the browser's line is empty`;
 					popped = true;
-					History.prototype.go.call(history, head.by);
+					if (head.who === 'router') void head.run();
+					else History.prototype.go.call(history, head.by);
 					break;
 				}
 				default:
