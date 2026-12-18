@@ -134,6 +134,22 @@ const SERVER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/hooks.ts'
 ]);
 
+/** The code the batch stream's rig (BatchStream) drives: the client's batch, the frame store's parts,
+ *  the server's stream and what they import that a walk runs. Its walks from where each planted bug
+ *  forks and its walks told apart run only in `formal-rig`, so a change to it runs that job too. */
+const BATCH_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/core/src/runtime/frame-nav.ts',
+	'packages/core/src/runtime/frame-store.ts',
+	'packages/core/src/runtime/html-sink.ts',
+	'packages/core/src/runtime/region-endpoint-url.ts',
+	'packages/core/src/server/stream-regions.ts',
+	'packages/core/src/frame.ts',
+	'packages/core/src/batches.ts',
+	'packages/core/src/policies.ts',
+	'packages/core/src/wire-markup.ts',
+	'packages/core/src/ref-watch.ts'
+]);
+
 /** The code the router's rigs (Navigation, History, HistoryPlace, SoftRefresh, FormContinuity,
  *  PageSheets) drive: Navigation's walks from where each planted bug forks, and all of the other
  *  five's walks, run only in `formal-rig`, so a change to it runs that job too. PageSheets walks
@@ -221,7 +237,7 @@ const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
- *  the server rig's, the router rig's, the devtools dock rig's, the federation rig's, the flags rig's, the image build end rig's, the content collection rig's and the stored page rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
+ *  the server rig's, the batch stream rig's, the router rig's, the devtools dock rig's, the federation rig's, the flags rig's, the image build end rig's, the content collection rig's and the stored page rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
  *  nightly. */
 function formal_rig_input(f: string): boolean {
@@ -230,6 +246,7 @@ function formal_rig_input(f: string): boolean {
 		/^packages\/core\/test\/(browser\/)?formal-[^/]+\.ts$/.test(f) ||
 		/^packages\/core\/test\/browser\/fixtures\/(rig-[^/]+\.ts|RigProbe\.svelte)$/.test(f) ||
 		SERVER_RIG_CODE.has(f) ||
+		BATCH_RIG_CODE.has(f) ||
 		ROUTER_RIG_CODE.has(f) ||
 		DEVTOOLS_RIG_CODE.has(f) ||
 		FEDERATION_RIG_CODE.has(f) ||

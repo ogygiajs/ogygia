@@ -1,0 +1,53 @@
+BatchStream, with the planted bug hears_never: a part the batch wrote is landed but its joined hole is never answered
+It breaks ReaderSettles.
+
+1. It starts.
+     wire = <<>>
+     cl = "sending"
+     w = <<"waiting", "waiting">>
+     why = "none"
+     shown = <<0, 0>>
+     quiet = FALSE
+     rd = <<"idle", "idle">>
+     rej = FALSE
+     sv = "none"
+     late = FALSE
+     part = <<"promised", "promised">>
+     got = <<0, 0>>
+     closed = FALSE
+2. Owed by.
+     cl: "sending"
+       -> "reading"
+     rd: <<"idle", "idle">>
+       -> <<"rendering", "rendering">>
+     sv: "none"
+       -> "streaming"
+3. Owed by.
+     wire: <<>>
+       -> <<1>>
+     rd: <<"rendering", "rendering">>
+       -> <<"sent", "rendering">>
+4. Owed by.
+     wire: <<1>>
+       -> <<>>
+     shown: <<0, 0>>
+       -> <<1, 0>>
+     part: <<"promised", "promised">>
+       -> <<"landed", "promised">>
+     got: <<0, 0>>
+       -> <<1, 0>>
+5. Leaves.
+     cl: "reading"
+       -> "ended"
+     w: <<"waiting", "waiting">>
+       -> <<"waiting", "own">>
+     why: "none"
+       -> "abort"
+     part: <<"landed", "promised">>
+       -> <<"landed", "missed">>
+6. Owed by.
+     rd: <<"sent", "rendering">>
+       -> <<"sent", "sent">>
+     sv: "streaming"
+       -> "ended"
+Then nothing more happens, for ever.

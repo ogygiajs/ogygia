@@ -272,6 +272,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	ImageBuildEnd: { MaxBuilds: 2, MaxEdits: 1 },
 	ContentCollection: { MaxVisits: 2, MaxEdits: 1, MaxFaults: 1, MaxFails: 1 },
 	StoredPage: { MaxReqs: 2, MaxClears: 1 },
+	BatchStream: { MaxSlots: 2 },
 	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 },
 	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },
 	RewriteScan: { MaxPieces: 9, MaxDepth: 4 },
