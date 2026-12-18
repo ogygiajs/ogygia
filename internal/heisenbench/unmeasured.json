@@ -1457,6 +1457,10 @@
 			"reason": "browser only: one pass over a select's (an Element, not cloneable) options, linear in its options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/form-continuity.ts > now",
+			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or chosen options, linear in a select's options; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/form-continuity.ts > changed_kept",
 			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or options against its defaults, linear in a select's options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
 		},
