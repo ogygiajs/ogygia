@@ -67,15 +67,12 @@ function now(f: Field): Kept {
 
 function changed_kept(f: Field): Kept | null {
 	const box = f as HTMLInputElement;
-	return (
-		f.tagName === 'SELECT'
-			? selection_changed(f as HTMLSelectElement)
-			: box.type === 'checkbox' || box.type === 'radio'
-				? box.checked !== box.defaultChecked
-				: box.value !== box.defaultValue
-	)
-		? now(f)
-		: null;
+	let changed: boolean;
+	if (f.tagName === 'SELECT') changed = selection_changed(f as HTMLSelectElement);
+	else if (box.type === 'checkbox' || box.type === 'radio')
+		changed = box.checked !== box.defaultChecked;
+	else changed = box.value !== box.defaultValue;
+	return changed ? now(f) : null;
 }
 
 const written = new WeakMap<Field, string>();
