@@ -5,7 +5,8 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 import type { ViteUserConfig } from 'vitest/config';
 import { core_macros } from '../../core/macros.config.ts';
-import { package_sources_macros } from './macros.ts';
+import { package_macros } from '../../../internal/macros/src/plugin.ts';
+import { macro_packages } from './macro-packages.ts';
 import { heisenbench_record } from '../../../internal/heisenbench/src/record.ts';
 
 /** Core's test stubs: `app-<name>.ts` stands in for `$app/<name>`, `realm-<realm>.ts` for the
@@ -170,7 +171,11 @@ export function sim_define(env: Readonly<Record<string, string | undefined>>): {
 	return { __OGYGIA_SIM_ENV__: JSON.stringify(knobs) };
 }
 
-export { package_sources_macros };
+/** ogygia's macros over each package whose build runs them (./macro-packages.ts), as build plugins:
+ *  a test that reads such a package's source by path reads it as that package's build compiles it. */
+export function package_sources_macros(): ReturnType<typeof package_macros>[] {
+	return macro_packages().map((dir) => package_macros(dir));
+}
 
 /**
  * A package's Vitest config. A test that reads core's source by path reads it as core's build

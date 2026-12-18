@@ -32,7 +32,6 @@
 		"@ogygia/bake": "workspace:*",
 		"@ogygia/barrels": "workspace:*",
 		"@ogygia/compiler": "workspace:*",
-		"@ogygia/config": "workspace:*",
 		"@ogygia/content": "workspace:*",
 		"@ogygia/core": "workspace:*",
 		"@ogygia/datashake": "workspace:*",

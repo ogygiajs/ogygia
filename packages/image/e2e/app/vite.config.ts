@@ -1,7 +1,6 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
-import { package_sources_macros } from '@ogygia/config/macros';
 import { image } from '@ogygia/image/vite';
 import { defineConfig } from 'vite';
 import { encoder } from './image.config.ts';
@@ -17,7 +16,6 @@ export default defineConfig({
 		__IMAGE_E2E_LIVE__: JSON.stringify(process.env.IMAGE_E2E_ADAPTER !== undefined)
 	},
 	plugins: [
-		...package_sources_macros(),
 		ogygia(),
 		content({ markdown: {} }),
 		image({

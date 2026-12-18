@@ -10,7 +10,6 @@
 		"./sim": "./src/sim.ts",
 		"./html-fuzz": "./src/html-fuzz.ts",
 		"./html-fuzz/browser": "./src/html-fuzz-browser.ts",
-		"./macros": "./src/macros.ts",
 		"./macros-typed": "./src/macros-typed.ts"
 	},
 	"scripts": {

@@ -28,7 +28,6 @@ const ORDERED_CONFIG_HEAD = dedent`
 	import { sveltekit } from '@sveltejs/kit/vite';
 	import { ogygia } from 'ogygia/vite';
 	import { content } from '@ogygia/content/vite';
-	import { package_sources_macros } from '@ogygia/config/macros';
 	import { defineConfig } from 'vite';
 	import { hold } from ${JSON.stringify(HOLD)};
 
@@ -38,13 +37,7 @@ const ORDERED_CONFIG_HEAD = dedent`
 	const ISLAND_SIDE = 'the island side resolving ./Region.svelte';
 	const island_side = (source, importer) =>
 		source === './Region.svelte' && importer?.endsWith(INTERNAL) === true;
-	const plugins = (rules) => [
-		...package_sources_macros(),
-		hold('ordered-build-hold', rules),
-		ogygia(),
-		content({ markdown: {} }),
-		sveltekit()
-	];
+	const plugins = (rules) => [hold('ordered-build-hold', rules), ogygia(), content({ markdown: {} }), sveltekit()];
 `;
 
 let app = '';

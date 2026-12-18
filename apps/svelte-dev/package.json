@@ -25,7 +25,6 @@
 	"devDependencies": {
 		"@mdsvex/migrate": "catalog:",
 		"@ogygia/compiler": "workspace:*",
-		"@ogygia/config": "workspace:*",
 		"@ogygia/content": "workspace:*",
 		"@sveltejs/adapter-vercel": "catalog:",
 		"@sveltejs/kit": "catalog:",
