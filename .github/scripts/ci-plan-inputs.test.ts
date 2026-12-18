@@ -222,6 +222,8 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/machine/src/flight.ts',
 		'packages/machine/test/formal-flights-keys-rig.ts',
 		'packages/machine/test/formal-flights-keys-apart.node.test.ts',
+		'packages/machine/test/formal-queue-rules-rig.ts',
+		'packages/machine/test/formal-queue-rules-apart.node.test.ts',
 		'packages/machine/vitest.config.ts'
 	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), true, f);

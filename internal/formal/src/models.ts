@@ -62,9 +62,9 @@ export interface Rig {
 	readonly unseen: Readonly<Record<string, string>>;
 }
 
-/** No rig drives @ogygia/machine's code along this design yet (Queue, Outbox, Mailbox, Scope,
- *  Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry
- *  and Policy have one). */
+/** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, Mailbox,
+ *  Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
+ *  KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
@@ -117,6 +117,15 @@ function content_collection_rests(s: Readonly<Record<string, unknown>>): boolean
 function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
 	const ph = s.ph as string[];
 	return s.cph === 'idle' && ph.every((p) => p === 'idle' || p === 'done');
+}
+
+/** QueueRules: every job pushed, no start running and no resume due at once: nothing of the
+ *  queue's is half done, and a drain a planted bug left running is seen at a push. */
+function queue_rules_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const st = s.st as string[];
+	return (
+		!(s.sync as boolean) && st.every((x) => x !== 'new' && x !== 'starting' && x !== 'startfree')
+	);
 }
 
 interface ModelOf {
@@ -1386,6 +1395,158 @@ export const MODELS: readonly Model[] = [
 				release_refused_while_waited:
 					'it only takes steps away (a release while jobs wait): the rig walks every step of the design, so code that refuses the release differs on its own walks'
 			}
+		}
+	},
+	{
+		name: 'QueueRules',
+		code: ['packages/machine/src/queue.ts', 'packages/core/src/runtime/load-scheduler.ts'],
+		states: 71249,
+		constants: { Jobs: '{1, 2, 3}', Max: '2', WMax: '1', MaxYieldThrows: '1' },
+		invariants: [
+			'AtMostMax',
+			'HoldingCounted',
+			'WithinWindow',
+			'WindowCounted',
+			'ThrowReported',
+			'YieldThrowReported',
+			'DrainGoesOn',
+			'RunningInStart'
+		],
+		properties: [
+			'HigherFirst',
+			'NotReadyPassedOver',
+			'StepPerStart',
+			'DeferredStart',
+			'PostsOtherPlaces',
+			'StaleNeverStarts',
+			'DrainsAgain'
+		],
+		liveness: ['WaiterServed'],
+		bugs: [
+			{
+				name: 'prio_ignored',
+				breaks: 'HigherFirst',
+				what: 'a pass starts the waiting jobs in the order pushed, whatever their priority'
+			},
+			{
+				name: 'ties_reversed',
+				breaks: 'HigherFirst',
+				what: 'of two waiting jobs of the same priority, the one pushed last starts first'
+			},
+			{
+				name: 'prio_read_at_push',
+				breaks: 'HigherFirst',
+				what: "a job's priority is read once, as it is pushed, so a raise never counts"
+			},
+			{
+				name: 'not_ready_starts',
+				breaks: 'NotReadyPassedOver',
+				what: 'a pass starts a job that is not ready'
+			},
+			{
+				name: 'not_ready_blocks',
+				breaks: 'WaiterServed',
+				what: 'a pass stops at a job that is not ready, so the ready jobs behind it wait until it is'
+			},
+			{
+				name: 'window_ignored',
+				breaks: 'WithinWindow',
+				what: 'a pass starts a job its window holds although the window is full'
+			},
+			{
+				name: 'throw_keeps_window',
+				breaks: 'WindowCounted',
+				what: "a start that throws gives its place back but stays counted in its window, so the window's next job never starts"
+			},
+			{
+				name: 'max_ignored',
+				breaks: 'AtMostMax',
+				what: 'a pass starts a job although every place is held'
+			},
+			{
+				name: 'throw_keeps_place',
+				breaks: 'HoldingCounted',
+				what: 'a start that throws keeps its place counted'
+			},
+			{
+				name: 'throw_gives_back_twice',
+				breaks: 'HoldingCounted',
+				what: 'a start that releases its place and then throws gives the place back a second time'
+			},
+			{
+				name: 'start_throw_quiet',
+				breaks: 'ThrowReported',
+				what: 'a start that throws is not reported'
+			},
+			{
+				name: 'defer_ignored',
+				breaks: 'DeferredStart',
+				what: 'a push to an idle drain starts a job at once, in the step that pushed it'
+			},
+			{
+				name: 'no_yield',
+				breaks: 'StepPerStart',
+				what: 'after a start the drain goes on to the next job in the same step, with no yield'
+			},
+			{
+				name: 'pushed_in_start_starts',
+				breaks: 'StepPerStart',
+				what: "a start that pushes runs a drain of its own, so the job it pushed starts inside the first one's start"
+			},
+			{
+				name: 'posts_none',
+				breaks: 'PostsOtherPlaces',
+				what: 'a step posts no steps for the other free places, so the jobs waiting for them start one task after another'
+			},
+			{
+				name: 'cancelled_starts',
+				breaks: 'StaleNeverStarts',
+				what: 'a pass reads a cancelled job as still in line, and starts it'
+			},
+			{
+				name: 'start_throw_stalls',
+				breaks: 'RunningInStart',
+				what: 'a start that throws leaves the drain marked as running, so no later push, release or recheck drains again'
+			},
+			{
+				name: 'yield_throw_quiet',
+				breaks: 'YieldThrowReported',
+				what: 'a yield that throws is not reported'
+			},
+			{
+				name: 'yield_throw_stalls',
+				breaks: 'DrainGoesOn',
+				what: 'a yield that throws leaves the drain waiting for a resume that never comes'
+			},
+			{
+				name: 'rule_throw_stalls',
+				breaks: 'DrainsAgain',
+				what: 'a rule that throws leaves the drain marked as running, so no later push, release or recheck drains again'
+			}
+		],
+		today: [],
+		unread: {
+			'QueuePromise!FirstComeFirstServed':
+				'the line with more rules starts by priority and readiness, not first come (Queue checks it for the plain line)',
+			'QueuePromise!NoFreePlaceWhileWaiting':
+				'a job not ready, or whose window is full, waits while a place is free (Queue checks it for the plain line)',
+			'QueuePromise!NeverStartsPastDeadline': 'no job here has a deadline (Queue checks deadlines)',
+			'QueuePromise!LeavesOnlyByRelease': 'no started job is cancelled here (Queue checks it)',
+			'QueuePromise!NothingWaitsOnceClosed':
+				'Queue checks the owner closing; here it only ends the drain',
+			'QueuePromise!Waits':
+				'a waiting job here is held to end its wait by WhatStartedEnds, and by WaitsBehind behind a job passed over',
+			'QueuePromise!Served': 'WaitsNoMore says it for the jobs behind one passed over',
+			'QueuePromise!WaitsWithDeadline': 'no job here has a deadline (Queue checks deadlines)',
+			'QueuePromise!ServedByDeadline': 'no job here has a deadline (Queue checks deadlines)'
+		},
+		rig: {
+			sizes: { Jobs: '{1, 2}', Max: '2', WMax: '1', MaxYieldThrows: '1' },
+			rests: queue_rules_rests,
+			test: 'packages/machine/test/formal-queue-rules.node.test.ts',
+			apart: 'packages/machine/test/formal-queue-rules-apart.node.test.ts',
+			bug_sizes: { max_ignored: { Jobs: '{1, 2, 3}' }, cancelled_starts: { Jobs: '{1, 2, 3}' } },
+			unseen: {}
 		}
 	},
 	{
