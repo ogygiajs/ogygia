@@ -88,8 +88,14 @@ describe('a project that reaches one package by two folders', () => {
 		);
 		writeFileSync(join(base, 'node_modules/twin/index.d.ts'), 'export declare const t: number;\n');
 	}
-	const OUTER_CODE = "import { t } from 'twin';\nexport const o = t;\n";
-	const INNER_CODE = "import { t } from 'twin';\nexport const i = t;\n";
+	const OUTER_CODE = dedent`
+		import { t } from 'twin';
+		export const o = t;
+	`;
+	const INNER_CODE = dedent`
+		import { t } from 'twin';
+		export const i = t;
+	`;
 	const OUTER = join(twin, 'outer.ts');
 	const INNER = join(twin, 'sub/inner.ts');
 	writeFileSync(OUTER, OUTER_CODE);
@@ -98,8 +104,8 @@ describe('a project that reaches one package by two folders', () => {
 	test('a file compiled from other text is read again, the second copy of the package as a redirect', () => {
 		const p = new TypedProgram(join(twin, 'tsconfig.json'));
 		expect(type_of(p, OUTER, OUTER_CODE, 'o')).toBe('number');
-		expect(type_of(p, INNER, `${INNER_CODE}export const j = i;\n`, 'j')).toBe('number');
-		expect(type_of(p, OUTER, `${OUTER_CODE}export const k = o;\n`, 'k')).toBe('number');
+		expect(type_of(p, INNER, `${INNER_CODE}\nexport const j = i;`, 'j')).toBe('number');
+		expect(type_of(p, OUTER, `${OUTER_CODE}\nexport const k = o;`, 'k')).toBe('number');
 		expect(p.builds).toBe(3);
 	});
 });

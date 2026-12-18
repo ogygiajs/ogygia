@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { macro_packages } from '../../../packages/config/src/macro-packages.ts';
+import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { compile_as_run, mirrored } from '../src/macros.ts';
 import { unmirror } from '../src/unmirror.ts';
 
@@ -28,7 +29,10 @@ test("another checkout's file of a package with no $machine machine there compil
 		mkdirSync(join(root, 'packages/content/src/site'), { recursive: true });
 		writeFileSync(
 			join(root, rel),
-			"import type { Run } from '@ogygia/machine';\nexport const f = (m: Run) => m.go('armed');\n"
+			dedent`
+				import type { Run } from '@ogygia/machine';
+				export const f = (m: Run) => m.go('armed');
+			`
 		);
 		assert.deepEqual(compile_as_run(root, [rel]), []);
 	} finally {
