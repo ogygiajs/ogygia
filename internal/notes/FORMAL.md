@@ -1890,11 +1890,11 @@ bug yet, tracked in #2375:
   start that pushes, cancels or releases in the plain line (QueueRules walks it in the line with
   more rules). Of the line with more rules (QueueRules), against the page's downloads' options: a
   `priority` or a `holds` that throws (the design's rule that throws is a `ready`; all three end
-  the drain the same way in the code); a budget of more than 0 ms, `settle`, and a drain without
-  `defer`; a `yield` that calls `resume` before it throws, or calls it at once; two windows, or a
-  job in two; priorities beyond two values; deadlines, a cancel outside a start and no `max` (the
-  plain line's deadlines are Queue's). A push whose drain meets a rule that throws arms no
-  deadline timer for its job (#2930): found by reading, not by the design, which has no deadlines.
+  the drain the same way in the code); a budget of more than 0 ms and a drain without `defer`; a
+  `yield` that calls `resume` before it throws, or calls it at once; two windows, or a job in two;
+  priorities beyond two values; deadlines, a cancel outside a start and no `max` (the plain line's
+  deadlines are Queue's, and Queue has no rule that throws). That a pushed job's deadline still
+  holds when its push's drain meets a rule that throws (#2930, fixed by reading, not by a design).
   A recheck is walked only after a rule threw: one where nothing a pass reads changed starts
   nothing, and an app that rechecks for ever keeps a resume to come for ever.
 - **Outbox:** a later put of an id whose send is done is a new send (the design puts each id once);

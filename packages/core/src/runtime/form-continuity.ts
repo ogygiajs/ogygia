@@ -58,19 +58,24 @@ function selection_changed(s: HTMLSelectElement): boolean {
 	return false;
 }
 
-function changed_kept(f: Field): Kept | null {
-	if (f.tagName === 'SELECT') {
-		const s = f as HTMLSelectElement;
-		if (!selection_changed(s)) return null;
-		const values: string[] = [];
-		for (const o of s.selectedOptions) values.push(o.value);
-		return values;
-	}
+function now(f: Field): Kept {
+	if (f.tagName === 'SELECT')
+		return [...(f as HTMLSelectElement).selectedOptions].map((o) => o.value);
 	const box = f as HTMLInputElement;
-	if (box.type === 'checkbox' || box.type === 'radio')
-		return box.checked === box.defaultChecked ? null : box.checked;
-	return box.value === box.defaultValue ? null : box.value;
+	return box.type === 'checkbox' || box.type === 'radio' ? box.checked : box.value;
 }
+
+function changed_kept(f: Field): Kept | null {
+	const box = f as HTMLInputElement;
+	let changed: boolean;
+	if (f.tagName === 'SELECT') changed = selection_changed(f as HTMLSelectElement);
+	else if (box.type === 'checkbox' || box.type === 'radio')
+		changed = box.checked !== box.defaultChecked;
+	else changed = box.value !== box.defaultValue;
+	return changed ? now(f) : null;
+}
+
+const written = new WeakMap<Field, string>();
 
 function give_back(f: Field, kept: Kept): boolean {
 	let changed = false;
@@ -89,6 +94,7 @@ function give_back(f: Field, kept: Kept): boolean {
 		f.value = kept;
 		changed = true;
 	}
+	written.set(f, JSON.stringify(now(f)));
 	return changed;
 }
 
@@ -163,7 +169,11 @@ const touched = (f: Field): boolean =>
 				)
 			]
 		: [f]
-	).some((g) => g.form === f.form && changed_kept(g) !== null);
+	).some(
+		(g) =>
+			g.form === f.form &&
+			(written.has(g) ? written.get(g) !== JSON.stringify(now(g)) : changed_kept(g) !== null)
+	);
 
 function apply_region(region: Element, name: string, recs: FieldRec[]): void {
 	const back: [Field, Kept][] = [];

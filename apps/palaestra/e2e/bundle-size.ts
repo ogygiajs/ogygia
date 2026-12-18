@@ -162,61 +162,61 @@ const PROFILES: Array<{
 		name: 'Static content',
 		blurb: 'load-hydrated islands',
 		marks: { complete: true, hydrate: ['load'], forms: false },
-		budget: 25_100
+		budget: 25_300
 	},
 	{
 		name: 'Interactive',
 		blurb: 'interaction-hydrated widgets',
 		marks: { complete: true, hydrate: ['interaction'], forms: false },
-		budget: 25_100
+		budget: 25_300
 	},
 	{
 		name: 'Forms',
 		blurb: 'progressively-enhanced actions',
 		marks: { complete: true, hydrate: ['load'], forms: true },
-		budget: 25_600
+		budget: 25_800
 	},
 	{
 		name: 'SPA router',
 		blurb: 'client-side navigation',
 		marks: { complete: true, hydrate: ['load'], router: true, forms: true },
-		budget: 30_900
+		budget: 31_100
 	},
 	{
 		name: 'Deferred regions',
 		blurb: 'server-rendered holes',
 		marks: { complete: true, hydrate: ['load'], defer: ['load'], forms: false },
-		budget: 33_800
+		budget: 34_000
 	},
 	{
 		name: 'Frozen regions',
 		blurb: 'lakes',
 		marks: { complete: true, hydrate: ['none'], lakes: true, forms: false },
-		budget: 31_200
+		budget: 31_400
 	},
 	{
 		name: 'Live regions',
 		blurb: 'streaming held regions',
 		marks: { complete: true, hydrate: ['load'], live: true, morph: true },
-		budget: 34_600
+		budget: 34_800
 	},
 	{
 		name: 'Context',
 		blurb: 'cross-island Provide / setContext',
 		marks: { complete: true, hydrate: ['load'], context: true, forms: false },
-		budget: 25_100
+		budget: 25_300
 	},
 	{
 		name: 'Rewrite',
 		blurb: 'load-hydrated islands, with @ogygia/rewrite',
 		marks: { complete: true, hydrate: ['load'], forms: false },
-		budget: 24_700,
+		budget: 24_900,
 		clients: [REWRITE_CLIENT]
 	},
 	{
 		name: 'Everything',
 		blurb: 'kitchen sink, with the profiler beacon and a client plugin',
-		budget: 42_700,
+		budget: 42_900,
 		kit: true,
 		clients: [EVERY_HOOK_CLIENT],
 		marks: {

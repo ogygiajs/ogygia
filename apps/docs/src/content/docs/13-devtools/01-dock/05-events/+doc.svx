@@ -204,7 +204,7 @@ Events carry sizes, never the data itself: `propsBytes`, not the props. An islan
 | `server.capability.minted` | A server island's capability was signed. | `id` (the hole's entry), `ttl` (seconds) |
 | `server.delta.skip` | The server skipped a region the browser has. | `fp` |
 | `server.seed.injected` | The page data or query cache was written in. | `kind` (`page`, `remote`), `bytes` |
-| `server.postrender` | [postrender](/docs/postrender/overview) acted on a page. | `op` (`hit`, `join`, `stored`, `skip`, `invalidate`, …), `url`, `reason`, `bytes` |
+| `server.postrender` | [postrender](/docs/postrender/overview) acted on a page. | `op` (`hit`, `join`, `stored`, `skip`, `invalidate`, …), `url`, `reason` (for `skip`: `evict-out` means an evict of the page was still out, so the render was not stored), `bytes` |
 
 *Runtime*, sent in the browser:
 

@@ -509,7 +509,7 @@ describe('postrender/registry', () => {
 			const flight = open(key);
 			const kept = await store_render(runtime, key, page_entry(), { ttl: 10, tags: [tag] }, flight);
 			flight.settle({ stored: null });
-			return kept;
+			return kept === 'kept';
 		};
 		expect([await write('/promo/', 's:promo'), await write('/other/', 's:other')]).toEqual([
 			false,
