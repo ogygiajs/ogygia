@@ -385,7 +385,7 @@ state graph, and after each step compares what the code shows with the design's 
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
-| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 9870   | 71271 | 10531 |
+| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 10936  | 77447 | 11193 |
 | SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
 | FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2208  |
 | PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 306   |
@@ -599,10 +599,12 @@ is a real `SpaRouter`, one of each walk's own, started as the History rig starts
 design's guard does. The visitor's click is a click on a link to a new page; the app's steps are its
 own `history.pushState` (with a state of its own, or with the entry's state copied into it, the
 router's id with it) and `history.replaceState` (its state over the router's id). The browser's
-line of steps is the rig's: a Back or Forward the visitor presses and each `history.go` the router
-calls (held, never run at once) wait in it in the order they were asked for, and each runs by the
-real `history.go` when the design's browser takes it, so the popstate is the browser's own, with the
-Navigation API's key of the entry it lands on; a step the design says goes nowhere is dropped unrun.
+line of steps is the rig's: a Back or Forward the visitor presses and each `navigation.traverseTo`
+the router calls (held, never run at once, its mark with it) wait in it in the order they were
+asked for, and each runs by the real `history.go` or `navigation.traverseTo` when the design's
+browser takes it, so the `navigate` event and the popstate are the browser's own, with the
+Navigation API's key of the entry it lands on; a Back or Forward the design says goes nowhere is
+dropped unrun, and a step of the router's that goes nowhere runs, so the browser settles it.
 Each page fetch is answered at once, and each step waits until the router is idle (and, for a step
 the browser takes, until its `popstate` was heard), up to 5 s. After each step it compares the page
 on screen, the address bar's page, the router's mark on the entry the browser is on and its
@@ -1398,20 +1400,26 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   entry it is on copied into it, as `{ ...history.state }` does: the router's id goes with it, and
   the router takes both entries for one), writes its own state over the one the browser is on, or
   sets its guard. The browser keeps its steps in one line and takes them in turn; the router
-  knows an entry by its id or, once the app wrote over it, by the browser's key, keeps its entries
-  in lines, and steps the browser back to the page's entry (`history.go`) after a refused step when a
-  line holds both. It says the router's own step is never judged and the guard is asked no more often than the
+  knows an entry by its id or, once the app wrote over it, by the browser's key, and after a
+  refused step steps the browser back to the page's entry by its key
+  (`navigation.traverseTo`), marked as its own (the `info` its `navigate` event carries). Its step
+  is out until it lands, however late: a landing with the mark is the router's, wherever it lands,
+  and one without it the visitor's; a step of its own that goes nowhere is done (its `finished`
+  settles), and the router steps on from where the browser is. It says the router's own step is never judged and the guard is asked no more often than the
   visitor stepped (`AtMostOnce`: either breaks it, so a run that judges the router's step fails
   even when the counts come out even),
   a step onto the page's own entry leaves nothing (`MovesNowhere`), the router's place says where
   the browser is once no step is out (`KnowsWhere`), and once no step is out the browser is back on
-  the page's entry, unless no line holds both (`Returns`). The design tells the router's own step
-  from the visitor's by whose it is; main guesses it by where the step lands, and after two quick
-  Backs the second across its lines the guard is asked about the router's own step
-  (`guesses_own_step`, in `today`: Main still has this bug,
-  [#2885](https://github.com/ogygiajs/ogygia/issues/2885)). It does not say: a step taken while a
-  page loads (Navigation's races), a link or an app's entry while a step is out, an engine with no
-  Navigation API (`router-history-guard.test.ts`), a refresh, a fragment link, an entry of another
+  the page's entry, unless the browser no longer has it (`Returns`). Telling the router's step by
+  where it lands breaks `AtMostOnce`: counted on the router's lines (`guesses_own_step`, as before
+  [#2885](https://github.com/ogygiajs/ogygia/issues/2885)), or by the entry it goes to
+  (`ends_on_landing`, #2885's first fix: a quick Forward onto that entry is taken for the step,
+  and the step, landing late, is judged). The design holds at 7 and 8 steps too, where a guess
+  that waits on through a landing on the page's own entry (#2885's second try) breaks it. It does
+  not say: a step taken while a page loads (Navigation's races), a link or an app's entry while a
+  step is out, a step of the router's the browser drops (WebKit, when the visitor steps right after
+  it; the router stops waiting after its time: `router-history-own-step.test.ts`), an engine with
+  no Navigation API (`router-history-guard.test.ts`), a refresh, a fragment link, an entry of another
   document, a hand-off, the page an entry shows (History's), or the address of the router's entry
   once the app copied its state into another: reading `current` on the copy moves the page's
   entry to the copy's address, and a later step onto the copy, once the app wrote over it, then
@@ -1902,7 +1910,8 @@ bug yet, tracked in #2375:
 - **Queue:** a `stale` that throws is reported, and the other waiting jobs still go stale; the
   lines with more rules (`priority`, `ready`, `windows`, `budget`), and a drain never stalls (a
   `yield` that throws is reported and the drain goes on; a rule that throws ends the drain, and the
-  next push, release or `recheck()` drains again); a start that pushes, cancels or releases.
+  next push, release or `recheck()` drains again, and the pushed job's deadline still holds); a start
+  that pushes, cancels or releases. Queue models the plain line's deadlines only, not a rule that throws.
 - **Outbox:** a later put of an id whose send is done is a new send (the design puts each id once);
   a try the deadline aborts that the receiver still applies.
 - **Mailbox:** a handler that loops on `turn.wait` for ever while the others still get their

@@ -1321,22 +1321,6 @@
 			"reason": "reads the module's store calls in flight that take pages out (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > store_hit",
-			"reason": "one store read through the store adapter (not replayable) between two reads of the calls in flight (hidden state), constant work besides the store's; proven in packages/postrender/test/plugin.test.ts (#2920) and the StoredPage rig"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > evicting",
-			"reason": "reads the module's store calls in flight that take pages out (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts (#2921), packages/postrender/test/postrender.test.ts and the StoredPage rig"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > write_render",
-			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > covers > some:0~430331",
-			"reason": "one membership test of a short tag list, constant work per tag; proven in packages/postrender/test/postrender.test.ts (a render stores nothing while an evict by a tag its page carries is out)"
-		},
-		{
 			"id": "packages/postrender/src/registry.ts > store_render",
 			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},
@@ -1427,14 +1411,6 @@
 		{
 			"id": "packages/compiler/src/link/runtime-entry.ts > filter:0~ac4406",
 			"reason": "module constant: HYDRATE_CODE, the hydrate-phase features, filtered once when the compiler loads; proven in packages/compiler/test/runtime-flags.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/form-continuity.ts > touched",
-			"reason": "browser only: reads one field (an Element, not cloneable) and, for a named radio, the radios of its group, linear in the group; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/form-continuity.ts > touched > some:0~370fc4",
-			"reason": "browser only: one group member's (an Element, not cloneable) form owner and changed state, constant work; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/form-continuity.ts > close_restore",
@@ -2134,7 +2110,39 @@
 		},
 		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > #toward",
-			"reason": "browser only: one machine move and at most one history.go, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+			"reason": "browser only: one machine move and at most one history.go or navigation.traverseTo (one scan of the browser's entries for the key), work in the history's length; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #returning",
+			"reason": "browser only, once per step of the router's: one machine move and one wait on the step's promises, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > start > addEventListener:1~55b0ab",
+			"reason": "browser only, once per navigate event: hands the event's info to RouterHistory.saw, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > start > addEventListener:1~f01447",
+			"reason": "browser only, once per navigateerror: RouterHistory.saw with no mark, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > runDef:0~1611e6 > after > returning > ms",
+			"reason": "browser only, once per entry into the history place's returning state: one subtraction, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > runDef:0~1611e6 > after > returning > data",
+			"reason": "browser only, once per step of the router's that does not land in time: one object, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > <anonymous>~5ab0b8",
+			"reason": "browser only: the history place's timed step (its ms), as the machine macro emits it, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > <anonymous>~e77dfc",
+			"reason": "browser only: the history place's timed step (its data), as the machine macro emits it, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > saw",
+			"reason": "browser only, once per navigate event: one field write, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/router.ts > browser_key",
@@ -2619,10 +2627,6 @@
 		{
 			"id": "packages/core/src/runtime/router.ts > SpaRouter > reload",
 			"reason": "browser only: one location.reload() (a document load), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts (#2277)"
-		},
-		{
-			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > task:0~22c9bf",
-			"reason": "browser only: a held soft refresh's wait for the click navigation to go idle, one machine wait, constant work; proven in packages/core/test/browser/soft-refresh-held-under-nav.test.ts (#2894)"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > may_reload",
@@ -12155,6 +12159,34 @@
 		{
 			"id": "packages/image/src/store.ts > FileStore > mark_used > then:0~bab5a4",
 			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > store_hit",
+			"reason": "one store read through the store adapter (not replayable) between two reads of the calls in flight (hidden state), constant work besides the store's; proven in packages/postrender/test/plugin.test.ts (#2920) and the StoredPage rig"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > evicting",
+			"reason": "reads the module's store calls in flight that take pages out (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts (#2921), packages/postrender/test/postrender.test.ts and the StoredPage rig"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > write_render",
+			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > covers > some:0~430331",
+			"reason": "one membership test of a short tag list, constant work per tag; proven in packages/postrender/test/postrender.test.ts (a render stores nothing while an evict by a tag its page carries is out)"
+		},
+		{
+			"id": "packages/core/src/runtime/form-continuity.ts > touched",
+			"reason": "browser only: reads one field (an Element, not cloneable) and, for a named radio, the radios of its group, linear in the group; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > task:0~22c9bf",
+			"reason": "browser only: a held soft refresh's wait for the click navigation to go idle, one machine wait, constant work; proven in packages/core/test/browser/soft-refresh-held-under-nav.test.ts (#2894)"
+		},
+		{
+			"id": "packages/core/src/runtime/form-continuity.ts > now",
+			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or chosen options, linear in a select's options; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		}
 	]
 }

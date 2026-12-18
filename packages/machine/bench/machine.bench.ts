@@ -429,7 +429,7 @@ bench(
 				{ max: 3, holds: (d) => d.rank < 2 },
 				{ max: 3, holds: (d) => d.hole }
 			],
-			budget: { ms: 16, yield: (resume) => void setTimeout(resume, 0), settle: true },
+			budget: { ms: 16, yield: (resume) => void setTimeout(resume, 0) },
 			start: (_d, place) => {
 				started++;
 				clock += 2;

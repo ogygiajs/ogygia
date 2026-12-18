@@ -278,8 +278,9 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * answers in (#2921), so the render is sent to its visitor and stores nothing, as a stale one does;
  * the next render stores. An invalidation that starts while the write is out ends the render's
  * flight (it may have read what the invalidation changes), and its evict may run before the write
- * lands: the page is then taken back out, through the same tried-again evict a post waits for. True
- * when it stays stored; false when it was not stored or the store refused the write.
+ * lands: the page is then taken back out, through the same tried-again evict a post waits for.
+ * `'kept'` when it stays stored; `'evict-out'` when an evict of the page was out; `'not-kept'` when
+ * its flight was stale or the store refused the write.
  *
  * From the moment its flight goes stale until that evict ends, the page is RETRACTING: what the
  * store holds for it may be the page from before the invalidation, so no hit is served from it
@@ -291,12 +292,14 @@ export async function store_render(
 	entry: PostrenderEntry,
 	options: PostrenderPutOptions,
 	flight: Flight
-): Promise<boolean> {
-	if (flight.stale || evicting(key, options.tags ?? [])) return false;
-	return taking_out(
+): Promise<'kept' | 'evict-out' | 'not-kept'> {
+	if (flight.stale) return 'not-kept';
+	if (evicting(key, options.tags ?? [])) return 'evict-out';
+	const kept = await taking_out(
 		{ evicts: { url: key }, flight },
 		write_render(runtime, key, entry, options, flight)
 	);
+	return kept ? 'kept' : 'not-kept';
 }
 
 async function write_render(

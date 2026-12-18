@@ -90,10 +90,6 @@ export interface QueueBudget {
 	yield: (resume: () => void) => void;
 	/** A drain begins with a yield, so no job starts in the step that pushed it. */
 	defer?: boolean;
-	/** After each start the drain waits a microtask: the work a start hands on by a promise takes its
-	 *  first step before the next job is chosen, and counts against the budget. Jobs pushed in the
-	 *  drain's last microtask start under the same time limit, not a fresh one. */
-	settle?: boolean;
 }
 
 export interface Queue<J> {
@@ -120,7 +116,7 @@ export interface Place {
 /** A place in the list a job left (cancelled, or past its deadline). */
 const GONE: unique symbol = Symbol('gone');
 
-type DrainState = 'idle' | 'running' | 'again' | 'yielding' | 'ending';
+type DrainState = 'idle' | 'running' | 'again' | 'yielding';
 
 const COUNTED_SPAN = 64;
 
@@ -171,8 +167,11 @@ abstract class Line<J> implements Queue<J> {
 		this._deadlines.push(deadline);
 		this._waiting++;
 		if (deadline !== Infinity) this.#timed++;
-		this._drain();
-		if (deadline < this.#armed_at && this._jobs.length > this._head) this.#arm(deadline);
+		try {
+			this._drain();
+		} finally {
+			if (deadline < this.#armed_at && this._jobs.length > this._head) this.#arm(deadline);
+		}
 	}
 
 	cancel(job: J): void {
@@ -322,7 +321,6 @@ class PassLine<J> extends Line<J> {
 	readonly #counted: boolean;
 	#state: DrainState = 'idle';
 	#pass: readonly number[] | null = null;
-	#at = 0;
 	#extra = 0;
 	#until = Infinity;
 	#left = 0;
@@ -339,7 +337,7 @@ class PassLine<J> extends Line<J> {
 
 	protected _drain(): void {
 		const state = this.#state;
-		if (state === 'running' || state === 'ending') this.#state = 'again';
+		if (state === 'running') this.#state = 'again';
 		if (state !== 'idle' || this._waiting === 0 || this._owner?._closed) return;
 		const budget = this.#budget;
 		if (budget?.defer) return this.#yield(budget);
@@ -397,8 +395,8 @@ class PassLine<J> extends Line<J> {
 		const budget = this.#budget;
 		const jobs = this._jobs;
 		const max = this._max;
-		let pass = (this.#pass ??= this.#order());
-		let next = this.#at;
+		let pass = (this.#pass = this.#order());
+		let next = 0;
 		let extra = this.#extra;
 		for (;;) {
 			let at = -1;
@@ -408,7 +406,7 @@ class PassLine<J> extends Line<J> {
 			}
 			if (at === -1) {
 				this.#pass = null;
-				if (this.#state !== 'again') return budget?.settle ? this.#ending() : this.#end();
+				if (this.#state !== 'again') return this.#end();
 				this.#state = 'running';
 				pass = this.#pass = this.#order();
 				next = 0;
@@ -416,38 +414,14 @@ class PassLine<J> extends Line<J> {
 				continue;
 			}
 			if (!this.#take(at) || budget === null) continue;
-			if (budget.settle) {
-				this.#at = next;
-				this.#extra = extra;
-				return void Promise.resolve().then(() => this.#settled(budget));
-			}
 			if (this._waiting > 0 && this._now() >= this.#until) return this.#yield(budget);
 		}
-	}
-
-	#settled(budget: QueueBudget): void {
-		if (this._owner?._closed) return this.#end();
-		if (this._waiting > 0 && this._now() >= this.#until) return this.#yield(budget);
-		this.#run();
 	}
 
 	#yield(budget: QueueBudget): void {
 		this.#pass = null;
 		this.#state = 'yielding';
 		if (!this.#left) this.#hand_back(budget);
-	}
-
-	#ending(): void {
-		this.#state = 'ending';
-		// oxlint-disable-next-line ogygia/no-silent-failures -- a drain's end never rejects: a rule that throws in it reaches the page as an unhandled rejection
-		void Promise.resolve().then(() => this.#ended());
-	}
-
-	#ended(): void {
-		if (this.#state !== 'again' || this._waiting === 0 || this._owner?._closed) return this.#end();
-		this.#state = 'running';
-		if (this._now() >= this.#until) return this.#yield(this.#budget!);
-		this.#run();
 	}
 
 	#hand_back(budget: QueueBudget): void {
@@ -486,7 +460,6 @@ class PassLine<J> extends Line<J> {
 		const jobs = this._jobs;
 		const n = jobs.length;
 		while (this._head < n && jobs[this._head] === GONE) this._head++;
-		this.#at = 0;
 		this.#extra = n;
 		const by = this.#priority;
 		if (by === null) {
