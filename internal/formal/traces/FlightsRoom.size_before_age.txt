@@ -1,0 +1,91 @@
+FlightsRoom, with the planted bug size_before_age: room is made from the least recently used, while answers past their time stay
+It breaks ExpiredFirst.
+
+1. It starts.
+     on = [c1 |-> 0]
+     exp = <<FALSE, FALSE, FALSE>>
+     fl = <<FALSE, FALSE, FALSE>>
+     last = [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+     uses = <<>>
+     caller = [c1 |-> "idle"]
+     wt = <<0, 0, 0>>
+     order = <<>>
+2. Gets.
+     on: [c1 |-> 0]
+       -> [c1 |-> 1]
+     fl: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+     caller: [c1 |-> "idle"]
+       -> [c1 |-> "waiting"]
+3. Lands.
+     fl: <<TRUE, FALSE, FALSE>>
+       -> <<FALSE, FALSE, FALSE>>
+     last: [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+       -> [k |-> 1, w |-> 1, aged |-> {}, room |-> {}]
+     uses: <<>>
+       -> <<1>>
+     caller: [c1 |-> "waiting"]
+       -> [c1 |-> "answered"]
+     wt: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     order: <<>>
+       -> <<1>>
+4. Asks again.
+     on: [c1 |-> 1]
+       -> [c1 |-> 0]
+     last: [k |-> 1, w |-> 1, aged |-> {}, room |-> {}]
+       -> [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+     caller: [c1 |-> "answered"]
+       -> [c1 |-> "idle"]
+5. Gets.
+     on: [c1 |-> 0]
+       -> [c1 |-> 2]
+     fl: <<FALSE, FALSE, FALSE>>
+       -> <<FALSE, TRUE, FALSE>>
+     caller: [c1 |-> "idle"]
+       -> [c1 |-> "waiting"]
+6. Lands.
+     fl: <<FALSE, TRUE, FALSE>>
+       -> <<FALSE, FALSE, FALSE>>
+     last: [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+       -> [k |-> 2, w |-> 1, aged |-> {}, room |-> {}]
+     uses: <<1>>
+       -> <<1, 2>>
+     caller: [c1 |-> "waiting"]
+       -> [c1 |-> "answered"]
+     wt: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     order: <<1>>
+       -> <<1, 2>>
+7. Passes.
+     exp: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, TRUE, FALSE>>
+     last: [k |-> 2, w |-> 1, aged |-> {}, room |-> {}]
+       -> [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+8. Asks again.
+     on: [c1 |-> 2]
+       -> [c1 |-> 0]
+     caller: [c1 |-> "answered"]
+       -> [c1 |-> "idle"]
+9. Gets.
+     on: [c1 |-> 0]
+       -> [c1 |-> 3]
+     fl: <<FALSE, FALSE, FALSE>>
+       -> <<FALSE, FALSE, TRUE>>
+     caller: [c1 |-> "idle"]
+       -> [c1 |-> "waiting"]
+10. Lands.
+     exp: <<TRUE, TRUE, FALSE>>
+       -> <<FALSE, TRUE, FALSE>>
+     fl: <<FALSE, FALSE, TRUE>>
+       -> <<FALSE, FALSE, FALSE>>
+     last: [k |-> 0, w |-> 0, aged |-> {}, room |-> {}]
+       -> [k |-> 3, w |-> 1, aged |-> {}, room |-> {1}]
+     uses: <<1, 2>>
+       -> <<2, 3>>
+     caller: [c1 |-> "waiting"]
+       -> [c1 |-> "answered"]
+     wt: <<1, 1, 0>>
+       -> <<0, 1, 1>>
+     order: <<1, 2>>
+       -> <<2, 3>>
