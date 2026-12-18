@@ -2986,7 +2986,7 @@
 		},
 		{
 			"id": "packages/content/src/site/search-client.ts > <anonymous>~b7b98d",
-			"reason": "the same timed step as a production build carries it (compiledRunDef's copy; the tests run the dev form), constant work; run by packages/content/test/search-client.test.ts"
+			"reason": "the same timed step as a production build carries it (compiledRunDef's copy, which no test runs; its dev form is run by packages/content/test/search-client.test.ts), constant work"
 		},
 		{
 			"id": "packages/content/src/site/search-worker.ts > onmessage > drop:0~8b94d4",
