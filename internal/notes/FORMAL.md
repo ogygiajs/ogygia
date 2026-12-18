@@ -132,7 +132,7 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    words (`caller[c] = "waiting"`); a mapping narrowed by state is not refused by any rule
    (below).
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
-   thing. Keep the whole run well under a minute. Give each size its least value in `LEAST`
+   thing. Keep the whole run short (all models run side by side, in about 2 minutes now, set by the largest). Give each size its least value in `LEAST`
    (`src/run.ts`, apart from the model): the size at which every move the app may take is taken
    more than once and every planted bug shows. A constant that is no size (a policy, a mode) is
    held to its value there instead (`{ is: '"fast"', why }`): run at another, it is refused. A
@@ -927,7 +927,7 @@ the signal of each flight's last try aborted (a flight out of time too), the fli
 how many raises each of its tries heard, and how many timers are pending (one per wait between tries
 not yet ended or cancelled, and the flight out's deadline). It walks no keys, `max`, `weigh`,
 `world` or jitter. `wait_raise_heard` is in its `today` (#2933: a raise in the wait between tries
-reaches the listener of the try that failed, and the next try never hears it), so its walks are
+calls the listener of the try that already failed; the next try still starts at the raised priority), so its walks are
 drawn with it planted. `shared_never_lands` is in its `unseen` (it only takes a step away). Their
 walks, forks and walks told apart take about 40 s in all. Its main walks are at one caller, so every
 pull request's `check` walks it in about a second; the planted bugs a second caller shows (a
@@ -947,7 +947,9 @@ each caller (idle, waiting, the answer of which key, or STALE) and what `peek` s
 (nothing, a flight, or a kept answer with its weight or the key it touches, and whether a flight is
 out beside it). Its main walks are at 2 keys of the room and 1 of the world, one caller, so every
 pull request's `check` walks both in about a second; `use_not_counted` is walked at 3 keys
-(`bug_sizes`). Its `unseen` is empty. Its walks, forks and walks told apart take about 7 s
+(`bug_sizes`). Its `unseen` holds `beside_never_lands` and `moved_never_lands` (each only takes a
+step away: the rig walks every step of the design, so code that never lands them differs on its own
+walks, where they land). Its walks, forks and walks told apart take about 7 s
 in all.
 
 The machine's rigs of Stage and World run the same way, beside them. The Stage rig drives a real
@@ -1920,7 +1922,10 @@ bug yet, tracked in #2375:
   leaves, a flight that fails, a weight below 0 or not a number, a `touches` that throws, a world
   with no `touches` (where any move drops everything: the whole world's move is walked), the
   world's `KEYS_KEPT` folding (World's), the app's own `drop`, or `[Symbol.dispose]`. A keep is
-  one length for every answer, so time passing puts every kept answer past its time at once.
+  one length for every answer, so time passing puts every kept answer past its time at once. The
+  deadline's timer firing with a try out and tries left (`under_policy`, policy.ts) is not walked
+  (the rig fails that try by the clock instead); a weight of 0 (an answer `flights.ts` keeps) is not
+  in FlightsRoom; `backoff: 0` is not modelled.
 - **Scope:** what a scope holds besides cleanups (listeners, timers, observers, disposables, an
   async disposal that fails); a listener on a scope's signal that closes a scope or gives one a
   cleanup (the design's abort calls no app code); a cleanup given to a closed scope that throws (to

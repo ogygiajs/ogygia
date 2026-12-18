@@ -10,8 +10,9 @@
  * `run` is held until the design's step lands it, with an answer that names its key and carries
  * what the design's step gives it (a weight, the world key it touches or none, and whether it is
  * kept: `keep` gives `KEEP` ms or 0; `weigh` reads the weight; `touches` the key). A kept answer's
- * time runs out by the rig's clock (`clock.mono`) moving `KEEP` ms. A landing whose design state is
- * the same kept or not (an answer like the one it replaces) is walked as kept.
+ * time runs out by the rig's clock (`clock.mono`) moving `KEEP` ms. A landing the design does not keep
+ * whatever `keep` says (an answer heavier than `max`, or one whose world key moved while it was
+ * out) is walked with `keep` on, so the code's refusal is what keeps it out.
  *
  * After each step the code's microtasks run out (`settle`), and the rig compares each caller (idle,
  * waiting, the answer of which key, or STALE) and what `peek(key)` shows of each key (nothing, a
@@ -32,7 +33,15 @@ export const WORLD = 'FlightsWorld';
 /** How long a kept answer stays; time passing moves the rig's clock this far. */
 const KEEP = 1_000;
 
-type Last = { kind?: string; k: number; x: number; w: number; aged?: number[]; room?: number[] };
+type Last = {
+	kind?: string;
+	k: number;
+	x: number;
+	w: number;
+	moved?: boolean;
+	aged?: number[];
+	room?: number[];
+};
 type S = {
 	fl: boolean[];
 	wt?: number[];
@@ -50,7 +59,7 @@ type S = {
 type Step =
 	| { kind: 'get'; c: string; k: number; fresh: boolean }
 	| { kind: 'revalidate'; k: number }
-	| { kind: 'lands'; k: number; w: number; x: number; keep: boolean }
+	| { kind: 'lands'; k: number; w: number; x: number; keep: boolean; moved: boolean }
 	| { kind: 'passes' }
 	| { kind: 'moves'; x: number }
 	| { kind: 'moves_all' }
@@ -87,7 +96,8 @@ function step_of(s: S, t: S): Step {
 			k,
 			w: t.last.w,
 			x: t.last.kind === 'land' ? t.last.x : 0,
-			keep: !unchanged || (t.last.room?.length ?? 0) > 0
+			keep: !unchanged || (t.last.room?.length ?? 0) > 0,
+			moved: t.last.moved === true
 		};
 	}
 	const started = s.fl.findIndex((f, i) => !f && t.fl[i]);
@@ -189,7 +199,10 @@ async function walk(name: string, plan: Plan, path: number[], max: number): Prom
 					const land = runs.get(step.k);
 					if (land === undefined) return `step ${i}: key ${step.k} has no run out to land`;
 					runs.delete(step.k);
-					land({ k: step.k, w: step.w, x: step.x, keep: step.keep });
+					// (an answer the design does not keep whatever `keep` says, heavier than `max` or whose
+					// world moved, is landed with `keep` on: the code's refusal is what keeps it out)
+					const refused = name === ROOM ? step.w > max : step.moved;
+					land({ k: step.k, w: step.w, x: step.x, keep: step.keep || refused });
 					break;
 				}
 				case 'passes':

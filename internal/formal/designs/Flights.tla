@@ -7,7 +7,7 @@
 \* cancels the timer, and no try runs after it. The flight lands with an answer, or with the failure
 \* of its last try, or with the timeout once its policy's deadline passes (the deadline's timer
 \* fires, or a try fails whose wait would end past it). Its work may also land after it was
-\* dropped, replaced, aborted or out of time (work that ignores its signal). A caller asks at a
+\* dropped, replaced or aborted (work that ignores its signal). A caller asks at a
 \* priority, with a signal or with none (it holds the flight until it lands), and the flight out is
 \* at the highest of those that joined it; each try of it hears a raise made while that try is out
 \* (`onRaise`). Keys are apart, so one key shows every rule; what keys share (`max`, `weigh`, a

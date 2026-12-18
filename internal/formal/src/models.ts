@@ -467,7 +467,11 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'Flights',
-		code: ['packages/machine/src/flights.ts'],
+		code: [
+			'packages/machine/src/flights.ts',
+			'packages/machine/src/flight.ts',
+			'packages/machine/src/policy.ts'
+		],
 		states: 168533,
 		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3', Attempts: '2' },
 		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops', 'RaisedToCallers'],
@@ -594,7 +598,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'wait_raise_heard',
 				breaks: 'OnlyTheTryOut',
-				what: 'a raise made in the wait between tries is heard by the try that failed before it'
+				what: 'a raise made in the wait between tries calls the listener of the try that failed before it (the next try still starts at the raised priority)'
 			}
 		],
 		today: [{ bug: 'wait_raise_heard', issue: 2933 }],
