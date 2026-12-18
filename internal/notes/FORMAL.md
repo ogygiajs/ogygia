@@ -399,6 +399,7 @@ state graph, and after each step compares what the code shows with the design's 
 | PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
 | PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
 | Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
+| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 1961  |
 | Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
 | Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
 | Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
@@ -865,7 +866,7 @@ caught.
 The machine's rigs, Queue, Outbox and Mailbox, run in Node, in `@ogygia/machine`'s own tests
 (`*.node.test.ts`, so the browser runs leave them out), and that `check` reads the formal area
 (`packages/machine/turbo.json`). Each walk drives a new primitive: a `queue()` with a `max` (the
-plain line; the lines with more rules are not walked), an `outbox()` with an `id` and a policy of the design's tries (no wait between
+plain line; QueueRules walks the lines with more rules), an `outbox()` with an `id` and a policy of the design's tries (no wait between
 them, a deadline), in order or not as the walk's first state says, and a `mailbox()`. What the
 app does is the rig's own code: a job's `start` throws, or records its place, as the design's job
 does; a send's tries are held until the design answers each (applied, applied with its reply lost,
@@ -894,6 +895,20 @@ that threw; any other is a difference). Their walks, forks and walks told apart 
 100,000 steps and take about 35 s in all (most of it drawing the graphs at three jobs, items or
 handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
 `resume_cuts_line` and `late_wait_ends_turn` are walked).
+
+The QueueRules rig drives a `passQueue()` with the rules the page's downloads use (`priority`,
+`ready`, windows, and a budget of `ms: 0` with `defer`), in a smaller shape: a `max` of 2 (the
+downloads set none), one window (the downloads use two, and a job may be in both), and a `ready`
+whose rule job throws once. Its yield is the rig's: it keeps each resume, the design's resume
+step calls the oldest, and on the design's step where a yield throws the first yield of that step
+throws. A job's `start` is one call of the code's: as the code calls it, the rig takes the design's
+steps inside that start (a push, a cancel, its own place released) and its end (a return or a
+throw) inside the call, comparing after each. A resume the code runs at once, after a yield that
+threw, is the design's next step. Beside what the Queue rig compares, it compares the resumes still
+to come, each `machine_queue_yield_failed`, and that a rule's throw reaches the rig exactly on the
+design's step where the rule throws. Its walks end only once every job is pushed, so a drain left
+running by a rule that threw (`rule_throw_stalls`) is seen at the next push. Its walks, forks and
+walks told apart take about 40 s of test time in all, most of it drawing its planted bugs' graphs.
 
 The machine's rigs of Scope and Flights run the same way, beside them. The Scope rig drives four
 real scopes (`top`, its `child()`ren `mid` and `side`, side the newer, and `mid`'s child `leaf`)
@@ -1025,8 +1040,8 @@ type says it (a model has a `rig` or an `unrigged`, never both, never neither), 
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage,
 CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
-Queue, Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry, KeyedRegistry
-and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
+Queue, QueueRules, Outbox, Mailbox, Scope, Flights, Stage, World, Cache, CacheNotices, Registry,
+KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
 are unrigged.
 
 ## Read a trace
@@ -1879,11 +1894,17 @@ be stated yet, so no design here says it.
 Promises in `packages/machine/README.md` (or a primitive's JSDoc) with no property and no planted
 bug yet, tracked in #2375:
 
-- **Queue:** a `stale` that throws is reported, and the other waiting jobs still go stale; the
-  lines with more rules (`priority`, `ready`, `windows`, `budget`), and a drain never stalls (a
-  `yield` that throws is reported and the drain goes on; a rule that throws ends the drain, and the
-  next push, release or `recheck()` drains again, and the pushed job's deadline still holds); a start
-  that pushes, cancels or releases. Queue models the plain line's deadlines only, not a rule that throws.
+- **Queue:** a `stale` that throws is reported, and the other waiting jobs still go stale; a
+  start that pushes, cancels or releases in the plain line (QueueRules walks it in the line with
+  more rules). Of the line with more rules (QueueRules), against the page's downloads' options: a
+  `priority` or a `holds` that throws (the design's rule that throws is a `ready`; all three end
+  the drain the same way in the code); a budget of more than 0 ms and a drain without `defer`; a
+  `yield` that calls `resume` before it throws, or calls it at once; two windows, or a job in two;
+  priorities beyond two values; deadlines, a cancel outside a start and no `max` (the plain line's
+  deadlines are Queue's, and Queue has no rule that throws). That a pushed job's deadline still
+  holds when its push's drain meets a rule that throws (#2930, fixed by reading, not by a design).
+  A recheck is walked only after a rule threw: one where nothing a pass reads changed starts
+  nothing, and an app that rechecks for ever keeps a resume to come for ever.
 - **Outbox:** a later put of an id whose send is done is a new send (the design puts each id once);
   a try the deadline aborts that the receiver still applies.
 - **Mailbox:** a handler that loops on `turn.wait` for ever while the others still get their

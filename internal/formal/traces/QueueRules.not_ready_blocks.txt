@@ -1,0 +1,65 @@
+QueueRules, with the planted bug not_ready_blocks: a pass stops at a job that is not ready, so the ready jobs behind it wait until it is
+It breaks WaiterServed.
+
+1. It starts.
+     holding = 0
+     said = <<0, 0, 0>>
+     ysaid = 0
+     kind = <<"plain", "plain", "plain">>
+     left = 0
+     pushed = <<>>
+     st = <<"new", "new", "new">>
+     drain = "idle"
+     sync = FALSE
+     closed = FALSE
+     ythrown = 0
+     wc = 0
+     ended = FALSE
+2. Pushes.
+     kind: <<"plain", "plain", "plain">>
+       -> <<"late", "plain", "plain">>
+     left: 0
+       -> 1
+     pushed: <<>>
+       -> <<1>>
+     st: <<"new", "new", "new">>
+       -> <<"waiting", "new", "new">>
+     drain: "idle"
+       -> "yielding"
+3. Pushes.
+     pushed: <<1>>
+       -> <<1, 2>>
+     st: <<"waiting", "new", "new">>
+       -> <<"waiting", "waiting", "new">>
+4. Pushes.
+     pushed: <<1, 2>>
+       -> <<1, 2, 3>>
+     st: <<"waiting", "waiting", "new">>
+       -> <<"waiting", "waiting", "waiting">>
+5. Raised.
+     kind: <<"late", "plain", "plain">>
+       -> <<"late", "plain", "raised">>
+6. Owed by.
+     holding: 0
+       -> 1
+     st: <<"waiting", "waiting", "waiting">>
+       -> <<"waiting", "waiting", "starting">>
+     drain: "yielding"
+       -> "running"
+7. Start releases.
+     holding: 1
+       -> 0
+     st: <<"waiting", "waiting", "starting">>
+       -> <<"waiting", "waiting", "startfree">>
+8. Owed by.
+     st: <<"waiting", "waiting", "startfree">>
+       -> <<"waiting", "waiting", "released">>
+     drain: "running"
+       -> "yielding"
+9. Owed by.
+     drain: "yielding"
+       -> "idle"
+10. Owed by.
+     left: 1
+       -> 0
+Then nothing more happens, for ever.
