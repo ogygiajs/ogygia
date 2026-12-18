@@ -234,7 +234,13 @@ describe('the server realm, started', () => {
 		);
 		await server.done?.(visit);
 		expect(skips).toEqual([
-			{ domain: 'server', name: 'server.postrender', op: 'skip', url: '/news/', reason: 'evict-out' }
+			{
+				domain: 'server',
+				name: 'server.postrender',
+				op: 'skip',
+				url: '/news/',
+				reason: 'evict-out'
+			}
 		]);
 		evicting.resolve();
 		await cleared;

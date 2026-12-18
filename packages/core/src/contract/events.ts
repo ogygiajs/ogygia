@@ -131,7 +131,8 @@ export type ServerEventInput =
 			op: string;
 			/** Store key (URL pathname), or the prefix for the bulk op. */
 			url?: string;
-			/** Named refusal for `skip` — the same string the dev note prints. */
+			/** Named refusal for `skip` — the same string the dev note prints, or `evict-out`: an evict
+			 *  of the page was still out, so the render was sent and not stored. */
 			reason?: string;
 			/** Stored html size (bytes) for `stored`. */
 			bytes?: number;
