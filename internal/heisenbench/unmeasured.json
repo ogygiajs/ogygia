@@ -12181,12 +12181,12 @@
 			"reason": "browser only: reads one field (an Element, not cloneable) and, for a named radio, the radios of its group, linear in the group; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/form-continuity.ts > touched > some:0~370fc4",
-			"reason": "browser only: one group member's (an Element, not cloneable) form owner and changed state, constant work; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > task:0~22c9bf",
 			"reason": "browser only: a held soft refresh's wait for the click navigation to go idle, one machine wait, constant work; proven in packages/core/test/browser/soft-refresh-held-under-nav.test.ts (#2894)"
+		},
+		{
+			"id": "packages/core/src/runtime/form-continuity.ts > now",
+			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or chosen options, linear in a select's options; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		}
 	]
 }
