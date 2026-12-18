@@ -1874,7 +1874,8 @@ bug yet, tracked in #2375:
 - **Queue:** a `stale` that throws is reported, and the other waiting jobs still go stale; the
   lines with more rules (`priority`, `ready`, `windows`, `budget`), and a drain never stalls (a
   `yield` that throws is reported and the drain goes on; a rule that throws ends the drain, and the
-  next push, release or `recheck()` drains again); a start that pushes, cancels or releases.
+  next push, release or `recheck()` drains again, and the pushed job's deadline still holds); a start
+  that pushes, cancels or releases. Queue models the plain line's deadlines only, not a rule that throws.
 - **Outbox:** a later put of an id whose send is done is a new send (the design puts each id once);
   a try the deadline aborts that the receiver still applies.
 - **Mailbox:** a handler that loops on `turn.wait` for ever while the others still get their
