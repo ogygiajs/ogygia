@@ -47,7 +47,8 @@ const MACRO_ROOTS: ReadonlyArray<{
 			compile: (code: string, file: string) => compile_file(options, code, file),
 			in: (checkout: string): Compile => {
 				const there = join(checkout, relative(REPO, dir));
-				if (!existsSync(join(there, 'src'))) return (code, file) => compile_file(options, code, file);
+				if (!existsSync(join(there, 'src')))
+					return (code, file) => compile_file(options, code, file);
 				const typed = package_options(there).types !== undefined;
 				const as_there = { ...options, types: typed ? options.types : undefined };
 				return (code, file) => compile_file(as_there, code, file);

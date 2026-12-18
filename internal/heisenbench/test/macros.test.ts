@@ -11,7 +11,7 @@ import { unmirror } from '../src/unmirror.ts';
 const CORE_SRC = fileURLToPath(new URL('../../../packages/core/src/', import.meta.url));
 const CONTENT_SRC = fileURLToPath(new URL('../../../packages/content/src/', import.meta.url));
 
-test("a package whose src defines $machine machines compiles in the mirror as its own build compiles it: with its types", () => {
+test('a package whose src defines $machine machines compiles in the mirror as its own build compiles it: with its types', () => {
 	const file = `${CONTENT_SRC}collection-base.ts`;
 	const out = mirrored(file);
 	const code = readFileSync(out ?? file, 'utf8');
