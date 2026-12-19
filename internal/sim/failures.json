@@ -3992,6 +3992,12 @@
 			"name": "a %s define throws the membrane error and changes nothing"
 		},
 		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > leaf > throw:0",
+			"reason": "`throw this.#not_plain(`Cannot detach a stored ArrayBuffer (${String(p)})\u2026`: transfer would detach the store's bytes from every view on them: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "transferring a stored ArrayBuffer throws the membrane error and leaves the store's bytes"
+		},
+		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > preventExtensions > throw:0",
 			"reason": "`throw this.#not_plain('Cannot freeze, seal or make a value non-extensible');`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
