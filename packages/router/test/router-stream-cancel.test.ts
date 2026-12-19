@@ -259,3 +259,34 @@ describe('a page generator as router.ts composes it, once the visitor leaves', (
 		expect(unheard).toEqual([]);
 	});
 });
+
+describe('a page yield that cannot bake', () => {
+	it('ends the page generator, and a throw from its finally is said as request_cleanup_failed apart from the card', async () => {
+		const seen = { ended: 0 };
+		const close = () => {
+			seen.ended++;
+			throw new Error('cursor close failed');
+		};
+		async function* page(): AsyncGenerator<unknown> {
+			try {
+				yield 42;
+			} finally {
+				close();
+			}
+		}
+		const warns: unknown[][] = [];
+		const warn = vi.spyOn(console, 'warn').mockImplementation((...a) => void warns.push(a));
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		let text: string;
+		try {
+			text = await stream_document(DOC, new Response(''), page_slot_chunks(page())).text();
+		} finally {
+			warn.mockRestore();
+			error.mockRestore();
+		}
+		expect(seen.ended).toBe(1);
+		expect(text).toContain('stream_yield_invalid');
+		const hit = warns.find((a) => String(a[0]).includes('request_cleanup_failed'));
+		expect((hit?.[1] as Error | undefined)?.message).toBe('cursor close failed');
+	});
+});
