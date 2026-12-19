@@ -8,6 +8,7 @@ import { simulate, type Sim, type SimStep } from '@ogygia/config/sim';
 import type { PostrenderEntry, PostrenderStore } from '../src/types.ts';
 import { ValkeyStore, type ValkeyLike } from '../src/adapters/valkey.ts';
 import { UpstashStore } from '../src/adapters/upstash.ts';
+import { eval_args, run_script } from './lua-fake.ts';
 
 const page = (html: string): PostrenderEntry =>
 	({
@@ -63,6 +64,10 @@ function keyspace() {
 					return 1;
 				case 'SCAN':
 					return ['0', []];
+				case 'EVAL': {
+					const { keys, args: argv } = eval_args(rest);
+					return run_script((c, ...a) => ks.run(c, a), k, keys, argv);
+				}
 				default:
 					throw new Error(`ERR unknown command '${cmd}'`);
 			}

@@ -1,11 +1,10 @@
 import type { PostrenderEntry, PostrenderPutOptions, PostrenderStore } from '../types.ts';
 import { normalize_prefix, subtree_prefix } from '../key.ts';
 import { OgygiaError } from '../messages.ts';
+import { KEY_NS, evict_tag, put_indexed, type RunScript } from './tag-index.ts';
 
 const GLOB_ACTIVE_G = /[*?[\]\\]/g;
 
-const KEY_NS = 'og:a:';
-const TAG_NS = 'og:t:';
 const SCAN_COUNT = 250;
 
 /** The minimal client surface: ioredis (lowercase set commands, arguments in order) and node-redis
@@ -23,9 +22,8 @@ export interface ValkeyLike {
 	sAdd?(key: string, members: string | string[]): Promise<unknown>;
 	smembers?(key: string): Promise<string[]>;
 	sMembers?(key: string): Promise<string[]>;
-	expire?(key: string, seconds: number): Promise<unknown>;
-	ttl?(key: string): Promise<number>;
-	TTL?(key: string): Promise<number>;
+	/** ioredis: `eval(script, numKeys, ...keys, ...args)`; node-redis v4 and v5: `eval(script, { keys, arguments })`. */
+	eval?(script: string, ...args: unknown[]): Promise<unknown>;
 }
 
 function read_scan_reply(reply: unknown): { cursor: string; keys: string[] } {
@@ -41,24 +39,22 @@ function glob_escape(value: string): string {
 }
 
 interface Dialect {
-	set(key: string, value: string, ttl: number): Promise<unknown>;
-	del(keys: string[]): Promise<unknown>;
-	scan(cursor: string, pattern: string): Promise<unknown>;
-	sadd(key: string, member: string): Promise<unknown>;
-	smembers(key: string): Promise<string[]>;
+	del: (keys: string[]) => Promise<unknown>;
+	scan: (cursor: string, pattern: string) => Promise<unknown>;
+	eval: RunScript;
 }
 
+const missing_eval = () =>
+	Promise.reject(
+		new OgygiaError('postrender_store_client_missing', { client: 'valkey', commands: 'eval' })
+	);
+
 function ordered(client: ValkeyLike): Dialect {
-	const missing = (commands: string) =>
-		new OgygiaError('postrender_store_client_missing', { client: 'valkey', commands });
 	return {
-		set: (key, value, ttl) => client.set(key, value, 'EX', ttl),
 		del: (keys) => client.del(...keys),
 		scan: (cursor, pattern) => client.scan(cursor, 'MATCH', pattern, 'COUNT', SCAN_COUNT),
-		sadd: (key, member) =>
-			client.sadd ? client.sadd(key, member) : Promise.reject(missing('sadd')),
-		smembers: (key) =>
-			client.smembers ? client.smembers(key) : Promise.reject(missing('smembers'))
+		eval: (script, keys, args) =>
+			client.eval ? client.eval(script, keys.length, ...keys, ...args) : missing_eval()
 	};
 }
 
@@ -69,16 +65,15 @@ type NodeRedis = ValkeyLike & {
 
 function node_redis(client: NodeRedis): Dialect {
 	const c = client as unknown as {
-		set(key: string, value: string, options: { EX: number }): Promise<unknown>;
 		del(keys: string[]): Promise<unknown>;
 		scan(cursor: string, options: { MATCH: string; COUNT: number }): Promise<unknown>;
+		eval?(script: string, options: { keys: string[]; arguments: string[] }): Promise<unknown>;
 	};
 	return {
-		set: (key, value, ttl) => c.set(key, value, { EX: ttl }),
 		del: (keys) => c.del(keys),
 		scan: (cursor, pattern) => c.scan(cursor, { MATCH: pattern, COUNT: SCAN_COUNT }),
-		sadd: (key, member) => client.sAdd(key, member),
-		smembers: (key) => client.sMembers(key)
+		eval: (script, keys, args) =>
+			c.eval ? c.eval(script, { keys, arguments: args }) : missing_eval()
 	};
 }
 
@@ -90,7 +85,8 @@ const is_node_redis = (client: ValkeyLike): client is NodeRedis =>
  * {@link ValkeyLike}; ogygia takes no Redis dependency). Keys are `og:a:<path>` with `EX` as the
  * TTL backstop; prefix eviction is a cursor SCAN of ogygia's keys alone, so no index can drift.
  * Each `og.source` tag is a SET of paths whose expiry a put only ever extends, to the longest
- * lifetime among its members.
+ * lifetime among its members. A put and a tag eviction are each one Lua script (`EVAL`), so
+ * replicas sharing the server never leave a page that no tag reaches.
  */
 export class ValkeyStore implements PostrenderStore {
 	#client: ValkeyLike;
@@ -112,18 +108,8 @@ export class ValkeyStore implements PostrenderStore {
 		}
 	}
 
-	async put(
-		key: string,
-		entry: PostrenderEntry,
-		{ ttl, tags }: PostrenderPutOptions
-	): Promise<void> {
-		await this.#speak.set(KEY_NS + key, JSON.stringify(entry), ttl);
-		for (const tag of tags ?? []) {
-			await this.#speak.sadd(TAG_NS + tag, key);
-			// @why `EXPIRE … GT` treats a set with no expiry as never expiring, so it would never set the first one; TTL then EXPIRE does (test: test/postrender.test.ts › a longer-lived entry extends the tag set)
-			const left = await this.#read_ttl(TAG_NS + tag);
-			if (left === null || left < ttl) await this.#client.expire?.(TAG_NS + tag, ttl);
-		}
+	async put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions): Promise<void> {
+		await put_indexed(this.#speak.eval, key, entry, options);
 	}
 
 	async evict(key: string): Promise<void> {
@@ -137,18 +123,7 @@ export class ValkeyStore implements PostrenderStore {
 	}
 
 	async evictByTag(tag: string): Promise<string[]> {
-		const members = await this.#speak.smembers(TAG_NS + tag);
-		if (members.length) await this.#speak.del(members.map((m) => KEY_NS + m));
-		await this.#speak.del([TAG_NS + tag]);
-		return members;
-	}
-
-	/** Seconds left on a key (-1 = no expiry), or null when the client has no TTL command. */
-	async #read_ttl(key: string): Promise<number | null> {
-		const client = this.#client;
-		if (client.ttl) return Number(await client.ttl(key));
-		if (client.TTL) return Number(await client.TTL(key));
-		return null;
+		return evict_tag(this.#speak.eval, this.#speak.del, tag);
 	}
 
 	async #scan_prefix(prefix: string, on_keys: (keys: string[]) => Promise<void>): Promise<void> {
