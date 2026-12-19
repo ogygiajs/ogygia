@@ -2998,7 +2998,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'fell_unheard',
 				breaks: 'Heard',
-				what: "a throw in the chunk path after the stream stopped (the page generator's, or a late region whose value cannot bake) is an unhandled rejection when it comes up a next that a layer asked for before its yield and no wait holds, which ends a Node server that runs with the default `--unhandled-rejections=throw`"
+				what: 'a page generator that throws after the stream stopped is an unhandled rejection when its throw comes up a next that a layer asked for before its yield and no wait holds, which ends a Node server that runs with the default `--unhandled-rejections=throw`'
 			},
 			{
 				name: 'throw_no_card',
@@ -3031,7 +3031,7 @@ export const MODELS: readonly Model[] = [
 				what: 'after the visitor leaves, the page generator is held at its next yield and never ended, so its `finally` (a cursor closed, say) never runs'
 			}
 		],
-		today: [{ bug: 'throw_ends_all', issue: 2942 }],
+		today: [],
 		rig: {
 			sizes: { MaxYields: '1', MaxRegions: '2' },
 			rests: late_stream_rests,

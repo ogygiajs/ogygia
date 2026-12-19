@@ -1,6 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scope } from '@ogygia/machine';
-import { bake_yield, stream_document, type LateChunk } from '../src/stream.ts';
+import {
+	bake_yield,
+	late_region_chunks,
+	merge_chunks,
+	own_page,
+	page_slot_chunks,
+	stream_document,
+	until_drained,
+	type LateChunk
+} from '../src/stream.ts';
 
 const DOC = '<html><head></head><body><main></main></body></html>';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -77,6 +86,57 @@ describe('a streamed response', () => {
 		request.close();
 		await sleep(30);
 		expect(seen.ended).toBe(true);
+	});
+});
+
+describe('a late part that fails', () => {
+	const late = (ms: number, v: unknown) => sleep(ms).then(() => v);
+	const card_in = (slot: string) =>
+		new RegExp(`<template data-og-late="${slot}"><div data-og-late-error`);
+	const none = () => null;
+	afterEach(() => void vi.restoreAllMocks());
+
+	it('fills the page slot with its card when the page throws, and still streams every late region pending', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		async function* page(): AsyncGenerator<unknown> {
+			yield '<p>first</p>';
+			throw new Error('the page failed');
+		}
+		const request = scope();
+		const gen = page();
+		await gen.next();
+		const rest = merge_chunks(
+			page_slot_chunks(own_page(gen, request)),
+			late_region_chunks([{ id: 'r1', promise: late(10, '<p>region one</p>') }])
+		);
+		const html = await stream_document(
+			DOC,
+			new Response(''),
+			until_drained(rest, none),
+			'pg',
+			request
+		).text();
+		expect(html).toMatch(card_in('pg'));
+		expect(html).toContain('<template data-og-late="r1"><p>region one</p></template>');
+		expect(html.endsWith('</body></html>')).toBe(true);
+	});
+
+	it('gives a late region whose value cannot bake its own card, and still streams the others', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const rest = late_region_chunks([
+			{ id: 'r1', promise: late(0, 42) },
+			{ id: 'r2', promise: late(10, '<p>region two</p>') }
+		]);
+		const html = await stream_document(
+			DOC,
+			new Response(''),
+			until_drained(rest, none),
+			'pg'
+		).text();
+		expect(html).toMatch(card_in('r1'));
+		expect(html).toContain('<template data-og-late="r2"><p>region two</p></template>');
+		expect(html).not.toMatch(card_in('pg'));
+		expect(html.endsWith('</body></html>')).toBe(true);
 	});
 });
 
