@@ -363,4 +363,35 @@ describe('a name the build reads is the binding in scope where it is written', (
 			)
 		).toMatch(/max/);
 	});
+
+	test('a const object some code could change is read at runtime', () => {
+		const OPTS = "const OPTS = { name: 'x', run: async () => 1, max: 8 };";
+		kept('flights', OPTS, 'Object.assign(OPTS, { max: -1 });', 'export const a = flights(OPTS);');
+		kept(
+			'flights',
+			OPTS,
+			'declare function mutate(o: object): void;',
+			'mutate(OPTS);',
+			'export const a = flights(OPTS);'
+		);
+		kept('flights', OPTS, 'const o = OPTS;', 'o.max = -1;', 'export const a = flights(OPTS);');
+		kept('flights', `export ${OPTS}`, 'export const a = flights(OPTS);');
+		kept(
+			'queue',
+			'const OPTS = { windows: [{ max: 1, holds: () => true }] };',
+			'const w = OPTS.windows;',
+			'w[0]!.max = 0;',
+			'export const a = queue(OPTS);'
+		);
+	});
+
+	test('a const object only read by member or passed to a maker is read at build', () => {
+		const code = out(
+			"const OPTS = { name: 'x', run: async () => 1, max: 8 };",
+			'export const m: number = OPTS.max;',
+			'export type O = typeof OPTS;',
+			'export const a = flights(OPTS);'
+		);
+		expect(code).toContain('trustedFlights(');
+	});
 });
