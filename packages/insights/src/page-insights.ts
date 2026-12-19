@@ -2447,17 +2447,20 @@ export function analyze_page(
 			.filter((f) => f.how === 'downloaded')
 			.sort((a, b) => b.bytes - a.bytes);
 		const total = page.visit?.refetched_total;
-		const revalidated_n = total?.revalidated ?? revalidated.length;
-		const downloaded_n = total?.downloaded ?? downloaded.length;
-		const downloaded_bytes = total?.bytes ?? downloaded.reduce((a, f) => a + f.bytes, 0);
+		const revalidated_n = Math.max(total?.revalidated ?? 0, revalidated.length);
+		const downloaded_n = Math.max(total?.downloaded ?? 0, downloaded.length);
+		const downloaded_bytes = Math.max(
+			total?.bytes ?? 0,
+			downloaded.reduce((a, f) => a + f.bytes, 0)
+		);
 		const parts: string[] = [];
 		if (revalidated_n) {
 			// (the requests overlap: the slowest is what the page waited, not their sum)
-			const slowest = revalidated.length
-				? revalidated_n === 1
-					? ` (${Math.round(revalidated[0].ms)} ms)`
-					: `, the slowest ${Math.round(revalidated[0].ms)} ms`
-				: '';
+			let slowest = '';
+			if (revalidated.length && revalidated_n === 1)
+				slowest = ` (${Math.round(revalidated[0].ms)} ms)`;
+			else if (revalidated.length)
+				slowest = `, the slowest ${revalidated_n > revalidated.length ? 'named ' : ''}${Math.round(revalidated[0].ms)} ms`;
 			const named = revalidated.length ? ` (${list(revalidated.map(name), revalidated_n)})` : '';
 			parts.push(
 				`${revalidated_n === 1 ? 'one was' : `${revalidated_n} were`} revalidated with the server${named}: a round trip each${slowest}, for ${revalidated_n === 1 ? 'a file' : 'files'} that cannot change`
