@@ -7,7 +7,8 @@
 //   (1) a wide fan-out over a deep shared chain reads each module at most once per build;
 //   (2) a registry behind a plain helper still resolves to the client-leg variant;
 //   (3) a cycle whose far side reaches a registry resolves positive from either entry point, and a
-//       cycle that reaches nothing resolves negative — no early, wrong memo either way.
+//       cycle that reaches nothing resolves negative — no early, wrong memo either way;
+//   (4) one import cycle of diamonds (2^N paths) is walked in time linear in its files and edges.
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,6 +19,7 @@ import { dedent } from '@ogygia/core/contract';
 
 const FAN = 40;
 const DEPTH = 30;
+const RING = 14;
 const QUERY = '?og-registry-client';
 
 let root = '';
@@ -192,6 +194,27 @@ beforeAll(() => {
 	write('src/lib/edge/r.svelte.ts', registry_src.replace('./Block', '../Block'));
 	write('node_modules/pkg/index.ts', `export { blocks } from '../../src/lib/registry';\n`);
 	write('src/lib/edge/via-pkg.ts', `export { blocks } from '../../../node_modules/pkg/index';\n`);
+
+	// (5) rings of diamonds: j0 → a1,b1 → j1 → … → jN → j0; in `live`, jN also imports the registry
+	for (const ring of ['dead', 'live'])
+		for (let i = 0; i <= RING; i++) {
+			const far =
+				ring === 'live'
+					? `import { j } from './j0';\nimport { blocks } from '../../registry';\nexport const jN = [j, blocks];\n`
+					: `import { j } from './j0';\nexport const jN = j;\n`;
+			write(
+				`src/lib/ring/${ring}/j${i}.ts`,
+				i < RING
+					? `import { a } from './a${i + 1}';\nimport { b } from './b${i + 1}';\nexport const j = [a, b];\n`
+					: far
+			);
+			if (i > 0)
+				for (const x of ['a', 'b'])
+					write(
+						`src/lib/ring/${ring}/${x}${i}.ts`,
+						`import { j } from './j${i}';\nexport const ${x} = j;\n`
+					);
+		}
 });
 
 afterAll(() => {
@@ -280,5 +303,35 @@ describe('registry reach walk', () => {
 				resolve: refusing
 			})
 		).toBeNull();
+	});
+
+	test('one import cycle of diamonds is walked in time linear in its files and edges', async () => {
+		const files = 3 * RING + 1;
+		const edges = 4 * RING + 1;
+		for (const ring of ['dead', 'live']) {
+			const { compiler } = make_compiler();
+			compiler.prescan();
+			const index = compiler.program.host_index;
+			const has = index.has.bind(index);
+			let visits = 0;
+			index.has = (key: string) => {
+				visits++;
+				return has(key);
+			};
+			const got = await client_resolve(compiler, `./../../lib/ring/${ring}/j0`, page('cyc'));
+			expect(visits, `${ring}: ${files} files, ${edges} edges`).toBeLessThanOrEqual(
+				4 * (files + edges)
+			);
+			const member = (rel: string) => lib(`ring/${ring}/${rel}.ts`);
+			const expected = (rel: string) => (ring === 'live' ? member(rel) + QUERY : null);
+			expect(got).toBe(expected('j0'));
+			const after = visits;
+			for (const rel of ['a1', 'b7', `j${RING}`, 'j3'])
+				expect(
+					await client_resolve(compiler, `./../../lib/ring/${ring}/${rel}`, page('cyc')),
+					rel
+				).toBe(expected(rel));
+			expect(visits - after, `${ring}: every member answers from the memo`).toBe(0);
+		}
 	});
 });
