@@ -38,6 +38,7 @@ export { defineMacro, namesOf, type Macro } from './macro.ts';
 export { refuseReserved, vocabulary, type Vocabulary } from './vocabulary.ts';
 export { parseSync } from './oxc.ts';
 export { parse, runtimeOf, type Mode, type Runtimes } from './unit.ts';
+export { isReference, moduleScopes } from './scopes.ts';
 export { Tracker, type Binding, type Classifier, type Where } from './tracker.ts';
 export { pipeline, step, type Step } from './pipeline.ts';
 export { writeGenerated, type Module, type WriteOptions } from './generated.ts';

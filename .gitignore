@@ -95,3 +95,8 @@ internal/repro-ogygia-footer/
 /internal/sim/plans/
 # a shrink's regression test and hand probes: test/found holds only tests put there on purpose
 /internal/sim/.scratch/
+# temp folders tests make beside themselves (removed after each run; left behind when one is cut short)
+/internal/macros/test/.types-*/
+/internal/macros/test/.run-*/
+/packages/machine/test/.fold-*/
+/internal/compilerkit/test/.checker-*/
