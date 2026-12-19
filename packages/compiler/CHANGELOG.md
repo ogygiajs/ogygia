@@ -1,5 +1,22 @@
 # @ogygia/compiler
 
+## 0.20.0
+
+### Minor Changes
+
+- [#2792](https://github.com/ogygiajs/ogygia/pull/2792) [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A CDN can cache a server island whose preset sets `public: 'same-for-every-visitor'` and `sMaxAge`; it renders as a logged-out visitor.
+
+### Patch Changes
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A markdown page's scripts and expressions are found with its markdown format's own parser (mdsvex 1.x for `@ogygia/content`), so a fence or code span is never read as Svelte, as mdsvex reads it; `micromark` is no longer a dependency.
+
+- [#2973](https://github.com/ogygiajs/ogygia/pull/2973) [`62bd77c`](https://github.com/ogygiajs/ogygia/commit/62bd77cdf09fda58d2a1ff16ba8eb2c6c3283578) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A build whose source has one large import cycle, or a ring of barrel files, no longer hangs: the registry check and the barrel export walk visit each module of the cycle once instead of once per path into it.
+
+- [#2382](https://github.com/ogygiajs/ogygia/pull/2382) [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A module imported as text (`?raw`, `?url`, `?inline`, `?worker`, `?sharedworker`) runs no macro and no markdown step, so importing a markdown page `?raw` no longer fails the build with `macro_in_markup`.
+- Updated dependencies [[`8da911c`](https://github.com/ogygiajs/ogygia/commit/8da911cf05e1819aaa665ad807c55e8722933e9d), [`5cda1a1`](https://github.com/ogygiajs/ogygia/commit/5cda1a108c72a660e39b5272cd7872f95b7e49be), [`51f8c52`](https://github.com/ogygiajs/ogygia/commit/51f8c52c54ff7eb2c7b3d14deb35f44547d8ff60), [`8733992`](https://github.com/ogygiajs/ogygia/commit/87339922072c53d6847542f3c6945c4387092ac6), [`af767f4`](https://github.com/ogygiajs/ogygia/commit/af767f4c8a67454d4a59a2a93a3f3ac8749719c3), [`8733992`](https://github.com/ogygiajs/ogygia/commit/87339922072c53d6847542f3c6945c4387092ac6), [`f395962`](https://github.com/ogygiajs/ogygia/commit/f3959628027ddd53f2a4a71db5750882897017de), [`5cda1a1`](https://github.com/ogygiajs/ogygia/commit/5cda1a108c72a660e39b5272cd7872f95b7e49be), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a), [`7112813`](https://github.com/ogygiajs/ogygia/commit/71128138e1102b6851f6ceb858cb483cb30da36e), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`e1fc540`](https://github.com/ogygiajs/ogygia/commit/e1fc5408f9c40e6739d5aa696faa82361b9ad106), [`1a35aca`](https://github.com/ogygiajs/ogygia/commit/1a35aca3a4032e6f915bd77ed827ff38f4ecd49d), [`a160b0a`](https://github.com/ogygiajs/ogygia/commit/a160b0a61728747aa9122861c417e59fe6583bac), [`b127152`](https://github.com/ogygiajs/ogygia/commit/b127152d2c895ca5366e33d1ad88d101517e3dd8), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`337b94e`](https://github.com/ogygiajs/ogygia/commit/337b94ed3fac5393d210b9a6dbf207e848b87e83), [`e7f696e`](https://github.com/ogygiajs/ogygia/commit/e7f696e4e2197606b9c1884d9e130ce6ccfb42ee), [`0c1e1c6`](https://github.com/ogygiajs/ogygia/commit/0c1e1c6936745d4260e539c0f2e265daf172a5cc), [`2b7d179`](https://github.com/ogygiajs/ogygia/commit/2b7d17983ab60745493bb6d68997342420c23a91), [`51f8c52`](https://github.com/ogygiajs/ogygia/commit/51f8c52c54ff7eb2c7b3d14deb35f44547d8ff60), [`d0a8418`](https://github.com/ogygiajs/ogygia/commit/d0a841871ecf314cc67d9d537f261ffe07f195c8), [`8a2805a`](https://github.com/ogygiajs/ogygia/commit/8a2805a7eff7bf388904330f8983f6d8f14e3b66), [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3)]:
+  - @ogygia/core@0.20.0
+  - @ogygia/machine@0.20.0
+
 ## 0.19.4
 
 ### Patch Changes

@@ -8,6 +8,14 @@ changeset, written by the release: do not edit by hand.
 
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.20.0
+
+### Patch Changes
+
+- Updated dependencies [[`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`62bd77c`](https://github.com/ogygiajs/ogygia/commit/62bd77cdf09fda58d2a1ff16ba8eb2c6c3283578), [`88e1550`](https://github.com/ogygiajs/ogygia/commit/88e1550497a7100e60cf708ff8a4229a5c4d91b3), [`8da911c`](https://github.com/ogygiajs/ogygia/commit/8da911cf05e1819aaa665ad807c55e8722933e9d), [`5cda1a1`](https://github.com/ogygiajs/ogygia/commit/5cda1a108c72a660e39b5272cd7872f95b7e49be), [`51f8c52`](https://github.com/ogygiajs/ogygia/commit/51f8c52c54ff7eb2c7b3d14deb35f44547d8ff60), [`8733992`](https://github.com/ogygiajs/ogygia/commit/87339922072c53d6847542f3c6945c4387092ac6), [`af767f4`](https://github.com/ogygiajs/ogygia/commit/af767f4c8a67454d4a59a2a93a3f3ac8749719c3), [`8733992`](https://github.com/ogygiajs/ogygia/commit/87339922072c53d6847542f3c6945c4387092ac6), [`f395962`](https://github.com/ogygiajs/ogygia/commit/f3959628027ddd53f2a4a71db5750882897017de), [`5cda1a1`](https://github.com/ogygiajs/ogygia/commit/5cda1a108c72a660e39b5272cd7872f95b7e49be), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a), [`7112813`](https://github.com/ogygiajs/ogygia/commit/71128138e1102b6851f6ceb858cb483cb30da36e), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`e1fc540`](https://github.com/ogygiajs/ogygia/commit/e1fc5408f9c40e6739d5aa696faa82361b9ad106), [`1a35aca`](https://github.com/ogygiajs/ogygia/commit/1a35aca3a4032e6f915bd77ed827ff38f4ecd49d), [`a160b0a`](https://github.com/ogygiajs/ogygia/commit/a160b0a61728747aa9122861c417e59fe6583bac), [`b127152`](https://github.com/ogygiajs/ogygia/commit/b127152d2c895ca5366e33d1ad88d101517e3dd8), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322), [`337b94e`](https://github.com/ogygiajs/ogygia/commit/337b94ed3fac5393d210b9a6dbf207e848b87e83)]:
+  - @ogygia/compiler@0.20.0
+  - @ogygia/core@0.20.0
+
 ## 0.19.4
 
 ### Patch Changes
