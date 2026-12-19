@@ -48,10 +48,12 @@ export interface LateChunk {
 	html: string;
 }
 
-/** A page generator and its one owner: closing `owner` ends `gen`. */
+/** A page generator and its one owner: closing `owner` ends `gen`, and `ended` settles once its
+ *  `return()` has (a throw from its `finally` is said, never thrown). */
 export interface OwnedPage {
 	gen: AsyncGenerator<unknown>;
 	owner: Scope;
+	ended: Promise<unknown>;
 }
 
 /** Owns a page GENERATOR from the moment it is made, so every way out ends it once and its
@@ -59,12 +61,15 @@ export interface OwnedPage {
  *  A throw from that `finally` is said as `request_cleanup_failed`. */
 export function own_page(gen: AsyncGenerator<unknown>, request: Scope): OwnedPage {
 	const owner = request.child();
-	owner.defer(() => void gen.return(undefined).catch(cleanup_failed));
-	return { gen, owner };
+	const ended = new Promise<unknown>((settle) => {
+		owner.defer(() => settle(gen.return(undefined).catch(cleanup_failed)));
+	});
+	return { gen, owner, ended };
 }
 
 /** Adapt an owned page generator's remaining yields into page-slot chunks (bake included). However
- *  it ends (done, a throw, or a stop at a yield), it closes the generator's owner. */
+ *  it ends (done, a throw, or a stop at a yield), it closes the generator's owner and waits for the
+ *  generator's `finally` to end, so nothing follows (an error card, the close) while it still runs. */
 export async function* page_slot_chunks(page: OwnedPage): AsyncGenerator<LateChunk> {
 	try {
 		for (;;) {
@@ -74,6 +79,7 @@ export async function* page_slot_chunks(page: OwnedPage): AsyncGenerator<LateChu
 		}
 	} finally {
 		page.owner.close();
+		await page.ended;
 	}
 }
 
