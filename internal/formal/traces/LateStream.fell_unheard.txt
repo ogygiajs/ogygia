@@ -1,0 +1,28 @@
+LateStream, with the planted bug fell_unheard: a page generator that throws after its stream stopped is an unhandled rejection, which ends a Node server that runs with the default `--unhandled-rejections=throw`
+It breaks Heard. Main still has this bug: #2943.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Leaves.
+     open: TRUE
+       -> FALSE
+     st: "streaming"
+       -> "left"
+3. Owed by.
+     pg: "running"
+       -> "fell"
+     unheard: FALSE
+       -> TRUE

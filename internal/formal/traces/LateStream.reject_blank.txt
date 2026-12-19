@@ -1,0 +1,23 @@
+LateStream, with the planted bug reject_blank: a late region whose promise rejects fills its slot with html, not its error card
+It breaks OwnPart.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Owed by.
+     reg: <<"pending", "none">>
+       -> <<"rejected", "none">>
+     rs: <<"none", "none">>
+       -> <<"html", "none">>

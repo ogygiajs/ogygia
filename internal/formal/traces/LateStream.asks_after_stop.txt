@@ -1,0 +1,32 @@
+LateStream, with the planted bug asks_after_stop: after the visitor leaves, the page generator is asked for more chunks: each layer that holds it asks its source for the next before it hears the stop
+It breaks NotAskedAfter. Main still has this bug: #2940.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Leaves.
+     lag: "none"
+       -> "ud"
+     open: TRUE
+       -> FALSE
+     st: "streaming"
+       -> "left"
+3. Owed by.
+     ys: 0
+       -> 1
+     lag: "ud"
+       -> "mg"
+     asked: FALSE
+       -> TRUE

@@ -1,0 +1,29 @@
+LateStream, with the planted bug throw_ends_all: a page generator that throws ends the whole stream, so every late region still pending is dropped and its slot keeps its fallback for good
+It breaks Drained. Main still has this bug: #2942.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Owed by.
+     pcard: FALSE
+       -> TRUE
+     tail: FALSE
+       -> TRUE
+     pg: "running"
+       -> "threw"
+     open: TRUE
+       -> FALSE
+     st: "streaming"
+       -> "closed"
