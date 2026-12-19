@@ -1,0 +1,22 @@
+LateStream, with the planted bug left_open: a request that ends while its page streams leaves the body open: nothing more is written and it never closes, so a reader of it waits for ever
+It breaks EndsWithRequest. Main still has this bug: #2939.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     lrn = FALSE
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Request ends.
+     st: "streaming"
+       -> "ended"

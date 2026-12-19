@@ -1,0 +1,33 @@
+LateStream, with the planted bug never_ended: after the visitor leaves, the page generator is held at its next yield and never ended, so its `finally` (a cursor closed, say) never runs
+It breaks SourceEnds. Main still has this bug: #2941.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     lrn = FALSE
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Leaves.
+     open: TRUE
+       -> FALSE
+     st: "streaming"
+       -> "left"
+3. Region hangs.
+     reg: <<"pending", "none">>
+       -> <<"hung", "none">>
+4. Owed by.
+     ys: 0
+       -> 1
+     pg: "running"
+       -> "parked"
+Then nothing more happens, for ever.

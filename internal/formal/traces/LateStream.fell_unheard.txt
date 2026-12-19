@@ -1,0 +1,29 @@
+LateStream, with the planted bug fell_unheard: a throw in the chunk path after the stream stopped (the page generator's, or a late region whose value cannot bake) is an unhandled rejection when it comes up a next that a layer asked for before its yield and no wait holds, which ends a Node server that runs with the default `--unhandled-rejections=throw`
+It breaks Heard. Main still has this bug: #2943.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     lrn = FALSE
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Leaves.
+     open: TRUE
+       -> FALSE
+     st: "streaming"
+       -> "left"
+3. Owed by.
+     pg: "running"
+       -> "fell"
+     unheard: FALSE
+       -> TRUE

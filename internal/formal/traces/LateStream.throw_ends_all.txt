@@ -1,0 +1,30 @@
+LateStream, with the planted bug throw_ends_all: any throw in the chunk path ends the whole stream, so every late region still pending is dropped and its slot keeps its fallback for good: a page generator that throws, or a late region whose value cannot bake (`stream_yield_invalid` rejects the race, so the page slot gets the card and that region's own slot gets none)
+It breaks Drained. Main still has this bug: #2942.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     lrn = FALSE
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Owed by.
+     pcard: FALSE
+       -> TRUE
+     tail: FALSE
+       -> TRUE
+     pg: "running"
+       -> "threw"
+     open: TRUE
+       -> FALSE
+     st: "streaming"
+       -> "closed"

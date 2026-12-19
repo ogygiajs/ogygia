@@ -120,6 +120,13 @@ function batch_stream_rests(s: Readonly<Record<string, unknown>>): boolean {
 	return s.cl === 'ended' && s.sv !== 'streaming' && rd.every((r) => r !== 'rendering');
 }
 
+/** LateStream: the stream stopped or closed and nothing of the page's or the regions' is still to
+ *  end (no chunk being made, no region pending), so the next walk starts clean. */
+function late_stream_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const reg = s.reg as string[];
+	return s.st !== 'streaming' && s.pg !== 'running' && reg.every((r) => r !== 'pending');
+}
+
 /** StoredPage: no request half done (each idle or answered) and no clear out. */
 function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
 	const ph = s.ph as string[];
@@ -2952,6 +2959,91 @@ export const MODELS: readonly Model[] = [
 			rests: batch_stream_rests,
 			test: 'packages/core/test/formal-batch-stream.test.ts',
 			apart: 'packages/core/test/formal-batch-stream-apart.test.ts',
+			unseen: {}
+		}
+	},
+	{
+		name: 'LateStream',
+		code: ['packages/router/src/stream.ts', 'packages/router/src/router.ts'],
+		states: 3678,
+		constants: { MaxYields: '2', MaxRegions: '2' },
+		invariants: [
+			'EndsWithRequest',
+			'NothingAfterEnd',
+			'NotAskedAfter',
+			'Heard',
+			'Carded',
+			'OwnPart',
+			'Drained',
+			'TailLast'
+		],
+		properties: [],
+		liveness: ['SourceEnds'],
+		bugs: [
+			{
+				name: 'left_open',
+				breaks: 'EndsWithRequest',
+				what: 'a request that ends while its page streams leaves the body open: nothing more is written and it never closes, so a reader of it waits for ever'
+			},
+			{
+				name: 'writes_after_stop',
+				breaks: 'NothingAfterEnd',
+				what: 'a late region that settles after the stream stopped is still written into it'
+			},
+			{
+				name: 'asks_after_stop',
+				breaks: 'NotAskedAfter',
+				what: 'after the visitor leaves, the page generator is asked for more chunks: each layer that holds it asks its source for the next before it hears the stop'
+			},
+			{
+				name: 'fell_unheard',
+				breaks: 'Heard',
+				what: "a throw in the chunk path after the stream stopped (the page generator's, or a late region whose value cannot bake) is an unhandled rejection when it comes up a next that a layer asked for before its yield and no wait holds, which ends a Node server that runs with the default `--unhandled-rejections=throw`"
+			},
+			{
+				name: 'throw_no_card',
+				breaks: 'Carded',
+				what: 'a page generator that throws while its page streams puts no error card in the page slot'
+			},
+			{
+				name: 'reject_blank',
+				breaks: 'OwnPart',
+				what: 'a late region whose promise rejects, or whose value cannot bake, fills its slot with html, not its error card'
+			},
+			{
+				name: 'throw_ends_all',
+				breaks: 'Drained',
+				what: "any throw in the chunk path ends the whole stream, so every late region still pending is dropped and its slot keeps its fallback for good: a page generator that throws, or a late region whose value cannot bake (`stream_yield_invalid` rejects the race, so the page slot gets the card and that region's own slot gets none)"
+			},
+			{
+				name: 'nest_dropped',
+				breaks: 'Drained',
+				what: 'a region registered inside a late region is never taken, so the stream closes with its slot unfilled'
+			},
+			{
+				name: 'no_tail',
+				breaks: 'TailLast',
+				what: 'the stream closes without the tail (`</body></html>`)'
+			},
+			{
+				name: 'never_ended',
+				breaks: 'SourceEnds',
+				what: 'after the visitor leaves, the page generator is held at its next yield and never ended, so its `finally` (a cursor closed, say) never runs'
+			}
+		],
+		today: [
+			{ bug: 'left_open', issue: 2939 },
+			{ bug: 'asks_after_stop', issue: 2940 },
+			{ bug: 'never_ended', issue: 2941 },
+			{ bug: 'throw_ends_all', issue: 2942 },
+			{ bug: 'fell_unheard', issue: 2943 }
+		],
+		rig: {
+			sizes: { MaxYields: '1', MaxRegions: '2' },
+			rests: late_stream_rests,
+			test: 'packages/router/test/formal-late-stream.test.ts',
+			apart: 'packages/router/test/formal-late-stream-apart.test.ts',
+			bug_sizes: { writes_after_stop: { MaxYields: '2' } },
 			unseen: {}
 		}
 	},

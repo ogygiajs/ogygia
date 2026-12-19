@@ -236,12 +236,27 @@ const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/postrender/src/memory-store.ts'
 ]);
 
+/** The code the late stream's rig (LateStream) drives: the router's streamed page, the router that
+ *  composes it (the model's `code`), and the core modules it calls that a walk runs (the late wire,
+ *  the markup cuts, the escape, the request's cleanup report, the server's messages). Its walks from where each planted bug forks and its walks told apart run only in
+ *  `formal-rig`, so a change to it runs that job too. */
+const LATE_STREAM_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/router/src/stream.ts',
+	'packages/router/src/router.ts',
+	'packages/router/src/respond.ts',
+	'packages/core/src/server/late-wire.ts',
+	'packages/core/src/messages/server.ts',
+	'packages/core/src/markup-walk.ts',
+	'packages/core/src/escape.ts',
+	'packages/core/src/plugin/request-scope.ts'
+]);
+
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
  *  the server rig's, the batch stream rig's, the router rig's, the devtools dock rig's, the
- *  federation rig's, the flags rig's, the image build end rig's, the content collection rig's and
- *  the stored page rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
+ *  federation rig's, the flags rig's, the image build end rig's, the content collection rig's, the
+ *  stored page rig's and the late stream rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
  *  nightly. */
 function formal_rig_input(f: string): boolean {
@@ -270,6 +285,9 @@ function formal_rig_input(f: string): boolean {
 		POSTRENDER_RIG_CODE.has(f) ||
 		/^packages\/postrender\/test\/formal-[^/]+\.ts$/.test(f) ||
 		f === 'packages/postrender/vitest.config.ts' ||
+		LATE_STREAM_RIG_CODE.has(f) ||
+		/^packages\/router\/test\/formal-[^/]+\.ts$/.test(f) ||
+		f === 'packages/router/vitest.config.ts' ||
 		f.startsWith('packages/machine/src/') ||
 		/^packages\/machine\/test\/formal-[^/]+\.ts$/.test(f) ||
 		f === 'packages/machine/vitest.config.ts' ||
