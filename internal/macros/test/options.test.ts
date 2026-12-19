@@ -336,4 +336,31 @@ describe('a name the build reads is the binding in scope where it is written', (
 			'export const a = flights(OPTS);'
 		);
 	});
+
+	test('a TS parameter property shadows the module const of its name', () => {
+		kept(
+			'flights',
+			'const max = 8;',
+			'export class S {',
+			"	constructor(private max: number) { flights({ name: 'x', run: async () => 1, max }); }",
+			'}'
+		);
+	});
+
+	test('a const in a class static block or a namespace stays inside it', () => {
+		expect(
+			fails(
+				'const max = 0;',
+				'class S { static { const max = 8; } }',
+				"export const a = cache({ name: 'c', max });"
+			)
+		).toMatch(/max/);
+		expect(
+			fails(
+				'const max = 0;',
+				'namespace N { const max = 8; }',
+				"export const a = cache({ name: 'c', max });"
+			)
+		).toMatch(/max/);
+	});
 });
