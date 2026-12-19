@@ -696,3 +696,38 @@ describe("the vanilla door's get() with binary data", () => {
 		expect(Object.isFrozen(value)).toBe(true);
 	});
 });
+
+/** Runs `body` with `proto[key]` replaced by a wrapper that calls the original, as instrumentation does. */
+function with_patched(proto: object, key: string, body: () => void): void {
+	const original = Reflect.get(proto, key) as (...a: unknown[]) => unknown;
+	Object.defineProperty(proto, key, {
+		value: function (this: unknown, ...a: unknown[]) {
+			return original.apply(this, a);
+		},
+		writable: true,
+		configurable: true
+	});
+	try {
+		body();
+	} finally {
+		Object.defineProperty(proto, key, { value: original, writable: true, configurable: true });
+	}
+}
+
+describe('SharedState with built-in methods patched after it loaded', () => {
+	it('a patched Map#delete still deletes from the stored map', () => {
+		const s = new SharedState('t.patched.delete', { byId: new Map([['a', 1]]) });
+		with_patched(Map.prototype, 'delete', () => {
+			expect(s.current.byId.delete('a')).toBe(true);
+		});
+		expect(raw('t.patched.delete')).toEqual({ byId: new Map() });
+	});
+
+	it('a patched Array#push still checks every argument before it changes anything', () => {
+		const s = new SharedState('t.patched.push', { items: ['a'] as unknown[] });
+		with_patched(Array.prototype, 'push', () => {
+			expect_not_plain(() => s.current.items.push('b', () => 1));
+		});
+		expect(raw('t.patched.push')).toEqual({ items: ['a'] });
+	});
+});
