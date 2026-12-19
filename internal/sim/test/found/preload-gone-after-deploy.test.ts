@@ -59,7 +59,8 @@ describe.skipIf(!ready)('found: a region file a deploy took, preloaded again', (
 			Infinity,
 			async (world) => {
 				gone = world.network.exchanges.filter(
-					(e) => e.status === 404 && new URL(e.url).pathname.startsWith('/_app/immutable/og-region.')
+					(e) =>
+						e.status === 404 && new URL(e.url).pathname.startsWith('/_app/immutable/og-region.')
 				).length;
 			},
 			PLAN
