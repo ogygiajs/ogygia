@@ -113,11 +113,12 @@ const SET_CALLS: ReadonlyMap<PropertyKey, SlotCall> = new Map([
 	['isSupersetOf', 'compare'],
 	['isDisjointFrom', 'compare']
 ]);
-const LEAF_CALLS: ReadonlySet<PropertyKey> = new Set(
-	[...Reflect.ownKeys(Date.prototype), ...Reflect.ownKeys(RegExp.prototype)].filter(
-		(key) => key !== 'constructor'
-	)
-);
+const leaf_calls = new Set<PropertyKey>([
+	...Reflect.ownKeys(Date.prototype),
+	...Reflect.ownKeys(RegExp.prototype)
+]);
+leaf_calls.delete('constructor');
+const LEAF_CALLS: ReadonlySet<PropertyKey> = leaf_calls;
 
 type Method = (this: unknown, ...args: unknown[]) => unknown;
 type Keyed = Map<unknown, unknown> | Set<unknown>;

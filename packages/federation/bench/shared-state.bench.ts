@@ -187,3 +187,48 @@ bench(
 		}
 	}
 );
+
+interface Upsert {
+	getOrInsert(key: string, value: number): number;
+}
+
+bench(
+	'shared state: twenty Map.getOrInsert calls on a map of twenty',
+	({ s }) => {
+		const qty = s.current.qty as unknown as Upsert;
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += qty.getOrInsert(`id-${i}`, 0);
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: splicing twenty line objects out one at a time',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += s.current.lines.splice(0, 1)[0]!.qty;
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench('shared state: clearing a map of twenty', ({ s }) => s.current.qty.clear(), {
+	setup: () => ({ s: cart(20) })
+});
+
+bench(
+	'shared state: a set of twenty tags compared with itself',
+	({ s }) => s.current.tags.isSubsetOf(s.current.tags),
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: twenty Date.getTime calls',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += s.current.when.getTime();
+		return n;
+	},
+	{ setup: () => ({ s: new SharedState(`bench.when.${made++}`, { when: new Date(0) }) }) }
+);

@@ -3373,12 +3373,12 @@
 			"reason": "an error made only on a failed hop (a redirect), off the hot path: one template string, constant work; proven in packages/federation/test/peer-redirect.test.ts"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > StateMembrane > #reading > <anonymous>~c71f62",
-			"reason": "Map#get through the state: one identity unwrap, the native get, one wrap, constant work; the bench case 'twenty Map.get calls on a map of twenty' runs it but the gate does not attribute this one-expression arrow; proven in packages/federation/test/shared-state.test.ts"
+			"id": "packages/federation/src/shared-state.ts > StateMembrane > #writes > preventExtensions",
+			"reason": "an error path (a throw is not replayable): builds the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > StateMembrane > #reading > <anonymous>~2f7fa8",
-			"reason": "Map#has / Set#has through the state: one identity unwrap and the native has, constant work; the bench case 'twenty Map.has calls on a map of twenty' runs it but the gate does not attribute this one-expression arrow; proven in packages/federation/test/shared-state.test.ts"
+			"id": "packages/federation/src/shared-state.ts > shut > refuse",
+			"reason": "an error path (a throw is not replayable): one template string for the TypeError a write to the vanilla door's frozen copy throws, constant work; proven in packages/federation/test/shared-state.test.ts"
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > StateMembrane > #not_plain",

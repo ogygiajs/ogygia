@@ -731,3 +731,35 @@ describe('SharedState with built-in methods patched after it loaded', () => {
 		expect(raw('t.patched.push')).toEqual({ items: ['a'] });
 	});
 });
+
+describe('SharedState Map and Set methods that clear, compare or remove', () => {
+	it('Map#clear empties the stored map and publishes, and clearing an empty map publishes nothing', async () => {
+		const s = new SharedState('t.keyed.clear', { byId: new Map([['a', 1]]) });
+		const before = version('t.keyed.clear');
+		s.current.byId.clear();
+		await Promise.resolve();
+		expect(version('t.keyed.clear')).toBe(before + 1);
+		expect(raw('t.keyed.clear')).toEqual({ byId: new Map() });
+		s.current.byId.clear();
+		await Promise.resolve();
+		expect(version('t.keyed.clear')).toBe(before + 1);
+	});
+
+	it('Set#isSubsetOf compares with another set in the state, and with a set of your own', () => {
+		const s = new SharedState('t.keyed.compare', {
+			a: new Set(['x']),
+			b: new Set(['x', 'y'])
+		});
+		expect(s.current.a.isSubsetOf(s.current.b)).toBe(true);
+		expect(s.current.b.isSubsetOf(s.current.a)).toBe(false);
+		expect(s.current.a.isSubsetOf(new Set(['x', 'z']))).toBe(true);
+	});
+
+	it('objects spliced out of a list are still checked, and the removed list is your own', () => {
+		const s = new SharedState('t.keyed.splice', { lines: [{ n: 1 }, { n: 2 }] as Box[] });
+		const removed = s.current.lines.splice(0, 1);
+		expect_not_plain(() => (removed[0]!.fn = () => 1));
+		(removed as unknown[]).push(() => 1);
+		expect(raw('t.keyed.splice')).toEqual({ lines: [{ n: 2 }] });
+	});
+});
