@@ -3962,6 +3962,66 @@
 			"name": "an origin that does not answer: the next is asked"
 		},
 		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > setPrototypeOf > throw:0",
+			"reason": "`throw this.#not_plain(\"Cannot change a value's prototype\");`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a nested object cannot be turned into a class instance by changing its prototype"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:0",
+			"reason": "`throw this.#not_plain(`Cannot use a symbol as a key (${String(p)})`);`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a symbol key throws the membrane error and changes nothing"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:1",
+			"reason": "`throw this.#not_plain(`Cannot define a getter or setter (property: ${\u2026`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a getter defined over an existing field throws the membrane error and changes nothing"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:2",
+			"reason": "`throw this.#not_plain(`Cannot define a read-only property (property: \u2026`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a %s define throws the membrane error and changes nothing"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:3",
+			"reason": "`throw this.#not_plain(`Cannot define a non-configurable property (pro\u2026`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a %s define throws the membrane error and changes nothing"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > leaf > throw:0",
+			"reason": "`throw this.#not_plain(`Cannot detach a stored ArrayBuffer (${String(p)})\u2026`: transfer would detach the store's bytes from every view on them: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "transferring a stored ArrayBuffer throws the membrane error and leaves the store's bytes"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > preventExtensions > throw:0",
+			"reason": "`throw this.#not_plain('Cannot freeze, seal or make a value non-extensible');`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "Object.preventExtensions on a nested object throws before it changes anything"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > branded > catch:0",
+			"reason": "`catch { return false; }`: a captured getter throws exactly when the value lacks its internal slot, so the catch is the brand check answering no: proved: the catch made to rethrow turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "Set#clear empties the stored set and publishes, and clearing an empty set publishes nothing"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > fail > throw:0",
+			"reason": "`throw new kind(message);`: the one TypeError or RangeError a Map or Set method of the state throws for a bad argument or receiver, as the built-in does: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a Set method given %s throws as the built-in does"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > shut > refuse > throw:0",
+			"reason": "`throw new TypeError(`Cannot change a frozen copy of shared state '${name}'\u2026`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "%s written to get() throws and changes nothing"
+		},
+		{
 			"site": "packages/federation/src/shared-state.ts > snapshot > catch:0",
 			"reason": "`catch (e) { throw new OgygiaError('shared_state_not_plain', { name, r…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",

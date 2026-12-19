@@ -48,7 +48,7 @@ export const cart = new SharedState('corp.cart', {
 You write either way:
 
 - *Replace it:* `cart.current = { items: [] }`.
-- *Change it in place:* `cart.current.items.push('sku-1')`. Any nested set or delete is noticed, and a burst of changes, such as a `push`, sends one update per microtask. A `Map`, `Set`, `Date` or `RegExp` inside the value sends an update on every method call, reads included. See [Plain data](#plain-data) for what you can put in.
+- *Change it in place:* `cart.current.items.push('sku-1')`. Any nested set or delete is noticed, and a burst of changes, such as a `push`, sends one update per microtask. A `Map`, `Set`, `Date`, `RegExp`, typed array, `ArrayBuffer`, `DataView` or `URL` inside the value sends an update when a method or setter changes it (`set`, `add`, `delete`, `setTime`, `u8[0] = 1`, `url.pathname = …`, …). Reads such as `get`, `has` and looping over it send none, and so does a write that changes nothing, such as `add` of a member the set already holds, `set` of the value a key already holds, `push()` with nothing to push, `splice(0, 0)`, `delete` of a key the object doesn't hold, or `o.y = o.y`. See [Plain data](#plain-data) for what you can put in.
 
 The name is the whole identity: two builds that use the same name share the value, whatever their initial values say. Prefix names with your organization or domain, as `corp.cart` does, and treat a change of shape as a versioned change of the contracts package. The first build on the page to create a name sets its first value.
 
@@ -56,7 +56,27 @@ The name is the whole identity: two builds that use the same name share the valu
 
 Only plain data enters the store: what [devalue](https://github.com/sveltejs/devalue) can write, which is JSON plus `Date`, `Map`, `Set`, `BigInt`, `RegExp` and the like. A write that replaces the value, `cart.current = …` or the plain-script `set()`, goes through a copy, so the store keeps a snapshot, not a live object, and a reactive proxy becomes plain data. A function, a class instance or a DOM node in it throws [`shared_state_not_plain`](/e/shared_state_not_plain) at the write, with the path devalue reports.
 
-An in-place write, such as `cart.current.items.push(x)` or `cart.current.total = x`, isn't copied or checked today: the store keeps `x` as given, a class instance or a function included, and another build's island then reads a live object from a Svelte runtime that isn't its own ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 10). Push and set only plain data, or replace the whole value when you're not sure. Share facts, and keep live objects on one side.
+An in-place write is checked the same way. `cart.current.items.push(x)`, `cart.current.total = x`, `map.set(k, x)` and `set.add(x)` store a copy of `x`, so a later change to your `x` doesn't reach the store, and a function or class instance in it throws `shared_state_not_plain` before anything changes. Moving an object already in the value, such as `cart.current.saved = cart.current.items[0]`, keeps it as it is. One write copies all its new values together, so an object you pass twice in it, as in `push(o, o)` or `fill(o)`, stays one object in the store, as in plain JavaScript; two writes, `push(o)` then `push(o)`, store two copies. Putting another state's value, or one read from this value, inside a new object you write stores a copy of it.
+
+A few more writes throw `shared_state_not_plain`, because the copy rule couldn't carry them to another build:
+
+- a key that is a symbol;
+- a getter or setter, or a property defined read-only or non-configurable with `Object.defineProperty`;
+- changing an object's prototype;
+- `Object.freeze`, `Object.seal` or `Object.preventExtensions` on an object in the value.
+- `transfer()` or `transferToFixedLength()` on an `ArrayBuffer` in the value, which would detach the store's bytes.
+
+What a `Set` method builds, such as `a.union(b)` or `a.intersection(b)`, is a new set of your own, not part of the value. Writing to it changes nothing in the store, and storing it stores a copy. Every function you hand a method, such as a `forEach` callback or the `has` and `keys` of the set `b`, receives the value's own objects, so a write through them is checked too, and a set of your own that holds objects you read from the value finds them.
+
+A typed array, `ArrayBuffer`, `DataView`, `URL` or boxed primitive in the value works like the plain one, with a few differences, because it is a proxy:
+
+- `u8.subarray()` is a view over the store's bytes, so writing to it changes the value; every other method that builds a new array (`slice`, `map`, …) returns an array of your own.
+- A callback of a typed array method (`map`, `forEach`, …) receives a copy's elements, so it sees the bytes as they were when the method began.
+- `Object.prototype.toString.call(date)` says `[object Object]` for a `Date`, `RegExp` or boxed primitive in the value, and a native function that needs the real object doesn't see one: `new Uint8Array(u8.buffer)` builds an empty array and `structuredClone(u8)` throws. Pass a copy, such as `u8.slice()`, instead.
+
+`Object.assign(cart.current, { a: 1, b: fn })` writes one key at a time, so `a` lands before `b` throws. Plain JavaScript's `Object.assign` stops partway in the same way. The array and `Map`/`Set` methods called on the value (`push`, `splice`, `set`, …) check every argument first, so they change all or nothing. Share facts, and keep live objects on one side.
+
+The value's methods are ogygia's own code, so a built-in another script on the page patches later, such as a getter added to `Object.prototype` or a wrapped `RegExp.prototype.exec`, sees the value's own objects or a copy, never the store's. One limit remains: [devalue](https://github.com/sveltejs/devalue) makes the copy of each value that enters the store, and of the store for the plain-script `get()`, with the page's built-ins as they are at that moment, so a built-in patched after ogygia loaded can see store data there.
 
 ## Seeding
 
@@ -85,7 +105,7 @@ The tag holds JSON, not devalue, and isn't checked by the copy rule, so write pl
 
 ## Plain scripts
 
-Code that isn't Svelte joins through `globalThis.ogygia.shared(name)`, which returns `{ get, set, subscribe }`. `set` goes through the same copy rule, and `subscribe(fn)` calls `fn` with the new value after every write and returns a function that stops it:
+Code that isn't Svelte joins through `globalThis.ogygia.shared(name)`, which returns `{ get, set, subscribe }`. `get()` returns a frozen plain copy of the value: `structuredClone` and `postMessage` take it, and writing to it throws a `TypeError` and changes nothing. To change the value, call `set`, which goes through the same copy rule. `subscribe(fn)` calls `fn` with a frozen copy of the new value after every write and returns a function that stops it:
 
 ```js title=static/legacy-cart.js
 const cart = globalThis.ogygia.shared('corp.cart');
@@ -96,6 +116,8 @@ const stop = cart.subscribe((value) => {
 });
 cart.set({ items: [...cart.get().items, 'sku-9'] });
 ```
+
+Each `get()` makes a new copy, so read it once per change rather than in a loop. A typed array such as a `Uint8Array` can't be frozen, so it stays writable in the copy (the store is never affected). A `RegExp` in the copy isn't frozen either, because `test` and `exec` move its `lastIndex`, but it takes no new properties and can't be recompiled. JavaScript has no frozen `Map`: `Map.prototype.set.call(copy, …)` can still change a copy, though never the store.
 
 The function exists once a module that imports `@ogygia/federation/shared` has loaded on the page, so call it after an island that uses the contract has loaded.
 

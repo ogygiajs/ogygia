@@ -3373,6 +3373,134 @@
 			"reason": "an error made only on a failed hop (a redirect), off the hot path: one template string, constant work; proven in packages/federation/test/peer-redirect.test.ts"
 		},
 		{
+			"id": "packages/federation/src/shared-state.ts > fail",
+			"reason": "an error path (a throw is not replayable): the TypeError or RangeError a state Map or Set method throws for a bad argument or receiver, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > intrinsic",
+			"reason": "module init, run once per captured Map, Set, WeakMap, Date or RegExp operation at load: one Reflect.get; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > accessor",
+			"reason": "module init, run once per captured getter at load (Map and Set size, RegExp source and flags): one descriptor read; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > next_of",
+			"reason": "module init, run twice at load (the Map and Set iterators' next): one empty collection, one iterator and one prototype read; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > filter:0~371fe0",
+			"reason": "module init, run once at load: keeps the RegExp flag getters this runtime has, one descriptor read per flag (eight); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > filter:0~64bd71",
+			"reason": "module init, run once at load: one startsWith per own name of Date.prototype to list the Date setters the vanilla door's frozen copy refuses; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > StateMembrane > #writes > preventExtensions",
+			"reason": "an error path (a throw is not replayable): builds the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > shut > refuse",
+			"reason": "an error path (a throw is not replayable): one template string for the TypeError a write to the vanilla door's frozen copy throws, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > StateMembrane > #not_plain",
+			"reason": "an error path (a throw is not replayable): builds the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > StateMembrane > #writes > setPrototypeOf",
+			"reason": "an error path (a throw is not replayable): one prototype read and compare, then the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > binary",
+			"reason": "module init, run once at load per binary kind (each typed array, ArrayBuffer, DataView): builds the kind's members once; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > binary:2~56ac19",
+			"reason": "the ArrayBuffer kind's byte view: one Uint8Array constructed over the buffer, constant work; its callers (copy, mark, settle) are measured by the binary benches"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > binary:3~ca06ba",
+			"reason": "the ArrayBuffer kind's rebuild: returns the buffer it is given, constant work; its caller (copy) is measured by the binary benches"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > boxed",
+			"reason": "module init, run once at load four times (Number, String, Boolean, BigInt boxes): one intrinsic read and the prototype's members; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > every_getter",
+			"reason": "module init, run once at load per kind with slot getters: one Set of the kind's getter names; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > filter:0~02ce65",
+			"reason": "module init, run once at load: keeps the typed-array constructors this runtime has, one typeof per name (eleven); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > filter:0~5b542c",
+			"reason": "module init, run once at load: keeps the Temporal types this runtime has, one typeof per name; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > leaf",
+			"reason": "module init, run once at load per kind: spreads the kind's defaults and spec into one object; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > leaf > value",
+			"reason": "the default slot value of a kind that has none: returns undefined, constant work; every kind devalue reads through a slot gives its own, so it never runs"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > filter:0~1bf92a",
+			"reason": "module init, run once at load: one startsWith per own name of Date.prototype to list the Date reads that run on the target; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > map:0~c1fe91",
+			"reason": "module init, run once at load: lists the RegExp flag getter names for the RegExp kind's slots (eight); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > map:0~148dbe",
+			"reason": "module init, run once at load: captures each RegExp flag getter, one descriptor read per flag (eight); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > map:0~339b35",
+			"reason": "module init, run once at load: pairs each typed-array name with its constructor, one read per name (eleven); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > map:0~c36180",
+			"reason": "module init, run once at load: builds one kind per typed-array constructor (eleven); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > members_of",
+			"reason": "module init, run once at load per kind: one descriptor read per own key of the kind's prototypes; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > temporal",
+			"reason": "module init, run once at load per Temporal type, only where the runtime has Temporal (this one has not, so it never ran): one prototype read and its members; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > temporal > leaf:1~a81603 > brand",
+			"reason": "the Temporal kinds' brand check: one captured toJSON call in a try, constant work; never ran: this runtime has no Temporal; proven in packages/federation/test/shared-state.test.ts where Temporal exists"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > temporal > leaf:1~a81603 > copy",
+			"reason": "the Temporal kinds' copy: one captured from(), constant work; never ran: this runtime has no Temporal; proven in packages/federation/test/shared-state.test.ts where Temporal exists"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > temporal > leaf:1~a81603 > tag",
+			"reason": "the Temporal kinds' devalue tag: one template string, constant work; never ran: this runtime has no Temporal"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > temporal > leaf:1~a81603 > value",
+			"reason": "the Temporal kinds' slot value: one captured toString call, constant work; never ran: this runtime has no Temporal"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > typed_leaf",
+			"reason": "module init, run once at load per typed-array constructor (eleven): builds the kind's members and replaces subarray; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > typed_leaf > binary:1~c4c3f6 > brand",
+			"reason": "the typed-array kinds' brand, kept for the shape every kind has: one tag compare, constant work; never ran, because leaf_of finds a typed array by its captured toStringTag getter before it tries any brand"
+		},
+		{
 			"id": "packages/federation/src/serve.ts > apply_thaw",
 			"reason": "applies a signed notice through the store's shared hook and passes it on over the network (not recorded); proven in packages/federation/test/thaw-receive.test.ts"
 		},
@@ -4443,38 +4571,6 @@
 		{
 			"id": "packages/postrender/src/adapters/valkey.ts > is_node_redis",
 			"reason": "two method probes on the app's Redis client (not cloneable), once per store; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > evict_tag",
-			"reason": "one tag eviction script through the store's runner (the app's client or the REST API: network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > put_indexed",
-			"reason": "one put script through the store's runner (the app's client or the REST API: network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > put_indexed > map:0~b4d1f4",
-			"reason": "names each tag's set key, one string join per tag, inside a put that goes to the network; proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > scripted",
-			"reason": "wraps the store's runner (holds the app's client: not cloneable), once per put or tag eviction; proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > scripted > <anonymous>~b79271",
-			"reason": "one script through the app's client or the REST API (network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > scripted > <anonymous>~b79271 > catch:0~c86bd9",
-			"reason": "reads a failed script's error message once, on a store that is failing; proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/upstash.ts > UpstashStore > #eval",
-			"reason": "one EVAL over the Upstash REST API (network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > missing_eval",
-			"reason": "makes the coded error for a client with no eval, as a rejected promise (not cloneable), once per write on a misconfigured store; proven in packages/postrender/test/kv-tag-sets.test.ts"
 		},
 		{
 			"id": "packages/postrender/src/adapters/valkey.ts > ordered",
@@ -12215,6 +12311,38 @@
 		{
 			"id": "packages/core/src/runtime/form-continuity.ts > now",
 			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or chosen options, linear in a select's options; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > evict_tag",
+			"reason": "one tag eviction script through the store's runner (the app's client or the REST API: network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > put_indexed",
+			"reason": "one put script through the store's runner (the app's client or the REST API: network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > put_indexed > map:0~b4d1f4",
+			"reason": "names each tag's set key, one string join per tag, inside a put that goes to the network; proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > scripted",
+			"reason": "wraps the store's runner (holds the app's client: not cloneable), once per put or tag eviction; proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > scripted > <anonymous>~b79271",
+			"reason": "one script through the app's client or the REST API (network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > scripted > <anonymous>~b79271 > catch:0~c86bd9",
+			"reason": "reads a failed script's error message once, on a store that is failing; proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/upstash.ts > UpstashStore > #eval",
+			"reason": "one EVAL over the Upstash REST API (network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > missing_eval",
+			"reason": "makes the coded error for a client with no eval, as a rejected promise (not cloneable), once per write on a misconfigured store; proven in packages/postrender/test/kv-tag-sets.test.ts"
 		}
 	]
 }
