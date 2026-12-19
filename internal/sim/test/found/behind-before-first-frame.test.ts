@@ -1,11 +1,12 @@
 // FOUND BY THE SIMULATOR (palaestra, seed 302061542; #2091, and #2092 on /load-scheduler), shrunk
 // to 6 actions; re-picked as seed 13 once a request's fate stopped reading its file's hash (#2110), and as
-// seed 93 once a fork mixed its name into its parent's key (#2962),
-// the plan the same: the visitor goes to /head-budget/via-factory in tab 1, then acts in tab 0 before the
+// seed 433 once a fork mixed its name into its parent's key (#2962), the plan the same: the visitor goes to /head-budget/via-factory in tab 1, then acts in tab 0 before the
 // page's runtime ran, so tab 1 goes behind. Its document was shown as it came, but its visible
 // island never had a frame, and sleeps as a browser's would; a shown fresh load wakes it. The run's
 // end judges the tab as it stands against a fresh load behind another tab, then looks at it (its
-// island wakes then) and judges it against a shown fresh load.
+// island wakes then) and judges it against a shown fresh load. Judged behind only when it was never
+// shown (`tab.seen` in place of `tab.framed` in src/oracles.ts `mpa_equivalent`), each run here
+// says mpa-equivalence: its visible island hydrated in the shown fresh load, asleep in the tab.
 //
 //   1. new tab at /nested-css
 //   2. tab 1: reload
@@ -18,7 +19,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { signature } from '../../src/ci.ts';
 import type { Plan } from '../../src/cli.ts';
 
 const APP = fileURLToPath(new URL('../../../../apps/palaestra', import.meta.url));
@@ -26,7 +26,7 @@ const ready = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
 	existsSync(`${APP}${b}/server/index.js`)
 );
 
-const SEED = 93;
+const SEED = 433;
 const PLAN: Plan = {
 	actions: [
 		{ kind: 'open', path: '/nested-css' },
@@ -40,14 +40,29 @@ const PLAN: Plan = {
 };
 
 describe.skipIf(!ready)('found: a tab behind before its islands had a frame', () => {
-	it('is equal to a fresh load behind another tab (a4fa20c57b)', async () => {
+	it('is equal to a fresh load behind another tab (#2091)', async () => {
 		process.env.SIM_APP = APP;
 		const { run } = await import('../../src/cli.ts');
-		const res = await run(SEED, PLAN.actions.length, Infinity, undefined, PLAN);
-		expect(res.broken.filter((b) => signature(b) === 'a4fa20c57b')).toEqual([]);
+		let shown_never_framed = 0;
+		const res = await run(
+			SEED,
+			PLAN.actions.length,
+			Infinity,
+			async (_, v) => {
+				shown_never_framed = v.tabs.filter(
+					(t) => t.hidden && t.seen.has(t.realm) && !t.framed.has(t.realm)
+				).length;
+			},
+			PLAN
+		);
+		expect(
+			shown_never_framed,
+			'the case it is for: a tab behind, shown as its document came, never framed'
+		).toBeGreaterThan(0);
+		expect(res.broken.filter((b) => b.oracle === 'mpa-equivalence')).toEqual([]);
 	}, 300_000);
 
-	it('is equal to a fresh load behind another tab after a back it was shown for (#2092, found as seed 783825139, re-picked as 82, then 42: f92b8ce3c6)', async () => {
+	it('is equal to a fresh load behind another tab after a back it was shown for (#2092, found as seed 783825139, re-picked as 82, then 392)', async () => {
 		process.env.SIM_APP = APP;
 		const { run } = await import('../../src/cli.ts');
 		const plan: Plan = {
@@ -60,7 +75,22 @@ describe.skipIf(!ready)('found: a tab behind before its islands had a frame', ()
 			],
 			idle: true
 		};
-		const res = await run(42, plan.actions.length, Infinity, undefined, plan);
-		expect(res.broken.filter((b) => signature(b) === 'f92b8ce3c6')).toEqual([]);
+		let shown_never_framed = 0;
+		const res = await run(
+			392,
+			plan.actions.length,
+			Infinity,
+			async (_, v) => {
+				shown_never_framed = v.tabs.filter(
+					(t) => t.hidden && t.seen.has(t.realm) && !t.framed.has(t.realm)
+				).length;
+			},
+			plan
+		);
+		expect(
+			shown_never_framed,
+			'the case it is for: a tab behind, shown as its document came, never framed'
+		).toBeGreaterThan(0);
+		expect(res.broken.filter((b) => b.oracle === 'mpa-equivalence')).toEqual([]);
 	}, 300_000);
 });
