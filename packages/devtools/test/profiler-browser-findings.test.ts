@@ -958,3 +958,111 @@ test('holes in one batch request: a batched hole’s wait is the server’s, nev
 	const missed = f.find((x) => x.code === 'hole-batch-missed')!;
 	expect(missed.message).toContain('The one request for 4 holes (BatchHole ×4) was answered 405');
 });
+
+test('the inline beacon keeps counting content-named files refetched past the forty it names', async () => {
+	const { BEACON_STANDALONE_TAG } = await import('../src/profiler/amondin-tag.ts');
+	const listeners: Record<string, () => void> = {};
+	const sent: string[] = [];
+	const doc = {
+		visibilityState: 'hidden',
+		baseURI: 'https://a.test/p',
+		querySelector: (s: string) =>
+			s.startsWith('head > meta') ? { getAttribute: () => '/__profiler/amondin' } : null,
+		querySelectorAll: () => [],
+		addEventListener: (t: string, f: () => void) => (listeners[t] = f)
+	};
+	class PO {
+		observe() {}
+		disconnect() {}
+		static supportedEntryTypes = ['paint'];
+	}
+	const file = (i: number, transfer: number, body: number) => ({
+		name: `https://a.test/_app/immutable/chunk-${i}.js`,
+		initiatorType: 'script',
+		transferSize: transfer,
+		encodedBodySize: body,
+		decodedBodySize: body,
+		startTime: 1,
+		responseEnd: 2,
+		duration: 1
+	});
+	const entries = [
+		...Array.from({ length: 42 }, (_, i) => file(i, 5_300, 5_000)),
+		...Array.from({ length: 3 }, (_, i) => file(100 + i, 300, 0))
+	];
+	const perf = {
+		timeOrigin: 0,
+		now: () => 0,
+		getEntriesByName: () => [],
+		getEntriesByType: (t: string) =>
+			t === 'navigation'
+				? [{ type: 'reload', requestStart: 1, responseStart: 5, responseEnd: 9 }]
+				: t === 'resource'
+					? entries
+					: [],
+		setResourceTimingBufferSize() {}
+	};
+	// oxlint-disable-next-line typescript/no-implied-eval -- runs the shipped beacon code against stand-in browser globals
+	new Function(
+		'document',
+		'performance',
+		'PerformanceObserver',
+		'navigator',
+		'location',
+		'innerWidth',
+		'innerHeight',
+		'addEventListener',
+		'fetch',
+		tag_code(BEACON_STANDALONE_TAG)
+	)(
+		doc,
+		perf,
+		PO,
+		{ userAgent: 'test', sendBeacon: (_: string, b: string) => (sent.push(b), true) },
+		{ pathname: '/p', origin: 'https://a.test', href: 'https://a.test/p' },
+		1,
+		1,
+		() => {},
+		() => Promise.resolve()
+	);
+	listeners.visibilitychange();
+	(globalThis as unknown as Record<symbol, { stop(): void }>)[Symbol.for('ogygia.beacon')].stop();
+	const visit = sent.map((b) => JSON.parse(b)).find((b) => b.visit)!.visit;
+	expect(visit.refetched).toHaveLength(40);
+	expect(visit.refetched_total).toEqual({ revalidated: 3, downloaded: 42, bytes: 210_000 });
+	expect(parse_visit('/p', visit)!.refetched_total).toEqual(visit.refetched_total);
+}, 30_000);
+
+test('a visit keeps the refetched totals past the forty files it names, and an old visit without them still reads', () => {
+	const files = Array.from({ length: 45 }, (_, i) => ({
+		url: `https://a.test/_app/immutable/chunk-${i}.js`,
+		how: 'downloaded',
+		bytes: 1000,
+		ms: 5
+	}));
+	const v = parse_visit('/lab', {
+		...raw,
+		refetched: files,
+		refetched_total: { revalidated: 2, downloaded: 45, bytes: 45_000 }
+	})!;
+	expect(v.refetched).toHaveLength(40);
+	expect(v.refetched_total).toEqual({ revalidated: 2, downloaded: 45, bytes: 45_000 });
+	expect(merge_visits(v, { ...v, refetched: undefined, refetched_total: undefined })).toMatchObject(
+		{
+			refetched_total: { revalidated: 2, downloaded: 45, bytes: 45_000 }
+		}
+	);
+	const bad = parse_visit('/lab', {
+		...raw,
+		refetched: files,
+		refetched_total: { revalidated: 'x', downloaded: 45, bytes: 45_000 }
+	})!;
+	expect(bad.refetched_total).toBeUndefined();
+	const old = parse_visit('/lab', { ...raw, refetched: files.slice(0, 2) })!;
+	expect(old.refetched).toHaveLength(2);
+	expect(old.refetched_total).toBeUndefined();
+	const f = browser_findings(browser_page_report(v, rows)).find(
+		(x) => x.code === 'files-fetched-again'
+	);
+	expect(f?.message).toContain('asked the server again for 47 files it already had');
+});
