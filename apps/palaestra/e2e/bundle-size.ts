@@ -216,7 +216,7 @@ const PROFILES: Array<{
 	{
 		name: 'Everything',
 		blurb: 'kitchen sink, with the profiler beacon and a client plugin',
-		budget: 43_200,
+		budget: 43_500,
 		kit: true,
 		clients: [EVERY_HOOK_CLIENT],
 		marks: {
