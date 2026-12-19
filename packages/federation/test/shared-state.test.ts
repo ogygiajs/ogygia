@@ -769,3 +769,104 @@ describe('SharedState Map and Set methods that clear, compare or remove', () => 
 		expect(raw('t.keyed.splice')).toEqual({ lines: [{ n: 2 }] });
 	});
 });
+
+/** A set-like of your own: answers `size` and `has` as told, yields `yields` from `keys()`, and
+ *  keeps every value its `has` and `keys` are handed. */
+function set_like(size: number, has: boolean, yields: unknown[] = []) {
+	const received: unknown[] = [];
+	return {
+		received,
+		other: {
+			get size() {
+				return size;
+			},
+			has(v: unknown) {
+				received.push(v);
+				return has;
+			},
+			keys() {
+				return yields.values();
+			}
+		}
+	};
+}
+
+type Compare = 'isSubsetOf' | 'isSupersetOf' | 'isDisjointFrom' | Combine;
+
+describe('a set-like passed to a Set method in shared state sees only the state', () => {
+	it.each([
+		['isSubsetOf', 9],
+		['isDisjointFrom', 9],
+		['isSupersetOf', 1],
+		['intersection', 9],
+		['difference', 9],
+		['union', 9],
+		['symmetricDifference', 9]
+	] as const)(
+		'%s hands the set-like the state, so a function written through it throws',
+		(how: Compare, size) => {
+			const name = `t.setlike.${how}`;
+			const s = new SharedState(name, { st: new Set<Box>([{ n: 1 }]) });
+			const stored = [...(raw(name) as { st: Set<Box> }).st];
+			const { received, other } = set_like(size, true);
+			(s.current.st[how] as (o: unknown) => unknown)(other);
+			for (const v of received) {
+				expect(stored).not.toContain(v);
+				expect_not_plain(() => ((v as Box).fn = () => 1));
+			}
+			expect_store_plain(name);
+		}
+	);
+
+	it('isSupersetOf, intersection and difference find the members a set of your own got from the state', () => {
+		const s = new SharedState('t.setlike.members', { st: new Set<Box>([{ n: 1 }, { n: 2 }]) });
+		const mine = new Set<unknown>(s.current.st);
+		const st = s.current.st as Set<unknown>;
+		expect(st.isSupersetOf(mine)).toBe(true);
+		expect(st.intersection(mine).size).toBe(2);
+		expect(st.difference(mine).size).toBe(0);
+		expect(st.isDisjointFrom(mine)).toBe(false);
+	});
+});
+
+describe('a write that changes nothing publishes nothing', () => {
+	it('Set#add of a member the set already holds publishes nothing', async () => {
+		const s = new SharedState('t.noop.add', { st: new Set<unknown>(['a', { n: 1 }]) });
+		const before = version('t.noop.add');
+		const [, member] = [...s.current.st];
+		s.current.st.add('a');
+		s.current.st.add(member);
+		await Promise.resolve();
+		expect(version('t.noop.add')).toBe(before);
+		expect((raw('t.noop.add') as { st: Set<unknown> }).st.size).toBe(2);
+	});
+
+	it('Map#set of the value a key already holds publishes nothing', async () => {
+		const s = new SharedState('t.noop.set', {
+			m: new Map<string, unknown>([
+				['a', 1],
+				['b', { n: 1 }]
+			])
+		});
+		const before = version('t.noop.set');
+		s.current.m.set('a', 1);
+		s.current.m.set('b', s.current.m.get('b'));
+		await Promise.resolve();
+		expect(version('t.noop.set')).toBe(before);
+		s.current.m.set('a', 2);
+		await Promise.resolve();
+		expect(version('t.noop.set')).toBe(before + 1);
+	});
+});
+
+describe("the vanilla door's get() with a RegExp", () => {
+	it('a global RegExp in get() still runs test and exec', () => {
+		new SharedState('t.vanilla.regexp', { re: /a/g });
+		const { re } = door('t.vanilla.regexp').get() as { re: RegExp };
+		expect(re.test('aa')).toBe(true);
+		expect(re.exec('aa')?.index).toBe(1);
+		expect(Object.isExtensible(re)).toBe(false);
+		const compile = Reflect.get(re, 'compile') as (this: RegExp, p: string) => void;
+		expect(() => compile.call(re, 'b')).toThrow(TypeError);
+	});
+});
