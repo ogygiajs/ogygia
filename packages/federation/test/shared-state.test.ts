@@ -1502,3 +1502,93 @@ describe('boxed primitives, URL and URLSearchParams in shared state', () => {
 		expect(await publishes(name, () => write(s.current))).toBe(0);
 	});
 });
+
+describe("a RegExp's lastIndex in shared state", () => {
+	it.each<[string, (r: RegExp) => unknown]>([
+		['test', (r) => r.test('a')],
+		['exec', (r) => r.exec('a')],
+		['replace', (r) => 'a'.replace(r, 'b')],
+		['match', (r) => 'a'.match(r)],
+		['split', (r) => 'a'.split(r)]
+	])(
+		'a stored lastIndex object never reaches a patched Symbol.toPrimitive through %s',
+		(_, call) => {
+			for (const flags of ['', 'g', 'y']) {
+				const name = `t.regexp.last.prim.${flags}.${_}`;
+				const s = new SharedState(name, { r: new RegExp('a', flags) });
+				(s.current.r as { lastIndex: unknown }).lastIndex = { n: 1 };
+				const seen: unknown[] = [];
+				spying(Object.prototype, Symbol.toPrimitive)(seen, () => {
+					try {
+						call(s.current.r);
+						// oxlint-disable-next-line ogygia/no-silent-failures -- Object.prototype has no Symbol.toPrimitive to call through to; what the test checks is what the patch received
+					} catch {}
+				});
+				const stored = raw_objects(name);
+				expect(seen.filter((v) => stored.has(v as object))).toEqual([]);
+			}
+		}
+	);
+
+	it('a stored lastIndex object is coerced as a plain RegExp coerces it', () => {
+		const plain = /a/;
+		const global = /a/g;
+		const s = new SharedState('t.regexp.last.coerce', { plain: /a/, global: /a/g });
+		for (const r of [plain, global, s.current.plain, s.current.global]) {
+			(r as { lastIndex: unknown }).lastIndex = { n: 1 };
+		}
+		expect([s.current.plain.test('a'), s.current.global.test('a')]).toEqual([
+			plain.test('a'),
+			global.test('a')
+		]);
+		expect(s.current.plain.lastIndex).toEqual(plain.lastIndex);
+		expect(s.current.global.lastIndex).toBe(global.lastIndex);
+	});
+
+	it('a lastIndex a patched exec leaves on the RegExp passes the same membrane as a write', () => {
+		const s = new SharedState('t.regexp.last.admit', { r: /a/g });
+		const mine = { n: 1 };
+		const lefts: unknown[] = [mine, () => 1, new Cart()];
+		for (const left of lefts) {
+			with_defined(
+				RegExp.prototype,
+				'exec',
+				{
+					writable: true,
+					value(this: RegExp) {
+						this.lastIndex = left as number;
+						return null;
+					}
+				},
+				() => {
+					try {
+						s.current.r.test('a');
+						// oxlint-disable-next-line ogygia/no-silent-failures -- a function or class instance is refused with the membrane error; what the test checks is the store
+					} catch {}
+				}
+			);
+			const last = (raw('t.regexp.last.admit') as { r: RegExp }).r.lastIndex as unknown;
+			expect(last).not.toBe(mine);
+			expect(typeof last).not.toBe('function');
+			expect(last).not.toBeInstanceOf(Cart);
+		}
+	});
+});
+
+describe("a URL's searchParams in shared state", () => {
+	it("a patched URLSearchParams#toString never receives the stored URL's own search params", () => {
+		const s = new SharedState('t.url.params.linked', {
+			url: new URL('https://example.com/a?q=1')
+		});
+		const seen: unknown[] = [];
+		spying(URLSearchParams.prototype, 'toString')(seen, () => {
+			s.current.url.searchParams.set('q', '2');
+			void s.current.url.href;
+			s.current.url.pathname = '/b';
+			void s.current.url.searchParams.get('q');
+		});
+		const stored = (raw('t.url.params.linked') as { url: URL }).url;
+		expect(stored.href).toBe('https://example.com/b?q=2');
+		expect(seen).not.toContain(stored.searchParams);
+	});
+});
