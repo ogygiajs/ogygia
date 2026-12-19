@@ -2446,8 +2446,6 @@ export function analyze_page(
 		const downloaded = again
 			.filter((f) => f.how === 'downloaded')
 			.sort((a, b) => b.bytes - a.bytes);
-		// (the names are the costliest the visit kept: its totals count every file, and an older
-		// visit's totals are the names)
 		const total = page.visit?.refetched_total;
 		const revalidated_n = total?.revalidated ?? revalidated.length;
 		const downloaded_n = total?.downloaded ?? downloaded.length;
