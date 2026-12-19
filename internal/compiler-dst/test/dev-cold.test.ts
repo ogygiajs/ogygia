@@ -6,7 +6,7 @@ import fc from 'fast-check';
 import { app_files, app_shape } from '../src/app.ts';
 import { snapshot } from '../src/session.ts';
 import { cold_server, dev_server, edit, grow_only_missing, type Server } from '../src/dev.ts';
-import { permute, rng } from '../src/order.ts';
+import { ranked } from '../src/order.ts';
 
 const RUNS = (ci: number) => Number(process.env.DST_RUNS) || ci;
 
@@ -21,10 +21,7 @@ function edits(
 	const out: [string, string | null][] = [];
 	for (const f of new Set([...Object.keys(from), ...Object.keys(to)]))
 		if (from[f] !== to[f]) out.push([f, to[f] ?? null]);
-	return permute(
-		out.sort(([a], [b]) => (a < b ? -1 : 1)),
-		rng(seed)
-	);
+	return ranked(out, seed, 'edits', ([f]) => f);
 }
 
 describe('dev matches a cold start', () => {

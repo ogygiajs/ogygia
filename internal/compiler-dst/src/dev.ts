@@ -10,7 +10,7 @@ import path from 'node:path';
 import { memory_fs, type Fs, type MemoryFs } from '../../../packages/compiler/src/index.ts';
 import { code_of, session, transform_module, type Leg, type Session } from './session.ts';
 import { LIB, PAGE_FILES, ROOT } from './app.ts';
-import { permute } from './order.ts';
+import { ranked } from './order.ts';
 
 const LEGS: readonly Leg[] = ['ssr', 'client'];
 
@@ -110,12 +110,13 @@ export class Server {
 	}
 	readonly s: Session;
 	readonly fs: MemoryFs;
-	/** a seeded order to request the entries in (a bundler's workers reach modules in any order) */
-	readonly #next: (() => number) | null;
-	constructor(s: Session, fs: MemoryFs, next: (() => number) | null = null) {
+	/** the seed of the order to request the entries in (a bundler's workers reach modules in any
+	 *  order); `null`: listed order */
+	readonly #seed: number | null;
+	constructor(s: Session, fs: MemoryFs, seed: number | null = null) {
 		this.s = s;
 		this.fs = fs;
-		this.#next = next;
+		this.#seed = seed;
 	}
 
 	invalidate(id: string): void {
@@ -136,7 +137,10 @@ export class Server {
 			this.reached.clear();
 			for (const leg of legs) {
 				const seen = new Set<string>();
-				const queue = this.#next ? permute(entries(this.fs), this.#next) : entries(this.fs);
+				const queue =
+					this.#seed === null
+						? entries(this.fs)
+						: ranked(entries(this.fs), this.#seed, `${leg} ${round}`, String);
 				while (queue.length) {
 					const id = queue.shift()!;
 					if (seen.has(id)) continue;
