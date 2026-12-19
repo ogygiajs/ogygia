@@ -485,6 +485,20 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 ---
 
+## SHARED-STATE-MEMBRANE — caller code never holds a raw object of the shared-state store
+
+**What:** `SharedState` (`packages/federation/src/shared-state.ts`) keeps one page-wide store that islands of several builds read. Only plain data enters it, and caller code only ever holds this state's proxies or fresh copies, never an object the store holds. So the membrane never runs a built-in on stored data where caller code can see it: every Map and Set method is the membrane's own code; `push`, `unshift`, `splice` and `fill` are its own code over own-property defines; a Date or RegExp method or getter runs on a fresh copy, and what it changed is written back. Every intrinsic it calls is captured when the module loads and called through the captured `Reflect.apply`; kinds are told apart by captured getters (internal slots), never `instanceof`; its proxy handlers and the descriptors it defines have no prototype.
+
+**Why:** A raw stored object in caller code is a door around the copy rule: a function or a live object written through it lands in the store unchecked and reaches every other build. The engine reads live intrinsics on the receiver it is given (a getter on `Object.prototype`, `Function.prototype.call`, `Symbol.hasInstance`, a RegExp's `exec`, an index setter on `Array.prototype`, `Symbol.species`, a trap a handler inherits), so a built-in run on the raw target hands it to page code that patched one of them after load.
+
+**Known limit:** built-ins that page code patches after ogygia loads still see store data where the membrane does not run the code: devalue builds every value that enters the store (`.current = v`, the seed, an admitted argument) and reads the store for the vanilla door's `get()` copy, with the page's live built-ins. What was patched before the module loaded is captured as it was, and the store itself is reachable through `Symbol.for('ogygia.shared')`: the membrane guards against callers reaching the store by accident, not against hostile page code.
+
+**Do not:** Call a built-in on a raw target, or read `.call`, `Reflect.*`, `Object.*` or a constructor at call time. Use `instanceof` on a stored value. Give a proxy handler or a descriptor `Object.prototype`. Run a native Date or RegExp method on the stored object itself.
+
+**Enforced by:** `packages/federation/test/property-shared-state-membrane.test.ts > no caller function or returned value is ever a raw stored object, and the store stays plain`, `packages/federation/test/property-shared-state-membrane.test.ts > every method, with every kind of caller function, hands out no raw stored object`, `packages/federation/test/shared-state.test.ts > built-ins page code patches after ogygia loads never receive the raw store`
+
+---
+
 ## Related docs
 
 - Product vocabulary: the docs glossary (`apps/docs/src/content/docs/08-reference/04-glossary/+doc.svx`)

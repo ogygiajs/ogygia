@@ -48,7 +48,7 @@ export const cart = new SharedState('corp.cart', {
 You write either way:
 
 - *Replace it:* `cart.current = { items: [] }`.
-- *Change it in place:* `cart.current.items.push('sku-1')`. Any nested set or delete is noticed, and a burst of changes, such as a `push`, sends one update per microtask. A `Map`, `Set`, `Date` or `RegExp` inside the value sends an update when a method changes it (`set`, `add`, `delete`, `setTime`, …). Reads such as `get`, `has` and looping over it send none, and so does a write that changes nothing, such as `add` of a member the set already holds or `set` of the value a key already holds. See [Plain data](#plain-data) for what you can put in.
+- *Change it in place:* `cart.current.items.push('sku-1')`. Any nested set or delete is noticed, and a burst of changes, such as a `push`, sends one update per microtask. A `Map`, `Set`, `Date` or `RegExp` inside the value sends an update when a method changes it (`set`, `add`, `delete`, `setTime`, …). Reads such as `get`, `has` and looping over it send none, and so does a write that changes nothing, such as `add` of a member the set already holds, `set` of the value a key already holds, `push()` with nothing to push, `splice(0, 0)`, `delete` of a key the object doesn't hold, or `o.y = o.y`. See [Plain data](#plain-data) for what you can put in.
 
 The name is the whole identity: two builds that use the same name share the value, whatever their initial values say. Prefix names with your organization or domain, as `corp.cart` does, and treat a change of shape as a versioned change of the contracts package. The first build on the page to create a name sets its first value.
 
@@ -68,6 +68,8 @@ A few more writes throw `shared_state_not_plain`, because the copy rule couldn't
 What a `Set` method builds, such as `a.union(b)` or `a.intersection(b)`, is a new set of your own, not part of the value. Writing to it changes nothing in the store, and storing it stores a copy. Every function you hand a method, such as a `forEach` callback or the `has` and `keys` of the set `b`, receives the value's own objects, so a write through them is checked too, and a set of your own that holds objects you read from the value finds them.
 
 `Object.assign(cart.current, { a: 1, b: fn })` writes one key at a time, so `a` lands before `b` throws. Plain JavaScript's `Object.assign` stops partway in the same way. The array and `Map`/`Set` methods called on the value (`push`, `splice`, `set`, …) check every argument first, so they change all or nothing. Share facts, and keep live objects on one side.
+
+The value's methods are ogygia's own code, so a built-in another script on the page patches later, such as a getter added to `Object.prototype` or a wrapped `RegExp.prototype.exec`, sees the value's own objects or a copy, never the store's. One limit remains: [devalue](https://github.com/sveltejs/devalue) makes the copy of each value that enters the store, and of the store for the plain-script `get()`, with the page's built-ins as they are at that moment, so a built-in patched after ogygia loaded can see store data there.
 
 ## Seeding
 
