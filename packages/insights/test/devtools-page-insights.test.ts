@@ -2538,7 +2538,7 @@ describe('analyze_page', () => {
 		expect(rest.message).toContain('asked the server again for 43 files it already had');
 		expect(rest.message).toContain('2 were revalidated with the server: a round trip each');
 		expect(rest.message).toContain(
-			'41 came down again on this reload (chunk-39.js, chunk-38.js, chunk-37.js and 38 more, 41.0 KB)'
+			'41 came down again on this reload (chunk-0.js, chunk-1.js, chunk-2.js and 38 more, 41 KB)'
 		);
 	});
 

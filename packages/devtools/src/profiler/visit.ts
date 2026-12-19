@@ -220,6 +220,9 @@ export interface Visit {
 		hole?: string;
 		runtime?: boolean;
 	}[];
+	/** every content-named file the browser fetched again, not only the names `refetched` keeps:
+	 *  how many were revalidated, how many came down whole, and those downloads' bytes */
+	refetched_total?: { revalidated: number; downloaded: number; bytes: number };
 	/** the slowest interaction (INP's), by phase, with the scripts of the long frames around it */
 	interaction?: PageInteraction;
 	/** the in-app navigations (router body swaps): start, page fetched, styles in, swap committed */
@@ -763,6 +766,16 @@ export function parse_visit(page: unknown, raw: unknown): Visit | null {
 		});
 	}
 	if (refetched.length) visit.refetched = refetched;
+	const rt = v.refetched_total as Record<string, unknown> | undefined;
+	const rt_revalidated = num(rt?.revalidated, 1e6);
+	const rt_downloaded = num(rt?.downloaded, 1e6);
+	const rt_bytes = num(rt?.bytes, 1e12);
+	if (rt_revalidated !== undefined && rt_downloaded !== undefined && rt_bytes !== undefined)
+		visit.refetched_total = {
+			revalidated: rt_revalidated,
+			downloaded: rt_downloaded,
+			bytes: rt_bytes
+		};
 	const navs: PageNav[] = [];
 	for (const n of list(v, 'navs')) {
 		const to = str(n?.to, 300);
@@ -1049,6 +1062,9 @@ export function merge_visits(a: Visit, b: Visit): Visit {
 				}
 			: {}),
 		...((b.refetched ?? a.refetched) ? { refetched: b.refetched ?? a.refetched } : {}),
+		...((b.refetched_total ?? a.refetched_total)
+			? { refetched_total: b.refetched_total ?? a.refetched_total }
+			: {}),
 		...(a.navs || b.navs
 			? { navs: by('navs', a.navs ?? [], b.navs ?? [], (n) => `${n.t}|${n.to}`) }
 			: {}),

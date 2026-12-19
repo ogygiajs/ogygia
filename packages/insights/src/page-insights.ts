@@ -275,6 +275,9 @@ export interface PageInput {
 			runtime?: boolean;
 			name?: string;
 		}[];
+		/** every such file the browser fetched again, past the names `refetched` keeps: counts of
+		 *  the revalidated and the downloaded, and the downloads' bytes (absent in an older visit) */
+		refetched_total?: { revalidated: number; downloaded: number; bytes: number };
 		/** the slowest interaction (the one INP reports), split by phase, with the scripts of the long
 		 *  frames around it; `island` on a script when the reader could name the island its file is */
 		interaction?: PageInteraction;
@@ -2443,21 +2446,36 @@ export function analyze_page(
 		const downloaded = again
 			.filter((f) => f.how === 'downloaded')
 			.sort((a, b) => b.bytes - a.bytes);
+		// (the names are the costliest the visit kept: its totals count every file, and an older
+		// visit's totals are the names)
+		const total = page.visit?.refetched_total;
+		const revalidated_n = total?.revalidated ?? revalidated.length;
+		const downloaded_n = total?.downloaded ?? downloaded.length;
+		const downloaded_bytes = total?.bytes ?? downloaded.reduce((a, f) => a + f.bytes, 0);
 		const parts: string[] = [];
-		if (revalidated.length) {
+		if (revalidated_n) {
 			// (the requests overlap: the slowest is what the page waited, not their sum)
+			const slowest = revalidated.length
+				? revalidated_n === 1
+					? ` (${Math.round(revalidated[0].ms)} ms)`
+					: `, the slowest ${Math.round(revalidated[0].ms)} ms`
+				: '';
+			const named = revalidated.length ? ` (${list(revalidated.map(name), revalidated_n)})` : '';
 			parts.push(
-				`${revalidated.length === 1 ? 'one was' : `${revalidated.length} were`} revalidated with the server (${list(revalidated.map(name))}): a round trip each${revalidated.length === 1 ? ` (${Math.round(revalidated[0].ms)} ms)` : `, the slowest ${Math.round(revalidated[0].ms)} ms`}, for ${revalidated.length === 1 ? 'a file' : 'files'} that cannot change`
+				`${revalidated_n === 1 ? 'one was' : `${revalidated_n} were`} revalidated with the server${named}: a round trip each${slowest}, for ${revalidated_n === 1 ? 'a file' : 'files'} that cannot change`
 			);
 		}
-		if (downloaded.length)
+		if (downloaded_n) {
+			const named = downloaded.length ? `${list(downloaded.map(name), downloaded_n)}, ` : '';
 			parts.push(
-				`${downloaded.length === 1 ? 'one' : downloaded.length} came down again on this reload (${list(downloaded.map(name))}, ${kb(downloaded.reduce((a, f) => a + f.bytes, 0))}) though the browser had just loaded ${downloaded.length === 1 ? 'it' : 'them'}`
+				`${downloaded_n === 1 ? 'one' : downloaded_n} came down again on this reload (${named}${kb(downloaded_bytes)}) though the browser had just loaded ${downloaded_n === 1 ? 'it' : 'them'}`
 			);
+		}
+		const files_n = revalidated_n + downloaded_n;
 		findings.push({
 			code: 'files-fetched-again',
 			severity: 'warn',
-			message: `The browser asked the server again for ${again.length === 1 ? 'a file it already had' : `${again.length} files it already had`}: ${parts.join('; ')}. Their names change with their content, so a browser can keep them for good.`,
+			message: `The browser asked the server again for ${files_n === 1 ? 'a file it already had' : `${files_n} files it already had`}: ${parts.join('; ')}. Their names change with their content, so a browser can keep them for good.`,
 			fix: "Serve `_app/immutable/` with `cache-control: public, max-age=31536000, immutable` (SvelteKit's adapters do; a proxy, a CDN rule or a custom server in front can override it). The devtools Page tab shows the header the host sends.",
 			fps: []
 		});
@@ -3402,8 +3420,12 @@ function path_of(url: string): string {
 	}
 }
 
-function list(names: string[]): string {
+function list(names: string[], total?: number): string {
 	const uniq = [...new Set(names)];
+	if (total !== undefined && total > names.length) {
+		const shown = uniq.slice(0, 3);
+		return `${shown.join(', ')} and ${total - shown.length} more`;
+	}
 	if (uniq.length <= 1) return uniq[0] ?? '';
 	if (uniq.length <= 4) return `${uniq.slice(0, -1).join(', ')} and ${uniq[uniq.length - 1]}`;
 	return `${uniq.slice(0, 3).join(', ')} and ${uniq.length - 3} more`;
