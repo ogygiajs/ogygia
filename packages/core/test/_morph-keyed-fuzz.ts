@@ -16,23 +16,24 @@ function mulberry32(seed: number): () => number {
 
 function items(rand: () => number, tag: string): string {
 	const count = Math.floor(rand() * 9);
-	let html = '';
+	const html: string[] = [];
 	let after_text = false;
 	for (let i = 0; i < count; i++) {
 		const pick = rand();
 		const key = Math.floor(rand() * 5);
 		const body = `${tag}${i}`;
-		if (pick < 0.45) html += `<li data-key="k${key}">${body}</li>`;
-		else if (pick < 0.6) html += `<span id="s${key % 3}">${body}</span>`;
-		else if (pick < 0.75) html += `<p>${body}</p>`;
-		else if (pick < 0.9 && !after_text) {
-			html += `text ${body}`;
+		if (pick >= 0.75 && pick < 0.9 && !after_text) {
+			html.push(`text ${body}`);
 			after_text = true;
 			continue;
-		} else html += `<!--${body}-->`;
+		}
 		after_text = false;
+		if (pick < 0.45) html.push(`<li data-key="k${key}">${body}</li>`);
+		else if (pick < 0.6) html.push(`<span id="s${key % 3}">${body}</span>`);
+		else if (pick < 0.75) html.push(`<p>${body}</p>`);
+		else html.push(`<!--${body}-->`);
 	}
-	return html;
+	return html.join('');
 }
 
 export function keyed_fuzz_case(seed: number): { from: string; to: string } {
