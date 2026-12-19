@@ -1213,3 +1213,32 @@ describe('built-ins page code patches after ogygia loads never receive the raw s
 		expect(raw('t.patched.after.index')).toEqual({ list: ['z', 'a', 'b', 'c'] });
 	});
 });
+
+describe('Set methods that stop early or change nothing', () => {
+	it("isDisjointFrom stops at a shared member and closes the set-like's iterator", () => {
+		const s = new SharedState('t.set.disjoint.close', { st: new Set(['a', 'b']) });
+		let closed = 0;
+		const other = {
+			size: 1,
+			has: () => false,
+			keys: () => ({
+				next: () => ({ value: 'a', done: false }),
+				return: () => (closed++, {})
+			})
+		};
+		expect(s.current.st.isDisjointFrom(other as unknown as Set<string>)).toBe(false);
+		expect(closed).toBe(1);
+	});
+
+	it('Set#clear empties the stored set and publishes, and clearing an empty set publishes nothing', async () => {
+		const s = new SharedState('t.set.clear', { st: new Set(['a']) });
+		const before = version('t.set.clear');
+		s.current.st.clear();
+		await Promise.resolve();
+		expect(version('t.set.clear')).toBe(before + 1);
+		expect(raw('t.set.clear')).toEqual({ st: new Set() });
+		s.current.st.clear();
+		await Promise.resolve();
+		expect(version('t.set.clear')).toBe(before + 1);
+	});
+});
