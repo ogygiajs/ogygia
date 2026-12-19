@@ -11441,7 +11441,7 @@
 			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
 		},
 		{
-			"id": "packages/content/src/markdown/highlight.ts > fence_config_key > map:0~963781",
+			"id": "packages/content/src/markdown/highlight.ts > fence_config_key > flatMap:0~4cfc8e",
 			"reason": "one entry per variant generator in the code pipeline, once per config; the default pipeline has none, and a generator is a closure (not cloneable); the variant tests run it"
 		},
 		{
