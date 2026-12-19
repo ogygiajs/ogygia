@@ -4449,10 +4449,6 @@
 			"reason": "binds the app's ioredis client (not cloneable) into the store's commands, once per store; proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > set",
-			"reason": "one SET through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
 			"id": "packages/postrender/src/adapters/valkey.ts > ordered > del",
 			"reason": "one DEL through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
 		},
@@ -4461,24 +4457,8 @@
 			"reason": "one SCAN page through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > sadd",
-			"reason": "one SADD through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > smembers",
-			"reason": "one SMEMBERS through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > missing",
-			"reason": "makes the coded error for a client with no set commands, once, on a misconfigured store"
-		},
-		{
 			"id": "packages/postrender/src/adapters/valkey.ts > node_redis",
 			"reason": "binds the app's node-redis client (not cloneable) into the store's commands, once per store; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > set",
-			"reason": "one SET through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > del",
@@ -4487,14 +4467,6 @@
 		{
 			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > scan",
 			"reason": "one SCAN page through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > sadd",
-			"reason": "one SADD through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > smembers",
-			"reason": "one SMEMBERS through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/rules.ts > note_region_answer",
