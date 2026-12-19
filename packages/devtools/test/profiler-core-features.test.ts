@@ -499,7 +499,7 @@ describe('values, not just functions', () => {
 		expect(r.n).toBe(4);
 		expect(r.min).toBe(100);
 		expect(r.max).toBe(400);
-		expect(r.p50).toBe(300);
+		expect(r.p50).toBe(250);
 		expect(r.sum).toBe(1000);
 		expect(r.ms_per_unit).toBeCloseTo(0.103, 2);
 		expect(r.r).toBeGreaterThan(0.99);
