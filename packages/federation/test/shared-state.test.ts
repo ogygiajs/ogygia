@@ -1899,3 +1899,33 @@ describe("an array's length in shared state is converted as a plain array conver
 		expect(plain.length).toBe(now);
 	});
 });
+
+describe('Array#fill in shared state checks its value only when it stores it', () => {
+	it('fill over an empty range stores nothing, checks nothing and publishes nothing', async () => {
+		const s = new SharedState('t.fill.empty', { list: [1, 2] });
+		let answer: unknown;
+		expect(
+			await publishes(
+				't.fill.empty',
+				() => (answer = s.current.list.fill((() => 1) as never, 1, 1))
+			)
+		).toBe(0);
+		expect(answer).toBe(s.current.list);
+		expect(raw('t.fill.empty')).toEqual({ list: [1, 2] });
+	});
+
+	it('fill converts its start and end before it reads the value, as the built-in does', () => {
+		const order: string[] = [];
+		const value = {
+			get n() {
+				order.push('value');
+				return 1;
+			}
+		};
+		const start = { valueOf: () => (order.push('start'), 0) };
+		const end = { valueOf: () => (order.push('end'), 1) };
+		const s = new SharedState('t.fill.order', { list: [1, 2] as unknown[] });
+		s.current.list.fill(value, start as never, end as never);
+		expect(order).toEqual(['start', 'end', 'value']);
+	});
+});
