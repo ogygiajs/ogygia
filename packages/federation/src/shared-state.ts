@@ -261,7 +261,7 @@ class StateMembrane {
 			case 'combine':
 				return (other) => this.#combine(t, m, other);
 			case 'compare':
-				return (other) => m.call(t, this.#set_arg(other, []));
+				return (other) => m.call(t, this.#unwrap(other));
 			case 'get_or_insert':
 				return (k, v) => this.#upsert(t, () => m.call(t, this.admit(k), this.admit(v)));
 			case 'get_or_compute':
@@ -281,29 +281,17 @@ class StateMembrane {
 		return this.wrap(r);
 	}
 
-	#set_arg(other: unknown, sources: Keyed[]): unknown {
-		const target = this.#target_of_proxy.get(other as object);
-		if (target) {
-			sources.push(target as Keyed);
-			return target;
-		}
-		if (!(other instanceof Set)) return other;
-		const unwrapped = new Set<unknown>();
-		sources.push(unwrapped);
-		return new Set(
-			Array.from(other as Set<unknown>, (v) => {
-				const raw = this.#unwrap(v);
-				if (raw !== v) unwrapped.add(raw);
-				return raw;
-			})
-		);
-	}
-
 	#combine(t: Keyed, m: Method, other: unknown): Set<unknown> {
-		const sources: Keyed[] = [t];
-		const result = m.call(t, this.#set_arg(other, sources)) as Set<unknown>;
+		const arg = this.#unwrap(other);
+		const theirs = arg === other ? undefined : (arg as Keyed);
+		const result = m.call(t, arg) as Set<unknown>;
+		const stored = (v: unknown): boolean =>
+			v !== null && typeof v === 'object' && (t.has(v) || theirs?.has(v) === true);
+		let any = false;
+		result.forEach((v) => (any ||= stored(v)));
+		if (!any) return result;
 		const out = new Set<unknown>();
-		for (const v of result) out.add(sources.some((s) => s.has(v)) ? this.wrap(v) : v);
+		result.forEach((v) => out.add(stored(v) ? this.wrap(v) : v));
 		return out;
 	}
 
