@@ -2957,6 +2957,14 @@
 			"reason": "worker only: hands out the index flight (its answer is the built engine, not cloneable), constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
+			"id": "packages/content/src/site/code-tick.ts > ticker",
+			"reason": "browser only: one copy button's tick machine, made once per button, constant work; run by packages/content/test/browser/code-chrome.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/code-tick.ts > ticker > <anonymous>~6c869e",
+			"reason": "browser only: one copy's tick (a move, the look shown, its undo deferred), constant work; run by packages/content/test/browser/code-chrome.test.ts"
+		},
+		{
 			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > onerror",
 			"reason": "browser only: a worker's crash event, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
 		},
@@ -2969,8 +2977,16 @@
 			"reason": "a worker's end once it is up, or at the cap: one terminate call, constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
-			"id": "packages/content/src/site/search-client.ts > call:0~f6b5cf > after > failed > data",
+			"id": "packages/content/src/site/search-client.ts > runDef:0~f6b5cf > after > failed > data",
 			"reason": "a machine's timed step: copies one number into the idle state, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > runDef:0~f6b5cf > after > failed > ms",
+			"reason": "a machine's timed step: reads the policy's wait for one attempt, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > <anonymous>~b7b98d",
+			"reason": "the same timed step as a production build carries it (compiledRunDef's copy, which no test runs; its dev form is run by packages/content/test/search-client.test.ts), constant work"
 		},
 		{
 			"id": "packages/content/src/site/search-worker.ts > onmessage > drop:0~8b94d4",

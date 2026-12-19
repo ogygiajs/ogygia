@@ -1,10 +1,11 @@
 import {
 	backoffAfter,
-	machine,
+	createRun,
 	policy,
 	scope,
 	STALE,
 	type Policy,
+	type RunOf,
 	type Scope
 } from '@ogygia/machine';
 import type { SearchHit } from './search.ts';
@@ -25,29 +26,29 @@ const SEARCH_RECONNECT: Policy = policy({ backoff: [0, 1000, 5000, 30_000], jitt
 
 const WORKER_END_CAP_MS = 10_000;
 
-const worker_life = machine<{ starting: {}; up: {}; ending: {}; ended: {} }>()({
+const worker_life = $machine<{ starting: {}; up: {}; ending: {}; ended: {} }>()({
 	name: 'search worker',
 	initial: 'starting',
 	steps: { starting: ['up', 'ending'], up: ['ended'], ending: ['ended'], ended: [] },
 	after: { ending: { ms: WORKER_END_CAP_MS, to: 'ended' } }
 });
 
-type WorkerLife = ReturnType<typeof worker_life.create>;
+type WorkerLife = RunOf<typeof worker_life>;
 
 function heard(life: WorkerLife, worker: Worker): void {
-	if (life.move('starting', 'up')) life.scope.defer(() => worker.terminate());
+	if (life.move('starting', 'up')) life.visit().defer(() => worker.terminate());
 	else life.move('ending', 'ended');
 }
 
 function end(life: WorkerLife, worker: Worker): void {
 	if (life.move('up', 'ended')) return;
 	// @why WebKit on Linux breaks its network process when a module worker is terminated while it still loads its modules (#2841) (test: test/search-client.test.ts › a client destroyed while its worker still loads leaves the worker alone until it has loaded, then ends it)
-	if (life.move('starting', 'ending')) life.scope.defer(() => worker.terminate());
+	if (life.move('starting', 'ending')) life.visit().defer(() => worker.terminate());
 }
 
 type Link = { worker: Worker; life: Scope };
 
-const lifecycle = machine<{
+const lifecycle = $machine<{
 	idle: { attempt: number };
 	loading: { attempt: number; link: Link };
 	ready: { link: Link; attempt: number };
@@ -95,16 +96,18 @@ export class SearchClient {
 	#url: string;
 	#seq = 0;
 	#pending = new Map<number, Waiting>();
-	#state = lifecycle.create({ attempt: 0 });
+	#state = createRun(lifecycle, { attempt: 0 });
 
 	constructor(opts: SearchClientOptions = {}) {
 		const base = (this.#base = (opts.base ?? '').replace(TRAILING_SLASHES_RE, ''));
 		this.#limit = opts.limit ?? 10;
 		this.#url = opts.endpoint ?? `${base}/search.json`;
 
-		// oxlint-disable-next-line ogygia/stale-whole -- a race: the one wait that settles first is the answer, checked for STALE below
-		this.ready = Promise.race([this.#state.wait('ready'), this.#state.wait('failed')]).then((s) => {
-			if (s === STALE || s.kind !== 'ready') throw this.#error();
+		this.ready = Promise.race([
+			this.#state.wait('ready').then((s) => s !== STALE),
+			this.#state.wait('failed').then(() => false)
+		]).then((ok) => {
+			if (!ok) throw this.#error();
 		});
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the same failure rejects every query, which the palette shows
 		this.ready.catch(() => {});
@@ -145,7 +148,7 @@ export class SearchClient {
 			this.#state.go('failed', { error, attempt });
 			return null;
 		}
-		const boot = worker_life.create();
+		const boot = createRun(worker_life);
 		const life = scope();
 		life.defer(() => {
 			worker.onmessage = () => heard(boot, worker);

@@ -31,13 +31,13 @@
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
-			"svelte": "./src/index.ts",
-			"default": "./src/index.ts"
+			"svelte": "./dist/index.js",
+			"default": "./dist/index.js"
 		},
 		"./server": {
 			"types": "./dist/server.d.ts",
-			"svelte": "./src/server.ts",
-			"default": "./src/server.ts"
+			"svelte": "./dist/server.js",
+			"default": "./dist/server.js"
 		},
 		"./markdown": {
 			"types": "./dist/markdown/index.d.ts",
@@ -53,13 +53,13 @@
 		},
 		"./slot": {
 			"types": "./dist/site/components/SiteSlot.svelte.d.ts",
-			"svelte": "./src/site/components/SiteSlot.svelte",
-			"default": "./src/site/components/SiteSlot.svelte"
+			"svelte": "./dist/site/components/SiteSlot.svelte",
+			"default": "./dist/site/components/SiteSlot.svelte"
 		},
 		"./docs-shell": {
 			"types": "./dist/site/components/DocsShell.svelte.d.ts",
-			"svelte": "./src/site/components/DocsShell.svelte",
-			"default": "./src/site/components/DocsShell.svelte"
+			"svelte": "./dist/site/components/DocsShell.svelte",
+			"default": "./dist/site/components/DocsShell.svelte"
 		},
 		"./theme.css": "./src/site/theme.css",
 		"./code.css": "./src/site/code.css",
