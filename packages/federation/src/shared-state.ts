@@ -69,30 +69,71 @@ function snapshot<T>(name: string, value: T): T {
 	}
 }
 
-type SlottedRead = 'get' | 'has' | 'each' | 'items' | 'pairs';
+type SlotCall =
+	| 'insert'
+	| 'get'
+	| 'has'
+	| 'each'
+	| 'items'
+	| 'pairs'
+	| 'remove'
+	| 'clear'
+	| 'combine'
+	| 'compare'
+	| 'get_or_insert'
+	| 'get_or_compute';
 
-/* oxlint-disable typescript/unbound-method -- identities to compare a looked-up method against, never called unbound */
+const MAP = Map.prototype as unknown as Record<string, unknown>;
+const SET = Set.prototype as unknown as Record<string, unknown>;
+
 const INSERTS: ReadonlySet<unknown> = new Set([
-	Map.prototype.set,
-	Set.prototype.add,
 	Array.prototype.push,
 	Array.prototype.unshift,
 	Array.prototype.splice,
 	Array.prototype.fill
 ]);
-const READS: ReadonlyMap<unknown, SlottedRead> = new Map<unknown, SlottedRead>([
-	[Map.prototype.get, 'get'],
-	[Map.prototype.has, 'has'],
-	[Set.prototype.has, 'has'],
-	[Map.prototype.forEach, 'each'],
-	[Set.prototype.forEach, 'each'],
-	[Map.prototype.keys, 'items'],
-	[Map.prototype.values, 'items'],
-	[Set.prototype.values, 'items'],
-	[Map.prototype.entries, 'pairs'],
-	[Set.prototype.entries, 'pairs']
-]);
-/* oxlint-enable typescript/unbound-method */
+const MAP_SET_CALLS: ReadonlyMap<unknown, SlotCall> = new Map<unknown, SlotCall>(
+	(
+		[
+			[MAP.set, 'insert'],
+			[SET.add, 'insert'],
+			[MAP.get, 'get'],
+			[MAP.has, 'has'],
+			[SET.has, 'has'],
+			[MAP.forEach, 'each'],
+			[SET.forEach, 'each'],
+			[MAP.keys, 'items'],
+			[MAP.values, 'items'],
+			[SET.values, 'items'],
+			[MAP.entries, 'pairs'],
+			[SET.entries, 'pairs'],
+			[MAP.delete, 'remove'],
+			[SET.delete, 'remove'],
+			[MAP.clear, 'clear'],
+			[SET.clear, 'clear'],
+			[SET.union, 'combine'],
+			[SET.intersection, 'combine'],
+			[SET.difference, 'combine'],
+			[SET.symmetricDifference, 'combine'],
+			[SET.isSubsetOf, 'compare'],
+			[SET.isSupersetOf, 'compare'],
+			[SET.isDisjointFrom, 'compare'],
+			[MAP.getOrInsert, 'get_or_insert'],
+			[MAP.getOrInsertComputed, 'get_or_compute']
+		] as [unknown, SlotCall][]
+	).filter(([method]) => typeof method === 'function')
+);
+const LEAF_CALLS: ReadonlySet<unknown> = new Set(
+	[Date.prototype, RegExp.prototype].flatMap((proto) =>
+		Reflect.ownKeys(proto)
+			.filter((key) => key !== 'constructor')
+			.map((key) => Reflect.getOwnPropertyDescriptor(proto, key)!.value as unknown)
+			.filter((method) => typeof method === 'function')
+	)
+);
+
+type Method = (this: unknown, ...args: unknown[]) => unknown;
+type Keyed = Map<unknown, unknown> | Set<unknown>;
 
 function publish_once_per_microtask(name: string): () => void {
 	let queued = false;
@@ -106,6 +147,10 @@ function publish_once_per_microtask(name: string): () => void {
 			store.target.dispatchEvent(new CustomEvent('og:shared', { detail: name }));
 		});
 	};
+}
+
+function leaf_state(t: object): unknown {
+	return t instanceof Date ? t.getTime() : `${String((t as RegExp).lastIndex)}/${String(t)}`;
 }
 
 class StateMembrane {
@@ -129,6 +174,9 @@ class StateMembrane {
 			if (proto === Reflect.getPrototypeOf(t)) return true;
 			throw this.#not_plain("Cannot change a value's prototype");
 		},
+		preventExtensions: () => {
+			throw this.#not_plain('Cannot freeze, seal or make a value non-extensible');
+		},
 		getOwnPropertyDescriptor: (t, p) => {
 			const d = Reflect.getOwnPropertyDescriptor(t, p);
 			if (d && 'value' in d) d.value = this.wrap(d.value);
@@ -141,7 +189,7 @@ class StateMembrane {
 		get: (t, p, proxy) => {
 			const v = Reflect.get(t, p);
 			if (typeof v === 'function') return INSERTS.has(v) ? this.#inserting(t, v, proxy) : v;
-			return this.wrap(v);
+			return this.#own(t, p, v);
 		},
 		deleteProperty: (t, p) => {
 			Reflect.deleteProperty(t, p);
@@ -154,36 +202,33 @@ class StateMembrane {
 		...this.#writes,
 		get: (t, p, proxy) => {
 			const v = Reflect.get(t, p);
-			if (typeof v !== 'function') return this.wrap(v);
-			if (INSERTS.has(v)) return this.#inserting(t, v, proxy);
-			const read = READS.get(v);
-			if (read) return this.#reading(t as Map<unknown, unknown>, v, read, proxy);
-			return (...args: unknown[]) => {
-				for (let i = 0; i < args.length; i++) args[i] = this.#unwrap(args[i]);
-				const r = (v as (...a: unknown[]) => unknown).apply(t, args);
-				this.#publish();
-				return this.wrap(r);
-			};
+			if (typeof v !== 'function') return this.#own(t, p, v);
+			const call = MAP_SET_CALLS.get(v);
+			if (call) return this.#keyed(t as Keyed, v as Method, call, proxy);
+			if (LEAF_CALLS.has(v)) return this.#leaf(t, v as Method, proxy);
+			return v;
 		}
 	};
+
+	#own(t: object, p: PropertyKey, v: unknown): unknown {
+		if (v === null || typeof v !== 'object' || !Object.hasOwn(t, p)) return v;
+		return this.wrap(v);
+	}
 
 	#inserting(t: object, method: unknown, proxy: unknown): (...args: unknown[]) => unknown {
 		return (...args) => {
 			for (let i = 0; i < args.length; i++) args[i] = this.admit(args[i]);
-			const r = (method as (...a: unknown[]) => unknown).apply(t, args);
+			const r = (method as Method).apply(t, args);
 			this.#publish();
-			return r === t ? proxy : this.wrap(r);
+			if (method === Array.prototype.splice) return (r as unknown[]).map((v) => this.wrap(v));
+			return r === t ? proxy : r;
 		};
 	}
 
-	#reading(
-		t: Map<unknown, unknown>,
-		method: unknown,
-		read: SlottedRead,
-		proxy: unknown
-	): (...args: unknown[]) => unknown {
-		const m = method as (this: Map<unknown, unknown>, ...a: unknown[]) => unknown;
-		switch (read) {
+	#keyed(t: Keyed, m: Method, call: SlotCall, proxy: unknown): (...args: unknown[]) => unknown {
+		switch (call) {
+			case 'insert':
+				return this.#inserting(t, m, proxy);
 			case 'get':
 				return (k) => this.wrap(m.call(t, this.#unwrap(k)));
 			case 'has':
@@ -197,7 +242,75 @@ class StateMembrane {
 				return () => this.#items(m.call(t) as Iterable<unknown>);
 			case 'pairs':
 				return () => this.#pairs(m.call(t) as Iterable<[unknown, unknown]>);
+			case 'remove':
+				return (k) => {
+					const removed = m.call(t, this.#unwrap(k));
+					if (removed) this.#publish();
+					return removed;
+				};
+			case 'clear':
+				return () => {
+					if (t.size === 0) return;
+					m.call(t);
+					this.#publish();
+				};
+			case 'combine':
+				return (other) => this.#combine(t, m, other);
+			case 'compare':
+				return (other) => m.call(t, this.#set_arg(other, []));
+			case 'get_or_insert':
+				return (k, v) => this.#upsert(t, () => m.call(t, this.admit(k), this.admit(v)));
+			case 'get_or_compute':
+				return (k, fn) =>
+					this.#upsert(t, () =>
+						m.call(t, this.admit(k), (key: unknown) =>
+							this.admit((fn as (key: unknown) => unknown)(this.wrap(key)))
+						)
+					);
 		}
+	}
+
+	#upsert(t: Keyed, run: () => unknown): unknown {
+		const size = t.size;
+		const r = run();
+		if (t.size !== size) this.#publish();
+		return this.wrap(r);
+	}
+
+	#set_arg(other: unknown, sources: Keyed[]): unknown {
+		const target = this.#target_of_proxy.get(other as object);
+		if (target) {
+			sources.push(target as Keyed);
+			return target;
+		}
+		if (!(other instanceof Set)) return other;
+		const unwrapped = new Set<unknown>();
+		sources.push(unwrapped);
+		return new Set(
+			Array.from(other as Set<unknown>, (v) => {
+				const raw = this.#unwrap(v);
+				if (raw !== v) unwrapped.add(raw);
+				return raw;
+			})
+		);
+	}
+
+	#combine(t: Keyed, m: Method, other: unknown): Set<unknown> {
+		const sources: Keyed[] = [t];
+		const result = m.call(t, this.#set_arg(other, sources)) as Set<unknown>;
+		const out = new Set<unknown>();
+		for (const v of result) out.add(sources.some((s) => s.has(v)) ? this.wrap(v) : v);
+		return out;
+	}
+
+	#leaf(t: object, m: Method, proxy: unknown): (...args: unknown[]) => unknown {
+		return (...args) => {
+			for (let i = 0; i < args.length; i++) args[i] = this.#unwrap(args[i]);
+			const before = leaf_state(t);
+			const r = m.apply(t, args);
+			if (!Object.is(leaf_state(t), before)) this.#publish();
+			return r === t ? proxy : r;
+		};
 	}
 
 	*#items(source: Iterable<unknown>): Generator<unknown, undefined> {
@@ -322,12 +435,50 @@ interface VanillaHandle {
 	subscribe(fn: (v: unknown) => void): () => void;
 }
 
+const KEYED_WRITES = ['set', 'add', 'delete', 'clear', 'getOrInsert', 'getOrInsertComputed'];
+const DATE_WRITES = Object.getOwnPropertyNames(Date.prototype).filter((key) =>
+	key.startsWith('set')
+);
+
+/** A deep-frozen plain copy of the state's value: what the vanilla door hands out. */
+function frozen_copy(name: string, value: unknown): unknown {
+	const copy = snapshot(name, value);
+	freeze(name, copy);
+	return copy;
+}
+
+function freeze(name: string, v: unknown): void {
+	// @why Object.freeze throws on a typed array that has elements, so binary data stays writable in the copy (test: test/shared-state.test.ts › get() of a state holding a typed array returns a copy)
+	if (v === null || typeof v !== 'object' || Object.isFrozen(v) || ArrayBuffer.isView(v)) return;
+	if (v instanceof Map || v instanceof Set) shut(name, v, KEYED_WRITES);
+	else if (v instanceof Date) shut(name, v, DATE_WRITES);
+	Object.freeze(v);
+	if (v instanceof Map) {
+		for (const [k, x] of v) {
+			freeze(name, k);
+			freeze(name, x);
+		}
+	} else if (v instanceof Set) {
+		for (const x of v) freeze(name, x);
+	} else {
+		for (const key of Object.keys(v)) freeze(name, (v as Record<string, unknown>)[key]);
+	}
+}
+
+function shut(name: string, v: object, methods: readonly string[]): void {
+	const refuse = (): never => {
+		throw new TypeError(
+			`Cannot change a frozen copy of shared state '${name}': write with set() instead`
+		);
+	};
+	for (const key of methods) Object.defineProperty(v, key, { value: refuse });
+}
+
 function vanilla(name: string): VanillaHandle {
 	const store = page_store();
 	if (!store.map.has(name)) store.map.set(name, { value: read_seed(name), version: 0 });
-	const membrane = new StateMembrane(name, publish_once_per_microtask(name));
 	return {
-		get: () => membrane.wrap(store.map.get(name)!.value),
+		get: () => frozen_copy(name, store.map.get(name)!.value),
 		set: (v) => {
 			const entry = store.map.get(name)!;
 			entry.value = snapshot(name, v); // same membrane as the Svelte door
@@ -336,7 +487,7 @@ function vanilla(name: string): VanillaHandle {
 		},
 		subscribe: (fn) => {
 			const on = (e: Event) => {
-				if ((e as CustomEvent).detail === name) fn(membrane.wrap(store.map.get(name)!.value));
+				if ((e as CustomEvent).detail === name) fn(frozen_copy(name, store.map.get(name)!.value));
 			};
 			// oxlint-disable-next-line ogygia/owned-effects -- the subscriber's own: its remover is handed back as the unsubscribe, which the caller owns
 			store.target.addEventListener('og:shared', on);

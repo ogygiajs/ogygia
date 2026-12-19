@@ -3992,6 +3992,18 @@
 			"name": "a %s define throws the membrane error and changes nothing"
 		},
 		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > preventExtensions > throw:0",
+			"reason": "`throw this.#not_plain('Cannot freeze, seal or make a value non-extensible');`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "Object.preventExtensions on a nested object throws before it changes anything"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > shut > refuse > throw:0",
+			"reason": "`throw new TypeError(`Cannot change a frozen copy of shared state '${name}'\u2026`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "%s written to get() throws and changes nothing"
+		},
+		{
 			"site": "packages/federation/src/shared-state.ts > snapshot > catch:0",
 			"reason": "`catch (e) { throw new OgygiaError('shared_state_not_plain', { name, r…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
