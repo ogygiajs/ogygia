@@ -312,6 +312,7 @@ import { build_profiler_router } from './profiler-router.ts';
 import { detect_dev } from './env.ts';
 import { refresh_target } from './refresh-stub.ts';
 import { CannotRecord, HostCaps } from './host-caps.ts';
+import { median, percentile } from './stats.ts';
 
 export interface ProfilerOptions {
 	/**
@@ -778,9 +779,6 @@ export async function weigh_urls(
 	await Promise.all(Array.from({ length: Math.min(6, todo.length) }, worker));
 	return out;
 }
-
-const percentile = (sorted: number[], p: number) =>
-	sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
 
 function summarize_measures(entries: { name: string; ms: number }[]): UserTiming[] {
 	const by_name = new Map<string, UserTiming>();
@@ -3769,8 +3767,7 @@ class Profiler {
 							.find((l) => l.includes('export') && l.includes('load'))
 							?.trim()
 					: undefined;
-				const runs = [...s.meta.runs].sort((a, b) => a - b);
-				const render_ms = runs[Math.floor(runs.length / 2)];
+				const render_ms = median(s.meta.runs);
 				// (what the response says that keeps every shared cache out: the header advice waits on it)
 				const cc = s.meta.run_cache_control;
 				const shut = cc
@@ -6271,16 +6268,14 @@ class Profiler {
 	#persist(stored: StoredReport): Promise<void> {
 		if (!this.#store) return Promise.resolve();
 		const meta = stored.meta;
-		const median = meta.runs?.length
-			? [...meta.runs].sort((a, b) => a - b)[Math.floor(meta.runs.length / 2)]
-			: null;
+		const median_ms = meta.runs?.length ? median(meta.runs) : null;
 		const rec = {
 			id: meta.id,
 			created: meta.created,
 			page: meta.page ?? null,
 			trigger: meta.trigger,
 			label: meta.page ?? meta.request?.path ?? meta.id,
-			median,
+			median: median_ms,
 			dump: JSON.stringify(report_dump(stored.analysis, meta, this.#report_extras(stored)))
 		};
 		return Promise.resolve()
@@ -7451,19 +7446,14 @@ function route_aggregates(ring: RequestEntry[], by: string | null = null): Route
 		aggs.push({
 			route,
 			count: list.length,
-			p50: pct(sorted, 50),
-			p95: pct(sorted, 95),
+			p50: percentile(sorted, 0.5),
+			p95: percentile(sorted, 0.95),
 			max: sorted.at(-1) ?? 0,
 			avg: round2(sorted.reduce((a, c) => a + c, 0) / (sorted.length || 1)),
-			net_p50: pct(net, 50)
+			net_p50: percentile(net, 0.5)
 		});
 	}
 	return aggs.sort((a, b) => b.p95 - a.p95);
-}
-
-function pct(sorted: number[], p: number): number {
-	if (!sorted.length) return 0;
-	return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 }
 
 function clamp(n: number, lo: number, hi: number): number {
