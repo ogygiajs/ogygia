@@ -302,6 +302,19 @@ describe('refused at build, as define would refuse at runtime', () => {
 		expect(message).toContain('STEPS, a const code may write after it is made');
 		expect(message).toContain('so the build cannot read it');
 	});
+	test('steps in a const a namespace of its name merges with are the const', () => {
+		for (const rows of [
+			[`const STEPS = { a: ['b'], b: ['a'] };`, `namespace STEPS { export type X = 1; }`],
+			[`namespace STEPS { export type X = 1; }`, `const STEPS = { a: ['b'], b: ['a'] };`]
+		]) {
+			const message = fails(
+				...rows,
+				`export const make = () => $machine<S>()({ name: 'm', initial: 'a', steps: STEPS });`
+			);
+			expect(message).not.toContain('its steps are an object literal');
+			expect(message).toContain("compiles only with the package's types");
+		}
+	});
 	test('an ms named by a local is not checked as the module const of that name', () => {
 		const message = fails(
 			`const WAIT = -1;`,
