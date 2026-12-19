@@ -89,7 +89,9 @@ export async function* page_slot_chunks(page: OwnedPage): AsyncGenerator<LateChu
  * `<template>` that core's late boot script swaps into its slot as it parses, then the tail. The
  * status and headers go out with the first flush, so a later throw cannot change them: it becomes
  * an error card in `error_slot`. The stream ends when the visitor leaves (the body is cancelled)
- * or `request` ends, and its chunk source is ended with it.
+ * or `request` ends, and its chunk source is ended with it. A request that ends first errors the
+ * body with an `AbortError`, so a reader neither waits on it for ever nor takes the cut page for
+ * whole.
  */
 export function stream_document(
 	full_html: string,
@@ -114,12 +116,12 @@ export function stream_document(
 			try {
 				for (;;) {
 					const n = await owner.task(() => rest.next());
-					if (n === STALE) return;
+					if (n === STALE || owner.closed) return controller.error(owner.signal.reason);
 					if (n.done) break;
 					controller.enqueue(enc.encode(late_chunk(n.value.slot, n.value.html)));
 				}
 			} catch (e) {
-				if (owner.closed) return;
+				if (owner.closed) return controller.error(owner.signal.reason);
 				controller.enqueue(enc.encode(late_chunk(error_slot, error_card_html(e))));
 			}
 			controller.enqueue(enc.encode(tail_part));

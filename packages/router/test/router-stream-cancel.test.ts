@@ -407,3 +407,119 @@ describe('a streamed page that fails before its stream starts', () => {
 		expect(seen.started).toBe(0);
 	});
 });
+
+describe('a streamed page whose request ends while a late part is still out (#2939)', () => {
+	/** A body over a source that never yields, under a request the test ends; its head already read. */
+	async function streaming() {
+		const request = scope();
+		async function* hung(): AsyncGenerator<LateChunk> {
+			yield await new Promise<never>(() => {});
+		}
+		const reader = stream_document(
+			DOC,
+			new Response(''),
+			hung(),
+			undefined,
+			request
+		).body!.getReader();
+		await reader.read();
+		return { request, reader };
+	}
+
+	/** What the next read of `reader` comes to within 50 ms: a chunk, the end, an error, or nothing. */
+	function next_of(reader: ReadableStreamDefaultReader<Uint8Array>) {
+		return Promise.race([
+			reader.read().then(
+				(n) => (n.done ? 'done' : 'chunk'),
+				(e: unknown) => (e instanceof Error ? e.name : String(e))
+			),
+			sleep(50).then(() => 'still open')
+		]);
+	}
+
+	it('ends the body with an abort, so a reader neither waits for ever nor takes the cut page for whole', async () => {
+		const { request, reader } = await streaming();
+		request.close();
+		expect(await next_of(reader)).toBe('AbortError');
+	});
+
+	it('ends a body the visitor already cancelled only once, with nothing thrown or unhandled, when the request ends after', async () => {
+		const unheard: unknown[] = [];
+		const hear = (e: unknown) => void unheard.push(e);
+		const others = process.listeners('unhandledRejection');
+		process.removeAllListeners('unhandledRejection');
+		process.on('unhandledRejection', hear);
+		try {
+			const { request, reader } = await streaming();
+			await reader.cancel();
+			expect(() => request.close()).not.toThrow();
+			await sleep(20);
+			await expect(reader.closed).resolves.toBeUndefined();
+		} finally {
+			process.off('unhandledRejection', hear);
+			for (const l of others) process.on('unhandledRejection', l);
+		}
+		expect(unheard).toEqual([]);
+	});
+
+	/** A body over a source whose first next the test settles, then ends the request in the
+	 *  microtask after the source's answer lands, before the stream reads it; all it carried. */
+	async function ended_as_it_lands(
+		settle: (gate: PromiseWithResolvers<IteratorResult<LateChunk>>) => void
+	) {
+		const request = scope();
+		const gate = Promise.withResolvers<IteratorResult<LateChunk>>();
+		const rest = {
+			next: () => gate.promise,
+			return: async () => ({ done: true, value: undefined }) as const,
+			throw: async (e: unknown) => Promise.reject(e),
+			[Symbol.asyncIterator]() {
+				return this;
+			},
+			[Symbol.asyncDispose]: async () => {}
+		} as AsyncGenerator<LateChunk>;
+		const reader = stream_document(
+			DOC,
+			new Response(''),
+			rest,
+			undefined,
+			request
+		).body!.getReader();
+		await reader.read();
+		await sleep(0);
+		settle(gate);
+		queueMicrotask(() => request.close());
+		const carried: string[] = [];
+		const dec = new TextDecoder();
+		for (;;) {
+			const n = await Promise.race([
+				reader.read().then(
+					(r) => (r.done ? 'done' : dec.decode(r.value)),
+					(e: unknown) => (e instanceof Error ? e.name : String(e))
+				),
+				sleep(50).then(() => 'still open')
+			]);
+			carried.push(n);
+			if (!n.startsWith('<')) return carried;
+		}
+	}
+
+	it('ends the body when the request ends just as the source throws, with no card written', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			expect(await ended_as_it_lands((g) => g.reject(new Error('cursor gone')))).toEqual([
+				'AbortError'
+			]);
+		} finally {
+			error.mockRestore();
+		}
+	});
+
+	it('writes nothing when the request ends just as the source yields, and ends the body', async () => {
+		expect(
+			await ended_as_it_lands((g) =>
+				g.resolve({ done: false, value: { slot: 'r1', html: '<p>late</p>' } })
+			)
+		).toEqual(['AbortError']);
+	});
+});

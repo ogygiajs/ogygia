@@ -3031,10 +3031,7 @@ export const MODELS: readonly Model[] = [
 				what: 'after the visitor leaves, the page generator is held at its next yield and never ended, so its `finally` (a cursor closed, say) never runs'
 			}
 		],
-		today: [
-			{ bug: 'left_open', issue: 2939 },
-			{ bug: 'throw_ends_all', issue: 2942 }
-		],
+		today: [{ bug: 'throw_ends_all', issue: 2942 }],
 		rig: {
 			sizes: { MaxYields: '1', MaxRegions: '2' },
 			rests: late_stream_rests,
