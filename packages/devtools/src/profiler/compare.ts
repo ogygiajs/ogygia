@@ -15,6 +15,7 @@ import { at_line, type DrillNode } from './drill.ts';
 import type { Forecast } from './forecast.ts';
 // (the arithmetic alone: compare runs in the browser too, and the forecast module reads sources)
 import { saving_of } from './saving.ts';
+import { median } from './stats.ts';
 import { PHASE_LABEL, type Phase } from './timeline.ts';
 
 export interface DeltaRow {
@@ -800,9 +801,6 @@ const RUN_STATE_CODES: ReadonlySet<string> = new Set([
 const NEAR_CUT: Record<string, { value: (m: ReportMeta) => number | undefined; at: number }> = {
 	'loop-stall': { value: (m) => m.loop_delay?.p99, at: 50 }
 };
-const median = (xs: number[]) =>
-	xs.length ? [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)] : 0;
-
 function label_of(m: ReportMeta): string {
 	if (m.trigger === 'page') return `page ${m.page} ×${m.runs?.length ?? 0}`;
 	if (m.trigger === 'request') return `request ${m.request?.path ?? ''}`;

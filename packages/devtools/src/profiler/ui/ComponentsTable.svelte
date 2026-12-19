@@ -6,6 +6,7 @@
 	import { fmt_ms, fmt_dur, fmt_pct, fmt_bytes, CATEGORY_COLOR } from './format.ts';
 	import { Sortable } from './sort.svelte.ts';
 	import { pressable } from './press.ts';
+	import { median } from '../stats.ts';
 	import FrameDetails from './FrameDetails.svelte';
 	import { row_id, follow_hash } from './row-anchor.svelte.ts';
 
@@ -51,16 +52,14 @@
 		const xs = r.runs_ms ?? [];
 		if (xs.length < 2) return null;
 		const s = [...xs].sort((a, b) => a - b);
-		const rest = xs.slice(1);
-		const rest_med = [...rest].sort((a, b) => a - b)[Math.floor(rest.length / 2)];
+		const rest_med = median(xs.slice(1));
+		const med = median(s);
 		return {
 			min: s[0],
-			med: s[Math.floor(s.length / 2)],
+			med,
 			max: s[s.length - 1],
 			cold: xs[0] >= 5 && xs[0] >= rest_med * 2.5 && xs[0] === s[s.length - 1],
-			flaky:
-				s[s.length - 1] >= s[Math.floor(s.length / 2)] * 3 &&
-				s[s.length - 1] - s[Math.floor(s.length / 2)] >= 10
+			flaky: s[s.length - 1] >= med * 3 && s[s.length - 1] - med >= 10
 		};
 	};
 	// a finding's `#comp=<name>` link opens + scrolls to its row

@@ -25,6 +25,7 @@ import {
 import { hazard_words } from '@ogygia/insights';
 import type { HoleStat, IslandStat, SeedKeyStat } from '@ogygia/core/internal/server';
 import { io_kind } from '../async-io.ts';
+import { median } from '../stats.ts';
 import { CATEGORY_LABEL, CATEGORY_COLOR, fmt_bytes, fmt_ms } from './format.ts';
 
 // ── the ogygia side of a page: islands, the seed, the holes ─────────────────────────────────
@@ -371,7 +372,7 @@ export function top_hosts(net: NetCall[]): HostRow[] {
 				host,
 				count: list.length,
 				total: Math.round(list.reduce((a, c) => a + c, 0) * 100) / 100,
-				p50: sorted[Math.floor(sorted.length / 2)] ?? 0,
+				p50: median(sorted),
 				max: sorted.at(-1) ?? 0,
 				errors: errors.get(host) ?? 0
 			};
@@ -503,9 +504,6 @@ export interface RequestRow {
 	max_ms: number;
 }
 
-const med = (xs: number[]) =>
-	xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0;
-
 /**
  * The "requests during the window" rows. Page mode renders the same page N times, so the log
  * holds N copies of the page request and N copies of every call it makes: fold identical
@@ -555,12 +553,12 @@ export function request_rows(requests: RequestEntry[], fold: boolean): RequestRo
 				internal: list.some((x) => x.internal),
 				tags: tags_of(e),
 				count: list.length,
-				inflight: med(list.map((x) => x.inflight)),
-				net_count: med(list.map((x) => x.net_count)),
-				net_ms: med(list.map((x) => x.net_ms)),
-				cpu_ms: med(list.map((x) => x.cpu_ms)),
-				wait_ms: med(list.map((x) => Math.max(0, x.ms - x.cpu_ms))),
-				ms: med(list.map((x) => x.ms)),
+				inflight: median(list.map((x) => x.inflight)),
+				net_count: median(list.map((x) => x.net_count)),
+				net_ms: median(list.map((x) => x.net_ms)),
+				cpu_ms: median(list.map((x) => x.cpu_ms)),
+				wait_ms: median(list.map((x) => Math.max(0, x.ms - x.cpu_ms))),
+				ms: median(list.map((x) => x.ms)),
 				max_ms: Math.max(...list.map((x) => x.ms))
 			};
 		})
