@@ -1,5 +1,5 @@
 LateStream, with the planted bug asks_after_stop: after the visitor leaves, the page generator is asked for more chunks: each layer that holds it asks its source for the next before it hears the stop
-It breaks NotAskedAfter. Main still has this bug: #2940.
+It breaks NotAskedAfter.
 
 1. It starts.
      pcard = FALSE

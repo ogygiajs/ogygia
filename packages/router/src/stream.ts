@@ -158,27 +158,42 @@ export async function* late_region_chunks(
  * registers then, after the document's list was taken. So after each chunk the request's late
  * regions are taken again (`take`), and whatever registered joins as one more source, in
  * completion order with the rest. It ends only when every source ended and a last take finds
- * none: no slot is left that nothing fills.
+ * none: no slot is left that nothing fills. A source is asked for its next chunk only once its
+ * last one was taken, so a stop (`return()`) at that chunk ends every source with nothing more
+ * asked of any, and every next still out is one a race holds, so its rejection is heard.
  */
-export async function* until_drained(
+export function until_drained(
 	first: AsyncGenerator<LateChunk>,
 	take: () => ReadonlyArray<{ id: string; promise: Promise<unknown> }> | null
+): AsyncGenerator<LateChunk> {
+	return race_chunks([first], take);
+}
+
+/** Interleave chunk sources by READINESS (a page generator + the late-region pool run together;
+ *  whichever has a chunk ready streams next). Ends when every source ends. A source is asked for
+ *  its next chunk only once its last one was taken, as in `until_drained`. */
+export function merge_chunks(...sources: AsyncGenerator<LateChunk>[]): AsyncGenerator<LateChunk> {
+	return race_chunks(sources, null);
+}
+
+async function* race_chunks(
+	first: readonly AsyncGenerator<LateChunk>[],
+	take: (() => ReadonlyArray<{ id: string; promise: Promise<unknown> }> | null) | null
 ): AsyncGenerator<LateChunk> {
 	const sources: AsyncGenerator<LateChunk>[] = [];
 	// oxlint-disable-next-line ogygia/no-promise-cache -- not a cache: each source's one pending next(), raced and replaced as each lands
 	const nexts = new Map<number, Promise<{ i: number; r: IteratorResult<LateChunk> }>>();
-	const add = (source: AsyncGenerator<LateChunk>) => {
-		const i = sources.push(source) - 1;
+	const ask = (i: number) => {
 		nexts.set(
 			i,
-			source.next().then((r) => ({ i, r }))
+			sources[i].next().then((r) => ({ i, r }))
 		);
 	};
 	const take_more = () => {
-		const more = take();
-		if (more?.length) add(late_region_chunks(more));
+		const more = take?.();
+		if (more?.length) ask(sources.push(late_region_chunks(more)) - 1);
 	};
-	add(first);
+	for (const source of first) ask(sources.push(source) - 1);
 	try {
 		for (;;) {
 			if (nexts.size === 0) {
@@ -186,15 +201,10 @@ export async function* until_drained(
 				if (nexts.size === 0) return;
 			}
 			const { i, r } = await Promise.race(nexts.values());
-			if (r.done) {
-				nexts.delete(i);
-				continue;
-			}
-			nexts.set(
-				i,
-				sources[i].next().then((res) => ({ i, r: res }))
-			);
+			nexts.delete(i);
+			if (r.done) continue;
 			yield r.value;
+			ask(i);
 			take_more();
 		}
 	} finally {
@@ -204,27 +214,4 @@ export async function* until_drained(
 
 function end_all(sources: readonly AsyncGenerator<LateChunk>[]): void {
 	for (const s of sources) void s.return(undefined).catch(cleanup_failed);
-}
-
-/** Interleave chunk sources by READINESS (a page generator + the late-region pool run together;
- *  whichever has a chunk ready streams next). Ends when every source ends. */
-export async function* merge_chunks(
-	...sources: AsyncGenerator<LateChunk>[]
-): AsyncGenerator<LateChunk> {
-	const nexts = new Map(sources.map((s, i) => [i, s.next().then((r) => ({ i, r }))]));
-	try {
-		while (nexts.size) {
-			const { i, r } = await Promise.race(nexts.values());
-			if (r.done) nexts.delete(i);
-			else {
-				nexts.set(
-					i,
-					sources[i].next().then((res) => ({ i, r: res }))
-				);
-				yield r.value;
-			}
-		}
-	} finally {
-		end_all(sources);
-	}
 }

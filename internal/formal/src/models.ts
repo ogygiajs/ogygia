@@ -3033,10 +3033,8 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [
 			{ bug: 'left_open', issue: 2939 },
-			{ bug: 'asks_after_stop', issue: 2940 },
 			{ bug: 'never_ended', issue: 2941 },
-			{ bug: 'throw_ends_all', issue: 2942 },
-			{ bug: 'fell_unheard', issue: 2943 }
+			{ bug: 'throw_ends_all', issue: 2942 }
 		],
 		rig: {
 			sizes: { MaxYields: '1', MaxRegions: '2' },
@@ -3044,7 +3042,10 @@ export const MODELS: readonly Model[] = [
 			test: 'packages/router/test/formal-late-stream.test.ts',
 			apart: 'packages/router/test/formal-late-stream-apart.test.ts',
 			bug_sizes: { writes_after_stop: { MaxYields: '2' } },
-			unseen: {}
+			unseen: {
+				asks_after_stop:
+					'it forks at the stop itself, which shows nothing (where the stop waits is no output), and the walk from there to a rest ends the page with a throw, which asks nothing. The rig walks every step of the design, so code that asks the page after the stop differs on its own walks, at the first page chunk after it (the page began one chunk more than the design)'
+			}
 		}
 	},
 	{

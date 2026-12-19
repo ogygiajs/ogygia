@@ -44,7 +44,7 @@ describe('a streamed page the visitor left (#284)', () => {
 		expect(page.seen.made).toBeLessThanOrEqual(2);
 	});
 
-	it('cancelling a merged, drained stream ends every source it holds', async () => {
+	it('cancelling a merged, drained stream ends every source it holds, and only the chunk each was already asked for lands', async () => {
 		const page = source('p', 50);
 		const late = source('l', 50);
 		const res = stream_document(
@@ -56,12 +56,12 @@ describe('a streamed page the visitor left (#284)', () => {
 		await reader.read();
 		await reader.read();
 		await reader.cancel();
+		const at_cancel = page.seen.made + late.seen.made;
 		await sleep(60);
 		expect(page.seen.ended).toBe(true);
 		expect(late.seen.ended).toBe(true);
-		// (the steps already asked for land, as each merge asks its sources one ahead; then nothing)
 		const made = page.seen.made + late.seen.made;
-		expect(made).toBeLessThan(10);
+		expect(made - at_cancel).toBeLessThanOrEqual(2);
 		await sleep(60);
 		expect(page.seen.made + late.seen.made).toBe(made);
 	});
