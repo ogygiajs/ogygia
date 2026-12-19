@@ -1,7 +1,8 @@
 // FOUND BY THE SIMULATOR (palaestra, seed 302061542; #2091, and #2092 on /load-scheduler), shrunk
-// to 6 actions; re-picked as seed 13 once a request's fate stopped reading its file's hash (#2110), and as
-// seed 433 once a fork mixed its name into its parent's key (#2962), the plan the same: the visitor goes to /head-budget/via-factory in tab 1, then acts in tab 0 before the
-// page's runtime ran, so tab 1 goes behind. Its document was shown as it came, but its visible
+// to 6 actions; re-picked as seed 13 once a request's fate stopped reading its file's hash (#2110),
+// and as seed 433 once a fork mixed its name into its parent's key (#2962), the plan the same: the
+// visitor goes to /head-budget/via-factory in tab 1, then acts in tab 0 before the page's runtime
+// ran, so tab 1 goes behind. Its document was shown as it came, but its visible
 // island never had a frame, and sleeps as a browser's would; a shown fresh load wakes it. The run's
 // end judges the tab as it stands against a fresh load behind another tab, then looks at it (its
 // island wakes then) and judges it against a shown fresh load. Judged behind only when it was never
