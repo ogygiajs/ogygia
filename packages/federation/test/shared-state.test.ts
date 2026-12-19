@@ -1831,3 +1831,15 @@ describe('a value of the state inside a new value is copied as the value it is',
 		expect(Array.from(when.u8)).toEqual([1, 2]);
 	});
 });
+
+describe("a delete of a stored Map's, Set's or Date's own property publishes", () => {
+	it.each(['m', 'st', 'd', 'r', 'u8', 'url'] as const)('%s', async (key) => {
+		const name = `t.delete.own.${key}`;
+		const s = new SharedState(name, kinds());
+		(s.current[key] as unknown as Box).extra = 1;
+		await Promise.resolve();
+		expect(await publishes(name, () => delete (s.current[key] as unknown as Box).extra)).toBe(1);
+		expect(Object.hasOwn(raw(name) as Kinds[typeof key], 'extra')).toBe(false);
+		expect(await publishes(name, () => delete (s.current[key] as unknown as Box).extra)).toBe(0);
+	});
+});
