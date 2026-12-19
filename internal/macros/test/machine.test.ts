@@ -293,6 +293,15 @@ describe('refused at build, as define would refuse at runtime', () => {
 			)
 		).toContain('its steps are an object literal');
 	});
+	test('steps in a const some code writes say the build cannot read them', () => {
+		const message = fails(
+			`const STEPS = { a: ['b'], b: ['a'] };`,
+			`Object.assign(STEPS, { c: [] });`,
+			`export const make = () => $machine<S>()({ name: 'm', initial: 'a', steps: STEPS });`
+		);
+		expect(message).toContain('STEPS, a const code may write after it is made');
+		expect(message).toContain('so the build cannot read it');
+	});
 	test('an ms named by a local is not checked as the module const of that name', () => {
 		const message = fails(
 			`const WAIT = -1;`,
