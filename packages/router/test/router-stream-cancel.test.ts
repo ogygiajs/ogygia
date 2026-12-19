@@ -407,3 +407,39 @@ describe('a streamed page that fails before its stream starts', () => {
 		expect(seen.started).toBe(0);
 	});
 });
+
+describe('a streamed page whose request ends while a late part is still out (#2939)', () => {
+	/** A body over a source that never yields, under a request the test ends; its head already read. */
+	async function streaming() {
+		const request = scope();
+		async function* hung(): AsyncGenerator<LateChunk> {
+			await new Promise(() => {});
+		}
+		const reader = stream_document(
+			DOC,
+			new Response(''),
+			hung(),
+			undefined,
+			request
+		).body!.getReader();
+		await reader.read();
+		return { request, reader };
+	}
+
+	/** What the next read of `reader` comes to within 50 ms: a chunk, the end, an error, or nothing. */
+	function next_of(reader: ReadableStreamDefaultReader<Uint8Array>) {
+		return Promise.race([
+			reader.read().then(
+				(n) => (n.done ? 'done' : 'chunk'),
+				(e: unknown) => (e instanceof Error ? e.name : String(e))
+			),
+			sleep(50).then(() => 'still open')
+		]);
+	}
+
+	it('ends the body with an abort, so a reader neither waits for ever nor takes the cut page for whole', async () => {
+		const { request, reader } = await streaming();
+		request.close();
+		expect(await next_of(reader)).toBe('AbortError');
+	});
+});
