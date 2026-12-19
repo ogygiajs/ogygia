@@ -1,5 +1,53 @@
 # @ogygia/core
 
+## 0.20.0
+
+### Minor Changes
+
+- [#2792](https://github.com/ogygiajs/ogygia/pull/2792) [`0a7f54e`](https://github.com/ogygiajs/ogygia/commit/0a7f54e241e874656f02197c527bb80a316e1c6a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A CDN can cache a server island whose preset sets `public: 'same-for-every-visitor'` and `sMaxAge`; it renders as a logged-out visitor.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Every `regionMount` now gets exactly one `regionUnmount` with the same entry, also when a region's wake fails, its later render throws, or it leaves while waking, so devtools reports what a failed region left behind.
+
+### Patch Changes
+
+- [#2780](https://github.com/ogygiajs/ogygia/pull/2780) [`8da911c`](https://github.com/ogygiajs/ogygia/commit/8da911cf05e1819aaa665ad807c55e8722933e9d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On SvelteKit 3, a cookie set with no options (`cookies.set(name, value)`) is now carried on an answer built outside `resolve`, instead of throwing a `TypeError`.
+
+- [#2858](https://github.com/ogygiajs/ogygia/pull/2858) [`5cda1a1`](https://github.com/ogygiajs/ogygia/commit/5cda1a108c72a660e39b5272cd7872f95b7e49be) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Each island's code download now starts in its own task, so a page with many `load` or on-screen regions no longer runs every island's start-up in one long task.
+
+- [#2862](https://github.com/ogygiajs/ogygia/pull/2862) [`51f8c52`](https://github.com/ogygiajs/ogygia/commit/51f8c52c54ff7eb2c7b3d14deb35f44547d8ff60) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Island downloads that start together now queue their per-task steps at once, so on browsers without `scheduler.yield` a slow island mount no longer delays later downloads.
+
+- [#2969](https://github.com/ogygiajs/ogygia/pull/2969) [`8733992`](https://github.com/ogygiajs/ogygia/commit/87339922072c53d6847542f3c6945c4387092ac6) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An element that orders its own children no longer leaves an earlier item behind when two old items share a key.
+
+- [#2811](https://github.com/ogygiajs/ogygia/pull/2811) [`af767f4`](https://github.com/ogygiajs/ogygia/commit/af767f4c8a67454d4a59a2a93a3f3ac8749719c3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `beforeNavigate` guard that cancels a Back or Forward now steps the browser back, so the address bar and history match the page on screen instead of being one entry off.
+
+- [#2969](https://github.com/ogygiajs/ogygia/pull/2969) [`8733992`](https://github.com/ogygiajs/ogygia/commit/87339922072c53d6847542f3c6945c4387092ac6) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose keyed list is reordered now moves only the items that changed place, so a focused field keeps focus, and an iframe does not reload where the browser has `moveBefore`.
+
+- [#2803](https://github.com/ogygiajs/ogygia/pull/2803) [`f395962`](https://github.com/ogygiajs/ogygia/commit/f3959628027ddd53f2a4a71db5750882897017de) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A cookie that a sub-request the app answered sets after a hook-served answer has gone out now rejects that `event.fetch` with `cookie_after_answer`, as a late `cookies.set` throws, instead of being dropped without a word.
+
+- [#2858](https://github.com/ogygiajs/ogygia/pull/2858) [`5cda1a1`](https://github.com/ogygiajs/ogygia/commit/5cda1a108c72a660e39b5272cd7872f95b7e49be) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region that leaves the page while its answer waits for a download slot no longer sends the request.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose first `$effect`, `onMount` or later render takes its own region off the page and then throws now says `island_hydrate_failed` or `region_rerender_failed` once, instead of nothing.
+
+- [#2928](https://github.com/ogygiajs/ogygia/pull/2928) [`7112813`](https://github.com/ogygiajs/ogygia/commit/71128138e1102b6851f6ceb858cb483cb30da36e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A radio group split over two regions now keeps the visitor's saved pick, whichever region wakes first.
+
+- [#2908](https://github.com/ogygiajs/ogygia/pull/2908) [`e1fc540`](https://github.com/ogygiajs/ogygia/commit/e1fc5408f9c40e6739d5aa696faa82361b9ad106) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `cached_render` now reports `none`, not `miss`, for a render too heavy for the render cache to keep, so the profiler no longer shows it as a miss that will hit next time.
+
+- [#2881](https://github.com/ogygiajs/ogygia/pull/2881) [`1a35aca`](https://github.com/ogygiajs/ogygia/commit/1a35aca3a4032e6f915bd77ed827ff38f4ecd49d) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Back onto a page's own entry, after the app wrote that page's address over the next entry and a link to a missing fragment, shows that page instead of leaving the old one on screen ([#2444](https://github.com/ogygiajs/ogygia/issues/2444)).
+
+- [#2888](https://github.com/ogygiajs/ogygia/pull/2888) [`a160b0a`](https://github.com/ogygiajs/ogygia/commit/a160b0a61728747aa9122861c417e59fe6583bac) Thanks [@PuruVJ](https://github.com/PuruVJ)! - After a guard cancels a Back or Forward, the router's own step back carries its mark, so quick Backs and Forwards never get it judged as the visitor's or ask the guard about it.
+
+- [#2896](https://github.com/ogygiajs/ogygia/pull/2896) [`b127152`](https://github.com/ogygiajs/ogygia/commit/b127152d2c895ca5366e33d1ad88d101517e3dd8) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A soft refresh that cannot merge its answer now waits for a click navigation in flight instead of reloading over it, and says `soft_refresh_failed` when the browser takes that navigation over.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region that leaves the page while its island fails now names the island's own entry in `island_hydrate_failed`; before, it named whatever entry the region held by then.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region's module that throws as it loads after the region left the page now says its failure (`island_hydrate_failed`); before, it was dropped without a word.
+
+- [#2381](https://github.com/ogygiajs/ogygia/pull/2381) [`b654a13`](https://github.com/ogygiajs/ogygia/commit/b654a1375998b52d64829987ffa0f82c0f16d322) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose component takes the region off the page and then throws as it mounts now says its failure (`island_hydrate_failed`); before, the throw was dropped without a word.
+
+- [#2899](https://github.com/ogygiajs/ogygia/pull/2899) [`337b94e`](https://github.com/ogygiajs/ogygia/commit/337b94ed3fac5393d210b9a6dbf207e848b87e83) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A form value kept across a navigation no longer replaces what the visitor typed into the field before its island woke, or after the island hydrated again.
+- Updated dependencies [[`e7f696e`](https://github.com/ogygiajs/ogygia/commit/e7f696e4e2197606b9c1884d9e130ce6ccfb42ee), [`0c1e1c6`](https://github.com/ogygiajs/ogygia/commit/0c1e1c6936745d4260e539c0f2e265daf172a5cc), [`2b7d179`](https://github.com/ogygiajs/ogygia/commit/2b7d17983ab60745493bb6d68997342420c23a91), [`51f8c52`](https://github.com/ogygiajs/ogygia/commit/51f8c52c54ff7eb2c7b3d14deb35f44547d8ff60), [`d0a8418`](https://github.com/ogygiajs/ogygia/commit/d0a841871ecf314cc67d9d537f261ffe07f195c8), [`8a2805a`](https://github.com/ogygiajs/ogygia/commit/8a2805a7eff7bf388904330f8983f6d8f14e3b66), [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3)]:
+  - @ogygia/machine@0.20.0
+
 ## 0.19.4
 
 ### Patch Changes

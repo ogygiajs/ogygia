@@ -1,5 +1,25 @@
 # @ogygia/machine
 
+## 0.20.0
+
+### Minor Changes
+
+- [#2927](https://github.com/ogygiajs/ogygia/pull/2927) [`0c1e1c6`](https://github.com/ogygiajs/ogygia/commit/0c1e1c6936745d4260e539c0f2e265daf172a5cc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `queue()`'s `budget.settle` option is removed, so a drain no longer waits a microtask after each start; drop `settle` from any budget.
+
+### Patch Changes
+
+- [#2935](https://github.com/ogygiajs/ogygia/pull/2935) [`e7f696e`](https://github.com/ogygiajs/ogygia/commit/e7f696e4e2197606b9c1884d9e130ce6ccfb42ee) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Under a `retry` policy, a priority raise made in the wait between tries no longer calls the listener of the try that already failed: a try's `onRaise` listeners are let go when it ends.
+
+- [#2871](https://github.com/ogygiajs/ogygia/pull/2871) [`2b7d179`](https://github.com/ogygiajs/ogygia/commit/2b7d17983ab60745493bb6d68997342420c23a91) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `queue()` README now says that, without `defer`, a push after a drain ended in the same task begins a new drain with a fresh time limit.
+
+- [#2862](https://github.com/ogygiajs/ogygia/pull/2862) [`51f8c52`](https://github.com/ogygiajs/ogygia/commit/51f8c52c54ff7eb2c7b3d14deb35f44547d8ff60) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `queue()` with `budget.ms: 0` now posts the steps for every free place together, ahead of work a start asks for; each step still takes the head of the line when it runs.
+
+- [#2932](https://github.com/ogygiajs/ogygia/pull/2932) [`d0a8418`](https://github.com/ogygiajs/ogygia/commit/d0a841871ecf314cc67d9d537f261ffe07f195c8) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A queue job pushed with a deadline now goes stale at it even when its push's drain throws on a rule (`priority`, `ready`, `holds`), instead of waiting past it.
+
+- [#2866](https://github.com/ogygiajs/ogygia/pull/2866) [`8a2805a`](https://github.com/ogygiajs/ogygia/commit/8a2805a7eff7bf388904330f8983f6d8f14e3b66) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `queue()` budget `yield` that calls `resume` and then throws is now reported, and jobs still waiting start when the drain next resumes, instead of staying idle until the next push.
+
+- [#2847](https://github.com/ogygiajs/ogygia/pull/2847) [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `stage()` whose build gives `STALE` now ends at once: its discard steps run, newest first, and `ready` is `STALE`, instead of waiting for the owner's close.
+
 ## 0.19.4
 
 No changes in this release.
