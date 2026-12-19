@@ -24,15 +24,28 @@ export const tag_index_size = (store: MemoryStore): number => tag_count(store);
 
 export class MemoryStore implements PostrenderStore {
 	#entries: SizedLru<PostrenderEntry>;
-	// tag → keys (og.source receipts). Dead keys are tolerated (evicted entries leave their tag
-	// refs behind; a later evictByTag deleting a gone key is a no-op) — no sweep bookkeeping.
 	#tag_index = new Map<string, Set<string>>();
+	#tags_of = new Map<string, readonly string[]>();
 	static {
 		tag_count = (store) => store.#tag_index.size;
 	}
 
 	constructor(max_entries: number = DEFAULT_MAX_ENTRIES, max_bytes: number = DEFAULT_MAX_BYTES) {
-		this.#entries = new SizedLru<PostrenderEntry>(max_bytes, max_entries);
+		this.#entries = new SizedLru<PostrenderEntry>(max_bytes, max_entries, (key) =>
+			this.#untag(key)
+		);
+	}
+
+	#untag(key: string): void {
+		const tags = this.#tags_of.get(key);
+		if (tags === undefined) return;
+		this.#tags_of.delete(key);
+		for (const tag of tags) {
+			const set = this.#tag_index.get(tag);
+			if (set === undefined) continue;
+			set.delete(key);
+			if (set.size === 0) this.#tag_index.delete(tag);
+		}
 	}
 
 	async get(key: string): Promise<PostrenderEntry | null> {
@@ -41,7 +54,10 @@ export class MemoryStore implements PostrenderStore {
 
 	async put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions): Promise<void> {
 		this.#entries.set(key, entry, entry_bytes(entry), clock.mono() + options.ttl * 1000);
-		for (const tag of options.tags ?? []) {
+		const tags = options.tags;
+		if (!tags?.length || !this.#entries.has(key)) return;
+		this.#tags_of.set(key, [...new Set(tags)]);
+		for (const tag of tags) {
 			let set = this.#tag_index.get(tag);
 			if (!set) this.#tag_index.set(tag, (set = new Set()));
 			set.add(key);
@@ -63,13 +79,10 @@ export class MemoryStore implements PostrenderStore {
 	}
 
 	async evictByTag(tag: string): Promise<string[]> {
-		const set = this.#tag_index.get(tag);
-		if (!set) return [];
-		this.#tag_index.delete(tag);
-		const evicted: string[] = [];
-		for (const key of set) {
-			if (this.#entries.delete(key)) evicted.push(key);
-		}
+		const keys = this.#tag_index.get(tag);
+		if (!keys) return [];
+		const evicted = [...keys];
+		for (const key of evicted) this.#entries.delete(key);
 		return evicted;
 	}
 

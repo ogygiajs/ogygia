@@ -61,4 +61,19 @@ describe('SizedLru', () => {
 		lru.clear();
 		expect(lru.bytes).toBe(0);
 	});
+
+	it('every key that leaves is reported once: deleted, overwritten, evicted, expired, cleared', () => {
+		const dropped: string[] = [];
+		const lru = new SizedLru<string>(1000, 2, (key) => dropped.push(key));
+		lru.set('a', 'A', 10, 1e9);
+		lru.set('a', 'A2', 10, 1e9);
+		lru.set('b', 'B', 10, 100);
+		lru.set('c', 'C', 10, 1e9);
+		lru.get('b', 150);
+		lru.delete('missing');
+		lru.set('d', 'D', 10, 1e9);
+		lru.delete('c');
+		lru.clear();
+		expect(dropped).toEqual(['a', 'a', 'b', 'c', 'd']);
+	});
 });
