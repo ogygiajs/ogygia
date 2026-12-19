@@ -6,7 +6,15 @@
  * Streams are forked by name (`rng.fork('net')`): each consumer draws from its own stream, so adding
  * a draw in one place does not move every choice after it in another. That keeps a shrunk run close
  * to the original, and an old seed meaningful after the simulator grows.
+ *
+ * A fork is keyed by its path of names, not by its parent's draws: each stream carries a 64-bit key,
+ * and a child's key is SplitMix64's mix of the parent's key and the name's 64-bit hash (the split of
+ * Steele, Lea & Flood, OOPSLA 2014, keyed by name). So `fork(a).fork(b)` is not `fork(b).fork(a)`,
+ * `fork(a).fork(a)` is not the parent, and two seeds do not share a stream by their names cancelling.
  */
+
+const MASK64 = (1n << 64n) - 1n;
+const GOLDEN64 = 0x9e3779b97f4a7c15n;
 
 /** splitmix32: spreads a 32-bit seed into well-mixed state words. */
 function splitmix32(a: number): () => number {
@@ -20,16 +28,29 @@ function splitmix32(a: number): () => number {
 	};
 }
 
-/** FNV-1a of a name, for a fork's seed. */
+/** SplitMix64's output for state `x`: a bijection of 64-bit words that spreads every input bit. */
+function splitmix64(x: bigint): bigint {
+	let z = (x + GOLDEN64) & MASK64;
+	z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+	z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+	return z ^ (z >> 31n);
+}
+
+/** FNV-1a of a name, for a code's short hash. */
 export function hash(s: string): number {
 	let h = 0x811c9dc5;
 	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
 	return h >>> 0;
 }
 
+/** FNV-1a, 64 bits, of a name: a fork's name as a key. */
+function hash64(s: string): bigint {
+	let h = 0xcbf29ce484222325n;
+	for (let i = 0; i < s.length; i++) h = ((h ^ BigInt(s.charCodeAt(i))) * 0x100000001b3n) & MASK64;
+	return h;
+}
+
 export interface Rng {
-	/** The seed this stream was made from. */
-	readonly seed: number;
 	/** A float in [0, 1). */
 	float(): number;
 	/** An integer in [0, n). */
@@ -42,17 +63,19 @@ export interface Rng {
 	pick<T>(items: readonly T[]): T;
 	/** One of `items`, by weight. */
 	weighted<T>(items: ReadonlyArray<readonly [T, number]>): T;
-	/** A new stream, named: the same name from the same seed is the same stream. */
+	/** A new stream, named: the same names forked in the same order from the same seed is the same stream. */
 	fork(name: string): Rng;
 }
 
 /** A stream from `seed` (sfc32, 2^128 period, fast, and the same on every platform). */
 export function rng(seed: number): Rng {
 	const mix = splitmix32(seed >>> 0);
-	let a = mix();
-	let b = mix();
-	let c = mix();
-	let d = mix();
+	return stream([mix(), mix(), mix(), mix()], splitmix64(BigInt(seed >>> 0)));
+}
+
+/** An sfc32 stream from its four state words, forking by `key`. */
+function stream(state: readonly [number, number, number, number], key: bigint): Rng {
+	let [a, b, c, d] = state;
 	const next = (): number => {
 		const t = (((a + b) | 0) + d) | 0;
 		d = (d + 1) | 0;
@@ -63,7 +86,6 @@ export function rng(seed: number): Rng {
 		return t >>> 0;
 	};
 	const self: Rng = {
-		seed: seed >>> 0,
 		float: () => next() / 4294967296,
 		int: (n) => (n <= 0 ? 0 : Math.floor(self.float() * n)),
 		between: (lo, hi) => lo + self.int(hi - lo + 1),
@@ -76,7 +98,19 @@ export function rng(seed: number): Rng {
 			for (const [item, w] of items) if ((x -= w) < 0) return item;
 			return items[items.length - 1][0];
 		},
-		fork: (name) => rng((seed ^ hash(name)) >>> 0)
+		fork: (name) => {
+			const child = splitmix64(key ^ splitmix64(hash64(name)));
+			const more = splitmix64(child);
+			return stream(
+				[
+					Number(child & 0xffffffffn),
+					Number(child >> 32n),
+					Number(more & 0xffffffffn),
+					Number(more >> 32n)
+				],
+				child
+			);
+		}
 	};
 	return self;
 }

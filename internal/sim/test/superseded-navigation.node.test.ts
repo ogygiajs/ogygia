@@ -171,9 +171,9 @@ describe.skipIf(!built)('a back or forward with nowhere to go', () => {
 	// goes on; the simulator called it off first, and the tab kept a blank document at the new URL:
 	// palaestra seed 346200287, #2117, a forward just after a go to /hole-kept/b)
 	it('calls off no navigation on its way: its page comes', async () => {
-		// (seed 5: the page's own answer is still on the way after its navigation starts)
+		// (seed 6: the page's own answer is still on the way after its navigation starts)
 		const world = await World.make({
-			seed: 5,
+			seed: 6,
 			builds: [{ id: 'v1', output: OUTPUT }],
 			faults: new Set(['stall']),
 			rates: { stall: 1 }

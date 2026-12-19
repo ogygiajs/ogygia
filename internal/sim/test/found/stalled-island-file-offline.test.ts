@@ -4,11 +4,14 @@
 // browser says it is offline: the region waits for `online` and loads again. The sim delivered that
 // break only once the stall would have ended (10 to 40 s on), after the tab was back online and
 // off the wire: the region still waited on its import, and was judged asleep. Each seed below is one
-// of those runs. (Skipped without the app built for the simulator.)
+// of those runs: a load, then the tab offline and back. Pinned as that ordering once a fork mixed its
+// name into its parent's key (#2962); three of the six old seeds no longer went offline mid-wake on
+// main before that. With the offline break queued behind the stall again (src/network.ts `stop`),
+// each seed's wake never fails offline. (Skipped without the app built for the simulator.)
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { run } from '../../src/cli.ts';
+import { run, type Plan } from '../../src/cli.ts';
 
 const built = existsSync(
 	fileURLToPath(
@@ -16,11 +19,23 @@ const built = existsSync(
 	)
 );
 
+const PLAN: Plan = {
+	actions: [
+		{ kind: 'goto', tab: 0, path: '/' },
+		{ kind: 'offline', tab: 0 },
+		{ kind: 'online', tab: 0 }
+	]
+};
+
 describe.skipIf(!built)('found: an island file stalled midway as its tab goes offline', () => {
-	it.each([1000012883, 1000015856, 1000021113, 1000021961, 1000023532, 1000024227])(
+	it.each([19, 48, 69, 72])(
 		'seed %i: the island wakes once the tab is back online',
 		async (seed) => {
-			const r = await run(seed, 40);
+			const r = await run(seed, PLAN.actions.length, Infinity, undefined, PLAN);
+			expect(
+				r.coverage.steps['wake: waking -> offline'],
+				'the case it is for: a wake failed offline'
+			).toBeGreaterThan(0);
 			expect(r.broken.filter((b) => b.oracle === 'islands-wake')).toEqual([]);
 		},
 		120_000
