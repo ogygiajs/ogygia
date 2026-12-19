@@ -2,7 +2,14 @@
 // still stream. The page's generator must be ended (its `finally` runs: a database cursor closed,
 // say), every source a merged stream holds must be ended too, and nothing more renders.
 import { describe, expect, it, vi } from 'vitest';
-import { merge_chunks, stream_document, until_drained, type LateChunk } from '../src/stream.ts';
+import {
+	late_region_chunks,
+	merge_chunks,
+	page_slot_chunks,
+	stream_document,
+	until_drained,
+	type LateChunk
+} from '../src/stream.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const DOC = '<html><head></head><body><main></main></body></html>';
@@ -37,7 +44,7 @@ describe('a streamed page the visitor left (#284)', () => {
 		expect(page.seen.made).toBeLessThanOrEqual(2);
 	});
 
-	it('cancelling a merged, drained stream ends every source it holds', async () => {
+	it('cancelling a merged, drained stream ends every source it holds, and only the chunk each was already asked for lands', async () => {
 		const page = source('p', 50);
 		const late = source('l', 50);
 		const res = stream_document(
@@ -49,14 +56,98 @@ describe('a streamed page the visitor left (#284)', () => {
 		await reader.read();
 		await reader.read();
 		await reader.cancel();
+		const at_cancel = page.seen.made + late.seen.made;
 		await sleep(60);
 		expect(page.seen.ended).toBe(true);
 		expect(late.seen.ended).toBe(true);
-		// (the steps already asked for land, as each merge asks its sources one ahead; then nothing)
 		const made = page.seen.made + late.seen.made;
-		expect(made).toBeLessThan(10);
+		expect(made - at_cancel).toBeLessThanOrEqual(2);
 		await sleep(60);
 		expect(page.seen.made + late.seen.made).toBe(made);
+	});
+});
+
+/** A page generator whose every chunk waits on a gate the test opens (or throws through), as
+ *  router.ts composes it: its chunks merged with a late region that never settles, drained. */
+function gated_page() {
+	const seen = { asked: 0 };
+	const gates: Array<{ open: (html: string) => void; fail: (e: unknown) => void }> = [];
+	async function* gen(): AsyncGenerator<unknown> {
+		for (;;) {
+			seen.asked++;
+			yield await new Promise<string>((open, fail) => gates.push({ open, fail }));
+		}
+	}
+	const chunks = until_drained(
+		merge_chunks(
+			page_slot_chunks(gen()),
+			late_region_chunks([{ id: 'r1', promise: new Promise(() => {}) }])
+		),
+		() => null
+	);
+	return { chunks, seen, gates };
+}
+
+describe('the page generator after the visitor left', () => {
+	it('is asked for no chunk once the visitor has left', async () => {
+		const page = gated_page();
+		const reader = stream_document(DOC, new Response(''), page.chunks).body!.getReader();
+		await reader.read();
+		await sleep(0);
+		page.gates.shift()!.open('<p>a</p>');
+		await reader.read();
+		await sleep(0);
+		await reader.cancel();
+		const asked = page.seen.asked;
+		for (let i = 0; i < 4 && page.gates.length; i++) {
+			page.gates.shift()!.open(`<p>${i}</p>`);
+			await sleep(0);
+		}
+		expect(page.seen.asked).toBe(asked);
+	});
+
+	/** The page throws while a gate is open after the visitor left, once `settle` has run. */
+	async function unheard_after_cancel(
+		settle: (page: ReturnType<typeof gated_page>) => Promise<void>
+	) {
+		const unheard: unknown[] = [];
+		const hear = (e: unknown) => void unheard.push(e);
+		const others = process.listeners('unhandledRejection');
+		process.removeAllListeners('unhandledRejection');
+		process.on('unhandledRejection', hear);
+		try {
+			const page = gated_page();
+			const reader = stream_document(DOC, new Response(''), page.chunks).body!.getReader();
+			await reader.read();
+			await sleep(0);
+			page.gates.shift()!.open('<p>a</p>');
+			await reader.read();
+			await sleep(0);
+			await reader.cancel();
+			await settle(page);
+			await sleep(20);
+		} finally {
+			process.off('unhandledRejection', hear);
+			for (const l of others) process.on('unhandledRejection', l);
+		}
+		return unheard;
+	}
+
+	it('throwing in the chunk the visitor left on is no unhandled rejection', async () => {
+		const unheard = await unheard_after_cancel(async (page) => {
+			expect(page.gates).toHaveLength(1);
+			page.gates.shift()!.fail(new Error('cursor gone'));
+		});
+		expect(unheard).toEqual([]);
+	});
+
+	it('throwing after the visitor left is no unhandled rejection', async () => {
+		const unheard = await unheard_after_cancel(async (page) => {
+			page.gates.shift()!.open('<p>b</p>');
+			await sleep(0);
+			for (const gate of page.gates.splice(0)) gate.fail(new Error('cursor gone'));
+		});
+		expect(unheard).toEqual([]);
 	});
 });
 

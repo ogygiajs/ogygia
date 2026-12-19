@@ -1102,19 +1102,21 @@ alone hears `unhandledRejection` while it walks). Its walks (about 2 s) run in t
 `check` on every pull request, which reads the formal area (its `turbo.json`); its forks and its
 walks told apart (`formal-late-stream-forks.test.ts`, `formal-late-stream-apart.test.ts`, about 5
 s, with `writes_after_stop` walked at two page chunks so the deepest stop is walked too) run in
-the `formal-rig` job's first part. It tells every planted bug not in `today` apart, and holds five
-in `today`: a request that ends leaves the body open
-([#2939](https://github.com/ogygiajs/ogygia/issues/2939)), the page is asked for chunks after the
-stop ([#2940](https://github.com/ogygiajs/ogygia/issues/2940)) and never ended
-([#2941](https://github.com/ogygiajs/ogygia/issues/2941)), any throw in the chunk path (the page
+the `formal-rig` job's first part. It tells every planted bug not in `today` or `unseen` apart,
+and holds three in `today`: a request that ends leaves the body open
+([#2939](https://github.com/ogygiajs/ogygia/issues/2939)), the page is never ended after the stop
+([#2941](https://github.com/ogygiajs/ogygia/issues/2941)), and any throw in the chunk path (the page
 generator's, or a late region whose value cannot bake) drops every late region still pending, and
 a region that cannot bake gets no card of its own: the page slot gets it
-([#2942](https://github.com/ogygiajs/ogygia/issues/2942)), and a throw after the stop is an
-unhandled rejection ([#2943](https://github.com/ogygiajs/ogygia/issues/2943)). #2940 and #2943 are
-one class with one cause: each layer (`until_drained`, `merge_chunks`) asks its source for the
-next chunk before it yields the last one, so after a stop a next is still out that the page answers
-(asked again) or throws into with no wait left to hear it (unheard); one fix, ending a source
-before asking it again, closes both. It was proved by breaking the real code by hand: a rejection
+([#2942](https://github.com/ogygiajs/ogygia/issues/2942)). Two were one class with one cause, now
+fixed: each layer (`until_drained`, `merge_chunks`) asked its source for the next chunk before it
+yielded the last one, so after a stop a next was still out that the page answered (asked again,
+[#2940](https://github.com/ogygiajs/ogygia/issues/2940)) or threw into with no wait left to hear it
+(unheard, [#2943](https://github.com/ogygiajs/ogygia/issues/2943)). Both layers are now one race
+that asks a source again only once its last chunk was taken, so the rig holds both on main.
+`asks_after_stop` is `unseen`: it forks at the stop itself, which shows nothing, and the walk from
+there to a rest ends the page with a throw; code that asks the page after the stop differs on the
+rig's own walks, at the first page chunk after it; walking it at two page chunks tells it apart no better. It was proved by breaking the real code by hand: a rejection
 written as text with no card, a stream that closes with no tail, `until_drained` taking no region
 after a chunk, a value that cannot bake written as its own slot's card, and a next of the late
 regions' marked as heard; each was caught.
