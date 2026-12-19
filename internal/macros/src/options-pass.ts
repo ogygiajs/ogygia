@@ -19,42 +19,10 @@
 import { code, parseSync, type N, type Pass, type Visit } from 'ogygia-internal-compilerkit';
 import { fileCache, relativeImports } from 'ogygia-internal-compilerkit/modules';
 import type { Scope } from 'periscopic';
-import {
-	checkCache,
-	checkFlights,
-	checkPlainFlights,
-	checkPlainQueue,
-	checkQueue,
-	checkSay,
-	policy,
-	MachineError,
-	type Policy
-} from '@ogygia/machine';
+import { policy, MachineError, type Policy } from '@ogygia/machine';
+import { bare, bound, module_from, module_of, type Module } from './bound.ts';
 import type { Compiler } from './compiler.ts';
-
-/** Where the makers and their unchecked halves live. */
-export const RUNTIME = '@ogygia/machine';
-
-/** The makers whose options the build checks, by their name in `@ogygia/machine`. */
-const MAKERS: ReadonlyMap<string, { check: (o: never) => void; trusted: string | null }> = new Map<
-	string,
-	{ check: (o: never) => void; trusted: string | null }
->([
-	['flights', { check: (o: never) => checkFlights(o), trusted: 'trustedFlights' }],
-	['flights.keyed', { check: (o: never) => checkFlights(o, true), trusted: 'trustedFlights' }],
-	['cache', { check: (o: never) => checkCache(o), trusted: 'trustedCache' }],
-	['queue', { check: (o: never) => checkQueue(o), trusted: 'trustedQueue' }],
-	['say', { check: (o: never) => checkSay(o), trusted: 'trustedSay' }],
-	['policy', { check: (o: never) => void policy(o), trusted: null }],
-	['plainFlights', { check: (o: never) => checkPlainFlights(o), trusted: 'trustedPlainFlights' }],
-	[
-		'plainFlights.keyed',
-		{ check: (o: never) => checkPlainFlights(o, true), trusted: 'trustedPlainFlights' }
-	],
-	['passQueue', { check: (o: never) => checkQueue(o), trusted: 'trustedPassQueue' }],
-	['plainQueue', { check: (o: never) => checkPlainQueue(o), trusted: 'trustedPlainQueue' }],
-	['lru', { check: (o: never) => checkCache(o), trusted: 'trustedLru' }]
-]);
+import { MAKERS, RUNTIME } from './makers.ts';
 
 /** Options whose check is their type alone (a function; a policy): one the build cannot read takes
  *  this stand-in, since ogygia's own source, which this pass compiles, is type-checked. */
@@ -113,8 +81,7 @@ export class OptionsPass implements Pass<Scope> {
 		const c = this.#c;
 		const maker = MAKERS.get(name)!;
 		const arg = node.arguments[0];
-		const here: Mod = { program: c.program, path: c.options.path ?? null };
-		const options = arg === undefined ? {} : read(here, arg);
+		const options = arg === undefined ? {} : read(module_of(c), v.scope, arg);
 		const readable = options !== UNKNOWN;
 		let unread: string | null = readable ? null : 'its options';
 		if (readable) {
@@ -180,48 +147,37 @@ function policy_data(p: Policy): string {
 	return `/* @__PURE__ */ Object.freeze({ attempts: ${num(p.attempts)}, backoff: ${backoff}, jitter: ${num(p.jitter)}, deadline: ${num(p.deadline)}${budget} })`;
 }
 
-/** A module the build reads values in: its tree, and where it is (null: no file, so no imports). */
-interface Mod {
-	readonly program: N;
-	readonly path: string | null;
-}
+const module_at: (file: string) => Module | null = fileCache((path, source) =>
+	module_from(parseSync(path, source, { lang: 'ts', sourceType: 'module' }).program, path)
+);
 
-const module_at: (file: string) => Mod | null = fileCache((path, source) => ({
-	program: parseSync(path, source, { lang: 'ts', sourceType: 'module' }).program,
-	path
-}));
-
-function strip(node: N): N {
-	let n = node;
-	while (
-		n?.type === 'TSAsExpression' ||
-		n?.type === 'TSSatisfiesExpression' ||
-		n?.type === 'TSNonNullExpression' ||
-		n?.type === 'ParenthesizedExpression'
-	)
-		n = n.expression;
-	return n;
-}
-
-/** The value `name` names at `mod`'s top (its own const or function, or one it imports from a
- *  module of the build), read; UNKNOWN when the build cannot read it. */
-function named(mod: Mod, name: string, depth: number): unknown {
-	for (const statement of mod.program.body as Array<N>) {
-		const decl = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-		if (decl?.type === 'FunctionDeclaration' && decl.id?.name === name) return FUNCTION;
-		if (decl?.type !== 'VariableDeclaration' || decl.kind !== 'const') continue;
-		for (const d of decl.declarations as Array<N>)
-			if (d.id.type === 'Identifier' && d.id.name === name)
-				return d.init == null ? UNKNOWN : read(mod, d.init, depth + 1);
+/** The value `name` names, read in `scope` of `mod` (the module's own const or function, or one
+ *  it imports from a module of the build), read; UNKNOWN when the build cannot read it. */
+function named(mod: Module, scope: Scope, name: string, depth: number): unknown {
+	const b = bound(mod, scope, name);
+	switch (b?.kind) {
+		case 'global':
+			return name === 'undefined' ? undefined : name === 'Infinity' ? Infinity : UNKNOWN;
+		case 'function':
+			return FUNCTION;
+		case 'const':
+			return read(mod, mod.root, b.init, depth + 1);
+		case 'import': {
+			if (mod.path === null) return UNKNOWN;
+			const from = relativeImports(mod.path, mod.program, { values: true }).get(name);
+			const other = from === undefined ? null : module_at(from.from);
+			return other === null || from === undefined
+				? UNKNOWN
+				: named(other, other.root, from.name, depth + 1);
+		}
+		default:
+			return UNKNOWN;
 	}
-	if (mod.path === null) return UNKNOWN;
-	const from = relativeImports(mod.path, mod.program, { values: true }).get(name);
-	const other = from === undefined ? null : module_at(from.from);
-	return other === null || from === undefined ? UNKNOWN : named(other, from.name, depth + 1);
 }
 
-/** Whether `mod` imports `local` as `name` from `@ogygia/machine`. */
-function machine_import(mod: Mod, local: string, name: string): boolean {
+/** Whether `local`, read in `scope` of `mod`, is its import of `name` from `@ogygia/machine`. */
+function machine_import(mod: Module, scope: Scope, local: string, name: string): boolean {
+	if (bound(mod, scope, local)?.kind !== 'import') return false;
 	for (const statement of mod.program.body as Array<N>) {
 		if (statement.type !== 'ImportDeclaration' || statement.source.value !== '@ogygia/machine')
 			continue;
@@ -234,10 +190,11 @@ function machine_import(mod: Mod, local: string, name: string): boolean {
 
 const FUNCTION = (): void => {};
 
-/** What the build knows of `node`'s value in `mod`: the value, a view that refuses a read of what
- *  it does not know (an object or a list), or UNKNOWN. A `policy({ … })` it reads is the policy. */
-function read(mod: Mod, node: N, depth = 0): unknown {
-	const n = strip(node);
+/** What the build knows of `node`'s value, written in `scope` of `mod`: the value, a view that
+ *  refuses a read of what it does not know (an object or a list), or UNKNOWN. A `policy({ … })` it
+ *  reads is the policy. */
+function read(mod: Module, scope: Scope, node: N, depth = 0): unknown {
+	const n = bare(node);
 	if (depth > 8 || n == null) return UNKNOWN;
 	switch (n.type) {
 		case 'Literal':
@@ -248,13 +205,13 @@ function read(mod: Mod, node: N, depth = 0): unknown {
 		case 'FunctionExpression':
 			return FUNCTION;
 		case 'UnaryExpression': {
-			const v = read(mod, n.argument, depth + 1);
+			const v = read(mod, scope, n.argument, depth + 1);
 			if (typeof v !== 'number') return UNKNOWN;
 			return n.operator === '-' ? -v : n.operator === '+' ? v : UNKNOWN;
 		}
 		case 'BinaryExpression': {
-			const a = read(mod, n.left, depth + 1);
-			const b = read(mod, n.right, depth + 1);
+			const a = read(mod, scope, n.left, depth + 1);
+			const b = read(mod, scope, n.right, depth + 1);
 			if (typeof a !== 'number' || typeof b !== 'number') return UNKNOWN;
 			if (n.operator === '*') return a * b;
 			if (n.operator === '+') return a + b;
@@ -263,14 +220,12 @@ function read(mod: Mod, node: N, depth = 0): unknown {
 			return UNKNOWN;
 		}
 		case 'Identifier':
-			if (n.name === 'undefined') return undefined;
-			if (n.name === 'Infinity') return Infinity;
-			return named(mod, n.name, depth);
+			return named(mod, scope, n.name, depth);
 		case 'CallExpression': {
 			const callee = n.callee;
-			if (callee?.type !== 'Identifier' || !machine_import(mod, callee.name, 'policy'))
+			if (callee?.type !== 'Identifier' || !machine_import(mod, scope, callee.name, 'policy'))
 				return UNKNOWN;
-			const p = n.arguments.length === 0 ? {} : read(mod, n.arguments[0], depth + 1);
+			const p = n.arguments.length === 0 ? {} : read(mod, scope, n.arguments[0], depth + 1);
 			if (p === UNKNOWN) return UNKNOWN;
 			try {
 				return policy(p as Partial<Policy>);
@@ -283,7 +238,7 @@ function read(mod: Mod, node: N, depth = 0): unknown {
 			const elements = n.elements as Array<N>;
 			if (elements.some((el) => el?.type === 'SpreadElement')) return UNKNOWN;
 			return view(
-				elements.map((el) => (el === null ? UNKNOWN : read(mod, el, depth + 1))),
+				elements.map((el) => (el === null ? UNKNOWN : read(mod, scope, el, depth + 1))),
 				'a list item'
 			);
 		}
@@ -293,7 +248,7 @@ function read(mod: Mod, node: N, depth = 0): unknown {
 				if (p.type !== 'Property' || p.computed) return UNKNOWN;
 				const key = p.key.type === 'Identifier' ? p.key.name : p.key.value;
 				if (typeof key !== 'string') return UNKNOWN;
-				const value = p.method ? FUNCTION : read(mod, p.value, depth + 1);
+				const value = p.method ? FUNCTION : read(mod, scope, p.value, depth + 1);
 				target[key] = value === UNKNOWN && TYPED.has(key) ? TYPED.get(key) : value;
 			}
 			return view(target, 'option');
