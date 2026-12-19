@@ -13,7 +13,7 @@ function list(keys: string[]): HTMLUListElement {
 		const li = document.createElement('li');
 		li.setAttribute('data-key', k);
 		const input = document.createElement('input');
-		input.id = 'in-' + k;
+		input.id = `in-${k}`;
 		li.append(input);
 		out.append(li);
 	}
@@ -46,7 +46,7 @@ function mount(keys: string[]): HTMLUListElement & Moving {
 }
 
 function focus(el: Element, key: string): HTMLInputElement {
-	const input = el.querySelector<HTMLInputElement>('#in-' + key)!;
+	const input = el.querySelector<HTMLInputElement>(`#in-${key}`)!;
 	input.focus();
 	expect(document.activeElement).toBe(input);
 	return input;
@@ -133,3 +133,16 @@ test.skipIf(!has_move_before)(
 		});
 	}
 );
+
+test('a keyed list outside the document reorders where moveBefore wants a connected parent', () => {
+	const el = list(['a', 'b', 'c', 'd']);
+	(el as unknown as { moveBefore: (n: Node, r: Node | null) => void }).moveBefore = function (
+		this: Element,
+		n,
+		r
+	) {
+		if (!this.isConnected) throw new DOMException('not connected', 'HierarchyRequestError');
+		this.insertBefore(n, r);
+	};
+	expect(morph_to(el, ['d', 'a', 'c', 'b'])).toEqual(['d', 'a', 'c', 'b']);
+});

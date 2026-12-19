@@ -278,6 +278,35 @@ bench(
 	}
 );
 
+function shuffled(keys: number[]): number[] {
+	const out = keys.slice();
+	let seed = 7;
+	for (let i = out.length - 1; i > 0; i--) {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		const j = seed % (i + 1);
+		[out[i], out[j]] = [out[j], out[i]];
+	}
+	return out;
+}
+
+const hundred = Array.from({ length: 100 }, (_, i) => i);
+const reorders: [string, number[]][] = [
+	['keeps its order', hundred],
+	['moves its first result to the end', [...hundred.slice(1), 0]],
+	['is reversed', hundred.slice().reverse()],
+	['is shuffled', shuffled(hundred)]
+];
+for (const [name, next] of reorders) {
+	bench(
+		`morph: a keyed list of 100 results ${name}`,
+		({ parent, next }) => {
+			morph_children(parent as unknown as Element, next as unknown as Node[]);
+			return parent.childNodes.length;
+		},
+		{ setup: () => ({ parent: el(`<main>${list(hundred)}</main>`), next: frag(list(next)) }) }
+	);
+}
+
 bench(
 	'morph: a navigation brings a page of new sections, each a fresh copy',
 	({ parent, next }) => {
