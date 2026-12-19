@@ -25,6 +25,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BuildCache } from '@ogygia/compiler';
+import { encode_parts } from '@ogygia/core/internal/instruments';
 
 function hash_shipped(h: Hash, file: string): void {
 	let top = file;
@@ -80,10 +81,7 @@ export class RegionStore<T = SerializedRegion> {
 	key(parts: ReadonlyArray<string>): string {
 		const h = createHash('sha256');
 		h.update(RegionStore.code());
-		for (const p of parts) {
-			h.update('\0');
-			h.update(p);
-		}
+		h.update(encode_parts(parts));
 		return h.digest('hex').slice(0, 40);
 	}
 

@@ -4,6 +4,7 @@
  * size of the change. Both reports are whatever is in the store: two page profiles of one route
  * are the intended pair, but any two work (the summary says what each is).
  */
+import { encode_parts } from '@ogygia/core/internal/instruments';
 import type { Analysis } from './analyze.ts';
 import type { ReportMeta } from './report.ts';
 import { own_requests } from './own-requests.ts';
@@ -394,7 +395,7 @@ export function drill_deltas(a: DrillNode | undefined, b: DrillNode | undefined)
 	};
 	const rows = new Map<string, Row>();
 	const walk = (n: DrillNode, path: string[], side: 'a' | 'b', parent?: string): string => {
-		const k = path.join('\0');
+		const k = encode_parts(path);
 		const r =
 			rows.get(k) ??
 			rows

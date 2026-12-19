@@ -1,6 +1,14 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/contract/hash.ts > encode_parts",
+			"reason": "one map and join over a key's few parts, replacing the NUL join it was; hash-purposes.test.ts checks it spells each list one way"
+		},
+		{
+			"id": "packages/core/src/contract/hash.ts > encode_parts > map:0~bd0cad",
+			"reason": "encode_parts's per-part callback: one template string per part"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_slot_markup_kept > details",
 			"reason": "a message table entry: wording only"
 		},
