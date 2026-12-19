@@ -86,9 +86,11 @@
 	<p class="same-render">
 		<b>No real change in render time</b> ({fmt_ms(cmp.render_same.a_ms)} ms → {fmt_ms(
 			cmp.render_same.b_ms
-		)} ms, within the runs' own spread of {fmt_ms(cmp.render_same.noise_ms)} ms). V8 decides what to inline
-		differently from run to run, so the same CPU time can be charged to a different line: the moves below
-		are marked <i>shifted</i>, not fixed or worse. Waiting and memory keep their verdicts.
+		)} ms: the runs can't tell them apart, and any change is under {fmt_ms(
+			cmp.render_same.noise_ms
+		)} ms). V8 decides what to inline differently from run to run, so the same CPU time can be charged
+		to a different line: the moves below are marked <i>shifted</i>, not fixed or worse. Waiting and
+		memory keep their verdicts.
 	</p>
 {/if}
 

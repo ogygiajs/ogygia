@@ -7380,6 +7380,24 @@
 			"reason": "a public hole's cache-control is decided after its render: public when clean, no-store when it read a visitor's data",
 			"test": "packages/core/test/hole-public-cache.test.ts",
 			"name": "answers that a shared cache may keep it"
+		},
+		{
+			"site": "packages/postrender/src/adapters/tag-index.ts > scripted > .catch:0",
+			"reason": "a put or tag eviction script the server rejects: its error is read to tell a refusal of scripts from any other failure",
+			"test": "packages/postrender/test/kv-tag-sets.test.ts",
+			"name": "a server that refuses scripts stores nothing and says scripts are needed"
+		},
+		{
+			"site": "packages/postrender/src/adapters/tag-index.ts > scripted > throw:0",
+			"reason": "a script that failed for any reason but a refusal of scripts (a lost connection): its error goes on as it came, and the store reports it as postrender_store_failed",
+			"test": "packages/postrender/test/kv-tag-sets.test.ts",
+			"name": "a tag eviction whose connection drops after the take leaves no tagged page stored"
+		},
+		{
+			"site": "packages/postrender/src/adapters/tag-index.ts > scripted > throw:1",
+			"reason": "a server that refuses scripts (NOPERM, NOSCRIPT, no eval command): the error becomes postrender_store_client_missing naming Lua scripts and quoting the server, and nothing is stored",
+			"test": "packages/postrender/test/kv-tag-sets.test.ts",
+			"name": "a server that refuses scripts stores nothing and says scripts are needed"
 		}
 	],
 	"impossible": [
