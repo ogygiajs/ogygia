@@ -532,27 +532,33 @@ describe('SharedState trusts only what is in its store', () => {
 		expect_store_plain('t.store.members');
 	});
 
-	it('Map#getOrInsert of a function throws at the write site', () => {
-		const s = new SharedState('t.store.upsert', {
-			byId: new Map<string, unknown>()
-		});
-		const m = s.current.byId as Map<string, unknown> & {
-			getOrInsert(k: string, v: unknown): unknown;
-		};
-		expect_not_plain(() => m.getOrInsert('a', () => 1));
-		expect(raw('t.store.upsert')).toEqual({ byId: new Map() });
-	});
+	it.skipIf(!('getOrInsert' in Map.prototype))(
+		'Map#getOrInsert of a function throws at the write site',
+		() => {
+			const s = new SharedState('t.store.upsert', {
+				byId: new Map<string, unknown>()
+			});
+			const m = s.current.byId as Map<string, unknown> & {
+				getOrInsert(k: string, v: unknown): unknown;
+			};
+			expect_not_plain(() => m.getOrInsert('a', () => 1));
+			expect(raw('t.store.upsert')).toEqual({ byId: new Map() });
+		}
+	);
 
-	it('Map#getOrInsertComputed of a function throws at the write site', () => {
-		const s = new SharedState('t.store.upsert.computed', {
-			byId: new Map<string, unknown>()
-		});
-		const m = s.current.byId as Map<string, unknown> & {
-			getOrInsertComputed(k: string, f: (k: string) => unknown): unknown;
-		};
-		expect_not_plain(() => m.getOrInsertComputed('a', () => () => 1));
-		expect(raw('t.store.upsert.computed')).toEqual({ byId: new Map() });
-	});
+	it.skipIf(!('getOrInsertComputed' in Map.prototype))(
+		'Map#getOrInsertComputed of a function throws at the write site',
+		() => {
+			const s = new SharedState('t.store.upsert.computed', {
+				byId: new Map<string, unknown>()
+			});
+			const m = s.current.byId as Map<string, unknown> & {
+				getOrInsertComputed(k: string, f: (k: string) => unknown): unknown;
+			};
+			expect_not_plain(() => m.getOrInsertComputed('a', () => () => 1));
+			expect(raw('t.store.upsert.computed')).toEqual({ byId: new Map() });
+		}
+	);
 
 	it("an object's prototype read through the state is stored as a copy, not the prototype", () => {
 		const s = new SharedState('t.store.proto', {
