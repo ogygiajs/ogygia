@@ -1,10 +1,14 @@
 import { afterEach, expect, test } from 'vitest';
 import { morph_children } from '../../src/runtime/morph.ts';
+import { KEYED_FUZZ_SEEDS, keyed_fuzz_case } from '../_morph-keyed-fuzz.ts';
 
 let ul: HTMLUListElement | null = null;
+let holder: HTMLElement | null = null;
 afterEach(() => {
 	ul?.remove();
 	ul = null;
+	holder?.remove();
+	holder = null;
 });
 
 function list(keys: string[]): HTMLUListElement {
@@ -145,4 +149,56 @@ test('a keyed list outside the document reorders where moveBefore wants a connec
 		this.insertBefore(n, r);
 	};
 	expect(morph_to(el, ['d', 'a', 'c', 'b'])).toEqual(['d', 'a', 'c', 'b']);
+});
+
+function morph_html(from: string, to: string): HTMLElement {
+	const el = document.createElement('div');
+	el.innerHTML = from;
+	document.body.append(el);
+	holder = el;
+	const next = document.createElement('div');
+	next.innerHTML = to;
+	morph_children(el, Array.from(next.childNodes));
+	return el;
+}
+
+function ids(el: Element): string[] {
+	return [...el.children].map(
+		(c) => `${c.localName}#${c.getAttribute('data-key') ?? c.getAttribute('id')}`
+	);
+}
+
+test('two items with one key, both dropped but the next one, leave only the next one', () => {
+	const el = morph_html(
+		'<li data-key="a">1</li><li data-key="a">2</li><li data-key="b">3</li>',
+		'<li data-key="b">3</li>'
+	);
+	expect(ids(el)).toEqual(['li#b']);
+});
+
+test('the earlier of two items with one key goes when the later one is kept', () => {
+	const el = morph_html(
+		'<li data-key="a">1</li><li data-key="b">2</li><li data-key="a">3</li>',
+		'<li data-key="b">2</li><li data-key="a">3</li>'
+	);
+	expect(ids(el)).toEqual(['li#b', 'li#a']);
+});
+
+test('two elements with one id are not left behind when keyed items move in front of them', () => {
+	const el = morph_html(
+		'<span id="s">1</span><span id="s">2</span><li id="b">b</li><li id="c">c</li>',
+		'<li id="c">c</li><li id="b">b</li><span id="s">2</span>'
+	);
+	expect(ids(el)).toEqual(['li#c', 'li#b', 'span#s']);
+});
+
+test('a list of keyed, key-less, text and comment children morphs to exactly the new list', () => {
+	for (let seed = 1; seed <= KEYED_FUZZ_SEEDS; seed++) {
+		const { from, to } = keyed_fuzz_case(seed);
+		const el = morph_html(from, to);
+		const expected = document.createElement('div');
+		expected.innerHTML = to;
+		expect(el.innerHTML, `seed ${seed}: ${from} -> ${to}`).toBe(expected.innerHTML);
+		el.remove();
+	}
 });
