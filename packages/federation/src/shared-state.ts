@@ -106,6 +106,7 @@ const set_values = intrinsic<Native<[], object>>(Set.prototype, 'values');
 const set_next = next_of(Set, set_values);
 const date_get_time = intrinsic<Native<[], number>>(Date.prototype, 'getTime');
 const regexp_to_string = intrinsic<Native<[], string>>(RegExp.prototype, 'toString');
+const regexp_source = accessor<Native<[], string>>(RegExp.prototype, 'source');
 
 const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Method> = new Map([
 	['push', intrinsic<Method>(Array.prototype, 'push')],
@@ -149,6 +150,16 @@ function publish_once_per_microtask(name: string): () => void {
 			store.target.dispatchEvent(new CustomEvent('og:shared', { detail: name }));
 		});
 	};
+}
+
+function is_regexp(v: object): boolean {
+	try {
+		regexp_source.call(v);
+		return true;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the getter throws exactly when v is no RegExp: the throw is the answer
+	} catch {
+		return false;
+	}
 }
 
 function leaf_state(t: object): unknown {
@@ -256,11 +267,17 @@ class StateMembrane {
 
 	#leaf(t: object, m: Method, proxy: unknown): (...args: unknown[]) => unknown {
 		return (...args) => {
+			if (args.length > 0 && m === REGEXP_CALLS.get('compile')) args[0] = this.#pattern(args[0]);
 			const before = leaf_state(t);
 			const r = Reflect.apply(m, t, args);
 			if (!Object.is(leaf_state(t), before)) this.#publish();
 			return r === t ? proxy : r;
 		};
+	}
+
+	#pattern(arg: unknown): unknown {
+		const t = typeof arg === 'object' && arg !== null ? this.#target_of_proxy.get(arg) : undefined;
+		return t !== undefined && is_regexp(t) ? t : arg;
 	}
 
 	#not_plain(reason: string): Error {
