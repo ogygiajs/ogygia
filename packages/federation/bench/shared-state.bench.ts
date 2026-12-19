@@ -373,3 +373,103 @@ bench(
 	},
 	{ setup: () => ({ s: cart(20) }) }
 );
+
+bench(
+	'shared state: reading the source, global and sticky flags of a RegExp twenty times',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) {
+			const re = s.current.re;
+			if (re.global && !re.sticky) n += re.source.length;
+		}
+		return n;
+	},
+	{ setup: () => ({ s: leaves() }) }
+);
+
+bench(
+	'shared state: twenty Date.getFullYear and getMonth calls',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += s.current.when.getFullYear() + s.current.when.getMonth();
+		return n;
+	},
+	{ setup: () => ({ s: leaves() }) }
+);
+
+bench(
+	'shared state: unshifting twenty item ids onto a list of a thousand',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.ids.unshift(`new-${i}`);
+		return s.current.ids.length;
+	},
+	{ setup: () => ({ s: cart(1000) }) }
+);
+
+function binary() {
+	const buf = new ArrayBuffer(64);
+	return new SharedState(`bench.binary.${made++}`, {
+		bytes: new Uint8Array(Array.from({ length: 64 }, (_, i) => i)),
+		view: new DataView(buf),
+		url: new URL('https://example.com/cart?item=1')
+	});
+}
+
+bench(
+	'shared state: reading the length of a Uint8Array of sixty-four twenty times',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += s.current.bytes.length;
+		return n;
+	},
+	{ setup: () => ({ s: binary() }) }
+);
+
+bench(
+	'shared state: twenty index writes to a Uint8Array of sixty-four',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.bytes[i] = 255 - i;
+		return s.current.bytes[0];
+	},
+	{ setup: () => ({ s: binary() }) }
+);
+
+bench(
+	'shared state: twenty Uint8Array.at calls on sixty-four bytes',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += s.current.bytes.at(-i)!;
+		return n;
+	},
+	{ setup: () => ({ s: binary() }) }
+);
+
+bench(
+	'shared state: a Uint8Array.set of eight bytes and a write through a subarray',
+	({ s }) => {
+		s.current.bytes.set([9, 9, 9, 9, 9, 9, 9, 9], 8);
+		s.current.bytes.subarray(16)[0] = 7;
+		return s.current.bytes[16];
+	},
+	{ setup: () => ({ s: binary() }) }
+);
+
+bench(
+	'shared state: twenty DataView.setUint16 calls',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.view.setUint16(i * 2, i);
+		return s.current.view.byteLength;
+	},
+	{ setup: () => ({ s: binary() }) }
+);
+
+bench(
+	'shared state: reading a URL pathname twenty times, and setting a search param',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += s.current.url.pathname.length;
+		s.current.url.searchParams.set('item', '2');
+		return n;
+	},
+	{ setup: () => ({ s: binary() }) }
+);
