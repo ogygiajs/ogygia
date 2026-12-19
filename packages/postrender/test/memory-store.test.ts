@@ -63,4 +63,13 @@ describe('postrender memory store keeps its tag index to live entries', () => {
 		expect(await store.evictByTag('shared')).toEqual(['/c']);
 		expect(await store.get('/a')).not.toBeNull();
 	});
+
+	it('a page too big for the budget leaves no tag behind', async () => {
+		const store = new MemoryStore(10, 100);
+		const big = { ...page, html: `<p>${'z'.repeat(1000)}</p>` };
+		await store.put('/big', big, { ttl: 60, tags: ['t'] });
+		expect(await store.get('/big')).toBeNull();
+		expect(tag_index_size(store)).toBe(0);
+		expect(await store.evictByTag('t')).toEqual([]);
+	});
 });

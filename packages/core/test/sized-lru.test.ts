@@ -67,13 +67,26 @@ describe('SizedLru', () => {
 		const lru = new SizedLru<string>(1000, 2, (key) => dropped.push(key));
 		lru.set('a', 'A', 10, 1e9);
 		lru.set('a', 'A2', 10, 1e9);
+		expect(dropped).toEqual(['a']);
 		lru.set('b', 'B', 10, 100);
 		lru.set('c', 'C', 10, 1e9);
+		expect(dropped).toEqual(['a', 'a']);
 		lru.get('b', 150);
+		expect(dropped).toEqual(['a', 'a', 'b']);
 		lru.delete('missing');
 		lru.set('d', 'D', 10, 1e9);
 		lru.delete('c');
+		expect(dropped).toEqual(['a', 'a', 'b', 'c']);
 		lru.clear();
 		expect(dropped).toEqual(['a', 'a', 'b', 'c', 'd']);
+	});
+
+	it('a value too big for the budget is not kept, and an old value under its key is reported dropped', () => {
+		const dropped: string[] = [];
+		const lru = new SizedLru<string>(100, 10, (key) => dropped.push(key));
+		lru.set('a', 'A', 10, 1e9);
+		lru.set('a', 'huge', 1000, 1e9);
+		expect(lru.get('a', 0)).toBeNull();
+		expect(dropped).toEqual(['a']);
 	});
 });
