@@ -3373,6 +3373,10 @@
 			"reason": "an error made only on a failed hop (a redirect), off the hot path: one template string, constant work; proven in packages/federation/test/peer-redirect.test.ts"
 		},
 		{
+			"id": "packages/federation/src/shared-state.ts > SharedState > #writes > setPrototypeOf",
+			"reason": "an error path (a throw is not replayable): one prototype read and compare, then the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
 			"id": "packages/federation/src/serve.ts > apply_thaw",
 			"reason": "applies a signed notice through the store's shared hook and passes it on over the network (not recorded); proven in packages/federation/test/thaw-receive.test.ts"
 		},

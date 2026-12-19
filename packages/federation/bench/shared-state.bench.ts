@@ -1,6 +1,6 @@
 // Nested writes to one page-wide SharedState through its mutation proxy: a cart's counter, its
-// list of item ids, its list of line objects and its map of quantities, written the way an island's
-// click handler writes them.
+// list of item ids, its list of line objects, its map of quantities and its record of notes,
+// written the way an island's click handler writes them.
 import { bench } from '@bench/heisenbench/bench';
 import { SharedState } from '../src/shared-state.ts';
 
@@ -9,6 +9,7 @@ interface CartState {
 	ids: string[];
 	lines: { id: string; qty: number }[];
 	qty: Map<string, number>;
+	notes: Record<string, string>;
 }
 
 let made = 0;
@@ -19,7 +20,8 @@ function cart(n: number): SharedState<CartState> {
 		count: 0,
 		ids: Array.from({ length: n }, (_, i) => `id-${i}`),
 		lines: Array.from({ length: n }, (_, i) => ({ id: `id-${i}`, qty: 1 })),
-		qty: new Map(Array.from({ length: n }, (_, i) => [`id-${i}`, 1]))
+		qty: new Map(Array.from({ length: n }, (_, i) => [`id-${i}`, 1])),
+		notes: Object.fromEntries(Array.from({ length: n }, (_, i) => [`id-${i}`, 'gift']))
 	});
 }
 
@@ -64,6 +66,15 @@ bench(
 	({ s }) => {
 		for (let i = 0; i < 20; i++) s.current.qty.set(`id-${i}`, i);
 		return s.current.qty.size;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: deleting twenty notes from a record of twenty',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) delete s.current.notes[`id-${i}`];
+		return Object.keys(s.current.notes).length;
 	},
 	{ setup: () => ({ s: cart(20) }) }
 );

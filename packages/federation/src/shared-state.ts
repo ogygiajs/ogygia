@@ -69,6 +69,17 @@ function snapshot<T>(name: string, value: T): T {
 	}
 }
 
+/* oxlint-disable typescript/unbound-method -- identities to compare a looked-up method against, never called unbound */
+const INSERTS: ReadonlySet<unknown> = new Set([
+	Map.prototype.set,
+	Set.prototype.add,
+	Array.prototype.push,
+	Array.prototype.unshift,
+	Array.prototype.splice,
+	Array.prototype.fill
+]);
+/* oxlint-enable typescript/unbound-method */
+
 /**
  * One page-wide value that islands from separate builds share. Every build's copy of the class
  * meets at one page store under the same name. Read and write `.current`; values must be plain
@@ -86,6 +97,71 @@ export class SharedState<T extends object> {
 	#name: string;
 	#subscribe: () => void;
 	#publish_queued = false;
+	/** The key this state's proxies answer with their target: a value moved within stays itself. */
+	#own = Symbol('ogygia.shared.target');
+
+	/** The traps every proxy shares: each way a value enters an object (a property set, a define,
+	 *  an array method's writes) arrives at `defineProperty`, and a prototype change at
+	 *  `setPrototypeOf`. Both admit through the membrane before anything changes. */
+	#writes: ProxyHandler<object> = {
+		defineProperty: (t, p, d) => {
+			const ok = Reflect.defineProperty(t, p, this.#admit_descriptor(p, d));
+			if (ok) this.#publish();
+			return ok;
+		},
+		setPrototypeOf: (t, proto) => {
+			if (proto === Reflect.getPrototypeOf(t)) return true;
+			throw new OgygiaError('shared_state_not_plain', {
+				name: this.#name,
+				reason: "Cannot change a value's prototype"
+			});
+		}
+	};
+
+	/** Plain objects and arrays: reads wrap, so array methods called on the proxy trip its traps. */
+	#plain: ProxyHandler<object> = {
+		...this.#writes,
+		get: (t, p, proxy) => {
+			if (p === this.#own) return t;
+			const v = Reflect.get(t, p);
+			if (typeof v === 'function') return INSERTS.has(v) ? this.#inserting(t, v, proxy) : v;
+			return this.#proxy(v);
+		},
+		deleteProperty: (t, p) => {
+			Reflect.deleteProperty(t, p);
+			this.#publish();
+			return true;
+		}
+	};
+
+	/** Internal-slot built-ins (Map/Set/Date/RegExp) reject a Proxy receiver, so their methods run
+	 *  against the target and any call publishes (microtask-debounced). */
+	#slotted: ProxyHandler<object> = {
+		...this.#writes,
+		get: (t, p, proxy) => {
+			if (p === this.#own) return t;
+			const v = Reflect.get(t, p);
+			if (typeof v !== 'function') return v;
+			if (INSERTS.has(v)) return this.#inserting(t, v, proxy);
+			return (...args: unknown[]) => {
+				const r = (v as (...a: unknown[]) => unknown).apply(t, args);
+				this.#publish();
+				return r;
+			};
+		}
+	};
+
+	/** One of the INSERTS bound to its target: the arguments are admitted before the call, and a
+	 *  call that returns its target (`Map#set`, `fill`) returns the proxy, so a chain stays inside;
+	 *  anything else it returns (`splice`'s removed items) is wrapped too. */
+	#inserting(t: object, method: unknown, proxy: unknown): (...args: unknown[]) => unknown {
+		return (...args) => {
+			for (let i = 0; i < args.length; i++) args[i] = this.#admit(args[i]);
+			const r = (method as (...a: unknown[]) => unknown).apply(t, args);
+			this.#publish();
+			return r === t ? proxy : this.#proxy(r);
+		};
+	}
 
 	constructor(name: string, initial: T) {
 		this.#name = name;
@@ -123,47 +199,40 @@ export class SharedState<T extends object> {
 		});
 	}
 
-	/** Deep mutation proxy: any nested write publishes. Functions pass through raw (their `this`
-	 *  is the proxy, so array methods still trip the set traps). */
+	/** What a nested write stores, as a whole write would: an inert primitive as it is, a value
+	 *  already in this state (one of its proxies) as itself, anything else through the membrane. */
+	#admit(value: unknown): unknown {
+		if (typeof value === 'object') {
+			if (value === null) return value;
+			const target = (value as Record<symbol, unknown>)[this.#own];
+			return target !== undefined ? target : snapshot(this.#name, value);
+		}
+		if (typeof value === 'function' || typeof value === 'symbol')
+			return snapshot(this.#name, value);
+		return value;
+	}
+
+	/** A define's descriptor with its value admitted; a getter or setter is a function, so it throws. */
+	#admit_descriptor(p: PropertyKey, d: PropertyDescriptor): PropertyDescriptor {
+		if ('get' in d || 'set' in d) {
+			throw new OgygiaError('shared_state_not_plain', {
+				name: this.#name,
+				reason: `Cannot define a getter or setter (property: ${String(p)})`
+			});
+		}
+		if ('value' in d) d.value = this.#admit(d.value);
+		return d;
+	}
+
+	/** Deep mutation proxy: any nested write publishes, and passes the membrane first. */
 	#proxy(value: unknown): unknown {
 		if (value === null || typeof value !== 'object') return value;
-		const publish = () => this.#publish();
-		const wrap = this.#proxy.bind(this);
-		// Internal-slot built-ins (Map/Set/Date/RegExp) reject a Proxy receiver, so their methods
-		// run against the TARGET and any call publishes (microtask-debounced, so a read-heavy
-		// pattern costs one notification, not N). Plain objects/arrays keep the trap path —
-		// array methods called with the proxy receiver trip the set traps naturally.
 		const slotted =
 			value instanceof Map ||
 			value instanceof Set ||
 			value instanceof Date ||
 			value instanceof RegExp;
-		if (slotted) {
-			return new Proxy(value as object, {
-				get: (t, p) => {
-					const v = Reflect.get(t, p);
-					if (typeof v !== 'function') return v;
-					return (...args: unknown[]) => {
-						const r = (v as (...a: unknown[]) => unknown).apply(t, args);
-						publish();
-						return r;
-					};
-				}
-			});
-		}
-		return new Proxy(value as object, {
-			get: (t, p) => wrap(Reflect.get(t, p)),
-			set: (t, p, v) => {
-				Reflect.set(t, p, v);
-				publish();
-				return true;
-			},
-			deleteProperty: (t, p) => {
-				Reflect.deleteProperty(t, p);
-				publish();
-				return true;
-			}
-		});
+		return new Proxy(value, slotted ? this.#slotted : this.#plain);
 	}
 
 	/** The value — reactive wherever Svelte is watching, plain everywhere else. */
