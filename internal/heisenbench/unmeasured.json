@@ -3373,20 +3373,24 @@
 			"reason": "an error made only on a failed hop (a redirect), off the hot path: one template string, constant work; proven in packages/federation/test/peer-redirect.test.ts"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > StateMembrane > #combine > forEach:0~92236a",
-			"reason": "one membership test per member of a Set result (typeof, then up to two native has), constant work per member; the bench case 'a union of a set of twenty tags with twenty more' runs it but the gate does not attribute this one-expression arrow; proven in packages/federation/test/shared-state.test.ts"
+			"id": "packages/federation/src/shared-state.ts > fail",
+			"reason": "an error path (a throw is not replayable): the TypeError or RangeError a state Map or Set method throws for a bad argument or receiver, constant work; proven in packages/federation/test/shared-state.test.ts"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > StateMembrane > #keyed > <anonymous>~cf2333",
-			"reason": "Map#getOrInsertComputed through the state: hands the caller's callback to #upsert, constant work besides the callback; its upsert runs in the bench case 'twenty Map.getOrInsert calls on a map of twenty'; proven in packages/federation/test/shared-state.test.ts"
+			"id": "packages/federation/src/shared-state.ts > intrinsic",
+			"reason": "module init, run once per captured Map, Set, Array, Date or RegExp operation at load: one Reflect.get; no input, nothing to scale"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > StateMembrane > #keyed > <anonymous>~cf2333 > upsert:1~b1957a",
-			"reason": "Map#getOrInsertComputed's native call with the key admitted, constant work besides the admission (the snapshot a whole write pays); proven in packages/federation/test/shared-state.test.ts"
+			"id": "packages/federation/src/shared-state.ts > accessor",
+			"reason": "module init, run twice at load (the Map and Set size getters): one descriptor read; no input, nothing to scale"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > StateMembrane > #keyed > <anonymous>~cf2333 > upsert:1~b1957a > call:2~fc3071",
-			"reason": "wraps the caller's getOrInsertComputed callback: one wrap of the key and one admission of its result, the same work as a Map#set; proven in packages/federation/test/shared-state.test.ts"
+			"id": "packages/federation/src/shared-state.ts > next_of",
+			"reason": "module init, run twice at load (the Map and Set iterators' next): one empty collection, one iterator and one prototype read; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > own_methods",
+			"reason": "module init, run twice at load: lists Date.prototype's and RegExp.prototype's own methods, one descriptor read per key; no input, nothing to scale"
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > filter:0~64bd71",

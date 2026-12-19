@@ -69,57 +69,73 @@ function snapshot<T>(name: string, value: T): T {
 	}
 }
 
-type SlotCall =
-	| 'insert'
-	| 'get'
-	| 'has'
-	| 'each'
-	| 'items'
-	| 'pairs'
-	| 'remove'
-	| 'clear'
-	| 'combine'
-	| 'compare'
-	| 'get_or_insert'
-	| 'get_or_compute';
-
-const ARRAY_INSERTS: ReadonlySet<PropertyKey> = new Set(['push', 'unshift', 'splice', 'fill']);
-const KEYED_CALLS: [PropertyKey, SlotCall][] = [
-	['has', 'has'],
-	['forEach', 'each'],
-	['keys', 'items'],
-	['values', 'items'],
-	['entries', 'pairs'],
-	['delete', 'remove'],
-	['clear', 'clear']
-];
-const MAP_CALLS: ReadonlyMap<PropertyKey, SlotCall> = new Map([
-	...KEYED_CALLS,
-	['set', 'insert'],
-	['get', 'get'],
-	[Symbol.iterator, 'pairs'],
-	['getOrInsert', 'get_or_insert'],
-	['getOrInsertComputed', 'get_or_compute']
-]);
-const SET_CALLS: ReadonlyMap<PropertyKey, SlotCall> = new Map([
-	...KEYED_CALLS,
-	['add', 'insert'],
-	[Symbol.iterator, 'items'],
-	['union', 'combine'],
-	['intersection', 'combine'],
-	['difference', 'combine'],
-	['symmetricDifference', 'combine'],
-	['isSubsetOf', 'compare'],
-	['isSupersetOf', 'compare'],
-	['isDisjointFrom', 'compare']
-]);
-const LEAF_CALLS: ReadonlySet<PropertyKey> = new Set([
-	...Reflect.ownKeys(Date.prototype),
-	...Reflect.ownKeys(RegExp.prototype)
-]);
-
 type Method = (this: unknown, ...args: unknown[]) => unknown;
-type Keyed = Map<unknown, unknown> | Set<unknown>;
+type Native<A extends unknown[] = unknown[], R = unknown> = (this: object, ...args: A) => R;
+interface Step {
+	done?: unknown;
+	value?: unknown;
+}
+
+function intrinsic<F>(owner: object, key: PropertyKey): F {
+	return Reflect.get(owner, key) as F;
+}
+
+function accessor<F>(owner: object, key: PropertyKey): F {
+	return Reflect.getOwnPropertyDescriptor(owner, key)!.get as F;
+}
+
+function next_of(kind: new () => object, iterate: Native<[], object>): Native<[], Step> {
+	return intrinsic(Reflect.getPrototypeOf(iterate.call(new kind()))!, 'next');
+}
+
+const map_get = intrinsic<Native<[unknown]>>(Map.prototype, 'get');
+const map_has = intrinsic<Native<[unknown], boolean>>(Map.prototype, 'has');
+const map_set = intrinsic<Native<[unknown, unknown]>>(Map.prototype, 'set');
+const map_delete = intrinsic<Native<[unknown], boolean>>(Map.prototype, 'delete');
+const map_clear = intrinsic<Native<[]>>(Map.prototype, 'clear');
+const map_size = accessor<Native<[], number>>(Map.prototype, 'size');
+const map_entries = intrinsic<Native<[], object>>(Map.prototype, 'entries');
+const map_next = next_of(Map, map_entries);
+const MAP_UPSERTS = typeof Reflect.get(Map.prototype, 'getOrInsertComputed') === 'function';
+const set_has = intrinsic<Native<[unknown], boolean>>(Set.prototype, 'has');
+const set_add = intrinsic<Native<[unknown]>>(Set.prototype, 'add');
+const set_delete = intrinsic<Native<[unknown], boolean>>(Set.prototype, 'delete');
+const set_clear = intrinsic<Native<[]>>(Set.prototype, 'clear');
+const set_size = accessor<Native<[], number>>(Set.prototype, 'size');
+const set_values = intrinsic<Native<[], object>>(Set.prototype, 'values');
+const set_next = next_of(Set, set_values);
+const date_get_time = intrinsic<Native<[], number>>(Date.prototype, 'getTime');
+const regexp_to_string = intrinsic<Native<[], string>>(RegExp.prototype, 'toString');
+
+const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Method> = new Map([
+	['push', intrinsic<Method>(Array.prototype, 'push')],
+	['unshift', intrinsic<Method>(Array.prototype, 'unshift')],
+	['splice', intrinsic<Method>(Array.prototype, 'splice')],
+	['fill', intrinsic<Method>(Array.prototype, 'fill')]
+]);
+
+function own_methods(proto: object): ReadonlyMap<PropertyKey, Method> {
+	const methods = new Map<PropertyKey, Method>();
+	for (const key of Reflect.ownKeys(proto)) {
+		const value = Reflect.getOwnPropertyDescriptor(proto, key)!.value as unknown;
+		if (key !== 'constructor' && typeof value === 'function') methods.set(key, value as Method);
+	}
+	return methods;
+}
+
+const DATE_CALLS = own_methods(Date.prototype);
+const REGEXP_CALLS = own_methods(RegExp.prototype);
+const DONE = Symbol('done');
+
+function fail(kind: ErrorConstructor, message: string): never {
+	throw new kind(message);
+}
+
+function callable(fn: unknown): Method {
+	return typeof fn === 'function'
+		? (fn as Method)
+		: fail(TypeError, 'The callback is not a function');
+}
 
 function publish_once_per_microtask(name: string): () => void {
 	let queued = false;
@@ -136,7 +152,9 @@ function publish_once_per_microtask(name: string): () => void {
 }
 
 function leaf_state(t: object): unknown {
-	return t instanceof Date ? t.getTime() : `${String((t as RegExp).lastIndex)}/${String(t)}`;
+	return t instanceof Date
+		? date_get_time.call(t)
+		: `${String((t as RegExp).lastIndex)}/${regexp_to_string.call(t)}`;
 }
 
 class StateMembrane {
@@ -144,6 +162,8 @@ class StateMembrane {
 	#publish: () => void;
 	#target_of_proxy = new WeakMap<object, object>();
 	#proxy_of_target = new WeakMap<object, object>();
+	#map: ProxyHandler<object> | undefined;
+	#set: ProxyHandler<object> | undefined;
 
 	constructor(name: string, publish: () => void) {
 		this.#name = name;
@@ -175,7 +195,8 @@ class StateMembrane {
 		get: (t, p, proxy) => {
 			const v = Reflect.get(t, p);
 			if (typeof v !== 'function') return this.#own(t, p, v);
-			return ARRAY_INSERTS.has(p) ? this.#inserting(t, v as Method, proxy, p === 'splice') : v;
+			const insert = ARRAY_INSERTS.get(p);
+			return insert ? this.#inserting(t, insert, proxy, p === 'splice') : v;
 		},
 		deleteProperty: (t, p) => {
 			Reflect.deleteProperty(t, p);
@@ -184,29 +205,34 @@ class StateMembrane {
 		}
 	};
 
-	#keyed_handler(calls: ReadonlyMap<PropertyKey, SlotCall>): ProxyHandler<object> {
+	#keyed_handler(
+		methods: ReadonlyMap<PropertyKey, Method>,
+		size: Native<[], number>
+	): ProxyHandler<object> {
+		return {
+			...this.#writes,
+			get: (t, p, proxy) => {
+				if (Object.hasOwn(t, p)) return this.#own(t, p, Reflect.get(t, p));
+				if (p === 'size') return size.call(t);
+				return methods.get(p) ?? Reflect.get(t, p, proxy);
+			}
+		};
+	}
+
+	#leaf_handler(calls: ReadonlyMap<PropertyKey, Method>): ProxyHandler<object> {
 		return {
 			...this.#writes,
 			get: (t, p, proxy) => {
 				const v = Reflect.get(t, p);
 				if (typeof v !== 'function') return this.#own(t, p, v);
 				const call = calls.get(p);
-				return call ? this.#keyed(t as Keyed, v as Method, call, proxy) : v;
+				return call ? this.#leaf(t, call, proxy) : v;
 			}
 		};
 	}
 
-	#map = this.#keyed_handler(MAP_CALLS);
-	#set = this.#keyed_handler(SET_CALLS);
-
-	#leaf_handler: ProxyHandler<object> = {
-		...this.#writes,
-		get: (t, p, proxy) => {
-			const v = Reflect.get(t, p);
-			if (typeof v !== 'function') return this.#own(t, p, v);
-			return LEAF_CALLS.has(p) && p !== 'constructor' ? this.#leaf(t, v as Method, proxy) : v;
-		}
-	};
+	#date = this.#leaf_handler(DATE_CALLS);
+	#regexp = this.#leaf_handler(REGEXP_CALLS);
 
 	#own(t: object, p: PropertyKey, v: unknown): unknown {
 		if (v === null || typeof v !== 'object' || !Object.hasOwn(t, p)) return v;
@@ -221,102 +247,37 @@ class StateMembrane {
 	): (...args: unknown[]) => unknown {
 		return (...args) => {
 			for (let i = 0; i < args.length; i++) args[i] = this.admit(args[i]);
-			const r = m.apply(t, args);
+			const r = Reflect.apply(m, t, args);
 			this.#publish();
 			if (removes) return (r as unknown[]).map((v) => this.wrap(v));
 			return r === t ? proxy : r;
 		};
 	}
 
-	#keyed(t: Keyed, m: Method, call: SlotCall, proxy: unknown): (...args: unknown[]) => unknown {
-		switch (call) {
-			case 'insert':
-				return this.#inserting(t, m, proxy, false);
-			case 'get':
-				return (k) => this.wrap(m.call(t, this.#unwrap(k)));
-			case 'has':
-				return (k) => m.call(t, this.#unwrap(k));
-			case 'each':
-				return (fn, self) => {
-					const f = fn as (this: unknown, v: unknown, k: unknown, o: unknown) => void;
-					m.call(t, (v: unknown, k: unknown) => f.call(self, this.wrap(v), this.wrap(k), proxy));
-				};
-			case 'items':
-				return () => this.#items(m.call(t) as Iterable<unknown>);
-			case 'pairs':
-				return () => this.#pairs(m.call(t) as Iterable<[unknown, unknown]>);
-			case 'remove':
-				return (k) => {
-					const removed = m.call(t, this.#unwrap(k));
-					if (removed) this.#publish();
-					return removed;
-				};
-			case 'clear':
-				return () => {
-					if (t.size === 0) return;
-					m.call(t);
-					this.#publish();
-				};
-			case 'combine':
-				return (other) => this.#combine(t, m, other);
-			case 'compare':
-				return (other) => m.call(t, this.#unwrap(other));
-			case 'get_or_insert':
-				return (k, v) => this.#upsert(t, () => m.call(t, this.admit(k), this.admit(v)));
-			case 'get_or_compute':
-				return (k, fn) =>
-					this.#upsert(t, () =>
-						m.call(t, this.admit(k), (key: unknown) =>
-							this.admit((fn as (key: unknown) => unknown)(this.wrap(key)))
-						)
-					);
-		}
-	}
-
-	#upsert(t: Keyed, run: () => unknown): unknown {
-		const size = t.size;
-		const r = run();
-		if (t.size !== size) this.#publish();
-		return this.wrap(r);
-	}
-
-	#combine(t: Keyed, m: Method, other: unknown): Set<unknown> {
-		const arg = this.#unwrap(other);
-		const theirs = arg === other ? undefined : (arg as Keyed);
-		const result = m.call(t, arg) as Set<unknown>;
-		const stored = (v: unknown): boolean =>
-			v !== null && typeof v === 'object' && (t.has(v) || theirs?.has(v) === true);
-		let any = false;
-		result.forEach((v) => (any ||= stored(v)));
-		if (!any) return result;
-		const out = new Set<unknown>();
-		result.forEach((v) => out.add(stored(v) ? this.wrap(v) : v));
-		return out;
-	}
-
 	#leaf(t: object, m: Method, proxy: unknown): (...args: unknown[]) => unknown {
 		return (...args) => {
-			for (let i = 0; i < args.length; i++) args[i] = this.#unwrap(args[i]);
 			const before = leaf_state(t);
-			const r = m.apply(t, args);
+			const r = Reflect.apply(m, t, args);
 			if (!Object.is(leaf_state(t), before)) this.#publish();
 			return r === t ? proxy : r;
 		};
-	}
-
-	*#items(source: Iterable<unknown>): Generator<unknown, undefined> {
-		for (const v of source) yield this.wrap(v);
-	}
-
-	*#pairs(source: Iterable<[unknown, unknown]>): Generator<[unknown, unknown], undefined> {
-		for (const [k, v] of source) yield [this.wrap(k), this.wrap(v)];
 	}
 
 	#not_plain(reason: string): Error {
 		return new OgygiaError('shared_state_not_plain', { name: this.#name, reason });
 	}
 
-	#unwrap(value: unknown): unknown {
+	publish(): void {
+		this.#publish();
+	}
+
+	target(self: unknown): object {
+		const t =
+			typeof self === 'object' && self !== null ? this.#target_of_proxy.get(self) : undefined;
+		return t ?? fail(TypeError, 'A method of a value in shared state was called on another value');
+	}
+
+	unwrap(value: unknown): unknown {
 		if (value === null || typeof value !== 'object') return value;
 		return this.#target_of_proxy.get(value) ?? value;
 	}
@@ -348,9 +309,12 @@ class StateMembrane {
 	}
 
 	#handler(value: object): ProxyHandler<object> {
-		if (value instanceof Map) return this.#map;
-		if (value instanceof Set) return this.#set;
-		if (value instanceof Date || value instanceof RegExp) return this.#leaf_handler;
+		if (value instanceof Map)
+			return (this.#map ??= this.#keyed_handler(map_methods(this), map_size));
+		if (value instanceof Set)
+			return (this.#set ??= this.#keyed_handler(set_methods(this), set_size));
+		if (value instanceof Date) return this.#date;
+		if (value instanceof RegExp) return this.#regexp;
 		return this.#plain;
 	}
 
@@ -363,6 +327,347 @@ class StateMembrane {
 		this.#target_of_proxy.set(proxy, value);
 		return proxy;
 	}
+}
+
+function* handed_entries(
+	m: StateMembrane,
+	it: object,
+	pick: 'keys' | 'values' | 'entries'
+): Generator<unknown, undefined> {
+	for (let r = map_next.call(it); !r.done; r = map_next.call(it)) {
+		const pair = r.value as unknown[];
+		if (pick === 'keys') yield m.wrap(pair[0]);
+		else if (pick === 'values') yield m.wrap(pair[1]);
+		else yield [m.wrap(pair[0]), m.wrap(pair[1])];
+	}
+}
+
+function* handed_members(
+	m: StateMembrane,
+	it: object,
+	pairs: boolean
+): Generator<unknown, undefined> {
+	for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+		const member = m.wrap(r.value);
+		yield pairs ? [member, member] : member;
+	}
+}
+
+function members(m: StateMembrane, t: object): Set<unknown> {
+	const out = new Set<unknown>();
+	const it = set_values.call(t);
+	for (let r = set_next.call(it); !r.done; r = set_next.call(it)) out.add(m.wrap(r.value));
+	return out;
+}
+
+function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
+	const items = (pick: 'keys' | 'values' | 'entries'): Method =>
+		function (this: unknown) {
+			return handed_entries(m, map_entries.call(m.target(this)), pick);
+		};
+	const methods = new Map<PropertyKey, Method>([
+		[
+			'get',
+			function (this: unknown, k: unknown) {
+				return m.wrap(map_get.call(m.target(this), m.unwrap(k)));
+			}
+		],
+		[
+			'has',
+			function (this: unknown, k: unknown) {
+				return map_has.call(m.target(this), m.unwrap(k));
+			}
+		],
+		[
+			'set',
+			function (this: unknown, k: unknown, v: unknown) {
+				const t = m.target(this);
+				const key = m.admit(k);
+				const value = m.admit(v);
+				if (map_has.call(t, key) && Object.is(map_get.call(t, key), value)) return this;
+				map_set.call(t, key, value);
+				m.publish();
+				return this;
+			}
+		],
+		[
+			'delete',
+			function (this: unknown, k: unknown) {
+				const removed = map_delete.call(m.target(this), m.unwrap(k));
+				if (removed) m.publish();
+				return removed;
+			}
+		],
+		[
+			'clear',
+			function (this: unknown) {
+				const t = m.target(this);
+				if (map_size.call(t) === 0) return;
+				map_clear.call(t);
+				m.publish();
+			}
+		],
+		[
+			'forEach',
+			function (this: unknown, fn: unknown, self: unknown) {
+				const it = map_entries.call(m.target(this));
+				const call = callable(fn);
+				for (let r = map_next.call(it); !r.done; r = map_next.call(it)) {
+					const pair = r.value as unknown[];
+					Reflect.apply(call, self, [m.wrap(pair[1]), m.wrap(pair[0]), this]);
+				}
+			}
+		],
+		['keys', items('keys')],
+		['values', items('values')],
+		['entries', items('entries')],
+		[Symbol.iterator, items('entries')]
+	]);
+	if (MAP_UPSERTS) {
+		methods.set('getOrInsert', function (this: unknown, k: unknown, v: unknown) {
+			const t = m.target(this);
+			const key = m.admit(k);
+			const value = m.admit(v);
+			if (map_has.call(t, key)) return m.wrap(map_get.call(t, key));
+			map_set.call(t, key, value);
+			m.publish();
+			return m.wrap(value);
+		});
+		methods.set('getOrInsertComputed', function (this: unknown, k: unknown, fn: unknown) {
+			const t = m.target(this);
+			const call = callable(fn);
+			const admitted = m.admit(k);
+			const key = admitted === 0 ? 0 : admitted;
+			if (map_has.call(t, key)) return m.wrap(map_get.call(t, key));
+			const value = m.admit(Reflect.apply(call, undefined, [m.wrap(key)]));
+			map_set.call(t, key, value);
+			m.publish();
+			return m.wrap(value);
+		});
+	}
+	return methods;
+}
+
+interface SetLike {
+	other: object;
+	size: number;
+	has: Method;
+	keys: Method;
+}
+
+function set_like(other: unknown): SetLike {
+	if (other === null || (typeof other !== 'object' && typeof other !== 'function')) {
+		fail(TypeError, 'A Set method takes a set-like: an object with size, has and keys');
+	}
+	const o = other as { size: unknown; has: unknown; keys: unknown };
+	const n = +(o.size as number);
+	if (Number.isNaN(n)) fail(TypeError, "A set-like's size must be a number");
+	const size = Math.trunc(n);
+	if (size < 0) fail(RangeError, "A set-like's size must not be negative");
+	const has = o.has;
+	if (typeof has !== 'function') fail(TypeError, "A set-like's has must be a function");
+	const keys = o.keys;
+	if (typeof keys !== 'function') fail(TypeError, "A set-like's keys must be a function");
+	return { other, size, has: has as Method, keys: keys as Method };
+}
+
+function in_other(rec: SetLike, member: unknown): boolean {
+	return Boolean(Reflect.apply(rec.has, rec.other, [member]));
+}
+
+interface Keys {
+	it: object;
+	next: Method;
+}
+
+function open_keys(rec: SetLike): Keys {
+	const it: unknown = Reflect.apply(rec.keys, rec.other, []);
+	if (it === null || typeof it !== 'object')
+		fail(TypeError, "A set-like's keys() must return an iterator");
+	return { it, next: (it as { next: Method }).next };
+}
+
+function step(keys: Keys): unknown {
+	const r: unknown = Reflect.apply(keys.next, keys.it, []);
+	if (r === null || typeof r !== 'object') fail(TypeError, 'An iterator result must be an object');
+	if ((r as Step).done) return DONE;
+	const v = (r as Step).value;
+	return v === 0 ? 0 : v;
+}
+
+function close(keys: Keys): void {
+	const ret = (keys.it as { return?: unknown }).return;
+	if (ret === undefined || ret === null) return;
+	const r: unknown = Reflect.apply(ret as Method, keys.it, []);
+	if (r === null || typeof r !== 'object') fail(TypeError, 'An iterator result must be an object');
+}
+
+function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
+	const items = (pairs: boolean): Method =>
+		function (this: unknown) {
+			return handed_members(m, set_values.call(m.target(this)), pairs);
+		};
+	return new Map<PropertyKey, Method>([
+		[
+			'has',
+			function (this: unknown, v: unknown) {
+				return set_has.call(m.target(this), m.unwrap(v));
+			}
+		],
+		[
+			'add',
+			function (this: unknown, v: unknown) {
+				const t = m.target(this);
+				const value = m.admit(v);
+				if (set_has.call(t, value)) return this;
+				set_add.call(t, value);
+				m.publish();
+				return this;
+			}
+		],
+		[
+			'delete',
+			function (this: unknown, v: unknown) {
+				const removed = set_delete.call(m.target(this), m.unwrap(v));
+				if (removed) m.publish();
+				return removed;
+			}
+		],
+		[
+			'clear',
+			function (this: unknown) {
+				const t = m.target(this);
+				if (set_size.call(t) === 0) return;
+				set_clear.call(t);
+				m.publish();
+			}
+		],
+		[
+			'forEach',
+			function (this: unknown, fn: unknown, self: unknown) {
+				const it = set_values.call(m.target(this));
+				const call = callable(fn);
+				for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+					const member = m.wrap(r.value);
+					Reflect.apply(call, self, [member, member, this]);
+				}
+			}
+		],
+		['values', items(false)],
+		['keys', items(false)],
+		['entries', items(true)],
+		[Symbol.iterator, items(false)],
+		[
+			'union',
+			function (this: unknown, other: unknown) {
+				const t = m.target(this);
+				const keys = open_keys(set_like(other));
+				const out = members(m, t);
+				for (let v = step(keys); v !== DONE; v = step(keys)) out.add(v);
+				return out;
+			}
+		],
+		[
+			'intersection',
+			function (this: unknown, other: unknown) {
+				const t = m.target(this);
+				const rec = set_like(other);
+				const out = new Set<unknown>();
+				if (set_size.call(t) <= rec.size) {
+					const it = set_values.call(t);
+					for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+						const member = m.wrap(r.value);
+						if (in_other(rec, member)) out.add(member);
+					}
+					return out;
+				}
+				const keys = open_keys(rec);
+				for (let v = step(keys); v !== DONE; v = step(keys)) {
+					if (set_has.call(t, m.unwrap(v))) out.add(v);
+				}
+				return out;
+			}
+		],
+		[
+			'difference',
+			function (this: unknown, other: unknown) {
+				const t = m.target(this);
+				const rec = set_like(other);
+				const out = members(m, t);
+				if (set_size.call(t) <= rec.size) {
+					for (const member of out) if (in_other(rec, member)) out.delete(member);
+					return out;
+				}
+				const keys = open_keys(rec);
+				for (let v = step(keys); v !== DONE; v = step(keys)) out.delete(v);
+				return out;
+			}
+		],
+		[
+			'symmetricDifference',
+			function (this: unknown, other: unknown) {
+				const t = m.target(this);
+				const keys = open_keys(set_like(other));
+				const out = members(m, t);
+				for (let v = step(keys); v !== DONE; v = step(keys)) {
+					if (set_has.call(t, m.unwrap(v))) out.delete(v);
+					else out.add(v);
+				}
+				return out;
+			}
+		],
+		[
+			'isSubsetOf',
+			function (this: unknown, other: unknown) {
+				const t = m.target(this);
+				const rec = set_like(other);
+				if (set_size.call(t) > rec.size) return false;
+				const it = set_values.call(t);
+				for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+					if (!in_other(rec, m.wrap(r.value))) return false;
+				}
+				return true;
+			}
+		],
+		[
+			'isSupersetOf',
+			function (this: unknown, other: unknown) {
+				const t = m.target(this);
+				const rec = set_like(other);
+				if (set_size.call(t) < rec.size) return false;
+				const keys = open_keys(rec);
+				for (let v = step(keys); v !== DONE; v = step(keys)) {
+					if (!set_has.call(t, m.unwrap(v))) {
+						close(keys);
+						return false;
+					}
+				}
+				return true;
+			}
+		],
+		[
+			'isDisjointFrom',
+			function (this: unknown, other: unknown) {
+				const t = m.target(this);
+				const rec = set_like(other);
+				if (set_size.call(t) <= rec.size) {
+					const it = set_values.call(t);
+					for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+						if (in_other(rec, m.wrap(r.value))) return false;
+					}
+					return true;
+				}
+				const keys = open_keys(rec);
+				for (let v = step(keys); v !== DONE; v = step(keys)) {
+					if (set_has.call(t, m.unwrap(v))) {
+						close(keys);
+						return false;
+					}
+				}
+				return true;
+			}
+		]
+	]);
 }
 
 /**
@@ -442,6 +747,12 @@ function frozen_copy(name: string, value: unknown): unknown {
 function freeze(name: string, v: unknown): void {
 	// @why Object.freeze throws on a typed array that has elements, so binary data stays writable in the copy (test: test/shared-state.test.ts › get() of a state holding a typed array returns a copy)
 	if (v === null || typeof v !== 'object' || Object.isFrozen(v) || ArrayBuffer.isView(v)) return;
+	if (v instanceof RegExp) {
+		shut(name, v, ['compile']);
+		// @why test and exec write lastIndex, so a RegExp copy is made non-extensible, not frozen (test: test/shared-state.test.ts › a global RegExp in get() still runs test and exec)
+		Object.preventExtensions(v);
+		return;
+	}
 	if (v instanceof Map || v instanceof Set) shut(name, v, KEYED_WRITES);
 	else if (v instanceof Date) shut(name, v, DATE_WRITES);
 	Object.freeze(v);

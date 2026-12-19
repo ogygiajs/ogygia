@@ -232,3 +232,69 @@ bench(
 	},
 	{ setup: () => ({ s: new SharedState(`bench.when.${made++}`, { when: new Date(0) }) }) }
 );
+
+bench(
+	'shared state: forEach over a map of twenty',
+	({ s }) => {
+		let n = 0;
+		s.current.qty.forEach((v) => (n += v));
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+interface Computed {
+	getOrInsertComputed(key: string, make: (key: string) => number): number;
+}
+
+bench(
+	'shared state: twenty Map.getOrInsertComputed calls, half of them new keys',
+	({ s }) => {
+		const qty = s.current.qty as unknown as Computed;
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += qty.getOrInsertComputed(`id-${i * 2}`, (k) => k.length);
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: adding twenty tags to a set of twenty, half of them held already',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.tags.add(`tag-${i * 2}`);
+		return s.current.tags.size;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: deleting twenty tags from a set of twenty',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.tags.delete(`tag-${i}`);
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench('shared state: clearing a set of twenty', ({ s }) => s.current.tags.clear(), {
+	setup: () => ({ s: cart(20) })
+});
+
+/** Twenty tags, half of them in a cart's set of twenty. */
+function half_tags(): Set<string> {
+	return new Set(Array.from({ length: 20 }, (_, i) => `tag-${i * 2}`));
+}
+
+bench(
+	'shared state: the intersection, difference and symmetric difference of a set of twenty with twenty more',
+	({ s, other }) =>
+		s.current.tags.intersection(other).size +
+		s.current.tags.difference(other).size +
+		s.current.tags.symmetricDifference(other).size,
+	{ setup: () => ({ s: cart(20), other: half_tags() }) }
+);
+
+bench(
+	'shared state: a set of twenty compared as a superset of, and disjoint from, twenty more',
+	({ s, other }) => [s.current.tags.isSupersetOf(other), s.current.tags.isDisjointFrom(other)],
+	{ setup: () => ({ s: cart(20), other: half_tags() }) }
+);

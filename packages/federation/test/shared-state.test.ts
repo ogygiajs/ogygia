@@ -870,3 +870,80 @@ describe("the vanilla door's get() with a RegExp", () => {
 		expect(() => compile.call(re, 'b')).toThrow(TypeError);
 	});
 });
+
+describe('the membrane answers every Map and Set method with its own code', () => {
+	it.each([
+		['Map', Map.prototype],
+		['Set', Set.prototype]
+	] as const)(
+		'every %s method the runtime has is the membrane’s, not the built-in',
+		(kind, proto) => {
+			const s = new SharedState(`t.own.${kind}`, { v: kind === 'Map' ? new Map() : new Set() });
+			const value = s.current.v as unknown as Record<PropertyKey, unknown>;
+			for (const key of Reflect.ownKeys(proto)) {
+				const d = Object.getOwnPropertyDescriptor(proto, key)!;
+				if (key === 'constructor' || typeof d.value !== 'function') continue;
+				expect(typeof value[key], String(key)).toBe('function');
+				expect(value[key], String(key)).not.toBe(d.value);
+			}
+			expect(value.size).toBe(0);
+		}
+	);
+
+	it('a built-in Map method called on the state throws a TypeError and never reaches the store', () => {
+		const s = new SharedState('t.own.native', { m: new Map([['a', { n: 1 }]]) });
+		const get = Reflect.get(Map.prototype, 'get') as (this: unknown, k: string) => unknown;
+		expect(() => get.call(s.current.m, 'a')).toThrow(TypeError);
+		expect(Object.prototype.toString.call(s.current.m)).toBe('[object Map]');
+	});
+
+	it("a stored Map's method called on another value throws a TypeError", () => {
+		const s = new SharedState('t.own.receiver', { m: new Map([['a', 1]]), st: new Set(['a']) });
+		const get = Reflect.get(s.current.m, 'get') as (this: unknown, k: string) => unknown;
+		expect(() => get.call(new Map([['a', 1]]), 'a')).toThrow(TypeError);
+		expect(() => get.call(s.current.st, 'a')).toThrow(TypeError);
+	});
+
+	it.each<[string, unknown, ErrorConstructor]>([
+		['a number', 1, TypeError],
+		[
+			'a size that is not a number',
+			{ size: 'x', has: () => true, keys: () => [].values() },
+			TypeError
+		],
+		['a negative size', { size: -1, has: () => true, keys: () => [].values() }, RangeError],
+		['a has that is not a function', { size: 1, has: 1, keys: () => [].values() }, TypeError],
+		['a keys that is not a function', { size: 1, has: () => true, keys: 1 }, TypeError],
+		['keys() that returns no iterator', { size: 0, has: () => true, keys: () => 1 }, TypeError],
+		[
+			'an iterator result that is not an object',
+			{ size: 0, has: () => true, keys: () => ({ next: () => 1 }) },
+			TypeError
+		]
+	])('a Set method given %s throws as the built-in does', (_, other, kind) => {
+		const s = new SharedState(`t.own.setlike.${_}`, { st: new Set(['a']) });
+		expect(() => (s.current.st.union as (o: unknown) => unknown)(other)).toThrow(kind);
+	});
+
+	it("isSupersetOf stops early and closes the set-like's iterator, and a close that answers no object throws", () => {
+		const s = new SharedState('t.own.close', { st: new Set(['a']) });
+		let closed = 0;
+		const other = (answer: unknown) => ({
+			size: 1,
+			has: () => true,
+			keys: () => ({
+				next: () => ({ value: 'z', done: false }),
+				return: () => (closed++, answer)
+			})
+		});
+		expect(s.current.st.isSupersetOf(other({}) as unknown as Set<string>)).toBe(false);
+		expect(closed).toBe(1);
+		expect(() => s.current.st.isSupersetOf(other(1) as unknown as Set<string>)).toThrow(TypeError);
+	});
+
+	it('forEach with a callback that is not a function throws a TypeError', () => {
+		const s = new SharedState('t.own.foreach', { m: new Map([['a', 1]]), st: new Set(['a']) });
+		expect(() => (s.current.m.forEach as (f: unknown) => void)(1)).toThrow(TypeError);
+		expect(() => (s.current.st.forEach as (f: unknown) => void)(1)).toThrow(TypeError);
+	});
+});
