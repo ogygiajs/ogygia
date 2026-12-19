@@ -252,14 +252,13 @@ function reconcile_children(
 		return;
 	}
 
-	let old_keys: Map<string, ChildNode> | null = null;
-	let old_at: Map<string, number> | null = null;
+	let old_keys: Map<string, number> | null = null;
+	const old_list: ChildNode[] = [];
 	let old_inner: Map<string, Element> | null = null;
 	for (let n: ChildNode | null = cursor; n; n = step(n.nextSibling)) {
 		const k = key_of(n);
 		if (k !== null) {
-			(old_keys ??= new Map()).set(k, n);
-			(old_at ??= new Map()).set(k, old_at.size);
+			(old_keys ??= new Map()).set(k, old_list.push(n) - 1);
 		} else if (sets !== null && n.nodeType === ELEMENT) {
 			const held = sets.get(n as Element);
 			if (held !== undefined) {
@@ -293,18 +292,22 @@ function reconcile_children(
 			}
 		}
 	} else {
-		const kept = old_at === null ? null : old_places_kept(old_at, new_nodes, idx);
+		// a key's node still waiting to be matched: of two old nodes with one key, only the later
+		const waiting = (n: ChildNode, k: string): boolean => old_list[old_keys!.get(k)!] === n;
+		const kept =
+			old_keys === null ? null : old_places_kept(old_keys, old_list.length, new_nodes, idx);
 		for (; idx < count; idx++) {
 			const next = new_nodes[idx];
 			const next_key = key_of(next);
 
 			if (next_key !== null) {
-				const matched = old_keys?.get(next_key);
-				if (matched !== undefined) {
-					if (kept === null || kept[old_at!.get(next_key)!] === 1) {
+				const at = old_keys?.get(next_key);
+				if (at !== undefined) {
+					const matched = old_list[at];
+					if (kept === null || kept[at] === 1) {
 						while (cursor !== null && cursor !== matched) {
 							const k = key_of(cursor);
-							if (k === null || !old_keys!.has(k)) break;
+							if (k === null || !waiting(cursor, k)) break;
 							cursor = step(cursor.nextSibling);
 						}
 					}
@@ -336,8 +339,8 @@ function reconcile_children(
 			let first_staying: ChildNode | null = null;
 			while (cursor) {
 				cur_key = key_of(cursor);
-				if (cur_key === null || old_keys === null || !old_keys.has(cur_key)) break;
-				if (first_staying === null && (kept === null || kept[old_at!.get(cur_key)!] === 1))
+				if (cur_key === null || old_keys === null || !waiting(cursor, cur_key)) break;
+				if (first_staying === null && (kept === null || kept[old_keys.get(cur_key)!] === 1))
 					first_staying = cursor;
 				cursor = step(cursor.nextSibling);
 			}
@@ -378,27 +381,28 @@ function reconcile_children(
 		parent.removeChild(gone);
 	}
 	if (old_keys) {
-		for (const node of old_keys.values()) {
+		for (const at of old_keys.values()) {
+			const node = old_list[at];
 			if (node.parentNode === parent) parent.removeChild(node);
 		}
 	}
 }
 
 function old_places_kept(
-	old_at: Map<string, number>,
+	old_keys: Map<string, number>,
+	size: number,
 	new_nodes: ArrayLike<Node>,
 	from: number
 ): Uint8Array | null {
 	const at: number[] = [];
 	for (let i = from; i < new_nodes.length; i++) {
-		const k = key_of(new_nodes[i]);
-		const p = k === null ? undefined : old_at.get(k);
+		const p = old_keys.get(key_of(new_nodes[i])!);
 		if (p !== undefined) at.push(p);
 	}
 	const rising = longest_rising(at);
 	if (rising === null) return null;
-	const kept = new Uint8Array(old_at.size);
-	for (let i = 0; i < at.length; i++) if (rising[i]) kept[at[i]] = 1;
+	const kept = new Uint8Array(size);
+	for (let i = 0; i < at.length; i++) kept[at[i]] = rising[i];
 	return kept;
 }
 
