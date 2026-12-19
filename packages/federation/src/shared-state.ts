@@ -145,6 +145,7 @@ const REGEXP_FLAGS = [
 	.filter(([, key]) => own_descriptor(RegExp.prototype, key!) !== undefined)
 	.map(([flag, key]) => ({
 		flag: flag!,
+		key: key!,
 		get: accessor<Native<[], boolean>>(RegExp.prototype, key!)
 	}));
 
@@ -284,6 +285,7 @@ interface Leaf {
 	setters: ReadonlyMap<PropertyKey, Native>;
 	direct: ReadonlySet<PropertyKey>;
 	slots: ReadonlySet<PropertyKey>;
+	elements: boolean;
 	refused: ReadonlySet<PropertyKey>;
 	copy(m: StateMembrane, t: object): object;
 	mark(copy: object): unknown;
@@ -299,6 +301,7 @@ function leaf(members: Members, spec: LeafSpec): Leaf {
 		...members,
 		direct: NONE,
 		slots: NONE,
+		elements: false,
 		refused: NONE,
 		value: () => undefined,
 		mark: () => undefined,
@@ -315,6 +318,16 @@ function every_getter(members: Members): ReadonlySet<PropertyKey> {
 	return new Set(members.getters.keys());
 }
 
+const DATE_READS = [
+	'valueOf',
+	'toISOString',
+	'toString',
+	'toDateString',
+	'toTimeString',
+	'toUTCString',
+	'toGMTString'
+];
+
 const DATE = leaf(members_of([Date.prototype]), {
 	brand: (v) => branded(date_get_time, v),
 	tag: () => 'Date',
@@ -323,6 +336,11 @@ const DATE = leaf(members_of([Date.prototype]), {
 		return time !== time ? '' : apply(date_to_iso, t, []);
 	},
 	copy: (_, t) => construct(OwnDate, [apply(date_get_time, t, [])]),
+	direct: new Set(
+		Reflect.ownKeys(Date.prototype).filter(
+			(key) => typeof key === 'string' && (key.startsWith('get') || DATE_READS.includes(key))
+		)
+	),
 	settle: (_, t, copy) => {
 		const time = apply(date_get_time, copy, []);
 		if (is_same(time, apply(date_get_time, t, []))) return false;
@@ -334,6 +352,7 @@ const DATE = leaf(members_of([Date.prototype]), {
 const REGEXP = leaf(members_of([RegExp.prototype]), {
 	brand: (v) => branded(regexp_source, v),
 	tag: () => 'RegExp',
+	slots: new Set(['source', ...REGEXP_FLAGS.map((f) => f.key)]),
 	value: (t) => ({ source: apply(regexp_source, t, []), flags: flags_of(t) }),
 	copy: (m, t) => {
 		const copy = construct(OwnRegExp, [apply(regexp_source, t, []), flags_of(t)]);
@@ -424,7 +443,8 @@ function typed_leaf(name: PropertyKey, kind: new (...args: unknown[]) => object)
 		{
 			brand: (v) => apply(typed_tag, v, []) === name,
 			tag: () => name as string,
-			direct: SUBARRAY
+			direct: SUBARRAY,
+			elements: true
 		},
 		typed_bytes,
 		(_, buffer) => construct(kind, [buffer])
@@ -646,6 +666,10 @@ const THROUGH_STATE: Partial<StringifyOperations> = {
 type Insert = (m: StateMembrane, t: unknown[], proxy: unknown, args: unknown[]) => unknown;
 
 function put(t: object, k: number, v: unknown): void {
+	if (has_own(t, k)) {
+		(t as unknown[])[k] = v;
+		return;
+	}
 	define(t, k, {
 		__proto__: null,
 		value: v,
@@ -738,11 +762,6 @@ function element(p: PropertyKey): p is string {
 	return typeof p === 'string' && (p === '-0' || `${+p}` === p);
 }
 
-function converts(t: object, p: PropertyKey): boolean {
-	if (p === 'length') return is_array(t);
-	return element(p) && apply(typed_tag, t, []) !== undefined;
-}
-
 function plain_descriptor(d: PropertyDescriptor): PropertyDescriptor {
 	const out = { __proto__: null } as PropertyDescriptor;
 	if (has_own(d, 'value')) out.value = d.value;
@@ -776,12 +795,7 @@ class StateMembrane {
 	}
 
 	#writes: ProxyHandler<object> = {
-		defineProperty: (t, p, d) => {
-			const own = own_descriptor(t, p);
-			const ok = define(t, p, this.#admit_descriptor(t, p, d, own));
-			if (ok && !same(own, own_descriptor(t, p)!)) this.#publish();
-			return ok;
-		},
+		defineProperty: (t, p, d) => this.#define(t, p, d, p === 'length' && is_array(t)),
 		setPrototypeOf: (t, proto) => {
 			if (proto === proto_of(t)) return true;
 			throw this.#not_plain("Cannot change a value's prototype");
@@ -846,11 +860,20 @@ class StateMembrane {
 				if (!setter) return write_through(t, p, v, proxy);
 				this.#settled(t, kind, setter as Method, [v]);
 				return true;
-			}
+			},
+			defineProperty: (t, p, d) => this.#define(t, p, d, kind.elements && element(p))
 		} as ProxyHandler<object>;
 	}
 
 	#leaves = new OwnMap<Leaf, ProxyHandler<object>>();
+
+	#define(t: object, p: PropertyKey, d: PropertyDescriptor, converted: boolean): boolean {
+		const own = own_descriptor(t, p);
+		const admitted = this.#admit_descriptor(p, d, own, converted);
+		const ok = define(t, p, admitted);
+		if (ok && !same(own, converted ? own_descriptor(t, p)! : admitted)) this.#publish();
+		return ok;
+	}
 
 	#own(t: object, p: PropertyKey, v: unknown): unknown {
 		if (v === null || typeof v !== 'object' || !has_own(t, p)) return v;
@@ -864,13 +887,13 @@ class StateMembrane {
 		m: Method,
 		proxy: unknown
 	): (...args: unknown[]) => unknown {
+		if (has_key(kind.direct, p)) return (...args) => this.wrap(apply(m, t, args));
 		return (...args) => {
 			if (has_key(kind.refused, p)) {
 				throw this.#not_plain(
 					`Cannot detach a stored ArrayBuffer (${String(p)}); slice() copies it`
 				);
 			}
-			if (has_key(kind.direct, p)) return this.wrap(apply(m, t, args));
 			if (args.length > 0 && m === regexp_compile) args[0] = this.#pattern(args[0]);
 			const r = this.#settled(t, kind, m, args);
 			return r.result === r.copy ? proxy : r.result;
@@ -927,6 +950,10 @@ class StateMembrane {
 			}
 		}
 		if (fresh.length === 0) return out;
+		if (fresh.length === 1) {
+			put(out, at[0]!, snapshot(this.#name, fresh[0]));
+			return out;
+		}
 		const copies = snapshot(this.#name, fresh);
 		for (let j = 0; j < at.length; j++) put(out, at[j]!, copies[j]);
 		return out;
@@ -943,17 +970,17 @@ class StateMembrane {
 	}
 
 	#admit_descriptor(
-		t: object,
 		p: PropertyKey,
 		d: PropertyDescriptor,
-		own: PropertyDescriptor | undefined
+		own: PropertyDescriptor | undefined,
+		converted: boolean
 	): PropertyDescriptor {
 		if (typeof p === 'symbol') throw this.#not_plain(`Cannot use a symbol as a key (${String(p)})`);
 		if (has_own(d, 'get') || has_own(d, 'set')) {
 			throw this.#not_plain(`Cannot define a getter or setter (property: ${p})`);
 		}
 		const out = plain_descriptor(d);
-		if (converts(t, p)) {
+		if (converted) {
 			if (own === undefined) return out;
 		} else if (has_own(d, 'value')) out.value = this.admit(d.value);
 		if (!(out.writable ?? own?.writable ?? false)) {
