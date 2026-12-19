@@ -78,3 +78,43 @@ bench(
 	},
 	{ setup: () => ({ s: cart(20) }) }
 );
+
+bench(
+	'shared state: reading the quantity of twenty line objects',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += s.current.lines[i]!.qty;
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: twenty Map.get calls on a map of twenty',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += s.current.qty.get(`id-${i}`)!;
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: iterating a map of twenty',
+	({ s }) => {
+		let n = 0;
+		for (const [, q] of s.current.qty) n += q;
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }), scale: (_ctx, k) => ({ s: cart(20 * k) }) }
+);
+
+bench(
+	'shared state: iterating a list of twenty line objects',
+	({ s }) => {
+		let n = 0;
+		for (const line of s.current.lines) n += line.qty;
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }), scale: (_ctx, k) => ({ s: cart(20 * k) }) }
+);

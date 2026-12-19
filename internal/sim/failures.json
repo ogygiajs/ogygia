@@ -3962,6 +3962,36 @@
 			"name": "an origin that does not answer: the next is asked"
 		},
 		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > setPrototypeOf > throw:0",
+			"reason": "`throw this.#not_plain(\"Cannot change a value's prototype\");`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a nested object cannot be turned into a class instance by changing its prototype"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:0",
+			"reason": "`throw this.#not_plain(`Cannot use a symbol as a key (${String(p)})`);`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a symbol key throws the membrane error and changes nothing"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:1",
+			"reason": "`throw this.#not_plain(`Cannot define a getter or setter (property: ${\u2026`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a getter defined over an existing field throws the membrane error and changes nothing"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:2",
+			"reason": "`throw this.#not_plain(`Cannot define a read-only property (property: \u2026`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a %s define throws the membrane error and changes nothing"
+		},
+		{
+			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:3",
+			"reason": "`throw this.#not_plain(`Cannot define a non-configurable property (pro\u2026`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "a %s define throws the membrane error and changes nothing"
+		},
+		{
 			"site": "packages/federation/src/shared-state.ts > snapshot > catch:0",
 			"reason": "`catch (e) { throw new OgygiaError('shared_state_not_plain', { name, r…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",

@@ -69,6 +69,8 @@ function snapshot<T>(name: string, value: T): T {
 	}
 }
 
+type SlottedRead = 'get' | 'has' | 'each' | 'items' | 'pairs';
+
 /* oxlint-disable typescript/unbound-method -- identities to compare a looked-up method against, never called unbound */
 const INSERTS: ReadonlySet<unknown> = new Set([
 	Map.prototype.set,
@@ -78,7 +80,184 @@ const INSERTS: ReadonlySet<unknown> = new Set([
 	Array.prototype.splice,
 	Array.prototype.fill
 ]);
+const READS: ReadonlyMap<unknown, SlottedRead> = new Map<unknown, SlottedRead>([
+	[Map.prototype.get, 'get'],
+	[Map.prototype.has, 'has'],
+	[Set.prototype.has, 'has'],
+	[Map.prototype.forEach, 'each'],
+	[Set.prototype.forEach, 'each'],
+	[Map.prototype.keys, 'items'],
+	[Map.prototype.values, 'items'],
+	[Set.prototype.values, 'items'],
+	[Map.prototype.entries, 'pairs'],
+	[Set.prototype.entries, 'pairs']
+]);
 /* oxlint-enable typescript/unbound-method */
+
+function publish_once_per_microtask(name: string): () => void {
+	let queued = false;
+	return () => {
+		if (queued) return;
+		queued = true;
+		tasks.micro(() => {
+			queued = false;
+			const store = page_store();
+			store.map.get(name)!.version++;
+			store.target.dispatchEvent(new CustomEvent('og:shared', { detail: name }));
+		});
+	};
+}
+
+class StateMembrane {
+	#name: string;
+	#publish: () => void;
+	#target_of_proxy = new WeakMap<object, object>();
+	#proxy_of_target = new WeakMap<object, object>();
+
+	constructor(name: string, publish: () => void) {
+		this.#name = name;
+		this.#publish = publish;
+	}
+
+	#writes: ProxyHandler<object> = {
+		defineProperty: (t, p, d) => {
+			const ok = Reflect.defineProperty(t, p, this.#admit_descriptor(t, p, d));
+			if (ok) this.#publish();
+			return ok;
+		},
+		setPrototypeOf: (t, proto) => {
+			if (proto === Reflect.getPrototypeOf(t)) return true;
+			throw this.#not_plain("Cannot change a value's prototype");
+		},
+		getOwnPropertyDescriptor: (t, p) => {
+			const d = Reflect.getOwnPropertyDescriptor(t, p);
+			if (d && 'value' in d) d.value = this.wrap(d.value);
+			return d;
+		}
+	};
+
+	#plain: ProxyHandler<object> = {
+		...this.#writes,
+		get: (t, p, proxy) => {
+			const v = Reflect.get(t, p);
+			if (typeof v === 'function') return INSERTS.has(v) ? this.#inserting(t, v, proxy) : v;
+			return this.wrap(v);
+		},
+		deleteProperty: (t, p) => {
+			Reflect.deleteProperty(t, p);
+			this.#publish();
+			return true;
+		}
+	};
+
+	#slotted: ProxyHandler<object> = {
+		...this.#writes,
+		get: (t, p, proxy) => {
+			const v = Reflect.get(t, p);
+			if (typeof v !== 'function') return this.wrap(v);
+			if (INSERTS.has(v)) return this.#inserting(t, v, proxy);
+			const read = READS.get(v);
+			if (read) return this.#reading(t as Map<unknown, unknown>, v, read, proxy);
+			return (...args: unknown[]) => {
+				for (let i = 0; i < args.length; i++) args[i] = this.#unwrap(args[i]);
+				const r = (v as (...a: unknown[]) => unknown).apply(t, args);
+				this.#publish();
+				return this.wrap(r);
+			};
+		}
+	};
+
+	#inserting(t: object, method: unknown, proxy: unknown): (...args: unknown[]) => unknown {
+		return (...args) => {
+			for (let i = 0; i < args.length; i++) args[i] = this.admit(args[i]);
+			const r = (method as (...a: unknown[]) => unknown).apply(t, args);
+			this.#publish();
+			return r === t ? proxy : this.wrap(r);
+		};
+	}
+
+	#reading(
+		t: Map<unknown, unknown>,
+		method: unknown,
+		read: SlottedRead,
+		proxy: unknown
+	): (...args: unknown[]) => unknown {
+		const m = method as (this: Map<unknown, unknown>, ...a: unknown[]) => unknown;
+		switch (read) {
+			case 'get':
+				return (k) => this.wrap(m.call(t, this.#unwrap(k)));
+			case 'has':
+				return (k) => m.call(t, this.#unwrap(k));
+			case 'each':
+				return (fn, self) => {
+					const f = fn as (this: unknown, v: unknown, k: unknown, o: unknown) => void;
+					m.call(t, (v: unknown, k: unknown) => f.call(self, this.wrap(v), this.wrap(k), proxy));
+				};
+			case 'items':
+				return () => this.#items(m.call(t) as Iterable<unknown>);
+			case 'pairs':
+				return () => this.#pairs(m.call(t) as Iterable<[unknown, unknown]>);
+		}
+	}
+
+	*#items(source: Iterable<unknown>): Generator<unknown, undefined> {
+		for (const v of source) yield this.wrap(v);
+	}
+
+	*#pairs(source: Iterable<[unknown, unknown]>): Generator<[unknown, unknown], undefined> {
+		for (const [k, v] of source) yield [this.wrap(k), this.wrap(v)];
+	}
+
+	#not_plain(reason: string): Error {
+		return new OgygiaError('shared_state_not_plain', { name: this.#name, reason });
+	}
+
+	#unwrap(value: unknown): unknown {
+		if (value === null || typeof value !== 'object') return value;
+		return this.#target_of_proxy.get(value) ?? value;
+	}
+
+	admit(value: unknown): unknown {
+		if (typeof value === 'object') {
+			if (value === null) return value;
+			return this.#target_of_proxy.get(value) ?? snapshot(this.#name, value);
+		}
+		if (typeof value === 'function' || typeof value === 'symbol')
+			return snapshot(this.#name, value);
+		return value;
+	}
+
+	#admit_descriptor(t: object, p: PropertyKey, d: PropertyDescriptor): PropertyDescriptor {
+		if (typeof p === 'symbol') throw this.#not_plain(`Cannot use a symbol as a key (${String(p)})`);
+		if ('get' in d || 'set' in d) {
+			throw this.#not_plain(`Cannot define a getter or setter (property: ${p})`);
+		}
+		const own = Reflect.getOwnPropertyDescriptor(t, p);
+		if (!(d.writable ?? own?.writable ?? false)) {
+			throw this.#not_plain(`Cannot define a read-only property (property: ${p})`);
+		}
+		if (!(d.configurable ?? own?.configurable ?? false) && own?.configurable !== false) {
+			throw this.#not_plain(`Cannot define a non-configurable property (property: ${p})`);
+		}
+		if ('value' in d) d.value = this.admit(d.value);
+		return d;
+	}
+
+	wrap(value: unknown): unknown {
+		if (value === null || typeof value !== 'object') return value;
+		const made = this.#proxy_of_target.get(value);
+		if (made) return made;
+		const slotted =
+			value instanceof Map ||
+			value instanceof Set ||
+			value instanceof Date ||
+			value instanceof RegExp;
+		const proxy = new Proxy(value, slotted ? this.#slotted : this.#plain);
+		this.#proxy_of_target.set(value, proxy);
+		this.#target_of_proxy.set(proxy, value);
+		return proxy;
+	}
+}
 
 /**
  * One page-wide value that islands from separate builds share. Every build's copy of the class
@@ -96,75 +275,13 @@ const INSERTS: ReadonlySet<unknown> = new Set([
 export class SharedState<T extends object> {
 	#name: string;
 	#subscribe: () => void;
-	#publish_queued = false;
-	/** The key this state's proxies answer with their target: a value moved within stays itself. */
-	#own = Symbol('ogygia.shared.target');
-
-	/** The traps every proxy shares: each way a value enters an object (a property set, a define,
-	 *  an array method's writes) arrives at `defineProperty`, and a prototype change at
-	 *  `setPrototypeOf`. Both admit through the membrane before anything changes. */
-	#writes: ProxyHandler<object> = {
-		defineProperty: (t, p, d) => {
-			const ok = Reflect.defineProperty(t, p, this.#admit_descriptor(p, d));
-			if (ok) this.#publish();
-			return ok;
-		},
-		setPrototypeOf: (t, proto) => {
-			if (proto === Reflect.getPrototypeOf(t)) return true;
-			throw new OgygiaError('shared_state_not_plain', {
-				name: this.#name,
-				reason: "Cannot change a value's prototype"
-			});
-		}
-	};
-
-	/** Plain objects and arrays: reads wrap, so array methods called on the proxy trip its traps. */
-	#plain: ProxyHandler<object> = {
-		...this.#writes,
-		get: (t, p, proxy) => {
-			if (p === this.#own) return t;
-			const v = Reflect.get(t, p);
-			if (typeof v === 'function') return INSERTS.has(v) ? this.#inserting(t, v, proxy) : v;
-			return this.#proxy(v);
-		},
-		deleteProperty: (t, p) => {
-			Reflect.deleteProperty(t, p);
-			this.#publish();
-			return true;
-		}
-	};
-
-	/** Internal-slot built-ins (Map/Set/Date/RegExp) reject a Proxy receiver, so their methods run
-	 *  against the target and any call publishes (microtask-debounced). */
-	#slotted: ProxyHandler<object> = {
-		...this.#writes,
-		get: (t, p, proxy) => {
-			if (p === this.#own) return t;
-			const v = Reflect.get(t, p);
-			if (typeof v !== 'function') return v;
-			if (INSERTS.has(v)) return this.#inserting(t, v, proxy);
-			return (...args: unknown[]) => {
-				const r = (v as (...a: unknown[]) => unknown).apply(t, args);
-				this.#publish();
-				return r;
-			};
-		}
-	};
-
-	/** One of the INSERTS bound to its target: the arguments are admitted before the call, and a
-	 *  call that returns its target (`Map#set`, `fill`) returns the proxy, so a chain stays inside;
-	 *  anything else it returns (`splice`'s removed items) is wrapped too. */
-	#inserting(t: object, method: unknown, proxy: unknown): (...args: unknown[]) => unknown {
-		return (...args) => {
-			for (let i = 0; i < args.length; i++) args[i] = this.#admit(args[i]);
-			const r = (method as (...a: unknown[]) => unknown).apply(t, args);
-			this.#publish();
-			return r === t ? proxy : this.#proxy(r);
-		};
-	}
+	#publish: () => void;
+	#membrane: StateMembrane;
 
 	constructor(name: string, initial: T) {
 		this.#name = name;
+		this.#publish = publish_once_per_microtask(name);
+		this.#membrane = new StateMembrane(name, this.#publish);
 		const store = page_store();
 		if (!store.map.has(name)) {
 			// first build to touch the name creates the entry; a server-printed seed wins over
@@ -186,59 +303,10 @@ export class SharedState<T extends object> {
 		});
 	}
 
-	#publish() {
-		// mutations arrive in bursts (push = index set + length set) — one notification per microtask
-		if (this.#publish_queued) return;
-		this.#publish_queued = true;
-		tasks.micro(() => {
-			this.#publish_queued = false;
-			const store = page_store();
-			const entry = store.map.get(this.#name)!;
-			entry.version++;
-			store.target.dispatchEvent(new CustomEvent('og:shared', { detail: this.#name }));
-		});
-	}
-
-	/** What a nested write stores, as a whole write would: an inert primitive as it is, a value
-	 *  already in this state (one of its proxies) as itself, anything else through the membrane. */
-	#admit(value: unknown): unknown {
-		if (typeof value === 'object') {
-			if (value === null) return value;
-			const target = (value as Record<symbol, unknown>)[this.#own];
-			return target !== undefined ? target : snapshot(this.#name, value);
-		}
-		if (typeof value === 'function' || typeof value === 'symbol')
-			return snapshot(this.#name, value);
-		return value;
-	}
-
-	/** A define's descriptor with its value admitted; a getter or setter is a function, so it throws. */
-	#admit_descriptor(p: PropertyKey, d: PropertyDescriptor): PropertyDescriptor {
-		if ('get' in d || 'set' in d) {
-			throw new OgygiaError('shared_state_not_plain', {
-				name: this.#name,
-				reason: `Cannot define a getter or setter (property: ${String(p)})`
-			});
-		}
-		if ('value' in d) d.value = this.#admit(d.value);
-		return d;
-	}
-
-	/** Deep mutation proxy: any nested write publishes, and passes the membrane first. */
-	#proxy(value: unknown): unknown {
-		if (value === null || typeof value !== 'object') return value;
-		const slotted =
-			value instanceof Map ||
-			value instanceof Set ||
-			value instanceof Date ||
-			value instanceof RegExp;
-		return new Proxy(value, slotted ? this.#slotted : this.#plain);
-	}
-
 	/** The value — reactive wherever Svelte is watching, plain everywhere else. */
 	get current(): T {
 		this.#subscribe();
-		return this.#proxy(page_store().map.get(this.#name)!.value) as T;
+		return this.#membrane.wrap(page_store().map.get(this.#name)!.value) as T;
 	}
 
 	set current(v: T) {
@@ -257,8 +325,9 @@ interface VanillaHandle {
 function vanilla(name: string): VanillaHandle {
 	const store = page_store();
 	if (!store.map.has(name)) store.map.set(name, { value: read_seed(name), version: 0 });
+	const membrane = new StateMembrane(name, publish_once_per_microtask(name));
 	return {
-		get: () => store.map.get(name)!.value,
+		get: () => membrane.wrap(store.map.get(name)!.value),
 		set: (v) => {
 			const entry = store.map.get(name)!;
 			entry.value = snapshot(name, v); // same membrane as the Svelte door
@@ -267,7 +336,7 @@ function vanilla(name: string): VanillaHandle {
 		},
 		subscribe: (fn) => {
 			const on = (e: Event) => {
-				if ((e as CustomEvent).detail === name) fn(store.map.get(name)!.value);
+				if ((e as CustomEvent).detail === name) fn(membrane.wrap(store.map.get(name)!.value));
 			};
 			// oxlint-disable-next-line ogygia/owned-effects -- the subscriber's own: its remover is handed back as the unsubscribe, which the caller owns
 			store.target.addEventListener('og:shared', on);

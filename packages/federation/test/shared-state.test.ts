@@ -421,6 +421,12 @@ describe('SharedState rejects a define the store cannot keep', () => {
 		expect(version(name)).toBe(before);
 	});
 
+	it('a getter defined over an existing field throws the membrane error and changes nothing', () => {
+		const s = new SharedState('t.define.getter', { user: { n: 1 } as Box });
+		expect_not_plain(() => Object.defineProperty(s.current.user, 'n', { get: () => 2 }));
+		expect(raw('t.define.getter')).toEqual({ user: { n: 1 } });
+	});
+
 	it('a symbol key throws the membrane error and changes nothing', () => {
 		const s = new SharedState('t.define.symbol', { user: {} as Box });
 		const key = Symbol('k');
