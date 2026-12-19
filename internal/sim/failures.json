@@ -346,7 +346,7 @@
 		{
 			"site": "packages/content/src/markdown/highlight.ts > highlight > throw:0",
 			"reason": "a highlight before markdown is set up fails with content_highlight_unconfigured, naming the config that sets it up",
-			"test": "packages/content/test/highlighters.test.ts",
+			"test": "packages/content/test/highlight-unconfigured.test.ts",
 			"name": "a highlight before markdown is set up fails, naming the config that sets it up"
 		},
 		{
