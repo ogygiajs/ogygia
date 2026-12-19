@@ -22,8 +22,7 @@ export function rng(seed: number): () => number {
 	};
 }
 
-/** murmur3's finalizer: every input bit moves every output bit. */
-function fmix32(h: number): number {
+function murmur3_finalizer(h: number): number {
 	h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
 	h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
 	return (h ^ (h >>> 16)) >>> 0;
@@ -32,9 +31,9 @@ function fmix32(h: number): number {
 /** A well-mixed 32-bit key for (`seed`, `key`): FNV-1a over `key` from a state the seed was mixed
  *  into, then finalized, so no two (seed, key) pairs relate by a fixed bit flip. */
 export function key_of(seed: number, key: string): number {
-	let h = fmix32((seed + 0x9e3779b9) >>> 0);
+	let h = murmur3_finalizer((seed + 0x9e3779b9) >>> 0);
 	for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
-	return fmix32((h ^ key.length) >>> 0);
+	return murmur3_finalizer((h ^ key.length) >>> 0);
 }
 
 /** The stream named `key` of `seed`: the same pair, the same stream, whatever else drew before. */
