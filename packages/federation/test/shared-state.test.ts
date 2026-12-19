@@ -648,3 +648,51 @@ describe("the vanilla door's get() is a frozen plain copy", () => {
 		expect(structuredClone(seen)).toEqual({ items: ['a'] });
 	});
 });
+
+describe('SharedState runs only the listed Map, Set, Date and RegExp methods on the store', () => {
+	it('a getter defined on a Map through __defineGetter__ throws at the write site', () => {
+		const s = new SharedState('t.methods.getter', {
+			byId: new Map<string, number>()
+		});
+		const m = s.current.byId as unknown as {
+			__defineGetter__(k: string, f: () => unknown): void;
+		};
+		expect_not_plain(() => m.__defineGetter__('x', () => 1));
+		expect(Object.getOwnPropertyNames((raw('t.methods.getter') as { byId: object }).byId)).toEqual(
+			[]
+		);
+	});
+
+	it('reading a Date or RegExp in shared state publishes nothing, and a setter publishes', async () => {
+		const s = new SharedState('t.methods.date', { when: new Date(0), re: /a/ });
+		const before = version('t.methods.date');
+		s.current.when.getTime();
+		s.current.when.toISOString();
+		s.current.re.test('a');
+		await Promise.resolve();
+		expect(version('t.methods.date')).toBe(before);
+		s.current.when.setTime(5);
+		await Promise.resolve();
+		expect(version('t.methods.date')).toBe(before + 1);
+		expect((raw('t.methods.date') as { when: Date }).when.getTime()).toBe(5);
+	});
+
+	it('deleting a key a Map does not hold publishes nothing', async () => {
+		const s = new SharedState('t.methods.delete', {
+			byId: new Map([['a', 1]])
+		});
+		const before = version('t.methods.delete');
+		s.current.byId.delete('z');
+		await Promise.resolve();
+		expect(version('t.methods.delete')).toBe(before);
+	});
+});
+
+describe("the vanilla door's get() with binary data", () => {
+	it('get() of a state holding a typed array returns a copy', () => {
+		new SharedState('t.vanilla.bytes', { bytes: new Uint8Array([1, 2]) });
+		const value = door('t.vanilla.bytes').get() as { bytes: Uint8Array };
+		expect([...value.bytes]).toEqual([1, 2]);
+		expect(Object.isFrozen(value)).toBe(true);
+	});
+});
