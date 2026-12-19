@@ -83,52 +83,39 @@ type SlotCall =
 	| 'get_or_insert'
 	| 'get_or_compute';
 
-const MAP = Map.prototype as unknown as Record<string, unknown>;
-const SET = Set.prototype as unknown as Record<string, unknown>;
-
-const INSERTS: ReadonlySet<unknown> = new Set([
-	Array.prototype.push,
-	Array.prototype.unshift,
-	Array.prototype.splice,
-	Array.prototype.fill
+const ARRAY_INSERTS: ReadonlySet<PropertyKey> = new Set(['push', 'unshift', 'splice', 'fill']);
+const KEYED_CALLS: [PropertyKey, SlotCall][] = [
+	['has', 'has'],
+	['forEach', 'each'],
+	['keys', 'items'],
+	['values', 'items'],
+	['entries', 'pairs'],
+	['delete', 'remove'],
+	['clear', 'clear']
+];
+const MAP_CALLS: ReadonlyMap<PropertyKey, SlotCall> = new Map([
+	...KEYED_CALLS,
+	['set', 'insert'],
+	['get', 'get'],
+	[Symbol.iterator, 'pairs'],
+	['getOrInsert', 'get_or_insert'],
+	['getOrInsertComputed', 'get_or_compute']
 ]);
-const MAP_SET_CALLS: ReadonlyMap<unknown, SlotCall> = new Map<unknown, SlotCall>(
-	(
-		[
-			[MAP.set, 'insert'],
-			[SET.add, 'insert'],
-			[MAP.get, 'get'],
-			[MAP.has, 'has'],
-			[SET.has, 'has'],
-			[MAP.forEach, 'each'],
-			[SET.forEach, 'each'],
-			[MAP.keys, 'items'],
-			[MAP.values, 'items'],
-			[SET.values, 'items'],
-			[MAP.entries, 'pairs'],
-			[SET.entries, 'pairs'],
-			[MAP.delete, 'remove'],
-			[SET.delete, 'remove'],
-			[MAP.clear, 'clear'],
-			[SET.clear, 'clear'],
-			[SET.union, 'combine'],
-			[SET.intersection, 'combine'],
-			[SET.difference, 'combine'],
-			[SET.symmetricDifference, 'combine'],
-			[SET.isSubsetOf, 'compare'],
-			[SET.isSupersetOf, 'compare'],
-			[SET.isDisjointFrom, 'compare'],
-			[MAP.getOrInsert, 'get_or_insert'],
-			[MAP.getOrInsertComputed, 'get_or_compute']
-		] as [unknown, SlotCall][]
-	).filter(([method]) => typeof method === 'function')
-);
-const LEAF_CALLS: ReadonlySet<unknown> = new Set(
-	[Date.prototype, RegExp.prototype].flatMap((proto) =>
-		Reflect.ownKeys(proto)
-			.filter((key) => key !== 'constructor')
-			.map((key) => Reflect.getOwnPropertyDescriptor(proto, key)!.value as unknown)
-			.filter((method) => typeof method === 'function')
+const SET_CALLS: ReadonlyMap<PropertyKey, SlotCall> = new Map([
+	...KEYED_CALLS,
+	['add', 'insert'],
+	[Symbol.iterator, 'items'],
+	['union', 'combine'],
+	['intersection', 'combine'],
+	['difference', 'combine'],
+	['symmetricDifference', 'combine'],
+	['isSubsetOf', 'compare'],
+	['isSupersetOf', 'compare'],
+	['isDisjointFrom', 'compare']
+]);
+const LEAF_CALLS: ReadonlySet<PropertyKey> = new Set(
+	[...Reflect.ownKeys(Date.prototype), ...Reflect.ownKeys(RegExp.prototype)].filter(
+		(key) => key !== 'constructor'
 	)
 );
 
@@ -188,8 +175,8 @@ class StateMembrane {
 		...this.#writes,
 		get: (t, p, proxy) => {
 			const v = Reflect.get(t, p);
-			if (typeof v === 'function') return INSERTS.has(v) ? this.#inserting(t, v, proxy) : v;
-			return this.#own(t, p, v);
+			if (typeof v !== 'function') return this.#own(t, p, v);
+			return ARRAY_INSERTS.has(p) ? this.#inserting(t, v as Method, proxy, p === 'splice') : v;
 		},
 		deleteProperty: (t, p) => {
 			Reflect.deleteProperty(t, p);
@@ -198,15 +185,27 @@ class StateMembrane {
 		}
 	};
 
-	#slotted: ProxyHandler<object> = {
+	#keyed_handler(calls: ReadonlyMap<PropertyKey, SlotCall>): ProxyHandler<object> {
+		return {
+			...this.#writes,
+			get: (t, p, proxy) => {
+				const v = Reflect.get(t, p);
+				if (typeof v !== 'function') return this.#own(t, p, v);
+				const call = calls.get(p);
+				return call ? this.#keyed(t as Keyed, v as Method, call, proxy) : v;
+			}
+		};
+	}
+
+	#map = this.#keyed_handler(MAP_CALLS);
+	#set = this.#keyed_handler(SET_CALLS);
+
+	#leaf_handler: ProxyHandler<object> = {
 		...this.#writes,
 		get: (t, p, proxy) => {
 			const v = Reflect.get(t, p);
 			if (typeof v !== 'function') return this.#own(t, p, v);
-			const call = MAP_SET_CALLS.get(v);
-			if (call) return this.#keyed(t as Keyed, v as Method, call, proxy);
-			if (LEAF_CALLS.has(v)) return this.#leaf(t, v as Method, proxy);
-			return v;
+			return LEAF_CALLS.has(p) ? this.#leaf(t, v as Method, proxy) : v;
 		}
 	};
 
@@ -215,12 +214,17 @@ class StateMembrane {
 		return this.wrap(v);
 	}
 
-	#inserting(t: object, method: unknown, proxy: unknown): (...args: unknown[]) => unknown {
+	#inserting(
+		t: object,
+		m: Method,
+		proxy: unknown,
+		removes: boolean
+	): (...args: unknown[]) => unknown {
 		return (...args) => {
 			for (let i = 0; i < args.length; i++) args[i] = this.admit(args[i]);
-			const r = (method as Method).apply(t, args);
+			const r = m.apply(t, args);
 			this.#publish();
-			if (method === Array.prototype.splice) return (r as unknown[]).map((v) => this.wrap(v));
+			if (removes) return (r as unknown[]).map((v) => this.wrap(v));
 			return r === t ? proxy : r;
 		};
 	}
@@ -228,7 +232,7 @@ class StateMembrane {
 	#keyed(t: Keyed, m: Method, call: SlotCall, proxy: unknown): (...args: unknown[]) => unknown {
 		switch (call) {
 			case 'insert':
-				return this.#inserting(t, m, proxy);
+				return this.#inserting(t, m, proxy, false);
 			case 'get':
 				return (k) => this.wrap(m.call(t, this.#unwrap(k)));
 			case 'has':
@@ -356,16 +360,18 @@ class StateMembrane {
 		return d;
 	}
 
+	#handler(value: object): ProxyHandler<object> {
+		if (value instanceof Map) return this.#map;
+		if (value instanceof Set) return this.#set;
+		if (value instanceof Date || value instanceof RegExp) return this.#leaf_handler;
+		return this.#plain;
+	}
+
 	wrap(value: unknown): unknown {
 		if (value === null || typeof value !== 'object') return value;
 		const made = this.#proxy_of_target.get(value);
 		if (made) return made;
-		const slotted =
-			value instanceof Map ||
-			value instanceof Set ||
-			value instanceof Date ||
-			value instanceof RegExp;
-		const proxy = new Proxy(value, slotted ? this.#slotted : this.#plain);
+		const proxy = new Proxy(value, this.#handler(value));
 		this.#proxy_of_target.set(value, proxy);
 		this.#target_of_proxy.set(proxy, value);
 		return proxy;
