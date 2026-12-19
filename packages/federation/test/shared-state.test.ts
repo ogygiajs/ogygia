@@ -980,3 +980,36 @@ describe('RegExp#compile in shared state', () => {
 		expect(version('t.regexp.compile')).toBe(before + 1);
 	});
 });
+
+describe('a write to an array or object that changes nothing publishes nothing', () => {
+	it.each<[string, (v: { list: unknown[]; o: Box }) => unknown]>([
+		['push() with no arguments', (v) => v.list.push()],
+		['unshift() with no arguments', (v) => v.list.unshift()],
+		['splice(0, 0)', (v) => v.list.splice(0, 0)],
+		['fill() with the value every slot holds', (v) => v.list.fill(1)],
+		['delete of a key the object does not hold', (v) => delete v.o.missing],
+		['o.y = o.y', (v) => (v.o.y = v.o.y)],
+		['o.x = o.x, an object', (v) => (v.o.x = v.o.x)],
+		['list.length = list.length', (v) => (v.list.length = v.list.length)]
+	])('%s publishes nothing', async (how, write) => {
+		const name = `t.noop.plain.${how}`;
+		const s = new SharedState(name, { list: [1, 1], o: { x: { n: 1 }, y: 2 } as Box });
+		const before = version(name);
+		write(s.current);
+		await Promise.resolve();
+		expect(version(name)).toBe(before);
+		expect(raw(name)).toEqual({ list: [1, 1], o: { x: { n: 1 }, y: 2 } });
+	});
+
+	it('a write that changes something still publishes', async () => {
+		const s = new SharedState('t.noop.plain.changed', { list: [1], o: { y: 2 } as Box });
+		const before = version('t.noop.plain.changed');
+		s.current.o.y = 3;
+		await Promise.resolve();
+		expect(version('t.noop.plain.changed')).toBe(before + 1);
+		delete s.current.o.y;
+		s.current.list.splice(0, 1);
+		await Promise.resolve();
+		expect(version('t.noop.plain.changed')).toBe(before + 2);
+	});
+});
