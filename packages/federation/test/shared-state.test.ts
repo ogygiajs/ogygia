@@ -342,11 +342,13 @@ describe('SharedState reads hand out the state, never the raw store', () => {
 		expect(version('t.read.vanilla.publish')).toBe(before + 1);
 	});
 
-	it("a function written through a vanilla subscriber's value throws at the write site", () => {
+	it("a function written through a vanilla subscriber's value throws at the write site", async () => {
 		const s = new SharedState('t.read.vanilla.sub', { user: {} as Box });
 		let seen: Box | undefined;
 		door('t.read.vanilla.sub').subscribe((v) => (seen = (v as { user: Box }).user));
 		s.current = { user: {} };
+		await Promise.resolve();
+		expect(seen).toEqual({});
 		expect_not_plain(() => (seen!.fn = () => 1));
 		expect_store_plain('t.read.vanilla.sub');
 	});
