@@ -30,6 +30,20 @@ function keyspace() {
 		ttls,
 		/** The command that answers with an error, as a dropped connection would. */
 		failing: null as string | null,
+		/** The command after which the connection drops: it runs on the server, but its reply and
+		 *  every later command's fail, until `dropped` is cleared. */
+		drop_after: null as string | null,
+		dropped: false,
+		/** One command from a client: what the network delivers of `run`. */
+		send(cmd: string, args: string[]): unknown {
+			if (ks.dropped) throw new Error(`ERR ${cmd} failed: connection reset`);
+			const reply = ks.run(cmd, args);
+			if (cmd === ks.drop_after) {
+				ks.dropped = true;
+				throw new Error(`ERR ${cmd} reply lost: connection reset`);
+			}
+			return reply;
+		},
 		run(cmd: string, args: string[]): unknown {
 			if (cmd === ks.failing) throw new Error(`ERR ${cmd} failed: connection reset`);
 			const [k, ...rest] = args;
@@ -79,7 +93,7 @@ type Keyspace = ReturnType<typeof keyspace>;
 
 /** A command sent now and answered when the scheduler picks it. */
 const later = (sim: Sim, ks: Keyspace, cmd: string, args: unknown[]) =>
-	sim.later(`${cmd} ${String(args[0])}`, () => ks.run(cmd, args.map(String)));
+	sim.later(`${cmd} ${String(args[0])}`, () => ks.send(cmd, args.map(String)));
 
 /** ioredis: lowercase commands, arguments in order. */
 function ioredis(sim: Sim, ks: Keyspace): ValkeyLike {
@@ -121,7 +135,7 @@ function upstash(sim: Sim, ks: Keyspace): UpstashStore {
 	sim.fetch(async (request) => {
 		const [cmd, ...args] = (await request.json()) as string[];
 		try {
-			return Response.json({ result: ks.run(cmd, args) });
+			return Response.json({ result: ks.send(cmd, args) });
 		} catch (error) {
 			return Response.json({ error: (error as Error).message }, { status: 400 });
 		}
@@ -209,6 +223,36 @@ describe.each(STORES)('%s: tag sets shared by replicas', (_name, make) => {
 						store.put('/a', page('a'), { ttl: 100, tags: ['T', 'U'] }).catch((error: Error) => {
 							failed = error.message;
 						})
+				]
+			]);
+		});
+	});
+
+	it('a tag eviction whose connection drops after the take leaves no tagged page stored', async () => {
+		await simulate.check([], async (sim) => {
+			const ks = keyspace();
+			for (const path of ['/a', '/b']) {
+				ks.pages.set(`og:a:${path}`, JSON.stringify(page(path)));
+				ks.ttls.set(`og:a:${path}`, 100);
+			}
+			ks.sets.set('og:t:T', new Set(['/a', '/b']));
+			ks.ttls.set('og:t:T', 100);
+			ks.drop_after = 'EVAL';
+			const store = make(sim, ks);
+			sim.finally('no page of tag T is left stored', () => {
+				const left = ['/a', '/b'].filter((path) => ks.pages.has(`og:a:${path}`));
+				return left.length ? `${left.join(', ')} stored after evicting T twice` : null;
+			});
+			await sim.play([
+				[
+					'evict tag T, then again once the connection is back',
+					async () => {
+						// oxlint-disable-next-line ogygia/no-silent-failures -- the first eviction is meant to fail: the connection drops
+						await store.evictByTag!('T').catch(() => {});
+						ks.dropped = false;
+						ks.drop_after = null;
+						await store.evictByTag!('T');
+					}
 				]
 			]);
 		});
