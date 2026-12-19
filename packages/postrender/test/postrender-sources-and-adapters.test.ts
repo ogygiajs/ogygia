@@ -80,6 +80,7 @@ describe('upstash store (REST command shapes)', () => {
 			if (parts[0] === 'SCAN') result = ['0', []];
 			const call: Call = (cmd, k, ...a) => {
 				if (cmd === 'SET') results.set(k, a[0]);
+				if (cmd === 'DEL') results.delete(k);
 				if (cmd === 'SMEMBERS') return ['/fr/fr/a'];
 				if (cmd === 'TTL') return ttls.get(k) ?? -1;
 				if (cmd === 'EXPIRE') ttls.set(k, Number(a[0]));
@@ -94,7 +95,7 @@ describe('upstash store (REST command shapes)', () => {
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('speaks the REST protocol: one EVAL per put and per tag eviction, then DEL of its pages', async () => {
+	it('speaks the REST protocol: one EVAL per put and one per tag eviction, its pages included', async () => {
 		const store = new UpstashStore({ url: 'https://x.upstash.io', token: 't' });
 		await store.put('/fr/fr/a', page_entry(), { ttl: 120, tags: ['s:x#f:1'] });
 		expect(calls).toEqual([
@@ -113,11 +114,8 @@ describe('upstash store (REST command shapes)', () => {
 		calls.length = 0;
 		const keys = await store.evictByTag!('s:x#f:1');
 		expect(keys).toEqual(['/fr/fr/a']);
-		expect(calls).toEqual([
-			['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1'],
-			['DEL', 'og:a:/fr/fr/a']
-		]);
-		expect((await store.get('/fr/fr/a'))?.kind).toBe('page');
+		expect(calls).toEqual([['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1', 'og:a:']]);
+		expect(await store.get('/fr/fr/a')).toBeNull();
 	});
 
 	it('only ever extends a tag set’s expiry', async () => {

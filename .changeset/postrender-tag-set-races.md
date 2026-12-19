@@ -2,4 +2,4 @@
 '@ogygia/postrender': patch
 ---
 
-`ValkeyStore` and `UpstashStore` run each put and each tag eviction as one Lua script (`EVAL`, on any Redis or Valkey version), so replicas sharing a server never leave a stored page that no source invalidation reaches.
+`ValkeyStore` and `UpstashStore` run each put and tag eviction as one Lua script, so no stored page escapes source invalidation; a client or server that cannot run scripts now stores nothing and reports `postrender_store_failed`.

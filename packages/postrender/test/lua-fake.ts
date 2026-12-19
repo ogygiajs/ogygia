@@ -19,11 +19,12 @@ export function run_script(call: Call, script: string, keys: string[], args: str
 		return 1;
 	}
 	if (script === TAKE_TAG_SCRIPT) {
-		const members = call('SMEMBERS', keys[0]);
+		const members = call('SMEMBERS', keys[0]) as string[];
+		for (const m of members) call('DEL', args[0] + m);
 		call('DEL', keys[0]);
 		return members;
 	}
-	throw new Error('NOSCRIPT the fake server knows no such script');
+	throw new Error(`lua-fake: a script it does not know; teach run_script what it does:\n${script}`);
 }
 
 /** EVAL's arguments as ioredis and the REST API send them: numkeys, the keys, then the args. */

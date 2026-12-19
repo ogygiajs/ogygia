@@ -22,6 +22,12 @@ export interface ValkeyLike {
 	sAdd?(key: string, members: string | string[]): Promise<unknown>;
 	smembers?(key: string): Promise<string[]>;
 	sMembers?(key: string): Promise<string[]>;
+	/** Unused since puts and tag evictions are Lua scripts; kept so a client typed as this compiles. */
+	expire?(key: string, seconds: number): Promise<unknown>;
+	/** Unused, as `expire`. */
+	ttl?(key: string): Promise<number>;
+	/** Unused, as `expire`. */
+	TTL?(key: string): Promise<number>;
 	/** ioredis: `eval(script, numKeys, ...keys, ...args)`; node-redis v4 and v5: `eval(script, { keys, arguments })`. */
 	eval?(script: string, ...args: unknown[]): Promise<unknown>;
 }
@@ -109,7 +115,7 @@ export class ValkeyStore implements PostrenderStore {
 	}
 
 	async put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions): Promise<void> {
-		await put_indexed(this.#speak.eval, key, entry, options);
+		await put_indexed(this.#speak.eval, 'valkey', key, entry, options);
 	}
 
 	async evict(key: string): Promise<void> {
@@ -123,7 +129,7 @@ export class ValkeyStore implements PostrenderStore {
 	}
 
 	async evictByTag(tag: string): Promise<string[]> {
-		return evict_tag(this.#speak.eval, this.#speak.del, tag);
+		return evict_tag(this.#speak.eval, 'valkey', tag);
 	}
 
 	async #scan_prefix(prefix: string, on_keys: (keys: string[]) => Promise<void>): Promise<void> {

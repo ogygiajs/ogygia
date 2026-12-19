@@ -34,6 +34,8 @@ function keyspace() {
 		 *  every later command's fail, until `dropped` is cleared. */
 		drop_after: null as string | null,
 		dropped: false,
+		/** An ACL that denies scripts: EVAL answers NOPERM. */
+		refuses_scripts: false,
 		/** One command from a client: what the network delivers of `run`. */
 		send(cmd: string, args: string[]): unknown {
 			if (ks.dropped) throw new Error(`ERR ${cmd} failed: connection reset`);
@@ -46,6 +48,8 @@ function keyspace() {
 		},
 		run(cmd: string, args: string[]): unknown {
 			if (cmd === ks.failing) throw new Error(`ERR ${cmd} failed: connection reset`);
+			if (cmd === 'EVAL' && ks.refuses_scripts)
+				throw new Error("NOPERM User default has no permissions to run the 'eval' command");
 			const [k, ...rest] = args;
 			switch (cmd) {
 				case 'GET':
@@ -253,6 +257,34 @@ describe.each(STORES)('%s: tag sets shared by replicas', (_name, make) => {
 						ks.drop_after = null;
 						await store.evictByTag!('T');
 					}
+				]
+			]);
+		});
+	});
+
+	it('a server that refuses scripts stores nothing and says scripts are needed', async () => {
+		await simulate.check([], async (sim) => {
+			const ks = keyspace();
+			ks.refuses_scripts = true;
+			const store = make(sim, ks);
+			let failed = '';
+			sim.finally('nothing is stored', () =>
+				ks.pages.size || ks.sets.size
+					? `stored ${[...ks.pages.keys(), ...ks.sets.keys()].join(', ')}`
+					: null
+			);
+			sim.finally('the put says scripts are needed', () =>
+				failed.includes('permission to run Lua scripts') && failed.includes('NOPERM')
+					? null
+					: `the put ${failed ? `failed: ${failed}` : 'resolved'}`
+			);
+			await sim.play([
+				[
+					'put /a',
+					() =>
+						store.put('/a', page('a'), { ttl: 100, tags: ['T'] }).catch((error: Error) => {
+							failed = error.message;
+						})
 				]
 			]);
 		});

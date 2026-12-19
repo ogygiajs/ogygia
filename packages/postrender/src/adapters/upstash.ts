@@ -48,7 +48,7 @@ export class UpstashStore implements PostrenderStore {
 	}
 
 	async put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions): Promise<void> {
-		await put_indexed(this.#eval, key, entry, options);
+		await put_indexed(this.#eval, 'upstash', key, entry, options);
 	}
 
 	async evict(key: string): Promise<void> {
@@ -75,7 +75,7 @@ export class UpstashStore implements PostrenderStore {
 	}
 
 	async evictByTag(tag: string): Promise<string[]> {
-		return evict_tag(this.#eval, (keys) => this.#command(['DEL', ...keys]), tag);
+		return evict_tag(this.#eval, 'upstash', tag);
 	}
 
 	#eval: RunScript = (script, keys, args) =>

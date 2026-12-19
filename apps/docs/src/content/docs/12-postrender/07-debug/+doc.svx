@@ -110,7 +110,7 @@ Postrender's own messages, each with a page that explains it:
 | [`postrender_store_no_evict_by_tag`](/e/postrender_store_no_evict_by_tag) | A custom store without `evictByTag`: on a clear by source, on the first request after each new build, and on a federation thaw notice. |
 | [`postrender_invalidate_not_source`](/e/postrender_invalidate_not_source) | Thrown: `invalidate(fn, args)` got a function that isn't a declared source. |
 | [`postrender_adapter_request_failed`](/e/postrender_adapter_request_failed) | A built-in store or edge got an error status from its service. |
-| [`postrender_store_client_missing`](/e/postrender_store_client_missing) | The Valkey client has no `eval` command. |
+| [`postrender_store_client_missing`](/e/postrender_store_client_missing) | The Valkey or Upstash store cannot run Lua scripts (no `eval`, or the server refuses them). |
 | [`plugin_needs_plugin`](/e/plugin_needs_plugin) | Build: `postrender()` is listed without `datashake()`. |
 | [`kit_config_not_literal`](/e/kit_config_not_literal) | Build: a route's `config.postrender` isn't a literal. |
 | [`macro_source_misuse`](/e/macro_source_misuse) | Build: `import.meta.og.source()` used somewhere other than a top-level `export const`. |
