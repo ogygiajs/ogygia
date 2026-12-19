@@ -44,6 +44,19 @@ export interface Classifier<B extends Binding> {
 	keeps?(kind: string, type: string, tracker: Tracker<B>): boolean;
 }
 
+/** The scopes of a module's program: each node that opens one, to it; the module's own; its globals. */
+export function moduleScopes(program: N): {
+	map: WeakMap<N, Scope>;
+	scope: Scope;
+	globals: Map<string, N>;
+} {
+	// @why periscopic opens a scope for `export { x } from '…'` and never leaves it, so every later declaration lands in it (test: test/tracker.test.ts › a re-export before a declaration leaves it tracked)
+	return analyze({
+		...program,
+		body: program.body.filter((n: N) => n.type !== 'ExportNamedDeclaration' || n.source === null)
+	});
+}
+
 /** Tracking by declaration: which names are which macros' values, decided where declared. */
 export class Tracker<B extends Binding> {
 	readonly program: N;
@@ -62,11 +75,7 @@ export class Tracker<B extends Binding> {
 		this.program = program;
 		this.report = report;
 		this.classifiers = classifiers;
-		// @why periscopic opens a scope for `export { x } from '…'` and never leaves it, so every later declaration lands in it (test: test/tracker.test.ts › a re-export before a declaration leaves it tracked)
-		const { map, scope, globals } = analyze({
-			...program,
-			body: program.body.filter((n: N) => n.type !== 'ExportNamedDeclaration' || n.source === null)
-		});
+		const { map, scope, globals } = moduleScopes(program);
 		this.scopes = map;
 		this.root = scope;
 		this.taken = new Set([...globals.keys(), ...scope.declarations.keys()]);
