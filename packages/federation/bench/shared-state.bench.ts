@@ -10,6 +10,7 @@ interface CartState {
 	lines: { id: string; qty: number }[];
 	qty: Map<string, number>;
 	notes: Record<string, string>;
+	tags: Set<string>;
 }
 
 let made = 0;
@@ -21,7 +22,8 @@ function cart(n: number): SharedState<CartState> {
 		ids: Array.from({ length: n }, (_, i) => `id-${i}`),
 		lines: Array.from({ length: n }, (_, i) => ({ id: `id-${i}`, qty: 1 })),
 		qty: new Map(Array.from({ length: n }, (_, i) => [`id-${i}`, 1])),
-		notes: Object.fromEntries(Array.from({ length: n }, (_, i) => [`id-${i}`, 'gift']))
+		notes: Object.fromEntries(Array.from({ length: n }, (_, i) => [`id-${i}`, 'gift'])),
+		tags: new Set(Array.from({ length: n }, (_, i) => `tag-${i}`))
 	});
 }
 
@@ -118,3 +120,35 @@ bench(
 	},
 	{ setup: () => ({ s: cart(20) }), scale: (_ctx, k) => ({ s: cart(20 * k) }) }
 );
+
+bench(
+	'shared state: twenty Map.has calls on a map of twenty',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) if (s.current.qty.has(`id-${i}`)) n++;
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: iterating a set of twenty tags',
+	({ s }) => {
+		let n = 0;
+		for (const tag of s.current.tags) n += tag.length;
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }), scale: (_ctx, k) => ({ s: cart(20 * k) }) }
+);
+
+bench(
+	'shared state: forEach over a set of twenty tags',
+	({ s }) => {
+		let n = 0;
+		s.current.tags.forEach((tag) => (n += tag.length));
+		return n;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench('shared state: the first door to a cart of twenty', () => cart(20).current.count);
