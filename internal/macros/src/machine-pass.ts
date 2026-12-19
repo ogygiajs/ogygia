@@ -23,7 +23,7 @@
  */
 import { code, type N, type Pass, type Visit } from 'ogygia-internal-compilerkit';
 import type { Scope } from 'periscopic';
-import { bound, module_of } from './bound.ts';
+import { bound, changed, module_of } from './bound.ts';
 import type { Compiler } from './compiler.ts';
 import { GATES } from './gates.ts';
 import { compile_sites } from './machine-sites.ts';
@@ -123,6 +123,16 @@ function object_of(c: Compiler, scope: Scope, node: N): N {
 	return b?.kind === 'const' ? object_of(c, mod.root, b.init) : null;
 }
 
+/** Why `node`, written in `scope`, is not an object literal the build reads: `expected`, and
+ *  when it names a const code may write, that the build cannot read it. */
+function not_object(c: Compiler, scope: Scope, node: N, expected: string): string {
+	let n = node;
+	while (n?.type === 'TSAsExpression' || n?.type === 'TSSatisfiesExpression') n = n.expression;
+	return n?.type === 'Identifier' && changed(module_of(c), scope, n.name as string)
+		? `${expected} Here it names ${n.name as string}, a const code may write after it is made (it is exported, or used other than read), so the build cannot read it.`
+		: expected;
+}
+
 /** A number the node is, written in `scope`: a literal, `-literal`, or a module const the build
  *  reads of one. */
 function number_of(c: Compiler, scope: Scope, node: N): number | null {
@@ -168,7 +178,12 @@ export function read_machine(c: Compiler, scope: Scope, config: N): ReadMachine 
 	if (steps === null)
 		c.report.fail(
 			steps_node ?? config,
-			`machine ${name}: its steps are an object literal (written here, or a const of this module).`
+			not_object(
+				c,
+				scope,
+				steps_node,
+				`machine ${name}: its steps are an object literal (written here, or a const of this module).`
+			)
 		);
 	const names: string[] = [];
 	const lists: string[][] = [];
@@ -240,7 +255,10 @@ export function read_machine(c: Compiler, scope: Scope, config: N): ReadMachine 
 	if (after_node !== undefined) {
 		const after = object_of(c, scope, after_node);
 		if (after === null)
-			c.report.fail(after_node, `machine ${name}: its timeouts are an object literal.`);
+			c.report.fail(
+				after_node,
+				not_object(c, scope, after_node, `machine ${name}: its timeouts are an object literal.`)
+			);
 		for (const p of after.properties as Array<N>) {
 			const state = key_of(p);
 			if (state === null) c.report.fail(p, `machine ${name}: each timeout's state is written out.`);
@@ -252,7 +270,15 @@ export function read_machine(c: Compiler, scope: Scope, config: N): ReadMachine 
 				);
 			const t = object_of(c, scope, p.value);
 			if (t === null)
-				c.report.fail(p.value, `machine ${name}: the timeout of "${state}" is an object literal.`);
+				c.report.fail(
+					p.value,
+					not_object(
+						c,
+						scope,
+						p.value,
+						`machine ${name}: the timeout of "${state}" is an object literal.`
+					)
+				);
 			const parts = new Map<string, N>();
 			for (const q of t.properties as Array<N>) {
 				const key = key_of(q);

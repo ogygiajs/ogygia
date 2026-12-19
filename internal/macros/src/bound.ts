@@ -71,6 +71,14 @@ export function bound(mod: Module, scope: Scope, name: string): Bound | null {
 	}
 }
 
+/** Whether `name`, read in `scope` of `mod`, is the module's const the build does not read
+ *  because code may write it after it is made. */
+export function changed(mod: Module, scope: Scope, name: string): boolean {
+	if (scope.find_owner(name) !== mod.root) return false;
+	const decl: N = mod.root.declarations.get(name);
+	return decl?.type === 'VariableDeclaration' && decl.kind === 'const' && unread(mod).has(name);
+}
+
 const UNREAD = new WeakMap<Scope, ReadonlySet<string>>();
 
 /** `node` with its TypeScript and parentheses taken off. */
