@@ -4244,6 +4244,12 @@
 			"name": "a rejected one streams its error card once, and the rest still come"
 		},
 		{
+			"site": "packages/router/src/stream.ts > page_slot_chunks > .catch:0",
+			"reason": "`rest.return(undefined).catch(cleanup_failed)`: proved: the .catch removed turns the test red, twice",
+			"test": "packages/router/test/router-stream-cancel.test.ts",
+			"name": "ends the page generator, and a throw from its finally is said as request_cleanup_failed apart from the card"
+		},
+		{
 			"site": "packages/router/src/stream.ts > end_all > .catch:0",
 			"reason": "`s.return(undefined).catch(cleanup_failed)`: proved: the .catch removed turns the test red, twice",
 			"test": "packages/router/test/router-stream-cancel.test.ts",

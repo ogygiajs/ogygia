@@ -3033,7 +3033,6 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [
 			{ bug: 'left_open', issue: 2939 },
-			{ bug: 'never_ended', issue: 2941 },
 			{ bug: 'throw_ends_all', issue: 2942 }
 		],
 		rig: {

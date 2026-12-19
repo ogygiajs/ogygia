@@ -1,5 +1,5 @@
 LateStream, with the planted bug never_ended: after the visitor leaves, the page generator is held at its next yield and never ended, so its `finally` (a cursor closed, say) never runs
-It breaks SourceEnds. Main still has this bug: #2941.
+It breaks SourceEnds.
 
 1. It starts.
      pcard = FALSE

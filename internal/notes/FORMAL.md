@@ -1103,12 +1103,14 @@ alone hears `unhandledRejection` while it walks). Its walks (about 2 s) run in t
 walks told apart (`formal-late-stream-forks.test.ts`, `formal-late-stream-apart.test.ts`, about 5
 s, with `writes_after_stop` walked at two page chunks so the deepest stop is walked too) run in
 the `formal-rig` job's first part. It tells every planted bug not in `today` or `unseen` apart,
-and holds three in `today`: a request that ends leaves the body open
-([#2939](https://github.com/ogygiajs/ogygia/issues/2939)), the page is never ended after the stop
-([#2941](https://github.com/ogygiajs/ogygia/issues/2941)), and any throw in the chunk path (the page
+and holds two in `today`: a request that ends leaves the body open
+([#2939](https://github.com/ogygiajs/ogygia/issues/2939)), and any throw in the chunk path (the page
 generator's, or a late region whose value cannot bake) drops every late region still pending, and
 a region that cannot bake gets no card of its own: the page slot gets it
-([#2942](https://github.com/ogygiajs/ogygia/issues/2942)). Two were one class with one cause, now
+([#2942](https://github.com/ogygiajs/ogygia/issues/2942)). The page was never ended after the stop
+([#2941](https://github.com/ogygiajs/ogygia/issues/2941)): `page_slot_chunks` read the generator by
+hand and ended without ending it; it now ends the generator however it ends, so the rig holds
+`never_ended` on main. Two were one class with one cause, now
 fixed: each layer (`until_drained`, `merge_chunks`) asked its source for the next chunk before it
 yielded the last one, so after a stop a next was still out that the page answered (asked again,
 [#2940](https://github.com/ogygiajs/ogygia/issues/2940)) or threw into with no wait left to hear it
