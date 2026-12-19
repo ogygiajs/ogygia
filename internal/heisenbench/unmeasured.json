@@ -3449,11 +3449,11 @@
 			"reason": "the default slot value of a kind that has none: returns undefined, constant work; every kind devalue reads through a slot gives its own, so it never runs"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > leaf:1~f7091c > filter:0~1bf92a",
+			"id": "packages/federation/src/shared-state.ts > filter:0~1bf92a",
 			"reason": "module init, run once at load: one startsWith per own name of Date.prototype to list the Date reads that run on the target; no input, nothing to scale"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > leaf:1~fb3d9b > map:0~c1fe91",
+			"id": "packages/federation/src/shared-state.ts > map:0~c1fe91",
 			"reason": "module init, run once at load: lists the RegExp flag getter names for the RegExp kind's slots (eight); no input, nothing to scale"
 		},
 		{

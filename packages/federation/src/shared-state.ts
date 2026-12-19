@@ -176,7 +176,7 @@ const OwnUint8Array = Uint8Array;
 const OwnDataView = DataView;
 const OwnURL = URL;
 const OwnURLSearchParams = URLSearchParams;
-const TYPED = new Map<PropertyKey, new (...args: unknown[]) => object>(
+const TYPED: ReadonlyMap<PropertyKey, new (...args: unknown[]) => object> = new Map(
 	[
 		'Int8Array',
 		'Uint8Array',
@@ -328,6 +328,12 @@ const DATE_READS = [
 	'toGMTString'
 ];
 
+const DATE_DIRECT: ReadonlySet<PropertyKey> = new Set(
+	Reflect.ownKeys(Date.prototype).filter(
+		(key) => typeof key === 'string' && (key.startsWith('get') || DATE_READS.includes(key))
+	)
+);
+
 const DATE = leaf(members_of([Date.prototype]), {
 	brand: (v) => branded(date_get_time, v),
 	tag: () => 'Date',
@@ -336,11 +342,7 @@ const DATE = leaf(members_of([Date.prototype]), {
 		return time !== time ? '' : apply(date_to_iso, t, []);
 	},
 	copy: (_, t) => construct(OwnDate, [apply(date_get_time, t, [])]),
-	direct: new Set(
-		Reflect.ownKeys(Date.prototype).filter(
-			(key) => typeof key === 'string' && (key.startsWith('get') || DATE_READS.includes(key))
-		)
-	),
+	direct: DATE_DIRECT,
 	settle: (_, t, copy) => {
 		const time = apply(date_get_time, copy, []);
 		if (is_same(time, apply(date_get_time, t, []))) return false;
@@ -349,10 +351,15 @@ const DATE = leaf(members_of([Date.prototype]), {
 	}
 });
 
+const REGEXP_SLOTS: ReadonlySet<PropertyKey> = new Set([
+	'source',
+	...REGEXP_FLAGS.map((f) => f.key)
+]);
+
 const REGEXP = leaf(members_of([RegExp.prototype]), {
 	brand: (v) => branded(regexp_source, v),
 	tag: () => 'RegExp',
-	slots: new Set(['source', ...REGEXP_FLAGS.map((f) => f.key)]),
+	slots: REGEXP_SLOTS,
 	value: (t) => ({ source: apply(regexp_source, t, []), flags: flags_of(t) }),
 	copy: (m, t) => {
 		const copy = construct(OwnRegExp, [apply(regexp_source, t, []), flags_of(t)]);
@@ -457,12 +464,14 @@ const TYPED_LEAVES: ReadonlyMap<PropertyKey, Leaf> = new Map(
 	[...TYPED].map(([name, kind]) => [name, typed_leaf(name, kind)])
 );
 
+const DETACHING: ReadonlySet<PropertyKey> = new Set(['transfer', 'transferToFixedLength']);
+
 const ARRAY_BUFFER = binary(
 	[ArrayBuffer.prototype],
 	{
 		brand: (v) => branded(buffer_size, v),
 		tag: () => 'ArrayBuffer',
-		refused: new Set(['transfer', 'transferToFixedLength'])
+		refused: DETACHING
 	},
 	(v) => construct(OwnUint8Array, [v]) as Uint8Array,
 	(_, buffer) => buffer
