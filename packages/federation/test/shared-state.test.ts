@@ -1929,3 +1929,16 @@ describe('Array#fill in shared state checks its value only when it stores it', (
 		expect(order).toEqual(['start', 'end', 'value']);
 	});
 });
+
+describe('Temporal values in shared state, where the runtime has Temporal', () => {
+	const Temporal = (globalThis as { Temporal?: { PlainDate: { from(s: string): object } } })
+		.Temporal;
+
+	it.runIf(Temporal !== undefined)('a PlainDate answers its getters and methods', () => {
+		const s = new SharedState('t.temporal', { date: Temporal!.PlainDate.from('2020-01-31') });
+		const date = s.current.date as { year: number; add(d: object): object; toString(): string };
+		expect(date.year).toBe(2020);
+		expect(String(date.add({ days: 1 }))).toBe('2020-02-01');
+		expect(date.toString()).toBe('2020-01-31');
+	});
+});
