@@ -6,6 +6,8 @@
  * runtime's beacon writes visits into the same database (runtime/beacon.ts — one schema, two
  * writers). Everything is best-effort: no IndexedDB, a private window, a full quota → empty.
  */
+import { median } from '../stats.ts';
+
 const DB_NAME = 'ogygia-profiler';
 const DB_VERSION = 1;
 const MAX_REPORTS = 40;
@@ -88,16 +90,14 @@ export async function put_report(dump: {
 	};
 }): Promise<boolean> {
 	const m = dump.meta;
-	const median = m.runs?.length
-		? [...m.runs].sort((a, b) => a - b)[Math.floor(m.runs.length / 2)]
-		: null;
+	const median_ms = m.runs?.length ? median(m.runs) : null;
 	const rec: StoredDump = {
 		id: m.id,
 		page: m.page ?? m.request?.path ?? null,
 		at: m.created,
 		label: m.page ?? m.request?.path ?? m.trigger,
 		trigger: m.trigger,
-		median,
+		median: median_ms,
 		dump
 	};
 	const ok = await with_store('reports', 'readwrite', async (s) => {

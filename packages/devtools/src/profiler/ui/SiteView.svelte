@@ -15,6 +15,7 @@
 		type CloudPoint
 	} from '../sink.ts';
 	import { fmt_ms } from './format.ts';
+	import { median } from '../stats.ts';
 
 	let {
 		base,
@@ -101,8 +102,6 @@
 	);
 	const selected = $derived(range ? points.filter((p) => p.t >= range.lo && p.t <= range.hi) : []);
 	const hot = $derived(range ? hot_for_range(rows, range.lo, range.hi) : []);
-	const p50 = (xs: number[]) =>
-		xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0;
 	let hover = $state<{ p: CloudPoint; x: number; y: number } | null>(null);
 	const when = (ms: number) => new Date(ms).toLocaleString();
 	const cake_max = $derived(Math.max(...cake.map((c) => c.total), 1));
@@ -225,8 +224,8 @@
 	{#if brush}
 		<div class="sel">
 			<p>
-				<b>{selected.length} requests selected</b> · p50 {fmt_ms(p50(selected.map((p) => p.ms)))} ms ·
-				max {fmt_ms(Math.max(...selected.map((p) => p.ms), 0))} ms · {[
+				<b>{selected.length} requests selected</b> · p50 {fmt_ms(median(selected.map((p) => p.ms)))} ms
+				· max {fmt_ms(Math.max(...selected.map((p) => p.ms), 0))} ms · {[
 					...new Set(selected.map((p) => p.route))
 				]
 					.slice(0, 5)
