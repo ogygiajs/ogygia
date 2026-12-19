@@ -916,8 +916,8 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 			.waitForFunction(
 				(want) =>
 					want.every((code) =>
-						document.querySelector(`[data-og-page-findings] li[data-code="${code}"]`)
-					) && document.querySelector('[data-og-vitals] .vital') !== null,
+						(window as DtWindow).__dt_q(`[data-og-page-findings] li[data-code="${code}"]`)
+					) && (window as DtWindow).__dt_q('[data-og-vitals] .vital') !== null,
 				codes,
 				{ timeout: 10_000 }
 			)
