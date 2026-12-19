@@ -1626,3 +1626,36 @@ describe("a RegExp's lastIndex moves in the store as it moves on a plain RegExp"
 		expect(got).toEqual(want);
 	});
 });
+
+describe('a write is a change by Object.is, as the store keeps it', () => {
+	interface Numbers {
+		o: { nan: number; z: number };
+		list: number[];
+		holes: (number | undefined)[];
+		m: Map<string, number>;
+	}
+	const numbers = (): Numbers => ({
+		o: { nan: NaN, z: 0 },
+		list: [NaN, 0],
+		holes: [1, , 3],
+		m: new Map([
+			['nan', NaN],
+			['z', 0]
+		])
+	});
+
+	it.each<[string, (v: Numbers) => unknown, number, (now: Numbers) => unknown, unknown]>([
+		['o.nan = NaN over NaN', (v) => (v.o.nan = NaN), 0, (n) => n.o.nan, NaN],
+		['o.z = -0 over 0', (v) => (v.o.z = -0), 1, (n) => n.o.z, -0],
+		['fill(NaN) over NaN', (v) => v.list.fill(NaN, 0, 1), 0, (n) => n.list[0], NaN],
+		['fill(-0) over 0', (v) => v.list.fill(-0, 1), 1, (n) => n.list[1], -0],
+		['fill over a hole', (v) => v.holes.fill(undefined, 1, 2), 1, (n) => 1 in n.holes, true],
+		['Map#set of NaN over NaN', (v) => v.m.set('nan', NaN), 0, (n) => n.m.get('nan'), NaN],
+		['Map#set of -0 over 0', (v) => v.m.set('z', -0), 1, (n) => n.m.get('z'), -0]
+	])('%s', async (how, write, published, pick, stored) => {
+		const name = `t.same.${how}`;
+		const s = new SharedState(name, numbers());
+		expect(await publishes(name, () => write(s.current))).toBe(published);
+		expect(Object.is(pick(raw(name) as Numbers), stored)).toBe(true);
+	});
+});
