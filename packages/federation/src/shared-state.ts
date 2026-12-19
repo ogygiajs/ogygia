@@ -113,12 +113,10 @@ const SET_CALLS: ReadonlyMap<PropertyKey, SlotCall> = new Map([
 	['isSupersetOf', 'compare'],
 	['isDisjointFrom', 'compare']
 ]);
-const leaf_calls = new Set<PropertyKey>([
+const LEAF_CALLS: ReadonlySet<PropertyKey> = new Set([
 	...Reflect.ownKeys(Date.prototype),
 	...Reflect.ownKeys(RegExp.prototype)
 ]);
-leaf_calls.delete('constructor');
-const LEAF_CALLS: ReadonlySet<PropertyKey> = leaf_calls;
 
 type Method = (this: unknown, ...args: unknown[]) => unknown;
 type Keyed = Map<unknown, unknown> | Set<unknown>;
@@ -206,7 +204,7 @@ class StateMembrane {
 		get: (t, p, proxy) => {
 			const v = Reflect.get(t, p);
 			if (typeof v !== 'function') return this.#own(t, p, v);
-			return LEAF_CALLS.has(p) ? this.#leaf(t, v as Method, proxy) : v;
+			return LEAF_CALLS.has(p) && p !== 'constructor' ? this.#leaf(t, v as Method, proxy) : v;
 		}
 	};
 
