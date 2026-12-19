@@ -4227,7 +4227,7 @@
 		},
 		{
 			"site": "packages/router/src/stream.ts > stream_document > .catch:0",
-			"reason": "`gen.return(undefined).catch(cleanup_failed)`: proved: the .catch removed turns the test red, twice",
+			"reason": "`rest.return(undefined).catch(cleanup_failed)`: proved: the .catch removed turns the test red, twice",
 			"test": "packages/router/test/router-stream-cancel.test.ts",
 			"name": "a page generator: request_cleanup_failed, with the error"
 		},
