@@ -297,6 +297,47 @@ describe('a page yield that cannot bake', () => {
 	});
 });
 
+describe('a later page yield that cannot bake', () => {
+	it('waits for the page generator’s finally to end before the card is written and the stream closes', async () => {
+		const seen = { started: 0, cleaned: false };
+		async function* page(): AsyncGenerator<unknown> {
+			try {
+				yield '<p>first</p>';
+				yield 42;
+			} finally {
+				seen.started++;
+				await sleep(30);
+				seen.cleaned = true;
+			}
+		}
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const cleaned_at: Record<string, boolean> = {};
+		try {
+			const owned = own_page(page(), scope());
+			const first = await owned.gen.next();
+			expect(first.done).toBe(false);
+			const reader = stream_document(
+				DOC,
+				new Response(''),
+				page_slot_chunks(owned)
+			).body!.getReader();
+			const dec = new TextDecoder();
+			for (;;) {
+				const n = await reader.read();
+				if (n.done) {
+					cleaned_at.closed = seen.cleaned;
+					break;
+				}
+				if (dec.decode(n.value).includes('stream_yield_invalid')) cleaned_at.card = seen.cleaned;
+			}
+		} finally {
+			error.mockRestore();
+		}
+		expect(cleaned_at).toEqual({ card: true, closed: true });
+		expect(seen.started).toBe(1);
+	});
+});
+
 describe('a streamed page that fails before its stream starts', () => {
 	/** A page generator that yields `first`, then `<p>more</p>`, and counts how often its `finally` runs. */
 	function counted(first: unknown) {
