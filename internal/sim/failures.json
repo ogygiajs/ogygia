@@ -4238,6 +4238,30 @@
 			"name": "puts the error card of a throwing chunk source in the slot it was given"
 		},
 		{
+			"site": "packages/router/src/stream.ts > stream_document > start > stream:1",
+			"reason": "`if (n === STALE || owner.closed) return controller.error(owner.signal.reason)`: proved: a bare return in its place turns the test red, twice",
+			"test": "packages/router/test/router-stream-cancel.test.ts",
+			"name": "ends the body with an abort, so a reader neither waits for ever nor takes the cut page for whole"
+		},
+		{
+			"site": "packages/router/src/stream.ts > stream_document > start > stream:3",
+			"reason": "`if (owner.closed) return controller.error(owner.signal.reason)`: proved: a bare return in its place turns the test red, twice",
+			"test": "packages/router/test/router-stream-cancel.test.ts",
+			"name": "ends the body when the request ends just as the source throws, with no card written"
+		},
+		{
+			"site": "packages/router/src/stream.ts > stream_document > start > stream:5",
+			"reason": "`controller.enqueue(enc.encode(tail_part))`: proved: the line removed turns the test red, twice",
+			"test": "packages/router/test/formal-late-stream.test.ts",
+			"name": "the real streamed page takes every step of the design LateStream at the rig’s sizes, compared with the design after each"
+		},
+		{
+			"site": "packages/router/src/stream.ts > stream_document > start > stream:6",
+			"reason": "`controller.close()`: proved: the line removed turns the test red, twice",
+			"test": "packages/router/test/formal-late-stream.test.ts",
+			"name": "the real streamed page takes every step of the design LateStream at the rig’s sizes, compared with the design after each"
+		},
+		{
 			"site": "packages/router/src/stream.ts > late_region_chunks > reject:0",
 			"reason": "`, (e: unknown) => ({ id, html: error_card_html(e) })`: proved: the rejection handler removed turns the test red, twice",
 			"test": "packages/router/test/router-allow-visitor-late.test.ts",
@@ -8219,9 +8243,7 @@
 		"packages/router/src/stream.ts > bake_yield > throw:0",
 		"packages/router/src/stream.ts > bake_yield > throw:1",
 		"packages/router/src/stream.ts > stream_document > start > stream:0",
-		"packages/router/src/stream.ts > stream_document > start > stream:1",
 		"packages/router/src/stream.ts > stream_document > start > stream:2",
-		"packages/router/src/stream.ts > stream_document > start > stream:3",
 		"packages/router/src/stream.ts > stream_document > start > stream:4",
 		"packages/testing/src/client.ts > boot > lend > import:0",
 		"packages/testing/src/index.ts > Ogygia > page > throw:0",

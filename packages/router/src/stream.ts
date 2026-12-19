@@ -116,7 +116,7 @@ export function stream_document(
 			try {
 				for (;;) {
 					const n = await owner.task(() => rest.next());
-					if (n === STALE) return controller.error(owner.signal.reason);
+					if (n === STALE || owner.closed) return controller.error(owner.signal.reason);
 					if (n.done) break;
 					controller.enqueue(enc.encode(late_chunk(n.value.slot, n.value.html)));
 				}
