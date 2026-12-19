@@ -4,7 +4,7 @@
 			"runs": 300,
 			"steps": 30
 		},
-		"gens": [191, 192, 193, 194, 195, 196, 227],
+		"gens": [2588, 812, 1262, 687, 15, 88, 2690],
 		"runs": 100,
 		"steps": 30,
 		"plans": [
@@ -22,11 +22,6 @@
 				"app": "palaestra",
 				"plan": "internal/sim/sweep-plans/palaestra-render-kept-gone.json",
 				"reaches": ["render cache: flying -> kept", "render cache: kept -> gone"]
-			},
-			{
-				"app": 192,
-				"plan": "internal/sim/sweep-plans/gen192-hole-failed-armed.json",
-				"reaches": ["hole: failed -> armed"]
 			}
 		]
 	},
