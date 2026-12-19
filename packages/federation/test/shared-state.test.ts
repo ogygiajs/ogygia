@@ -1843,3 +1843,28 @@ describe("a delete of a stored Map's, Set's or Date's own property publishes", (
 		expect(await publishes(name, () => delete (s.current[key] as unknown as Box).extra)).toBe(0);
 	});
 });
+
+describe("a typed array's own kind's methods in shared state", () => {
+	interface Bytes {
+		u8: Uint8Array & { toHex?(): string; setFromHex?(hex: string): unknown };
+		f64: Float64Array;
+	}
+	const bytes = (): Bytes => ({ u8: new Uint8Array([1, 2, 3]), f64: new Float64Array([1]) });
+
+	it.runIf(typeof (Uint8Array.prototype as { toHex?: unknown }).toHex === 'function')(
+		"Uint8Array's own toHex reads and setFromHex writes, once",
+		async () => {
+			const s = new SharedState('t.bin.own.u8', bytes());
+			expect(s.current.u8.toHex!()).toBe('010203');
+			expect(await publishes('t.bin.own.u8', () => s.current.u8.setFromHex!('0909'))).toBe(1);
+			expect(Array.from((raw('t.bin.own.u8') as Bytes).u8)).toEqual([9, 9, 3]);
+		}
+	);
+
+	it("a Float64Array answers no method only a Uint8Array has, as a plain one doesn't", () => {
+		const s = new SharedState('t.bin.own.f64', bytes());
+		expect((s.current.f64 as unknown as { toHex?: unknown }).toHex).toBe(
+			(new Float64Array(1) as unknown as { toHex?: unknown }).toHex
+		);
+	});
+});
