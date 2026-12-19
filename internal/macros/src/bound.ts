@@ -81,36 +81,36 @@ export function changed(mod: Module, scope: Scope, name: string): boolean {
 
 const UNREAD = new WeakMap<Scope, ReadonlySet<string>>();
 
-/** `node` with its TypeScript and parentheses taken off. */
-function bare(node: N): N {
+/** The nodes that hold one expression and give its value: parentheses, an optional chain's end,
+ *  and TypeScript's `as`, `satisfies`, `!`, `<T>x` and `f<T>`. */
+const WRAPPERS: ReadonlySet<string> = new Set([
+	'ParenthesizedExpression',
+	'ChainExpression',
+	'TSAsExpression',
+	'TSSatisfiesExpression',
+	'TSNonNullExpression',
+	'TSTypeAssertion',
+	'TSInstantiationExpression'
+]);
+
+/** `node` with its wrappers taken off. */
+export function bare(node: N): N {
 	let n = node;
-	while (
-		n?.type === 'TSAsExpression' ||
-		n?.type === 'TSSatisfiesExpression' ||
-		n?.type === 'TSNonNullExpression' ||
-		n?.type === 'ParenthesizedExpression'
-	)
-		n = n.expression;
+	while (WRAPPERS.has(n?.type)) n = n.expression;
 	return n;
 }
 
 /** Whether `parent` holds `child` as a wrapper `bare` takes off. */
 const wraps = (parent: N, child: N): boolean =>
-	(parent?.type === 'TSAsExpression' ||
-		parent?.type === 'TSSatisfiesExpression' ||
-		parent?.type === 'TSNonNullExpression' ||
-		parent?.type === 'ParenthesizedExpression') &&
-	parent.expression === child;
+	WRAPPERS.has(parent?.type) && parent.expression === child;
 
-/** A value no code can change through: a primitive, or a function (which the build reads only as
- *  one). */
+/** A value no code can change through: a primitive. A function is not one: a call through it, or
+ *  through a copy of it, may write to the object that holds it. */
 const settled = (n: N): boolean =>
 	n?.type === 'Literal' ||
 	n?.type === 'TemplateLiteral' ||
 	n?.type === 'UnaryExpression' ||
-	n?.type === 'BinaryExpression' ||
-	n?.type === 'ArrowFunctionExpression' ||
-	n?.type === 'FunctionExpression';
+	n?.type === 'BinaryExpression';
 
 /** The value at `keys` in the literal `init`, or null when the build cannot follow them. */
 function at(init: N, keys: ReadonlyArray<string | number | null>): N {
@@ -130,7 +130,7 @@ function at(init: N, keys: ReadonlyArray<string | number | null>): N {
 					(x.key.type === 'Identifier' ? x.key.name : x.key.value) === key
 			);
 			if (p === undefined) return null;
-			n = p.method ? p.value : bare(p.value);
+			n = bare(p.value);
 		} else return null;
 	}
 	return n;

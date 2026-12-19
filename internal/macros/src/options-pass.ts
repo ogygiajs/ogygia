@@ -20,7 +20,7 @@ import { code, parseSync, type N, type Pass, type Visit } from 'ogygia-internal-
 import { fileCache, relativeImports } from 'ogygia-internal-compilerkit/modules';
 import type { Scope } from 'periscopic';
 import { policy, MachineError, type Policy } from '@ogygia/machine';
-import { bound, module_from, module_of, type Module } from './bound.ts';
+import { bare, bound, module_from, module_of, type Module } from './bound.ts';
 import type { Compiler } from './compiler.ts';
 import { MAKERS, RUNTIME } from './makers.ts';
 
@@ -151,18 +151,6 @@ const module_at: (file: string) => Module | null = fileCache((path, source) =>
 	module_from(parseSync(path, source, { lang: 'ts', sourceType: 'module' }).program, path)
 );
 
-function strip(node: N): N {
-	let n = node;
-	while (
-		n?.type === 'TSAsExpression' ||
-		n?.type === 'TSSatisfiesExpression' ||
-		n?.type === 'TSNonNullExpression' ||
-		n?.type === 'ParenthesizedExpression'
-	)
-		n = n.expression;
-	return n;
-}
-
 /** The value `name` names, read in `scope` of `mod` (the module's own const or function, or one
  *  it imports from a module of the build), read; UNKNOWN when the build cannot read it. */
 function named(mod: Module, scope: Scope, name: string, depth: number): unknown {
@@ -206,7 +194,7 @@ const FUNCTION = (): void => {};
  *  refuses a read of what it does not know (an object or a list), or UNKNOWN. A `policy({ … })` it
  *  reads is the policy. */
 function read(mod: Module, scope: Scope, node: N, depth = 0): unknown {
-	const n = strip(node);
+	const n = bare(node);
 	if (depth > 8 || n == null) return UNKNOWN;
 	switch (n.type) {
 		case 'Literal':
