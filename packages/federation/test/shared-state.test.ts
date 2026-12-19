@@ -1659,3 +1659,37 @@ describe('a write is a change by Object.is, as the store keeps it', () => {
 		expect(Object.is(pick(raw(name) as Numbers), stored)).toBe(true);
 	});
 });
+
+describe('delete in shared state answers as delete on plain data', () => {
+	it('deleting a key the object does not hold answers true and publishes nothing', async () => {
+		const s = new SharedState('t.delete.missing', { o: {} as Box });
+		let answer: boolean | undefined;
+		expect(
+			await publishes('t.delete.missing', () => (answer = Reflect.deleteProperty(s.current.o, 'x')))
+		).toBe(0);
+		expect(answer).toBe(true);
+	});
+
+	it('deleting a key the target refuses answers false, publishes nothing and keeps the key', async () => {
+		const s = new SharedState('t.delete.refused', { list: [1] });
+		let answer: boolean | undefined;
+		expect(
+			await publishes(
+				't.delete.refused',
+				() => (answer = Reflect.deleteProperty(s.current.list, 'length'))
+			)
+		).toBe(0);
+		expect(answer).toBe(false);
+		expect(Array.isArray((raw('t.delete.refused') as { list: unknown[] }).list)).toBe(true);
+		expect((raw('t.delete.refused') as { list: unknown[] }).list).toHaveLength(1);
+	});
+
+	it('deleting a key the object holds answers true and publishes once', async () => {
+		const s = new SharedState('t.delete.held', { o: { x: 1 } as Box });
+		let answer: boolean | undefined;
+		expect(
+			await publishes('t.delete.held', () => (answer = Reflect.deleteProperty(s.current.o, 'x')))
+		).toBe(1);
+		expect(answer).toBe(true);
+	});
+});
