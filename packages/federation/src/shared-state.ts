@@ -83,13 +83,15 @@ const {
 	deleteProperty: remove,
 	get: read,
 	getOwnPropertyDescriptor: own_descriptor,
-	getPrototypeOf: proto_of
+	getPrototypeOf: proto_of,
+	set: write_through
 } = Reflect;
 const has_own = Object.hasOwn;
 const is_same = Object.is;
 const is_array = Array.isArray;
 const OwnProxy = Proxy;
 const OwnWeakMap = WeakMap;
+const OwnMap = Map;
 const OwnDate = Date;
 const OwnRegExp = RegExp;
 const OBJECT_PROTO = Object.prototype;
@@ -144,22 +146,74 @@ const REGEXP_FLAGS = [
 		get: accessor<Native<[], boolean>>(RegExp.prototype, key!)
 	}));
 
-function own_methods(proto: object): ReadonlyMap<PropertyKey, Method> {
-	const methods = new Map<PropertyKey, Method>();
-	for (const key of Reflect.ownKeys(proto)) {
-		const value = own_descriptor(proto, key)!.value as unknown;
-		if (key !== 'constructor' && typeof value === 'function') methods.set(key, value as Method);
-	}
-	return methods;
+const TYPED_PROTO = proto_of(Uint8Array.prototype)!;
+const typed_tag = accessor<Native<[], string | undefined>>(TYPED_PROTO, Symbol.toStringTag);
+const typed_length = accessor<Native<[], number>>(TYPED_PROTO, 'length');
+const typed_offset = accessor<Native<[], number>>(TYPED_PROTO, 'byteOffset');
+const typed_size = accessor<Native<[], number>>(TYPED_PROTO, 'byteLength');
+const typed_buffer = accessor<Native<[], ArrayBuffer>>(TYPED_PROTO, 'buffer');
+const typed_set = intrinsic<Native<[object]>>(TYPED_PROTO, 'set');
+const view_offset = accessor<Native<[], number>>(DataView.prototype, 'byteOffset');
+const view_size = accessor<Native<[], number>>(DataView.prototype, 'byteLength');
+const view_buffer = accessor<Native<[], ArrayBuffer>>(DataView.prototype, 'buffer');
+const buffer_size = accessor<Native<[], number>>(ArrayBuffer.prototype, 'byteLength');
+const url_href = own_descriptor(URL.prototype, 'href')!;
+const url_get_href = url_href.get as Native<[], string>;
+const url_set_href = url_href.set as Native<[string]>;
+const url_search = own_descriptor(URL.prototype, 'search')!;
+const url_get_search = url_search.get as Native<[], string>;
+const url_set_search = url_search.set as Native<[string]>;
+const params_string = intrinsic<Native<[], string>>(URLSearchParams.prototype, 'toString');
+const params_append = intrinsic<Native<[string, string]>>(URLSearchParams.prototype, 'append');
+const params_delete = intrinsic<Native<[string]>>(URLSearchParams.prototype, 'delete');
+const params_entries = intrinsic<Native<[], object>>(URLSearchParams.prototype, 'entries');
+const params_next = next_of(URLSearchParams, params_entries);
+const OwnObject = Object;
+const OwnUint8Array = Uint8Array;
+const OwnDataView = DataView;
+const OwnURL = URL;
+const OwnURLSearchParams = URLSearchParams;
+const TYPED = new Map<PropertyKey, new (...args: unknown[]) => object>(
+	[
+		'Int8Array',
+		'Uint8Array',
+		'Uint8ClampedArray',
+		'Int16Array',
+		'Uint16Array',
+		'Float16Array',
+		'Int32Array',
+		'Uint32Array',
+		'Float32Array',
+		'Float64Array',
+		'BigInt64Array',
+		'BigUint64Array'
+	]
+		.filter((name) => typeof read(globalThis, name) === 'function')
+		.map((name) => [
+			name as PropertyKey,
+			read(globalThis, name) as new (...args: unknown[]) => object
+		])
+);
+
+interface Members {
+	calls: Map<PropertyKey, Method>;
+	getters: Map<PropertyKey, Native>;
+	setters: Map<PropertyKey, Native>;
 }
 
-function own_getters(proto: object): ReadonlyMap<PropertyKey, Native> {
-	const getters = new Map<PropertyKey, Native>();
-	for (const key of Reflect.ownKeys(proto)) {
-		const get = own_descriptor(proto, key)!.get;
-		if (get) getters.set(key, get as Native);
+function members_of(protos: readonly object[]): Members {
+	const out: Members = { calls: new Map(), getters: new Map(), setters: new Map() };
+	for (const proto of protos) {
+		for (const key of Reflect.ownKeys(proto)) {
+			const d = own_descriptor(proto, key)!;
+			if (key === 'constructor') continue;
+			if (typeof d.value === 'function' && !out.calls.has(key))
+				out.calls.set(key, d.value as Method);
+			if (d.get && !out.getters.has(key)) out.getters.set(key, d.get as Native);
+			if (d.set && !out.setters.has(key)) out.setters.set(key, d.set as Native);
+		}
 	}
-	return getters;
+	return out;
 }
 
 function lookup<V>(table: ReadonlyMap<PropertyKey, V>, key: PropertyKey): V | undefined {
@@ -220,33 +274,63 @@ function flags_of(r: object): string {
 }
 
 interface Leaf {
+	brand(v: object): boolean;
 	calls: ReadonlyMap<PropertyKey, Method>;
 	getters: ReadonlyMap<PropertyKey, Native>;
-	copy(t: object): object;
-	settle(t: object, copy: object): boolean;
+	setters: ReadonlyMap<PropertyKey, Native>;
+	direct: ReadonlySet<PropertyKey>;
+	slots: ReadonlySet<PropertyKey>;
+	refused: ReadonlySet<PropertyKey>;
+	indexed: boolean;
+	copy(m: StateMembrane, t: object): object;
+	mark(copy: object): unknown;
+	settle(m: StateMembrane, t: object, copy: object, before: unknown): boolean;
 }
 
-const DATE: Leaf = {
-	calls: own_methods(Date.prototype),
-	getters: own_getters(Date.prototype),
-	copy: (t) => construct(OwnDate, [apply(date_get_time, t, [])]),
-	settle: (t, copy) => {
+type LeafSpec = Partial<Leaf> & Pick<Leaf, 'brand' | 'copy'>;
+
+const NONE: ReadonlySet<PropertyKey> = new Set();
+
+function leaf(members: Members, spec: LeafSpec): Leaf {
+	return {
+		...members,
+		direct: NONE,
+		slots: NONE,
+		refused: NONE,
+		indexed: false,
+		mark: () => undefined,
+		settle: () => false,
+		...spec
+	};
+}
+
+function has_key(set: ReadonlySet<PropertyKey>, key: PropertyKey): boolean {
+	return apply(set_has, set, [key]);
+}
+
+function every_getter(members: Members): ReadonlySet<PropertyKey> {
+	return new Set(members.getters.keys());
+}
+
+const DATE = leaf(members_of([Date.prototype]), {
+	brand: (v) => branded(date_get_time, v),
+	copy: (_, t) => construct(OwnDate, [apply(date_get_time, t, [])]),
+	settle: (_, t, copy) => {
 		const time = apply(date_get_time, copy, []);
 		if (is_same(time, apply(date_get_time, t, []))) return false;
 		apply(date_set_time, t, [time]);
 		return true;
 	}
-};
+});
 
-const REGEXP: Leaf = {
-	calls: own_methods(RegExp.prototype),
-	getters: own_getters(RegExp.prototype),
-	copy: (t) => {
+const REGEXP = leaf(members_of([RegExp.prototype]), {
+	brand: (v) => branded(regexp_source, v),
+	copy: (_, t) => {
 		const copy = construct(OwnRegExp, [apply(regexp_source, t, []), flags_of(t)]);
 		define(copy, 'lastIndex', value_of(read(t, 'lastIndex')));
 		return copy;
 	},
-	settle: (t, copy) => {
+	settle: (_, t, copy) => {
 		let changed = false;
 		const source = apply(regexp_source, copy, []);
 		if (source !== apply(regexp_source, t, []) || flags_of(copy) !== flags_of(t)) {
@@ -260,7 +344,215 @@ const REGEXP: Leaf = {
 		}
 		return changed;
 	}
-};
+});
+
+function fresh(bytes: Uint8Array): Uint8Array {
+	const copy = construct(OwnUint8Array, [apply(typed_length, bytes, [])]) as Uint8Array;
+	apply(typed_set, copy, [bytes]);
+	return copy;
+}
+
+function settle_bytes(into: Uint8Array, now: Uint8Array, before: Uint8Array): boolean {
+	let changed = false;
+	const n = apply(typed_length, now, []);
+	for (let i = 0; i < n; i++) {
+		const b = now[i]!;
+		if (b !== before[i] && b !== into[i]) {
+			into[i] = b;
+			changed = true;
+		}
+	}
+	return changed;
+}
+
+function typed_bytes(v: object): Uint8Array {
+	return construct(OwnUint8Array, [
+		apply(typed_buffer, v, []),
+		apply(typed_offset, v, []),
+		apply(typed_size, v, [])
+	]) as Uint8Array;
+}
+
+function typed_kind(v: object): new (...args: unknown[]) => object {
+	return lookup(TYPED, apply(typed_tag, v, []) as PropertyKey)!;
+}
+
+function subarray(this: object, begin?: unknown, end?: unknown): object {
+	const kind = typed_kind(this);
+	const len = apply(typed_length, this, []);
+	const from = index(begin, len);
+	const to = end === undefined ? len : index(end, len);
+	const size = read(kind, 'BYTES_PER_ELEMENT') as number;
+	return construct(kind, [
+		apply(typed_buffer, this, []),
+		apply(typed_offset, this, []) + from * size,
+		Math.max(to - from, 0)
+	]);
+}
+
+function binary(
+	protos: readonly object[],
+	spec: Pick<Leaf, 'brand'> & Partial<Leaf>,
+	bytes: (v: object) => Uint8Array,
+	rebuild: (t: object, buffer: ArrayBuffer) => object
+): Leaf {
+	const members = members_of(protos);
+	return leaf(members, {
+		slots: every_getter(members),
+		copy: (_, t) => rebuild(t, apply(typed_buffer, fresh(bytes(t)), [])),
+		mark: (copy) => fresh(bytes(copy)),
+		settle: (_, t, copy, before) => settle_bytes(bytes(t), bytes(copy), before as Uint8Array),
+		...spec
+	});
+}
+
+const TYPED_ARRAY = binary(
+	[TYPED_PROTO],
+	{
+		brand: (v) => apply(typed_tag, v, []) !== undefined,
+		direct: new Set(['subarray']),
+		indexed: true
+	},
+	typed_bytes,
+	(t, buffer) => construct(typed_kind(t), [buffer])
+);
+(TYPED_ARRAY.calls as Map<PropertyKey, Method>).set('subarray', subarray as Method);
+
+const ARRAY_BUFFER = binary(
+	[ArrayBuffer.prototype],
+	{
+		brand: (v) => branded(buffer_size, v),
+		refused: new Set(['transfer', 'transferToFixedLength'])
+	},
+	(v) => construct(OwnUint8Array, [v]) as Uint8Array,
+	(_, buffer) => buffer
+);
+
+const DATA_VIEW = binary(
+	[DataView.prototype],
+	{ brand: (v) => branded(view_size, v) },
+	(v) =>
+		construct(OwnUint8Array, [
+			apply(view_buffer, v, []),
+			apply(view_offset, v, []),
+			apply(view_size, v, [])
+		]) as Uint8Array,
+	(_, buffer) => construct(OwnDataView, [buffer])
+);
+
+function boxed(proto: object): Leaf {
+	const unbox = intrinsic<Native>(proto, 'valueOf');
+	return leaf(members_of([proto]), {
+		brand: (v) => branded(unbox, v),
+		copy: (_, t) => OwnObject(apply(unbox, t, [])) as object
+	});
+}
+
+const PARAMS_OF = new OwnWeakMap<object, object>();
+const URL_OF = new OwnWeakMap<object, object>();
+
+function search_params(this: object): object {
+	const made = apply(weak_get, PARAMS_OF, [this]);
+	if (made) return made;
+	const params = construct(OwnURLSearchParams, []);
+	apply(weak_set, PARAMS_OF, [this, params]);
+	apply(weak_set, URL_OF, [params, this]);
+	return params;
+}
+
+const URL_MEMBERS = members_of([URL.prototype]);
+URL_MEMBERS.getters.set('searchParams', search_params as Native);
+
+const URL_KIND = leaf(URL_MEMBERS, {
+	brand: (v) => branded(url_get_href, v),
+	slots: every_getter(URL_MEMBERS),
+	copy: (_, t) => construct(OwnURL, [apply(url_get_href, t, [])]),
+	settle: (_, t, copy) => {
+		const href = apply(url_get_href, copy, []);
+		if (href === apply(url_get_href, t, [])) return false;
+		apply(url_set_href, t, [href]);
+		return true;
+	}
+});
+
+function pairs(params: object): unknown[][] {
+	const out: unknown[][] = [];
+	const it = apply(params_entries, params, []);
+	for (let r = apply(params_next, it, []); !r.done; r = apply(params_next, it, [])) {
+		define(out, out.length, value_of(r.value));
+	}
+	return out;
+}
+
+function params_source(t: object): string {
+	const url = apply(weak_get, URL_OF, [t]);
+	return url ? apply(url_get_search, url, []) : apply(params_string, t, []);
+}
+
+const PARAMS = leaf(members_of([URLSearchParams.prototype]), {
+	brand: (v) => branded(params_string, v),
+	copy: (_, t) => construct(OwnURLSearchParams, [params_source(t)]),
+	mark: (copy) => apply(params_string, copy, []),
+	settle: (_, t, copy, before) => {
+		const now = apply(params_string, copy, []);
+		if (now === before) return false;
+		const url = apply(weak_get, URL_OF, [t]);
+		if (url) {
+			const search = now === '' ? '' : `?${now}`;
+			if (search === apply(url_get_search, url, [])) return false;
+			apply(url_set_search, url, [search]);
+			return true;
+		}
+		const old = pairs(t);
+		for (let i = 0; i < old.length; i++) apply(params_delete, t, [old[i]![0] as string]);
+		const items = pairs(copy);
+		for (let i = 0; i < items.length; i++) {
+			apply(params_append, t, [items[i]![0] as string, items[i]![1] as string]);
+		}
+		return true;
+	}
+});
+
+const TEMPORAL = read(globalThis, 'Temporal') as Record<string, unknown> | undefined;
+
+function temporal(name: string): Leaf {
+	const kind = read(TEMPORAL!, name) as object;
+	const proto = read(kind, 'prototype') as object;
+	const from = read(kind, 'from') as Native<[object], object>;
+	const to_json = intrinsic<Native>(proto, 'toJSON');
+	const members = members_of([proto]);
+	return leaf(members, {
+		brand: (v) => branded(to_json, v),
+		slots: every_getter(members),
+		copy: (_, t) => apply(from, kind, [t])
+	});
+}
+
+const LEAVES: readonly Leaf[] = [
+	DATE,
+	REGEXP,
+	TYPED_ARRAY,
+	ARRAY_BUFFER,
+	DATA_VIEW,
+	boxed(Number.prototype),
+	boxed(String.prototype),
+	boxed(Boolean.prototype),
+	boxed(BigInt.prototype),
+	URL_KIND,
+	PARAMS,
+	...[
+		'Duration',
+		'Instant',
+		'PlainDate',
+		'PlainTime',
+		'PlainDateTime',
+		'PlainMonthDay',
+		'PlainYearMonth',
+		'ZonedDateTime'
+	]
+		.filter((name) => TEMPORAL !== undefined && typeof read(TEMPORAL, name) === 'function')
+		.map(temporal)
+];
 
 type Insert = (m: StateMembrane, t: unknown[], proxy: unknown, args: unknown[]) => unknown;
 
@@ -358,6 +650,19 @@ const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Ins
 	]
 ]);
 
+function element(p: PropertyKey): p is string {
+	return typeof p === 'string' && (p === '-0' || `${+p}` === p);
+}
+
+function plain_descriptor(d: PropertyDescriptor): PropertyDescriptor {
+	const out = { __proto__: null } as PropertyDescriptor;
+	if (has_own(d, 'value')) out.value = d.value;
+	if (has_own(d, 'writable')) out.writable = d.writable;
+	if (has_own(d, 'enumerable')) out.enumerable = d.enumerable;
+	if (has_own(d, 'configurable')) out.configurable = d.configurable;
+	return out;
+}
+
 function same(own: PropertyDescriptor | undefined, d: PropertyDescriptor): boolean {
 	if (own === undefined || !has_own(own, 'value')) return false;
 	if (has_own(d, 'value') && !is_same(own.value, d.value)) return false;
@@ -442,29 +747,66 @@ class StateMembrane {
 			get: (t, p, proxy) => {
 				if (has_own(t, p)) return this.#own(t, p, read(t, p));
 				const call = lookup(kind.calls, p);
-				if (call) return this.#leaf(t, kind, call, proxy);
+				if (call) return this.#leaf(t, kind, p, call, proxy);
 				const getter = lookup(kind.getters, p);
-				return getter ? apply(getter, kind.copy(t), []) : read(t, p, proxy);
-			}
+				if (!getter) return read(t, p, proxy);
+				if (has_key(kind.slots, p)) return this.wrap(apply(getter, t, []));
+				return apply(getter, kind.copy(this, t), []);
+			},
+			set: (t, p, v, proxy) => {
+				const setter = has_own(t, p) ? undefined : lookup(kind.setters, p);
+				if (!setter) return write_through(t, p, v, proxy);
+				this.#settled(t, kind, setter as Method, [v]);
+				return true;
+			},
+			defineProperty: (t, p, d) =>
+				kind.indexed && element(p) ? this.#element(t, p, d) : this.#writes.defineProperty!(t, p, d)
 		} as ProxyHandler<object>;
 	}
 
-	#date = this.#leaf_handler(DATE);
-	#regexp = this.#leaf_handler(REGEXP);
+	#leaves = new OwnMap<Leaf, ProxyHandler<object>>();
 
 	#own(t: object, p: PropertyKey, v: unknown): unknown {
 		if (v === null || typeof v !== 'object' || !has_own(t, p)) return v;
 		return this.wrap(v);
 	}
 
-	#leaf(t: object, kind: Leaf, m: Method, proxy: unknown): (...args: unknown[]) => unknown {
+	#leaf(
+		t: object,
+		kind: Leaf,
+		p: PropertyKey,
+		m: Method,
+		proxy: unknown
+	): (...args: unknown[]) => unknown {
 		return (...args) => {
+			if (has_key(kind.refused, p)) {
+				throw this.#not_plain(
+					`Cannot detach a stored ArrayBuffer (${String(p)}); slice() copies it`
+				);
+			}
+			if (has_key(kind.direct, p)) return this.wrap(apply(m, t, args));
 			if (args.length > 0 && m === regexp_compile) args[0] = this.#pattern(args[0]);
-			const copy = kind.copy(t);
-			const r = apply(m, copy, args);
-			if (kind.settle(t, copy)) this.#publish();
-			return r === copy ? proxy : r;
+			const r = this.#settled(t, kind, m, args);
+			return r.result === r.copy ? proxy : r.result;
 		};
+	}
+
+	#settled(t: object, kind: Leaf, m: Method, args: unknown[]): { copy: object; result: unknown } {
+		const copy = kind.copy(this, t);
+		const before = kind.mark(copy);
+		const result = apply(m, copy, args);
+		if (kind.settle(this, t, copy, before)) this.#publish();
+		return { copy, result };
+	}
+
+	#element(t: object, p: string, d: PropertyDescriptor): boolean {
+		if (has_own(d, 'get') || has_own(d, 'set')) {
+			throw this.#not_plain(`Cannot define a getter or setter (property: ${p})`);
+		}
+		const was = read(t, p);
+		const ok = define(t, p, plain_descriptor(d));
+		if (ok && !is_same(was, read(t, p))) this.#publish();
+		return ok;
 	}
 
 	#pattern(arg: unknown): unknown {
@@ -530,8 +872,16 @@ class StateMembrane {
 			return (this.#map ??= this.#keyed_handler(map_methods(this), map_size));
 		if (branded(set_size, value))
 			return (this.#set ??= this.#keyed_handler(set_methods(this), set_size));
-		if (branded(date_get_time, value)) return this.#date;
-		if (branded(regexp_source, value)) return this.#regexp;
+		for (let i = 0; i < LEAVES.length; i++) {
+			const kind = LEAVES[i]!;
+			if (!kind.brand(value)) continue;
+			let handler = apply(map_get, this.#leaves, [kind]) as ProxyHandler<object> | undefined;
+			if (!handler) {
+				handler = this.#leaf_handler(kind);
+				apply(map_set, this.#leaves, [kind, handler]);
+			}
+			return handler;
+		}
 		return this.#plain;
 	}
 
