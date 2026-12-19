@@ -1013,3 +1013,203 @@ describe('a write to an array or object that changes nothing publishes nothing',
 		expect(version('t.noop.plain.changed')).toBe(before + 2);
 	});
 });
+
+/** Every object the page store holds under `name`, walked on the raw store. */
+function raw_objects(name: string, into = new Set<object>()): Set<object> {
+	const walk = (v: unknown): void => {
+		if (v === null || typeof v !== 'object' || into.has(v)) return;
+		into.add(v);
+		if (v instanceof Map) for (const [k, x] of v) (walk(k), walk(x));
+		else if (v instanceof Set) for (const x of v) walk(x);
+		for (const k of Reflect.ownKeys(v)) walk(Object.getOwnPropertyDescriptor(v, k)!.value);
+	};
+	walk(raw(name));
+	return into;
+}
+
+/** Defines `key` on `owner` as `d` while `body` runs, then puts back what was there. */
+function with_defined(owner: object, key: PropertyKey, d: PropertyDescriptor, body: () => void) {
+	const was = Object.getOwnPropertyDescriptor(owner, key);
+	Object.defineProperty(owner, key, { configurable: true, ...d });
+	try {
+		body();
+	} finally {
+		if (was) Object.defineProperty(owner, key, was);
+		else Reflect.deleteProperty(owner, key);
+	}
+}
+
+type Patch = (seen: unknown[], body: () => void) => void;
+
+/** Wraps the method at `owner[key]` so it records its `this` and arguments. */
+function spying(owner: object, key: PropertyKey): Patch {
+	return (seen, body) => {
+		const original = Reflect.get(owner, key) as (...a: unknown[]) => unknown;
+		const apply = Reflect.apply;
+		with_defined(
+			owner,
+			key,
+			{
+				writable: true,
+				value: function (this: unknown, ...a: unknown[]) {
+					seen.push(this, ...a);
+					return apply(original, this, a);
+				}
+			},
+			body
+		);
+	};
+}
+
+/** Wraps the getter at `owner[key]` so it records its `this`. */
+function spying_getter(owner: object, key: PropertyKey): Patch {
+	return (seen, body) => {
+		const original = Object.getOwnPropertyDescriptor(owner, key)?.get;
+		with_defined(
+			owner,
+			key,
+			{
+				get(this: unknown) {
+					seen.push(this);
+					return original ? Reflect.apply(original, this, []) : undefined;
+				}
+			},
+			body
+		);
+	};
+}
+
+interface Patched {
+	o: Box;
+	list: unknown[];
+	m: Map<string, unknown>;
+	st: Set<unknown>;
+	d: Date;
+	r: RegExp;
+}
+
+/** Reads and writes every kind of value the state holds, each in its own try. */
+function touch_everything(s: SharedState<Patched>): void {
+	const steps: ((v: Patched) => unknown)[] = [
+		(v) => v.o.x,
+		(v) => (v.o as { og_probe?: unknown }).og_probe,
+		(v) => v.o.hasOwnProperty('x'),
+		(v) => (v.o.y = { n: 6 }),
+		(v) => delete v.o.y,
+		(v) => v.list.push({ n: 3 }),
+		(v) => v.list.unshift({ n: 4 }),
+		(v) => v.list.splice(0, 1),
+		(v) => v.list.fill({ n: 5 }, 1, 2),
+		(v) => v.list.slice(0, 1),
+		(v) => v.m.get('a'),
+		(v) => v.m.set('b', { n: 2 }),
+		(v) => [...v.m],
+		(v) => v.st.has('a'),
+		(v) => v.st.add('b'),
+		(v) => [...v.st],
+		(v) => v.d.getTime(),
+		(v) => v.d.setTime(5),
+		(v) => v.d.toJSON(),
+		(v) => String(v.d),
+		(v) => v.r.test('a'),
+		(v) => v.r.exec('a'),
+		(v) => v.r.flags,
+		(v) => v.r.source,
+		(v) => 'a'.replace(v.r, 'b'),
+		(v) => 'a,b'.split(v.r),
+		(v) => (v.d as { og_probe?: unknown }).og_probe,
+		(v) => (v.r as { og_probe?: unknown }).og_probe
+	];
+	for (const step of steps) {
+		try {
+			step(s.current);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a patched built-in may make a step throw; what the test checks is what the patch received
+		} catch {}
+	}
+}
+
+describe('built-ins page code patches after ogygia loads never receive the raw store', () => {
+	const own = (key: PropertyKey): Patch => spying(Object.prototype, key);
+	it.each<[string, Patch]>([
+		[
+			'a getter added to Object.prototype',
+			(seen, body) =>
+				with_defined(
+					Object.prototype,
+					'og_probe',
+					{
+						get(this: unknown) {
+							seen.push(this);
+							return 1;
+						}
+					},
+					body
+				)
+		],
+		['Function.prototype.call', spying(Function.prototype, 'call')],
+		['Function.prototype.apply', spying(Function.prototype, 'apply')],
+		['Reflect.apply', spying(Reflect, 'apply')],
+		['Reflect.get', spying(Reflect, 'get')],
+		['Reflect.defineProperty', spying(Reflect, 'defineProperty')],
+		['Reflect.deleteProperty', spying(Reflect, 'deleteProperty')],
+		['Reflect.getOwnPropertyDescriptor', spying(Reflect, 'getOwnPropertyDescriptor')],
+		['Reflect.getPrototypeOf', spying(Reflect, 'getPrototypeOf')],
+		['Object.hasOwn', spying(Object, 'hasOwn')],
+		['Object.prototype.hasOwnProperty', own('hasOwnProperty')],
+		['Map[Symbol.hasInstance]', spying(Map, Symbol.hasInstance)],
+		['Set[Symbol.hasInstance]', spying(Set, Symbol.hasInstance)],
+		['Date[Symbol.hasInstance]', spying(Date, Symbol.hasInstance)],
+		['RegExp[Symbol.hasInstance]', spying(RegExp, Symbol.hasInstance)],
+		['RegExp.prototype.exec', spying(RegExp.prototype, 'exec')],
+		['the RegExp.prototype.flags getter', spying_getter(RegExp.prototype, 'flags')],
+		['the RegExp.prototype.global getter', spying_getter(RegExp.prototype, 'global')],
+		['Date.prototype.toISOString', spying(Date.prototype, 'toISOString')],
+		['Date.prototype.valueOf', spying(Date.prototype, 'valueOf')],
+		[
+			'the Array.prototype.constructor getter (splice species)',
+			spying_getter(Array.prototype, 'constructor')
+		],
+		[
+			'an index setter on Array.prototype (push)',
+			(seen, body) =>
+				with_defined(
+					Array.prototype,
+					'2',
+					{
+						set(this: unknown, v: unknown) {
+							seen.push(this, v);
+						}
+					},
+					body
+				)
+		]
+	])('%s', (how, patch) => {
+		const name = `t.patched.after.${how}`;
+		const s = new SharedState<Patched>(name, {
+			o: { x: { n: 1 } },
+			list: [{ n: 1 }, { n: 2 }],
+			m: new Map([['a', { n: 1 }]]),
+			st: new Set<unknown>(['a', { n: 1 }]),
+			d: new Date(0),
+			r: /a/g
+		});
+		const stored = raw_objects(name);
+		const seen: unknown[] = [];
+		patch(seen, () => touch_everything(s));
+		raw_objects(name, stored);
+		const leaked = seen.filter((v) => typeof v === 'object' && v !== null && stored.has(v));
+		expect(leaked).toEqual([]);
+		expect_store_plain(name);
+	});
+
+	it('an index setter on Array.prototype does not swallow a push or an unshift', () => {
+		const s = new SharedState('t.patched.after.index', { list: ['a', 'b'] as unknown[] });
+		with_defined(Array.prototype, '2', { set() {} }, () => {
+			s.current.list.push('c');
+		});
+		with_defined(Array.prototype, '3', { set() {} }, () => {
+			s.current.list.unshift('z');
+		});
+		expect(raw('t.patched.after.index')).toEqual({ list: ['z', 'a', 'b', 'c'] });
+	});
+});
