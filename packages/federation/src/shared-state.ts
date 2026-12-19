@@ -108,13 +108,6 @@ const date_get_time = intrinsic<Native<[], number>>(Date.prototype, 'getTime');
 const regexp_to_string = intrinsic<Native<[], string>>(RegExp.prototype, 'toString');
 const regexp_source = accessor<Native<[], string>>(RegExp.prototype, 'source');
 
-const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Method> = new Map([
-	['push', intrinsic<Method>(Array.prototype, 'push')],
-	['unshift', intrinsic<Method>(Array.prototype, 'unshift')],
-	['splice', intrinsic<Method>(Array.prototype, 'splice')],
-	['fill', intrinsic<Method>(Array.prototype, 'fill')]
-]);
-
 function own_methods(proto: object): ReadonlyMap<PropertyKey, Method> {
 	const methods = new Map<PropertyKey, Method>();
 	for (const key of Reflect.ownKeys(proto)) {
@@ -168,6 +161,110 @@ function leaf_state(t: object): unknown {
 		: `${String((t as RegExp).lastIndex)}/${regexp_to_string.call(t)}`;
 }
 
+type Insert = (m: StateMembrane, t: unknown[], proxy: unknown, args: unknown[]) => unknown;
+
+function put(t: object, k: number, v: unknown): void {
+	Reflect.defineProperty(t, k, { value: v, writable: true, enumerable: true, configurable: true });
+}
+
+function move(t: unknown[], from: number, to: number): void {
+	if (Object.hasOwn(t, from)) put(t, to, t[from]);
+	else Reflect.deleteProperty(t, to);
+}
+
+function integer(v: unknown): number {
+	const n = +(v as number);
+	return n !== n ? 0 : Math.trunc(n);
+}
+
+function index(v: unknown, len: number): number {
+	const rel = integer(v);
+	return rel < 0 ? Math.max(len + rel, 0) : Math.min(rel, len);
+}
+
+function admit_all(m: StateMembrane, args: unknown[], from: number): unknown[] {
+	const out: unknown[] = [];
+	for (let i = from; i < args.length; i++) put(out, i - from, m.admit(args[i]));
+	return out;
+}
+
+function splice(m: StateMembrane, t: unknown[], at: number, removing: number, items: unknown[]) {
+	const len = t.length;
+	const n = items.length;
+	if (n < removing) for (let k = at; k < len - removing; k++) move(t, k + removing, k + n);
+	else if (n > removing)
+		for (let k = len - removing; k > at; k--) move(t, k + removing - 1, k + n - 1);
+	for (let i = 0; i < n; i++) put(t, at + i, items[i]);
+	Reflect.defineProperty(t, 'length', { value: len - removing + n });
+	m.publish();
+}
+
+const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Insert>([
+	[
+		'push',
+		(m, t, _, args) => {
+			const items = admit_all(m, args, 0);
+			if (items.length > 0) splice(m, t, t.length, 0, items);
+			return t.length;
+		}
+	],
+	[
+		'unshift',
+		(m, t, _, args) => {
+			const items = admit_all(m, args, 0);
+			if (items.length > 0) splice(m, t, 0, 0, items);
+			return t.length;
+		}
+	],
+	[
+		'splice',
+		(m, t, _, args) => {
+			const len = t.length;
+			const at = args.length > 0 ? index(args[0], len) : 0;
+			const removing =
+				args.length < 2
+					? args.length === 0
+						? 0
+						: len - at
+					: Math.min(Math.max(integer(args[1]), 0), len - at);
+			const items = admit_all(m, args, 2);
+			const removed: unknown[] = [];
+			for (let i = 0; i < removing; i++) {
+				if (Object.hasOwn(t, at + i)) put(removed, i, m.wrap(t[at + i]));
+			}
+			Reflect.defineProperty(removed, 'length', { value: removing });
+			if (removing > 0 || items.length > 0) splice(m, t, at, removing, items);
+			return removed;
+		}
+	],
+	[
+		'fill',
+		(m, t, proxy, args) => {
+			const value = m.admit(args[0]);
+			const len = t.length;
+			const from = index(args[1], len);
+			const to = args[2] === undefined ? len : index(args[2], len);
+			let changed = false;
+			for (let k = from; k < to; k++) {
+				if (!Object.hasOwn(t, k) || !Object.is(t[k], value)) changed = true;
+				put(t, k, value);
+			}
+			if (changed) m.publish();
+			return proxy;
+		}
+	]
+]);
+
+function same(own: PropertyDescriptor | undefined, d: PropertyDescriptor): boolean {
+	if (own === undefined || !Object.hasOwn(own, 'value')) return false;
+	if (Object.hasOwn(d, 'value') && !Object.is(own.value, d.value)) return false;
+	return (
+		(d.writable === undefined || d.writable === own.writable) &&
+		(d.enumerable === undefined || d.enumerable === own.enumerable) &&
+		(d.configurable === undefined || d.configurable === own.configurable)
+	);
+}
+
 class StateMembrane {
 	#name: string;
 	#publish: () => void;
@@ -183,8 +280,10 @@ class StateMembrane {
 
 	#writes: ProxyHandler<object> = {
 		defineProperty: (t, p, d) => {
-			const ok = Reflect.defineProperty(t, p, this.#admit_descriptor(t, p, d));
-			if (ok) this.#publish();
+			const own = Reflect.getOwnPropertyDescriptor(t, p);
+			const admitted = this.#admit_descriptor(p, d, own);
+			const ok = Reflect.defineProperty(t, p, admitted);
+			if (ok && !same(own, admitted)) this.#publish();
 			return ok;
 		},
 		setPrototypeOf: (t, proto) => {
@@ -206,13 +305,14 @@ class StateMembrane {
 		get: (t, p, proxy) => {
 			const v = Reflect.get(t, p);
 			if (typeof v !== 'function') return this.#own(t, p, v);
-			const insert = ARRAY_INSERTS.get(p);
-			return insert ? this.#inserting(t, insert, proxy, p === 'splice') : v;
+			const insert = Array.isArray(t) ? ARRAY_INSERTS.get(p) : undefined;
+			return insert ? (...args: unknown[]) => insert(this, t as unknown[], proxy, args) : v;
 		},
 		deleteProperty: (t, p) => {
-			Reflect.deleteProperty(t, p);
-			this.#publish();
-			return true;
+			if (!Object.hasOwn(t, p)) return true;
+			const ok = Reflect.deleteProperty(t, p);
+			if (ok) this.#publish();
+			return ok;
 		}
 	};
 
@@ -248,21 +348,6 @@ class StateMembrane {
 	#own(t: object, p: PropertyKey, v: unknown): unknown {
 		if (v === null || typeof v !== 'object' || !Object.hasOwn(t, p)) return v;
 		return this.wrap(v);
-	}
-
-	#inserting(
-		t: object,
-		m: Method,
-		proxy: unknown,
-		removes: boolean
-	): (...args: unknown[]) => unknown {
-		return (...args) => {
-			for (let i = 0; i < args.length; i++) args[i] = this.admit(args[i]);
-			const r = Reflect.apply(m, t, args);
-			this.#publish();
-			if (removes) return (r as unknown[]).map((v) => this.wrap(v));
-			return r === t ? proxy : r;
-		};
 	}
 
 	#leaf(t: object, m: Method, proxy: unknown): (...args: unknown[]) => unknown {
@@ -309,12 +394,15 @@ class StateMembrane {
 		return value;
 	}
 
-	#admit_descriptor(t: object, p: PropertyKey, d: PropertyDescriptor): PropertyDescriptor {
+	#admit_descriptor(
+		p: PropertyKey,
+		d: PropertyDescriptor,
+		own: PropertyDescriptor | undefined
+	): PropertyDescriptor {
 		if (typeof p === 'symbol') throw this.#not_plain(`Cannot use a symbol as a key (${String(p)})`);
 		if ('get' in d || 'set' in d) {
 			throw this.#not_plain(`Cannot define a getter or setter (property: ${p})`);
 		}
-		const own = Reflect.getOwnPropertyDescriptor(t, p);
 		if (!(d.writable ?? own?.writable ?? false)) {
 			throw this.#not_plain(`Cannot define a read-only property (property: ${p})`);
 		}
