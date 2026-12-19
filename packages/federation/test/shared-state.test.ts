@@ -1761,3 +1761,73 @@ describe('one write copies its values together, so a value repeated in it stays 
 		expect(now.list[2]).toBe(now.list[3]);
 	});
 });
+
+interface Kinds {
+	d: Date;
+	r: RegExp;
+	m: Map<string, Box>;
+	st: Set<string>;
+	u8: Uint8Array;
+	buf: ArrayBuffer;
+	view: Int16Array;
+	dv: DataView;
+	num: number;
+	url: URL;
+	params: URLSearchParams;
+	o: Box;
+}
+
+function kinds(): Kinds {
+	const buf = new ArrayBuffer(4);
+	return {
+		d: new Date(5),
+		r: /a/gi,
+		m: new Map([['a', { n: 1 }]]),
+		st: new Set(['x']),
+		u8: new Uint8Array([1, 2]),
+		buf,
+		view: new Int16Array(buf, 2, 1),
+		dv: new DataView(buf),
+		num: Object(3) as number,
+		url: new URL('https://example.com/?q=1'),
+		params: new URLSearchParams('a=1'),
+		o: { x: 1 }
+	};
+}
+
+describe('a value of the state inside a new value is copied as the value it is', () => {
+	it('a whole write of the state spread into a new object keeps every kind', () => {
+		const s = new SharedState('t.inside.spread', kinds());
+		s.current = { ...s.current, o: { x: 2 } };
+		expect(stringify(raw('t.inside.spread'))).toBe(stringify({ ...kinds(), o: { x: 2 } }));
+	});
+
+	it.each(Object.keys(kinds()) as (keyof Kinds)[])(
+		'%s, nested in an object written to the state, is stored as a copy of it',
+		(key) => {
+			const name = `t.inside.nested.${key}`;
+			const s = new SharedState(name, kinds());
+			(s.current.o as Box).copy = { inner: s.current[key] };
+			const now = raw(name) as Kinds;
+			const inner = (now.o.copy as { inner: unknown }).inner;
+			expect(stringify(inner)).toBe(stringify(kinds()[key]));
+			expect(inner).not.toBe(now[key]);
+		}
+	);
+
+	it("a typed array and its buffer written together still share the buffer's bytes", () => {
+		const s = new SharedState('t.inside.shared', kinds());
+		s.current.o.pair = { buf: s.current.buf, view: s.current.view };
+		const pair = (raw('t.inside.shared') as Kinds).o.pair as { buf: ArrayBuffer; view: Int16Array };
+		expect(pair.view.buffer).toBe(pair.buf);
+	});
+
+	it("another state's value nested in a write is stored as a copy of it", () => {
+		const a = new SharedState('t.inside.other.a', { o: {} as Box });
+		const b = new SharedState('t.inside.other.b', kinds());
+		a.current.o.when = { d: b.current.d, u8: b.current.u8 };
+		const when = (raw('t.inside.other.a') as { o: Box }).o.when as { d: Date; u8: Uint8Array };
+		expect(when.d.getTime()).toBe(5);
+		expect(Array.from(when.u8)).toEqual([1, 2]);
+	});
+});
