@@ -4,7 +4,8 @@
 // region that never showed: in a tab behind (no frame, so a `visible` wake waits), on a page where
 // only a press wakes one, or awake on purpose with nothing to draw. And a changed byte in a
 // document's `data-ogygia-empty-style` made the rules oracle say the page had no empty-region style
-// (seed 1000075678). Each seed here is one of those orderings, kept. (Skipped without
+// (seed 1000075678). Each plan here is one of those orderings, kept: a seed drew each once, and
+// since a fork mixes its name into its parent's key (#2962) the plan pins it. (Skipped without
 // `OGYGIA_RULES=1 VITE_SIM_BUILD=v1 vite build` in apps/palaestra.) The root /empty-region page was
 // left unmarked (#2779): its region, in a tab opened behind, waits on `visible` with nothing drawn.
 import { existsSync } from 'node:fs';
@@ -19,14 +20,44 @@ const built = existsSync(`${OUTPUT}/server/index.js`);
 
 describe.skipIf(!built)('found: regions empty by design', () => {
 	it.each([
-		[1000077935, 3, 'two regions that wake when seen, in a tab opened behind (/empty-region/slot)'],
-		[1000075674, 3, 'a region last on a long page, in a tab opened behind (/empty-region/last)'],
-		[1000075682, 24, 'two regions only a press wakes (/empty-region/flex)'],
-		[1000075678, 16, "a changed byte in the empty-region style's marker (/shared-page-module)"]
+		[1, '/empty-region/slot', 'two regions that wake when seen, in a tab opened behind'],
+		[1, '/empty-region/last', 'a region last on a long page, in a tab opened behind']
 	])(
-		'seed %i, %i actions: %s',
-		async (seed, steps) => {
-			const res = await run(seed, steps);
+		'seed %i, %s: %s',
+		async (seed, path) => {
+			const plan: Plan = {
+				actions: [
+					{ kind: 'goto', tab: 0, path: '/' },
+					{ kind: 'background', path }
+				]
+			};
+			const res = await run(seed, plan.actions.length, Infinity, undefined, plan);
+			expect(res.missed, 'the case it is for: the tab opened behind').toEqual([]);
+			expect(res.broken.map((b) => `${b.oracle}: ${b.detail}`)).toEqual([]);
+		},
+		300_000
+	);
+
+	it.each([
+		[1, '/empty-region/flex', 'two regions only a press wakes'],
+		[812, '/shared-page-module', "a changed byte in the empty-region style's marker"]
+	])(
+		'seed %i, %s: %s',
+		async (seed, path) => {
+			const plan: Plan = { actions: [{ kind: 'goto', tab: 0, path }] };
+			const tampered: string[] = [];
+			const res = await run(
+				seed,
+				plan.actions.length,
+				Infinity,
+				async (world) => {
+					for (const e of world.network.exchanges)
+						if (e.tampered) tampered.push(new URL(e.url).pathname);
+				},
+				plan
+			);
+			if (path === '/shared-page-module')
+				expect(tampered, 'the case it is for: a changed byte in the document').toContain(path);
 			expect(res.broken.map((b) => `${b.oracle}: ${b.detail}`)).toEqual([]);
 		},
 		300_000
@@ -39,7 +70,7 @@ describe.skipIf(!built)('found: regions empty by design', () => {
 				{ kind: 'background', path: '/empty-region' }
 			]
 		};
-		const res = await run(1000075656, 2, Infinity, undefined, plan);
+		const res = await run(11, 2, Infinity, undefined, plan);
 		expect(res.broken.map((b) => `${b.oracle}: ${b.detail}`)).toEqual([]);
 	}, 300_000);
 });

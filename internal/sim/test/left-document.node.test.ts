@@ -12,9 +12,9 @@ const OUTPUT = fileURLToPath(
 );
 const built = existsSync(`${OUTPUT}/server/index.js`);
 // (every answer is held 10 to 40 s on the way, so whether the left document's lands before or after
-// its tab moves on is the seed's: under seed 41 each is still on the way, and each request draws its
+// its tab moves on is the seed's: under seed 4 each is still on the way, and each request draws its
 // own fate, so that holds while their names do; each test checks it first)
-const SEED = 41;
+const SEED = 4;
 
 describe.skipIf(!built)('a document the tab has left', () => {
 	it('never hears the answer to a request it made, and holds nothing in flight', async () => {
@@ -79,9 +79,9 @@ describe.skipIf(!built)('a document the tab has left', () => {
 	});
 
 	it('is left as the navigation replaces its window: the tab is the next document from then, the realm its download carries, though that download stalls (#2078)', async () => {
-		// (seed 3: the reload's own answer is still on the way after the navigation starts)
+		// (seed 2: the reload's own answer is still on the way after the navigation starts)
 		const world = await World.make({
-			seed: 3,
+			seed: 2,
 			builds: [{ id: 'v1', output: OUTPUT }],
 			faults: new Set(['stall']),
 			rates: { stall: 1 }
