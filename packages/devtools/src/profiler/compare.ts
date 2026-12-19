@@ -117,10 +117,8 @@ export interface LineDelta {
 	status: 'fixed' | 'new' | 'better' | 'worse' | 'same' | 'shifted';
 }
 
-/** The render is the same when a rank test cannot tell the two reports' runs apart: the 95 %
- *  interval of the shift between them (`shift_interval`) holds 0. With too few runs for that test
- *  (3 a side), the medians moving no more than the runs' range (or 3 %) decides instead. Then the
- *  CPU rows' moves are attribution, not change. */
+const PRACTICAL_FLOOR = 0.03;
+
 function render_same_of(a: ReportMeta, b: ReportMeta): { render_same?: Comparison['render_same'] } {
 	const ra = a.runs ?? [];
 	const rb = b.runs ?? [];
@@ -131,8 +129,11 @@ function render_same_of(a: ReportMeta, b: ReportMeta): { render_same?: Compariso
 	const spread = (r: number[]) => Math.max(...r) - Math.min(...r);
 	const noise = iv
 		? Math.max(-iv.lo, iv.hi)
-		: Math.max(spread(ra), spread(rb), 0.03 * Math.max(ma, mb));
-	const same = iv ? iv.lo <= 0 && iv.hi >= 0 : Math.abs(mb - ma) <= noise;
+		: Math.max(spread(ra), spread(rb), PRACTICAL_FLOOR * Math.max(ma, mb));
+	const practical = PRACTICAL_FLOOR * Math.abs(ma);
+	const same = iv
+		? (iv.lo <= 0 && iv.hi >= 0) || (iv.lo >= -practical && iv.hi <= practical)
+		: Math.abs(mb - ma) <= noise;
 	return same
 		? { render_same: { a_ms: round2(ma), b_ms: round2(mb), noise_ms: round2(noise) } }
 		: {};
