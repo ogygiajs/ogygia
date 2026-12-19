@@ -947,3 +947,24 @@ describe('the membrane answers every Map and Set method with its own code', () =
 		expect(() => (s.current.st.forEach as (f: unknown) => void)(1)).toThrow(TypeError);
 	});
 });
+
+describe('Map#getOrInsert on a key the map holds', () => {
+	it.skipIf(!('getOrInsert' in Map.prototype))(
+		'returns the stored value without checking the default, as the built-in does',
+		async () => {
+			const s = new SharedState('t.upsert.held', {
+				byId: new Map<string, unknown>([['a', { n: 1 }]])
+			});
+			const m = s.current.byId as Map<string, unknown> & {
+				getOrInsert(k: string, v: unknown): unknown;
+			};
+			const before = version('t.upsert.held');
+			const held = m.getOrInsert('a', () => 1);
+			expect(held).toBe(m.get('a'));
+			expect_not_plain(() => ((held as Box).fn = () => 1));
+			await Promise.resolve();
+			expect(version('t.upsert.held')).toBe(before);
+			expect(raw('t.upsert.held')).toEqual({ byId: new Map([['a', { n: 1 }]]) });
+		}
+	);
+});
