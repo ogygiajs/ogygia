@@ -1,1 +1,0 @@
-{"compilerOptions":{"strict":true,"target":"esnext","module":"esnext","moduleResolution":"bundler","allowImportingTsExtensions":true,"noEmit":true,"skipLibCheck":true,"types":[]},"include":["*.ts","/Users/puruvj/.t3/worktrees/sk-islands/pr2970-fix/internal/macros/macros.d.ts"]}
