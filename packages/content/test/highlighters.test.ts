@@ -12,7 +12,8 @@ import {
 import { render_snippet } from '../src/markdown/snippet.ts';
 
 const AT = { file: '/app/src/x.ts', line: 1, column: 0 };
-import { default_pipeline } from '../src/markdown/code.ts';
+import { default_pipeline, type CodePipeline } from '../src/markdown/code.ts';
+import { cache_identity } from '../src/markdown/cache-identity.ts';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
 
 vi.mock('mdsvex/highlight', async (importOriginal) => {
@@ -122,4 +123,23 @@ it("a fence's +++ / --- marks reach only its own block, and block() answers sync
 	expect(marked).not.toBeInstanceOf(Promise);
 	expect(marked!.body).toContain('only-here');
 	expect(h.marked('let a = 1;\nlet b = 2;', 'ts', '', ctx, [])!.body).not.toContain('only-here');
+});
+
+it('two different variant lists give two fence cache keys, whatever their names and keys hold', () => {
+	const generate = () => null;
+	const id = cache_identity(generate);
+	const pref = (name: string) => ({ name }) as CodePipeline['variants'][number]['pref'];
+	const two: CodePipeline = {
+		meta: [],
+		variants: [
+			{ pref: pref('a'), cache_key: 'k1', generate },
+			{ pref: pref('b'), cache_key: 'k2', generate }
+		]
+	};
+	const one: CodePipeline = {
+		meta: [],
+		variants: [{ pref: pref('a'), cache_key: `k1:${id},b:k2`, generate }]
+	};
+	const cfg = configure_highlight({});
+	expect(fence_config_key(cfg, two)).not.toEqual(fence_config_key(cfg, one));
 });
