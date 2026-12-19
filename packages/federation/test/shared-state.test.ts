@@ -1156,6 +1156,28 @@ describe('built-ins page code patches after ogygia loads never receive the raw s
 		['Reflect.getPrototypeOf', spying(Reflect, 'getPrototypeOf')],
 		['Object.hasOwn', spying(Object, 'hasOwn')],
 		['Object.prototype.hasOwnProperty', own('hasOwnProperty')],
+		['Map.prototype.get (the page store lookup)', spying(Map.prototype, 'get')],
+		['WeakMap.prototype.get', spying(WeakMap.prototype, 'get')],
+		['WeakMap.prototype.set', spying(WeakMap.prototype, 'set')],
+		['Array.isArray', spying(Array, 'isArray')],
+		[
+			'the global Proxy',
+			(seen, body) => {
+				const Original = Proxy;
+				with_defined(
+					globalThis,
+					'Proxy',
+					{
+						writable: true,
+						value: function (target: object, handler: ProxyHandler<object>) {
+							seen.push(target);
+							return new Original(target, handler);
+						}
+					},
+					body
+				);
+			}
+		],
 		['Map[Symbol.hasInstance]', spying(Map, Symbol.hasInstance)],
 		['Set[Symbol.hasInstance]', spying(Set, Symbol.hasInstance)],
 		['Date[Symbol.hasInstance]', spying(Date, Symbol.hasInstance)],
@@ -1193,7 +1215,9 @@ describe('built-ins page code patches after ogygia loads never receive the raw s
 			d: new Date(0),
 			r: /a/g
 		});
-		const stored = raw_objects(name);
+		const g = globalThis as Record<symbol, { map: Map<string, object> }>;
+		const page = g[Symbol.for('ogygia.shared')].map;
+		const stored = raw_objects(name, new Set<object>([page, page.get(name)!]));
 		const seen: unknown[] = [];
 		patch(seen, () => touch_everything(s));
 		raw_objects(name, stored);
