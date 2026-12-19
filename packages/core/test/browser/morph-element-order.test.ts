@@ -141,3 +141,29 @@ test('a page with an element whose id is __og_rendered: the morph still records 
 		g.__og_rendered = had;
 	}
 });
+
+const item = (key: string, text: string) => `<li data-key="${key}">${text}</li>`;
+const texts = (host: Element) => Array.from(host.querySelectorAll('li'), (li) => li.textContent);
+
+for (const tag of ['eo-relocating', 'eo-plain']) {
+	test(`${tag}: two old items with one key, the answer keeping one, leave exactly the answer's items`, () => {
+		const host = mount(`<${tag}>${item('a', '1')}${item('a', '2')}${item('b', '3')}</${tag}>`);
+		morph_children(root, nodes(`<${tag}>${item('a', '2')}${item('b', '3')}</${tag}>`));
+		expect(texts(host)).toEqual(['2', '3']);
+	});
+
+	test(`${tag}: two old items with one key, the answer repeating the key, leave exactly the answer's items`, () => {
+		const host = mount(`<${tag}>${item('a', '1')}${item('a', '2')}</${tag}>`);
+		morph_children(
+			root,
+			nodes(`<${tag}>${item('a', '1')}${item('a', '2')}${item('a', '3')}</${tag}>`)
+		);
+		expect(texts(host)).toEqual(['1', '2', '3']);
+	});
+
+	test(`${tag}: a dropped item that shares a key with a kept one does not outlive the answer`, () => {
+		const host = mount(`<${tag}>${item('b', '1')}${item('a', '2')}${item('a', '3')}</${tag}>`);
+		morph_children(root, nodes(`<${tag}>${item('a', '3')}${item('b', '1')}</${tag}>`));
+		expect(texts(host).sort()).toEqual(['1', '3']);
+	});
+}
