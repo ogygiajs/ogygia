@@ -17,11 +17,19 @@ const DEFAULT_MAX_ENTRIES = 1000;
 const entry_bytes = (entry: PostrenderEntry): number =>
 	entry.kind === 'page' ? entry.html.length : 64;
 
+let tag_count: (store: MemoryStore) => number;
+
+/** How many tags `store`'s tag index holds (a test reader; not a package export). */
+export const tag_index_size = (store: MemoryStore): number => tag_count(store);
+
 export class MemoryStore implements PostrenderStore {
 	#entries: SizedLru<PostrenderEntry>;
 	// tag → keys (og.source receipts). Dead keys are tolerated (evicted entries leave their tag
 	// refs behind; a later evictByTag deleting a gone key is a no-op) — no sweep bookkeeping.
 	#tag_index = new Map<string, Set<string>>();
+	static {
+		tag_count = (store) => store.#tag_index.size;
+	}
 
 	constructor(max_entries: number = DEFAULT_MAX_ENTRIES, max_bytes: number = DEFAULT_MAX_BYTES) {
 		this.#entries = new SizedLru<PostrenderEntry>(max_bytes, max_entries);
