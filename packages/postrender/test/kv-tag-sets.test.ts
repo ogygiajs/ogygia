@@ -290,3 +290,33 @@ describe.each(STORES)('%s: tag sets shared by replicas', (_name, make) => {
 		});
 	});
 });
+
+describe.each([
+	['ioredis', ioredis],
+	['node-redis', node_redis]
+])('valkey over %s without eval', (_name, client) => {
+	it('stores nothing and says the client needs eval', async () => {
+		await simulate.check([], async (sim) => {
+			const ks = keyspace();
+			const no_eval = client(sim, ks);
+			Reflect.deleteProperty(no_eval, 'eval');
+			const store = new ValkeyStore(no_eval);
+			let failed = '';
+			sim.finally('nothing is stored', () => (ks.pages.size ? 'a page was stored' : null));
+			sim.finally('the put names eval', () =>
+				failed.includes('valkey client has no eval')
+					? null
+					: `the put ${failed ? `failed: ${failed}` : 'resolved'}`
+			);
+			await sim.play([
+				[
+					'put /a',
+					() =>
+						store.put('/a', page('a'), { ttl: 100, tags: ['T'] }).catch((error: Error) => {
+							failed = error.message;
+						})
+				]
+			]);
+		});
+	});
+});
