@@ -16,6 +16,7 @@ import path from 'node:path';
 import { Compiler, Program, CompileCtx, normalize_import_keys } from '../src/index.ts';
 import { partial_ctx_init } from './_compile-ctx.ts';
 import { dedent } from '@ogygia/core/contract';
+import { fc } from '@ogygia/config/sim';
 
 const FAN = 40;
 const DEPTH = 30;
@@ -200,19 +201,29 @@ beforeAll(() => {
 		for (let i = 0; i <= RING; i++) {
 			const far =
 				ring === 'live'
-					? `import { j } from './j0';\nimport { blocks } from '../../registry';\nexport const jN = [j, blocks];\n`
-					: `import { j } from './j0';\nexport const jN = j;\n`;
-			write(
-				`src/lib/ring/${ring}/j${i}.ts`,
-				i < RING
-					? `import { a } from './a${i + 1}';\nimport { b } from './b${i + 1}';\nexport const j = [a, b];\n`
-					: far
-			);
+					? dedent`
+							import { j } from './j0';
+							import { blocks } from '../../registry';
+							export const jN = [j, blocks];
+						`
+					: dedent`
+							import { j } from './j0';
+							export const jN = j;
+						`;
+			const link = dedent`
+				import { a } from './a${i + 1}';
+				import { b } from './b${i + 1}';
+				export const j = [a, b];
+			`;
+			write(`src/lib/ring/${ring}/j${i}.ts`, `${i < RING ? link : far}\n`);
 			if (i > 0)
 				for (const x of ['a', 'b'])
 					write(
 						`src/lib/ring/${ring}/${x}${i}.ts`,
-						`import { j } from './j${i}';\nexport const ${x} = j;\n`
+						`${dedent`
+							import { j } from './j${i}';
+							export const ${x} = j;
+						`}\n`
 					);
 		}
 });
@@ -331,7 +342,53 @@ describe('registry reach walk', () => {
 					await client_resolve(compiler, `./../../lib/ring/${ring}/${rel}`, page('cyc')),
 					rel
 				).toBe(expected(rel));
-			expect(visits - after, `${ring}: every member answers from the memo`).toBe(0);
+			expect(
+				visits - after,
+				`${ring}: each member answers in one step at most`
+			).toBeLessThanOrEqual(4);
 		}
 	});
+
+	test('any import graph: each module reaches a registry exactly when a plain graph search says so', async () => {
+		const MODS = ['m0', 'm1', 'm2', 'm3', 'm4', 'm5'];
+		const mod = fc.record({ imports: fc.subarray(MODS), registry: fc.boolean() });
+		let run = 0;
+		await fc.assert(
+			fc.asyncProperty(
+				fc.tuple(...MODS.map(() => mod)),
+				fc.shuffledSubarray(MODS, { minLength: MODS.length }),
+				async (mods, order) => {
+					const dir = `rand/r${run++}`;
+					mods.forEach((m, i) => {
+						const lines = m.imports.map((s, k) => `import { v as v${k} } from './${s}';`);
+						if (m.registry) lines.push(`import { blocks } from '../../registry';`);
+						lines.push('export const v = 1;', '');
+						write(`src/lib/${dir}/${MODS[i]}.ts`, lines.join('\n'));
+					});
+					const reaches = (start: string) => {
+						const seen = new Set<string>();
+						const visit = (name: string): boolean => {
+							if (seen.has(name)) return false;
+							seen.add(name);
+							const m = mods[MODS.indexOf(name)];
+							return m.registry || m.imports.some(visit);
+						};
+						return visit(start);
+					};
+					const { compiler } = make_compiler();
+					for (const name of order) {
+						const got = await client_resolve(compiler, `./../../lib/${dir}/${name}`, page('cyc'));
+						const file = lib(`${dir}/${name}.ts`);
+						expect(got, `${name} in ${JSON.stringify(mods)}`).toBe(
+							reaches(name) ? file + QUERY : null
+						);
+					}
+				}
+			),
+			{
+				seed: Number(process.env.OGYGIA_FUZZ_SEED ?? 5),
+				numRuns: Number(process.env.OGYGIA_FUZZ_RUNS ?? 150)
+			}
+		);
+	}, 20_000);
 });

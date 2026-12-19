@@ -197,6 +197,11 @@ interface ClosureEdge {
 	readonly importer: string;
 }
 type ClosureResolve = (spec: string, importer: string) => Promise<string | null>;
+interface ReachWalk {
+	next: number;
+	readonly index: Map<string, number>;
+	readonly stack: string[];
+}
 const PAGE_FREE_APP_MODULES: ReadonlySet<string> = new Set([
 	'$app/environment',
 	'$app/paths',
@@ -1965,23 +1970,22 @@ export class Compiler implements CoreApp {
 	 * ONCE per build: a shared helper reached from thousands of import edges answers from the memo.
 	 *
 	 * Cycles are why that needs care. A NEGATIVE computed while the walk was inside a cycle may
-	 * depend on a file still open above it (that file can still turn out to reach a registry), so it
-	 * is not final yet. Tarjan's strongly-connected-components bookkeeping decides exactly when it
-	 * is: each open file gets its depth on the walk, every step reports the shallowest open file its
-	 * subtree looped back to (`low`), and when a file finishes with `low >= depth` nothing below it
-	 * depends on anything above it — the file and every file still parked on the component stack
-	 * above it form one finished component, all with the same answer. A positive is always final.
-	 * (Keeping only top-level negatives instead, as this did first, re-walked every shared module
-	 * once per path to it — a large app's build never finished.)
+	 * depend on a file whose walk is not finished (that file can still turn out to reach a registry),
+	 * so it is not final yet. Tarjan's strongly-connected-components walk decides exactly when it
+	 * is: each file gets a discovery index when the walk enters it and stays on the component stack
+	 * until its component is finished; every step reports the lowest index on the stack its subtree
+	 * reaches (`low`). An edge into a file still on the stack only lowers `low`: that file is never
+	 * walked twice. When a file finishes with `low >= index`, it and every file above it on the stack
+	 * form one finished component, all with the same answer. A positive is always final, and it is
+	 * final for every file on the stack too: each of them reaches the file that found it.
 	 */
 	async #reaches_registry(file: string, resolve: RegistryResolve): Promise<boolean> {
-		return (await this.#reach(file, resolve, new Map(), [])).reaches;
+		return (await this.#reach(file, resolve, { next: 0, index: new Map(), stack: [] })).reaches;
 	}
 	async #reach(
 		file: string,
 		resolve: RegistryResolve,
-		open: Map<string, number>,
-		component: string[]
+		walk: ReachWalk
 	): Promise<{ reaches: boolean; low: number }> {
 		const key = host_key(file);
 		const reach_memo = this.#build.reach_memo;
@@ -1991,38 +1995,32 @@ export class Compiler implements CoreApp {
 			reach_memo.set(key, true);
 			return { reaches: true, low: Infinity };
 		}
-		const open_depth = open.get(key);
-		if (open_depth !== undefined) return { reaches: false, low: open_depth };
+		const on_stack = walk.index.get(key);
+		if (on_stack !== undefined) return { reaches: false, low: on_stack };
 		if (file.includes('/node_modules/')) return { reaches: false, low: Infinity };
-		const depth = open.size;
-		open.set(key, depth);
-		const parked = component.length;
-		component.push(key);
+		const index = walk.next++;
+		walk.index.set(key, index);
+		const parked = walk.stack.length;
+		walk.stack.push(key);
 		let reaches = false;
-		let low = Infinity;
+		let low = index;
 		for (const spec of this.#script_specs(key, file)) {
 			const target = await this.#resolve_local_script(spec, file, resolve);
 			if (!target) continue;
-			const step = await this.#reach(target, resolve, open, component);
+			const step = await this.#reach(target, resolve, walk);
 			if (step.low < low) low = step.low;
 			if (step.reaches) {
 				reaches = true;
 				break;
 			}
 		}
-		open.delete(key);
-		if (reaches) {
-			reach_memo.set(key, true);
-			component.length = parked + 1;
-			component.pop();
-			return { reaches: true, low: Infinity };
+		if (!reaches && low < index) return { reaches: false, low };
+		for (let i = parked; i < walk.stack.length; i++) {
+			reach_memo.set(walk.stack[i], reaches);
+			walk.index.delete(walk.stack[i]);
 		}
-		if (low >= depth) {
-			for (let i = parked; i < component.length; i++) reach_memo.set(component[i], false);
-			component.length = parked;
-			return { reaches: false, low: Infinity };
-		}
-		return { reaches: false, low };
+		walk.stack.length = parked;
+		return { reaches, low: Infinity };
 	}
 	/** A module's static script specifiers, read and parsed once per build. */
 	#script_specs(key: string, file: string): readonly string[] {

@@ -63,6 +63,16 @@ const BACKSLASH_G = /\\/g;
 
 const slashed = (id: string): string => id.replace(BACKSLASH_G, '/');
 
+// @why a map built inside a ring lacks the names the ring's root holds, so it is reused within its own walk only, never kept for a later one (test: test/exports-index.test.ts › a ring of barrel diamonds builds in time linear in its files and edges, with every name)
+function same_stack_answers(map: ExportMap, stack: ReadonlySet<string>): boolean {
+	let hits = 0;
+	for (const id of stack) {
+		if (map.cycles.has(id)) hits++;
+		else if (map.deps.has(id)) return false;
+	}
+	return hits === map.cycles.size;
+}
+
 interface FileChangeListener {
 	changed(id: string, change: Change): void;
 }
@@ -163,6 +173,7 @@ export class ExportIndex<Caller = void> implements FileChangeListener {
 interface Path<Caller> {
 	stack: ReadonlySet<string>;
 	caller: Caller;
+	ring: Map<string, ExportMap>;
 }
 
 type BuildAsk<Caller> = {
@@ -232,7 +243,7 @@ class Walk<Caller> {
 		if (this.#barrels.peek({ id }) !== undefined) return { id, build: null };
 		const shape = this.#index.shapes.get(id);
 		if (!shape || (!shape.pure && !this.#policy.forced(id, spec))) return { id, build: null };
-		return { id, build: { shape, path: { stack: new Set(), caller } } };
+		return { id, build: { shape, path: { stack: new Set(), caller, ring: new Map() } } };
 	}
 
 	#resolve(spec: string, importer: string, path: Path<Caller>): Promise<string | null> {
@@ -260,7 +271,11 @@ class Walk<Caller> {
 
 	async #build(map: ExportMap, shape: ModuleShape, outer: Path<Caller>): Promise<ExportMap> {
 		const id = map.id;
-		const path: Path<Caller> = { stack: new Set([...outer.stack, id]), caller: outer.caller };
+		const path: Path<Caller> = {
+			stack: new Set([...outer.stack, id]),
+			caller: outer.caller,
+			ring: outer.ring
+		};
 		const stars: { source: string; type_only: boolean }[] = [];
 		const explicit = new Set<string>();
 		for (const rec of shape.exports) {
@@ -347,14 +362,19 @@ class Walk<Caller> {
 			parent.provisional = true;
 			return null;
 		}
-		const shape = this.#index.shapes.get(id);
-		if (!shape || !shape.pure) return null;
-		const built = await this.#barrels.get({ id, build: { shape, path } });
-		if (built === STALE) {
-			parent.provisional = true;
-			return null;
+		let built = path.ring.get(id);
+		if (built === undefined || !same_stack_answers(built, path.stack)) {
+			const shape = this.#index.shapes.get(id);
+			if (!shape || !shape.pure) return null;
+			const got = await this.#barrels.get({ id, build: { shape, path } });
+			if (got === STALE) {
+				parent.provisional = true;
+				return null;
+			}
+			if (got === null) return null;
+			if (!got.provisional && got.cycles.size > 0) path.ring.set(id, got);
+			built = got;
 		}
-		if (built === null) return null;
 		if (built.provisional) parent.provisional = true;
 		for (const c of built.cycles) if (c !== parent.id) parent.cycles.add(c);
 		for (const d of built.deps) parent.deps.add(d);
