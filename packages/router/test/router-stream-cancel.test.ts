@@ -195,3 +195,67 @@ describe('a source whose cleanup fails as the visitor leaves', () => {
 		expect(warns.some((a) => String(a[0]).includes('request_cleanup_failed'))).toBe(true);
 	});
 });
+
+describe('a page generator as router.ts composes it, once the visitor leaves', () => {
+	function composed(fail_in_finally: boolean) {
+		const seen = { ended: 0 };
+		const close = () => {
+			seen.ended++;
+			if (fail_in_finally) throw new Error('cursor close failed');
+		};
+		async function* page(): AsyncGenerator<unknown> {
+			try {
+				for (let i = 0; ; i++) {
+					await sleep(10);
+					yield `<p>${i}</p>`;
+				}
+			} finally {
+				close();
+			}
+		}
+		const chunks = until_drained(
+			merge_chunks(
+				page_slot_chunks(page()),
+				late_region_chunks([{ id: 'r1', promise: new Promise(() => {}) }])
+			),
+			() => null
+		);
+		return { chunks, seen };
+	}
+
+	async function leave(chunks: AsyncGenerator<LateChunk>) {
+		const reader = stream_document(DOC, new Response(''), chunks).body!.getReader();
+		await reader.read();
+		await reader.read();
+		await reader.cancel();
+		await sleep(60);
+	}
+
+	it('runs the page generator’s finally exactly once', async () => {
+		const page = composed(false);
+		await leave(page.chunks);
+		expect(page.seen.ended).toBe(1);
+	});
+
+	it('says a throw from the page generator’s finally as request_cleanup_failed, never as an unhandled rejection', async () => {
+		const warns: unknown[][] = [];
+		const unheard: unknown[] = [];
+		const hear = (e: unknown) => void unheard.push(e);
+		const others = process.listeners('unhandledRejection');
+		process.removeAllListeners('unhandledRejection');
+		process.on('unhandledRejection', hear);
+		const spy = vi.spyOn(console, 'warn').mockImplementation((...a) => void warns.push(a));
+		try {
+			const page = composed(true);
+			await leave(page.chunks);
+			expect(page.seen.ended).toBe(1);
+		} finally {
+			spy.mockRestore();
+			process.off('unhandledRejection', hear);
+			for (const l of others) process.on('unhandledRejection', l);
+		}
+		const hit = warns.find((a) => String(a[0]).includes('request_cleanup_failed'));
+		expect((hit?.[1] as Error | undefined)?.message).toBe('cursor close failed');
+		expect(unheard).toEqual([]);
+	});
+});
