@@ -381,6 +381,8 @@ export function routes<const T extends KeyedTable<T>>(
 		let gen_rest: OwnedPage | null = null;
 		let gen_first_html: string | null = null;
 		if (is_stream_slot(node.component)) {
+			const request = request_scope(ctx.request);
+			if (request.closed) throw request.signal.reason;
 			const page_gen = own_page(
 				(
 					node.component as unknown as (
@@ -388,7 +390,7 @@ export function routes<const T extends KeyedTable<T>>(
 						d: Record<string, unknown>
 					) => AsyncGenerator<unknown>
 				)(ctx, data),
-				request_scope(ctx.request)
+				request
 			);
 			const it = page_gen.gen;
 			const first = await it.next();
