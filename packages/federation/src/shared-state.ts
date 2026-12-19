@@ -418,18 +418,27 @@ function binary(
 	});
 }
 
-const TYPED_ARRAY = binary(
-	[TYPED_PROTO],
-	{
-		brand: (v) => apply(typed_tag, v, []) !== undefined,
-		tag: (t) => apply(typed_tag, t, [])!,
-		direct: new Set(['subarray']),
-		indexed: true
-	},
-	typed_bytes,
-	(t, buffer) => construct(typed_kind(t), [buffer])
+const SUBARRAY: ReadonlySet<PropertyKey> = new Set(['subarray']);
+
+function typed_leaf(name: PropertyKey, kind: new (...args: unknown[]) => object): Leaf {
+	const out = binary(
+		[read(kind, 'prototype') as object, TYPED_PROTO],
+		{
+			brand: (v) => apply(typed_tag, v, []) === name,
+			tag: () => name as string,
+			direct: SUBARRAY,
+			indexed: true
+		},
+		typed_bytes,
+		(_, buffer) => construct(kind, [buffer])
+	);
+	(out.calls as Map<PropertyKey, Method>).set('subarray', subarray as Method);
+	return out;
+}
+
+const TYPED_LEAVES: ReadonlyMap<PropertyKey, Leaf> = new Map(
+	[...TYPED].map(([name, kind]) => [name, typed_leaf(name, kind)])
 );
-(TYPED_ARRAY.calls as Map<PropertyKey, Method>).set('subarray', subarray as Method);
 
 const ARRAY_BUFFER = binary(
 	[ArrayBuffer.prototype],
@@ -555,7 +564,6 @@ function temporal(name: string): Leaf {
 const LEAVES: readonly Leaf[] = [
 	DATE,
 	REGEXP,
-	TYPED_ARRAY,
 	ARRAY_BUFFER,
 	DATA_VIEW,
 	boxed(Number.prototype, 'Number'),
@@ -579,6 +587,8 @@ const LEAVES: readonly Leaf[] = [
 ];
 
 function leaf_of(t: object): Leaf | undefined {
+	const typed = apply(typed_tag, t, []);
+	if (typed !== undefined) return lookup(TYPED_LEAVES, typed);
 	for (let i = 0; i < LEAVES.length; i++) if (LEAVES[i]!.brand(t)) return LEAVES[i];
 	return undefined;
 }
@@ -618,7 +628,7 @@ const THROUGH_STATE: Partial<StringifyOperations> = {
 		const held = held_in_state(v);
 		if (!held) return BASE.viewInfo(v);
 		const { m, t } = held;
-		const typed = TYPED_ARRAY.brand(t);
+		const typed = apply(typed_tag, t, []) !== undefined;
 		const buffer = apply(typed ? typed_buffer : view_buffer, t, []);
 		const size = apply(typed ? typed_size : view_size, t, []);
 		return {
