@@ -1,7 +1,3 @@
-// A seeded generator of two child lists for the keyed morph: keyed items (with keys that repeat),
-// key-less elements, text and comments. The morph from the first list to the second must leave the
-// second list's markup. Node and browser tests share it, so both print the seed that failed.
-
 export const KEYED_FUZZ_SEEDS = 400;
 
 function mulberry32(seed: number): () => number {

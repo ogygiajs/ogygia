@@ -503,12 +503,16 @@ function reconcile_by_identity(parent: Element, new_nodes: ArrayLike<Node>, sets
 		if (new_nodes[i].nodeType === ELEMENT) render_tags.add((new_nodes[i] as Element).localName);
 
 	let by_key: Map<string, ChildNode> | null = null;
+	// of two old nodes with one key, only the later can be matched: the earlier waits here to be swept
+	const shadowed: ChildNode[] = [];
 	const by_tag = new Map<string, Element[]>();
 	const others: ChildNode[] = [];
 	let old_inner: Map<string, Element> | null = null;
 	for (let n: ChildNode | null = parent.firstChild; n; n = n.nextSibling) {
 		const k = key_of(n);
 		if (k !== null) {
+			const earlier = by_key?.get(k);
+			if (earlier !== undefined) shadowed.push(earlier);
 			(by_key ??= new Map()).set(k, n);
 		} else if (n.nodeType === ELEMENT) {
 			if (!render_made(n, render_tags)) continue;
@@ -597,9 +601,8 @@ function reconcile_by_identity(parent: Element, new_nodes: ArrayLike<Node>, sets
 
 	for (const list of by_tag.values())
 		for (const el of list) if (!claimed.has(el) && el.parentNode === parent) parent.removeChild(el);
-	if (by_key)
-		for (const n of by_key.values())
-			if (n.parentNode === parent && render_made(n, render_tags)) parent.removeChild(n);
+	for (const n of by_key ? [...shadowed, ...by_key.values()] : shadowed)
+		if (n.parentNode === parent && render_made(n, render_tags)) parent.removeChild(n);
 	if (slotted) {
 		for (const o of others)
 			if (!claimed.has(o) && o.parentNode === parent && is_block_marker(o)) parent.removeChild(o);
