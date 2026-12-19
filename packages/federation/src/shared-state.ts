@@ -781,6 +781,12 @@ class StateMembrane {
 			const d = own_descriptor(t, p);
 			if (d && has_own(d, 'value')) d.value = this.wrap(d.value);
 			return d;
+		},
+		deleteProperty: (t, p) => {
+			if (!has_own(t, p)) return true;
+			const ok = remove(t, p);
+			if (ok) this.#publish();
+			return ok;
 		}
 	};
 
@@ -792,12 +798,6 @@ class StateMembrane {
 			if (typeof v !== 'function') return this.#own(t, p, v);
 			const insert = is_array(t) ? lookup(ARRAY_INSERTS, p) : undefined;
 			return insert ? (...args: unknown[]) => insert(this, t as unknown[], proxy, args) : v;
-		},
-		deleteProperty: (t, p) => {
-			if (!has_own(t, p)) return true;
-			const ok = remove(t, p);
-			if (ok) this.#publish();
-			return ok;
 		}
 	} as ProxyHandler<object>;
 
