@@ -3378,11 +3378,11 @@
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > intrinsic",
-			"reason": "module init, run once per captured Map, Set, Array, Date or RegExp operation at load: one Reflect.get; no input, nothing to scale"
+			"reason": "module init, run once per captured Map, Set, WeakMap, Date or RegExp operation at load: one Reflect.get; no input, nothing to scale"
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > accessor",
-			"reason": "module init, run twice at load (the Map and Set size getters): one descriptor read; no input, nothing to scale"
+			"reason": "module init, run once per captured getter at load (Map and Set size, RegExp source and flags): one descriptor read; no input, nothing to scale"
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > next_of",
@@ -3391,6 +3391,14 @@
 		{
 			"id": "packages/federation/src/shared-state.ts > own_methods",
 			"reason": "module init, run twice at load: lists Date.prototype's and RegExp.prototype's own methods, one descriptor read per key; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > filter:0~371fe0",
+			"reason": "module init, run once at load: keeps the RegExp flag getters this runtime has, one descriptor read per flag (eight); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > map:0~abdd3d",
+			"reason": "module init, run once at load: captures each RegExp flag getter, one descriptor read per flag (eight); no input, nothing to scale"
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > filter:0~64bd71",

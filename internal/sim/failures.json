@@ -3998,6 +3998,12 @@
 			"name": "Object.preventExtensions on a nested object throws before it changes anything"
 		},
 		{
+			"site": "packages/federation/src/shared-state.ts > branded > catch:0",
+			"reason": "`catch { return false; }`: a captured getter throws exactly when the value lacks its internal slot, so the catch is the brand check answering no: proved: the catch made to rethrow turns the test red, twice",
+			"test": "packages/federation/test/shared-state.test.ts",
+			"name": "Set#clear empties the stored set and publishes, and clearing an empty set publishes nothing"
+		},
+		{
 			"site": "packages/federation/src/shared-state.ts > fail > throw:0",
 			"reason": "`throw new kind(message);`: the one TypeError or RangeError a Map or Set method of the state throws for a bad argument or receiver, as the built-in does: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",

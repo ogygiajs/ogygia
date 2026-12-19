@@ -76,16 +76,34 @@ interface Step {
 	value?: unknown;
 }
 
+const {
+	apply,
+	construct,
+	defineProperty: define,
+	deleteProperty: remove,
+	get: read,
+	getOwnPropertyDescriptor: own_descriptor,
+	getPrototypeOf: proto_of
+} = Reflect;
+const has_own = Object.hasOwn;
+const is_same = Object.is;
+const is_array = Array.isArray;
+const OwnProxy = Proxy;
+const OwnWeakMap = WeakMap;
+const OwnDate = Date;
+const OwnRegExp = RegExp;
+const OBJECT_PROTO = Object.prototype;
+
 function intrinsic<F>(owner: object, key: PropertyKey): F {
-	return Reflect.get(owner, key) as F;
+	return read(owner, key) as F;
 }
 
 function accessor<F>(owner: object, key: PropertyKey): F {
-	return Reflect.getOwnPropertyDescriptor(owner, key)!.get as F;
+	return own_descriptor(owner, key)!.get as F;
 }
 
 function next_of(kind: new () => object, iterate: Native<[], object>): Native<[], Step> {
-	return intrinsic(Reflect.getPrototypeOf(iterate.call(new kind()))!, 'next');
+	return intrinsic(proto_of(apply(iterate, new kind(), []))!, 'next');
 }
 
 const map_get = intrinsic<Native<[unknown]>>(Map.prototype, 'get');
@@ -96,7 +114,7 @@ const map_clear = intrinsic<Native<[]>>(Map.prototype, 'clear');
 const map_size = accessor<Native<[], number>>(Map.prototype, 'size');
 const map_entries = intrinsic<Native<[], object>>(Map.prototype, 'entries');
 const map_next = next_of(Map, map_entries);
-const MAP_UPSERTS = typeof Reflect.get(Map.prototype, 'getOrInsertComputed') === 'function';
+const MAP_UPSERTS = typeof read(Map.prototype, 'getOrInsertComputed') === 'function';
 const set_has = intrinsic<Native<[unknown], boolean>>(Set.prototype, 'has');
 const set_add = intrinsic<Native<[unknown]>>(Set.prototype, 'add');
 const set_delete = intrinsic<Native<[unknown], boolean>>(Set.prototype, 'delete');
@@ -104,21 +122,59 @@ const set_clear = intrinsic<Native<[]>>(Set.prototype, 'clear');
 const set_size = accessor<Native<[], number>>(Set.prototype, 'size');
 const set_values = intrinsic<Native<[], object>>(Set.prototype, 'values');
 const set_next = next_of(Set, set_values);
+const weak_get = intrinsic<Native<[unknown], object | undefined>>(WeakMap.prototype, 'get');
+const weak_set = intrinsic<Native<[object, object]>>(WeakMap.prototype, 'set');
 const date_get_time = intrinsic<Native<[], number>>(Date.prototype, 'getTime');
-const regexp_to_string = intrinsic<Native<[], string>>(RegExp.prototype, 'toString');
+const date_set_time = intrinsic<Native<[number], number>>(Date.prototype, 'setTime');
 const regexp_source = accessor<Native<[], string>>(RegExp.prototype, 'source');
+const regexp_compile = intrinsic<Native<[object]> | undefined>(RegExp.prototype, 'compile');
+const REGEXP_FLAGS = [
+	['d', 'hasIndices'],
+	['g', 'global'],
+	['i', 'ignoreCase'],
+	['m', 'multiline'],
+	['s', 'dotAll'],
+	['u', 'unicode'],
+	['v', 'unicodeSets'],
+	['y', 'sticky']
+]
+	.filter(([, key]) => own_descriptor(RegExp.prototype, key!) !== undefined)
+	.map(([flag, key]) => ({
+		flag: flag!,
+		get: accessor<Native<[], boolean>>(RegExp.prototype, key!)
+	}));
 
 function own_methods(proto: object): ReadonlyMap<PropertyKey, Method> {
 	const methods = new Map<PropertyKey, Method>();
 	for (const key of Reflect.ownKeys(proto)) {
-		const value = Reflect.getOwnPropertyDescriptor(proto, key)!.value as unknown;
+		const value = own_descriptor(proto, key)!.value as unknown;
 		if (key !== 'constructor' && typeof value === 'function') methods.set(key, value as Method);
 	}
 	return methods;
 }
 
-const DATE_CALLS = own_methods(Date.prototype);
-const REGEXP_CALLS = own_methods(RegExp.prototype);
+function own_getters(proto: object): ReadonlyMap<PropertyKey, Native> {
+	const getters = new Map<PropertyKey, Native>();
+	for (const key of Reflect.ownKeys(proto)) {
+		const get = own_descriptor(proto, key)!.get;
+		if (get) getters.set(key, get as Native);
+	}
+	return getters;
+}
+
+function lookup<V>(table: ReadonlyMap<PropertyKey, V>, key: PropertyKey): V | undefined {
+	return apply(map_get, table, [key]) as V | undefined;
+}
+
+function entry_of(store: Store, name: string): Entry | undefined {
+	return apply(map_get, store.map, [name]) as Entry | undefined;
+}
+
+/** A data descriptor with no prototype, so the engine reads no field of it from Object.prototype. */
+function value_of(value: unknown): PropertyDescriptor {
+	return { __proto__: null, value } as PropertyDescriptor;
+}
+
 const DONE = Symbol('done');
 
 function fail(kind: ErrorConstructor, message: string): never {
@@ -139,37 +195,89 @@ function publish_once_per_microtask(name: string): () => void {
 		tasks.micro(() => {
 			queued = false;
 			const store = page_store();
-			store.map.get(name)!.version++;
+			entry_of(store, name)!.version++;
 			store.target.dispatchEvent(new CustomEvent('og:shared', { detail: name }));
 		});
 	};
 }
 
-function is_regexp(v: object): boolean {
+function branded(check: Native<[], unknown>, v: object): boolean {
 	try {
-		regexp_source.call(v);
+		apply(check, v, []);
 		return true;
-		// oxlint-disable-next-line ogygia/no-silent-failures -- the getter throws exactly when v is no RegExp: the throw is the answer
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a captured getter throws exactly when v lacks its internal slot: the throw is the answer
 	} catch {
 		return false;
 	}
 }
 
-function leaf_state(t: object): unknown {
-	return t instanceof Date
-		? date_get_time.call(t)
-		: `${String((t as RegExp).lastIndex)}/${regexp_to_string.call(t)}`;
+function flags_of(r: object): string {
+	let flags = '';
+	for (let i = 0; i < REGEXP_FLAGS.length; i++) {
+		const f = REGEXP_FLAGS[i]!;
+		if (apply(f.get, r, [])) flags += f.flag;
+	}
+	return flags;
 }
+
+interface Leaf {
+	calls: ReadonlyMap<PropertyKey, Method>;
+	getters: ReadonlyMap<PropertyKey, Native>;
+	copy(t: object): object;
+	settle(t: object, copy: object): boolean;
+}
+
+const DATE: Leaf = {
+	calls: own_methods(Date.prototype),
+	getters: own_getters(Date.prototype),
+	copy: (t) => construct(OwnDate, [apply(date_get_time, t, [])]),
+	settle: (t, copy) => {
+		const time = apply(date_get_time, copy, []);
+		if (is_same(time, apply(date_get_time, t, []))) return false;
+		apply(date_set_time, t, [time]);
+		return true;
+	}
+};
+
+const REGEXP: Leaf = {
+	calls: own_methods(RegExp.prototype),
+	getters: own_getters(RegExp.prototype),
+	copy: (t) => {
+		const copy = construct(OwnRegExp, [apply(regexp_source, t, []), flags_of(t)]);
+		define(copy, 'lastIndex', value_of(read(t, 'lastIndex')));
+		return copy;
+	},
+	settle: (t, copy) => {
+		let changed = false;
+		const source = apply(regexp_source, copy, []);
+		if (source !== apply(regexp_source, t, []) || flags_of(copy) !== flags_of(t)) {
+			apply(regexp_compile!, t, [copy]);
+			changed = true;
+		}
+		const last = read(copy, 'lastIndex');
+		if (!is_same(last, read(t, 'lastIndex'))) {
+			define(t, 'lastIndex', value_of(last));
+			changed = true;
+		}
+		return changed;
+	}
+};
 
 type Insert = (m: StateMembrane, t: unknown[], proxy: unknown, args: unknown[]) => unknown;
 
 function put(t: object, k: number, v: unknown): void {
-	Reflect.defineProperty(t, k, { value: v, writable: true, enumerable: true, configurable: true });
+	define(t, k, {
+		__proto__: null,
+		value: v,
+		writable: true,
+		enumerable: true,
+		configurable: true
+	} as PropertyDescriptor);
 }
 
 function move(t: unknown[], from: number, to: number): void {
-	if (Object.hasOwn(t, from)) put(t, to, t[from]);
-	else Reflect.deleteProperty(t, to);
+	if (has_own(t, from)) put(t, to, t[from]);
+	else remove(t, to);
 }
 
 function integer(v: unknown): number {
@@ -195,7 +303,7 @@ function splice(m: StateMembrane, t: unknown[], at: number, removing: number, it
 	else if (n > removing)
 		for (let k = len - removing; k > at; k--) move(t, k + removing - 1, k + n - 1);
 	for (let i = 0; i < n; i++) put(t, at + i, items[i]);
-	Reflect.defineProperty(t, 'length', { value: len - removing + n });
+	define(t, 'length', value_of(len - removing + n));
 	m.publish();
 }
 
@@ -230,9 +338,9 @@ const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Ins
 			const items = admit_all(m, args, 2);
 			const removed: unknown[] = [];
 			for (let i = 0; i < removing; i++) {
-				if (Object.hasOwn(t, at + i)) put(removed, i, m.wrap(t[at + i]));
+				if (has_own(t, at + i)) put(removed, i, m.wrap(t[at + i]));
 			}
-			Reflect.defineProperty(removed, 'length', { value: removing });
+			define(removed, 'length', value_of(removing));
 			if (removing > 0 || items.length > 0) splice(m, t, at, removing, items);
 			return removed;
 		}
@@ -246,7 +354,7 @@ const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Ins
 			const to = args[2] === undefined ? len : index(args[2], len);
 			let changed = false;
 			for (let k = from; k < to; k++) {
-				if (!Object.hasOwn(t, k) || !Object.is(t[k], value)) changed = true;
+				if (!has_own(t, k) || !is_same(t[k], value)) changed = true;
 				put(t, k, value);
 			}
 			if (changed) m.publish();
@@ -256,8 +364,8 @@ const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Ins
 ]);
 
 function same(own: PropertyDescriptor | undefined, d: PropertyDescriptor): boolean {
-	if (own === undefined || !Object.hasOwn(own, 'value')) return false;
-	if (Object.hasOwn(d, 'value') && !Object.is(own.value, d.value)) return false;
+	if (own === undefined || !has_own(own, 'value')) return false;
+	if (has_own(d, 'value') && !is_same(own.value, d.value)) return false;
 	return (
 		(d.writable === undefined || d.writable === own.writable) &&
 		(d.enumerable === undefined || d.enumerable === own.enumerable) &&
@@ -268,8 +376,8 @@ function same(own: PropertyDescriptor | undefined, d: PropertyDescriptor): boole
 class StateMembrane {
 	#name: string;
 	#publish: () => void;
-	#target_of_proxy = new WeakMap<object, object>();
-	#proxy_of_target = new WeakMap<object, object>();
+	#target_of_proxy = new OwnWeakMap<object, object>();
+	#proxy_of_target = new OwnWeakMap<object, object>();
 	#map: ProxyHandler<object> | undefined;
 	#set: ProxyHandler<object> | undefined;
 
@@ -280,89 +388,93 @@ class StateMembrane {
 
 	#writes: ProxyHandler<object> = {
 		defineProperty: (t, p, d) => {
-			const own = Reflect.getOwnPropertyDescriptor(t, p);
+			const own = own_descriptor(t, p);
 			const admitted = this.#admit_descriptor(p, d, own);
-			const ok = Reflect.defineProperty(t, p, admitted);
+			const ok = define(t, p, admitted);
 			if (ok && !same(own, admitted)) this.#publish();
 			return ok;
 		},
 		setPrototypeOf: (t, proto) => {
-			if (proto === Reflect.getPrototypeOf(t)) return true;
+			if (proto === proto_of(t)) return true;
 			throw this.#not_plain("Cannot change a value's prototype");
 		},
 		preventExtensions: () => {
 			throw this.#not_plain('Cannot freeze, seal or make a value non-extensible');
 		},
 		getOwnPropertyDescriptor: (t, p) => {
-			const d = Reflect.getOwnPropertyDescriptor(t, p);
-			if (d && 'value' in d) d.value = this.wrap(d.value);
+			const d = own_descriptor(t, p);
+			if (d && has_own(d, 'value')) d.value = this.wrap(d.value);
 			return d;
 		}
 	};
 
-	#plain: ProxyHandler<object> = {
+	#plain = {
+		__proto__: null,
 		...this.#writes,
 		get: (t, p, proxy) => {
-			const v = Reflect.get(t, p);
+			const v = read(t, p, proxy);
 			if (typeof v !== 'function') return this.#own(t, p, v);
-			const insert = Array.isArray(t) ? ARRAY_INSERTS.get(p) : undefined;
+			const insert = is_array(t) ? lookup(ARRAY_INSERTS, p) : undefined;
 			return insert ? (...args: unknown[]) => insert(this, t as unknown[], proxy, args) : v;
 		},
 		deleteProperty: (t, p) => {
-			if (!Object.hasOwn(t, p)) return true;
-			const ok = Reflect.deleteProperty(t, p);
+			if (!has_own(t, p)) return true;
+			const ok = remove(t, p);
 			if (ok) this.#publish();
 			return ok;
 		}
-	};
+	} as ProxyHandler<object>;
 
 	#keyed_handler(
 		methods: ReadonlyMap<PropertyKey, Method>,
 		size: Native<[], number>
 	): ProxyHandler<object> {
 		return {
+			__proto__: null,
 			...this.#writes,
 			get: (t, p, proxy) => {
-				if (Object.hasOwn(t, p)) return this.#own(t, p, Reflect.get(t, p));
-				if (p === 'size') return size.call(t);
-				return methods.get(p) ?? Reflect.get(t, p, proxy);
+				if (has_own(t, p)) return this.#own(t, p, read(t, p));
+				if (p === 'size') return apply(size, t, []);
+				return lookup(methods, p) ?? read(t, p, proxy);
 			}
-		};
+		} as ProxyHandler<object>;
 	}
 
-	#leaf_handler(calls: ReadonlyMap<PropertyKey, Method>): ProxyHandler<object> {
+	#leaf_handler(kind: Leaf): ProxyHandler<object> {
 		return {
+			__proto__: null,
 			...this.#writes,
 			get: (t, p, proxy) => {
-				const v = Reflect.get(t, p);
-				if (typeof v !== 'function') return this.#own(t, p, v);
-				const call = calls.get(p);
-				return call ? this.#leaf(t, call, proxy) : v;
+				if (has_own(t, p)) return this.#own(t, p, read(t, p));
+				const call = lookup(kind.calls, p);
+				if (call) return this.#leaf(t, kind, call, proxy);
+				const getter = lookup(kind.getters, p);
+				return getter ? apply(getter, kind.copy(t), []) : read(t, p, proxy);
 			}
-		};
+		} as ProxyHandler<object>;
 	}
 
-	#date = this.#leaf_handler(DATE_CALLS);
-	#regexp = this.#leaf_handler(REGEXP_CALLS);
+	#date = this.#leaf_handler(DATE);
+	#regexp = this.#leaf_handler(REGEXP);
 
 	#own(t: object, p: PropertyKey, v: unknown): unknown {
-		if (v === null || typeof v !== 'object' || !Object.hasOwn(t, p)) return v;
+		if (v === null || typeof v !== 'object' || !has_own(t, p)) return v;
 		return this.wrap(v);
 	}
 
-	#leaf(t: object, m: Method, proxy: unknown): (...args: unknown[]) => unknown {
+	#leaf(t: object, kind: Leaf, m: Method, proxy: unknown): (...args: unknown[]) => unknown {
 		return (...args) => {
-			if (args.length > 0 && m === REGEXP_CALLS.get('compile')) args[0] = this.#pattern(args[0]);
-			const before = leaf_state(t);
-			const r = Reflect.apply(m, t, args);
-			if (!Object.is(leaf_state(t), before)) this.#publish();
-			return r === t ? proxy : r;
+			if (args.length > 0 && m === regexp_compile) args[0] = this.#pattern(args[0]);
+			const copy = kind.copy(t);
+			const r = apply(m, copy, args);
+			if (kind.settle(t, copy)) this.#publish();
+			return r === copy ? proxy : r;
 		};
 	}
 
 	#pattern(arg: unknown): unknown {
-		const t = typeof arg === 'object' && arg !== null ? this.#target_of_proxy.get(arg) : undefined;
-		return t !== undefined && is_regexp(t) ? t : arg;
+		const t = this.unwrap(arg);
+		return t !== arg && branded(regexp_source, t as object) ? t : arg;
 	}
 
 	#not_plain(reason: string): Error {
@@ -374,20 +486,19 @@ class StateMembrane {
 	}
 
 	target(self: unknown): object {
-		const t =
-			typeof self === 'object' && self !== null ? this.#target_of_proxy.get(self) : undefined;
+		const t = apply(weak_get, this.#target_of_proxy, [self]);
 		return t ?? fail(TypeError, 'A method of a value in shared state was called on another value');
 	}
 
 	unwrap(value: unknown): unknown {
 		if (value === null || typeof value !== 'object') return value;
-		return this.#target_of_proxy.get(value) ?? value;
+		return apply(weak_get, this.#target_of_proxy, [value]) ?? value;
 	}
 
 	admit(value: unknown): unknown {
 		if (typeof value === 'object') {
 			if (value === null) return value;
-			return this.#target_of_proxy.get(value) ?? snapshot(this.#name, value);
+			return apply(weak_get, this.#target_of_proxy, [value]) ?? snapshot(this.#name, value);
 		}
 		if (typeof value === 'function' || typeof value === 'symbol')
 			return snapshot(this.#name, value);
@@ -400,36 +511,42 @@ class StateMembrane {
 		own: PropertyDescriptor | undefined
 	): PropertyDescriptor {
 		if (typeof p === 'symbol') throw this.#not_plain(`Cannot use a symbol as a key (${String(p)})`);
-		if ('get' in d || 'set' in d) {
+		if (has_own(d, 'get') || has_own(d, 'set')) {
 			throw this.#not_plain(`Cannot define a getter or setter (property: ${p})`);
 		}
-		if (!(d.writable ?? own?.writable ?? false)) {
+		const out = { __proto__: null } as PropertyDescriptor;
+		if (has_own(d, 'writable')) out.writable = d.writable;
+		if (has_own(d, 'enumerable')) out.enumerable = d.enumerable;
+		if (has_own(d, 'configurable')) out.configurable = d.configurable;
+		if (!(out.writable ?? own?.writable ?? false)) {
 			throw this.#not_plain(`Cannot define a read-only property (property: ${p})`);
 		}
-		if (!(d.configurable ?? own?.configurable ?? false) && own?.configurable !== false) {
+		if (!(out.configurable ?? own?.configurable ?? false) && own?.configurable !== false) {
 			throw this.#not_plain(`Cannot define a non-configurable property (property: ${p})`);
 		}
-		if ('value' in d) d.value = this.admit(d.value);
-		return d;
+		if (has_own(d, 'value')) out.value = this.admit(d.value);
+		return out;
 	}
 
 	#handler(value: object): ProxyHandler<object> {
-		if (value instanceof Map)
+		const proto = proto_of(value);
+		if (proto === OBJECT_PROTO || proto === null || is_array(value)) return this.#plain;
+		if (branded(map_size, value))
 			return (this.#map ??= this.#keyed_handler(map_methods(this), map_size));
-		if (value instanceof Set)
+		if (branded(set_size, value))
 			return (this.#set ??= this.#keyed_handler(set_methods(this), set_size));
-		if (value instanceof Date) return this.#date;
-		if (value instanceof RegExp) return this.#regexp;
+		if (branded(date_get_time, value)) return this.#date;
+		if (branded(regexp_source, value)) return this.#regexp;
 		return this.#plain;
 	}
 
 	wrap(value: unknown): unknown {
 		if (value === null || typeof value !== 'object') return value;
-		const made = this.#proxy_of_target.get(value);
+		const made = apply(weak_get, this.#proxy_of_target, [value]);
 		if (made) return made;
-		const proxy = new Proxy(value, this.#handler(value));
-		this.#proxy_of_target.set(value, proxy);
-		this.#target_of_proxy.set(proxy, value);
+		const proxy = new OwnProxy(value, this.#handler(value));
+		apply(weak_set, this.#proxy_of_target, [value, proxy]);
+		apply(weak_set, this.#target_of_proxy, [proxy, value]);
 		return proxy;
 	}
 }
@@ -439,7 +556,7 @@ function* handed_entries(
 	it: object,
 	pick: 'keys' | 'values' | 'entries'
 ): Generator<unknown, undefined> {
-	for (let r = map_next.call(it); !r.done; r = map_next.call(it)) {
+	for (let r = apply(map_next, it, []); !r.done; r = apply(map_next, it, [])) {
 		const pair = r.value as unknown[];
 		if (pick === 'keys') yield m.wrap(pair[0]);
 		else if (pick === 'values') yield m.wrap(pair[1]);
@@ -452,7 +569,7 @@ function* handed_members(
 	it: object,
 	pairs: boolean
 ): Generator<unknown, undefined> {
-	for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+	for (let r = apply(set_next, it, []); !r.done; r = apply(set_next, it, [])) {
 		const member = m.wrap(r.value);
 		yield pairs ? [member, member] : member;
 	}
@@ -460,27 +577,28 @@ function* handed_members(
 
 function members(m: StateMembrane, t: object): Set<unknown> {
 	const out = new Set<unknown>();
-	const it = set_values.call(t);
-	for (let r = set_next.call(it); !r.done; r = set_next.call(it)) out.add(m.wrap(r.value));
+	const it = apply(set_values, t, []);
+	for (let r = apply(set_next, it, []); !r.done; r = apply(set_next, it, []))
+		apply(set_add, out, [m.wrap(r.value)]);
 	return out;
 }
 
 function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 	const items = (pick: 'keys' | 'values' | 'entries'): Method =>
 		function (this: unknown) {
-			return handed_entries(m, map_entries.call(m.target(this)), pick);
+			return handed_entries(m, apply(map_entries, m.target(this), []), pick);
 		};
 	const methods = new Map<PropertyKey, Method>([
 		[
 			'get',
 			function (this: unknown, k: unknown) {
-				return m.wrap(map_get.call(m.target(this), m.unwrap(k)));
+				return m.wrap(apply(map_get, m.target(this), [m.unwrap(k)]));
 			}
 		],
 		[
 			'has',
 			function (this: unknown, k: unknown) {
-				return map_has.call(m.target(this), m.unwrap(k));
+				return apply(map_has, m.target(this), [m.unwrap(k)]);
 			}
 		],
 		[
@@ -489,8 +607,8 @@ function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 				const t = m.target(this);
 				const key = m.admit(k);
 				const value = m.admit(v);
-				if (map_has.call(t, key) && Object.is(map_get.call(t, key), value)) return this;
-				map_set.call(t, key, value);
+				if (apply(map_has, t, [key]) && is_same(apply(map_get, t, [key]), value)) return this;
+				apply(map_set, t, [key, value]);
 				m.publish();
 				return this;
 			}
@@ -498,7 +616,7 @@ function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 		[
 			'delete',
 			function (this: unknown, k: unknown) {
-				const removed = map_delete.call(m.target(this), m.unwrap(k));
+				const removed = apply(map_delete, m.target(this), [m.unwrap(k)]);
 				if (removed) m.publish();
 				return removed;
 			}
@@ -507,19 +625,19 @@ function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 			'clear',
 			function (this: unknown) {
 				const t = m.target(this);
-				if (map_size.call(t) === 0) return;
-				map_clear.call(t);
+				if (apply(map_size, t, []) === 0) return;
+				apply(map_clear, t, []);
 				m.publish();
 			}
 		],
 		[
 			'forEach',
 			function (this: unknown, fn: unknown, self: unknown) {
-				const it = map_entries.call(m.target(this));
+				const it = apply(map_entries, m.target(this), []);
 				const call = callable(fn);
-				for (let r = map_next.call(it); !r.done; r = map_next.call(it)) {
+				for (let r = apply(map_next, it, []); !r.done; r = apply(map_next, it, [])) {
 					const pair = r.value as unknown[];
-					Reflect.apply(call, self, [m.wrap(pair[1]), m.wrap(pair[0]), this]);
+					apply(call, self, [m.wrap(pair[1]), m.wrap(pair[0]), this]);
 				}
 			}
 		],
@@ -532,9 +650,9 @@ function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 		methods.set('getOrInsert', function (this: unknown, k: unknown, v: unknown) {
 			const t = m.target(this);
 			const key = m.admit(k);
-			if (map_has.call(t, key)) return m.wrap(map_get.call(t, key));
+			if (apply(map_has, t, [key])) return m.wrap(apply(map_get, t, [key]));
 			const value = m.admit(v);
-			map_set.call(t, key, value);
+			apply(map_set, t, [key, value]);
 			m.publish();
 			return m.wrap(value);
 		});
@@ -543,9 +661,9 @@ function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 			const call = callable(fn);
 			const admitted = m.admit(k);
 			const key = admitted === 0 ? 0 : admitted;
-			if (map_has.call(t, key)) return m.wrap(map_get.call(t, key));
-			const value = m.admit(Reflect.apply(call, undefined, [m.wrap(key)]));
-			map_set.call(t, key, value);
+			if (apply(map_has, t, [key])) return m.wrap(apply(map_get, t, [key]));
+			const value = m.admit(apply(call, undefined, [m.wrap(key)]));
+			apply(map_set, t, [key, value]);
 			m.publish();
 			return m.wrap(value);
 		});
@@ -577,7 +695,7 @@ function set_like(other: unknown): SetLike {
 }
 
 function in_other(rec: SetLike, member: unknown): boolean {
-	return Boolean(Reflect.apply(rec.has, rec.other, [member]));
+	return Boolean(apply(rec.has, rec.other, [member]));
 }
 
 interface Keys {
@@ -586,14 +704,14 @@ interface Keys {
 }
 
 function open_keys(rec: SetLike): Keys {
-	const it: unknown = Reflect.apply(rec.keys, rec.other, []);
+	const it: unknown = apply(rec.keys, rec.other, []);
 	if (it === null || typeof it !== 'object')
 		fail(TypeError, "A set-like's keys() must return an iterator");
 	return { it, next: (it as { next: Method }).next };
 }
 
 function step(keys: Keys): unknown {
-	const r: unknown = Reflect.apply(keys.next, keys.it, []);
+	const r: unknown = apply(keys.next, keys.it, []);
 	if (r === null || typeof r !== 'object') fail(TypeError, 'An iterator result must be an object');
 	if ((r as Step).done) return DONE;
 	const v = (r as Step).value;
@@ -603,20 +721,20 @@ function step(keys: Keys): unknown {
 function close(keys: Keys): void {
 	const ret = (keys.it as { return?: unknown }).return;
 	if (ret === undefined || ret === null) return;
-	const r: unknown = Reflect.apply(ret as Method, keys.it, []);
+	const r: unknown = apply(ret as Method, keys.it, []);
 	if (r === null || typeof r !== 'object') fail(TypeError, 'An iterator result must be an object');
 }
 
 function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 	const items = (pairs: boolean): Method =>
 		function (this: unknown) {
-			return handed_members(m, set_values.call(m.target(this)), pairs);
+			return handed_members(m, apply(set_values, m.target(this), []), pairs);
 		};
 	return new Map<PropertyKey, Method>([
 		[
 			'has',
 			function (this: unknown, v: unknown) {
-				return set_has.call(m.target(this), m.unwrap(v));
+				return apply(set_has, m.target(this), [m.unwrap(v)]);
 			}
 		],
 		[
@@ -624,8 +742,8 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 			function (this: unknown, v: unknown) {
 				const t = m.target(this);
 				const value = m.admit(v);
-				if (set_has.call(t, value)) return this;
-				set_add.call(t, value);
+				if (apply(set_has, t, [value])) return this;
+				apply(set_add, t, [value]);
 				m.publish();
 				return this;
 			}
@@ -633,7 +751,7 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 		[
 			'delete',
 			function (this: unknown, v: unknown) {
-				const removed = set_delete.call(m.target(this), m.unwrap(v));
+				const removed = apply(set_delete, m.target(this), [m.unwrap(v)]);
 				if (removed) m.publish();
 				return removed;
 			}
@@ -642,19 +760,19 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 			'clear',
 			function (this: unknown) {
 				const t = m.target(this);
-				if (set_size.call(t) === 0) return;
-				set_clear.call(t);
+				if (apply(set_size, t, []) === 0) return;
+				apply(set_clear, t, []);
 				m.publish();
 			}
 		],
 		[
 			'forEach',
 			function (this: unknown, fn: unknown, self: unknown) {
-				const it = set_values.call(m.target(this));
+				const it = apply(set_values, m.target(this), []);
 				const call = callable(fn);
-				for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+				for (let r = apply(set_next, it, []); !r.done; r = apply(set_next, it, [])) {
 					const member = m.wrap(r.value);
-					Reflect.apply(call, self, [member, member, this]);
+					apply(call, self, [member, member, this]);
 				}
 			}
 		],
@@ -668,7 +786,7 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 				const t = m.target(this);
 				const keys = open_keys(set_like(other));
 				const out = members(m, t);
-				for (let v = step(keys); v !== DONE; v = step(keys)) out.add(v);
+				for (let v = step(keys); v !== DONE; v = step(keys)) apply(set_add, out, [v]);
 				return out;
 			}
 		],
@@ -678,17 +796,17 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 				const t = m.target(this);
 				const rec = set_like(other);
 				const out = new Set<unknown>();
-				if (set_size.call(t) <= rec.size) {
-					const it = set_values.call(t);
-					for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+				if (apply(set_size, t, []) <= rec.size) {
+					const it = apply(set_values, t, []);
+					for (let r = apply(set_next, it, []); !r.done; r = apply(set_next, it, [])) {
 						const member = m.wrap(r.value);
-						if (in_other(rec, member)) out.add(member);
+						if (in_other(rec, member)) apply(set_add, out, [member]);
 					}
 					return out;
 				}
 				const keys = open_keys(rec);
 				for (let v = step(keys); v !== DONE; v = step(keys)) {
-					if (set_has.call(t, m.unwrap(v))) out.add(v);
+					if (apply(set_has, t, [m.unwrap(v)])) apply(set_add, out, [v]);
 				}
 				return out;
 			}
@@ -699,12 +817,15 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 				const t = m.target(this);
 				const rec = set_like(other);
 				const out = members(m, t);
-				if (set_size.call(t) <= rec.size) {
-					for (const member of out) if (in_other(rec, member)) out.delete(member);
+				if (apply(set_size, t, []) <= rec.size) {
+					const it = apply(set_values, out, []);
+					for (let r = apply(set_next, it, []); !r.done; r = apply(set_next, it, [])) {
+						if (in_other(rec, r.value)) apply(set_delete, out, [r.value]);
+					}
 					return out;
 				}
 				const keys = open_keys(rec);
-				for (let v = step(keys); v !== DONE; v = step(keys)) out.delete(v);
+				for (let v = step(keys); v !== DONE; v = step(keys)) apply(set_delete, out, [v]);
 				return out;
 			}
 		],
@@ -715,8 +836,8 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 				const keys = open_keys(set_like(other));
 				const out = members(m, t);
 				for (let v = step(keys); v !== DONE; v = step(keys)) {
-					if (set_has.call(t, m.unwrap(v))) out.delete(v);
-					else out.add(v);
+					if (apply(set_has, t, [m.unwrap(v)])) apply(set_delete, out, [v]);
+					else apply(set_add, out, [v]);
 				}
 				return out;
 			}
@@ -726,9 +847,9 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 			function (this: unknown, other: unknown) {
 				const t = m.target(this);
 				const rec = set_like(other);
-				if (set_size.call(t) > rec.size) return false;
-				const it = set_values.call(t);
-				for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+				if (apply(set_size, t, []) > rec.size) return false;
+				const it = apply(set_values, t, []);
+				for (let r = apply(set_next, it, []); !r.done; r = apply(set_next, it, [])) {
 					if (!in_other(rec, m.wrap(r.value))) return false;
 				}
 				return true;
@@ -739,10 +860,10 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 			function (this: unknown, other: unknown) {
 				const t = m.target(this);
 				const rec = set_like(other);
-				if (set_size.call(t) < rec.size) return false;
+				if (apply(set_size, t, []) < rec.size) return false;
 				const keys = open_keys(rec);
 				for (let v = step(keys); v !== DONE; v = step(keys)) {
-					if (!set_has.call(t, m.unwrap(v))) {
+					if (!apply(set_has, t, [m.unwrap(v)])) {
 						close(keys);
 						return false;
 					}
@@ -755,16 +876,16 @@ function set_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 			function (this: unknown, other: unknown) {
 				const t = m.target(this);
 				const rec = set_like(other);
-				if (set_size.call(t) <= rec.size) {
-					const it = set_values.call(t);
-					for (let r = set_next.call(it); !r.done; r = set_next.call(it)) {
+				if (apply(set_size, t, []) <= rec.size) {
+					const it = apply(set_values, t, []);
+					for (let r = apply(set_next, it, []); !r.done; r = apply(set_next, it, [])) {
 						if (in_other(rec, m.wrap(r.value))) return false;
 					}
 					return true;
 				}
 				const keys = open_keys(rec);
 				for (let v = step(keys); v !== DONE; v = step(keys)) {
-					if (set_has.call(t, m.unwrap(v))) {
+					if (apply(set_has, t, [m.unwrap(v)])) {
 						close(keys);
 						return false;
 					}
@@ -799,15 +920,15 @@ export class SharedState<T extends object> {
 		this.#publish = publish_once_per_microtask(name);
 		this.#membrane = new StateMembrane(name, this.#publish);
 		const store = page_store();
-		if (!store.map.has(name)) {
+		if (!entry_of(store, name)) {
 			// first build to touch the name creates the entry; a server-printed seed wins over
 			// the contract's default (the opening value is the SERVING page's truth). Both enter
 			// through the membrane — the store never holds anything alive.
 			const seed = read_seed(name);
-			store.map.set(name, {
-				value: seed !== undefined ? seed : snapshot(name, initial),
-				version: 0
-			});
+			apply(map_set, store.map, [
+				name,
+				{ value: seed !== undefined ? seed : snapshot(name, initial), version: 0 }
+			]);
 		}
 		this.#subscribe = createSubscriber((update) => {
 			const on = (e: Event) => {
@@ -822,11 +943,11 @@ export class SharedState<T extends object> {
 	/** The value — reactive wherever Svelte is watching, plain everywhere else. */
 	get current(): T {
 		this.#subscribe();
-		return this.#membrane.wrap(page_store().map.get(this.#name)!.value) as T;
+		return this.#membrane.wrap(entry_of(page_store(), this.#name)!.value) as T;
 	}
 
 	set current(v: T) {
-		page_store().map.get(this.#name)!.value = snapshot(this.#name, v);
+		entry_of(page_store(), this.#name)!.value = snapshot(this.#name, v);
 		this.#publish();
 	}
 }
@@ -884,18 +1005,20 @@ function shut(name: string, v: object, methods: readonly string[]): void {
 
 function vanilla(name: string): VanillaHandle {
 	const store = page_store();
-	if (!store.map.has(name)) store.map.set(name, { value: read_seed(name), version: 0 });
+	if (!entry_of(store, name)) {
+		apply(map_set, store.map, [name, { value: read_seed(name), version: 0 }]);
+	}
 	return {
-		get: () => frozen_copy(name, store.map.get(name)!.value),
+		get: () => frozen_copy(name, entry_of(store, name)!.value),
 		set: (v) => {
-			const entry = store.map.get(name)!;
+			const entry = entry_of(store, name)!;
 			entry.value = snapshot(name, v); // same membrane as the Svelte door
 			entry.version++;
 			store.target.dispatchEvent(new CustomEvent('og:shared', { detail: name }));
 		},
 		subscribe: (fn) => {
 			const on = (e: Event) => {
-				if ((e as CustomEvent).detail === name) fn(frozen_copy(name, store.map.get(name)!.value));
+				if ((e as CustomEvent).detail === name) fn(frozen_copy(name, entry_of(store, name)!.value));
 			};
 			// oxlint-disable-next-line ogygia/owned-effects -- the subscriber's own: its remover is handed back as the unsubscribe, which the caller owns
 			store.target.addEventListener('og:shared', on);

@@ -298,3 +298,78 @@ bench(
 	({ s, other }) => [s.current.tags.isSupersetOf(other), s.current.tags.isDisjointFrom(other)],
 	{ setup: () => ({ s: cart(20), other: half_tags() }) }
 );
+
+/** A fresh state holding one Date and one global RegExp. */
+function leaves() {
+	return new SharedState(`bench.leaves.${made++}`, {
+		when: new Date(0),
+		re: /tag-1/g,
+		other: /x/i
+	});
+}
+
+bench(
+	'shared state: twenty Date.setTime calls',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.when.setTime(i);
+		return s.current.when.getTime();
+	},
+	{ setup: () => ({ s: leaves() }) }
+);
+
+bench(
+	'shared state: twenty RegExp.test calls on a global RegExp',
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) if (s.current.re.test('tag-1 tag-1')) n++;
+		return n;
+	},
+	{ setup: () => ({ s: leaves() }) }
+);
+
+bench(
+	"shared state: reading a RegExp's flags twenty times",
+	({ s }) => {
+		let n = 0;
+		for (let i = 0; i < 20; i++) n += s.current.re.flags.length;
+		return n;
+	},
+	{ setup: () => ({ s: leaves() }) }
+);
+
+bench(
+	'shared state: compiling a RegExp from another in the state',
+	({ s }) => {
+		(s.current.re as unknown as { compile(p: RegExp): RegExp }).compile(s.current.other);
+		return s.current.re.flags;
+	},
+	{ setup: () => ({ s: leaves() }) }
+);
+
+bench(
+	'shared state: unshifting twenty item ids onto a list of twenty',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.ids.unshift(`new-${i}`);
+		return s.current.ids.length;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: filling a list of twenty item ids, then filling it again with the same id',
+	({ s }) => {
+		s.current.ids.fill('same');
+		s.current.ids.fill('same');
+		return s.current.ids.length;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: twenty writes of the value a field already holds',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.notes[`id-${i}`] = 'gift';
+		return s.current.count;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
