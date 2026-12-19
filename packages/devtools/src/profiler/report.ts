@@ -68,6 +68,7 @@ import type {
 	OgygiaRequestStats
 } from '@ogygia/core/internal/server';
 import type { SpanRecord } from './span.ts';
+import { median } from './stats.ts';
 import { TESTING_ENGINE_VERSION } from '@ogygia/insights';
 
 export type { OgygiaRequestStats, SpanRecord, HoleRequestStats, IslandStat };
@@ -224,7 +225,6 @@ export function span_rows(spans: readonly SpanRecord[] | undefined): SpanRow[] {
 			// each span's fair part of that wall, and how many ran at once at the peak
 			const fair = fair_shares(finished.map((s) => [s.start, s.start + s.ms] as const));
 			const share = new Map(finished.map((s, i) => [s, fair.shares[i]] as const));
-			const share_sorted = [...fair.shares].sort((a, b) => a - b);
 			// by attribute value: a string attribute with 2..60 distinct values across the spans
 			const by: SpanRow['by'] = {};
 			for (const k of keys) {
@@ -256,7 +256,7 @@ export function span_rows(spans: readonly SpanRecord[] | undefined): SpanRow[] {
 							total_ms: r2(sorted.reduce((a, c) => a + c, 0)),
 							wall_ms: r2(wall_of(list.map((s) => [s.start, s.start + s.ms] as const))),
 							share_ms: r2(list.reduce((a, s) => a + (share.get(s) ?? 0), 0)),
-							p50_ms: sorted[Math.floor(sorted.length / 2)] ?? 0,
+							p50_ms: median(sorted),
 							max_ms: sorted.at(-1) ?? 0
 						};
 					})
@@ -282,9 +282,9 @@ export function span_rows(spans: readonly SpanRecord[] | undefined): SpanRow[] {
 				wall_ms: r2(wall),
 				self_ms: r2(finished.reduce((a, s) => a + self_of(s), 0)),
 				by,
-				share_p50_ms: r2(share_sorted[Math.floor(share_sorted.length / 2)] ?? 0),
+				share_p50_ms: r2(median(fair.shares)),
 				peak: fair.peak,
-				p50_ms: done[Math.floor(done.length / 2)] ?? 0,
+				p50_ms: median(done),
 				max_ms: done.at(-1) ?? 0,
 				errors: g.list.filter((s) => s.error).length,
 				open: g.list.filter((s) => s.open).length,
@@ -1234,21 +1234,20 @@ export function derive_findings(a: Analysis, meta: ReportMeta, extras: ReportExt
 			// no component work AND barely any samples: the page answered 200 with a real body (the
 			// branches above took the rest), so it is FAST — a note that says so, not a warning: it read
 			// as a warning on 25 of the devtools lab's pages that simply render in a millisecond
-			const runs = [...(meta.runs ?? [])].sort((x, y) => x - y);
-			const ms = runs.length ? runs[runs.length >> 1] : undefined;
+			const ms = meta.runs?.length ? median(meta.runs) : undefined;
 			info(
 				'low-confidence',
 				`${ms !== undefined ? `This page renders in about ${fmt_ms(ms)} ms: o` : 'O'}nly ${a.sample_count} CPU sample${a.sample_count === 1 ? '' : 's'} and no component took measurable time — there is little here to make faster, and too little for the numbers below to be exact. (Expected a heavier page? A cached or prerendered answer looks like this too: check the URL.)`
 			);
 		}
 		if (meta.warmup_ms !== undefined && meta.runs?.length) {
-			const median = [...meta.runs].sort((x, y) => x - y)[Math.floor(meta.runs.length / 2)];
+			const median_ms = median(meta.runs);
 			// warm-up an order of magnitude slower than the steady runs = the app cached the page after
 			// the first render (or paid a big cold cost). The warm-up is then the only real render.
-			if (median > 0 && meta.warmup_ms > median * 8 && meta.warmup_ms > 200) {
+			if (median_ms > 0 && meta.warmup_ms > median_ms * 8 && meta.warmup_ms > 200) {
 				info(
 					'cached-after-first',
-					`The first (warm-up) render took ${fmt_ms(meta.warmup_ms)} ms but the timed runs averaged ~${fmt_ms(median)} ms — the app appears to cache this page after the first render, so the profile reflects cache hits, not the ${fmt_ms(meta.warmup_ms)} ms first paint.`
+					`The first (warm-up) render took ${fmt_ms(meta.warmup_ms)} ms but the timed runs averaged ~${fmt_ms(median_ms)} ms — the app appears to cache this page after the first render, so the profile reflects cache hits, not the ${fmt_ms(meta.warmup_ms)} ms first paint.`
 				);
 			}
 		}
@@ -3257,14 +3256,13 @@ function ogygia_findings(
 		// (islands hydrate one per task: many waking at once queue), the hydrate step itself
 		const fps = new Set(rows.filter((r) => r.entry === slow.entry).map((r) => r.fp));
 		const mine = (extras.visit?.islands ?? []).filter((i) => fps.has(i.fp) && i.done >= i.t0);
-		const med = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[xs.length >> 1] : 0);
-		const load = mine.length ? med(mine.map((i) => i.loaded - i.t0)) : slow.load_p50_ms;
+		const load = mine.length ? median(mine.map((i) => i.loaded - i.t0)) : slow.load_p50_ms;
 		const wait = mine.length
-			? med(mine.map((i) => (i.turn !== undefined ? i.turn - i.loaded : 0)))
+			? median(mine.map((i) => (i.turn !== undefined ? i.turn - i.loaded : 0)))
 			: 0;
 		// (the step to the end of its effects: Svelte runs them right after `hydrate()`)
 		const step = mine.length
-			? med(mine.map((i) => Math.max(i.done, i.fx ?? 0) - (i.turn ?? i.loaded)))
+			? median(mine.map((i) => Math.max(i.done, i.fx ?? 0) - (i.turn ?? i.loaded)))
 			: Math.max(0, slow.p50_ms - slow.load_p50_ms);
 		const whole = load + wait + step || slow.p50_ms;
 		let why: 'load' | 'wait' | 'step' = 'step';
@@ -3513,13 +3511,11 @@ export function run_spread(runs_ms: number[]): {
 } | null {
 	if (runs_ms.length < 2) return null;
 	const sorted = [...runs_ms].sort((x, y) => x - y);
-	const median = sorted[Math.floor(sorted.length / 2)];
 	const max = sorted[sorted.length - 1];
-	const rest = runs_ms.slice(1);
-	const rest_median = [...rest].sort((x, y) => x - y)[Math.floor(rest.length / 2)];
+	const rest_median = median(runs_ms.slice(1));
 	return {
 		min: sorted[0],
-		median,
+		median: median(sorted),
 		max,
 		max_run: runs_ms.indexOf(max) + 1,
 		/** the median of every run after the first: what "warm" costs */
@@ -3557,8 +3553,7 @@ export function run_trend(runs_ms: readonly number[]): {
 			pairs++;
 		}
 	}
-	slopes.sort((x, y) => x - y);
-	const slope = slopes[Math.floor(slopes.length / 2)];
+	const slope = median(slopes);
 	const agree = up / pairs;
 	const base = Math.min(r[0], r[1]);
 	const rise = slope * (n - 1);
@@ -3620,7 +3615,7 @@ function accuracy_findings(
 	}
 	// COLD START: the first render against the warm ones, and which files paid for it.
 	if (meta.cold && meta.runs?.length) {
-		const warm = [...meta.runs].sort((x, y) => x - y)[Math.floor(meta.runs.length / 2)];
+		const warm = median(meta.runs);
 		const rows = cold_rows(a, meta);
 		const extra = rows.reduce((s, r) => s + r.extra_ms, 0);
 		// BY PART OF THE RENDER: each owner (the drill-down's rows) cold against its warm median —
@@ -3628,7 +3623,7 @@ function accuracy_findings(
 		const parts = (meta.cold.owners ?? [])
 			.map((o) => {
 				const w = a.owner_runs_ms?.[o.label];
-				const med = w?.length ? [...w].sort((x, y) => x - y)[Math.floor(w.length / 2)] : 0;
+				const med = w?.length ? median(w) : 0;
 				return { label: o.label, extra: o.ms - med };
 			})
 			.filter((o) => o.extra >= 5)
@@ -3677,10 +3672,7 @@ function accuracy_findings(
 	// server that time is mostly waiting for traffic, and says nothing)
 	const inst = meta.instance;
 	if (meta.lambda && inst && inst.first_request_ms >= 100) {
-		const first_render =
-			meta.cold && meta.runs?.length
-				? meta.cold.ms - [...meta.runs].sort((x, y) => x - y)[Math.floor(meta.runs.length / 2)]
-				: 0;
+		const first_render = meta.cold && meta.runs?.length ? meta.cold.ms - median(meta.runs) : 0;
 		info(
 			'cold-instance',
 			`This instance took ${fmt_ms(inst.first_request_ms)} ms from its process starting to its first request: Node's own startup ${fmt_ms(inst.node_ms)} ms, the rest loading the server bundle and its imports and the platform handing the request over. Every new instance on AWS Lambda pays that before its first render${
@@ -3798,9 +3790,7 @@ function accuracy_findings(
 	// THE BROWSER: vitals against the server's render — where the user's time really went.
 	const v = extras.vitals;
 	if (v && v.lcp !== null) {
-		const server = meta.runs?.length
-			? [...meta.runs].sort((x, y) => x - y)[Math.floor(meta.runs.length / 2)]
-			: (meta.request?.ms ?? 0);
+		const server = meta.runs?.length ? median(meta.runs) : (meta.request?.ms ?? 0);
 		const ttfb = v.ttfb ?? 0;
 		if (v.lcp - ttfb >= Math.max(500, ttfb) && server > 0) {
 			// (the report's own visit: a text paint that waited for a hidden font names that font;
@@ -3958,9 +3948,7 @@ export function page_score_of(meta: ReportMeta, extras: ReportExtras): PageScore
 	const client = extras.client ?? [];
 	const seen_entry = new Set(client.map((c) => c.entry));
 
-	const server_ms = meta.runs?.length
-		? [...meta.runs].sort((x, y) => x - y)[Math.floor(meta.runs.length / 2)]
-		: (meta.request?.ms ?? null);
+	const server_ms = meta.runs?.length ? median(meta.runs) : (meta.request?.ms ?? null);
 
 	const v = extras.vitals;
 	const visit = extras.visit;
@@ -5511,7 +5499,7 @@ function top_hosts(
 				host,
 				count: list.length,
 				total: Math.round(list.reduce((a, c) => a + c, 0) * 100) / 100,
-				p50: sorted[Math.floor(sorted.length / 2)] ?? 0,
+				p50: median(sorted),
 				max: sorted.at(-1) ?? 0,
 				errors: errors.get(host) ?? 0
 			};
