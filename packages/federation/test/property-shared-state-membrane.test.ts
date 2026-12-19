@@ -4,8 +4,9 @@ import { fc, sim_params } from '@ogygia/config/sim';
 import { parse, stringify } from 'devalue';
 import { SharedState } from '../src/shared-state.ts';
 
-const TEMPORAL = (globalThis as { Temporal?: Record<string, { from(s: string): object }> })
-	.Temporal;
+const TEMPORAL = (
+	globalThis as unknown as { Temporal?: Record<string, { from(s: string): object }> }
+).Temporal;
 
 /** A fresh value of every kind devalue stores, under its kind's key. */
 function initial(): Record<string, unknown> {
