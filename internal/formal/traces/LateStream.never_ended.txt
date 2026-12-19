@@ -12,6 +12,7 @@ It breaks SourceEnds. Main still has this bug: #2941.
      asked = FALSE
      open = TRUE
      reg = <<"pending", "none">>
+     lrn = FALSE
      rs = <<"none", "none">>
      unheard = FALSE
      sp = 0

@@ -12,6 +12,7 @@ It breaks EndsWithRequest. Main still has this bug: #2939.
      asked = FALSE
      open = TRUE
      reg = <<"pending", "none">>
+     lrn = FALSE
      rs = <<"none", "none">>
      unheard = FALSE
      sp = 0

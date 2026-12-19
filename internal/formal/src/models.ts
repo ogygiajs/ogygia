@@ -2965,7 +2965,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'LateStream',
 		code: ['packages/router/src/stream.ts', 'packages/router/src/router.ts'],
-		states: 2352,
+		states: 3678,
 		constants: { MaxYields: '2', MaxRegions: '2' },
 		invariants: [
 			'EndsWithRequest',
@@ -2998,7 +2998,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'fell_unheard',
 				breaks: 'Heard',
-				what: 'a page generator that throws after its stream stopped is an unhandled rejection, which ends a Node server that runs with the default `--unhandled-rejections=throw`'
+				what: "a throw in the chunk path after the stream stopped (the page generator's, or a late region whose value cannot bake) is an unhandled rejection when it comes up a next that a layer asked for before its yield and no wait holds, which ends a Node server that runs with the default `--unhandled-rejections=throw`"
 			},
 			{
 				name: 'throw_no_card',
@@ -3008,12 +3008,12 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'reject_blank',
 				breaks: 'OwnPart',
-				what: 'a late region whose promise rejects fills its slot with html, not its error card'
+				what: 'a late region whose promise rejects, or whose value cannot bake, fills its slot with html, not its error card'
 			},
 			{
 				name: 'throw_ends_all',
 				breaks: 'Drained',
-				what: 'a page generator that throws ends the whole stream, so every late region still pending is dropped and its slot keeps its fallback for good'
+				what: "any throw in the chunk path ends the whole stream, so every late region still pending is dropped and its slot keeps its fallback for good: a page generator that throws, or a late region whose value cannot bake (`stream_yield_invalid` rejects the race, so the page slot gets the card and that region's own slot gets none)"
 			},
 			{
 				name: 'nest_dropped',

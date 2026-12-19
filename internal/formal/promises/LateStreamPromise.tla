@@ -20,7 +20,8 @@ NotAskedAfter(asked) == ~asked
 Unowed(st, page) == ~(st \in {"left", "ended"} /\ page \in {"running", "parked"})
 
 \* AGENTS.md: "Every failure is handled with a reason or reported with a message code". A
-\* page that throws after its stream stopped is no unhandled rejection.
+\* throw in the chunk path after its stream stopped (the page's, or a region's value that cannot
+\* bake) is no unhandled rejection.
 Heard(unheard) == ~unheard
 
 \* stream_document: "a later throw cannot change them: it becomes an error card in `error_slot`".
@@ -28,10 +29,11 @@ Heard(unheard) == ~unheard
 Carded(threw, card) == threw => card
 
 \* late_region_chunks: "A rejection becomes that slot's error card; the others are unaffected". A
-\* slot shows its own part: a region that resolved shows its html, one that rejected its card.
-OwnPart(shows_html, shows_card, resolved, rejected) ==
+\* slot shows its own part: a region that resolved shows its html, one that failed (it rejected, or
+\* its value could not bake) its card.
+OwnPart(shows_html, shows_card, resolved, failed) ==
     /\ shows_html => resolved
-    /\ shows_card => rejected
+    /\ shows_card => failed
 
 \* until_drained: "It ends only when every source ended and a last take finds none: no slot is left
 \* that nothing fills."

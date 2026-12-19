@@ -9,11 +9,12 @@
  * The page generator is the rig's: its first yield is taken before the stream starts (as router.ts
  * takes it into the shell), and each later chunk waits on a gate the rig opens with the design's
  * outcome (a yield, a return or a throw); it counts the chunks it began and notes when its
- * `finally` ran. Each late region's promise is the rig's too, settled at the design's step; a region
- * that registers another registers it as the request's late regions would (`take` hands it to
- * `until_drained` once). The request is a scope of the rig's, closed when the design's request ends;
- * the visitor leaving is a cancel of the body. The rig reads the body as it is written. A spy on the
- * stream controllers' `enqueue` counts the writes that throw on a body that ended.
+ * `finally` ran. Each late region's promise is the rig's too, settled at the design's step (a value
+ * that cannot bake is a number, which `bake_yield` refuses); a region that registers another
+ * registers it as the request's late regions would (`take` hands it to `until_drained` once). The
+ * request is a scope of the rig's, closed when the design's request ends; the visitor leaving is a
+ * cancel of the body. The rig reads the body as it is written. A spy on the stream controllers'
+ * `enqueue` counts the writes that throw on a body that ended.
  */
 import { vi } from 'vitest';
 import { scope } from '@ogygia/machine';
@@ -135,6 +136,7 @@ class Rig {
 		const s = this.#settle.get(r)!;
 		this.#settle.delete(r);
 		if (o === 'reject') return s.reject(new Error(`region ${r} failed`));
+		if (o === 'unbaked') return s.resolve(42);
 		if (nested !== null) this.#register(nested);
 		s.resolve(region_html(r));
 	}
@@ -155,6 +157,11 @@ type Step =
 	| { kind: 'page'; how: string }
 	| { kind: 'region'; r: number; how: string; nested: number | null };
 
+const FAILED: ReadonlyMap<string, string> = new Map([
+	['rejected', 'reject'],
+	['unbaked', 'unbaked']
+]);
+
 function step_of(s: State, t: State): Step {
 	if (s.st === 'streaming' && t.st === 'left') return { kind: 'leaves' };
 	if (s.st === 'streaming' && t.st === 'ended') return { kind: 'request_ends' };
@@ -165,7 +172,7 @@ function step_of(s: State, t: State): Step {
 		return {
 			kind: 'region',
 			r: i + 1,
-			how: t.reg[i] === 'rejected' ? 'reject' : nested === -1 ? 'html' : 'nest',
+			how: FAILED.get(t.reg[i]!) ?? (nested === -1 ? 'html' : 'nest'),
 			nested: nested === -1 ? null : nested + 1
 		};
 	}

@@ -383,7 +383,7 @@ state graph, and after each step compares what the code shows with the design's 
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 853    | 1781  | 655   |
 | StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 569   |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 99    |
-| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2128   | 3572  | 2192  |
+| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2827   | 4937  | 3257  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
@@ -1090,7 +1090,8 @@ The late stream's rig, LateStream, runs in Node in the router's own tests and wa
 rig's: its first yield is taken before the stream starts, as router.ts takes it into the shell,
 and each later chunk waits on a gate the rig opens with the design's outcome (a yield, a return or
 a throw); it counts the chunks it began and notes when its `finally` ran. Each late region's
-promise is the rig's, settled at the design's step, and a region that registers another hands it to
+promise is the rig's, settled at the design's step (a value that cannot bake is a number, which
+`bake_yield` refuses), and a region that registers another hands it to
 the request's `take` once. The request is a scope of the rig's, closed when the design's request
 ends; the visitor leaving is a cancel of the body. A hang is a gate never opened. The rig reads the
 body as it is written, and after each step compares what it carried (the shell, each page chunk,
@@ -1105,11 +1106,18 @@ the `formal-rig` job's first part. It tells every planted bug not in `today` apa
 in `today`: a request that ends leaves the body open
 ([#2939](https://github.com/ogygiajs/ogygia/issues/2939)), the page is asked for chunks after the
 stop ([#2940](https://github.com/ogygiajs/ogygia/issues/2940)) and never ended
-([#2941](https://github.com/ogygiajs/ogygia/issues/2941)), a page that throws drops every late
-region still pending ([#2942](https://github.com/ogygiajs/ogygia/issues/2942)), and a throw after
-the stop is an unhandled rejection ([#2943](https://github.com/ogygiajs/ogygia/issues/2943)). It
-was proved by breaking the real code by hand: a rejection written as text with no card, a stream
-that closes with no tail, and `until_drained` taking no region after a chunk; each was caught.
+([#2941](https://github.com/ogygiajs/ogygia/issues/2941)), any throw in the chunk path (the page
+generator's, or a late region whose value cannot bake) drops every late region still pending, and
+a region that cannot bake gets no card of its own: the page slot gets it
+([#2942](https://github.com/ogygiajs/ogygia/issues/2942)), and a throw after the stop is an
+unhandled rejection ([#2943](https://github.com/ogygiajs/ogygia/issues/2943)). #2940 and #2943 are
+one class with one cause: each layer (`until_drained`, `merge_chunks`) asks its source for the
+next chunk before it yields the last one, so after a stop a next is still out that the page answers
+(asked again) or throws into with no wait left to hear it (unheard); one fix, ending a source
+before asking it again, closes both. It was proved by breaking the real code by hand: a rejection
+written as text with no card, a stream that closes with no tail, `until_drained` taking no region
+after a chunk, a value that cannot bake written as its own slot's card, and a next of the late
+regions' marked as heard; each was caught.
 
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. Even a
@@ -1307,19 +1315,22 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   late parts, as router.ts composes them for a GET page with a page generator and late regions
   (`stream_document` over `until_drained`, over `merge_chunks` of `page_slot_chunks` and
   `late_region_chunks`). Each part goes out as it settles: a page chunk, a region's html (which may
-  register a region of its own, taken after that chunk), a region's error card, or the page's
-  error card when the generator throws; once every part settled, the tail goes out and the stream
+  register a region of its own, taken after that chunk), a region's error card (it rejected, or its
+  value could not bake), or the page's error card when the generator throws; once every part settled, the tail goes out and the stream
   closes. A part may hang; the visitor may leave (the body is cancelled) and the request may end.
   It says a request that ended leaves no body open (`EndsWithRequest`), nothing is written once
   the stream stopped (`NothingAfterEnd`), the page is asked for no chunk once it stopped
-  (`NotAskedAfter`) and is ended once the chunk it was making is made (`SourceEnds`), a throw of
-  the page's after the stop is no unhandled rejection (`Heard`), a page that throws gets its card
+  (`NotAskedAfter`) and is ended once the chunk it was making is made (`SourceEnds`), a throw in
+  the chunk path after the stop is no unhandled rejection (`Heard`), a page that throws gets its card
   (`Carded`), a slot shows its own part (`OwnPart`), the stream closes with no slot left unfilled
   (`Drained`), and the tail goes out exactly when it closes (`TailLast`). How far a stop has yet
   to reach down the layers (`lag`) is the code's own mechanism, written so the planted bugs the
   code has today match it step for step. It does not say yet: a page with no generator or no late
-  region (one source, not merged), the bytes of the shell and the tail, what a card says, a yield
-  that fails to bake, a source whose cleanup throws, the status and headers, or backpressure.
+  region (one source, not merged), a page chunk that registers a region (`until_drained` takes
+  after every chunk, the page's too, but a region the page's owed step registered would be work
+  that step starts, which only the app may start), the bytes of the shell and the tail, what a
+  card says, a page yield that fails to bake (a throw in `page_slot_chunks`, as the generator's own
+  is), a source whose cleanup throws, the status and headers, or backpressure.
 - **Lakes** are not modelled: the docs promise no ordering between a lake's regions beyond what
   RegionWake and HydrateDrain already say of each region.
 

@@ -236,14 +236,16 @@ const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/postrender/src/memory-store.ts'
 ]);
 
-/** The code the late stream's rig (LateStream) drives: the router's streamed page and the core
- *  modules it calls that a walk runs (the late wire, the markup cuts, the escape, the request's
- *  cleanup report). Its walks from where each planted bug forks and its walks told apart run only in
+/** The code the late stream's rig (LateStream) drives: the router's streamed page, the router that
+ *  composes it (the model's `code`), and the core modules it calls that a walk runs (the late wire,
+ *  the markup cuts, the escape, the request's cleanup report, the server's messages). Its walks from where each planted bug forks and its walks told apart run only in
  *  `formal-rig`, so a change to it runs that job too. */
 const LATE_STREAM_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/router/src/stream.ts',
+	'packages/router/src/router.ts',
 	'packages/router/src/respond.ts',
 	'packages/core/src/server/late-wire.ts',
+	'packages/core/src/messages/server.ts',
 	'packages/core/src/markup-walk.ts',
 	'packages/core/src/escape.ts',
 	'packages/core/src/plugin/request-scope.ts'

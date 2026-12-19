@@ -1,4 +1,4 @@
-LateStream, with the planted bug reject_blank: a late region whose promise rejects fills its slot with html, not its error card
+LateStream, with the planted bug reject_blank: a late region whose promise rejects, or whose value cannot bake, fills its slot with html, not its error card
 It breaks OwnPart.
 
 1. It starts.
@@ -12,6 +12,7 @@ It breaks OwnPart.
      asked = FALSE
      open = TRUE
      reg = <<"pending", "none">>
+     lrn = FALSE
      rs = <<"none", "none">>
      unheard = FALSE
      sp = 0

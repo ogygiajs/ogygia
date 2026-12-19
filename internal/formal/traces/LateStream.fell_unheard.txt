@@ -1,4 +1,4 @@
-LateStream, with the planted bug fell_unheard: a page generator that throws after its stream stopped is an unhandled rejection, which ends a Node server that runs with the default `--unhandled-rejections=throw`
+LateStream, with the planted bug fell_unheard: a throw in the chunk path after the stream stopped (the page generator's, or a late region whose value cannot bake) is an unhandled rejection when it comes up a next that a layer asked for before its yield and no wait holds, which ends a Node server that runs with the default `--unhandled-rejections=throw`
 It breaks Heard. Main still has this bug: #2943.
 
 1. It starts.
@@ -12,6 +12,7 @@ It breaks Heard. Main still has this bug: #2943.
      asked = FALSE
      open = TRUE
      reg = <<"pending", "none">>
+     lrn = FALSE
      rs = <<"none", "none">>
      unheard = FALSE
      sp = 0
