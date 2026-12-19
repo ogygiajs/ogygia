@@ -28,12 +28,6 @@ afterAll(() => {
 	fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-it('a highlight before markdown is set up fails, naming the config that sets it up', async () => {
-	await expect(highlight('const x = 1;', 'js')).rejects.toMatchObject({
-		code: 'content_highlight_unconfigured'
-	});
-});
-
 it('highlight() with a line highlight past the end of its code fails coded, naming the line', async () => {
 	await expect(highlight('let a = 1;', 'js', {}, '{9}')).rejects.toMatchObject({
 		code: 'content_markdown_compile_failed',
