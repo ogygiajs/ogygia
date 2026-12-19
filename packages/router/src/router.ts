@@ -49,7 +49,9 @@ import {
 	is_stream_slot,
 	bake_yield,
 	stream_document,
+	own_page,
 	page_slot_chunks,
+	type OwnedPage,
 	late_region_chunks,
 	merge_chunks,
 	until_drained,
@@ -376,17 +378,26 @@ export function routes<const T extends KeyedTable<T>>(
 		}
 
 		const chain = node.layouts.map((l) => l.component);
-		let gen_rest: AsyncGenerator<unknown> | null = null;
+		let gen_rest: OwnedPage | null = null;
 		let gen_first_html: string | null = null;
 		if (is_stream_slot(node.component)) {
-			const it = (
-				node.component as unknown as (c: Ctx, d: Record<string, unknown>) => AsyncGenerator<unknown>
-			)(ctx, data);
+			const request = request_scope(ctx.request);
+			if (request.closed) throw request.signal.reason;
+			const page_gen = own_page(
+				(
+					node.component as unknown as (
+						c: Ctx,
+						d: Record<string, unknown>
+					) => AsyncGenerator<unknown>
+				)(ctx, data),
+				request
+			);
+			const it = page_gen.gen;
 			const first = await it.next();
 			if (first.done) error(500, 'a streamed page must yield at least one region');
 			if (m === 'GET' && method !== 'HEAD') {
 				gen_first_html = await bake_yield(first.value);
-				gen_rest = it;
+				gen_rest = page_gen;
 			} else {
 				let last = first.value;
 				for (;;) {

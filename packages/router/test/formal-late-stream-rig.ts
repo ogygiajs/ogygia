@@ -21,6 +21,7 @@ import { scope } from '@ogygia/machine';
 import {
 	late_region_chunks,
 	merge_chunks,
+	own_page,
 	page_slot_chunks,
 	PAGE_SLOT_ID,
 	stream_document,
@@ -88,7 +89,10 @@ class Rig {
 			return more.length ? more : null;
 		};
 		const late = take();
-		const chunk_src = merge_chunks(page_slot_chunks(gen), late_region_chunks(late ?? []));
+		const chunk_src = merge_chunks(
+			page_slot_chunks(own_page(gen, this.#request)),
+			late_region_chunks(late ?? [])
+		);
 		const res = stream_document(
 			DOC,
 			new Response(''),

@@ -2,9 +2,11 @@
 // still stream. The page's generator must be ended (its `finally` runs: a database cursor closed,
 // say), every source a merged stream holds must be ended too, and nothing more renders.
 import { describe, expect, it, vi } from 'vitest';
+import { scope } from '@ogygia/machine';
 import {
 	late_region_chunks,
 	merge_chunks,
+	own_page,
 	page_slot_chunks,
 	stream_document,
 	until_drained,
@@ -80,7 +82,7 @@ function gated_page() {
 	}
 	const chunks = until_drained(
 		merge_chunks(
-			page_slot_chunks(gen()),
+			page_slot_chunks(own_page(gen(), scope())),
 			late_region_chunks([{ id: 'r1', promise: new Promise(() => {}) }])
 		),
 		() => null
@@ -215,7 +217,7 @@ describe('a page generator as router.ts composes it, once the visitor leaves', (
 		}
 		const chunks = until_drained(
 			merge_chunks(
-				page_slot_chunks(page()),
+				page_slot_chunks(own_page(page(), scope())),
 				late_region_chunks([{ id: 'r1', promise: new Promise(() => {}) }])
 			),
 			() => null
@@ -279,7 +281,11 @@ describe('a page yield that cannot bake', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		let text: string;
 		try {
-			text = await stream_document(DOC, new Response(''), page_slot_chunks(page())).text();
+			text = await stream_document(
+				DOC,
+				new Response(''),
+				page_slot_chunks(own_page(page(), scope()))
+			).text();
 		} finally {
 			warn.mockRestore();
 			error.mockRestore();
@@ -288,5 +294,116 @@ describe('a page yield that cannot bake', () => {
 		expect(text).toContain('stream_yield_invalid');
 		const hit = warns.find((a) => String(a[0]).includes('request_cleanup_failed'));
 		expect((hit?.[1] as Error | undefined)?.message).toBe('cursor close failed');
+	});
+});
+
+describe('a later page yield that cannot bake', () => {
+	it('waits for the page generator’s finally to end before the card is written and the stream closes', async () => {
+		const seen = { started: 0, cleaned: false };
+		async function* page(): AsyncGenerator<unknown> {
+			try {
+				yield '<p>first</p>';
+				yield 42;
+			} finally {
+				seen.started++;
+				await sleep(30);
+				seen.cleaned = true;
+			}
+		}
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const cleaned_at: Record<string, boolean> = {};
+		try {
+			const owned = own_page(page(), scope());
+			const first = await owned.gen.next();
+			expect(first.done).toBe(false);
+			const reader = stream_document(
+				DOC,
+				new Response(''),
+				page_slot_chunks(owned)
+			).body!.getReader();
+			const dec = new TextDecoder();
+			for (;;) {
+				const n = await reader.read();
+				if (n.done) {
+					cleaned_at.closed = seen.cleaned;
+					break;
+				}
+				if (dec.decode(n.value).includes('stream_yield_invalid')) cleaned_at.card = seen.cleaned;
+			}
+		} finally {
+			error.mockRestore();
+		}
+		expect(cleaned_at).toEqual({ card: true, closed: true });
+		expect(seen.started).toBe(1);
+	});
+});
+
+describe('a streamed page that fails before its stream starts', () => {
+	/** A page generator that yields `first`, then `<p>more</p>`, and counts how often its `finally` runs. */
+	function counted(first: unknown) {
+		const seen = { ended: 0 };
+		async function* gen(): AsyncGenerator<unknown> {
+			try {
+				yield first;
+				yield '<p>more</p>';
+			} finally {
+				seen.ended++;
+			}
+		}
+		return { gen, seen };
+	}
+
+	/** GETs `/p` as a document, reads the answer (or takes its throw), then ends the request. */
+	async function get_and_end(app: { fetch: (r: Request) => Promise<Response | null> }) {
+		const visit = new AbortController();
+		const answer = await app
+			.fetch(new Request('http://x/p', { headers: { accept: 'text/html' }, signal: visit.signal }))
+			.then(
+				async (res) => (await res!.text(), 'answered'),
+				(e: unknown) => (e instanceof Error ? e.message : String(e))
+			);
+		visit.abort();
+		await sleep(20);
+		return answer;
+	}
+
+	it('ends the page generator once when its first yield cannot bake', async () => {
+		const { routes, page } = await import('../src/index.ts');
+		const page_gen = counted(42);
+		expect(await get_and_end(routes({ '/p': page(page_gen.gen) }))).toMatch(/stream_yield_invalid/);
+		expect(page_gen.seen.ended).toBe(1);
+	});
+
+	it('ends the page generator once when its layout throws while the document renders', async () => {
+		const { routes, page, layout } = await import('../src/index.ts');
+		const broken = layout('broken', (() => {
+			throw new Error('layout broke');
+		}) as never);
+		const page_gen = counted('<p>first</p>');
+		expect(await get_and_end(routes(broken({ '/p': page(page_gen.gen) })))).toBe('layout broke');
+		expect(page_gen.seen.ended).toBe(1);
+	});
+
+	it('does not run the page, and answers nothing, when the request was already aborted', async () => {
+		const { routes, page } = await import('../src/index.ts');
+		const seen = { started: 0 };
+		async function* gen(): AsyncGenerator<unknown> {
+			seen.started++;
+			yield '<p>first</p>';
+		}
+		const app = routes({ '/p': page(gen) });
+		const answer = await app
+			.fetch(
+				new Request('http://x/p', {
+					headers: { accept: 'text/html' },
+					signal: AbortSignal.abort()
+				})
+			)
+			.then(
+				async (res) => `answered ${res!.status}`,
+				(e: unknown) => (e instanceof Error ? e.name : String(e))
+			);
+		expect(answer).toBe('AbortError');
+		expect(seen.started).toBe(0);
 	});
 });
