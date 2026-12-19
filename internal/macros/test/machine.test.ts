@@ -285,6 +285,25 @@ describe('refused at build, as define would refuse at runtime', () => {
 			'its ms (-1) is not a time of 0 to'
 		);
 	});
+	test('steps named by a parameter are not the module const of that name', () => {
+		expect(
+			fails(
+				`const steps = { a: ['b'], b: ['a'] };`,
+				`export function make(steps: never) { return $machine<S>()({ name: 'm', initial: 'a', steps }); }`
+			)
+		).toContain('its steps are an object literal');
+	});
+	test('an ms named by a local is not checked as the module const of that name', () => {
+		const message = fails(
+			`const WAIT = -1;`,
+			`export function make() {`,
+			`	const WAIT = 5;`,
+			`	return $machine<S>()({ name: 'm', initial: 'a', steps: { a: ['b'], b: ['a'] }, after: { a: { ms: WAIT, to: 'b' } } });`,
+			`}`
+		);
+		expect(message).not.toContain('its ms');
+		expect(message).toContain("compiles only with the package's types");
+	});
 	test('steps the build cannot read', () => {
 		expect(def(`make()`)).toContain('its steps are an object literal');
 		expect(fails(`const d = $machine<S>();`)).toContain('is one expression');

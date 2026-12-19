@@ -268,3 +268,72 @@ describe('options the build cannot read', () => {
 		expect(code ?? '').not.toContain('trustedCache');
 	});
 });
+
+describe('a name the build reads is the binding in scope where it is written', () => {
+	const kept = (maker: string, ...rows: ReadonlyArray<string>) => {
+		const code = out(...rows) ?? '';
+		expect(code).not.toMatch(/\btrusted[A-Z]/);
+		expect(code).toContain(`${maker}(`);
+		return code;
+	};
+
+	test('a parameter of the same name as a module const is not that const', () => {
+		const code = kept(
+			'policy',
+			'const ATTEMPTS = 2;',
+			'export function make(ATTEMPTS: number) { return policy({ attempts: ATTEMPTS }); }'
+		);
+		expect(code).not.toMatch(/attempts: 2\b/);
+	});
+
+	test('a const in an inner block or function keeps its runtime check', () => {
+		kept(
+			'flights',
+			'const MAX = 8;',
+			'export function make(on: boolean) {',
+			"	if (on) { const MAX = -1; return flights({ name: 'x', run: async () => 1, max: MAX }); }",
+			'}'
+		);
+		kept(
+			'flights',
+			'const MAX = 8;',
+			"export function make() { const MAX = -1; return flights({ name: 'x', run: async () => 1, max: MAX }); }"
+		);
+	});
+
+	test('a shorthand property is read in its own scope', () => {
+		kept(
+			'flights',
+			'const max = 8;',
+			"export function make() { const max = -1; return flights({ name: 'x', run: async () => 1, max }); }"
+		);
+	});
+
+	test('a let or var of the same name shadows the module const', () => {
+		kept(
+			'cache',
+			'const MAX = 8;',
+			"export function make() { let MAX = 4; MAX = -1; return cache({ name: 'c', max: MAX }); }"
+		);
+		kept(
+			'cache',
+			'const MAX = 8;',
+			"export function make() { var MAX = -1; return cache({ name: 'c', max: MAX }); }"
+		);
+	});
+
+	test('a const object whose member is assigned is not read as written', () => {
+		kept(
+			'flights',
+			"const OPTS = { name: 'x', run: async () => 1, max: 8 };",
+			'OPTS.max = -1;',
+			'export const a = flights(OPTS);'
+		);
+		kept(
+			'flights',
+			"const OPTS = { name: 'x', run: async () => 1, max: 8 };",
+			"export function loosen() { OPTS['max'] = -1; }",
+			'export const a = flights(OPTS);'
+		);
+	});
+});
