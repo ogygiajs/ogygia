@@ -152,3 +152,38 @@ bench(
 );
 
 bench('shared state: the first door to a cart of twenty', () => cart(20).current.count);
+
+bench(
+	'shared state: twenty Map.delete calls on a map of twenty',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.qty.delete(`id-${i}`);
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: a union of a set of twenty tags with twenty more',
+	({ s, more }) => s.current.tags.union(more).size,
+	{
+		setup: () => ({
+			s: cart(20),
+			more: new Set(Array.from({ length: 20 }, (_, i) => `more-${i}`))
+		})
+	}
+);
+
+interface Door {
+	get(): unknown;
+}
+
+bench(
+	"shared state: the vanilla door's get() of a cart of twenty",
+	({ door }) => (door.get() as CartState).count,
+	{
+		setup: () => {
+			const s = cart(20);
+			const g = globalThis as { ogygia?: { shared?: (name: string) => Door } };
+			return { door: g.ogygia!.shared!(`bench.cart.${made - 1}`), s };
+		}
+	}
+);
