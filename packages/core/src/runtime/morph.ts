@@ -503,7 +503,6 @@ function reconcile_by_identity(parent: Element, new_nodes: ArrayLike<Node>, sets
 		if (new_nodes[i].nodeType === ELEMENT) render_tags.add((new_nodes[i] as Element).localName);
 
 	let by_key: Map<string, ChildNode> | null = null;
-	// of two old nodes with one key, only the later can be matched: the earlier waits here to be swept
 	const shadowed: ChildNode[] = [];
 	const by_tag = new Map<string, Element[]>();
 	const others: ChildNode[] = [];
