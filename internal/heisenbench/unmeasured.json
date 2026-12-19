@@ -2581,7 +2581,7 @@
 			"reason": "makes the page generator's owner (a child scope) once per streamed page, constant work; its input is a live generator, not cloneable; proven in packages/router/test/router-stream-cancel.test.ts (#2948)"
 		},
 		{
-			"id": "packages/router/src/stream.ts > own_page > defer:0~c85d4a",
+			"id": "packages/router/src/stream.ts > own_page > Promise:0~63d953 > defer:0~7666b3",
 			"reason": "ends the page generator with return() when its owner closes, constant work; proven in packages/router/test/router-stream-cancel.test.ts (#2948)"
 		},
 		{

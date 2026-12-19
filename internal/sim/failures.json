@@ -7064,6 +7064,12 @@
 			"name": "a page load’s error renders the innermost error page inside every layout, with their data"
 		},
 		{
+			"site": "packages/router/src/router.ts > routes > render_page > throw:1",
+			"reason": "a test reaches its recovery path; proved: the throw removed turns the test red (the request answers 500)",
+			"test": "packages/router/test/router-stream-cancel.test.ts",
+			"name": "does not run the page, and answers nothing, when the request was already aborted"
+		},
+		{
 			"site": "packages/router/src/router.ts > routes > handle_thrown > not-ok:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the not-ok branch never taken turns the test red",
 			"test": "packages/router/test/router-dispatch.test.ts",
