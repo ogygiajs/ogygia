@@ -1592,3 +1592,37 @@ describe("a URL's searchParams in shared state", () => {
 		expect(seen).not.toContain(stored.searchParams);
 	});
 });
+
+describe("a RegExp's lastIndex moves in the store as it moves on a plain RegExp", () => {
+	it.each<[string, () => RegExp, string[], (r: RegExp, input: string) => unknown]>([
+		[
+			'test on a global RegExp, repeated',
+			() => /a/g,
+			['aa', 'aa', 'aa', 'aa'],
+			(r, i) => r.test(i)
+		],
+		['an exec loop', () => /a/g, ['aXa', 'aXa', 'aXa'], (r, i) => r.exec(i)?.index],
+		['test on a sticky RegExp', () => /a/y, ['aab', 'aab', 'aab', 'aab'], (r, i) => r.test(i)],
+		['a failed match, from a moved lastIndex', () => /z/g, ['ab'], (r, i) => r.test(i)],
+		['test on a RegExp that is neither', () => /a/, ['aa', 'aa'], (r, i) => r.test(i)]
+	])('%s', async (how, make, inputs, call) => {
+		const name = `t.regexp.moves.${how}`;
+		const plain = make();
+		const s = new SharedState(name, { r: make() });
+		if (how.startsWith('a failed match')) {
+			plain.lastIndex = 1;
+			s.current.r.lastIndex = 1;
+			await Promise.resolve();
+		}
+		const want: unknown[] = [];
+		const got: unknown[] = [];
+		for (const input of inputs) {
+			const before = plain.lastIndex;
+			want.push([call(plain, input), plain.lastIndex, plain.lastIndex === before ? 0 : 1]);
+			let result: unknown;
+			const published = await publishes(name, () => (result = call(s.current.r, input)));
+			got.push([result, (raw(name) as { r: RegExp }).r.lastIndex, published]);
+		}
+		expect(got).toEqual(want);
+	});
+});
