@@ -12,7 +12,6 @@ It breaks NothingAfterEnd.
      asked = FALSE
      open = TRUE
      reg = <<"pending", "none">>
-     lrn = FALSE
      rs = <<"none", "none">>
      unheard = FALSE
      sp = 0

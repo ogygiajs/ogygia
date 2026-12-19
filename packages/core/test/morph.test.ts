@@ -9,6 +9,7 @@ import {
 	type MorphOptions
 } from '../src/runtime/morph.ts';
 import { swap_body } from '../src/runtime/reconcile.ts';
+import { KEYED_FUZZ_SEEDS, keyed_fuzz_case } from './_morph-keyed-fuzz.ts';
 import { init } from '../src/runtime/lazy-link.ts';
 import type { BootLink } from '../src/runtime/boot-link.ts';
 import {
@@ -161,6 +162,46 @@ describe('keyed children (id / data-key)', () => {
 		expect(parent.children.length).toBe(1);
 		expect(parent.children[0].getAttribute('id')).toBe('z');
 		expect(parent.children[0]).not.toBe(a);
+	});
+});
+
+describe('keyed children that share a key', () => {
+	const ids = (parent: DomElement): string[] =>
+		parent.children.map(
+			(n) => `${n.localName}#${n.getAttribute('data-key') ?? n.getAttribute('id')}`
+		);
+
+	test('two items with one key, both dropped but the next one, leave only the next one', () => {
+		const parent = el(
+			'<ul><li data-key="a">1</li><li data-key="a">2</li><li data-key="b">3</li></ul>'
+		);
+		morph_children(parent, frag('<li data-key="b">3</li>'));
+		expect(ids(parent)).toEqual(['li#b']);
+	});
+
+	test('the earlier of two items with one key goes when the later one is kept', () => {
+		const parent = el(
+			'<ul><li data-key="a">1</li><li data-key="b">2</li><li data-key="a">3</li></ul>'
+		);
+		morph_children(parent, frag('<li data-key="b">2</li><li data-key="a">3</li>'));
+		expect(ids(parent)).toEqual(['li#b', 'li#a']);
+	});
+
+	test('two elements with one id are not left behind when keyed items move in front of them', () => {
+		const parent = el(
+			'<div><span id="s">1</span><span id="s">2</span><li id="b">b</li><li id="c">c</li></div>'
+		);
+		morph_children(parent, frag('<li id="c">c</li><li id="b">b</li><span id="s">2</span>'));
+		expect(ids(parent)).toEqual(['li#c', 'li#b', 'span#s']);
+	});
+
+	test('a list of keyed, key-less, text and comment children morphs to exactly the new list', () => {
+		for (let seed = 1; seed <= KEYED_FUZZ_SEEDS; seed++) {
+			const { from, to } = keyed_fuzz_case(seed);
+			const parent = el(`<div>${from}</div>`);
+			morph_children(parent, frag(to));
+			expect(parent.innerHTML, `seed ${seed}: <div>${from}</div> -> ${to}`).toBe(to);
+		}
 	});
 });
 

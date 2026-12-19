@@ -22,13 +22,13 @@
 \* page's too; the page's chunk is a step it owes, and a region it registers would be work that step
 \* starts, which only the app may start), the bytes of the shell and the tail (`head_end`,
 \* `body_end`, `LATE_BOOT_SCRIPT`), what an error card says (`error()`'s message, a code, or
-\* nothing), a page yield that fails to bake (it throws in `page_slot_chunks`, as the generator's
-\* own throw does), a source whose own cleanup throws (`cleanup_failed`), the response's status and
-\* headers, a region that settles before the stream starts (it streams first, as one that settles at
-\* once), a page that fails before the stream starts (its first yield cannot bake, or the document
-\* throws: router.ts ends the generator through its owner, `own_page`, under the request's owner,
-\* before any step of this design; the router's tests hold it), and backpressure (the body is read
-\* as it is written).
+\* nothing), a page yield that fails to bake (`page_slot_chunks` makes it the page's card, as it
+\* makes the generator's own throw), a source whose own cleanup throws (`cleanup_failed`), the
+\* response's status and headers, a region that settles before the stream starts (it streams first,
+\* as one that settles at once), a page that fails before the stream starts (its first yield cannot
+\* bake, or the document throws: router.ts ends the generator through its owner, `own_page`, under
+\* the request's owner, before any step of this design; the router's tests hold it), and
+\* backpressure (the body is read as it is written).
 EXTENDS Prelude, Planted, Integers
 
 CONSTANTS MaxYields, MaxRegions
@@ -48,13 +48,12 @@ RegionOutcomes == {"html", "nest", "reject", "unbaked"}
 \* region's slot was sent ("none", "html", "card"). lag: how far a stop has yet to reach down the
 \* sources: "ud" (`until_drained` has yet to hear it), "mg" or "mgn" (`merge_chunks` has yet to hear
 \* it, and its next was asked for by no wait, or by one), "ps" or "psr" (`page_slot_chunks` has yet
-\* to hear it, likewise), "none". lrn: once `merge_chunks` ended, the request's late regions still
-\* run with their next asked for by no wait. asked: the page was asked for a chunk after the stream
-\* stopped. wrote: something was written after the stream stopped. unheard: a throw in the chunk
+\* to hear it, likewise), "none". asked: the page was asked for a chunk after the stream stopped.
+\* wrote: something was written after the stream stopped. unheard: a throw in the chunk
 \* path went unheard (an unhandled rejection).
-VARIABLES st, open, tail, pg, ys, sp, pcard, reg, src, rs, lag, lrn, asked, wrote, unheard
+VARIABLES st, open, tail, pg, ys, sp, pcard, reg, src, rs, lag, asked, wrote, unheard
 
-vars == <<st, open, tail, pg, ys, sp, pcard, reg, src, rs, lag, lrn, asked, wrote, unheard>>
+vars == <<st, open, tail, pg, ys, sp, pcard, reg, src, rs, lag, asked, wrote, unheard>>
 
 P == INSTANCE LateStreamPromise
 
@@ -71,7 +70,6 @@ Init ==
     /\ src = [r \in Regions |-> "lr"]
     /\ rs = [r \in Regions |-> "none"]
     /\ lag = "none"
-    /\ lrn = FALSE
     /\ asked = FALSE
     /\ wrote = FALSE
     /\ unheard = FALSE
@@ -100,7 +98,7 @@ Leaves ==
     /\ st' = "left"
     /\ open' = FALSE
     /\ lag' = IF Bug("asks_after_stop") THEN "ud" ELSE "none"
-    /\ UNCHANGED <<tail, pg, ys, sp, pcard, reg, src, rs, lrn, asked, wrote, unheard>>
+    /\ UNCHANGED <<tail, pg, ys, sp, pcard, reg, src, rs, asked, wrote, unheard>>
 
 \* The request ends (its signal aborts): the stream stops and its body ends (with left_open, the
 \* body is left open; with asks_after_stop, as in Leaves).
@@ -109,19 +107,19 @@ RequestEnds ==
     /\ st' = "ended"
     /\ open' = Bug("left_open")
     /\ lag' = IF Bug("asks_after_stop") THEN "ud" ELSE "none"
-    /\ UNCHANGED <<tail, pg, ys, sp, pcard, reg, src, rs, lrn, asked, wrote, unheard>>
+    /\ UNCHANGED <<tail, pg, ys, sp, pcard, reg, src, rs, asked, wrote, unheard>>
 
 \* The page generator's work for its next chunk never ends.
 PageHangs ==
     /\ pg = "running"
     /\ pg' = "hung"
-    /\ UNCHANGED <<st, open, tail, ys, sp, pcard, reg, src, rs, lag, lrn, asked, wrote, unheard>>
+    /\ UNCHANGED <<st, open, tail, ys, sp, pcard, reg, src, rs, lag, asked, wrote, unheard>>
 
 \* Region r's promise never settles.
 RegionHangs(r) ==
     /\ reg[r] = "pending"
     /\ reg' = [reg EXCEPT ![r] = "hung"]
-    /\ UNCHANGED <<st, open, tail, pg, ys, sp, pcard, src, rs, lag, lrn, asked, wrote, unheard>>
+    /\ UNCHANGED <<st, open, tail, pg, ys, sp, pcard, src, rs, lag, asked, wrote, unheard>>
 
 App ==
     \/ Leaves
@@ -134,9 +132,9 @@ App ==
 \* puts the error card there (with throw_no_card, none; with throw_ends_all, the stream closes
 \* with it). Once stopped, a chunk is dropped and the page is ended (with asks_after_stop, it is
 \* asked again while the stop has not reached it; with never_ended, it is held at its yield), and a
-\* throw is heard (with fell_unheard, one that comes once the stop reached past the stream's own
-\* wait is an unhandled rejection: no layer is left to hear it); it ends every layer it passes, so
-\* the stop has nothing left to reach.
+\* throw is still made the page's card, which nothing writes (with fell_unheard, it goes up as a
+\* throw, an unhandled rejection once the stop reached past the stream's own wait: no layer is left
+\* to hear it); the page's source ends with it, so the stop has nothing left to reach.
 PageEnds(o) ==
     /\ pg = "running"
     /\ o = "yield" => ys < MaxYields
@@ -147,7 +145,7 @@ PageEnds(o) ==
                /\ sp' = IF o = "yield" THEN sp + 1 ELSE sp
                /\ pcard' = (pcard \/ (o = "throw" /\ ~Bug("throw_no_card")))
                /\ CloseIf((o = "throw" /\ Bug("throw_ends_all")) \/ AllIn(p2, reg))
-               /\ UNCHANGED <<reg, src, rs, lag, lrn, asked, wrote, unheard>>
+               /\ UNCHANGED <<reg, src, rs, lag, asked, wrote, unheard>>
        ELSE /\ pg' = CASE o = "done" -> "done"
                        [] o = "throw" -> "fell"
                        [] lag \in Above -> "running"
@@ -159,7 +157,7 @@ PageEnds(o) ==
                          [] o = "throw" -> "none"
                          [] OTHER -> lag
             /\ unheard' = (unheard \/ (o = "throw" /\ lag \notin Raced /\ Bug("fell_unheard")))
-            /\ UNCHANGED <<st, open, tail, sp, pcard, reg, src, rs, lrn, wrote>>
+            /\ UNCHANGED <<st, open, tail, sp, pcard, reg, src, rs, wrote>>
 
 \* Region r's promise settles: with its html, with html that registers another region (the first
 \* one free), rejected, or with a value that cannot bake. While streaming, its slot is sent its html
@@ -168,9 +166,7 @@ PageEnds(o) ==
 \* a throw in the chunk path, as the page's own is: the stream closes with an error card in the page
 \* slot, the region's own slot gets none, and every region still pending is dropped. Once stopped,
 \* nothing is sent (with writes_after_stop, its html is written into the stopped stream), and the
-\* chunk only moves the stop down (with asks_after_stop); a value that cannot bake is a throw that
-\* ends the layers it passes, heard by a wait that still holds it (with fell_unheard, one that comes
-\* up a next asked for by no wait is an unhandled rejection).
+\* chunk, its card or its html, only moves the stop down (with asks_after_stop).
 RegionSettles(r, o) ==
     LET free == {q \in Regions : reg[q] = "none"}
         q == CHOOSE q \in free : \A x \in free : q <= x
@@ -187,7 +183,7 @@ RegionSettles(r, o) ==
             /\ CloseIf(TRUE)
             /\ lag' = IF Bug("asks_after_stop") THEN (IF src[r] = "lr" THEN "psr" ELSE "mgn")
                       ELSE "none"
-            /\ UNCHANGED <<pg, ys, sp, src, rs, lrn, asked, wrote, unheard>>
+            /\ UNCHANGED <<pg, ys, sp, src, rs, asked, wrote, unheard>>
        ELSE IF st = "streaming"
        THEN LET g == IF o = "nest"
                      THEN [settled EXCEPT ![q] = IF Bug("nest_dropped") THEN "registered"
@@ -197,21 +193,15 @@ RegionSettles(r, o) ==
                /\ src' = IF o = "nest" THEN [src EXCEPT ![q] = "n"] ELSE src
                /\ rs' = [rs EXCEPT ![r] = IF failed /\ ~Bug("reject_blank") THEN "card" ELSE "html"]
                /\ CloseIf(AllIn(pg, g))
-               /\ UNCHANGED <<pg, ys, sp, pcard, lag, lrn, asked, wrote, unheard>>
+               /\ UNCHANGED <<pg, ys, sp, pcard, lag, asked, wrote, unheard>>
        ELSE /\ reg' = settled
-            /\ lag' = CASE lag = "ud" -> (CASE src[r] = "n" -> "mgn"
-                                             [] o = "unbaked" -> "psr"
-                                             [] OTHER -> "mg")
+            /\ lag' = CASE lag = "ud" -> (IF src[r] = "n" THEN "mgn" ELSE "mg")
                          [] lag \in {"mg", "mgn"} /\ src[r] = "lr" -> "psr"
                          [] OTHER -> lag
-            /\ lrn' = IF src[r] = "lr" /\ lag # "ud" THEN lag \in {"mg", "mgn"} /\ o # "unbaked"
-                      ELSE lrn
-            /\ unheard' = (unheard \/ (o = "unbaked" /\ src[r] = "lr" /\ Bug("fell_unheard")
-                                        /\ (lag = "mg" \/ (lag \in {"ps", "psr", "none"} /\ lrn))))
             /\ rs' = IF Bug("writes_after_stop") /\ st # "closed"
                      THEN [rs EXCEPT ![r] = "html"] ELSE rs
             /\ wrote' = (wrote \/ (Bug("writes_after_stop") /\ st # "closed"))
-            /\ UNCHANGED <<st, open, tail, pg, ys, sp, pcard, src, asked>>
+            /\ UNCHANGED <<st, open, tail, pg, ys, sp, pcard, src, asked, unheard>>
 
 \* The page is owed the end of the chunk it is making, and its own end once the stream stopped; the
 \* regions are owed their promises settling.
