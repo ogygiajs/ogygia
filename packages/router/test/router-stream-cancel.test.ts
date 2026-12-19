@@ -383,4 +383,27 @@ describe('a streamed page that fails before its stream starts', () => {
 		expect(await get_and_end(routes(broken({ '/p': page(page_gen.gen) })))).toBe('layout broke');
 		expect(page_gen.seen.ended).toBe(1);
 	});
+
+	it('does not run the page, and answers nothing, when the request was already aborted', async () => {
+		const { routes, page } = await import('../src/index.ts');
+		const seen = { started: 0 };
+		async function* gen(): AsyncGenerator<unknown> {
+			seen.started++;
+			yield '<p>first</p>';
+		}
+		const app = routes({ '/p': page(gen) });
+		const answer = await app
+			.fetch(
+				new Request('http://x/p', {
+					headers: { accept: 'text/html' },
+					signal: AbortSignal.abort()
+				})
+			)
+			.then(
+				async (res) => `answered ${res!.status}`,
+				(e: unknown) => (e instanceof Error ? e.name : String(e))
+			);
+		expect(answer).toBe('AbortError');
+		expect(seen.started).toBe(0);
+	});
 });
