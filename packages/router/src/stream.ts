@@ -112,17 +112,16 @@ export function stream_document(
 	owner.defer(() => void rest.return(undefined).catch(cleanup_failed));
 	const body = new ReadableStream<Uint8Array>({
 		async start(controller) {
-			const stopped = () => controller.error(owner.signal.reason);
 			controller.enqueue(enc.encode(head_part));
 			try {
 				for (;;) {
 					const n = await owner.task(() => rest.next());
-					if (n === STALE) return stopped();
+					if (n === STALE) return controller.error(owner.signal.reason);
 					if (n.done) break;
 					controller.enqueue(enc.encode(late_chunk(n.value.slot, n.value.html)));
 				}
 			} catch (e) {
-				if (owner.closed) return stopped();
+				if (owner.closed) return controller.error(owner.signal.reason);
 				controller.enqueue(enc.encode(late_chunk(error_slot, error_card_html(e))));
 			}
 			controller.enqueue(enc.encode(tail_part));

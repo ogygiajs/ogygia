@@ -461,4 +461,57 @@ describe('a streamed page whose request ends while a late part is still out (#29
 		}
 		expect(unheard).toEqual([]);
 	});
+
+	/** A body over a source whose first next the test settles, then ends the request in the
+	 *  microtask after the source's answer lands, before the stream reads it; all it carried. */
+	async function ended_as_it_lands(
+		settle: (gate: PromiseWithResolvers<IteratorResult<LateChunk>>) => void
+	) {
+		const request = scope();
+		const gate = Promise.withResolvers<IteratorResult<LateChunk>>();
+		const rest = {
+			next: () => gate.promise,
+			return: async () => ({ done: true, value: undefined }) as const,
+			throw: async (e: unknown) => Promise.reject(e),
+			[Symbol.asyncIterator]() {
+				return this;
+			},
+			[Symbol.asyncDispose]: async () => {}
+		} as AsyncGenerator<LateChunk>;
+		const reader = stream_document(
+			DOC,
+			new Response(''),
+			rest,
+			undefined,
+			request
+		).body!.getReader();
+		await reader.read();
+		await sleep(0);
+		settle(gate);
+		queueMicrotask(() => request.close());
+		const carried: string[] = [];
+		const dec = new TextDecoder();
+		for (;;) {
+			const n = await Promise.race([
+				reader.read().then(
+					(r) => (r.done ? 'done' : dec.decode(r.value)),
+					(e: unknown) => (e instanceof Error ? e.name : String(e))
+				),
+				sleep(50).then(() => 'still open')
+			]);
+			carried.push(n);
+			if (!n.startsWith('<')) return carried;
+		}
+	}
+
+	it('ends the body when the request ends just as the source throws, with no card written', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			expect(await ended_as_it_lands((g) => g.reject(new Error('cursor gone')))).toEqual([
+				'AbortError'
+			]);
+		} finally {
+			error.mockRestore();
+		}
+	});
 });
