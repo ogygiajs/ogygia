@@ -201,11 +201,13 @@ async function* race_chunks(
 				if (nexts.size === 0) return;
 			}
 			const { i, r } = await Promise.race(nexts.values());
-			nexts.delete(i);
-			if (r.done) continue;
+			if (r.done) {
+				nexts.delete(i);
+				continue;
+			}
 			yield r.value;
-			ask(i);
 			take_more();
+			ask(i);
 		}
 	} finally {
 		end_all(sources);

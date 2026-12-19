@@ -3044,7 +3044,7 @@ export const MODELS: readonly Model[] = [
 			bug_sizes: { writes_after_stop: { MaxYields: '2' } },
 			unseen: {
 				asks_after_stop:
-					'it forks at the stop itself, which shows nothing (where the stop waits is no output), and the walk from there to a rest ends the page with a throw, which asks nothing. The rig walks every step of the design, so code that asks the page after the stop differs on its own walks, at the first page chunk after it (the page began one chunk more than the design)'
+					'it forks at the stop itself, which shows nothing (where the stop waits is no output), and the walk from there to a rest ends the page with a throw, which asks nothing. The rig walks every step of the design, so code that asks the page after the stop differs on its own walks, at the first page chunk after it (the page began one chunk more than the design). Walking it at two page chunks (`MaxYields: 2`) tells it apart no better'
 			}
 		}
 	},

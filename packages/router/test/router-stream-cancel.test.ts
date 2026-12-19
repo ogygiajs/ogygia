@@ -106,7 +106,10 @@ describe('the page generator after the visitor left', () => {
 		expect(page.seen.asked).toBe(asked);
 	});
 
-	it('throwing after the visitor left is no unhandled rejection', async () => {
+	/** The page throws while a gate is open after the visitor left, once `settle` has run. */
+	async function unheard_after_cancel(
+		settle: (page: ReturnType<typeof gated_page>) => Promise<void>
+	) {
 		const unheard: unknown[] = [];
 		const hear = (e: unknown) => void unheard.push(e);
 		const others = process.listeners('unhandledRejection');
@@ -121,14 +124,29 @@ describe('the page generator after the visitor left', () => {
 			await reader.read();
 			await sleep(0);
 			await reader.cancel();
-			page.gates.shift()!.open('<p>b</p>');
-			await sleep(0);
-			page.gates.shift()?.fail(new Error('cursor gone'));
+			await settle(page);
 			await sleep(20);
 		} finally {
 			process.off('unhandledRejection', hear);
 			for (const l of others) process.on('unhandledRejection', l);
 		}
+		return unheard;
+	}
+
+	it('throwing in the chunk the visitor left on is no unhandled rejection', async () => {
+		const unheard = await unheard_after_cancel(async (page) => {
+			expect(page.gates).toHaveLength(1);
+			page.gates.shift()!.fail(new Error('cursor gone'));
+		});
+		expect(unheard).toEqual([]);
+	});
+
+	it('throwing after the visitor left is no unhandled rejection', async () => {
+		const unheard = await unheard_after_cancel(async (page) => {
+			page.gates.shift()!.open('<p>b</p>');
+			await sleep(0);
+			for (const gate of page.gates.splice(0)) gate.fail(new Error('cursor gone'));
+		});
 		expect(unheard).toEqual([]);
 	});
 });
