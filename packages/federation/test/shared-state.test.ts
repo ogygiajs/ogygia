@@ -1693,3 +1693,64 @@ describe('delete in shared state answers as delete on plain data', () => {
 		expect(answer).toBe(true);
 	});
 });
+
+describe('one write copies its values together, so a value repeated in it stays one object', () => {
+	interface Lists {
+		list: Box[];
+		m: Map<unknown, unknown>;
+	}
+	const lists = (): Lists => ({ list: [{ i: 0 }], m: new Map() });
+
+	it.each<[string, (v: Lists, o: Box) => unknown, (now: Lists) => [unknown, unknown]]>([
+		['push(o, o)', (v, o) => v.list.push(o, o), (n) => [n.list[1], n.list[2]]],
+		['unshift(o, o)', (v, o) => v.list.unshift(o, o), (n) => [n.list[0], n.list[1]]],
+		['splice(0, 0, o, o)', (v, o) => v.list.splice(0, 0, o, o), (n) => [n.list[0], n.list[1]]],
+		['fill(o)', (v, o) => v.list.fill(o).push({}), (n) => [n.list[0], n.list[0]]],
+		['Map#set(o, o)', (v, o) => v.m.set(o, o), (n) => [...n.m.entries()][0] as [unknown, unknown]],
+		[
+			'an object written as a whole with o twice',
+			(v, o) => Reflect.set(v.list, 0, { a: o, b: o }),
+			(n) => [n.list[0]!.a, n.list[0]!.b]
+		]
+	])('%s', (how, write, pick) => {
+		const name = `t.alias.${how}`;
+		const s = new SharedState(name, lists());
+		const o = { n: 1 };
+		write(s.current, o);
+		const [a, b] = pick(raw(name) as Lists);
+		expect(a).toEqual({ n: 1 });
+		expect(a).not.toBe(o);
+		expect(a).toBe(b);
+	});
+
+	it('Map#getOrInsert(o, o) stores one object as key and value', () => {
+		const s = new SharedState('t.alias.getOrInsert', lists());
+		const m = s.current.m as Map<unknown, unknown> & {
+			getOrInsert?: (k: unknown, v: unknown) => unknown;
+		};
+		if (typeof m.getOrInsert !== 'function') return;
+		const o = { n: 1 };
+		m.getOrInsert(o, o);
+		const [k, v] = [...(raw('t.alias.getOrInsert') as Lists).m.entries()][0]!;
+		expect(k).toBe(v);
+	});
+
+	it('two writes of the same object make two copies', () => {
+		const s = new SharedState('t.alias.two', lists());
+		const o = { n: 1 };
+		s.current.list.push(o);
+		s.current.list.push(o);
+		const now = raw('t.alias.two') as Lists;
+		expect(now.list[1]).toEqual(now.list[2]);
+		expect(now.list[1]).not.toBe(now.list[2]);
+	});
+
+	it('a value of the state written with a new object keeps its place in the store', () => {
+		const s = new SharedState('t.alias.mixed', lists());
+		const o = { n: 1 };
+		s.current.list.push(s.current.list[0]!, o, o);
+		const now = raw('t.alias.mixed') as Lists;
+		expect(now.list[1]).toBe(now.list[0]);
+		expect(now.list[2]).toBe(now.list[3]);
+	});
+});
