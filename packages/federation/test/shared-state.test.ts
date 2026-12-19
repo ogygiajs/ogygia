@@ -973,7 +973,7 @@ describe('RegExp#compile in shared state', () => {
 	it('compiles from another RegExp in the state as from that pattern', async () => {
 		const s = new SharedState('t.regexp.compile', { a: /ab/g, b: /xy/i });
 		const before = version('t.regexp.compile');
-		s.current.a.compile(s.current.b);
+		(s.current.a as unknown as { compile(pattern: RegExp): RegExp }).compile(s.current.b);
 		const { a } = raw('t.regexp.compile') as { a: RegExp };
 		expect([a.source, a.flags]).toEqual(['xy', 'i']);
 		await Promise.resolve();
