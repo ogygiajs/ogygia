@@ -1627,6 +1627,13 @@ describe("a RegExp's lastIndex moves in the store as it moves on a plain RegExp"
 	});
 });
 
+/** [1, <hole>, 3]. */
+function holed(): (number | undefined)[] {
+	const list = [1, 2, 3];
+	Reflect.deleteProperty(list, 1);
+	return list;
+}
+
 describe('a write is a change by Object.is, as the store keeps it', () => {
 	interface Numbers {
 		o: { nan: number; z: number };
@@ -1637,7 +1644,7 @@ describe('a write is a change by Object.is, as the store keeps it', () => {
 	const numbers = (): Numbers => ({
 		o: { nan: NaN, z: 0 },
 		list: [NaN, 0],
-		holes: [1, , 3],
+		holes: holed(),
 		m: new Map([
 			['nan', NaN],
 			['z', 0]

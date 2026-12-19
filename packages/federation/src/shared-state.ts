@@ -582,12 +582,6 @@ function index(v: unknown, len: number): number {
 	return rel < 0 ? Math.max(len + rel, 0) : Math.min(rel, len);
 }
 
-function admit_all(m: StateMembrane, args: unknown[], from: number): unknown[] {
-	const out: unknown[] = [];
-	for (let i = from; i < args.length; i++) put(out, i - from, m.admit(args[i]));
-	return out;
-}
-
 function splice(m: StateMembrane, t: unknown[], at: number, removing: number, items: unknown[]) {
 	const len = t.length;
 	const n = items.length;
@@ -603,7 +597,7 @@ const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Ins
 	[
 		'push',
 		(m, t, _, args) => {
-			const items = admit_all(m, args, 0);
+			const items = m.admit_all(args, 0);
 			if (items.length > 0) splice(m, t, t.length, 0, items);
 			return t.length;
 		}
@@ -611,7 +605,7 @@ const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Ins
 	[
 		'unshift',
 		(m, t, _, args) => {
-			const items = admit_all(m, args, 0);
+			const items = m.admit_all(args, 0);
 			if (items.length > 0) splice(m, t, 0, 0, items);
 			return t.length;
 		}
@@ -623,7 +617,7 @@ const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Ins
 			const at = args.length > 0 ? index(args[0], len) : 0;
 			let removing = args.length === 0 ? 0 : len - at;
 			if (args.length > 1) removing = Math.min(Math.max(integer(args[1]), 0), len - at);
-			const items = admit_all(m, args, 2);
+			const items = m.admit_all(args, 2);
 			const removed: unknown[] = [];
 			for (let i = 0; i < removing; i++) {
 				if (has_own(t, at + i)) put(removed, i, m.wrap(t[at + i]));
@@ -833,6 +827,30 @@ class StateMembrane {
 		return apply(weak_get, this.#target_of_proxy, [value]) ?? value;
 	}
 
+	admit_all(values: unknown[], from: number): unknown[] {
+		const out: unknown[] = [];
+		const at: number[] = [];
+		const fresh: unknown[] = [];
+		for (let i = from; i < values.length; i++) {
+			const v = values[i];
+			const held = v !== null && typeof v === 'object' ? this.unwrap(v) : undefined;
+			if (held !== undefined && held !== v) put(out, i - from, held);
+			else if (
+				v === null ||
+				(typeof v !== 'object' && typeof v !== 'function' && typeof v !== 'symbol')
+			) {
+				put(out, i - from, v);
+			} else {
+				put(at, at.length, i - from);
+				put(fresh, fresh.length, v);
+			}
+		}
+		if (fresh.length === 0) return out;
+		const copies = snapshot(this.#name, fresh);
+		for (let j = 0; j < at.length; j++) put(out, at[j]!, copies[j]);
+		return out;
+	}
+
 	admit(value: unknown): unknown {
 		if (typeof value === 'object') {
 			if (value === null) return value;
@@ -951,8 +969,9 @@ function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 			'set',
 			function (this: unknown, k: unknown, v: unknown) {
 				const t = m.target(this);
-				const key = m.admit(k);
-				const value = m.admit(v);
+				const both = m.admit_all([k, v], 0);
+				const key = both[0];
+				const value = both[1];
 				if (apply(map_has, t, [key]) && is_same(apply(map_get, t, [key]), value)) return this;
 				apply(map_set, t, [key, value]);
 				m.publish();
@@ -995,9 +1014,11 @@ function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 	if (MAP_UPSERTS) {
 		methods.set('getOrInsert', function (this: unknown, k: unknown, v: unknown) {
 			const t = m.target(this);
-			const key = m.admit(k);
-			if (apply(map_has, t, [key])) return m.wrap(apply(map_get, t, [key]));
-			const value = m.admit(v);
+			const held = m.unwrap(k);
+			if (apply(map_has, t, [held])) return m.wrap(apply(map_get, t, [held]));
+			const both = m.admit_all([k, v], 0);
+			const key = both[0];
+			const value = both[1];
 			apply(map_set, t, [key, value]);
 			m.publish();
 			return m.wrap(value);
