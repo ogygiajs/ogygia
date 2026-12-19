@@ -292,7 +292,6 @@ function reconcile_children(
 			}
 		}
 	} else {
-		// a key's node still waiting to be matched: of two old nodes with one key, only the later
 		const waiting = (n: ChildNode, k: string): boolean => old_list[old_keys!.get(k)!] === n;
 		const kept =
 			old_keys === null ? null : old_places_kept(old_keys, old_list.length, new_nodes, idx);
@@ -399,14 +398,10 @@ function old_places_kept(
 		const p = old_keys.get(key_of(new_nodes[i])!);
 		if (p !== undefined) at.push(p);
 	}
-	const rising = longest_rising(at);
-	if (rising === null) return null;
-	const kept = new Uint8Array(size);
-	for (let i = 0; i < at.length; i++) kept[at[i]] = rising[i];
-	return kept;
+	return longest_rising(at, size);
 }
 
-function longest_rising(at: ArrayLike<number>): Uint8Array | null {
+function longest_rising(at: ArrayLike<number>, size: number): Uint8Array | null {
 	const count = at.length;
 	const tails: number[] = [];
 	const prev = new Int32Array(count).fill(-1);
@@ -424,8 +419,8 @@ function longest_rising(at: ArrayLike<number>): Uint8Array | null {
 		tails[lo] = k;
 	}
 	if (tails.length === count) return null;
-	const stay = new Uint8Array(count);
-	for (let k = tails[tails.length - 1]; k >= 0; k = prev[k]) stay[k] = 1;
+	const stay = new Uint8Array(size);
+	for (let k = tails[tails.length - 1]; k >= 0; k = prev[k]) stay[at[k]] = 1;
 	return stay;
 }
 
@@ -626,14 +621,14 @@ function order_render_nodes(parent: Element, nodes: ChildNode[]): void {
 	for (let n = parent.firstChild; n; n = n.nextSibling) at.set(n, index++);
 	const order = new Int32Array(count);
 	for (let k = 0; k < count; k++) order[k] = at.get(nodes[k])!;
-	const stay = longest_rising(order);
+	const stay = longest_rising(order, index);
 	if (stay === null) return;
 	let first_stay: ChildNode | null = null;
-	for (let k = 0; k < count && first_stay === null; k++) if (stay[k]) first_stay = nodes[k];
+	for (let k = 0; k < count && first_stay === null; k++) if (stay[order[k]]) first_stay = nodes[k];
 	let last: ChildNode | null = null;
 	for (let k = 0; k < count; k++) {
 		const n = nodes[k];
-		if (!stay[k]) {
+		if (!stay[order[k]]) {
 			const ref: ChildNode | null = last ? last.nextSibling : first_stay;
 			if (ref !== n) move_before(parent, n, ref);
 		}
