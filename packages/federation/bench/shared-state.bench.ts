@@ -473,3 +473,39 @@ bench(
 	},
 	{ setup: () => ({ s: binary() }) }
 );
+
+/** A fresh state holding one value of each kind devalue reads through a slot. */
+function every_kind() {
+	return new SharedState<Record<string, unknown>>(`bench.kinds.${made++}`, {
+		when: new Date(0),
+		re: /tag-1/gi,
+		bytes: new Uint8Array(64),
+		view: new DataView(new ArrayBuffer(16)),
+		buf: new ArrayBuffer(16),
+		num: Object(1),
+		str: Object('a'),
+		url: new URL('https://example.com/cart?item=1'),
+		params: new URLSearchParams('a=1&b=2')
+	});
+}
+
+bench(
+	'shared state: copying one value of each slot kind from another state into a new object',
+	({ from, to }) => {
+		const c = from.current;
+		to.current.copy = { ...c };
+		return to.current.copy;
+	},
+	{ setup: () => ({ from: every_kind(), to: every_kind() }) }
+);
+
+bench(
+	'shared state: setting a param of a URLSearchParams twenty times, a URL hash, and formatting a boxed number',
+	({ s }) => {
+		const params = s.current.params as URLSearchParams;
+		for (let i = 0; i < 20; i++) params.set('c', String(i));
+		(s.current.url as URL).hash = 'top';
+		return (s.current.num as number).toFixed(2);
+	},
+	{ setup: () => ({ s: every_kind() }) }
+);
