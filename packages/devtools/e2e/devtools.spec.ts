@@ -239,6 +239,31 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 		await expect(page.locator('[data-og-win]')).toHaveCount(1, { timeout: 5_000 });
 	});
 
+	test('the dock window opens where it stays: pressing the launcher below the fold does not shift it', async ({
+		page
+	}) => {
+		await page.goto('/interaction', { waitUntil: 'load' });
+		await page.locator('[data-og-panel-toggle].launch').waitFor({ timeout: 20_000 });
+		await page.evaluate(() => {
+			const w = window as DtWindow & { __dt_tops?: number[] };
+			const tops: number[] = (w.__dt_tops = []);
+			const frame = () => {
+				const win = w.__dt_q?.('[data-og-win]');
+				if (win) tops.push(Math.round(win.getBoundingClientRect().top));
+				if (tops.length < 40) requestAnimationFrame(frame);
+			};
+			requestAnimationFrame(frame);
+		});
+		await page.click('[data-og-panel-toggle]');
+		await expect
+			.poll(() => page.evaluate(() => (window as { __dt_tops?: number[] }).__dt_tops?.length), {
+				timeout: 10_000
+			})
+			.toBe(40);
+		const tops = await page.evaluate(() => (window as { __dt_tops?: number[] }).__dt_tops ?? []);
+		expect(new Set(tops).size, `the window's top, frame by frame: ${tops.join(',')}`).toBe(1);
+	});
+
 	test('the dock’s code fails to download once: the button does not stick on “loading…”, a click loads it again (#201)', async ({
 		page
 	}) => {
@@ -891,8 +916,8 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 			.waitForFunction(
 				(want) =>
 					want.every((code) =>
-						document.querySelector(`[data-og-page-findings] li[data-code="${code}"]`)
-					) && document.querySelector('[data-og-vitals] .vital') !== null,
+						(window as DtWindow).__dt_q(`[data-og-page-findings] li[data-code="${code}"]`)
+					) && (window as DtWindow).__dt_q('[data-og-vitals] .vital') !== null,
 				codes,
 				{ timeout: 10_000 }
 			)
