@@ -1094,6 +1094,10 @@ function touch_everything(s: SharedState<Patched>): void {
 		(v) => v.o.x,
 		(v) => (v.o as { og_probe?: unknown }).og_probe,
 		(v) => v.o.hasOwnProperty('x'),
+		(v) => Object.keys(v.o),
+		(v) => 'x' in v.o,
+		(v) => Object.getPrototypeOf(v.o),
+		(v) => Object.isExtensible(v.o),
 		(v) => (v.o.y = { n: 6 }),
 		(v) => delete v.o.y,
 		(v) => v.list.push({ n: 3 }),
@@ -1146,6 +1150,24 @@ describe('built-ins page code patches after ogygia loads never receive the raw s
 					body
 				)
 		],
+		...(['has', 'ownKeys', 'set', 'getPrototypeOf', 'isExtensible'] as const).map(
+			(trap): [string, Patch] => [
+				`a proxy trap named ${trap} added to Object.prototype`,
+				(seen, body) =>
+					with_defined(
+						Object.prototype,
+						trap,
+						{
+							writable: true,
+							value: (...a: unknown[]) => {
+								seen.push(...a);
+								return Reflect.apply(Reflect[trap] as (...x: unknown[]) => unknown, undefined, a);
+							}
+						},
+						body
+					)
+			]
+		),
 		['Function.prototype.call', spying(Function.prototype, 'call')],
 		['Function.prototype.apply', spying(Function.prototype, 'apply')],
 		['Reflect.apply', spying(Reflect, 'apply')],
