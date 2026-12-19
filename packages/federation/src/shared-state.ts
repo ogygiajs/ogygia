@@ -718,10 +718,11 @@ const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Ins
 	[
 		'fill',
 		(m, t, proxy, args) => {
-			const value = m.admit(args[0]);
 			const len = t.length;
 			const from = index(args[1], len);
 			const to = args[2] === undefined ? len : index(args[2], len);
+			if (from >= to) return proxy;
+			const value = m.admit(args[0]);
 			let changed = false;
 			for (let k = from; k < to; k++) {
 				if (!has_own(t, k) || !is_same(t[k], value)) changed = true;
