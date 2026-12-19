@@ -290,3 +290,50 @@ describe('a page yield that cannot bake', () => {
 		expect((hit?.[1] as Error | undefined)?.message).toBe('cursor close failed');
 	});
 });
+
+describe('a streamed page that fails before its stream starts', () => {
+	/** A page generator that yields `first`, then `<p>more</p>`, and counts how often its `finally` runs. */
+	function counted(first: unknown) {
+		const seen = { ended: 0 };
+		async function* gen(): AsyncGenerator<unknown> {
+			try {
+				yield first;
+				yield '<p>more</p>';
+			} finally {
+				seen.ended++;
+			}
+		}
+		return { gen, seen };
+	}
+
+	/** GETs `/p` as a document, reads the answer (or takes its throw), then ends the request. */
+	async function get_and_end(app: { fetch: (r: Request) => Promise<Response | null> }) {
+		const visit = new AbortController();
+		const answer = await app
+			.fetch(new Request('http://x/p', { headers: { accept: 'text/html' }, signal: visit.signal }))
+			.then(
+				async (res) => (await res!.text(), 'answered'),
+				(e: unknown) => (e instanceof Error ? e.message : String(e))
+			);
+		visit.abort();
+		await sleep(20);
+		return answer;
+	}
+
+	it('ends the page generator once when its first yield cannot bake', async () => {
+		const { routes, page } = await import('../src/index.ts');
+		const page_gen = counted(42);
+		expect(await get_and_end(routes({ '/p': page(page_gen.gen) }))).toMatch(/stream_yield_invalid/);
+		expect(page_gen.seen.ended).toBe(1);
+	});
+
+	it('ends the page generator once when its layout throws while the document renders', async () => {
+		const { routes, page, layout } = await import('../src/index.ts');
+		const broken = layout('broken', (() => {
+			throw new Error('layout broke');
+		}) as never);
+		const page_gen = counted('<p>first</p>');
+		expect(await get_and_end(routes(broken({ '/p': page(page_gen.gen) })))).toBe('layout broke');
+		expect(page_gen.seen.ended).toBe(1);
+	});
+});
