@@ -1109,7 +1109,8 @@ got no card of its own: the page slot got it
 ([#2942](https://github.com/ogygiajs/ogygia/issues/2942)). Each source now makes its own failure
 its own slot's card (`page_slot_chunks` the page's, after the generator ended; `late_region_chunks`
 a region's, its bake included), so the others stream on, and the rig holds `throw_ends_all` on
-main. A request that ended left the body open
+main. A late region nested inside the page slot is the exception: the page's card replaces the
+slot and the region's slot with it, so the client drops that region's chunk (known limit, [#2972](https://github.com/ogygiajs/ogygia/issues/2972)). A request that ended left the body open
 ([#2939](https://github.com/ogygiajs/ogygia/issues/2939)): the stream stopped writing and never
 ended it; it now errors the body with the stop's `AbortError` (a cut page is never read as whole),
 and the rig, which reads the body to its end or its error, holds `left_open` on main. The page was never ended after the stop
