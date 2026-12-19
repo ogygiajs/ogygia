@@ -35,10 +35,12 @@ export const POSTRENDER_ERRORS = {
 		text: (a: { client: string; commands: string }): string =>
 			`${a.client} client has no ${a.commands} — every stored page needs it`,
 		details: (): string => prose`
-			The client handed to the store adapter has no set commands. The adapter needs them on
-			every write: each stored page is filed under the build that stored it (so a deploy can
-			drop the old build's pages) and under the sources it read (\`import.meta.og.source\`).
-			Pass a client that has them.
+			The store adapter cannot run Lua scripts: the client has no \`eval\` command, or the
+			server refused it (an ACL without \`@scripting\` answers NOPERM). The adapter needs
+			scripts on every write: each stored page is filed under the build that stored it (so a
+			deploy can drop the old build's pages) and under the sources it read
+			(\`import.meta.og.source\`), in the same script that stores it. Until it can, no page is
+			stored. Pass a client that has \`eval\`, and allow the server's user to run scripts.
 		`
 	},
 	postrender_ttl_invalid: {

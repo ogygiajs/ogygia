@@ -7,14 +7,13 @@
 import { memory_fs } from '../../../packages/compiler/src/index.ts';
 import { Server, type Served } from './dev.ts';
 import { session, type Leg } from './session.ts';
-import { rng } from './order.ts';
 
 /** One build session on `files`: prescanned, nothing served yet; `seed` orders its requests. */
 function build_server(files: Record<string, string>, seed: number | null = null): Server {
 	const fs = memory_fs(files);
 	const s = session(fs);
 	s.compiler.prescan();
-	return new Server(s, fs, seed === null ? null : rng(seed));
+	return new Server(s, fs, seed);
 }
 
 /** What each leg of a build was served, by `<leg> <id>`, and the chunks it emitted. */
