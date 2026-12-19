@@ -224,8 +224,7 @@ function differs(rig: Rig, t: State): string | null {
 				return `hole ${k} was answered ${String(wait.value)}, the design ${want}`;
 		}
 		const shown = peek(frameAddress(endpoint(k)))?.html ?? null;
-		const want_shown =
-			t.shown[i] !== 0 ? content(t.shown[i]!) : want_w === 'own' ? own(k) : null;
+		const want_shown = t.shown[i] !== 0 ? content(t.shown[i]!) : want_w === 'own' ? own(k) : null;
 		if (shown !== want_shown)
 			return `address ${k} shows ${shown ?? 'nothing'}, the design ${want_shown ?? 'nothing'}`;
 	}
