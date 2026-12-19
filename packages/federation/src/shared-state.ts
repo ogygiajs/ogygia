@@ -14,7 +14,8 @@
  */
 import { tasks } from '@ogygia/machine';
 import { createSubscriber } from 'svelte/reactivity';
-import { parse, stringify } from 'devalue';
+import { defaultStringifyOperations, parse, stringify } from 'devalue';
+import type { StringifyOperations } from 'devalue';
 import { OgygiaError } from './messages.ts';
 import { OG_SHARED } from '@ogygia/core/internal/instruments';
 
@@ -60,7 +61,7 @@ function read_seed(name: string): unknown {
  *  devalue's path detail — never weirdly at a distance inside another team's render. */
 function snapshot<T>(name: string, value: T): T {
 	try {
-		return parse(stringify(value)) as T;
+		return parse(stringify(value, undefined, { operations: THROUGH_STATE })) as T;
 	} catch (e) {
 		throw new OgygiaError('shared_state_not_plain', {
 			name,
@@ -127,6 +128,7 @@ const set_next = next_of(Set, set_values);
 const weak_get = intrinsic<Native<[unknown], object | undefined>>(WeakMap.prototype, 'get');
 const weak_set = intrinsic<Native<[object, object]>>(WeakMap.prototype, 'set');
 const date_get_time = intrinsic<Native<[], number>>(Date.prototype, 'getTime');
+const date_to_iso = intrinsic<Native<[], string>>(Date.prototype, 'toISOString');
 const date_set_time = intrinsic<Native<[number], number>>(Date.prototype, 'setTime');
 const regexp_source = accessor<Native<[], string>>(RegExp.prototype, 'source');
 const regexp_compile = intrinsic<Native<[object]> | undefined>(RegExp.prototype, 'compile');
@@ -275,6 +277,8 @@ function flags_of(r: object): string {
 
 interface Leaf {
 	brand(v: object): boolean;
+	tag(t: object): string;
+	value(t: object): unknown;
 	calls: ReadonlyMap<PropertyKey, Method>;
 	getters: ReadonlyMap<PropertyKey, Native>;
 	setters: ReadonlyMap<PropertyKey, Native>;
@@ -287,7 +291,7 @@ interface Leaf {
 	settle(m: StateMembrane, t: object, copy: object, before: unknown): boolean;
 }
 
-type LeafSpec = Partial<Leaf> & Pick<Leaf, 'brand' | 'copy'>;
+type LeafSpec = Partial<Leaf> & Pick<Leaf, 'brand' | 'tag' | 'copy'>;
 
 const NONE: ReadonlySet<PropertyKey> = new Set();
 
@@ -298,6 +302,7 @@ function leaf(members: Members, spec: LeafSpec): Leaf {
 		slots: NONE,
 		refused: NONE,
 		indexed: false,
+		value: () => undefined,
 		mark: () => undefined,
 		settle: () => false,
 		...spec
@@ -314,6 +319,11 @@ function every_getter(members: Members): ReadonlySet<PropertyKey> {
 
 const DATE = leaf(members_of([Date.prototype]), {
 	brand: (v) => branded(date_get_time, v),
+	tag: () => 'Date',
+	value: (t) => {
+		const time = apply(date_get_time, t, []);
+		return time !== time ? '' : apply(date_to_iso, t, []);
+	},
 	copy: (_, t) => construct(OwnDate, [apply(date_get_time, t, [])]),
 	settle: (_, t, copy) => {
 		const time = apply(date_get_time, copy, []);
@@ -325,6 +335,8 @@ const DATE = leaf(members_of([Date.prototype]), {
 
 const REGEXP = leaf(members_of([RegExp.prototype]), {
 	brand: (v) => branded(regexp_source, v),
+	tag: () => 'RegExp',
+	value: (t) => ({ source: apply(regexp_source, t, []), flags: flags_of(t) }),
 	copy: (m, t) => {
 		const copy = construct(OwnRegExp, [apply(regexp_source, t, []), flags_of(t)]);
 		define(copy, 'lastIndex', value_of(m.wrap(read(t, 'lastIndex'))));
@@ -392,7 +404,7 @@ function subarray(this: object, begin?: unknown, end?: unknown): object {
 
 function binary(
 	protos: readonly object[],
-	spec: Pick<Leaf, 'brand'> & Partial<Leaf>,
+	spec: Pick<Leaf, 'brand' | 'tag'> & Partial<Leaf>,
 	bytes: (v: object) => Uint8Array,
 	rebuild: (t: object, buffer: ArrayBuffer) => object
 ): Leaf {
@@ -410,6 +422,7 @@ const TYPED_ARRAY = binary(
 	[TYPED_PROTO],
 	{
 		brand: (v) => apply(typed_tag, v, []) !== undefined,
+		tag: (t) => apply(typed_tag, t, [])!,
 		direct: new Set(['subarray']),
 		indexed: true
 	},
@@ -422,6 +435,7 @@ const ARRAY_BUFFER = binary(
 	[ArrayBuffer.prototype],
 	{
 		brand: (v) => branded(buffer_size, v),
+		tag: () => 'ArrayBuffer',
 		refused: new Set(['transfer', 'transferToFixedLength'])
 	},
 	(v) => construct(OwnUint8Array, [v]) as Uint8Array,
@@ -430,7 +444,7 @@ const ARRAY_BUFFER = binary(
 
 const DATA_VIEW = binary(
 	[DataView.prototype],
-	{ brand: (v) => branded(view_size, v) },
+	{ brand: (v) => branded(view_size, v), tag: () => 'DataView' },
 	(v) =>
 		construct(OwnUint8Array, [
 			apply(view_buffer, v, []),
@@ -440,10 +454,12 @@ const DATA_VIEW = binary(
 	(_, buffer) => construct(OwnDataView, [buffer])
 );
 
-function boxed(proto: object): Leaf {
+function boxed(proto: object, tag: string): Leaf {
 	const unbox = intrinsic<Native>(proto, 'valueOf');
 	return leaf(members_of([proto]), {
 		brand: (v) => branded(unbox, v),
+		tag: () => tag,
+		value: (t) => apply(unbox, t, []),
 		copy: (_, t) => OwnObject(apply(unbox, t, [])) as object
 	});
 }
@@ -466,6 +482,8 @@ URL_MEMBERS.getters.set('searchParams', search_params as Native);
 
 const URL_KIND = leaf(URL_MEMBERS, {
 	brand: (v) => branded(url_get_href, v),
+	tag: () => 'URL',
+	value: (t) => apply(url_get_href, t, []),
 	slots: every_getter(URL_MEMBERS),
 	copy: (_, t) => construct(OwnURL, [apply(url_get_href, t, [])]),
 	settle: (_, t, copy) => {
@@ -492,6 +510,8 @@ function params_source(t: object): string {
 
 const PARAMS = leaf(members_of([URLSearchParams.prototype]), {
 	brand: (v) => branded(params_string, v),
+	tag: () => 'URLSearchParams',
+	value: (t) => apply(params_string, construct(OwnURLSearchParams, [params_source(t)]), []),
 	copy: (_, t) => construct(OwnURLSearchParams, [params_source(t)]),
 	mark: (copy) => apply(params_string, copy, []),
 	settle: (_, t, copy, before) => {
@@ -521,9 +541,12 @@ function temporal(name: string): Leaf {
 	const proto = read(kind, 'prototype') as object;
 	const from = read(kind, 'from') as Native<[object], object>;
 	const to_json = intrinsic<Native>(proto, 'toJSON');
+	const to_string = intrinsic<Native>(proto, 'toString');
 	const members = members_of([proto]);
 	return leaf(members, {
 		brand: (v) => branded(to_json, v),
+		tag: () => `Temporal.${name}`,
+		value: (t) => apply(to_string, t, []),
 		slots: every_getter(members),
 		copy: (_, t) => apply(from, kind, [t])
 	});
@@ -535,10 +558,10 @@ const LEAVES: readonly Leaf[] = [
 	TYPED_ARRAY,
 	ARRAY_BUFFER,
 	DATA_VIEW,
-	boxed(Number.prototype),
-	boxed(String.prototype),
-	boxed(Boolean.prototype),
-	boxed(BigInt.prototype),
+	boxed(Number.prototype, 'Number'),
+	boxed(String.prototype, 'String'),
+	boxed(Boolean.prototype, 'Boolean'),
+	boxed(BigInt.prototype, 'BigInt'),
 	URL_KIND,
 	PARAMS,
 	...[
@@ -554,6 +577,64 @@ const LEAVES: readonly Leaf[] = [
 		.filter((name) => TEMPORAL !== undefined && typeof read(TEMPORAL, name) === 'function')
 		.map(temporal)
 ];
+
+function leaf_of(t: object): Leaf | undefined {
+	for (let i = 0; i < LEAVES.length; i++) if (LEAVES[i]!.brand(t)) return LEAVES[i];
+	return undefined;
+}
+
+const MEMBRANE_OF = new OwnWeakMap<object, StateMembrane>();
+
+function held_in_state(v: unknown): { m: StateMembrane; t: object } | undefined {
+	if (v === null || typeof v !== 'object') return undefined;
+	const m = apply(weak_get, MEMBRANE_OF, [v]) as StateMembrane | undefined;
+	return m && { m, t: m.unwrap(v) as object };
+}
+
+function tag_of(t: object): string {
+	if (is_array(t)) return 'Array';
+	if (branded(map_size, t)) return 'Map';
+	if (branded(set_size, t)) return 'Set';
+	return leaf_of(t)?.tag(t) ?? 'Object';
+}
+
+function slot_value(v: unknown, base: (v: never) => unknown): never {
+	const held = held_in_state(v);
+	return (held ? leaf_of(held.t)!.value(held.t) : base(v as never)) as never;
+}
+
+const BASE = defaultStringifyOperations;
+
+const THROUGH_STATE: Partial<StringifyOperations> = {
+	tagOf: (v) => {
+		const held = held_in_state(v);
+		return held ? tag_of(held.t) : BASE.tagOf(v);
+	},
+	unbox: (v) => slot_value(v, BASE.unbox),
+	toISOString: (v) => slot_value(v, BASE.toISOString),
+	toStringValue: (v) => slot_value(v, BASE.toStringValue),
+	regExpInfo: (v) => slot_value(v, BASE.regExpInfo),
+	viewInfo: (v) => {
+		const held = held_in_state(v);
+		if (!held) return BASE.viewInfo(v);
+		const { m, t } = held;
+		const typed = TYPED_ARRAY.brand(t);
+		const buffer = apply(typed ? typed_buffer : view_buffer, t, []);
+		const size = apply(typed ? typed_size : view_size, t, []);
+		return {
+			buffer: m.wrap(buffer) as ArrayBuffer,
+			byteOffset: apply(typed ? typed_offset : view_offset, t, []),
+			byteLength: size,
+			length: typed ? apply(typed_length, t, []) : size,
+			bufferByteLength: apply(buffer_size, buffer, [])
+		};
+	},
+	toArrayBuffer: (v) => {
+		const held = held_in_state(v);
+		if (!held) return BASE.toArrayBuffer(v);
+		return apply(typed_buffer, fresh(construct(OwnUint8Array, [held.t]) as Uint8Array), []);
+	}
+};
 
 type Insert = (m: StateMembrane, t: unknown[], proxy: unknown, args: unknown[]) => unknown;
 
@@ -891,17 +972,14 @@ class StateMembrane {
 			return (this.#map ??= this.#keyed_handler(map_methods(this), map_size));
 		if (branded(set_size, value))
 			return (this.#set ??= this.#keyed_handler(set_methods(this), set_size));
-		for (let i = 0; i < LEAVES.length; i++) {
-			const kind = LEAVES[i]!;
-			if (!kind.brand(value)) continue;
-			let handler = apply(map_get, this.#leaves, [kind]) as ProxyHandler<object> | undefined;
-			if (!handler) {
-				handler = this.#leaf_handler(kind);
-				apply(map_set, this.#leaves, [kind, handler]);
-			}
-			return handler;
+		const kind = leaf_of(value);
+		if (kind === undefined) return this.#plain;
+		let handler = apply(map_get, this.#leaves, [kind]) as ProxyHandler<object> | undefined;
+		if (!handler) {
+			handler = this.#leaf_handler(kind);
+			apply(map_set, this.#leaves, [kind, handler]);
 		}
-		return this.#plain;
+		return handler;
 	}
 
 	wrap(value: unknown): unknown {
@@ -909,6 +987,7 @@ class StateMembrane {
 		const made = apply(weak_get, this.#proxy_of_target, [value]);
 		if (made) return made;
 		const proxy = new OwnProxy(value, this.#handler(value));
+		apply(weak_set, MEMBRANE_OF, [proxy, this]);
 		apply(weak_set, this.#proxy_of_target, [value, proxy]);
 		apply(weak_set, this.#target_of_proxy, [proxy, value]);
 		return proxy;
