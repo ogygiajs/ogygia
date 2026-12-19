@@ -325,19 +325,19 @@ const DATE = leaf(members_of([Date.prototype]), {
 
 const REGEXP = leaf(members_of([RegExp.prototype]), {
 	brand: (v) => branded(regexp_source, v),
-	copy: (_, t) => {
+	copy: (m, t) => {
 		const copy = construct(OwnRegExp, [apply(regexp_source, t, []), flags_of(t)]);
-		define(copy, 'lastIndex', value_of(read(t, 'lastIndex')));
+		define(copy, 'lastIndex', value_of(m.wrap(read(t, 'lastIndex'))));
 		return copy;
 	},
-	settle: (_, t, copy) => {
+	settle: (m, t, copy) => {
 		let changed = false;
+		const last = m.admit(read(copy, 'lastIndex'));
 		const source = apply(regexp_source, copy, []);
 		if (source !== apply(regexp_source, t, []) || flags_of(copy) !== flags_of(t)) {
 			apply(regexp_compile!, t, [copy]);
 			changed = true;
 		}
-		const last = read(copy, 'lastIndex');
 		if (!is_same(last, read(t, 'lastIndex'))) {
 			define(t, 'lastIndex', value_of(last));
 			changed = true;
@@ -451,6 +451,7 @@ function boxed(proto: object): Leaf {
 const PARAMS_OF = new OwnWeakMap<object, object>();
 const URL_OF = new OwnWeakMap<object, object>();
 
+// @why Node's URL href getter serializes the URL's own linked searchParams with the live URLSearchParams#toString, so a stored URL never gets one (test: test/shared-state.test.ts › a patched URLSearchParams#toString never receives the stored URL's own search params)
 function search_params(this: object): object {
 	const made = apply(weak_get, PARAMS_OF, [this]);
 	if (made) return made;
