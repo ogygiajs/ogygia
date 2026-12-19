@@ -3,8 +3,9 @@
  * scope declares (globals). It follows periscopic's `analyze`, with its `Scope`, and also reads
  * the TypeScript and class syntax a module may hold: a constructor's parameter property is a
  * parameter, a class `static {}` block and a `namespace` body each open their own scope (a `var`
- * in one stays in it), a namespace declares its name, and `export { x } from '…'` declares
- * nothing.
+ * in one stays in it), an `enum` and an `import x = …` declare their names, a namespace declares
+ * its name only when no value of that name is declared (a value declared after it takes the name;
+ * a type or an interface declares none), and `export { x } from '…'` declares nothing.
  *
  * @packageDocumentation
  */
@@ -33,6 +34,16 @@ export function isReference(node: N, parent: N): boolean {
 		case 'BreakStatement':
 		case 'ContinueStatement':
 			return false;
+		// A TypeScript declaration's own name declares it, and reads nothing.
+		case 'TSModuleDeclaration':
+		case 'TSEnumDeclaration':
+		case 'TSEnumMember':
+		case 'TSInterfaceDeclaration':
+		case 'TSTypeAliasDeclaration':
+		case 'TSImportEqualsDeclaration':
+			return node !== parent.id;
+		case 'TSQualifiedName':
+			return node === parent.left;
 		default:
 			return true;
 	}
@@ -96,8 +107,17 @@ export function moduleScopes(program: N): {
 				case 'TSModuleBlock':
 					push(node, false);
 					break;
-				case 'TSModuleDeclaration':
-					if (node.id?.type === 'Identifier') current.declarations.set(node.id.name, node);
+				case 'TSModuleDeclaration': {
+					// A namespace's name is the value it merges with, when one is declared.
+					let id: N = node.kind === 'global' ? null : node.id;
+					while (id?.type === 'TSQualifiedName') id = id.left;
+					if (id?.type === 'Identifier' && !current.declarations.has(id.name))
+						current.declarations.set(id.name, node);
+					break;
+				}
+				case 'TSEnumDeclaration':
+				case 'TSImportEqualsDeclaration':
+					current.declarations.set(node.id.name, node);
 					break;
 				case 'ClassDeclaration':
 				case 'VariableDeclaration':
