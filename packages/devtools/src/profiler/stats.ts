@@ -1,10 +1,4 @@
 /**
- * The profiler's one median and one percentile. Every view (the dock, the digest, the report, the
- * history line, the site view) reads its middle value and its tail through these two, so the same
- * runs show the same number everywhere.
- */
-
-/**
  * The p-quantile of `xs` (`p` from 0 to 1), interpolated linearly between the two nearest ranks:
  * the common definition (NumPy's default, Excel's PERCENTILE.INC). `xs` need not be sorted and is
  * not changed. 0 when there are no values.

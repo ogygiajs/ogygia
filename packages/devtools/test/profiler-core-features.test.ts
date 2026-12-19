@@ -507,6 +507,10 @@ describe('values, not just functions', () => {
 		expect(rows.find((x) => x.attr === 'variant')).toBeUndefined();
 		expect(rows.find((x) => x.span === 'other')!.ms_per_unit).toBeUndefined();
 	});
+	it('an even count of values has the mean of the two middles for its p50', () => {
+		const rows = span_values([1, 2, 3, 4].map((v) => span('ds.render', v, { tags: v })));
+		expect(rows[0].p50).toBe(2.5);
+	});
 	it('skips a constant value, an open span, and no spans', () => {
 		expect(span_values(undefined)).toEqual([]);
 		const rows = span_values([

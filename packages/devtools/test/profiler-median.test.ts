@@ -4,6 +4,8 @@ import { slim_profile } from '../src/devtools/profile-store.ts';
 import { profileDigest, type ProfileReport } from '../src/report.ts';
 import { run_spread } from '../src/profiler/report.ts';
 import { layer_cake, type SinkRow } from '../src/profiler/sink.ts';
+import { request_rows } from '../src/profiler/ui/report-data.ts';
+import type { RequestEntry } from '../src/profiler/report.ts';
 
 const req = (ms: number): SinkRow => ({
 	k: 'req',
@@ -38,5 +40,25 @@ describe('percentiles of a few requests', () => {
 		expect(cake[0].p95).toBeLessThan(10);
 		expect(cake[0].p95).toBeGreaterThan(9);
 		expect(cake[0].p50).toBe(5.5);
+	});
+});
+
+describe('folded request rows', () => {
+	it('whole-number counts stay whole numbers when an even run count has no single middle', () => {
+		const entry = (inflight: number, net_count: number): RequestEntry => ({
+			ts: 1,
+			method: 'GET',
+			path: '/',
+			route: '/',
+			status: 200,
+			ms: 10,
+			cpu_ms: 5,
+			inflight,
+			net_ms: 1,
+			net_count
+		});
+		const [row] = request_rows([entry(1, 1), entry(2, 2), entry(1, 1), entry(2, 2)], true);
+		expect(Number.isInteger(row.inflight)).toBe(true);
+		expect(Number.isInteger(row.net_count)).toBe(true);
 	});
 });
