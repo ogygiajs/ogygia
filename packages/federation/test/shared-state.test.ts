@@ -988,9 +988,9 @@ describe('a write to an array or object that changes nothing publishes nothing',
 		['splice(0, 0)', (v) => v.list.splice(0, 0)],
 		['fill() with the value every slot holds', (v) => v.list.fill(1)],
 		['delete of a key the object does not hold', (v) => delete v.o.missing],
-		['o.y = o.y', (v) => (v.o.y = v.o.y)],
-		['o.x = o.x, an object', (v) => (v.o.x = v.o.x)],
-		['list.length = list.length', (v) => (v.list.length = v.list.length)]
+		['o.y = o.y', (v) => Reflect.set(v.o, 'y', v.o.y)],
+		['o.x = o.x, an object', (v) => Reflect.set(v.o, 'x', v.o.x)],
+		['list.length = list.length', (v) => Reflect.set(v.list, 'length', v.list.length)]
 	])('%s publishes nothing', async (how, write) => {
 		const name = `t.noop.plain.${how}`;
 		const s = new SharedState(name, { list: [1, 1], o: { x: { n: 1 }, y: 2 } as Box });
@@ -1019,8 +1019,12 @@ function raw_objects(name: string, into = new Set<object>()): Set<object> {
 	const walk = (v: unknown): void => {
 		if (v === null || typeof v !== 'object' || into.has(v)) return;
 		into.add(v);
-		if (v instanceof Map) for (const [k, x] of v) (walk(k), walk(x));
-		else if (v instanceof Set) for (const x of v) walk(x);
+		if (v instanceof Map) {
+			for (const [k, x] of v) {
+				walk(k);
+				walk(x);
+			}
+		} else if (v instanceof Set) for (const x of v) walk(x);
 		for (const k of Reflect.ownKeys(v)) walk(Object.getOwnPropertyDescriptor(v, k)!.value);
 	};
 	walk(raw(name));
@@ -1064,7 +1068,8 @@ function spying(owner: object, key: PropertyKey): Patch {
 /** Wraps the getter at `owner[key]` so it records its `this`. */
 function spying_getter(owner: object, key: PropertyKey): Patch {
 	return (seen, body) => {
-		const original = Object.getOwnPropertyDescriptor(owner, key)?.get;
+		const was = Object.getOwnPropertyDescriptor(owner, key);
+		const original = was && (Reflect.get(was, 'get') as (() => unknown) | undefined);
 		with_defined(
 			owner,
 			key,

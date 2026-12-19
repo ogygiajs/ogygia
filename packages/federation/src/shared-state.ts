@@ -170,7 +170,6 @@ function entry_of(store: Store, name: string): Entry | undefined {
 	return apply(map_get, store.map, [name]) as Entry | undefined;
 }
 
-/** A data descriptor with no prototype, so the engine reads no field of it from Object.prototype. */
 function value_of(value: unknown): PropertyDescriptor {
 	return { __proto__: null, value } as PropertyDescriptor;
 }
@@ -329,12 +328,8 @@ const ARRAY_INSERTS: ReadonlyMap<PropertyKey, Insert> = new Map<PropertyKey, Ins
 		(m, t, _, args) => {
 			const len = t.length;
 			const at = args.length > 0 ? index(args[0], len) : 0;
-			const removing =
-				args.length < 2
-					? args.length === 0
-						? 0
-						: len - at
-					: Math.min(Math.max(integer(args[1]), 0), len - at);
+			let removing = args.length === 0 ? 0 : len - at;
+			if (args.length > 1) removing = Math.min(Math.max(integer(args[1]), 0), len - at);
 			const items = admit_all(m, args, 2);
 			const removed: unknown[] = [];
 			for (let i = 0; i < removing; i++) {
