@@ -285,7 +285,6 @@ interface Leaf {
 	direct: ReadonlySet<PropertyKey>;
 	slots: ReadonlySet<PropertyKey>;
 	refused: ReadonlySet<PropertyKey>;
-	indexed: boolean;
 	copy(m: StateMembrane, t: object): object;
 	mark(copy: object): unknown;
 	settle(m: StateMembrane, t: object, copy: object, before: unknown): boolean;
@@ -301,7 +300,6 @@ function leaf(members: Members, spec: LeafSpec): Leaf {
 		direct: NONE,
 		slots: NONE,
 		refused: NONE,
-		indexed: false,
 		value: () => undefined,
 		mark: () => undefined,
 		settle: () => false,
@@ -426,8 +424,7 @@ function typed_leaf(name: PropertyKey, kind: new (...args: unknown[]) => object)
 		{
 			brand: (v) => apply(typed_tag, v, []) === name,
 			tag: () => name as string,
-			direct: SUBARRAY,
-			indexed: true
+			direct: SUBARRAY
 		},
 		typed_bytes,
 		(_, buffer) => construct(kind, [buffer])
@@ -740,6 +737,11 @@ function element(p: PropertyKey): p is string {
 	return typeof p === 'string' && (p === '-0' || `${+p}` === p);
 }
 
+function converts(t: object, p: PropertyKey): boolean {
+	if (p === 'length') return is_array(t);
+	return element(p) && apply(typed_tag, t, []) !== undefined;
+}
+
 function plain_descriptor(d: PropertyDescriptor): PropertyDescriptor {
 	const out = { __proto__: null } as PropertyDescriptor;
 	if (has_own(d, 'value')) out.value = d.value;
@@ -775,9 +777,8 @@ class StateMembrane {
 	#writes: ProxyHandler<object> = {
 		defineProperty: (t, p, d) => {
 			const own = own_descriptor(t, p);
-			const admitted = this.#admit_descriptor(p, d, own);
-			const ok = define(t, p, admitted);
-			if (ok && !same(own, admitted)) this.#publish();
+			const ok = define(t, p, this.#admit_descriptor(t, p, d, own));
+			if (ok && !same(own, own_descriptor(t, p)!)) this.#publish();
 			return ok;
 		},
 		setPrototypeOf: (t, proto) => {
@@ -844,9 +845,7 @@ class StateMembrane {
 				if (!setter) return write_through(t, p, v, proxy);
 				this.#settled(t, kind, setter as Method, [v]);
 				return true;
-			},
-			defineProperty: (t, p, d) =>
-				kind.indexed && element(p) ? this.#element(t, p, d) : this.#writes.defineProperty!(t, p, d)
+			}
 		} as ProxyHandler<object>;
 	}
 
@@ -883,16 +882,6 @@ class StateMembrane {
 		const result = apply(m, copy, args);
 		if (kind.settle(this, t, copy, before)) this.#publish();
 		return { copy, result };
-	}
-
-	#element(t: object, p: string, d: PropertyDescriptor): boolean {
-		if (has_own(d, 'get') || has_own(d, 'set')) {
-			throw this.#not_plain(`Cannot define a getter or setter (property: ${p})`);
-		}
-		const was = read(t, p);
-		const ok = define(t, p, plain_descriptor(d));
-		if (ok && !is_same(was, read(t, p))) this.#publish();
-		return ok;
 	}
 
 	#pattern(arg: unknown): unknown {
@@ -953,6 +942,7 @@ class StateMembrane {
 	}
 
 	#admit_descriptor(
+		t: object,
 		p: PropertyKey,
 		d: PropertyDescriptor,
 		own: PropertyDescriptor | undefined
@@ -961,17 +951,16 @@ class StateMembrane {
 		if (has_own(d, 'get') || has_own(d, 'set')) {
 			throw this.#not_plain(`Cannot define a getter or setter (property: ${p})`);
 		}
-		const out = { __proto__: null } as PropertyDescriptor;
-		if (has_own(d, 'writable')) out.writable = d.writable;
-		if (has_own(d, 'enumerable')) out.enumerable = d.enumerable;
-		if (has_own(d, 'configurable')) out.configurable = d.configurable;
+		const out = plain_descriptor(d);
+		if (converts(t, p)) {
+			if (own === undefined) return out;
+		} else if (has_own(d, 'value')) out.value = this.admit(d.value);
 		if (!(out.writable ?? own?.writable ?? false)) {
 			throw this.#not_plain(`Cannot define a read-only property (property: ${p})`);
 		}
 		if (!(out.configurable ?? own?.configurable ?? false) && own?.configurable !== false) {
 			throw this.#not_plain(`Cannot define a non-configurable property (property: ${p})`);
 		}
-		if (has_own(d, 'value')) out.value = this.admit(d.value);
 		return out;
 	}
 
