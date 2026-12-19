@@ -28,9 +28,9 @@ Heard(unheard) == ~unheard
 \* error_card_html: "a stream must never end broken or empty".
 Carded(threw, card) == threw => card
 
-\* late_region_chunks: "A rejection becomes that slot's error card; the others are unaffected". A
-\* slot shows its own part: a region that resolved shows its html, one that failed (it rejected, or
-\* its value could not bake) its card.
+\* late_region_chunks: "A rejection, or a value that cannot bake, becomes that slot's error card;
+\* the others are unaffected". A slot shows its own part: a region that resolved shows its html, one
+\* that failed (it rejected, or its value could not bake) its card.
 OwnPart(shows_html, shows_card, resolved, failed) ==
     /\ shows_html => resolved
     /\ shows_card => failed

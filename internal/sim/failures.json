@@ -4268,6 +4268,12 @@
 			"name": "a rejected one streams its error card once, and the rest still come"
 		},
 		{
+			"site": "packages/router/src/stream.ts > page_slot_chunks > catch:0",
+			"reason": "`catch (error) { failed = { error }; }`: proved: the catch removed turns the test red (the page's throw ends every source and the late region is dropped), and the LateStream rig too",
+			"test": "packages/router/test/router-stream.test.ts",
+			"name": "fills the page slot with its card when the page throws, and still streams every late region pending"
+		},
+		{
 			"site": "packages/router/src/stream.ts > own_page > .catch:0",
 			"reason": "`gen.return(undefined).catch(cleanup_failed)`: proved: the .catch removed turns the test red, twice",
 			"test": "packages/router/test/router-stream-cancel.test.ts",

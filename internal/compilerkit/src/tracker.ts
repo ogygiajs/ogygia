@@ -9,10 +9,11 @@
  *
  * @packageDocumentation
  */
-import { analyze, type Scope } from 'periscopic';
+import type { Scope } from 'periscopic';
 import { walk } from 'zimmerframe';
 import { keyName, typeName, type N } from './ast.ts';
 import type { Report } from './report.ts';
+import { moduleScopes } from './scopes.ts';
 
 /** What a tracked name is. A classifier's own kinds carry what they need. */
 export interface Binding {
@@ -62,11 +63,7 @@ export class Tracker<B extends Binding> {
 		this.program = program;
 		this.report = report;
 		this.classifiers = classifiers;
-		// @why periscopic opens a scope for `export { x } from '…'` and never leaves it, so every later declaration lands in it (test: test/tracker.test.ts › a re-export before a declaration leaves it tracked)
-		const { map, scope, globals } = analyze({
-			...program,
-			body: program.body.filter((n: N) => n.type !== 'ExportNamedDeclaration' || n.source === null)
-		});
+		const { map, scope, globals } = moduleScopes(program);
 		this.scopes = map;
 		this.root = scope;
 		this.taken = new Set([...globals.keys(), ...scope.declarations.keys()]);

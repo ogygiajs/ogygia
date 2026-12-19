@@ -383,7 +383,7 @@ state graph, and after each step compares what the code shows with the design's 
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 853    | 1781  | 655   |
 | StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 569   |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 99    |
-| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2827   | 4937  | 3257  |
+| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 2854  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
@@ -1103,10 +1103,14 @@ alone hears `unhandledRejection` while it walks). Its walks (about 2 s) run in t
 walks told apart (`formal-late-stream-forks.test.ts`, `formal-late-stream-apart.test.ts`, about 5
 s, with `writes_after_stop` walked at two page chunks so the deepest stop is walked too) run in
 the `formal-rig` job's first part. It tells every planted bug not in `today` or `unseen` apart,
-and holds one in `today`: any throw in the chunk path (the page generator's, or a late region
-whose value cannot bake) drops every late region still pending, and a region that cannot bake gets
-no card of its own: the page slot gets it
-([#2942](https://github.com/ogygiajs/ogygia/issues/2942)). A request that ended left the body open
+and its `today` is empty. Any throw in the chunk path (the page generator's, or a late region
+whose value cannot bake) dropped every late region still pending, and a region that cannot bake
+got no card of its own: the page slot got it
+([#2942](https://github.com/ogygiajs/ogygia/issues/2942)). Each source now makes its own failure
+its own slot's card (`page_slot_chunks` the page's, after the generator ended; `late_region_chunks`
+a region's, its bake included), so the others stream on, and the rig holds `throw_ends_all` on
+main. A late region nested inside the page slot is the exception: the page's card replaces the
+slot and the region's slot with it, so the client drops that region's chunk (known limit, [#2972](https://github.com/ogygiajs/ogygia/issues/2972)). A request that ended left the body open
 ([#2939](https://github.com/ogygiajs/ogygia/issues/2939)): the stream stopped writing and never
 ended it; it now errors the body with the stop's `AbortError` (a cut page is never read as whole),
 and the rig, which reads the body to its end or its error, holds `left_open` on main. The page was never ended after the stop
@@ -1123,8 +1127,8 @@ that asks a source again only once its last chunk was taken, so the rig holds bo
 there to a rest ends the page with a throw; code that asks the page after the stop differs on the
 rig's own walks, at the first page chunk after it; walking it at two page chunks tells it apart no better. It was proved by breaking the real code by hand: a rejection
 written as text with no card, a stream that closes with no tail, `until_drained` taking no region
-after a chunk, a value that cannot bake written as its own slot's card, and a next of the late
-regions' marked as heard; each was caught.
+after a chunk, a value that cannot bake thrown up the chunk path (before #2942's fix), a page throw
+not made the page's own card, and a next of the late regions' marked as heard; each was caught.
 
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. Even a

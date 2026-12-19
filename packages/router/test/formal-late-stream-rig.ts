@@ -245,9 +245,11 @@ function differs(rig: Rig, t: State): string | null {
 		return `the page's finally ${rig.finished ? 'ran' : 'did not run'}, the design's page is ${t.pg}`;
 	if (unhandled > 0 !== t.unheard)
 		return `${unhandled} unhandled rejections, the design unheard ${t.unheard}`;
-	const said = (t.pcard ? 1 : 0) + t.reg.filter((x) => x === 'rejected').length;
+	const said =
+		(t.pcard || t.pg === 'fell' ? 1 : 0) +
+		t.reg.filter((x) => x === 'rejected' || x === 'unbaked').length;
 	if (warned !== said)
-		return `late_region_failed was said ${warned} times, the design ${said} (the page's card and each region that rejected)`;
+		return `late_region_failed was said ${warned} times, the design ${said} (the page's failure and each region that rejected or could not bake)`;
 	return null;
 }
 
