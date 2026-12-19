@@ -1076,9 +1076,13 @@ batch's promise settled, what the network holds, what each joined hole was answe
 address shows. Its walks (well under a second) run in core's `node` project on every pull request;
 its forks and its walks told apart (`formal-batch-stream-forks.test.ts`,
 `formal-batch-stream-apart.test.ts`, about a second) run in the `formal-rig` job's first part with
-KeptFacts'. A parcel written to the server's stream after it was cancelled (`late_enqueued`) is
-past it: the write throws inside the server's own render map, after the rig's reader of that stream
-was cancelled.
+KeptFacts'. A write the server makes to its stream after it was cancelled or ended throws inside
+its own render map; a spy on the stream controllers' `enqueue` counts those throws (never the
+rig's own body's), and the rig compares the count with the design's `closed` and nothing else, so
+`late_enqueued` is seen. `LateDropped` and `ClosedDropped` are checked against plants: their flags
+(`late`, `closed`) are set only by `late_written` and `late_enqueued`, so TLC holds each as far as
+its plant can break it, and the rig compares `closed` through that spy and `late` through what the
+network holds and what each address shows, where `late_written` writes its parcel.
 
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. Even a

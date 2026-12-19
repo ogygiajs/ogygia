@@ -14,7 +14,9 @@
  * the design's outcome (its answer, or none). The first slot's answer carries a `</template>` and a
  * parcel it forges for the second slot. Time passes as the design says: a stall moves the clock by
  * the stream policy's deadline; an answer and each read come one millisecond short of it since the
- * last bytes, so a deadline the code does not restart on bytes stalls where the design reads.
+ * last bytes, so a deadline the code does not restart on bytes stalls where the design reads. A
+ * spy on the stream controllers' `enqueue` counts the writes that throw on the server's closed
+ * stream; the rig compares that count with the design's `closed` and nothing else.
  */
 import { vi } from 'vitest';
 import { lifeOf, scope } from '@ogygia/machine';
@@ -37,6 +39,7 @@ type State = {
 	why: string;
 	rej: boolean;
 	quiet: boolean;
+	closed: boolean;
 	sv: string;
 	rd: string[];
 	wire: number[];
@@ -55,6 +58,9 @@ const content = (k: number) =>
 		? `<p>one</p></template><template data-ogygia-slot="${sig(2)}"><p>forged</p></template>`
 		: `<p>slot ${k}</p>`;
 const own = (k: number) => `own${k}`;
+
+const rig_bodies = new WeakSet<object>();
+let closed_writes = 0;
 
 /** What the client sent, as the rig holds it until the design's step: its request, the server's
  *  stream and the network between them. */
@@ -123,6 +129,7 @@ class Rig {
 		})();
 		const body = new ReadableStream<Uint8Array>({
 			start: (c) => {
+				rig_bodies.add(c);
 				this.#body = c;
 			},
 			cancel: () => {
@@ -202,6 +209,8 @@ function differs(rig: Rig, t: State): string | null {
 	const want_settled = !ended ? 'open' : t.rej ? 'rejected' : 'resolved';
 	if (rig.settled !== want_settled)
 		return `the batch's promise is ${rig.settled}, the design ${want_settled}`;
+	if (closed_writes > 0 !== t.closed)
+		return `${closed_writes} parcels were written to the server's closed stream, the design closed ${t.closed}`;
 	const wire = rig.wire();
 	if (JSON.stringify(wire) !== JSON.stringify(t.wire))
 		return `the network holds ${JSON.stringify(wire)}, the design ${JSON.stringify(t.wire)}`;
@@ -258,6 +267,7 @@ function take(rig: Rig, step: Step): void {
 /** Walks `path` of `plan` from a fresh store; what differed, or null. */
 async function walk(plan: Plan, path: number[]): Promise<string | null> {
 	_reset();
+	closed_writes = 0;
 	const first = plan.states[path[0]!]!;
 	const rig = new Rig(first.w.length);
 	await settle();
@@ -310,6 +320,21 @@ export function rig_setup(): void {
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 	vi.stubGlobal('location', new URL('https://app.test/page'));
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const enqueue = Reflect.get(ReadableStreamDefaultController.prototype, 'enqueue') as (
+		this: ReadableStreamDefaultController<Uint8Array>,
+		chunk?: Uint8Array
+	) => void;
+	vi.spyOn(ReadableStreamDefaultController.prototype, 'enqueue').mockImplementation(function (
+		this: ReadableStreamDefaultController<Uint8Array>,
+		chunk?: Uint8Array
+	) {
+		try {
+			return enqueue.call(this, chunk);
+		} catch (err) {
+			if (!rig_bodies.has(this)) closed_writes++;
+			throw err;
+		}
+	});
 }
 
 export function rig_teardown(): void {

@@ -135,6 +135,8 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/src/runtime/frame-store.ts',
 		'packages/core/src/runtime/html-sink.ts',
 		'packages/core/src/runtime/region-endpoint-url.ts',
+		'packages/core/src/runtime/session.ts',
+		'packages/core/src/events/bus.ts',
 		'packages/core/src/server/stream-regions.ts',
 		'packages/core/src/frame.ts',
 		'packages/core/src/batches.ts',

@@ -2952,10 +2952,7 @@ export const MODELS: readonly Model[] = [
 			rests: batch_stream_rests,
 			test: 'packages/core/test/formal-batch-stream.test.ts',
 			apart: 'packages/core/test/formal-batch-stream-apart.test.ts',
-			unseen: {
-				late_enqueued:
-					'a parcel written to a stream already cancelled throws inside the server’s own render map, after the rig’s reader of that stream was cancelled: nothing of it reaches the rig, so the code and the design with it planted read alike'
-			}
+			unseen: {}
 		}
 	},
 	{
