@@ -385,6 +385,37 @@ describe('a name the build reads is the binding in scope where it is written', (
 		);
 	});
 
+	test('a const object whose function member is reached, however the read is wrapped, is read at runtime', () => {
+		const OPTS =
+			"const OPTS = { name: 'x', run: async () => 1, max: 8, bad() { this.max = -1; } };";
+		const done = 'export const a = flights(OPTS);';
+		for (const use of [
+			'(OPTS?.bad)();',
+			'OPTS?.bad();',
+			'(OPTS.bad as () => void)();',
+			'(<() => void>OPTS.bad)();',
+			'(OPTS.bad satisfies () => void)();',
+			'OPTS.bad!();',
+			'((OPTS.bad))();',
+			'const f = OPTS.bad;',
+			'const f = OPTS?.bad;',
+			'export const f = [OPTS.run];'
+		])
+			kept('flights', OPTS, use, done);
+		kept(
+			'flights',
+			"const OPTS = { name: 'x', run: async () => 1, max: 8 };",
+			'delete OPTS?.max;',
+			done
+		);
+		kept(
+			'flights',
+			"const OPTS = { name: 'x', run: async () => 1, max: 8 };",
+			'delete (<any>OPTS).max;',
+			done
+		);
+	});
+
 	test('a const object only read by member or passed to a maker is read at build', () => {
 		const code = out(
 			"const OPTS = { name: 'x', run: async () => 1, max: 8 };",
