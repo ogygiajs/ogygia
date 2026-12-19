@@ -440,7 +440,6 @@ const DATE_WRITES = Object.getOwnPropertyNames(Date.prototype).filter((key) =>
 	key.startsWith('set')
 );
 
-/** A deep-frozen plain copy of the state's value: what the vanilla door hands out. */
 function frozen_copy(name: string, value: unknown): unknown {
 	const copy = snapshot(name, value);
 	freeze(name, copy);
