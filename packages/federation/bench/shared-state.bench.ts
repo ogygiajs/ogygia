@@ -1,0 +1,69 @@
+// Nested writes to one page-wide SharedState through its mutation proxy: a cart's counter, its
+// list of item ids, its list of line objects and its map of quantities, written the way an island's
+// click handler writes them.
+import { bench } from '@bench/heisenbench/bench';
+import { SharedState } from '../src/shared-state.ts';
+
+interface CartState {
+	count: number;
+	ids: string[];
+	lines: { id: string; qty: number }[];
+	qty: Map<string, number>;
+}
+
+let made = 0;
+
+/** A fresh cart under its own name, so no run sees another's writes. */
+function cart(n: number): SharedState<CartState> {
+	return new SharedState<CartState>(`bench.cart.${made++}`, {
+		count: 0,
+		ids: Array.from({ length: n }, (_, i) => `id-${i}`),
+		lines: Array.from({ length: n }, (_, i) => ({ id: `id-${i}`, qty: 1 })),
+		qty: new Map(Array.from({ length: n }, (_, i) => [`id-${i}`, 1]))
+	});
+}
+
+bench(
+	'shared state: twenty nested number writes',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.count = i;
+		return s.current.count;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: pushing twenty item ids onto a list of twenty',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.ids.push(`new-${i}`);
+		return s.current.ids.length;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: pushing twenty line objects onto a list of twenty',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.lines.push({ id: `new-${i}`, qty: i });
+		return s.current.lines.length;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
+
+bench(
+	'shared state: reversing a list of twenty line objects',
+	({ s }) => {
+		s.current.lines.reverse();
+		return s.current.lines.length;
+	},
+	{ setup: () => ({ s: cart(20) }), scale: (_ctx, k) => ({ s: cart(20 * k) }) }
+);
+
+bench(
+	'shared state: twenty Map.set calls on a map of twenty',
+	({ s }) => {
+		for (let i = 0; i < 20; i++) s.current.qty.set(`id-${i}`, i);
+		return s.current.qty.size;
+	},
+	{ setup: () => ({ s: cart(20) }) }
+);
