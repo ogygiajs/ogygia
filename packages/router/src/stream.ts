@@ -69,18 +69,24 @@ export function own_page(gen: AsyncGenerator<unknown>, request: Scope): OwnedPag
 
 /** Adapt an owned page generator's remaining yields into page-slot chunks (bake included). However
  *  it ends (done, a throw, or a stop at a yield), it closes the generator's owner and waits for the
- *  generator's `finally` to end, so nothing follows (an error card, the close) while it still runs. */
+ *  generator's `finally` to end, so nothing follows (an error card, the close) while it still runs.
+ *  A throw (the generator's, or a yield that cannot bake) becomes the page slot's error card, its
+ *  last chunk, so the page's failure ends the page's slot alone and every other source streams on. */
 export async function* page_slot_chunks(page: OwnedPage): AsyncGenerator<LateChunk> {
+	let failed: { error: unknown } | null = null;
 	try {
 		for (;;) {
 			const n = await page.gen.next();
 			if (n.done) return;
 			yield { slot: PAGE_SLOT_ID, html: await bake_yield(n.value) };
 		}
+	} catch (error) {
+		failed = { error };
 	} finally {
 		page.owner.close();
 		await page.ended;
 	}
+	if (failed) yield { slot: PAGE_SLOT_ID, html: error_card_html(failed.error) };
 }
 
 /**
@@ -159,16 +165,16 @@ const error_card = (said: string): string =>
 	`<div ${OG_LATE_ERROR} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section failed to load.${said}</div>`;
 
 /** Drain registered LATE REGIONS (`<Region of={promise}>` holes) in COMPLETION order — the slot
- *  that resolves first streams first. A rejection becomes that slot's error card; the others are
- *  unaffected (per-slot isolation, the same law as mounts). */
+ *  that resolves first streams first. A rejection, or a value that cannot bake, becomes that slot's
+ *  error card; the others are unaffected (per-slot isolation, the same law as mounts). */
 export async function* late_region_chunks(
 	list: ReadonlyArray<{ id: string; promise: Promise<unknown> }>
 ): AsyncGenerator<LateChunk> {
 	const pending = new Map(
 		list.map(({ id, promise }) => [
 			id,
-			promise.then(
-				async (v) => ({ id, html: await bake_yield(v) }),
+			promise.then(bake_yield).then(
+				(html) => ({ id, html }),
 				(e: unknown) => ({ id, html: error_card_html(e) })
 			)
 		])
