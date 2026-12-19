@@ -1293,3 +1293,212 @@ describe('Set methods that stop early or change nothing', () => {
 		expect(version('t.set.clear')).toBe(before + 1);
 	});
 });
+
+/** How many publishes `write` caused, counted once its microtask has run. */
+async function publishes(name: string, write: () => unknown): Promise<number> {
+	const before = version(name);
+	write();
+	await Promise.resolve();
+	return version(name) - before;
+}
+
+interface Binary {
+	u8: Uint8Array;
+	f64: Float64Array;
+	b64: BigInt64Array;
+	buf: ArrayBuffer;
+	view: Int16Array;
+	dv: DataView;
+}
+
+function binary(): Binary {
+	const buf = new ArrayBuffer(8);
+	return {
+		u8: new Uint8Array([1, 2, 3]),
+		f64: new Float64Array([1.5, -0]),
+		b64: new BigInt64Array([1n, 2n]),
+		buf,
+		view: new Int16Array(buf, 2, 2),
+		dv: new DataView(buf)
+	};
+}
+
+describe('typed arrays, ArrayBuffer and DataView in shared state', () => {
+	it('answer their length, byteLength, byteOffset and buffer', () => {
+		const s = new SharedState('t.bin.getters', binary());
+		const v = s.current;
+		expect([v.u8.length, v.u8.byteLength, v.u8.byteOffset]).toEqual([3, 3, 0]);
+		expect([v.f64.length, v.b64.length]).toEqual([2, 2]);
+		expect([v.view.length, v.view.byteOffset, v.view.buffer.byteLength]).toEqual([2, 2, 8]);
+		expect([v.buf.byteLength, v.dv.byteLength, v.dv.byteOffset]).toEqual([8, 8, 0]);
+		expect(v.view.buffer).toBe(v.buf);
+		expect(v.dv.buffer).toBe(v.buf);
+		expect(Object.prototype.toString.call(v.u8)).toBe('[object Uint8Array]');
+	});
+
+	it('run their read methods', () => {
+		const s = new SharedState('t.bin.reads', binary());
+		const v = s.current;
+		expect(v.u8.at(-1)).toBe(3);
+		expect([...v.u8]).toEqual([1, 2, 3]);
+		expect(Array.from(v.u8.entries())).toEqual([
+			[0, 1],
+			[1, 2],
+			[2, 3]
+		]);
+		expect(v.u8.includes(2)).toBe(true);
+		expect(v.u8.join('-')).toBe('1-2-3');
+		expect(v.u8.map((x) => x * 2)).toEqual(new Uint8Array([2, 4, 6]));
+		expect(v.f64.indexOf(1.5)).toBe(0);
+		expect(Object.is(v.f64[1], -0)).toBe(true);
+		expect(v.b64.reduce((a, b) => a + b, 0n)).toBe(3n);
+		expect(new Uint8Array(v.buf.slice(0, 2))).toEqual(new Uint8Array([0, 0]));
+		expect(v.dv.getUint8(0)).toBe(0);
+	});
+
+	it('a slice is your own copy: writing to it changes nothing and publishes nothing', async () => {
+		const s = new SharedState('t.bin.slice', binary());
+		const copy = s.current.u8.slice();
+		expect(await publishes('t.bin.slice', () => (copy[0] = 9))).toBe(0);
+		expect(s.current.u8[0]).toBe(1);
+	});
+
+	it.each<[string, (v: Binary) => unknown, Partial<Record<keyof Binary, unknown[]>>]>([
+		['an index write', (v) => (v.u8[0] = 9), { u8: [9, 2, 3] }],
+		['set()', (v) => v.u8.set([7, 8], 1), { u8: [1, 7, 8] }],
+		['fill()', (v) => v.u8.fill(4, 0, 2), { u8: [4, 4, 3] }],
+		['reverse()', (v) => v.u8.reverse(), { u8: [3, 2, 1] }],
+		['sort() with a comparator', (v) => v.u8.sort((a, b) => b - a), { u8: [3, 2, 1] }],
+		['copyWithin()', (v) => v.u8.copyWithin(0, 1), { u8: [2, 3, 3] }],
+		[
+			'a forEach callback writing through its third argument',
+			(v) => v.u8.forEach((x, i, a) => (a[i] = x + 1)),
+			{ u8: [2, 3, 4] }
+		],
+		['a BigInt64Array index write', (v) => (v.b64[0] = 5n), { b64: [5n, 2n] }],
+		['a Float64Array index write of -0 over 1.5', (v) => (v.f64[0] = -0), { f64: [-0, -0] }],
+		['a write through a subarray', (v) => (v.u8.subarray(1)[0] = 6), { u8: [1, 6, 3] }],
+		['a DataView write', (v) => v.dv.setUint8(2, 255), { view: [255, 0] }],
+		['a write through a view on the shared buffer', (v) => (v.view[1] = 3), { view: [0, 3] }]
+	])('%s changes the store and publishes once', async (how, write, expected) => {
+		const name = `t.bin.write.${how}`;
+		const s = new SharedState(name, binary());
+		expect(await publishes(name, () => write(s.current))).toBe(1);
+		const now = raw(name) as Binary;
+		for (const [key, values] of Object.entries(expected)) {
+			expect(Array.from(now[key as keyof Binary] as Iterable<unknown>)).toEqual(values);
+		}
+	});
+
+	it.each<[string, (v: Binary) => unknown]>([
+		['an index write of the value it holds', (v) => (v.u8[0] = 1)],
+		['set() of the bytes it holds', (v) => v.u8.set([2, 3], 1)],
+		['fill() with the value every slot holds', (v) => v.u8.fill(1, 0, 1)],
+		['sort() of a sorted array', (v) => v.u8.sort()],
+		['a Float64Array write of -0 over -0', (v) => (v.f64[1] = -0)],
+		['a DataView write of the byte it holds', (v) => v.dv.setUint8(0, 0)],
+		['an out-of-range index write', (v) => (v.u8[10] = 1)],
+		['reading every method that only reads', (v) => [v.u8.at(0), v.u8.join(), [...v.u8]]]
+	])('%s publishes nothing', async (how, write) => {
+		const name = `t.bin.noop.${how}`;
+		const s = new SharedState(name, binary());
+		expect(await publishes(name, () => write(s.current))).toBe(0);
+		expect(stringify(raw(name))).toBe(stringify(binary()));
+	});
+
+	it('a value written to an element is converted as a plain typed array converts it', () => {
+		const s = new SharedState('t.bin.coerce', binary());
+		s.current.u8[0] = { valueOf: () => 7 } as unknown as number;
+		s.current.u8[1] = '5' as unknown as number;
+		expect(Array.from((raw('t.bin.coerce') as Binary).u8)).toEqual([7, 5, 3]);
+	});
+
+	it("transferring a stored ArrayBuffer throws the membrane error and leaves the store's bytes", () => {
+		const s = new SharedState('t.bin.transfer', binary());
+		expect_not_plain(() => s.current.buf.transfer());
+		expect((raw('t.bin.transfer') as Binary).buf.byteLength).toBe(8);
+	});
+});
+
+describe('boxed primitives, URL and URLSearchParams in shared state', () => {
+	interface Boxed {
+		num: number;
+		str: string;
+		bool: boolean;
+		big: bigint;
+		url: URL;
+		params: URLSearchParams;
+	}
+	const boxed = (): Boxed =>
+		({
+			num: Object(1.25),
+			str: Object('ab'),
+			bool: Object(false),
+			big: Object(2n),
+			url: new URL('https://example.com/a?q=1'),
+			params: new URLSearchParams('a=1&b=2')
+		}) as Boxed;
+
+	it('boxed primitives answer their own methods', () => {
+		const s = new SharedState('t.boxed.reads', boxed());
+		const v = s.current;
+		expect(+v.num).toBe(1.25);
+		expect(v.num.toFixed(1)).toBe('1.3');
+		expect(v.str.toUpperCase()).toBe('AB');
+		expect(`${v.str}!`).toBe('ab!');
+		expect(v.str.length).toBe(2);
+		expect(v.bool.valueOf()).toBe(false);
+		expect(v.big.toString()).toBe('2');
+	});
+
+	it('a URL answers its getters and methods, and its searchParams are the state', () => {
+		const s = new SharedState('t.url.reads', boxed());
+		const v = s.current;
+		expect([v.url.href, v.url.pathname, String(v.url), v.url.toJSON()]).toEqual([
+			'https://example.com/a?q=1',
+			'/a',
+			'https://example.com/a?q=1',
+			'https://example.com/a?q=1'
+		]);
+		expect(v.url.searchParams.get('q')).toBe('1');
+		expect(v.params.get('b')).toBe('2');
+		expect(v.params.size).toBe(2);
+		expect([...v.params]).toEqual([
+			['a', '1'],
+			['b', '2']
+		]);
+	});
+
+	it.each<[string, (v: Boxed) => unknown, string, string]>([
+		['a URL setter', (v) => (v.url.pathname = '/b'), 'https://example.com/b?q=1', 'a=1&b=2'],
+		[
+			'a write through a URL’s searchParams',
+			(v) => v.url.searchParams.set('q', '2'),
+			'https://example.com/a?q=2',
+			'a=1&b=2'
+		],
+		[
+			'URLSearchParams#append',
+			(v) => v.params.append('c', '3'),
+			'https://example.com/a?q=1',
+			'a=1&b=2&c=3'
+		],
+		['URLSearchParams#delete', (v) => v.params.delete('a'), 'https://example.com/a?q=1', 'b=2']
+	])('%s changes the store and publishes once', async (how, write, href, params) => {
+		const name = `t.url.write.${how}`;
+		const s = new SharedState(name, boxed());
+		expect(await publishes(name, () => write(s.current))).toBe(1);
+		const now = raw(name) as Boxed;
+		expect([now.url.href, now.params.toString()]).toEqual([href, params]);
+	});
+
+	it.each<[string, (v: Boxed) => unknown]>([
+		['a URL setter to the value it holds', (v) => (v.url.pathname = '/a')],
+		['URLSearchParams#set of the value it holds', (v) => v.params.set('b', '2')],
+		['URLSearchParams#sort of sorted params', (v) => v.params.sort()]
+	])('%s publishes nothing', async (how, write) => {
+		const name = `t.url.noop.${how}`;
+		const s = new SharedState(name, boxed());
+		expect(await publishes(name, () => write(s.current))).toBe(0);
+	});
+});
