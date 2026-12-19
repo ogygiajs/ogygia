@@ -1,5 +1,5 @@
 LateStream, with the planted bug left_open: a request that ends while its page streams leaves the body open: nothing more is written and it never closes, so a reader of it waits for ever
-It breaks EndsWithRequest. Main still has this bug: #2939.
+It breaks EndsWithRequest.
 
 1. It starts.
      pcard = FALSE
