@@ -514,4 +514,12 @@ describe('a streamed page whose request ends while a late part is still out (#29
 			error.mockRestore();
 		}
 	});
+
+	it('writes nothing when the request ends just as the source yields, and ends the body', async () => {
+		expect(
+			await ended_as_it_lands((g) =>
+				g.resolve({ done: false, value: { slot: 'r1', html: '<p>late</p>' } })
+			)
+		).toEqual(['AbortError']);
+	});
 });
