@@ -382,6 +382,7 @@ state graph, and after each step compares what the code shows with the design's 
 | ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 893   |
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 853    | 1781  | 655   |
 | StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 569   |
+| BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 99    |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
@@ -1057,6 +1058,31 @@ to a rest, and the code must differ somewhere on the way. A bug no step of the r
 listed in the rig's `unseen`, with why; every other one the rig must tell, so a bug the code
 really has cannot sit outside `today`.
 
+The batch stream's rig, BatchStream, runs in Node beside KeptFacts' and walks the real client half
+(`streamFrames` in `packages/core/src/runtime/frame-nav.ts`, over the frame store's parts) against
+the real server half (`batch_stream` and `build_parcel` in
+`packages/core/src/server/stream-regions.ts`). Each walk starts from a fresh frame store, sends one
+batch of two holes and joins a hole to each part at once (`ensure`, with a fetch of its own). The
+rig is the network: the client's request waits for its answer (a stream, a 503, a 404, or a request
+that fails), a stream's body is the server's, and the rig holds each chunk the server writes,
+handing it on only at the design's read; a break errors the body, an abort closes the page's
+scope, and the server hears the body let go only at its own step. Each call's render waits on a
+gate the rig opens with the design's outcome; the first slot's answer carries a `</template>` and
+a parcel it forges for the second. A stall moves the fake clock by the stream policy's deadline,
+and an answer and each read come a millisecond short of it since the last bytes, so a deadline the
+code does not restart on bytes stalls where the design reads. After each step it compares how the
+batch's promise settled, what the network holds, what each joined hole was answered and what each
+address shows. Its walks (well under a second) run in core's `node` project on every pull request;
+its forks and its walks told apart (`formal-batch-stream-forks.test.ts`,
+`formal-batch-stream-apart.test.ts`, about a second) run in the `formal-rig` job's first part with
+KeptFacts'. A write the server makes to its stream after it was cancelled or ended throws inside
+its own render map; a spy on the stream controllers' `enqueue` counts those throws (never the
+rig's own body's), and the rig compares the count with the design's `closed` and nothing else, so
+`late_enqueued` is seen. `LateDropped` and `ClosedDropped` are checked against plants: their flags
+(`late`, `closed`) are set only by `late_written` and `late_enqueued`, so TLC holds each as far as
+its plant can break it, and the rig compares `closed` through that spy and `late` through what the
+network holds and what each address shows, where `late_written` writes its parcel.
+
 Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
 (`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. Even a
 rig holds a `today` bug only as far as its own stand-ins let the code differ: ImageBuildEnd's two
@@ -1064,7 +1090,7 @@ rig holds a `today` bug only as far as its own stand-ins let the code differ: Im
 by construction and hears nothing from another plugin's failed `writeBundle`, so they are assumed
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage,
+prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
 CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, Mailbox, Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
@@ -1197,8 +1223,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the hole's own fetch is out. It does not say yet: twins as holes of their own (5.5, a twin that
   leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding
   5.5 needs the design over several holes sharing a flight per address), `offline` (a fetch that
-  fails while the browser is offline waits for `online`), batches (one fetch for many holes),
-  streamed answers, or a hole's island waking (that is RegionWake's). A hole that failed waits for
+  fails while the browser is offline waits for `online`), batches (one fetch for many holes) and
+  streamed answers (BatchStream's), or a hole's island waking (that is RegionWake's). A hole that failed waits for
   the page's try (#2394) or is given up with the page's other waiting holes (`retrying -> failed`);
   `MaxTries` stands for the policy's tries as one hole sees them, and the page's shared budget, its
   batch of waiting holes and the try a hole hands back are PageRetry's.
@@ -1225,6 +1251,29 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`ViewportFirst`), a region that left holds no turn (`LeftHoldsNoTurn`) and every turn asked for
   is given (`Served`). It does not count time: the 48 ms snapshot wait and the 1 s hold for the
   view are one "the timer fires" step each, so it does not say how long a turn waits.
+- **BatchStream** (`designs/BatchStream.tla`, from the JSDoc of `streamFrames`, of the frame
+  store's `release` and `fail`, of the `stream` policy and of the server's `build_parcel` and
+  `batch_stream`): one batch of holes answered in one streamed response, a hole joined to each
+  part. The server answers with a stream (each call renders and its parcel goes out as it settles,
+  then the done mark), a server error or a 429 (every part fails), another refusal or no answer
+  (every part is missed); the client reads what the network hands on, and the batch ends at the
+  done mark, a body that breaks off, the page that sent it ending, or a stall (sending or reading).
+  The client lets go of the body as it ends, what the network still holds is lost, and the server
+  hears it, so a render that settles after drops its parcel. The first slot's answer carries a
+  `</template>` and a parcel it forges for the next slot. It says the batch's promise never
+  rejects (`NeverRejects`), no part is left promised once it ended (`LetsGo`), a stall ends it
+  (`GivenUp`), a joined hole is answered with its own part, asks on its own when the part was
+  missed, and fails only when the server failed the batch (`Answer`), an address shows only its
+  own slot's answer (`OwnSlot`), nothing read after it was given up is written (`LateDropped`), no
+  parcel goes into the server's closed stream (`ClosedDropped`), the done mark goes out once no
+  call renders (`DoneLast`), and the batch and every joined hole settle (`BatchSettles`,
+  `ReaderSettles`). It does not say yet: a navigation that holds the batch on for its own page (one
+  page: an abort is its end), the grouping into batches (`send_batches`, `join_batch`), an answer
+  redirected away (HOLE-TRUST), a part a hole fetched on its own landing first, the order parcels
+  go out in (each as it settles: the network step takes them in the order they settle, so a server
+  that held a fast part behind a slow one is not seen), a server whose request ended before it
+  began, a body that ends with no done mark, or the devtools events and the `holeAnswered` and
+  `holeBatchMissed` hooks.
 - **Lakes** are not modelled: the docs promise no ordering between a lake's regions beyond what
   RegionWake and HydrateDrain already say of each region.
 

@@ -1,0 +1,26 @@
+BatchStream, with the planted bug refused_fails: a refusal that is no server error (a 404, a redirect away) fails every part, so the holes wait for a retry instead of asking on their own
+It breaks Answer.
+
+1. It starts.
+     wire = <<>>
+     cl = "sending"
+     w = <<"waiting", "waiting">>
+     why = "none"
+     shown = <<0, 0>>
+     quiet = FALSE
+     rd = <<"idle", "idle">>
+     rej = FALSE
+     sv = "none"
+     late = FALSE
+     part = <<"promised", "promised">>
+     got = <<0, 0>>
+     closed = FALSE
+2. Owed by.
+     cl: "sending"
+       -> "ended"
+     w: <<"waiting", "waiting">>
+       -> <<"failed", "failed">>
+     why: "none"
+       -> "refused"
+     part: <<"promised", "promised">>
+       -> <<"failed", "failed">>

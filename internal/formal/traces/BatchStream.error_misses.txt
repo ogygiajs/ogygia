@@ -1,0 +1,26 @@
+BatchStream, with the planted bug error_misses: a server error or a 429 to the whole batch misses every part, so each hole asks on its own at once instead of waiting for the page’s try (#2371)
+It breaks Answer.
+
+1. It starts.
+     wire = <<>>
+     cl = "sending"
+     w = <<"waiting", "waiting">>
+     why = "none"
+     shown = <<0, 0>>
+     quiet = FALSE
+     rd = <<"idle", "idle">>
+     rej = FALSE
+     sv = "none"
+     late = FALSE
+     part = <<"promised", "promised">>
+     got = <<0, 0>>
+     closed = FALSE
+2. Owed by.
+     cl: "sending"
+       -> "ended"
+     w: <<"waiting", "waiting">>
+       -> <<"own", "own">>
+     why: "none"
+       -> "error"
+     part: <<"promised", "promised">>
+       -> <<"missed", "missed">>

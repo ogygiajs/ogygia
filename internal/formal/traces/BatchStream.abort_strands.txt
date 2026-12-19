@@ -1,0 +1,22 @@
+BatchStream, with the planted bug abort_strands: a batch called off as its page ends leaves the parts it did not carry promised, so their holes wait on a batch that is over
+It breaks LetsGo.
+
+1. It starts.
+     wire = <<>>
+     cl = "sending"
+     w = <<"waiting", "waiting">>
+     why = "none"
+     shown = <<0, 0>>
+     quiet = FALSE
+     rd = <<"idle", "idle">>
+     rej = FALSE
+     sv = "none"
+     late = FALSE
+     part = <<"promised", "promised">>
+     got = <<0, 0>>
+     closed = FALSE
+2. Leaves.
+     cl: "sending"
+       -> "ended"
+     why: "none"
+       -> "abort"

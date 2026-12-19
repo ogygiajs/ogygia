@@ -113,6 +113,13 @@ function content_collection_rests(s: Readonly<Record<string, unknown>>): boolean
 	);
 }
 
+/** BatchStream: the client's batch over and nothing of the server's still out (no render, no
+ *  stream it has not heard was let go). */
+function batch_stream_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const rd = s.rd as string[];
+	return s.cl === 'ended' && s.sv !== 'streaming' && rd.every((r) => r !== 'rendering');
+}
+
 /** StoredPage: no request half done (each idle or answered) and no clear out. */
 function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
 	const ph = s.ph as string[];
@@ -2844,6 +2851,108 @@ export const MODELS: readonly Model[] = [
 				retry_never_fires:
 					'it only takes the retry’s step away: the design with it planted takes no step the design without it does not, so no walk forks from it. The main walks catch it: after each step the rig compares the timers the code holds with the design’s'
 			}
+		}
+	},
+	{
+		name: 'BatchStream',
+		code: [
+			'packages/core/src/runtime/frame-nav.ts',
+			'packages/core/src/runtime/frame-store.ts',
+			'packages/core/src/server/stream-regions.ts'
+		],
+		states: 123,
+		constants: { MaxSlots: '2' },
+		invariants: [
+			'NeverRejects',
+			'LetsGo',
+			'GivenUp',
+			'Answer',
+			'OwnSlot',
+			'LateDropped',
+			'ClosedDropped',
+			'DoneLast'
+		],
+		properties: [],
+		liveness: ['BatchSettles', 'ReaderSettles'],
+		bugs: [
+			{
+				name: 'broke_rejects',
+				breaks: 'NeverRejects',
+				what: "a body that breaks off as the batch reads it rejects the batch's promise, instead of resolving it"
+			},
+			{
+				name: 'abort_strands',
+				breaks: 'LetsGo',
+				what: 'a batch called off as its page ends leaves the parts it did not carry promised, so their holes wait on a batch that is over'
+			},
+			{
+				name: 'stall_strands',
+				breaks: 'LetsGo',
+				what: 'a batch that stalls leaves the parts it did not carry promised, so their holes wait on a batch that is over'
+			},
+			{
+				name: 'sending_never_stalls',
+				breaks: 'GivenUp',
+				what: 'a request whose answer never comes is waited for past the stall deadline, so its holes stay on their fallback'
+			},
+			{
+				name: 'missed_empty',
+				breaks: 'Answer',
+				what: 'a part the batch did not carry answers its hole with an empty answer, instead of STALE (its own fetch)'
+			},
+			{
+				name: 'error_misses',
+				breaks: 'Answer',
+				what: 'a server error or a 429 to the whole batch misses every part, so each hole asks on its own at once instead of waiting for the page’s try (#2371)'
+			},
+			{
+				name: 'refused_fails',
+				breaks: 'Answer',
+				what: 'a refusal that is no server error (a 404, a redirect away) fails every part, so the holes wait for a retry instead of asking on their own'
+			},
+			{
+				name: 'no_len_frame',
+				breaks: 'OwnSlot',
+				what: 'an answer that carries a `</template>` of its own is framed plainly, so the parcel it forges for another slot is written there'
+			},
+			{
+				name: 'wrong_slot',
+				breaks: 'OwnSlot',
+				what: "a parcel is written at another reserved hole's address than its own slot's"
+			},
+			{
+				name: 'late_written',
+				breaks: 'LateDropped',
+				what: 'a parcel the network still holds when the batch stalls is written as it ends'
+			},
+			{
+				name: 'late_enqueued',
+				breaks: 'ClosedDropped',
+				what: 'a render that settles after the stream was cancelled writes its parcel into the closed stream (which throws)'
+			},
+			{
+				name: 'done_early',
+				breaks: 'DoneLast',
+				what: 'the done mark goes out when the first call settles, so the parts still rendering are missed and fetched again on their own'
+			},
+			{
+				name: 'no_done_mark',
+				breaks: 'BatchSettles',
+				what: 'the server never sends the done mark, so the batch reads until it stalls'
+			},
+			{
+				name: 'hears_never',
+				breaks: 'ReaderSettles',
+				what: 'a part the batch wrote is landed but its joined hole is never answered'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { MaxSlots: '2' },
+			rests: batch_stream_rests,
+			test: 'packages/core/test/formal-batch-stream.test.ts',
+			apart: 'packages/core/test/formal-batch-stream-apart.test.ts',
+			unseen: {}
 		}
 	},
 	{
