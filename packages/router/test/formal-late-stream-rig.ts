@@ -13,7 +13,7 @@
  * that cannot bake is a number, which `bake_yield` refuses); a region that registers another
  * registers it as the request's late regions would (`take` hands it to `until_drained` once). The
  * request is a scope of the rig's, closed when the design's request ends; the visitor leaving is a
- * cancel of the body. The rig reads the body as it is written. A spy on the stream controllers'
+ * cancel of the body. The rig reads the body as it is written, to its end or its error. A spy on the stream controllers'
  * `enqueue` counts the writes that throw on a body that ended.
  */
 import { vi } from 'vitest';
@@ -104,9 +104,9 @@ class Rig {
 		const decoder = new TextDecoder();
 		void (async () => {
 			for (;;) {
-				const { done, value } = await reader.read();
-				if (done) return void (this.done = true);
-				this.chunks.push(decoder.decode(value));
+				const n = await reader.read().catch(() => ({ done: true, value: undefined }) as const);
+				if (n.done) return void (this.done = true);
+				this.chunks.push(decoder.decode(n.value));
 			}
 		})();
 	}

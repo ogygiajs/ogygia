@@ -1103,11 +1103,13 @@ alone hears `unhandledRejection` while it walks). Its walks (about 2 s) run in t
 walks told apart (`formal-late-stream-forks.test.ts`, `formal-late-stream-apart.test.ts`, about 5
 s, with `writes_after_stop` walked at two page chunks so the deepest stop is walked too) run in
 the `formal-rig` job's first part. It tells every planted bug not in `today` or `unseen` apart,
-and holds two in `today`: a request that ends leaves the body open
-([#2939](https://github.com/ogygiajs/ogygia/issues/2939)), and any throw in the chunk path (the page
-generator's, or a late region whose value cannot bake) drops every late region still pending, and
-a region that cannot bake gets no card of its own: the page slot gets it
-([#2942](https://github.com/ogygiajs/ogygia/issues/2942)). The page was never ended after the stop
+and holds one in `today`: any throw in the chunk path (the page generator's, or a late region
+whose value cannot bake) drops every late region still pending, and a region that cannot bake gets
+no card of its own: the page slot gets it
+([#2942](https://github.com/ogygiajs/ogygia/issues/2942)). A request that ended left the body open
+([#2939](https://github.com/ogygiajs/ogygia/issues/2939)): the stream stopped writing and never
+ended it; it now errors the body with the stop's `AbortError` (a cut page is never read as whole),
+and the rig, which reads the body to its end or its error, holds `left_open` on main. The page was never ended after the stop
 ([#2941](https://github.com/ogygiajs/ogygia/issues/2941)): `page_slot_chunks` read the generator by
 hand and ended without ending it; it now closes the generator's owner (`own_page`, a child of the
 request's owner, as the rig makes it) however it ends, so the rig holds

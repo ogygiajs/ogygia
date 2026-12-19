@@ -413,7 +413,7 @@ describe('a streamed page whose request ends while a late part is still out (#29
 	async function streaming() {
 		const request = scope();
 		async function* hung(): AsyncGenerator<LateChunk> {
-			await new Promise(() => {});
+			yield await new Promise<never>(() => {});
 		}
 		const reader = stream_document(
 			DOC,
@@ -441,5 +441,24 @@ describe('a streamed page whose request ends while a late part is still out (#29
 		const { request, reader } = await streaming();
 		request.close();
 		expect(await next_of(reader)).toBe('AbortError');
+	});
+
+	it('ends a body the visitor already cancelled only once, with nothing thrown or unhandled, when the request ends after', async () => {
+		const unheard: unknown[] = [];
+		const hear = (e: unknown) => void unheard.push(e);
+		const others = process.listeners('unhandledRejection');
+		process.removeAllListeners('unhandledRejection');
+		process.on('unhandledRejection', hear);
+		try {
+			const { request, reader } = await streaming();
+			await reader.cancel();
+			expect(() => request.close()).not.toThrow();
+			await sleep(20);
+			await expect(reader.closed).resolves.toBeUndefined();
+		} finally {
+			process.off('unhandledRejection', hear);
+			for (const l of others) process.on('unhandledRejection', l);
+		}
+		expect(unheard).toEqual([]);
 	});
 });
