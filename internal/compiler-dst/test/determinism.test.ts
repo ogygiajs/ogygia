@@ -7,8 +7,7 @@ import fc from 'fast-check';
 import { memory_fs } from '../../../packages/compiler/src/index.ts';
 import { app_files, app_shape, LIB } from '../src/app.ts';
 import { modules, session, snapshot, transform, type Leg, type Session } from '../src/session.ts';
-import { permute, rng } from '../src/order.ts';
-import { shuffled } from '../src/order.ts';
+import { permute, ranked, shuffled, stream } from '../src/order.ts';
 
 const LEGS: readonly Leg[] = ['ssr', 'client'];
 /** CI's count, or `DST_RUNS` for a long local search. */
@@ -21,7 +20,7 @@ async function cold(files: Record<string, string>, order_seed: number | null): P
 	const s = session(fs);
 	s.compiler.prescan();
 	let jobs = modules(disk).flatMap((f) => LEGS.map((leg) => [f, leg] as const));
-	if (order_seed !== null) jobs = permute(jobs, rng(order_seed ^ 0x9e3779b9));
+	if (order_seed !== null) jobs = permute(jobs, stream(order_seed, 'jobs'));
 	for (const [f, leg] of jobs) await transform(s, f, leg);
 	return { compile: snapshot(s), entries: LEGS.map((leg) => entries(s, leg)) };
 }
@@ -148,13 +147,13 @@ const PLACEHOLDER =
 /** The server manifest's page-data answers, the bundle listing its modules and each module's
  *  imports in a seeded order (`null`: sorted). */
 function page_data_reads(s: Session, graph: Graph, order_seed: number | null): unknown {
-	const next = order_seed === null ? null : rng(order_seed);
-	const order = (xs: readonly string[]) => (next ? permute(xs, next) : [...xs].sort());
+	const order = (xs: readonly string[], key: string) =>
+		order_seed === null ? [...xs].sort() : ranked(xs, order_seed, key, String);
 	const listed: Graph = {};
-	for (const id of order(Object.keys(graph)))
+	for (const id of order(Object.keys(graph), 'modules'))
 		listed[id] = {
-			importedIds: order(graph[id].importedIds),
-			dynamicallyImportedIds: order(graph[id].dynamicallyImportedIds)
+			importedIds: order(graph[id].importedIds, `imports ${id}`),
+			dynamicallyImportedIds: order(graph[id].dynamicallyImportedIds, `dynamic imports ${id}`)
 		};
 	const leg = s.compiler.find_leg('ssr')!;
 	leg.kit = { pages: new Set(), runtime: null };

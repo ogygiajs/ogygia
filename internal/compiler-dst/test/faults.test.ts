@@ -9,7 +9,7 @@ import { app_files, app_shape } from '../src/app.ts';
 import { snapshot } from '../src/session.ts';
 import { cold_server, dev_server, edit, grow_only_missing, type Server } from '../src/dev.ts';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
-import { permute, rng } from '../src/order.ts';
+import { permute, rng, stream } from '../src/order.ts';
 import { faulty_fs, owed, WATCH_FAULTS, watched, type FaultyFs } from '../src/faults.ts';
 import { memory_fs } from '../../../packages/compiler/src/index.ts';
 
@@ -109,7 +109,7 @@ describe('dev matches a cold start through disk and watcher faults', () => {
 				fc.constantFrom(0.05, 0.2),
 				async (first, next, seed, rate) => {
 					let files = app_files(first);
-					const draws = rng(seed ^ 0x5eed);
+					const draws = stream(seed, 'faults');
 					let faulty: FaultyFs | null = null;
 					const dev = dev_server(files, (disk) => (faulty = faulty_fs(disk, draws, { rate })));
 					const fs = faulty!;
