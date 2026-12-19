@@ -3,6 +3,7 @@
 // degrade to snapshots; functions/class instances throw AT THE WRITE SITE.
 import { types } from 'node:util';
 import { describe, it, expect } from 'vitest';
+import { stringify } from 'devalue';
 import { SharedState } from '../src/shared-state.ts';
 
 describe('SharedState membrane (devalue snapshot-on-write)', () => {
@@ -216,5 +217,222 @@ describe('SharedState membrane on nested writes', () => {
 		const value = raw('t.nested.copy') as { b: object };
 		expect(value.b).toEqual({ n: 1 });
 		expect(types.isProxy(value.b)).toBe(false);
+	});
+});
+
+interface Vanilla {
+	get(): unknown;
+	subscribe(fn: (v: unknown) => void): () => void;
+}
+
+/** The vanilla door's handle for `name`. */
+function door(name: string): Vanilla {
+	const g = globalThis as { ogygia?: { shared?: (n: string) => Vanilla } };
+	return g.ogygia!.shared!(name);
+}
+
+/** Expects the page store to hold only plain data for `name`. */
+function expect_store_plain(name: string): void {
+	expect(() => stringify(raw(name))).not.toThrow();
+}
+
+type Box = Record<string, unknown>;
+
+describe('SharedState reads hand out the state, never the raw store', () => {
+	it.each([
+		['Map#get', (m: Map<Box, Box>) => (m.get(m.keys().next().value!)!.fn = () => 1)],
+		[
+			'Map#values',
+			(m: Map<Box, Box>) => {
+				for (const v of m.values()) v.fn = () => 1;
+			}
+		],
+		[
+			'Map#keys',
+			(m: Map<Box, Box>) => {
+				for (const k of m.keys()) k.fn = () => 1;
+			}
+		],
+		[
+			'Map#entries',
+			(m: Map<Box, Box>) => {
+				for (const [, v] of m.entries()) v.fn = () => 1;
+			}
+		],
+		[
+			'iterating a Map',
+			(m: Map<Box, Box>) => {
+				for (const [k] of m) k.fn = () => 1;
+			}
+		],
+		['spreading a Map', (m: Map<Box, Box>) => ([...m][0]![1].fn = () => 1)],
+		['Map#forEach', (m: Map<Box, Box>) => m.forEach((v) => (v.fn = () => 1))]
+	])('a function written through %s throws at the write site', (how, write) => {
+		const name = `t.read.map.${how}`;
+		const s = new SharedState(name, { byId: new Map<Box, Box>([[{ k: 1 }, { v: 1 }]]) });
+		expect_not_plain(() => write(s.current.byId));
+		expect_store_plain(name);
+	});
+
+	it.each([
+		[
+			'iterating a Set',
+			(t: Set<Box>) => {
+				for (const v of t) v.fn = () => 1;
+			}
+		],
+		[
+			'Set#values',
+			(t: Set<Box>) => {
+				for (const v of t.values()) v.fn = () => 1;
+			}
+		],
+		[
+			'Set#entries',
+			(t: Set<Box>) => {
+				for (const [v] of t.entries()) v.fn = () => 1;
+			}
+		],
+		['spreading a Set', (t: Set<Box>) => ([...t][0]!.fn = () => 1)],
+		['Set#forEach', (t: Set<Box>) => t.forEach((v) => (v.fn = () => 1))]
+	])('a function written through %s throws at the write site', (how, write) => {
+		const name = `t.read.set.${how}`;
+		const s = new SharedState(name, { tags: new Set<Box>([{ n: 1 }]) });
+		expect_not_plain(() => write(s.current.tags));
+		expect_store_plain(name);
+	});
+
+	it('a function pushed into an array a Map#get returned throws at the write site', () => {
+		const s = new SharedState('t.read.map.push', {
+			byId: new Map([['a', { tags: [] as unknown[] }]])
+		});
+		expect_not_plain(() => s.current.byId.get('a')!.tags.push(() => 1));
+		expect_store_plain('t.read.map.push');
+	});
+
+	it('a plain write through a Map#get value publishes', async () => {
+		const s = new SharedState('t.read.map.publish', {
+			byId: new Map([['a', { tags: [] as string[] }]])
+		});
+		const before = version('t.read.map.publish');
+		s.current.byId.get('a')!.tags.push('x');
+		await Promise.resolve();
+		expect(version('t.read.map.publish')).toBe(before + 1);
+	});
+
+	it('a value a property descriptor hands out is the state, not the raw store', () => {
+		const s = new SharedState('t.read.descriptor', { user: { profile: {} as Box } });
+		const profile = Object.getOwnPropertyDescriptor(s.current.user, 'profile')!.value as Box;
+		expect_not_plain(() => (profile.fn = () => 1));
+		expect_store_plain('t.read.descriptor');
+	});
+
+	it("a function written through the vanilla door's get() throws at the write site", () => {
+		new SharedState('t.read.vanilla', { byId: new Map<string, unknown>() });
+		const value = door('t.read.vanilla').get() as { byId: Map<string, unknown> };
+		expect_not_plain(() => value.byId.set('z', () => 1));
+		expect_store_plain('t.read.vanilla');
+	});
+
+	it("a plain write through the vanilla door's get() publishes", async () => {
+		new SharedState('t.read.vanilla.publish', { items: [] as string[] });
+		const before = version('t.read.vanilla.publish');
+		(door('t.read.vanilla.publish').get() as { items: string[] }).items.push('a');
+		await Promise.resolve();
+		expect(version('t.read.vanilla.publish')).toBe(before + 1);
+	});
+
+	it("a function written through a vanilla subscriber's value throws at the write site", () => {
+		const s = new SharedState('t.read.vanilla.sub', { user: {} as Box });
+		let seen: Box | undefined;
+		door('t.read.vanilla.sub').subscribe((v) => (seen = (v as { user: Box }).user));
+		s.current = { user: {} };
+		expect_not_plain(() => (seen!.fn = () => 1));
+		expect_store_plain('t.read.vanilla.sub');
+	});
+
+	it('keys and members handed out by iteration still find their entries', () => {
+		const s = new SharedState('t.read.identity', {
+			byId: new Map<Box, number>([[{ k: 1 }, 1]]),
+			tags: new Set<Box>([{ n: 1 }])
+		});
+		const m = s.current.byId;
+		const [key] = [...m.keys()];
+		expect(m.get(key!)).toBe(1);
+		expect(m.has(key!)).toBe(true);
+		const t = s.current.tags;
+		const [member] = [...t];
+		expect(t.has(member!)).toBe(true);
+		t.add(member!);
+		expect(t.size).toBe(1);
+		expect(m.delete(key!)).toBe(true);
+		expect(t.delete(member!)).toBe(true);
+		expect(raw('t.read.identity')).toEqual({ byId: new Map(), tags: new Set() });
+	});
+
+	it('reading a Map in shared state publishes nothing', async () => {
+		const s = new SharedState('t.read.quiet', { byId: new Map([['a', 1]]) });
+		const before = version('t.read.quiet');
+		s.current.byId.get('a');
+		s.current.byId.has('a');
+		s.current.byId.forEach(() => {});
+		await Promise.resolve();
+		expect(version('t.read.quiet')).toBe(before);
+	});
+});
+
+describe('SharedState trusts only its own proxies, by identity', () => {
+	it('an object whose prototype is a state proxy throws at the write site', () => {
+		const s = new SharedState('t.trust.create', { a: { n: 1 } as Box, b: null as unknown });
+		expect_not_plain(() => (s.current.b = Object.create(s.current.a) as unknown));
+		expect(raw('t.trust.create')).toEqual({ a: { n: 1 }, b: null });
+	});
+
+	it('a proxy that answers every key with 0 is stored as a copy, not as 0', () => {
+		const s = new SharedState('t.trust.default', { x: null as unknown });
+		s.current.x = new Proxy({}, { get: () => 0 });
+		expect((raw('t.trust.default') as { x: unknown }).x).toEqual({});
+	});
+
+	it('a proxy that answers every symbol with a live object stores no function', () => {
+		const s = new SharedState('t.trust.symbol', { x: null as unknown });
+		const live = { fn: () => 1 };
+		s.current.x = new Proxy({}, { get: (_t, k) => (typeof k === 'symbol' ? live : undefined) });
+		expect((raw('t.trust.symbol') as { x: unknown }).x).toEqual({});
+		expect_store_plain('t.trust.symbol');
+	});
+});
+
+describe('SharedState rejects a define the store cannot keep', () => {
+	it.each([
+		['non-writable, non-configurable', { value: { y: 1 }, writable: false, configurable: false }],
+		['non-writable', { value: 1, writable: false, configurable: true }],
+		['non-configurable', { value: 1, writable: true, configurable: false }],
+		['new with no flags (both default to false)', { value: { y: 1 } }]
+	])('a %s define throws the membrane error and changes nothing', async (how, d) => {
+		const name = `t.define.${how}`;
+		const s = new SharedState(name, { user: {} as Box });
+		const before = version(name);
+		expect_not_plain(() => Object.defineProperty(s.current.user, 'x', d));
+		await Promise.resolve();
+		expect(raw(name)).toEqual({ user: {} });
+		expect(version(name)).toBe(before);
+	});
+
+	it('a symbol key throws the membrane error and changes nothing', () => {
+		const s = new SharedState('t.define.symbol', { user: {} as Box });
+		const key = Symbol('k');
+		expect_not_plain(() => ((s.current.user as Record<symbol, unknown>)[key] = 1));
+		expect(Object.getOwnPropertySymbols((raw('t.define.symbol') as { user: object }).user)).toEqual(
+			[]
+		);
+	});
+
+	it('array length and index writes still work after the define checks', () => {
+		const s = new SharedState('t.define.array', { items: ['a', 'b', 'c'] });
+		s.current.items.length = 1;
+		s.current.items[0] = 'z';
+		Object.defineProperty(s.current.items, 0, { value: 'y' });
+		expect(raw('t.define.array')).toEqual({ items: ['y'] });
 	});
 });
