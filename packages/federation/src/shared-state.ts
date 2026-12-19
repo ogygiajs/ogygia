@@ -427,8 +427,8 @@ function map_methods(m: StateMembrane): ReadonlyMap<PropertyKey, Method> {
 		methods.set('getOrInsert', function (this: unknown, k: unknown, v: unknown) {
 			const t = m.target(this);
 			const key = m.admit(k);
-			const value = m.admit(v);
 			if (map_has.call(t, key)) return m.wrap(map_get.call(t, key));
+			const value = m.admit(v);
 			map_set.call(t, key, value);
 			m.publish();
 			return m.wrap(value);
