@@ -13,7 +13,7 @@ import { walk } from 'zimmerframe';
 import type { N } from './ast.ts';
 
 /** Whether `node`, under `parent`, reads a binding (as `is-reference` decides). */
-function isReference(node: N, parent: N): boolean {
+export function isReference(node: N, parent: N): boolean {
 	if (node.type === 'MemberExpression') return !node.computed && isReference(node.object, node);
 	if (node.type !== 'Identifier') return false;
 	switch (parent?.type) {
