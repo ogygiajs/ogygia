@@ -222,6 +222,7 @@ describe('SharedState membrane on nested writes', () => {
 
 interface Vanilla {
 	get(): unknown;
+	set(v: unknown): void;
 	subscribe(fn: (v: unknown) => void): () => void;
 }
 
@@ -269,7 +270,9 @@ describe('SharedState reads hand out the state, never the raw store', () => {
 		['Map#forEach', (m: Map<Box, Box>) => m.forEach((v) => (v.fn = () => 1))]
 	])('a function written through %s throws at the write site', (how, write) => {
 		const name = `t.read.map.${how}`;
-		const s = new SharedState(name, { byId: new Map<Box, Box>([[{ k: 1 }, { v: 1 }]]) });
+		const s = new SharedState(name, {
+			byId: new Map<Box, Box>([[{ k: 1 }, { v: 1 }]])
+		});
 		expect_not_plain(() => write(s.current.byId));
 		expect_store_plain(name);
 	});
@@ -321,36 +324,12 @@ describe('SharedState reads hand out the state, never the raw store', () => {
 	});
 
 	it('a value a property descriptor hands out is the state, not the raw store', () => {
-		const s = new SharedState('t.read.descriptor', { user: { profile: {} as Box } });
+		const s = new SharedState('t.read.descriptor', {
+			user: { profile: {} as Box }
+		});
 		const profile = Object.getOwnPropertyDescriptor(s.current.user, 'profile')!.value as Box;
 		expect_not_plain(() => (profile.fn = () => 1));
 		expect_store_plain('t.read.descriptor');
-	});
-
-	it("a function written through the vanilla door's get() throws at the write site", () => {
-		new SharedState('t.read.vanilla', { byId: new Map<string, unknown>() });
-		const value = door('t.read.vanilla').get() as { byId: Map<string, unknown> };
-		expect_not_plain(() => value.byId.set('z', () => 1));
-		expect_store_plain('t.read.vanilla');
-	});
-
-	it("a plain write through the vanilla door's get() publishes", async () => {
-		new SharedState('t.read.vanilla.publish', { items: [] as string[] });
-		const before = version('t.read.vanilla.publish');
-		(door('t.read.vanilla.publish').get() as { items: string[] }).items.push('a');
-		await Promise.resolve();
-		expect(version('t.read.vanilla.publish')).toBe(before + 1);
-	});
-
-	it("a function written through a vanilla subscriber's value throws at the write site", async () => {
-		const s = new SharedState('t.read.vanilla.sub', { user: {} as Box });
-		let seen: Box | undefined;
-		door('t.read.vanilla.sub').subscribe((v) => (seen = (v as { user: Box }).user));
-		s.current = { user: {} };
-		await Promise.resolve();
-		expect(seen).toEqual({});
-		expect_not_plain(() => (seen!.fn = () => 1));
-		expect_store_plain('t.read.vanilla.sub');
 	});
 
 	it('keys and members handed out by iteration still find their entries', () => {
@@ -369,7 +348,10 @@ describe('SharedState reads hand out the state, never the raw store', () => {
 		expect(t.size).toBe(1);
 		expect(m.delete(key!)).toBe(true);
 		expect(t.delete(member!)).toBe(true);
-		expect(raw('t.read.identity')).toEqual({ byId: new Map(), tags: new Set() });
+		expect(raw('t.read.identity')).toEqual({
+			byId: new Map(),
+			tags: new Set()
+		});
 	});
 
 	it('reading a Map in shared state publishes nothing', async () => {
@@ -385,7 +367,10 @@ describe('SharedState reads hand out the state, never the raw store', () => {
 
 describe('SharedState trusts only its own proxies, by identity', () => {
 	it('an object whose prototype is a state proxy throws at the write site', () => {
-		const s = new SharedState('t.trust.create', { a: { n: 1 } as Box, b: null as unknown });
+		const s = new SharedState('t.trust.create', {
+			a: { n: 1 } as Box,
+			b: null as unknown
+		});
 		expect_not_plain(() => (s.current.b = Object.create(s.current.a) as unknown));
 		expect(raw('t.trust.create')).toEqual({ a: { n: 1 }, b: null });
 	});
@@ -442,5 +427,224 @@ describe('SharedState rejects a define the store cannot keep', () => {
 		s.current.items[0] = 'z';
 		Object.defineProperty(s.current.items, 0, { value: 'y' });
 		expect(raw('t.define.array')).toEqual({ items: ['y'] });
+	});
+});
+
+type Combine = 'union' | 'symmetricDifference' | 'intersection' | 'difference';
+
+/** Calls the Set method `how` on `set` with `other`. */
+function combine(set: Set<unknown>, how: Combine, other: Set<unknown>): Set<unknown> {
+	return (set[how] as (o: Set<unknown>) => Set<unknown>).call(set, other);
+}
+
+describe('SharedState trusts only what is in its store', () => {
+	it.each([
+		['union', 'assigned'],
+		['union', 'pushed'],
+		['symmetricDifference', 'assigned'],
+		['symmetricDifference', 'pushed']
+	] as const)('the %s result holding a function throws when %s', (how, stored) => {
+		const name = `t.store.fn.${how}.${stored}`;
+		const s = new SharedState(name, {
+			holder: { st: new Set<unknown>([{ n: 1 }]) },
+			keep: null as unknown,
+			l: [] as unknown[]
+		});
+		const result = combine(s.current.holder.st, how, new Set<unknown>([() => 1, new Cart()]));
+		expect_not_plain(() =>
+			stored === 'assigned' ? (s.current.keep = result) : s.current.l.push(result)
+		);
+		expect_store_plain(name);
+	});
+
+	it.each([
+		['union', 'assigned'],
+		['union', 'pushed'],
+		['symmetricDifference', 'assigned'],
+		['symmetricDifference', 'pushed']
+	] as const)('the %s result is stored as a copy when %s', (how, stored) => {
+		const name = `t.store.live.${how}.${stored}`;
+		const s = new SharedState(name, {
+			holder: { st: new Set<unknown>() },
+			keep: null as unknown,
+			l: [] as unknown[]
+		});
+		const src = { name: 'a' };
+		const result = combine(s.current.holder.st, how, new Set<unknown>([src]));
+		if (stored === 'assigned') s.current.keep = result;
+		else s.current.l.push(result);
+		src.name = 'LEAK';
+		const value = raw(name) as { keep: Set<Box> | null; l: Set<Box>[] };
+		const kept = stored === 'assigned' ? value.keep! : value.l[0]!;
+		expect([...kept]).toEqual([{ name: 'a' }]);
+	});
+
+	it.each([
+		['intersection', 'assigned'],
+		['intersection', 'pushed'],
+		['difference', 'assigned'],
+		['difference', 'pushed']
+	] as const)('the %s result is stored as a copy when %s', (how, stored) => {
+		const name = `t.store.copy.${how}.${stored}`;
+		const s = new SharedState(name, {
+			holder: { st: new Set<Box>([{ n: 1 }]) },
+			keep: null as unknown,
+			l: [] as unknown[]
+		});
+		const st = s.current.holder.st as Set<unknown>;
+		const result = combine(st, how, how === 'intersection' ? st : new Set());
+		if (stored === 'assigned') s.current.keep = result;
+		else s.current.l.push(result);
+		for (const member of s.current.holder.st) member.n = 2;
+		const value = raw(name) as {
+			holder: { st: Set<Box> };
+			keep: Set<Box> | null;
+			l: Set<Box>[];
+		};
+		const kept = stored === 'assigned' ? value.keep! : value.l[0]!;
+		expect([...kept]).toEqual([{ n: 1 }]);
+		expect([...value.holder.st]).toEqual([{ n: 2 }]);
+	});
+
+	it.each(['union', 'symmetricDifference', 'intersection', 'difference'] as const)(
+		'adding to the %s result publishes nothing and changes nothing in the store',
+		async (how) => {
+			const name = `t.store.fresh.${how}`;
+			const s = new SharedState(name, {
+				holder: { st: new Set<unknown>(['a']) }
+			});
+			const before = version(name);
+			const result = combine(s.current.holder.st, how, new Set<unknown>(['a']));
+			result.add(() => 1);
+			await Promise.resolve();
+			expect(version(name)).toBe(before);
+			expect(raw(name)).toEqual({ holder: { st: new Set(['a']) } });
+		}
+	);
+
+	it('members a union hands back from the store are still the state', () => {
+		const s = new SharedState('t.store.members', {
+			holder: { st: new Set<Box>([{ n: 1 }]) }
+		});
+		const result = combine(s.current.holder.st as Set<unknown>, 'union', new Set());
+		const [member] = [...result] as Box[];
+		expect_not_plain(() => (member!.fn = () => 1));
+		expect_store_plain('t.store.members');
+	});
+
+	it('Map#getOrInsert of a function throws at the write site', () => {
+		const s = new SharedState('t.store.upsert', {
+			byId: new Map<string, unknown>()
+		});
+		const m = s.current.byId as Map<string, unknown> & {
+			getOrInsert(k: string, v: unknown): unknown;
+		};
+		expect_not_plain(() => m.getOrInsert('a', () => 1));
+		expect(raw('t.store.upsert')).toEqual({ byId: new Map() });
+	});
+
+	it('Map#getOrInsertComputed of a function throws at the write site', () => {
+		const s = new SharedState('t.store.upsert.computed', {
+			byId: new Map<string, unknown>()
+		});
+		const m = s.current.byId as Map<string, unknown> & {
+			getOrInsertComputed(k: string, f: (k: string) => unknown): unknown;
+		};
+		expect_not_plain(() => m.getOrInsertComputed('a', () => () => 1));
+		expect(raw('t.store.upsert.computed')).toEqual({ byId: new Map() });
+	});
+
+	it("an object's prototype read through the state is stored as a copy, not the prototype", () => {
+		const s = new SharedState('t.store.proto', {
+			o: { n: 1 } as Box,
+			x: null as unknown
+		});
+		s.current.x = (s.current.o as { __proto__: unknown }).__proto__;
+		expect((raw('t.store.proto') as { x: unknown }).x).not.toBe(Object.prototype);
+	});
+
+	it("an array's inherited unscopables object is not the state", async () => {
+		const s = new SharedState('t.store.unscopables', {
+			items: [] as unknown[]
+		});
+		const before = version('t.store.unscopables');
+		const inherited = (s.current.items as unknown as Record<symbol, Box>)[Symbol.unscopables]!;
+		expect(types.isProxy(inherited)).toBe(false);
+		await Promise.resolve();
+		expect(version('t.store.unscopables')).toBe(before);
+	});
+});
+
+describe('SharedState keeps nested objects extensible', () => {
+	it('Object.preventExtensions on a nested object throws before it changes anything', () => {
+		const s = new SharedState('t.extensible', { o: { n: 1 } as Box });
+		expect_not_plain(() => Object.preventExtensions(s.current.o));
+		expect(Object.isExtensible((raw('t.extensible') as { o: object }).o)).toBe(true);
+	});
+});
+
+describe("the vanilla door's get() is a frozen plain copy", () => {
+	it('structuredClone of get() works', () => {
+		new SharedState('t.vanilla.clone', {
+			items: ['a'],
+			byId: new Map([['a', { n: 1 }]])
+		});
+		expect(structuredClone(door('t.vanilla.clone').get())).toEqual({
+			items: ['a'],
+			byId: new Map([['a', { n: 1 }]])
+		});
+	});
+
+	it.each([
+		['a field', (v: Box) => ((v.user as Box).name = 'b')],
+		['a push', (v: Box) => (v.items as unknown[]).push('b')],
+		['Map#set', (v: Box) => (v.byId as Map<string, unknown>).set('b', 1)],
+		['Set#add', (v: Box) => (v.tags as Set<unknown>).add('b')],
+		['Date#setTime', (v: Box) => (v.when as Date).setTime(5)]
+	])('%s written to get() throws and changes nothing', async (how, write) => {
+		const name = `t.vanilla.frozen.${how}`;
+		new SharedState(name, {
+			user: { name: 'a' },
+			items: ['a'],
+			byId: new Map<string, unknown>(),
+			tags: new Set<unknown>(),
+			when: new Date(0)
+		});
+		const before = version(name);
+		const value = door(name).get() as Box;
+		expect(() => write(value)).toThrow(TypeError);
+		await Promise.resolve();
+		expect(raw(name)).toEqual({
+			user: { name: 'a' },
+			items: ['a'],
+			byId: new Map(),
+			tags: new Set(),
+			when: new Date(0)
+		});
+		expect(version(name)).toBe(before);
+		expect(door(name).get()).toEqual(raw(name));
+	});
+
+	it('get() is not the store: a later write to the state does not show in an old copy', () => {
+		const s = new SharedState('t.vanilla.detached', { items: ['a'] });
+		const old = door('t.vanilla.detached').get();
+		s.current.items.push('b');
+		expect(old).toEqual({ items: ['a'] });
+		expect(door('t.vanilla.detached').get()).toEqual({ items: ['a', 'b'] });
+	});
+
+	it('set() still publishes, and a subscriber receives a frozen plain copy', () => {
+		new SharedState('t.vanilla.set', { items: [] as string[] });
+		const handle = door('t.vanilla.set');
+		let seen: unknown;
+		const stop = handle.subscribe((v) => (seen = v));
+		const before = version('t.vanilla.set');
+		handle.set({ items: ['a'] });
+		stop();
+		expect(version('t.vanilla.set')).toBe(before + 1);
+		expect(seen).toEqual({ items: ['a'] });
+		expect(Object.isFrozen(seen)).toBe(true);
+		expect(Object.isFrozen((seen as { items: string[] }).items)).toBe(true);
+		expect(structuredClone(seen)).toEqual({ items: ['a'] });
 	});
 });
