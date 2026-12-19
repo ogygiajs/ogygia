@@ -34,7 +34,6 @@ export function isReference(node: N, parent: N): boolean {
 		case 'BreakStatement':
 		case 'ContinueStatement':
 			return false;
-		// A TypeScript declaration's own name declares it, and reads nothing.
 		case 'TSModuleDeclaration':
 		case 'TSEnumDeclaration':
 		case 'TSEnumMember':
@@ -108,7 +107,6 @@ export function moduleScopes(program: N): {
 					push(node, false);
 					break;
 				case 'TSModuleDeclaration': {
-					// A namespace's name is the value it merges with, when one is declared.
 					let id: N = node.kind === 'global' ? null : node.id;
 					while (id?.type === 'TSQualifiedName') id = id.left;
 					if (id?.type === 'Identifier' && !current.declarations.has(id.name))

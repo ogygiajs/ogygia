@@ -99,3 +99,4 @@ internal/repro-ogygia-footer/
 /internal/macros/test/.types-*/
 /internal/macros/test/.run-*/
 /packages/machine/test/.fold-*/
+/internal/compilerkit/test/.checker-*/
