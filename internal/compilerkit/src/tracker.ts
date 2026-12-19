@@ -9,10 +9,11 @@
  *
  * @packageDocumentation
  */
-import { analyze, type Scope } from 'periscopic';
+import type { Scope } from 'periscopic';
 import { walk } from 'zimmerframe';
 import { keyName, typeName, type N } from './ast.ts';
 import type { Report } from './report.ts';
+import { moduleScopes } from './scopes.ts';
 
 /** What a tracked name is. A classifier's own kinds carry what they need. */
 export interface Binding {
@@ -42,19 +43,6 @@ export interface Classifier<B extends Binding> {
 	readonly tracked?: Readonly<Record<string, string>>;
 	/** Whether a parameter typed `type` keeps a value of `kind` tracked. */
 	keeps?(kind: string, type: string, tracker: Tracker<B>): boolean;
-}
-
-/** The scopes of a module's program: each node that opens one, to it; the module's own; its globals. */
-export function moduleScopes(program: N): {
-	map: WeakMap<N, Scope>;
-	scope: Scope;
-	globals: Map<string, N>;
-} {
-	// @why periscopic opens a scope for `export { x } from '…'` and never leaves it, so every later declaration lands in it (test: test/tracker.test.ts › a re-export before a declaration leaves it tracked)
-	return analyze({
-		...program,
-		body: program.body.filter((n: N) => n.type !== 'ExportNamedDeclaration' || n.source === null)
-	});
 }
 
 /** Tracking by declaration: which names are which macros' values, decided where declared. */
