@@ -52,8 +52,7 @@ function rep(id: string, runs: number[], ledger: unknown[] = []) {
 const same = (a: number[], b: number[]) =>
 	compare_reports(rep('a', a), rep('b', b)).render_same !== undefined;
 
-/** mulberry32: a small seeded generator, so a trial's runs are the same every time */
-function rng(seed: number) {
+function seeded_random(seed: number) {
 	let s = seed >>> 0;
 	return () => {
 		s = (s + 0x6d2b79f5) >>> 0;
@@ -79,7 +78,7 @@ describe('compare: is the render really the same', () => {
 	});
 
 	it('a 30 % slowdown over 10 runs a side, with 10 % noise, is caught in most trials', () => {
-		const next = rng(2958);
+		const next = seeded_random(2958);
 		let caught = 0;
 		const trials = 200;
 		for (let i = 0; i < trials; i++)
@@ -88,7 +87,7 @@ describe('compare: is the render really the same', () => {
 	});
 
 	it('two sets of runs of one unchanged render are called the same in most trials', () => {
-		const next = rng(5829);
+		const next = seeded_random(5829);
 		let called_same = 0;
 		const trials = 200;
 		for (let i = 0; i < trials; i++)
@@ -99,6 +98,22 @@ describe('compare: is the render really the same', () => {
 	it('with 3 runs a side, too few for a rank test, the spread of the runs still decides', () => {
 		expect(same([10, 11, 12], [10.5, 11.5, 12.5])).toBe(true);
 		expect(same([10, 11, 12], [20, 21, 22])).toBe(false);
+	});
+
+	it('a steady 1 % shift of a deterministic render is still the same, a steady 5 % shift is not', () => {
+		const a = Array.from({ length: 30 }, (_, i) => 20 + (i * 0.04) / 29);
+		expect(
+			same(
+				a,
+				a.map((x) => x * 1.01)
+			)
+		).toBe(true);
+		expect(
+			same(
+				a,
+				a.map((x) => x * 1.05)
+			)
+		).toBe(false);
 	});
 
 	it('a CPU line new in a 40 % slower render keeps its verdict instead of reading shifted', () => {
