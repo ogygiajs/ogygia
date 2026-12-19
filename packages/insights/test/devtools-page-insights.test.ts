@@ -2542,6 +2542,28 @@ describe('analyze_page', () => {
 		);
 	});
 
+	it('files fetched again never counts fewer files than it names, whatever total the visit carries', () => {
+		const files = Array.from({ length: 6 }, (_, i) => ({
+			url: `https://a.test/_app/immutable/r${i}.js`,
+			how: 'revalidated' as const,
+			bytes: 0,
+			ms: 10 + i
+		}));
+		const said = (total: { revalidated: number; downloaded: number; bytes: number }) =>
+			analyze_page(
+				page({ visit: { refetched: files, refetched_total: total } }),
+				[],
+				[],
+				2000
+			).findings.find((x) => x.code === 'files-fetched-again')!.message;
+		expect(said({ revalidated: 2, downloaded: 0, bytes: 0 })).toContain(
+			'asked the server again for 6 files it already had: 6 were revalidated'
+		);
+		expect(said({ revalidated: 0, downloaded: 0, bytes: 0 })).toContain(
+			'asked the server again for 6 files it already had: 6 were revalidated'
+		);
+	});
+
 	it('a preload the browser could not use, and paid for twice: named, with the fix for its kind', () => {
 		const miss = (url: string, type: string, crossorigin: string | null, bytes = 20480) => ({
 			url,

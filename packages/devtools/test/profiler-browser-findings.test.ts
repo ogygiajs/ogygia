@@ -1066,3 +1066,30 @@ test('a visit keeps the refetched totals past the forty files it names, and an o
 	);
 	expect(f?.message).toContain('asked the server again for 47 files it already had');
 });
+
+test('merged visits keep refetched names and totals from the same visit, and a total must be whole counts', () => {
+	const files = (n: number) =>
+		Array.from({ length: n }, (_, i) => ({
+			url: `https://a.test/_app/immutable/c${i}.js`,
+			how: 'revalidated',
+			bytes: 0,
+			ms: 5
+		}));
+	const a = parse_visit('/lab', {
+		...raw,
+		refetched: files(40),
+		refetched_total: { revalidated: 90, downloaded: 0, bytes: 0 }
+	})!;
+	const b = parse_visit('/lab', { ...raw, refetched: files(2) })!;
+	const merged = merge_visits(a, b);
+	expect(merged.refetched).toHaveLength(2);
+	expect(merged.refetched_total).toBeUndefined();
+	for (const bad of [2.5, null, '', '3']) {
+		const v = parse_visit('/lab', {
+			...raw,
+			refetched: files(3),
+			refetched_total: { revalidated: bad, downloaded: 0, bytes: 0 }
+		})!;
+		expect(v.refetched_total).toBeUndefined();
+	}
+});
