@@ -7,6 +7,7 @@ import { STALE } from '@ogygia/machine';
 import { store_key, normalize_prefix, prefix_tags, PREFIX_TAG_DEPTH } from '../src/key.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import { ValkeyStore, type ValkeyLike } from '../src/adapters/valkey.ts';
+import { eval_args, run_script, type Call } from './lua-fake.ts';
 import { AkamaiEdge } from '../src/adapters/akamai.ts';
 import { CloudFrontEdge } from '../src/adapters/cloudfront.ts';
 import {
@@ -169,6 +170,27 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 		}
 		return sets.has(key);
 	};
+	const call: Call = (cmd, key, ...a) => {
+		if (cmd === 'SADD') {
+			let set = sets.get(key);
+			if (!set) sets.set(key, (set = new Set()));
+			set.add(a[0]);
+		} else if (cmd === 'EXPIRE') expiry.set(key, Date.now() + Number(a[0]) * 1000);
+		else if (cmd === 'SET') {
+			data.set(key, a[0]);
+			expiry.set(key, Date.now() + Number(a[2]) * 1000);
+		} else if (cmd === 'DEL') {
+			data.delete(key);
+			sets.delete(key);
+			expiry.delete(key);
+		} else if (cmd === 'SMEMBERS') return alive_set(key) ? [...sets.get(key)!] : [];
+		else if (cmd === 'TTL') {
+			if (!alive_set(key) && !alive(key)) return -2;
+			const at = expiry.get(key);
+			return at === undefined ? -1 : Math.ceil((at - Date.now()) / 1000);
+		} else throw new Error(`ERR unknown command '${cmd}'`);
+		return 1;
+	};
 	return {
 		data,
 		expiry,
@@ -198,13 +220,9 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 		async smembers(key) {
 			return alive_set(key) ? [...sets.get(key)!] : [];
 		},
-		async expire(key, seconds) {
-			expiry.set(key, Date.now() + seconds * 1000);
-		},
-		async ttl(key) {
-			if (!alive_set(key) && !alive(key)) return -2;
-			const at = expiry.get(key);
-			return at === undefined ? -1 : Math.ceil((at - Date.now()) / 1000);
+		async eval(script, ...rest) {
+			const { keys, args } = eval_args(rest);
+			return run_script(call, script, keys, args);
 		},
 		async scan(cursor, ...args) {
 			// single-page cursor; honor MATCH with the same glob subset the adapter emits
@@ -252,8 +270,13 @@ function fake_node_redis(server = fake_valkey()) {
 			return server.sadd!(key, ...(Array.isArray(members) ? members : [members]));
 		},
 		sMembers: (key: string) => server.smembers!(key),
-		expire: (key: string, seconds: number) => server.expire!(key, seconds),
-		ttl: (key: string) => server.ttl!(key)
+		async eval(script: string, options?: unknown) {
+			const { keys = [], arguments: args = [] } = bag(options) as {
+				keys?: string[];
+				arguments?: string[];
+			};
+			return server.eval!(script, keys.length, ...keys, ...args);
+		}
 	};
 }
 
@@ -349,18 +372,19 @@ describe('valkey client families and glob paths', () => {
 		expect(await store.get('/ab/x/')).not.toBeNull();
 	});
 
-	it('speaks ioredis: SET … EX positionally, never the options bag', async () => {
+	it('speaks ioredis: EVAL with its key count and keys in order, never an options bag', async () => {
 		const base = fake_valkey();
-		const sets: unknown[][] = [];
+		const evals: unknown[][] = [];
 		const store = new ValkeyStore({
 			...base,
-			async set(key, value, ...args) {
-				sets.push(args);
-				return base.set(key, value, ...args);
+			async eval(script, ...args) {
+				evals.push(args);
+				return base.eval!(script, ...args);
 			}
 		});
-		await store.put('/x/', page_entry(), { ttl: 60 });
-		expect(sets).toEqual([['EX', 60]]);
+		await store.put('/x/', page_entry(), { ttl: 60, tags: ['t'] });
+		expect(evals).toEqual([[2, 'og:a:/x/', 'og:t:t', '/x/', '60', expect.any(String)]]);
+		expect(await store.get('/x/')).not.toBeNull();
 	});
 });
 
@@ -386,9 +410,10 @@ describe.skipIf(!REDIS_URL)('store contract: valkey (REAL server via REDIS_URL)'
 			await client.set('contract-foreign', 'kept');
 			const store = new ValkeyStore(client as unknown as ValkeyLike);
 			await store.put('/contract/x/', page_entry(), { ttl: 30, tags: ['contract-t'] });
-			await store.put('/contract/y/', page_entry(), { ttl: 30, tags: ['contract-t'] });
+			await store.put('/contract/y/', page_entry(), { ttl: 10, tags: ['contract-t'] });
 			expect((await store.get('/contract/x/'))?.kind).toBe('page');
 			expect(await client.ttl('og:a:/contract/x/')).toBeGreaterThan(0);
+			expect(await client.ttl('og:t:contract-t')).toBeGreaterThan(20);
 			await store.evictWhere({ prefix: '/contract/x' });
 			expect(await store.get('/contract/x/')).toBeNull();
 			expect(await client.get('contract-foreign')).toBe('kept');
