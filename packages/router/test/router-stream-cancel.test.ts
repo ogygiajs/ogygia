@@ -2,7 +2,14 @@
 // still stream. The page's generator must be ended (its `finally` runs: a database cursor closed,
 // say), every source a merged stream holds must be ended too, and nothing more renders.
 import { describe, expect, it, vi } from 'vitest';
-import { merge_chunks, stream_document, until_drained, type LateChunk } from '../src/stream.ts';
+import {
+	late_region_chunks,
+	merge_chunks,
+	page_slot_chunks,
+	stream_document,
+	until_drained,
+	type LateChunk
+} from '../src/stream.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const DOC = '<html><head></head><body><main></main></body></html>';
@@ -57,6 +64,72 @@ describe('a streamed page the visitor left (#284)', () => {
 		expect(made).toBeLessThan(10);
 		await sleep(60);
 		expect(page.seen.made + late.seen.made).toBe(made);
+	});
+});
+
+/** A page generator whose every chunk waits on a gate the test opens (or throws through), as
+ *  router.ts composes it: its chunks merged with a late region that never settles, drained. */
+function gated_page() {
+	const seen = { asked: 0 };
+	const gates: Array<{ open: (html: string) => void; fail: (e: unknown) => void }> = [];
+	async function* gen(): AsyncGenerator<unknown> {
+		for (;;) {
+			seen.asked++;
+			yield await new Promise<string>((open, fail) => gates.push({ open, fail }));
+		}
+	}
+	const chunks = until_drained(
+		merge_chunks(
+			page_slot_chunks(gen()),
+			late_region_chunks([{ id: 'r1', promise: new Promise(() => {}) }])
+		),
+		() => null
+	);
+	return { chunks, seen, gates };
+}
+
+describe('the page generator after the visitor left', () => {
+	it('is asked for no chunk once the visitor has left', async () => {
+		const page = gated_page();
+		const reader = stream_document(DOC, new Response(''), page.chunks).body!.getReader();
+		await reader.read();
+		await sleep(0);
+		page.gates.shift()!.open('<p>a</p>');
+		await reader.read();
+		await sleep(0);
+		await reader.cancel();
+		const asked = page.seen.asked;
+		for (let i = 0; i < 4 && page.gates.length; i++) {
+			page.gates.shift()!.open(`<p>${i}</p>`);
+			await sleep(0);
+		}
+		expect(page.seen.asked).toBe(asked);
+	});
+
+	it('throwing after the visitor left is no unhandled rejection', async () => {
+		const unheard: unknown[] = [];
+		const hear = (e: unknown) => void unheard.push(e);
+		const others = process.listeners('unhandledRejection');
+		process.removeAllListeners('unhandledRejection');
+		process.on('unhandledRejection', hear);
+		try {
+			const page = gated_page();
+			const reader = stream_document(DOC, new Response(''), page.chunks).body!.getReader();
+			await reader.read();
+			await sleep(0);
+			page.gates.shift()!.open('<p>a</p>');
+			await reader.read();
+			await sleep(0);
+			await reader.cancel();
+			page.gates.shift()!.open('<p>b</p>');
+			await sleep(0);
+			page.gates.shift()?.fail(new Error('cursor gone'));
+			await sleep(20);
+		} finally {
+			process.off('unhandledRejection', hear);
+			for (const l of others) process.on('unhandledRejection', l);
+		}
+		expect(unheard).toEqual([]);
 	});
 });
 
