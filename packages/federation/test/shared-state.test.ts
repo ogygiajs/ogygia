@@ -1868,3 +1868,34 @@ describe("a typed array's own kind's methods in shared state", () => {
 		);
 	});
 });
+
+describe("an array's length in shared state is converted as a plain array converts it", () => {
+	it('a value of the state written as a length never reaches a patched Symbol.toPrimitive raw', () => {
+		const s = new SharedState('t.length.raw', { list: [1, 2], o: { n: 1 } as Box });
+		const seen: unknown[] = [];
+		spying(Object.prototype, Symbol.toPrimitive)(seen, () => {
+			try {
+				Reflect.set(s.current.list, 'length', s.current.o);
+				// oxlint-disable-next-line ogygia/no-silent-failures -- Object.prototype has no Symbol.toPrimitive to call through to; what the test checks is what the patch received
+			} catch {}
+		});
+		const stored = raw_objects('t.length.raw');
+		expect(seen.filter((v) => stored.has(v as object))).toEqual([]);
+	});
+
+	it.each<[string, unknown, number, number]>([
+		['-0 over 0 publishes nothing', -0, 0, 0],
+		['"1" sets 1 and publishes once', '1', 1, 1],
+		['an object with valueOf sets what valueOf gives', { valueOf: () => 1 }, 1, 1]
+	])('%s', async (how, length, now, published) => {
+		const name = `t.length.convert.${how}`;
+		const s = new SharedState(name, { list: [] as number[] });
+		const plain: number[] = [];
+		Reflect.set(plain, 'length', length);
+		expect(await publishes(name, () => Reflect.set(s.current.list, 'length', length))).toBe(
+			published
+		);
+		expect((raw(name) as { list: number[] }).list.length).toBe(now);
+		expect(plain.length).toBe(now);
+	});
+});
