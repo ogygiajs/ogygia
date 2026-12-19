@@ -52,6 +52,25 @@ describe('drill_deltas', () => {
 		]
 	});
 
+	it('a row whose label holds the path separator is not the row of a deeper path', () => {
+		const a: DrillNode = {
+			label: 'render',
+			ms: 50,
+			kind: 'render',
+			children: [{ label: 'x\0y', ms: 50, kind: 'cpu' }]
+		};
+		const b: DrillNode = {
+			label: 'render',
+			ms: 50,
+			kind: 'render',
+			children: [
+				{ label: 'x', ms: 50, kind: 'cpu', children: [{ label: 'y', ms: 50, kind: 'cpu' }] }
+			]
+		};
+		const gone = drill_deltas(a, b).find((r) => r.path.length === 1 && r.path[0] === 'x\0y');
+		expect(gone).toMatchObject({ a_ms: 50, b_ms: 0 });
+	});
+
 	it('names the deepest row that moved, not every level above it', () => {
 		const d = drill_deltas(tree(100, 10), tree(12, 10));
 		expect(d).toEqual([
