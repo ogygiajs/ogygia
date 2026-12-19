@@ -1,5 +1,6 @@
 // FOUND BY THE SIMULATOR (palaestra, seed 302061542; #2091, and #2092 on /load-scheduler), shrunk
-// to 6 actions; re-picked as seed 13 once a request's fate stopped reading its file's hash (#2110),
+// to 6 actions; re-picked as seed 13 once a request's fate stopped reading its file's hash (#2110), and as
+// seed 93 once a fork mixed its name into its parent's key (#2962),
 // the plan the same: the visitor goes to /head-budget/via-factory in tab 1, then acts in tab 0 before the
 // page's runtime ran, so tab 1 goes behind. Its document was shown as it came, but its visible
 // island never had a frame, and sleeps as a browser's would; a shown fresh load wakes it. The run's
@@ -25,7 +26,7 @@ const ready = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
 	existsSync(`${APP}${b}/server/index.js`)
 );
 
-const SEED = 13;
+const SEED = 93;
 const PLAN: Plan = {
 	actions: [
 		{ kind: 'open', path: '/nested-css' },
@@ -46,7 +47,7 @@ describe.skipIf(!ready)('found: a tab behind before its islands had a frame', ()
 		expect(res.broken.filter((b) => signature(b) === 'a4fa20c57b')).toEqual([]);
 	}, 300_000);
 
-	it('is equal to a fresh load behind another tab after a back it was shown for (#2092, found as seed 783825139, re-picked as 82: f92b8ce3c6)', async () => {
+	it('is equal to a fresh load behind another tab after a back it was shown for (#2092, found as seed 783825139, re-picked as 82, then 42: f92b8ce3c6)', async () => {
 		process.env.SIM_APP = APP;
 		const { run } = await import('../../src/cli.ts');
 		const plan: Plan = {
@@ -59,7 +60,7 @@ describe.skipIf(!ready)('found: a tab behind before its islands had a frame', ()
 			],
 			idle: true
 		};
-		const res = await run(82, plan.actions.length, Infinity, undefined, plan);
+		const res = await run(42, plan.actions.length, Infinity, undefined, plan);
 		expect(res.broken.filter((b) => signature(b) === 'f92b8ce3c6')).toEqual([]);
 	}, 300_000);
 });

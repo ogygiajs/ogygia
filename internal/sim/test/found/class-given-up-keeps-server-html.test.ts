@@ -5,6 +5,8 @@
 //
 //   1. tab 0: click link #485
 //
+// Re-picked as seed 53 (it was 1000047266) once a fork mixed its name into its parent's key (#2962).
+//
 // Replay: pnpm sim --app ../../apps/palaestra --plan <this plan as a file> --step 1
 // (Needs the app built for the simulator; skipped otherwise.)
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,7 +25,7 @@ const ready = ((): boolean => {
 	return existsSync(plan) && JSON.parse(readFileSync(plan, 'utf8')).seed === GEN;
 })();
 
-const SEED = 1000047266;
+const SEED = 53;
 const PLAN: Plan = {
 	actions: [{ kind: 'click', tab: 0, nth: 485, names: ['link /ctx-nav'] }],
 	idle: true

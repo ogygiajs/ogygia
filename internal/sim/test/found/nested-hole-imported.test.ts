@@ -7,6 +7,7 @@
 //
 //   1. tab 0: go to /prefetch
 //   2. tab 0: click link #526 (to /nested)
+// Re-picked as seed 60 (it was 20004) once a fork mixed its name into its parent's key (#2962).
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -18,7 +19,7 @@ const ready = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
 	existsSync(`${APP}${b}/server/index.js`)
 );
 
-const SEED = 20004;
+const SEED = 60;
 const PLAN: Plan = {
 	actions: [
 		{ kind: 'goto', tab: 0, path: '/prefetch' },

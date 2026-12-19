@@ -2,6 +2,7 @@
 // visitor presses "bump +1" in the remote counter island, whose command stalls on the network, and
 // goes back before it answers. The handler's `count.refresh()` then ran on a query its island had
 // left. (Skipped without the app built for the simulator.)
+// Re-picked as seed 69 (it was 320519035) once a fork mixed its name into its parent's key (#2962).
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +13,7 @@ const ready = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
 	existsSync(`${APP}${b}/server/index.js`)
 );
 
-const SEED = 320519035;
+const SEED = 69;
 const PLAN: Plan = {
 	actions: [
 		{ kind: 'click', tab: 0, nth: 638, names: ['link /data'] },

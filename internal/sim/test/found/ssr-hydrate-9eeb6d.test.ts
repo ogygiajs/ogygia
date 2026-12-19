@@ -10,6 +10,8 @@
 //
 // Replay: pnpm sim --app ../../apps/palaestra --plan <this plan as a file> --step 4
 // (Needs the app built for the simulator; skipped otherwise.)
+// Re-picked as seed 71 (it was 1) once a fork mixed its name into its parent's key (#2962).
+// (Not replayed on the code before #1618: picked by what its run does, scripts/reseed.ts.)
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -26,7 +28,7 @@ const ready = ((): boolean => {
 	return existsSync(plan) && JSON.parse(readFileSync(plan, 'utf8')).seed === GEN;
 })();
 
-const SEED = 1;
+const SEED = 71;
 const PLAN: Plan = {
 	actions: [
 		{ kind: 'background', path: '/soft-race' },

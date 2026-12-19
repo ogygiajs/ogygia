@@ -5,6 +5,7 @@
 // within 2 s) came during the 3 s wait, and the stuck oracle called `wake#1 waking` a hang. A
 // document a deploy failed a download of owes its waits only once its backoffs ran, as a faulted
 // one does. (Skipped without the app built; without its two builds there is no deploy.)
+// Re-picked as seed 1 (it was 920000075) once a fork mixed its name into its parent's key (#2962).
 //
 //   1. deploy the next build
 //   2. tab 0: go to /remote-seed-gate/page-script-reader
@@ -19,7 +20,7 @@ const ready = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
 	existsSync(`${APP}${b}/server/index.js`)
 );
 
-const SEED = 920000075;
+const SEED = 1;
 const PLAN: Plan = {
 	actions: [
 		{ kind: 'deploy' },
