@@ -2,9 +2,11 @@
 // still stream. The page's generator must be ended (its `finally` runs: a database cursor closed,
 // say), every source a merged stream holds must be ended too, and nothing more renders.
 import { describe, expect, it, vi } from 'vitest';
+import { scope } from '@ogygia/machine';
 import {
 	late_region_chunks,
 	merge_chunks,
+	own_page,
 	page_slot_chunks,
 	stream_document,
 	until_drained,
@@ -80,7 +82,7 @@ function gated_page() {
 	}
 	const chunks = until_drained(
 		merge_chunks(
-			page_slot_chunks(gen()),
+			page_slot_chunks(own_page(gen(), scope())),
 			late_region_chunks([{ id: 'r1', promise: new Promise(() => {}) }])
 		),
 		() => null
@@ -215,7 +217,7 @@ describe('a page generator as router.ts composes it, once the visitor leaves', (
 		}
 		const chunks = until_drained(
 			merge_chunks(
-				page_slot_chunks(page()),
+				page_slot_chunks(own_page(page(), scope())),
 				late_region_chunks([{ id: 'r1', promise: new Promise(() => {}) }])
 			),
 			() => null
@@ -279,7 +281,11 @@ describe('a page yield that cannot bake', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		let text: string;
 		try {
-			text = await stream_document(DOC, new Response(''), page_slot_chunks(page())).text();
+			text = await stream_document(
+				DOC,
+				new Response(''),
+				page_slot_chunks(own_page(page(), scope()))
+			).text();
 		} finally {
 			warn.mockRestore();
 			error.mockRestore();

@@ -4227,7 +4227,7 @@
 		},
 		{
 			"site": "packages/router/src/stream.ts > stream_document > .catch:0",
-			"reason": "`rest.return(undefined).catch(cleanup_failed)`: proved: the .catch removed turns the test red, twice",
+			"reason": "`gen.return(undefined).catch(cleanup_failed)`: proved: the .catch removed turns the test red, twice",
 			"test": "packages/router/test/router-stream-cancel.test.ts",
 			"name": "a page generator: request_cleanup_failed, with the error"
 		},
@@ -4244,8 +4244,8 @@
 			"name": "a rejected one streams its error card once, and the rest still come"
 		},
 		{
-			"site": "packages/router/src/stream.ts > page_slot_chunks > .catch:0",
-			"reason": "`rest.return(undefined).catch(cleanup_failed)`: proved: the .catch removed turns the test red, twice",
+			"site": "packages/router/src/stream.ts > own_page > .catch:0",
+			"reason": "`gen.return(undefined).catch(cleanup_failed)`: proved: the .catch removed turns the test red, twice",
 			"test": "packages/router/test/router-stream-cancel.test.ts",
 			"name": "ends the page generator, and a throw from its finally is said as request_cleanup_failed apart from the card"
 		},

@@ -1109,7 +1109,8 @@ generator's, or a late region whose value cannot bake) drops every late region s
 a region that cannot bake gets no card of its own: the page slot gets it
 ([#2942](https://github.com/ogygiajs/ogygia/issues/2942)). The page was never ended after the stop
 ([#2941](https://github.com/ogygiajs/ogygia/issues/2941)): `page_slot_chunks` read the generator by
-hand and ended without ending it; it now ends the generator however it ends, so the rig holds
+hand and ended without ending it; it now closes the generator's owner (`own_page`, a child of the
+request's owner, as the rig makes it) however it ends, so the rig holds
 `never_ended` on main. Two were one class with one cause, now
 fixed: each layer (`until_drained`, `merge_chunks`) asked its source for the next chunk before it
 yielded the last one, so after a stop a next was still out that the page answered (asked again,
@@ -1334,7 +1335,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   after every chunk, the page's too, but a region the page's owed step registered would be work
   that step starts, which only the app may start), the bytes of the shell and the tail, what a
   card says, a page yield that fails to bake (a throw in `page_slot_chunks`, as the generator's own
-  is), a source whose cleanup throws, the status and headers, or backpressure.
+  is), a source whose cleanup throws, the status and headers, a page that fails before the stream
+  starts (its first yield cannot bake, or the document throws: router.ts ends the generator through
+  its owner, `own_page`, before any step of this design), or backpressure.
 - **Lakes** are not modelled: the docs promise no ordering between a lake's regions beyond what
   RegionWake and HydrateDrain already say of each region.
 

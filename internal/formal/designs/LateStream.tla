@@ -25,7 +25,10 @@
 \* nothing), a page yield that fails to bake (it throws in `page_slot_chunks`, as the generator's
 \* own throw does), a source whose own cleanup throws (`cleanup_failed`), the response's status and
 \* headers, a region that settles before the stream starts (it streams first, as one that settles at
-\* once), and backpressure (the body is read as it is written).
+\* once), a page that fails before the stream starts (its first yield cannot bake, or the document
+\* throws: router.ts ends the generator through its owner, `own_page`, under the request's owner,
+\* before any step of this design; the router's tests hold it), and backpressure (the body is read
+\* as it is written).
 EXTENDS Prelude, Planted, Integers
 
 CONSTANTS MaxYields, MaxRegions
