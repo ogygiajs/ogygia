@@ -2,12 +2,11 @@ import { net } from '@ogygia/machine';
 import type { PostrenderEntry, PostrenderPutOptions, PostrenderStore } from '../types.ts';
 import { normalize_prefix, subtree_prefix } from '../key.ts';
 import { OgygiaError } from '../messages.ts';
+import { KEY_NS, evict_tag, put_indexed, type RunScript } from './tag-index.ts';
 
 const GLOB_ACTIVE_G = /[*?[\]\\]/g;
 const TRAILING_SLASHES_RE = /\/+$/;
 
-const KEY_NS = 'og:a:';
-const TAG_NS = 'og:t:';
 const SCAN_COUNT = 250;
 
 export interface UpstashConfig {
@@ -22,7 +21,8 @@ function glob_escape(value: string): string {
 
 /**
  * A store on Upstash Redis over its REST API: no client library and no connection, every command
- * is one HTTPS call, which suits serverless and edge origins. The same keys as `ValkeyStore`.
+ * is one HTTPS call, which suits serverless and edge origins. The same keys and the same Lua scripts
+ * as `ValkeyStore`.
  *
  *   postrender.handle({ store: new UpstashStore({ url: env.UPSTASH_REDIS_REST_URL,
  *                                                 token: env.UPSTASH_REDIS_REST_TOKEN }) })
@@ -47,18 +47,8 @@ export class UpstashStore implements PostrenderStore {
 		}
 	}
 
-	async put(
-		key: string,
-		entry: PostrenderEntry,
-		{ ttl, tags }: PostrenderPutOptions
-	): Promise<void> {
-		await this.#command(['SET', KEY_NS + key, JSON.stringify(entry), 'EX', ttl]);
-		for (const tag of tags ?? []) {
-			await this.#command(['SADD', TAG_NS + tag, key]);
-			// @why `EXPIRE … GT` treats a set with no expiry as never expiring, so it would never set the first one; TTL then EXPIRE does (test: test/postrender-sources-and-adapters.test.ts › speaks the REST protocol: SET EX, SADD/EXPIRE tags, SMEMBERS+DEL on evictByTag)
-			const left = await this.#command<number>(['TTL', TAG_NS + tag]);
-			if (left < ttl) await this.#command(['EXPIRE', TAG_NS + tag, ttl]);
-		}
+	async put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions): Promise<void> {
+		await put_indexed(this.#eval, 'upstash', key, entry, options);
 	}
 
 	async evict(key: string): Promise<void> {
@@ -85,11 +75,11 @@ export class UpstashStore implements PostrenderStore {
 	}
 
 	async evictByTag(tag: string): Promise<string[]> {
-		const members = await this.#command<string[]>(['SMEMBERS', TAG_NS + tag]);
-		if (members.length) await this.#command(['DEL', ...members.map((m) => KEY_NS + m)]);
-		await this.#command(['DEL', TAG_NS + tag]);
-		return members;
+		return evict_tag(this.#eval, 'upstash', tag);
 	}
+
+	#eval: RunScript = (script, keys, args) =>
+		this.#command(['EVAL', script, keys.length, ...keys, ...args]);
 
 	/** One command, Upstash REST shape: POST the command as a JSON array → `{ result }`. */
 	async #command<T>(parts: (string | number)[]): Promise<T> {

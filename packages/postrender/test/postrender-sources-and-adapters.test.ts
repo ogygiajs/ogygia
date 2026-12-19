@@ -12,6 +12,8 @@ import {
 import { install, reset_for_tests, store_put, store_get, invalidate } from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import { UpstashStore } from '../src/adapters/upstash.ts';
+import { PUT_SCRIPT, TAKE_TAG_SCRIPT } from '../src/adapters/tag-index.ts';
+import { eval_args, run_script, type Call } from './lua-fake.ts';
 import { CloudflareEdge } from '../src/adapters/cloudflare.ts';
 import { CloudflareKvStore, type KvNamespaceLike } from '../src/adapters/cloudflare-kv.ts';
 import type { PostrenderEntry, EdgeAdapter } from '../src/types.ts';
@@ -63,10 +65,11 @@ describe('invalidate(fn, args) — the reverse index', () => {
 
 describe('upstash store (REST command shapes)', () => {
 	const calls: unknown[][] = [];
+	let ttls = new Map<string, number>();
 	beforeEach(() => {
 		calls.length = 0;
 		const results = new Map<string, string>();
-		const ttls = new Map<string, number>();
+		ttls = new Map<string, number>();
 		vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
 			const parts = JSON.parse(String(init?.body)) as string[];
 			calls.push(parts);
@@ -75,32 +78,51 @@ describe('upstash store (REST command shapes)', () => {
 			if (parts[0] === 'SET') results.set(parts[1], parts[2]);
 			if (parts[0] === 'SMEMBERS') result = ['/fr/fr/a'];
 			if (parts[0] === 'SCAN') result = ['0', []];
-			if (parts[0] === 'TTL') result = ttls.get(parts[1]) ?? -1;
-			if (parts[0] === 'EXPIRE') ttls.set(parts[1], Number(parts[2]));
+			const call: Call = (cmd, k, ...a) => {
+				if (cmd === 'SET') results.set(k, a[0]);
+				if (cmd === 'DEL') results.delete(k);
+				if (cmd === 'SMEMBERS') return ['/fr/fr/a'];
+				if (cmd === 'TTL') return ttls.get(k) ?? -1;
+				if (cmd === 'EXPIRE') ttls.set(k, Number(a[0]));
+				return 1;
+			};
+			if (parts[0] === 'EVAL') {
+				const { keys, args } = eval_args(parts.slice(2));
+				result = run_script(call, parts[1], keys, args);
+			}
 			return new Response(JSON.stringify({ result }), { status: 200 });
 		});
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('speaks the REST protocol: SET EX, SADD/EXPIRE tags, SMEMBERS+DEL on evictByTag', async () => {
+	it('speaks the REST protocol: one EVAL per put and one per tag eviction, its pages included', async () => {
 		const store = new UpstashStore({ url: 'https://x.upstash.io', token: 't' });
 		await store.put('/fr/fr/a', page_entry(), { ttl: 120, tags: ['s:x#f:1'] });
-		expect(calls).toContainEqual(['SET', 'og:a:/fr/fr/a', expect.any(String), 'EX', '120']);
-		expect(calls).toContainEqual(['SADD', 'og:t:s:x#f:1', '/fr/fr/a']);
-		expect(calls).toContainEqual(['EXPIRE', 'og:t:s:x#f:1', '120']);
+		expect(calls).toEqual([
+			[
+				'EVAL',
+				PUT_SCRIPT,
+				'2',
+				'og:a:/fr/fr/a',
+				'og:t:s:x#f:1',
+				'/fr/fr/a',
+				'120',
+				expect.any(String)
+			]
+		]);
+		expect(ttls.get('og:t:s:x#f:1')).toBe(120);
+		calls.length = 0;
 		const keys = await store.evictByTag!('s:x#f:1');
 		expect(keys).toEqual(['/fr/fr/a']);
-		expect(calls).toContainEqual(['DEL', 'og:a:/fr/fr/a']);
-		expect((await store.get('/fr/fr/a'))?.kind).toBe('page');
+		expect(calls).toEqual([['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1', 'og:a:']]);
+		expect(await store.get('/fr/fr/a')).toBeNull();
 	});
 
 	it('only ever extends a tag set’s expiry', async () => {
 		const store = new UpstashStore({ url: 'https://x.upstash.io', token: 't' });
 		await store.put('/page', page_entry(), { ttl: 86_400, tags: ['t'] });
-		calls.length = 0;
 		await store.put('/short', page_entry(), { ttl: 600, tags: ['t'] });
-		expect(calls).toContainEqual(['TTL', 'og:t:t']);
-		expect(calls.some((c) => c[0] === 'EXPIRE')).toBe(false);
+		expect(ttls.get('og:t:t')).toBe(86_400);
 	});
 
 	it('escapes glob characters of a prefix in the SCAN pattern', async () => {

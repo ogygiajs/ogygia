@@ -7,6 +7,8 @@
  * request cloud, the layer cake per route, the hot functions of a brushed selection).
  */
 
+import { percentile } from './stats.ts';
+
 export type SinkRow =
 	| {
 			k: 'req';
@@ -125,10 +127,6 @@ export function layer_cake(rows: SinkRow[]): CakeRow[] {
 		e.cpu += r.cpu;
 		e.wait += Math.min(r.wait, r.ms);
 	}
-	const pct = (xs: number[], p: number) => {
-		const s = [...xs].sort((a, b) => a - b);
-		return s[Math.min(s.length - 1, Math.floor(s.length * p))] ?? 0;
-	};
 	return [...by.entries()]
 		.map(([route, e]) => {
 			const total = e.ms.reduce((a, b) => a + b, 0);
@@ -141,8 +139,8 @@ export function layer_cake(rows: SinkRow[]): CakeRow[] {
 				wait: r1(wait),
 				rest: r1(total - cpu - wait),
 				total: r1(total),
-				p50: r1(pct(e.ms, 0.5)),
-				p95: r1(pct(e.ms, 0.95))
+				p50: r1(percentile(e.ms, 0.5)),
+				p95: r1(percentile(e.ms, 0.95))
 			};
 		})
 		.sort((a, b) => b.total - a.total);

@@ -16,6 +16,8 @@ import { at_line, type DrillNode } from './drill.ts';
 import type { Forecast } from './forecast.ts';
 // (the arithmetic alone: compare runs in the browser too, and the forecast module reads sources)
 import { saving_of } from './saving.ts';
+import { shift_interval } from './rank-shift.ts';
+import { median } from './stats.ts';
 import { PHASE_LABEL, type Phase } from './timeline.ts';
 
 export interface DeltaRow {
@@ -92,9 +94,10 @@ export interface Comparison {
 	 *  alive — the later one ran on a fuller heap (more GC, slower allocation), so part of its
 	 *  difference is the order, not the code */
 	order?: { earlier: 'a' | 'b'; kept_mb: number; requests_between: number };
-	/** the render took the same time on both sides (within the runs' own spread): CPU moves between
-	 *  patterns and lines are V8 charging the time elsewhere (inlining differs run to run), so they
-	 *  read `shifted`, not fixed or worse */
+	/** the render took the same time on both sides (a rank test cannot tell the runs apart;
+	 *  `noise_ms` is the largest shift its 95 % interval still holds): CPU moves between patterns and
+	 *  lines are V8 charging the time elsewhere (inlining differs run to run), so they read
+	 *  `shifted`, not fixed or worse */
 	render_same?: { a_ms: number; b_ms: number; noise_ms: number };
 }
 
@@ -116,17 +119,24 @@ export interface LineDelta {
 	status: 'fixed' | 'new' | 'better' | 'worse' | 'same' | 'shifted';
 }
 
-/** The render's own noise decides: both reports' runs, the median moved no more than their spread
- *  (or 3 %). Then the CPU rows' moves are attribution, not change. */
+const PRACTICAL_FLOOR = 0.03;
+
 function render_same_of(a: ReportMeta, b: ReportMeta): { render_same?: Comparison['render_same'] } {
 	const ra = a.runs ?? [];
 	const rb = b.runs ?? [];
 	if (ra.length < 2 || rb.length < 2) return {};
-	const spread = (r: number[]) => Math.max(...r) - Math.min(...r);
 	const ma = median(ra);
 	const mb = median(rb);
-	const noise = Math.max(spread(ra), spread(rb), 0.03 * Math.max(ma, mb));
-	return Math.abs(mb - ma) <= noise
+	const iv = shift_interval(ra, rb);
+	const spread = (r: number[]) => Math.max(...r) - Math.min(...r);
+	const noise = iv
+		? Math.max(-iv.lo, iv.hi)
+		: Math.max(spread(ra), spread(rb), PRACTICAL_FLOOR * Math.max(ma, mb));
+	const practical = PRACTICAL_FLOOR * Math.abs(ma);
+	const same = iv
+		? (iv.lo <= 0 && iv.hi >= 0) || (iv.lo >= -practical && iv.hi <= practical)
+		: Math.abs(mb - ma) <= noise;
+	return same
 		? { render_same: { a_ms: round2(ma), b_ms: round2(mb), noise_ms: round2(noise) } }
 		: {};
 }
@@ -801,9 +811,6 @@ const RUN_STATE_CODES: ReadonlySet<string> = new Set([
 const NEAR_CUT: Record<string, { value: (m: ReportMeta) => number | undefined; at: number }> = {
 	'loop-stall': { value: (m) => m.loop_delay?.p99, at: 50 }
 };
-const median = (xs: number[]) =>
-	xs.length ? [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)] : 0;
-
 function label_of(m: ReportMeta): string {
 	if (m.trigger === 'page') return `page ${m.page} ×${m.runs?.length ?? 0}`;
 	if (m.trigger === 'request') return `request ${m.request?.path ?? ''}`;

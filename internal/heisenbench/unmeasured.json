@@ -4453,12 +4453,40 @@
 			"reason": "two method probes on the app's Redis client (not cloneable), once per store; proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered",
-			"reason": "binds the app's ioredis client (not cloneable) into the store's commands, once per store; proven in packages/postrender/test/postrender.test.ts"
+			"id": "packages/postrender/src/adapters/tag-index.ts > evict_tag",
+			"reason": "one tag eviction script through the store's runner (the app's client or the REST API: network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > set",
-			"reason": "one SET through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+			"id": "packages/postrender/src/adapters/tag-index.ts > put_indexed",
+			"reason": "one put script through the store's runner (the app's client or the REST API: network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > put_indexed > map:0~b4d1f4",
+			"reason": "names each tag's set key, one string join per tag, inside a put that goes to the network; proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > scripted",
+			"reason": "wraps the store's runner (holds the app's client: not cloneable), once per put or tag eviction; proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > scripted > <anonymous>~b79271",
+			"reason": "one script through the app's client or the REST API (network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/tag-index.ts > scripted > <anonymous>~b79271 > catch:0~c86bd9",
+			"reason": "reads a failed script's error message once, on a store that is failing; proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/upstash.ts > UpstashStore > #eval",
+			"reason": "one EVAL over the Upstash REST API (network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > missing_eval",
+			"reason": "makes the coded error for a client with no eval, as a rejected promise (not cloneable), once per write on a misconfigured store; proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > ordered",
+			"reason": "binds the app's ioredis client (not cloneable) into the store's commands, once per store; proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/postrender/src/adapters/valkey.ts > ordered > del",
@@ -4469,24 +4497,8 @@
 			"reason": "one SCAN page through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > sadd",
-			"reason": "one SADD through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > smembers",
-			"reason": "one SMEMBERS through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > missing",
-			"reason": "makes the coded error for a client with no set commands, once, on a misconfigured store"
-		},
-		{
 			"id": "packages/postrender/src/adapters/valkey.ts > node_redis",
 			"reason": "binds the app's node-redis client (not cloneable) into the store's commands, once per store; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > set",
-			"reason": "one SET through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > del",
@@ -4495,14 +4507,6 @@
 		{
 			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > scan",
 			"reason": "one SCAN page through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > sadd",
-			"reason": "one SADD through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > smembers",
-			"reason": "one SMEMBERS through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/rules.ts > note_region_answer",

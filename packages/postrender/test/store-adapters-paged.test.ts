@@ -8,6 +8,7 @@ import { CloudflareKvStore, type KvNamespaceLike } from '../src/adapters/cloudfl
 import { UpstashStore } from '../src/adapters/upstash.ts';
 import { ValkeyStore, type ValkeyLike } from '../src/adapters/valkey.ts';
 import type { PostrenderEntry, PostrenderStore } from '../src/types.ts';
+import { eval_args, run_script, type Call } from './lua-fake.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -70,6 +71,19 @@ function redis() {
 }
 type Redis = ReturnType<typeof redis>;
 
+/** The commands the Lua scripts send, on the same keyspace. */
+const commands =
+	(r: Redis): Call =>
+	(cmd, k, ...a) => {
+		if (cmd === 'SET') return r.set(k, a[0]);
+		if (cmd === 'DEL') return r.del([k]);
+		if (cmd === 'SADD') return r.sadd(k, a[0]);
+		if (cmd === 'SMEMBERS') return r.smembers(k);
+		if (cmd === 'TTL') return r.ttl(k);
+		if (cmd === 'EXPIRE') return r.expire(k, Number(a[0]));
+		throw new Error(`ERR unknown command '${cmd}'`);
+	};
+
 function valkey_client(r: Redis): ValkeyLike {
 	return {
 		get: async (k) => r.get(k),
@@ -77,8 +91,10 @@ function valkey_client(r: Redis): ValkeyLike {
 		del: async (...keys) => r.del(keys),
 		sadd: async (k, ...m) => m.forEach((x) => r.sadd(k, x)),
 		smembers: async (k) => r.smembers(k),
-		ttl: async (k) => r.ttl(k),
-		expire: async (k, s) => r.expire(k, s),
+		eval: async (script, ...rest) => {
+			const { keys, args } = eval_args(rest);
+			return run_script(commands(r), script, keys, args);
+		},
 		scan: async (cursor, ...args) => r.scan(String(cursor), String(args[args.indexOf('MATCH') + 1]))
 	};
 }
@@ -101,6 +117,10 @@ function upstash_rest(r: Redis): { url: string; auth: string }[] {
 		if (cmd === 'TTL') result = r.ttl(a[0]);
 		if (cmd === 'EXPIRE') r.expire(a[0], Number(a[1]));
 		if (cmd === 'SCAN') result = r.scan(a[0], a[2]);
+		if (cmd === 'EVAL') {
+			const { keys, args } = eval_args(a.slice(1));
+			result = run_script(commands(r), a[0], keys, args);
+		}
 		return new Response(JSON.stringify({ result }));
 	});
 	return seen;
