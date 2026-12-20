@@ -81,7 +81,7 @@ export class RegionStore<T = SerializedRegion> {
 		const h = createHash('sha256');
 		h.update(RegionStore.code());
 		for (const p of parts) {
-			h.update('\0');
+			h.update(`${p.length}:`);
 			h.update(p);
 		}
 		return h.digest('hex').slice(0, 40);

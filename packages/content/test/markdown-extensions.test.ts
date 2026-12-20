@@ -134,6 +134,29 @@ describe('markdown extensions', () => {
 		expect(second).not.toContain('First');
 	});
 
+	it('two extension lists that read alike when joined are two documents', async () => {
+		const tag = (name: string, key: string): MarkdownExtension => ({
+			name,
+			cache_key: () => key,
+			parse: [
+				{
+					name,
+					paragraph: {
+						parse: (node) => () => {
+							node.append('text', ` ${name}=${key}`);
+						}
+					}
+				}
+			]
+		});
+		hold_markdown_extensions([plugin(tag('one', 'x,two:y'))]);
+		expect(await compile('/app/src/content/ext/i.md', 'Hello.\n')).toContain('one=x,two:y');
+		hold_markdown_extensions([plugin(tag('one', 'x'), 'a'), plugin(tag('two', 'y'), 'b')]);
+		const second = await compile('/app/src/content/ext/i.md', 'Hello.\n');
+		expect(second).toContain('one=x');
+		expect(second).not.toContain('one=x,two:y');
+	});
+
 	it('an offer content cannot read fails with a code, naming the plugin', () => {
 		expect(() => hold_markdown_extensions([plugin({ name: 'half' }, 'vite-plugin-half')])).toThrow(
 			/vite-plugin-half/

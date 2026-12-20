@@ -362,7 +362,8 @@ function link(frame: Frame, slot: Slot): void {
 }
 
 /** Structural equality over what answers are made of: primitives, arrays, plain objects, Maps and
- *  Sets (in order: an answer's order is part of it). */
+ *  Sets (in order: an answer's order is part of it). Any other object (a Date, a RegExp, a URL, a
+ *  class instance) holds what its own keys do not show, so it is the same only as itself. */
 export function same(a: unknown, b: unknown): boolean {
 	if (Object.is(a, b)) return true;
 	if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
@@ -371,13 +372,14 @@ export function same(a: unknown, b: unknown): boolean {
 		for (let i = 0; i < a.length; i++) if (!same(a[i], b[i])) return false;
 		return true;
 	}
-	if (a instanceof Map || a instanceof Set) {
-		if (a.constructor !== b.constructor) return false;
+	const proto: unknown = Object.getPrototypeOf(a);
+	if (Object.getPrototypeOf(b) !== proto) return false;
+	if (proto === Map.prototype || proto === Set.prototype) {
 		const x = [...(a as Map<unknown, unknown>)];
 		const y = [...(b as Map<unknown, unknown>)];
 		return same(x, y);
 	}
-	if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) || Array.isArray(b)) return false;
+	if (proto !== Object.prototype && proto !== null) return false;
 	const ka = Object.keys(a);
 	const kb = Object.keys(b);
 	if (ka.length !== kb.length) return false;

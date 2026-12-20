@@ -8,7 +8,7 @@ import type {
 import type { FenceMeta } from 'mdsvex/compile';
 import { flights, STALE } from '@ogygia/machine';
 import { attr, html, trustedHtml } from '@ogygia/core/plugin/utils';
-import { next_tag } from '@ogygia/core/internal/instruments';
+import { encode_parts, next_tag } from '@ogygia/core/internal/instruments';
 import {
 	fence_key,
 	fence_cache_get,
@@ -311,9 +311,9 @@ export function fence_config_key(
 		String(cfg.wrapperClass),
 		installed,
 		cache_identity(pipe.meta),
-		pipe.variants
-			.map((g) => `${g.pref.name}:${g.cache_key ?? ''}:${cache_identity(g.generate)}`)
-			.join(',')
+		encode_parts(
+			pipe.variants.flatMap((g) => [g.pref.name, g.cache_key ?? '', cache_identity(g.generate)])
+		)
 	];
 }
 

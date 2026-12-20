@@ -11497,10 +11497,6 @@
 			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
 		},
 		{
-			"id": "packages/content/src/markdown/highlight.ts > fence_config_key > map:0~963781",
-			"reason": "one entry per variant generator in the code pipeline, once per config; the default pipeline has none, and a generator is a closure (not cloneable); the variant tests run it"
-		},
-		{
 			"id": "packages/content/src/markdown/highlight.ts > fence_highlighter > inline",
 			"reason": "hands one inline code span to mdsvex's live highlighter, a closure over its loaded grammars (not cloneable); the inline code tests run it"
 		},
@@ -12307,6 +12303,18 @@
 		{
 			"id": "packages/postrender/src/adapters/valkey.ts > missing_eval",
 			"reason": "makes the coded error for a client with no eval, as a rejected promise (not cloneable), once per write on a misconfigured store; proven in packages/postrender/test/kv-tag-sets.test.ts"
+		},
+		{
+			"id": "packages/core/src/contract/hash.ts > encode_parts",
+			"reason": "one map and join over a key's few parts, replacing the NUL join it was; hash-purposes.test.ts checks it spells each list one way"
+		},
+		{
+			"id": "packages/core/src/contract/hash.ts > encode_parts > map:0~bd0cad",
+			"reason": "encode_parts's per-part callback: one template string per part"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > fence_config_key > flatMap:0~4cfc8e",
+			"reason": "one entry per variant generator in the code pipeline, once per config; the default pipeline has none, and a generator is a closure (not cloneable); the variant tests run it"
 		}
 	]
 }
