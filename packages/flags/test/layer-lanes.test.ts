@@ -70,6 +70,16 @@ describe('layer lanes', () => {
 		expect(moved_to_new).toBeLessThan(N / 3 + 180);
 	});
 
+	it('a layer and member whose names join to the same text as another pair still split independently', () => {
+		const joined = owners(layer('lanes-sep:x', ['lanes-sep-a', 'lanes-sep-b']));
+		const plain = owners(layer('lanes-sep', ['x:lanes-sep-a', 'x:lanes-sep-b']));
+		let both = 0;
+		for (let i = 0; i < N; i++)
+			if (joined[i] === 'lanes-sep-a' && plain[i] === 'x:lanes-sep-a') both++;
+		expect(both).toBeGreaterThan(N / 4 - 170);
+		expect(both).toBeLessThan(N / 4 + 170);
+	});
+
 	for (const lanes of [2, 3, 4, 8]) {
 		it(`each of ${lanes} members gets its share, of everyone and of each lane of a 2-member layer`, () => {
 			const names = Array.from({ length: lanes }, (_, i) => `lanes-share${lanes}-${i}`);
