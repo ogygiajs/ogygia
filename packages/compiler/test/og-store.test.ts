@@ -2,7 +2,7 @@
  * `import.meta.og.store` — the store-factory assert construct + its runtime (__og_store).
  * The corpus case it clears: a house factory's custom methods surviving the island wire.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { dedent } from '@ogygia/core/contract';
 import { get, writable, derived } from 'svelte/store';
 import { parse, stringify } from 'devalue';
@@ -16,7 +16,8 @@ import {
 	STORE_WIRE_KEY,
 	is_store,
 	og_derived,
-	register_derived_kind
+	register_derived_kind,
+	register_store_kind
 } from '../../core/src/store-transport.ts';
 import { __register_fn, fn_handle } from '../../core/src/fn-transport.ts';
 import { REF_WIRE_KEY, ref_reducer, ref_reviver } from '../../core/src/ref.ts';
@@ -299,9 +300,12 @@ describe('og_derived — a derived that RESUMES across the boundary', () => {
 	const encR = (v: unknown, fam = new Set(['store', 'fn', 'derived'])) =>
 		stringify(v, { [REF_WIRE_KEY]: ref_reducer(fam) });
 	const decR = (s: string) => parse(s, { [REF_WIRE_KEY]: ref_reviver(true) });
+	beforeEach(() => {
+		register_store_kind();
+		register_derived_kind();
+	});
 
 	it("crosses ALIVE: bump the reunified source, every island's derived follows", () => {
-		register_derived_kind();
 		__register_fn('test/dd#$0', () => (n: number) => n * 2);
 		const tally = writable(10);
 		const doubled = og_derived(tally, fn_handle('test/dd#$0', []) as (n: never) => number);
@@ -316,7 +320,6 @@ describe('og_derived — a derived that RESUMES across the boundary', () => {
 	});
 
 	it('multi-source recipe resumes too', () => {
-		register_derived_kind();
 		__register_fn('test/dd#$1', () => (vals: number[]) => vals[0] + vals[1]);
 		const a = writable(1),
 			b = writable(2);

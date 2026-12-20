@@ -3,13 +3,13 @@
  * builds (contract/message-link.ts), never one spelled by hand (#2719): a hand-written link drifts
  * from the format, and nothing checks that its code has a page.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { code_line, code_link } from '../src/contract/message-link.ts';
 import { code_line as island_code_line } from '../src/messages/island.ts';
 import { code_line as lazy_code_line } from '../src/runtime/lazy-link.ts';
 import { code_link as machine_code_link } from '../../machine/src/messages.ts';
 import { ERRORS } from '../src/messages/core.ts';
-import { boot_link, init } from '../src/runtime/lazy-link.ts';
+import { init } from '../src/runtime/lazy-link.ts';
 import { L_SYNC_ATTRIBUTES } from '../src/runtime/boot-link-index.ts';
 import { morph_sync_attributes } from '../src/runtime/reconcile.ts';
 import { devalue } from '../src/runtime/devalue-lane.ts';
@@ -26,8 +26,10 @@ const thrown = (fn: () => unknown): Error & { code?: string } => {
 };
 
 describe('a coded throw carries its registered code and the contract’s link', () => {
-	it('a lazy chunk run before the boot linked it', () => {
-		const e = thrown(() => boot_link());
+	it('a lazy chunk run before the boot linked it', async () => {
+		vi.resetModules();
+		const unlinked = await import('../src/runtime/lazy-link.ts');
+		const e = thrown(() => unlinked.boot_link());
 		expect(e.message).toBe(code_line('slot_not_linked', { name: 'boot' }));
 		expect(ERRORS).toHaveProperty('slot_not_linked');
 	});
