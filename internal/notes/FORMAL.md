@@ -902,7 +902,9 @@ said (`machine_queue_start_failed` and `machine_mailbox_handler_failed` by the j
 that threw; any other is a difference). Their walks, forks and walks told apart are about
 100,000 steps and take about 35 s in all (most of it drawing the graphs at three jobs, items or
 handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
-`resume_cuts_line` and `late_wait_ends_turn` are walked).
+`resume_cuts_line` and `late_wait_ends_turn` are walked). MailboxWaits adds about 170,000 steps
+to the main walks and about 600,000 to its forks and walks told apart, about 60 s more in all, most
+of it drawing its graphs (two handlers, each with two waits that may be out at once).
 
 The QueueRules rig drives a `passQueue()` with the rules the page's downloads use (`priority`,
 `ready`, windows, and a budget of `ms: 0` with `defer`), in a smaller shape: a `max` of 2 (the
