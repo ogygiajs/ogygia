@@ -22,10 +22,15 @@ test('the replay half asked for ahead is not fetched when no island is still arm
 	arm('woke-alone')();
 	await critical_settled();
 	await new Promise((r) => setTimeout(r, 200));
-	expect(replay_requests()).toHaveLength(0);
+	expect(replay_requests(), 'no island armed: not fetched').toHaveLength(0);
 
 	const disarm = arm('still-armed');
 	await critical_settled();
-	await expect.poll(() => replay_requests().length, { timeout: 5000 }).toBeGreaterThan(0);
+	await expect
+		.poll(() => replay_requests().length, {
+			message: 'an island armed: fetched ahead',
+			timeout: 5000
+		})
+		.toBeGreaterThan(0);
 	disarm();
 });
