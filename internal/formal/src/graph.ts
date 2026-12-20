@@ -253,7 +253,9 @@ export function walks(g: Graph, ends_at: (s: State) => boolean = () => true): nu
 }
 
 /** How much of `g` `ws` walk: its steps taken of all, and its pairs of steps one right after the
- *  other taken of all (every step is reached from a start, so every pair is too). */
+ *  other taken of all (every step is reached from a start, so every pair is too). It keys a step by
+ *  its two states, so two edges between the same two states would count as one; `state_graph` lists
+ *  each such step once. */
 export function coverage(
 	g: Graph,
 	ws: readonly (readonly number[])[]
