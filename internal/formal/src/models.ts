@@ -1791,7 +1791,7 @@ export const MODELS: readonly Model[] = [
 			rests: (s) => (s.ending as { who: string }).who === 'none',
 			test: 'packages/machine/test/formal-outbox-retries.node.test.ts',
 			apart: 'packages/machine/test/formal-outbox-retries-apart.node.test.ts',
-			bug_sizes: { done_kept: { MaxSends: '2' } },
+			bug_sizes: { done_kept: { MaxSends: '2' }, give_up_put_joins: { MaxSends: '2' } },
 			unseen: {}
 		}
 	},

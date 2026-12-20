@@ -912,7 +912,8 @@ The OutboxRetries rig drives a real `outbox()` with an `id`, a `waitUntil` and a
 design's tries with a wait of 1 s between them (no jitter, a deadline), in order or not as the
 walk's first state says, through what Outbox's leaves out: the wait after a failed try, the
 deadline coming during it, a put of an id waiting to be tried again, and a later put of an id
-whose send ended (at 2 sends of an id only on `done_kept`'s walks, `bug_sizes`; at 2 the main walks
+whose send ended (at 2 sends of an id only on `done_kept`'s and `give_up_put_joins`' walks,
+`bug_sizes`; at 2 the main walks
 take about 20 s). A try is held until the design applies it or fails it. A wait is the
 pending timer of the policy's wait length set as its try failed, and fires on the design's
 `WaitEnds`; a deadline is Outbox's. After each step it compares, beside what the Outbox rig
@@ -922,8 +923,8 @@ and the pending timers: one deadline per send trying or waiting, and one wait pe
 A send given up is two steps of the design (`giveUp` hears it, then its id is let go) and one of
 the code's: the puts and joins the design makes between them the rig makes from inside its own
 `giveUp`, and it compares once the id is let go. At 1 send of an id those are puts and joins of
-the other item; a put of the id being given up is walked only from `done_kept`'s forks, at 2 sends
-of an id, in `formal-rig`. Every planted bug is told apart; its walks, forks and walks told apart
+the other item; a put of the id being given up is walked only at 2 sends of an id: from `done_kept`'s
+forks, and on `give_up_put_joins`' own walks told apart. Every planted bug is told apart; its walks, forks and walks told apart
 take a few seconds.
 
 The QueueRules rig drives a `passQueue()` with the rules the page's downloads use (`priority`,
