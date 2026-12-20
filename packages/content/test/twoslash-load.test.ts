@@ -3,27 +3,27 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const LOAD_FAILED_FROM_HIGHLIGHT_RE =
 	/highlight\(\)'s highlight\.twoslash loads @twinkleplop\/twoslash, .*Unexpected token in its bundle/;
 
-const broken = vi.hoisted(() => new Set<string>());
-
-vi.mock('@twinkleplop/twoslash', async (importOriginal) => {
-	if (broken.has('@twinkleplop/twoslash')) throw new SyntaxError('Unexpected token in its bundle');
-	return importOriginal();
-});
-
-vi.mock('@twinkleplop/twoslash-svelte', async (importOriginal) => {
-	if (broken.has('@twinkleplop/twoslash-svelte'))
-		throw Object.assign(
-			new Error(
-				"Cannot find package 'typescript' imported from /app/node_modules/@twinkleplop/twoslash-svelte/dist/index.js"
-			),
-			{ code: 'ERR_MODULE_NOT_FOUND' }
-		);
-	return importOriginal();
-});
+const broken = new Set<string>();
 
 beforeEach(() => {
 	broken.clear();
 	vi.resetModules();
+	vi.doMock('@twinkleplop/twoslash', async (importOriginal) => {
+		if (broken.has('@twinkleplop/twoslash'))
+			throw new SyntaxError('Unexpected token in its bundle');
+		return importOriginal();
+	});
+
+	vi.doMock('@twinkleplop/twoslash-svelte', async (importOriginal) => {
+		if (broken.has('@twinkleplop/twoslash-svelte'))
+			throw Object.assign(
+				new Error(
+					"Cannot find package 'typescript' imported from /app/node_modules/@twinkleplop/twoslash-svelte/dist/index.js"
+				),
+				{ code: 'ERR_MODULE_NOT_FOUND' }
+			);
+		return importOriginal();
+	});
 });
 
 it('an installed twoslash package that fails to load is not reported as missing: its own code names the cause', async () => {

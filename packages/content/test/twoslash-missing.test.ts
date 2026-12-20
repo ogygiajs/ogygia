@@ -1,27 +1,25 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
-const missing = vi.hoisted(() => new Set<string>());
+const missing = new Set<string>();
 
-const not_found = vi.hoisted(
-	() => (name: string) =>
-		Object.assign(new Error(`Cannot find package '${name}' imported from /app/x.js`), {
-			code: 'ERR_MODULE_NOT_FOUND'
-		})
-);
-
-vi.mock('@twinkleplop/twoslash', async (importOriginal) => {
-	if (missing.has('@twinkleplop/twoslash')) throw not_found('@twinkleplop/twoslash');
-	return importOriginal();
-});
-
-vi.mock('@twinkleplop/twoslash-svelte', async (importOriginal) => {
-	if (missing.has('@twinkleplop/twoslash-svelte')) throw not_found('@twinkleplop/twoslash-svelte');
-	return importOriginal();
-});
+const not_found = (name: string) =>
+	Object.assign(new Error(`Cannot find package '${name}' imported from /app/x.js`), {
+		code: 'ERR_MODULE_NOT_FOUND'
+	});
 
 beforeEach(() => {
 	missing.clear();
 	vi.resetModules();
+	vi.doMock('@twinkleplop/twoslash', async (importOriginal) => {
+		if (missing.has('@twinkleplop/twoslash')) throw not_found('@twinkleplop/twoslash');
+		return importOriginal();
+	});
+
+	vi.doMock('@twinkleplop/twoslash-svelte', async (importOriginal) => {
+		if (missing.has('@twinkleplop/twoslash-svelte'))
+			throw not_found('@twinkleplop/twoslash-svelte');
+		return importOriginal();
+	});
 });
 
 it('twoslash on without @twinkleplop/twoslash installed fails the build, naming the package', async () => {
