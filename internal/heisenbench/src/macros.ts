@@ -6,7 +6,7 @@
  * what an app's production build runs (`prod`); otherwise core's dist (`dev`). `unmirror`
  * (./unmirror.ts) names a report's mirror paths as the source files they compile.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -30,12 +30,7 @@ type Compile = (code: string, file: string) => ReturnType<typeof core_compile>;
 /** The sources their builds compile with the macros, each as its own build compiles it: core's
  *  (and core's benches, whose calls on core's machines compile as core's own do), and each
  *  package's that runs them. */
-const MACRO_ROOTS: ReadonlyArray<{
-	readonly root: string;
-	readonly compile: Compile;
-	/** How another checkout's build compiles this root's files, when that differs from this one's. */
-	readonly in?: (checkout: string) => Compile;
-}> = [
+const MACRO_ROOTS: ReadonlyArray<{ readonly root: string; readonly compile: Compile }> = [
 	...[...CORE_ROOTS, ...CORE_BENCH_ROOTS].map((root) => ({
 		root,
 		compile: (code: string, file: string) => core_compile(code, file, MODE)
@@ -44,23 +39,14 @@ const MACRO_ROOTS: ReadonlyArray<{
 		const options = { ...package_options(dir), mode: MODE } as const;
 		return {
 			root: join(dir, 'src') + sep,
-			compile: (code: string, file: string) => compile_file(options, code, file),
-			in: (checkout: string): Compile => {
-				const there = join(checkout, relative(REPO, dir));
-				if (!existsSync(join(there, 'src')))
-					return (code, file) => compile_file(options, code, file);
-				const typed = package_options(there).types !== undefined;
-				const as_there = { ...options, types: typed ? options.types : undefined };
-				return (code, file) => compile_file(as_there, code, file);
-			}
+			compile: (code: string, file: string) => compile_file(options, code, file)
 		};
 	})
 ];
 
 /** How `file`'s build compiles it with the macros; null when no build does. */
-function compiler_of(file: string, checkout?: string): Compile | null {
-	const root = MACRO_ROOTS.find((r) => file.startsWith(r.root));
-	return (checkout === undefined ? undefined : root?.in?.(checkout)) ?? root?.compile ?? null;
+function compiler_of(file: string): Compile | null {
+	return MACRO_ROOTS.find((r) => file.startsWith(r.root))?.compile ?? null;
 }
 
 const compiled = new Map<string, string | null>();
@@ -125,15 +111,16 @@ export function as_run(files: readonly string[]): string[] {
 	});
 }
 
-/** The files of another checkout (`files`, repository paths under `root`) made the form a run
- *  loads, in place, as {@link as_run} names this checkout's: each core file with macros compiled.
- *  The files this checkout's macros cannot compile stay as written, and are returned. */
+/** `files` (repository paths under `root`, a copy of this checkout's files) made the form a run
+ *  loads, in place, as {@link as_run} names them: each file with macros compiled as this checkout's
+ *  build compiles it. The gate calls a base commit's own copy of this on that commit's files
+ *  (./base-compile.ts). The files these macros cannot compile stay as written, and are returned. */
 export function compile_as_run(root: string, files: readonly string[]): string[] {
 	const kept: string[] = [];
 	for (const f of files) {
 		const file = join(REPO, f);
 		if (SVELTE_RE.test(file) || !file.endsWith('.ts') || file.endsWith('.d.ts')) continue;
-		const compile = compiler_of(file, root);
+		const compile = compiler_of(file);
 		if (compile === null) continue;
 		const at = join(root, f);
 		const code = readFileSync(at, 'utf8');
