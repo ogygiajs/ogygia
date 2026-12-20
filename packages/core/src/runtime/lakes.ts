@@ -113,7 +113,7 @@ export class LakeState {
 	/** May the regions authored in this lake run (its content is in, or it never gets any)? */
 	lake_settled(el: Element): boolean {
 		const m = this.#lakes.get(el);
-		const kind = m?.kind;
+		const kind = m?.$kind;
 		return kind === 'settled' || kind === 'settling';
 	}
 
@@ -122,29 +122,29 @@ export class LakeState {
 	 *  back with the content (moved, they reconnect) or are woken by the caller. */
 	settle_lake(el: Element): void {
 		const m = this.#lake(el);
-		if (m.kind !== 'settled') m.go('settled');
+		if (m.$kind !== 'settled') m.$go('settled');
 	}
 
 	/** A refresh's answer is in hand, its swap not done: the regions that connect from now on run (they
 	 *  come with the swap), and the ones that waited are woken by {@link wake_lake} after it. */
 	settle_lake_before_swap(el: Element): void {
 		const m = this.#lake(el);
-		if (m.kind === 'open') m.go('settled');
-		else if (m.kind === 'waited') m.go('settling');
+		if (m.$kind === 'open') m.$go('settled');
+		else if (m.$kind === 'waited') m.$go('settling');
 	}
 
 	/** A region in an unsettled lake waits on it: `true` when it must (the lake is not settled). */
 	wait_on_lake(el: Element): boolean {
 		const m = this.#lake(el);
-		if (m.kind === 'open') m.go('waited');
-		return m.kind === 'waited';
+		if (m.$kind === 'open') m.$go('waited');
+		return m.$kind === 'waited';
 	}
 
 	/** After the lake's swap: `true` when regions waited on it and are to be woken now. */
 	wake_lake(el: Element): boolean {
 		const m = this.#lakes.get(el);
-		if (m === undefined || (m.kind !== 'settling' && m.kind !== 'waited')) return false;
-		m.go('settled');
+		if (m === undefined || (m.$kind !== 'settling' && m.$kind !== 'waited')) return false;
+		m.$go('settled');
 		return true;
 	}
 

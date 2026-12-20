@@ -191,9 +191,9 @@ test('the address bar and the history model: checked once no navigation is out',
 	expect(rules()).toEqual([]);
 	history.replaceState({ ogygia: 'doc.2' }, '');
 	expect(codes()).toEqual(['rule_address_bar_drift']);
-	nav.go('loading'); // a navigation out: the bar moves at its commit
+	nav.$go('loading'); // a navigation out: the bar moves at its commit
 	expect(rules()).toEqual([]);
-	nav.go('idle');
+	nav.$go('idle');
 	expect(rules()[0]?.detail).toBe('the address bar is on entry doc.2, the history model on doc.1');
 	history.replaceState(null, ''); // an entry the router has not met: not its yet
 	expect(rules()).toEqual([]);

@@ -14,7 +14,7 @@ const tick_def = $machine<{ idle: {}; ticked: {} }>()({
 export function ticker(show: () => void, hide: () => void): () => void {
 	const tick = createRun(tick_def);
 	return () => {
-		tick.go('ticked');
+		tick.$go('ticked');
 		show();
 		tick.visit().defer(hide);
 	};

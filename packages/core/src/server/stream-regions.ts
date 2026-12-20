@@ -65,11 +65,11 @@ export function batch_stream(
 	const encoder = new TextEncoder();
 	const batch = createRun((batch_def ??= batch_definition()));
 	owner?.defer(() => {
-		batch.move('streaming', 'cancelled');
+		batch.$move('streaming', 'cancelled');
 	});
 	return new ReadableStream<Uint8Array>({
 		async start(controller) {
-			if (batch.kind === 'streaming') {
+			if (batch.$kind === 'streaming') {
 				const streaming = batch.epoch;
 				$await(
 					batch.visit().task((signal) =>
@@ -83,13 +83,13 @@ export function batch_stream(
 						)
 					)
 				);
-				if (!batch.move('streaming', 'ended')) return;
+				if (!batch.$move('streaming', 'ended')) return;
 				controller.enqueue(encoder.encode(done_parcel()));
 			}
 			controller.close();
 		},
 		cancel() {
-			batch.move('streaming', 'cancelled');
+			batch.$move('streaming', 'cancelled');
 		}
 	});
 }

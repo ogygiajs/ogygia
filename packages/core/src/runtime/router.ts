@@ -337,7 +337,7 @@ export class RouterHistory {
 		const s = this.#place.now;
 		if (s.kind === 'returning' && this.#lands(to, s.by))
 			this.#returning({ at: to, pos: to, by: s.by, done: s.done, until: s.until });
-		else this.#place.go('on', { at: to });
+		else this.#place.$go('on', { at: to });
 	}
 
 	/** A back or forward step onto `to` the guards refused. The browser already moved, so it steps
@@ -381,7 +381,7 @@ export class RouterHistory {
 		const entry = move === 'pop' && to ? to : this.current;
 		entry.url = url;
 		this.#current = entry;
-		if (move === 'replace' && this.#place.kind !== 'returning') this.#settle(entry);
+		if (move === 'replace' && this.#place.$kind !== 'returning') this.#settle(entry);
 		if (location.href !== url.href || history.state?.ogygia !== entry.id)
 			replace_state(named(entry.id), url.href);
 		return entry;
@@ -412,7 +412,7 @@ export class RouterHistory {
 	#settle(entry: HistoryEntry): HistoryEntry {
 		this.#here(entry);
 		this.#current = entry;
-		this.#place.go('on', { at: entry });
+		this.#place.$go('on', { at: entry });
 		return entry;
 	}
 
@@ -437,9 +437,9 @@ export class RouterHistory {
 		const key = at.key;
 		const by = key ? at : distance(pos, at);
 		const until = clock.mono() + STEP_MS;
-		if (by === 0 || (key && key === browser_key())) this.#place.go('on', { at });
+		if (by === 0 || (key && key === browser_key())) this.#place.$go('on', { at });
 		else if (by === null || (key && !navigation.entries().some((e) => e.key === key)))
-			this.#place.go('off', { at, pos });
+			this.#place.$go('off', { at, pos });
 		else if (key) {
 			const step = navigation.traverseTo(key, { info: this.#mark });
 			this.#returning({
@@ -450,7 +450,7 @@ export class RouterHistory {
 				until
 			});
 		} else {
-			this.#place.go('returning', { at, pos, by, until });
+			this.#place.$go('returning', { at, pos, by, until });
 			history.go(by as number);
 		}
 	}
@@ -458,7 +458,7 @@ export class RouterHistory {
 	/** The router's step is out. Once the browser says it is done with no landing of it to come
 	 *  (it went nowhere, or the browser dropped it), the router steps again from where it is. */
 	#returning(s: PlaceStates['returning']): void {
-		this.#place.go('returning', s);
+		this.#place.$go('returning', s);
 		const done = s.done;
 		if (done)
 			// @why an engine may drop the router's step after its `navigate` (WebKit does when the visitor steps after it), and rejects its `finished` (test: packages/core/test/browser/router-history-own-step.test.ts › a step of the router's the browser starts and then drops at once (its marked navigate, then a navigateerror and its promises rejected) is taken again, long before its bound: the guard is asked once, and the browser ends on the page's entry)
@@ -584,7 +584,7 @@ export class SpaRouter {
 	 * swapping left the URL on the old page and `/plain` in the DOM).
 	 */
 	supersede(): void {
-		if (this.nav.kind !== 'idle') this.nav.go('idle');
+		if (this.nav.$kind !== 'idle') this.nav.$go('idle');
 	}
 
 	/**
@@ -611,7 +611,7 @@ export class SpaRouter {
 	 */
 	hand_off(url: URL, visit: number, move: HistoryMove, error?: unknown): void {
 		if (this.nav.epoch !== visit) return;
-		this.nav.go('idle', { handed: url.href });
+		this.nav.$go('idle', { handed: url.href });
 		if (error !== undefined) report_thrown(error);
 		this.load_document(url, move === 'push' && location.href !== url.href ? 'assign' : 'replace');
 	}
@@ -671,7 +671,7 @@ export class SpaRouter {
 			return;
 		}
 
-		this.nav.go('claimed', { href: url.href });
+		this.nav.$go('claimed', { href: url.href });
 		const mine = this.nav.epoch;
 		let n: Nav | null;
 		try {

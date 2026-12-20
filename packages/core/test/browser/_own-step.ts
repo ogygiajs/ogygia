@@ -139,7 +139,7 @@ export async function back_on(
 	returns: number
 ): Promise<void> {
 	await expect.poll(() => Math.min(seen.returns, returns)).toBe(returns);
-	const now = () => `${in_bar()} ${on_screen()} ${r.nav.kind} ${seen.place}`;
+	const now = () => `${in_bar()} ${on_screen()} ${r.nav.$kind} ${seen.place}`;
 	await expect.poll(now).toBe(`${page} ${page} idle on`);
 	for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 10));
 	expect(now()).toBe(`${page} ${page} idle on`);

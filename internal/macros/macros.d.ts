@@ -29,7 +29,7 @@ declare global {
   const $hot: (<F extends (...args: never[]) => unknown>(fn: F) => F) & {
   	/** An allocation made on purpose in a $hot function, by its name from the closed list
   	 *  (internal/macros/src/hot.ts). Compiles to `value`. */
-  	allow<T>(exception: string, value: T): T;
+  	$allow<T>(exception: string, value: T): T;
   };
   /** Marks a function, where it is defined, as one that forces a layout: a $hot function that
    *  calls it fails. Compiles to the function. */

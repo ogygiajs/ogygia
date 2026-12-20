@@ -20,3 +20,8 @@ export const MACRO_NAMES: ReadonlyArray<string> = [
 	'$scope',
 	'$warn'
 ];
+
+/** The members of `@ogygia/machine`'s class `Run` the build rewrites on a `$machine` machine, each
+ *  with how many of a call's first arguments name states (`$kind` is a read): each starts with `$`,
+ *  and the build refuses one written without it. */
+export const REWRITTEN: Readonly<Record<string, number>> = { $go: 1, $move: 2, $wait: 1, $kind: 0 };

@@ -8,7 +8,7 @@ afterEach(end);
 test("a Back and a Forward together, a guard cancelling, from the page's own entry with an entry the app pushed after it, ask the guard at most once a step, and the browser ends on the page's entry", async () => {
 	const { r, seen } = start();
 	click(path_of('b'));
-	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('b idle');
 	history.pushState({ app: 1 }, '', path_of('y'));
 	history.back();
 	await expect.poll(() => seen.pops).toBe(1);
@@ -26,7 +26,7 @@ test("a Back and a Forward together, a guard cancelling, from the page's own ent
 	await expect.poll(() => seen.place, { timeout: 6_000 }).toMatch(/^(on|off)$/);
 	if (ENGINE === 'firefox' && seen.place === 'off') {
 		// @why Firefox, given a Forward before its Back has landed, may drop the Forward and the router's `traverseTo` after it, whose promises then never settle (test: packages/core/test/browser/router-history-own-step.test.ts › a step of the router's the browser drops ends at its bound: the router stops waiting for it, and judges the next step as any other)
-		expect(`${in_bar()} ${on_screen()} ${r.nav.kind} ${seen.pops}`).toBe('a b idle 2');
+		expect(`${in_bar()} ${on_screen()} ${r.nav.$kind} ${seen.pops}`).toBe('a b idle 2');
 		expect(`${seen.asked} ${seen.bounds}`).toBe('1 1');
 		return;
 	}

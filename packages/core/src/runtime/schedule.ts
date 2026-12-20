@@ -97,7 +97,7 @@ const before: (a: Turn, b: Turn) => boolean = $hot(function before(a: Turn, b: T
 });
 
 const heap_push: (h: Turn[], t: Turn) => void = $hot(function heap_push(h: Turn[], t: Turn): void {
-	let i = $hot.allow('grow', h.push(t)) - 1;
+	let i = $hot.$allow('grow', h.push(t)) - 1;
 	while (i > 0) {
 		const p = (i - 1) >> 1;
 		if (!before(h[i], h[p])) break;
@@ -358,15 +358,15 @@ export function hydrate_turn(el: Element): Promise<void> {
 const now = clock.mono;
 
 function schedule_drain(): void {
-	if (drainer.kind === 'queued') return;
-	drainer.go('queued');
+	if (drainer.$kind === 'queued') return;
+	drainer.$go('queued');
 	// oxlint-disable-next-line typescript/no-floating-promises -- a task hop never rejects, and the drain it starts is the drainer machine's own (queued until it runs)
 	yield_task().then(drain);
 }
 
 function drain_after(ms: number): void {
 	const at = now() + Math.max(1, ms);
-	drainer.go('waiting', { at });
+	drainer.$go('waiting', { at });
 	drainer.visit().later(schedule_drain, Math.max(1, ms));
 }
 
@@ -412,7 +412,7 @@ export function turn_loading(el: Element): boolean {
 }
 
 function drain(): void {
-	drainer.go('idle');
+	drainer.$go('idle');
 	if (!P.count) return;
 	let turn: Turn;
 	if (RULES && H.held) {
@@ -443,5 +443,5 @@ function drain(): void {
 
 /** Test seam: is a hydration turn queued or being drained right now? */
 export function schedule_idle(): boolean {
-	return P.count === 0 && drainer.kind !== 'queued';
+	return P.count === 0 && drainer.$kind !== 'queued';
 }

@@ -3,14 +3,16 @@
  * state names (its definitions are `compiledRunDef`'s data), so every place that names a state of
  * one writes its int there, and dev and rules builds keep the name:
  *
- *   this.#hole.go('armed')              → this.#hole.go(RULES ? 'armed' : 1)
- *   hole.move('fetching', 'retrying')   → hole.move(RULES ? 'fetching' : 2, RULES ? 'retrying' : 3)
- *   sheet.wait('loaded')                → sheet.wait(RULES ? 'loaded' : 1)
- *   this.#hole.kind === 'fetching'      → this.#hole[RULES ? 'kind' : '_k'] === (RULES ? 'fetching' : 2)
+ *   this.#hole.$go('armed')             → this.#hole.$go(RULES ? 'armed' : 1)
+ *   hole.$move('fetching', 'retrying')  → hole.$move(RULES ? 'fetching' : 2, RULES ? 'retrying' : 3)
+ *   sheet.$wait('loaded')               → sheet.$wait(RULES ? 'loaded' : 1)
+ *   this.#hole.$kind === 'fetching'     → this.#hole[RULES ? '$kind' : '_k'] === (RULES ? 'fetching' : 2)
  *   switch (s.kind) { case 'live': … }  → switch (s.kind) { case (RULES ? 'live' : 3): … }
  *
- * A machine's own `kind` (not its `now`'s) is read from the field the getter reads: a compiled
- * machine's state key is its int, so a production build reads the int with no call.
+ * A member of a machine that the build rewrites starts with `$` (`$go`, `$move`, `$wait`, `$kind`),
+ * so a call site shows it is compiled. A machine's own `$kind` (not its `now`'s `kind`) is read
+ * from the field the getter reads: a compiled machine's state key is its int, so a production
+ * build reads the int with no call.
  *
  * Which machine a site belongs to comes from types (./machine-types.ts). A machine's state (`kind`
  * of the machine, of its `now`, of a state's value) is read only to be compared with a state
@@ -18,9 +20,10 @@
  * production build it is an int. Code that runs only behind a gate (a `$rules` or `$dev`
  * function, a gated call's arguments) runs where names are kept: it is left as written.
  *
- * Refused at build: a site whose machine the types cannot name; a state named by anything but a
- * string literal (or a `?:` of them); a machine's state read for anything but a compare or a
- * switch; a state that is not one of its machine's.
+ * Refused at build: a member the build rewrites written without its `$` (`m.go(…)`); a site whose
+ * machine the types cannot name; a state named by anything but a string literal (or a `?:` of
+ * them); a machine's state read for anything but a compare or a switch; a state that is not one of
+ * its machine's.
  *
  * @packageDocumentation
  */
@@ -30,16 +33,22 @@ import type { Scope } from 'periscopic';
 import type { Compiler } from './compiler.ts';
 import { GATES } from './gates.ts';
 import type { MachineAt } from './machine-types.ts';
+import { REWRITTEN } from './names.ts';
 
-const SITE_RE = /\.\s*(?:go|move|wait|kind)\b/;
+const SITE_RE = /\.\s*\$?(?:go|move|wait|kind)\b/;
 
-/** Whether `code` may name a machine's state at a call site (a cheap text test). */
+/** Whether `code` may name a machine's state at a call site, or a rewritten member without its
+ *  `$` (a cheap text test). */
 export function may_call_machines(code: string): boolean {
 	return SITE_RE.test(code);
 }
 
-/** How many of a call's first arguments name states, by method. */
-const STATE_ARGS: Readonly<Record<string, number>> = { go: 1, move: 2, wait: 1 };
+/** Whether `name` is a called member the build rewrites (`$go`), or its plain name (`go`, which
+ *  the types refuse). */
+function rewritten_call(name: string): boolean {
+	const own = name.startsWith('$') ? name : `$${name}`;
+	return own !== '$kind' && Object.hasOwn(REWRITTEN, own);
+}
 
 const COMPARES: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 
@@ -70,6 +79,11 @@ export function compile_sites(c: Compiler): void {
 			c.report.fail(
 				site,
 				`the build cannot tell which machine this is (${at.refused}): a production build moves a $machine machine by its states' ints, so its type must name its definition.`
+			);
+		if ('unprefixed' in at)
+			c.report.fail(
+				site,
+				`.${at.unprefixed} is not a member of a machine: the build rewrites it, so it is written .$${at.unprefixed} (a member the build rewrites starts with $).`
 			);
 		return at;
 	};
@@ -174,7 +188,7 @@ export function compile_sites(c: Compiler): void {
 				n.type === 'MemberExpression' &&
 				!n.computed &&
 				n.property.type === 'Identifier' &&
-				n.property.name === 'kind'
+				(n.property.name === 'kind' || n.property.name === '$kind')
 			) {
 				const at = site_of(n, n);
 				if (at !== null) {
@@ -183,7 +197,7 @@ export function compile_sites(c: Compiler): void {
 						e.s.overwrite(
 							n.object.end,
 							n.end,
-							`${n.optional ? '?.' : ''}[${rules} ? "kind" : "_k"]`
+							`${n.optional ? '?.' : ''}[${rules} ? "$kind" : "_k"]`
 						);
 				}
 			}
@@ -192,12 +206,11 @@ export function compile_sites(c: Compiler): void {
 				n.callee.type === 'MemberExpression' &&
 				!n.callee.computed &&
 				n.callee.property.type === 'Identifier' &&
-				Object.hasOwn(STATE_ARGS, n.callee.property.name)
+				rewritten_call(n.callee.property.name as string)
 			) {
 				const at = site_of(n, n);
-				if (at !== null)
-					for (let i = 0; i < STATE_ARGS[n.callee.property.name as string]!; i++)
-						state(n.arguments[i], at.machine, n);
+				const count = REWRITTEN[n.callee.property.name as string] ?? 0;
+				if (at !== null) for (let i = 0; i < count; i++) state(n.arguments[i], at.machine, n);
 			}
 			ctx.next(scope);
 		}

@@ -312,7 +312,7 @@ function seen(r: SpaRouter, reloads: readonly string[], promises: Array<{ settle
 			m.getAttribute('content')
 		),
 		nav: (r.nav.now as { kind: string }).kind,
-		soft: nav_link()[L_SOFT].kind,
+		soft: nav_link()[L_SOFT].$kind,
 		fetching: fetches
 			.filter((f) => !f.done)
 			.map((f) => `${f.tag} ${f.page}`)

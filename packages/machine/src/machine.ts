@@ -23,7 +23,16 @@
  */
 import { machine_error, warn_once } from './messages.ts';
 import { noop } from './noop.ts';
-import { define as define_run, heard, made, RULES, Run, watch_moves, type Def } from './run.ts';
+import {
+	define as define_run,
+	heard,
+	made,
+	RULES,
+	Run,
+	watch_moves,
+	type Def,
+	type State
+} from './run.ts';
 import { CLOSED, SCOPED, type Scope } from './scope.ts';
 import { STALE, type Stale } from './stale.ts';
 
@@ -202,10 +211,23 @@ export function observe(observer: Observer): () => void {
 export { heard };
 
 /**
- * A machine as `machine()` hands it out: the runtime record, whose methods are `Machine`'s; each
- * visit's life is a public scope, the same through the visit.
+ * A machine as `machine()` hands it out: the runtime record under `Machine`'s names (the build
+ * never rewrites a `machine()` machine's calls, so they carry no `$`); each visit's life is a
+ * public scope, the same through the visit.
  */
 class Running extends Run {
+	go(to: string, data?: object): boolean {
+		return this.$go(to, data);
+	}
+
+	move(from: string, to: string, data?: object): boolean {
+		return this.$move(from, to, data);
+	}
+
+	wait(kind: string): Promise<State | Stale> {
+		return this.$wait(kind);
+	}
+
 	get scope(): Scope {
 		const life = this._life as unknown as Scope | null;
 		if (life !== null) return life;

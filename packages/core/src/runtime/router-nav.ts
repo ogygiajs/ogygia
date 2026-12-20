@@ -653,7 +653,7 @@ export async function navigate(
 			type
 		});
 
-	r.nav.go('loading', { href: url.href });
+	r.nav.$go('loading', { href: url.href });
 	const mine = r.nav.epoch;
 	own_live_head(r.current_url);
 	const attempt = r.nav.visit();
@@ -730,7 +730,7 @@ export async function navigate(
 		if (built === null) return;
 		const { doc, dest } = built;
 		const soft = nav_link()[L_SOFT];
-		if (soft.kind !== 'idle') soft.go('idle');
+		if (soft.$kind !== 'idle') soft.$go('idle');
 		const left = r.current_url;
 		own_live_head(left);
 		r.history.commit(dest, move, pop).shows = r.history.screen = document_key(dest);
@@ -807,7 +807,7 @@ export async function navigate(
 	if (out.failed) return hand_off(out.failed.error, built.written);
 	if (r.nav.epoch !== mine) return;
 
-	r.nav.move('loading', 'settling', { href: url.href });
+	r.nav.$move('loading', 'settling', { href: url.href });
 	const settled = r.nav.epoch;
 	if (HOOK_NAVIGATED)
 		hooks().navigated!({
@@ -844,7 +844,7 @@ export async function navigate(
 
 	r.run_after(from, dest, type);
 	document.dispatchEvent(new Event('og:page-load'));
-	if (r.nav.epoch === settled) r.nav.go('idle');
+	if (r.nav.epoch === settled) r.nav.$go('idle');
 	r.scan_preload_links();
 }
 
@@ -1013,7 +1013,7 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 	const url = r?.current_url ?? new URL(location.href);
 
 	const soft = nav_link()[L_SOFT];
-	soft.go('refreshing', { href: url.href });
+	soft.$go('refreshing', { href: url.href });
 	let mine = soft.epoch;
 	const was = r?.nav.now;
 
@@ -1052,11 +1052,11 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 			return;
 		}
 		if (r?.nav_target) {
-			soft.go('held', { href: url.href });
+			soft.$go('held', { href: url.href });
 			mine = soft.epoch;
 			const held = soft.visit();
 			while (r.nav_target) {
-				$await(held.task(() => r.nav.wait('idle')));
+				$await(held.task(() => r.nav.$wait('idle')));
 			}
 		}
 		const now = r?.nav.now;
@@ -1068,7 +1068,7 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 		if (refused === null) return r ? r.reload() : location.reload();
 		warn('soft_refresh_failed', { href: url.href, reason: refused });
 	} finally {
-		if (soft.epoch === mine) soft.go('idle');
+		if (soft.epoch === mine) soft.$go('idle');
 	}
 }
 
