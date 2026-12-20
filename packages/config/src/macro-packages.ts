@@ -23,7 +23,6 @@ export function macro_packages(): string[] {
 	];
 }
 
-/** The folders under `parent` whose `config` calls `package_macros`. */
 function runs_macros(parent: string, config: string): string[] {
 	const out: string[] = [];
 	for (const name of readdirSync(parent)) {

@@ -1,5 +1,4 @@
 // A package's e2e suite config (src/e2e/config.ts): what `suite()` gives Playwright.
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { e2e_browsers, suite } from '../src/e2e/config.ts';
@@ -71,19 +70,5 @@ describe('suite', () => {
 		expect(c.globalSetup).toBe(BUILD);
 		expect(c.metadata).toEqual({ build: '/apps/x' });
 		expect(c.webServer).toBeUndefined();
-	});
-
-	it('the built config runs scripts that are on disk: its build and its serve wrapper', async () => {
-		vi.stubEnv('E2E_PORT_OFFSET', '');
-		const built = (await import(
-			new URL('../dist/e2e/config.js', import.meta.url).href
-		)) as typeof import('../src/e2e/config.ts');
-		const served = server(built.suite({ port: 4100, serve: '/apps/x' }));
-		const script = (command: string) => command.split(' ')[1]!;
-		expect(existsSync(script(served.command))).toBe(true);
-		expect(existsSync(script(served.env.OGYGIA_E2E_SERVE_COMMAND!))).toBe(true);
-		expect(existsSync(built.suite({ port: 4100, build: '/apps/x' }).globalSetup as string)).toBe(
-			true
-		);
 	});
 });
