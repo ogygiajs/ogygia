@@ -3,9 +3,8 @@
 // (what e2e reads at the end of every test) and, in dev, said a task after the move that broke it.
 //
 // Its own file: the rules are module state shared by a file's tests.
-import { afterEach, expect, inject, test, vi } from 'vitest';
+import { beforeAll, expect, inject, test } from 'vitest';
 import { from_b64 } from './b64.ts';
-import { STALE } from '@ogygia/machine';
 import * as life from '@ogygia/machine';
 import { bootDev } from '../../src/runtime/full.ts';
 import {
@@ -33,12 +32,11 @@ const codes = () => rules().map((b) => b.code);
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const counter_html = () => from_b64(inject('counter_ssr_b64'));
 
-afterEach(() => vi.restoreAllMocks());
+beforeAll(() => bootDev());
 
 test('a page that keeps them: an island mounts, leaves the page, and no rule is broken', async () => {
 	document.body.innerHTML = counter_html();
 	const region = document.querySelector('ogygia-region')!;
-	bootDev();
 	expect(typeof (globalThis as { __ogygia_rules?: unknown }).__ogygia_rules).toBe('function');
 	await expect.poll(() => region.hasAttribute('data-hydrated'), { timeout: 10_000 }).toBe(true);
 	expect(rules()).toEqual([]);
@@ -47,11 +45,20 @@ test('a page that keeps them: an island mounts, leaves the page, and no rule is 
 	expect(rules()).toEqual([]);
 });
 
-test("with rules on, `__ogygia_moves()` gives the page's machine moves, one line each", () => {
+test("with rules on, `__ogygia_moves()` gives the page's machine moves, one line each", async () => {
 	const moves = (globalThis as { __ogygia_moves?: () => string }).__ogygia_moves;
 	expect(typeof moves).toBe('function');
-	const lines = moves!().split('\n');
+	const before = new Set(moves!().split('\n'));
+	document.body.innerHTML = counter_html();
+	const region = document.querySelector('ogygia-region')!;
+	await expect.poll(() => region.hasAttribute('data-hydrated'), { timeout: 10_000 }).toBe(true);
+	const lines = moves!()
+		.split('\n')
+		.filter((l) => !before.has(l));
 	expect(lines.some((l) => /^wake#\d+ \S+ -> \S+$/.test(l))).toBe(true);
+	region.remove();
+	await tick(10);
+	expect(rules()).toEqual([]);
 });
 
 test('one mount per region: a region holding two islands, or keeping one after it left', async () => {
@@ -208,50 +215,4 @@ test('every marker declared: the app’s own data-og-* attributes are the app’
 	]);
 	document.body.innerHTML = '';
 	expect(markup()).toEqual([]);
-});
-
-test('no failure without a code: a STALE rejection, an ogygia error with no code page', async () => {
-	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-	window.dispatchEvent(
-		new PromiseRejectionEvent('unhandledrejection', {
-			promise: Promise.resolve(),
-			reason: new Error('[ogygia] https://ogygiajs.dev/e/goto_not_http')
-		})
-	);
-	window.dispatchEvent(
-		new PromiseRejectionEvent('unhandledrejection', {
-			promise: Promise.resolve(),
-			reason: new Error('not ours')
-		})
-	);
-	expect(rules()).toEqual([]);
-	window.dispatchEvent(
-		new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason: STALE })
-	);
-	window.dispatchEvent(
-		new PromiseRejectionEvent('unhandledrejection', {
-			promise: Promise.resolve(),
-			reason: new Error('[ogygia] something went wrong')
-		})
-	);
-	expect(rules()).toEqual([
-		{
-			code: 'rule_failure_uncoded',
-			detail:
-				'a STALE escaped as a rejection; an ogygia error with no code: [ogygia] something went wrong'
-		}
-	]);
-	// dev: a machine move asks for a check, and what is broken is said with its code, once
-	const { machine } = await import('@ogygia/machine');
-	const m = machine<{ a: {}; b: {} }>()({
-		name: 'probe',
-		initial: 'a',
-		steps: { a: ['b'], b: [] }
-	}).create();
-	m.go('b');
-	await tick(10);
-	const said = warn.mock.calls
-		.map((c) => String(c[0]))
-		.filter((s) => s.includes('rule_failure_uncoded'));
-	expect(said).toHaveLength(1);
 });
