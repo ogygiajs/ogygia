@@ -33,7 +33,7 @@ const restore_window = createRun(
 );
 
 function close_restore(): void {
-	if (restore_window.kind === 'open') restore_window.go('idle');
+	if (restore_window.$kind === 'open') restore_window.$go('idle');
 }
 
 const KEPT_KINDS =
@@ -211,7 +211,7 @@ export function arm_form_restore(page: string): void {
 		if (name !== undefined) apply_region(region, name, recs);
 	};
 	const on_answer = () => (names = read_names());
-	restore_window.go('open');
+	restore_window.$go('open');
 	const open = restore_window.visit();
 	open.listen(document, 'ogygia:hydrated', on_hydrated, true);
 	open.listen(document, 'ogygia:server', on_answer, true);

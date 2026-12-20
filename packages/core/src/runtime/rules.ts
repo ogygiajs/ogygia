@@ -284,7 +284,7 @@ export const watch_router: (router: RouterView) => void = $rules(function watch_
 	router: RouterView
 ): void {
 	runtime_rules.add('rule_address_bar_drift', () => {
-		if (router.nav.kind !== 'idle') return null;
+		if (router.nav.$kind !== 'idle') return null;
 		const id = (history.state as { ogygia?: unknown } | null)?.ogygia;
 		// (an entry the router has not met yet: the browser's own fragment jump, the app's pushState)
 		if (typeof id !== 'string') return null;

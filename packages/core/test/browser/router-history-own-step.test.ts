@@ -112,16 +112,16 @@ const in_bar = () => location.pathname.slice(ROOT.length);
 /** The browser is back on the page on screen, at its address, and stays there while any step still
  *  in the browser's line lands. */
 async function back_on(r: SpaRouter, page: string): Promise<void> {
-	await expect.poll(() => `${in_bar()} ${on_screen()} ${r.nav.kind}`).toBe(`${page} ${page} idle`);
+	await expect.poll(() => `${in_bar()} ${on_screen()} ${r.nav.$kind}`).toBe(`${page} ${page} idle`);
 	for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 10));
-	expect(`${in_bar()} ${on_screen()} ${r.nav.kind}`).toBe(`${page} ${page} idle`);
+	expect(`${in_bar()} ${on_screen()} ${r.nav.$kind}`).toBe(`${page} ${page} idle`);
 }
 
 test("two quick Backs a guard cancels, the second onto an entry the app pushed before the page, ask the guard at most once a Back, and the browser ends on the page's entry", async () => {
 	const { r, seen } = start();
 	history.pushState({ app: 1 }, '', path_of('x'));
 	click(path_of('b'));
-	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('b idle');
 	history.back();
 	history.back();
 	await back_on(r, 'b');
@@ -131,7 +131,7 @@ test("two quick Backs a guard cancels, the second onto an entry the app pushed b
 test("a step of the router's the browser drops ends at its bound: the router stops waiting for it, and judges the next step as any other", async () => {
 	const { r, seen } = start();
 	click(path_of('b'));
-	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('b idle');
 	const dropped = scope();
 	patch(dropped, navigation, 'traverseTo', () => () => {
 		const never = new Promise<NavigationHistoryEntry>(() => {});
@@ -140,7 +140,7 @@ test("a step of the router's the browser drops ends at its bound: the router sto
 	history.back();
 	await expect.poll(() => `${seen.asked} ${seen.place}`).toBe('1 returning');
 	await expect.poll(() => seen.place, { timeout: 6_000 }).toBe('off');
-	expect(`${in_bar()} ${on_screen()} ${r.nav.kind}`).toBe('a b idle');
+	expect(`${in_bar()} ${on_screen()} ${r.nav.$kind}`).toBe('a b idle');
 	dropped.close();
 	history.forward();
 	await expect.poll(() => seen.place).toBe('on');
@@ -153,7 +153,7 @@ test("a step of the router's the browser drops ends at its bound: the router sto
 test("the visitor's Backs and Forwards while the router's step is out keep its first bound: the router stops waiting STEP_MS after the step went out, while the visitor still steps, not after the visitor's last step", async () => {
 	const { r, seen } = start();
 	click(path_of('b'));
-	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('b idle');
 	const dropped = scope();
 	patch(dropped, navigation, 'traverseTo', () => () => {
 		const never = new Promise<NavigationHistoryEntry>(() => {});
@@ -184,7 +184,7 @@ test("the visitor's Backs and Forwards while the router's step is out keep its f
 test("a step of the router's the browser starts and then drops at once (its marked navigate, then a navigateerror and its promises rejected) is taken again, long before its bound: the guard is asked once, and the browser ends on the page's entry", async () => {
 	const { r, seen } = start();
 	click(path_of('b'));
-	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('b idle');
 	const dropping = scope();
 	let dropped = 0;
 	patch(dropping, navigation, 'traverseTo', (go) => (key, options) => {
@@ -204,9 +204,9 @@ test("a step of the router's the browser starts and then drops at once (its mark
 test("the router's step back, landing after a Forward onto the page's entry and a Back the guard lets through, is the router's own: the guard is asked once a visitor's step, and the browser ends on the page the visitor went to", async () => {
 	const { r, seen } = start((asked) => asked === 1);
 	click(path_of('b'));
-	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('b idle');
 	click(path_of('c'));
-	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('c idle');
+	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('c idle');
 	history.back();
 	await back_on(r, 'b');
 	const held: Array<() => void> = [];
@@ -227,7 +227,7 @@ test("the router's step back, landing after a Forward onto the page's entry and 
 	history.forward();
 	await expect.poll(() => seen.pops - pops).toBe(2);
 	history.back();
-	await expect.poll(() => `${seen.pops - pops} ${on_screen()} ${r.nav.kind}`).toBe('3 a idle');
+	await expect.poll(() => `${seen.pops - pops} ${on_screen()} ${r.nav.$kind}`).toBe('3 a idle');
 	holding.close();
 	for (const step of held.splice(0)) step();
 	await back_on(r, 'a');
@@ -237,7 +237,7 @@ test("the router's step back, landing after a Forward onto the page's entry and 
 test("a Back and a Forward together, a guard cancelling, from the page's own entry with an entry the app pushed after it, ask the guard at most once a step, and the browser ends on the page's entry", async () => {
 	const { r, seen } = start();
 	click(path_of('b'));
-	await expect.poll(() => `${on_screen()} ${r.nav.kind}`).toBe('b idle');
+	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('b idle');
 	history.pushState({ app: 1 }, '', path_of('y'));
 	history.back();
 	await expect.poll(() => seen.pops).toBe(1);
@@ -247,7 +247,7 @@ test("a Back and a Forward together, a guard cancelling, from the page's own ent
 	if (ENGINE === 'firefox') {
 		// @why Firefox, given a Forward right after a Back, moves its history onto the Forward's entry without its popstate, and drops every `traverseTo` after it (test: packages/core/test/browser/router-history-own-step.test.ts › a step of the router's the browser drops ends at its bound: the router stops waiting for it, and judges the next step as any other)
 		await expect.poll(() => seen.place, { timeout: 6_000 }).toBe('off');
-		expect(`${in_bar()} ${on_screen()} ${r.nav.kind}`).toBe('a b idle');
+		expect(`${in_bar()} ${on_screen()} ${r.nav.$kind}`).toBe('a b idle');
 		expect(seen.asked).toBe(1);
 		return;
 	}

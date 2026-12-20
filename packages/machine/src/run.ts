@@ -5,12 +5,12 @@
  * - A definition (`Def`) is its states as ints, each state's steps as a bitmask of the states it may
  *   go to (`masks`, `words` words of 32 bits per state: one for a machine of 32 states or fewer),
  *   and the states each one reaches in one or more steps as the same kind of mask (made on the
- *   first `wait`). A call site names a state by its key (`keys`): a move reads its steps by key
+ *   first `$wait`). A call site names a state by its key (`keys`): a move reads its steps by key
  *   (`next`: each state's steps as a table of key to int, built from the masks with the
  *   definition), so a move is one lookup.
  * - A state's key is its name, or, in a definition the build compiled (`compiledRunDef`, what
  *   `$machine` writes for a production build), its int: its call sites were compiled to its
- *   states' ints, so it carries no names (`names` is null) and its machines' `kind` is an int.
+ *   states' ints, so it carries no names (`names` is null) and its machines' `$kind` is an int.
  * - A machine (`Run`) is its state's int, the data that state was entered with, and a count of its
  *   visits (`epoch`): a move looks up its step and writes a few fields, and makes no object. The state
  *   as one value (`now`) is made only when something reads it, once per visit, so `m.now === mine`
@@ -128,7 +128,7 @@ export interface Def<S = unknown, T = unknown, I = unknown> {
 	readonly steps: Readonly<Record<string, readonly string[]>>;
 	/** Each state's own timeout, or null. */
 	readonly after: (Timed | null)[];
-	/** The states each one reaches in one or more steps, as `masks` (built on the first `wait`). */
+	/** The states each one reaches in one or more steps, as `masks` (built on the first `$wait`). */
 	reach: number[] | null;
 	/** Each visit's value is made as the machine enters it, a copy of the data at that moment (the
 	 *  public `machine()`'s promise, whose `create` makes the first one); else on first read. */
@@ -189,7 +189,7 @@ export class Run<
 
 	/** The name of the state it is in (a compiled machine's: its int, as its call sites were
 	 *  compiled to read it). */
-	get kind(): KindOf<S> {
+	get $kind(): KindOf<S> {
 		return this._def.keys[this._k] as KindOf<S>;
 	}
 
@@ -201,12 +201,12 @@ export class Run<
 	}
 
 	/** Go to `to` from whatever state it is in, if its steps allow it (see `Machine.go`). */
-	go<S extends Shape<S>, T extends Steps<S>, K extends T[Kind<S>][number]>(
+	$go<S extends Shape<S>, T extends Steps<S>, K extends T[Kind<S>][number]>(
 		this: Run<S, T>,
 		to: K,
 		...data: DataArgs<S[K & keyof S]>
 	): boolean;
-	go(to: Key, data?: object): boolean {
+	$go(to: Key, data?: object): boolean {
 		if (this._stopped) return false;
 		const t = this._def.next[this._k]![to];
 		if (t === undefined) return illegal(this._def, this._def.keys[this._k]!, to);
@@ -215,13 +215,13 @@ export class Run<
 	}
 
 	/** Go from `from` to `to`, only while it is still in `from` (see `Machine.move`). */
-	move<S extends Shape<S>, T extends Steps<S>, F extends Kind<S>, K extends T[F][number]>(
+	$move<S extends Shape<S>, T extends Steps<S>, F extends Kind<S>, K extends T[F][number]>(
 		this: Run<S, T>,
 		from: F,
 		to: K,
 		...data: DataArgs<S[K & keyof S]>
 	): boolean;
-	move(from: Key, to: Key, data?: object): boolean {
+	$move(from: Key, to: Key, data?: object): boolean {
 		if (this._stopped) return false;
 		const def = this._def;
 		const s = this._k;
@@ -237,8 +237,8 @@ export class Run<
 	}
 
 	/** The next time it is in `name` (see `Machine.wait`). */
-	wait<S, K extends Kind<S>>(this: Run<S>, name: K): Promise<StateIn<S, K> | Stale>;
-	wait(name: Key): Promise<State | Stale> {
+	$wait<S, K extends Kind<S>>(this: Run<S>, name: K): Promise<StateIn<S, K> | Stale>;
+	$wait(name: Key): Promise<State | Stale> {
 		const def = this._def;
 		const k = def.ids[name];
 		if (k === undefined) {
@@ -301,7 +301,6 @@ interface Bare {
 	_waiters: Waiter[] | null;
 	readonly now: State;
 	visit(): Life;
-	go(to: Key, data?: object): boolean;
 }
 
 function value_of(m: Bare): State {
@@ -569,7 +568,7 @@ export type CompiledTimeout = readonly [
  * `compiledRunDef`: a definition the build already read and checked (`$machine`, internal/macros): its
  * number of states, its initial state's int, each state's steps as masks (`runDef`'s layout) and
  * its timeouts, and no names: its call sites were compiled to its states' ints, so each state's
- * key is its int, its machines move by int and their `kind` is an int. What a production build
+ * key is its int, its machines move by int and their `$kind` is an int. What a production build
  * runs in place of `runDef`, which dev and rules builds keep (its checks, `graph()`, `paths()` and
  * the observers read names).
  */

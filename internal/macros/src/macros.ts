@@ -44,7 +44,7 @@ const AWAIT = defineMacro<Compiler, Scope>({
 	pass: (c: Compiler) => new AwaitPass(c)
 });
 
-/** `$hot(…)`, `$hot.allow(…)` and `$layout(…)` (./hot-pass.ts): checks; the definitions compile to
+/** `$hot(…)`, `$hot.$allow(…)` and `$layout(…)` (./hot-pass.ts): checks; the definitions compile to
  *  their functions (./gate-pass.ts reads every marked definition). */
 const HOT = defineMacro<Compiler, Scope>({
 	names: ['$hot', '$layout'],
@@ -54,7 +54,7 @@ const HOT = defineMacro<Compiler, Scope>({
 		const $hot: (<F extends (...args: never[]) => unknown>(fn: F) => F) & {
 			/** An allocation made on purpose in a $hot function, by its name from the closed list
 			 *  (internal/macros/src/hot.ts). Compiles to \`value\`. */
-			allow<T>(exception: string, value: T): T;
+			$allow<T>(exception: string, value: T): T;
 		};
 		/** Marks a function, where it is defined, as one that forces a layout: a $hot function that
 		 *  calls it fails. Compiles to the function. */

@@ -665,10 +665,12 @@ const door = runDefinition<{ shut: {}; open: {} }>()({
 	initial: 'shut',
 	steps: { shut: ['open'], open: ['shut'] }
 });
-const m = createRun(door); // a `Run`: m.kind, m.now, m.go('open'), m.visit() (the visit's life)
+const m = createRun(door); // a `Run`: m.$kind, m.now, m.$go('open'), m.visit() (the visit's life)
 const page = rootLife('page'); // a `Life`: the record a `Scope` is a view of
 lifeOf(scope()); // a public scope is its own life
 ```
+
+A `Run`'s `$go`, `$move`, `$wait` and `$kind` start with `$` because ogygia's build rewrites them for a `$machine` definition: a production build moves and reads by the state's int. Written without the `$`, the build refuses them.
 
 |                                                                                                                                              |                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

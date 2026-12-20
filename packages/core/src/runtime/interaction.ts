@@ -127,7 +127,7 @@ type Armed = {
 
 function disarm(a: Armed, over: boolean): void {
 	a.forget();
-	if (over) a.arming.move('woken', 'over');
+	if (over) a.arming.$move('woken', 'over');
 }
 
 const armed = registry.keyed<Element, Armed>();
@@ -219,7 +219,7 @@ function wake(a: Armed, e: Event): void {
 			});
 		}
 	}
-	if (!a.arming.move('armed', 'woken')) return;
+	if (!a.arming.$move('armed', 'woken')) return;
 	region.setAttribute(OG_WOKE, 'interaction');
 
 	const fields = snapshot_fields(region);
@@ -230,12 +230,12 @@ function wake(a: Armed, e: Event): void {
 	const replayed = replay();
 	Promise.all([replayed, Promise.resolve(a.fire(replayed))]).then(
 		([r]) => {
-			if (a.arming.kind === 'over') return;
+			if (a.arming.$kind === 'over') return;
 			disarm(a, false);
 			if (r !== STALE) r.after_wake(region, fields, focused, queued, a.owner);
 		},
 		(err) => {
-			if (a.arming.kind === 'over') return;
+			if (a.arming.$kind === 'over') return;
 			disarm(a, false);
 			replay().then(
 				(r) => r !== STALE && r.replay_clicks(region, queued, a.owner),

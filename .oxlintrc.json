@@ -62,6 +62,7 @@
 		"ogygia/no-wall-clock-budget": "error",
 		"ogygia/downloads-heard": "error",
 		"ogygia/one-signed-hop": "error",
+		"ogygia/dollar-members": "error",
 		"ogygia/prefer-class-for-state": "warn"
 	},
 	"overrides": [

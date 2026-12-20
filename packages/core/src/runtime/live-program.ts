@@ -119,7 +119,7 @@ export async function apply_live(
 	if (!interactive) {
 		const now = live.now;
 		const bound = now.kind === 'static' ? now.bound : { address: null };
-		if (now.kind !== 'static') live.go('static', { bound });
+		if (now.kind !== 'static') live.$go('static', { bound });
 		const boot = boot_link();
 		const subscribe = boot[L_FRAMES_SUBSCRIBE];
 		const peek = boot[L_FRAMES_PEEK];
@@ -168,10 +168,10 @@ export async function apply_live(
 		return morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
 
 	const pending: { props: Record<string, unknown> | null } = { props: null };
-	live.go('hydrating', { module: desc.module, pending });
+	live.$go('hydrating', { module: desc.module, pending });
 	const mine = live.epoch;
 	const paint = link.paint(el);
-	paint.go('painting');
+	paint.$go('painting');
 	const painting = paint.epoch;
 	st.ready = true;
 	const { frag, ready, sheets } = link.region_fragment(link.vouch_remote_answer(desc.html));
@@ -179,7 +179,7 @@ export async function apply_live(
 	// region left the page meanwhile; another tick took over: it paints)
 	$await(turn.wait(ready));
 	if (live.epoch !== mine) return;
-	if (paint.epoch === painting) paint.go('idle');
+	if (paint.epoch === painting) paint.$go('idle');
 	link.use_sheets(el, sheets);
 	link.settle_in(frag);
 	el.replaceChildren(frag);
@@ -206,12 +206,12 @@ async function morph_live(
 		return;
 	}
 	const paint = link.paint(el);
-	paint.go('painting');
+	paint.$go('painting');
 	const painting = paint.epoch;
 	const { frag, ready, sheets } = link.region_fragment(html);
 	$await(turn.wait(ready));
 	if (paint.epoch !== painting) return;
-	paint.go('idle');
+	paint.$go('idle');
 	link.use_sheets(el, sheets);
 	link.settle_in(frag);
 	if (!st.ready) {
@@ -285,7 +285,7 @@ async function live_hydrate(
 			const now = live.now;
 			if (now.kind !== 'live' || now.app !== app) return;
 			link.told_failed(el, error);
-			live.go('failed', { module, error });
+			live.$go('failed', { module, error });
 		});
 		if (!app) return;
 		const failed = app.mount_failure?.();
@@ -293,7 +293,7 @@ async function live_hydrate(
 			app.dispose();
 			throw failed.error;
 		}
-		live.go('live', { module, app });
+		live.$go('live', { module, app });
 		const owed = mounted;
 		mounted = null;
 		live.visit().defer(() => {
@@ -310,9 +310,9 @@ async function live_hydrate(
 		if (live.epoch !== mine) return;
 		link.say_island_failed(el.getAttribute('entry'), error);
 		link.told_failed(el, error);
-		live.go('failed', { module, error });
+		live.$go('failed', { module, error });
 	} finally {
 		mounted?.close();
-		if (live.epoch === mine) live.go('idle');
+		if (live.epoch === mine) live.$go('idle');
 	}
 }

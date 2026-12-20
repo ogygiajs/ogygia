@@ -8,7 +8,7 @@
  *   a global that makes nothing (`Math.*`), or a method that never allocates (./hot.ts).
  * - `const g: G = $layout(function g(…) { … })`: a function that forces a layout. A `$hot` function
  *   that calls one fails.
- * - `$hot.allow('<name>', expr)`, inside a `$hot` function: an allocation made on purpose, by a name
+ * - `$hot.$allow('<name>', expr)`, inside a `$hot` function: an allocation made on purpose, by a name
  *   from the closed list in ./hot.ts. It compiles to `expr`.
  *
  * @packageDocumentation
@@ -21,10 +21,20 @@ import type { Compiler } from './compiler.ts';
 import { HOT_EXCEPTIONS, LAYOUT_CALLS, LAYOUT_READS, PURE_METHODS } from './hot.ts';
 import { imported_marks, marked_definition, marks_of } from './marks.ts';
 
+/** Refuses a member of `$hot` written without its `$` (`$hot.allow(…)`): the build rewrites it. */
+function refuse_unprefixed(report: Compiler['report'], node: N): void {
+	const mark = macroName(node);
+	if (mark?.startsWith('$hot.') && mark !== '$hot.$allow')
+		report.fail(
+			node,
+			`${mark} is not a member of $hot: the build rewrites $hot's members, so each starts with $ ($hot.$allow).`
+		);
+}
+
 /** The `$hot` / `$layout` pass. */
 export class HotPass implements Pass<Scope> {
 	readonly #c: Compiler;
-	/** The `$hot.allow` calls inside `$hot` functions (each compiles to its expression). */
+	/** The `$hot.$allow` calls inside `$hot` functions (each compiles to its expression). */
 	readonly #allowed = new Set<N>();
 
 	constructor(c: Compiler) {
@@ -42,12 +52,13 @@ export class HotPass implements Pass<Scope> {
 			const name = d.declarator.id.name as string;
 			const found = allocations(d.fn, {
 				skip: (node) => {
-					if (macroName(node) !== '$hot.allow') return false;
+					refuse_unprefixed(report, node);
+					if (macroName(node) !== '$hot.$allow') return false;
 					const [label] = node.arguments;
 					if (label?.type !== 'Literal' || !Object.hasOwn(HOT_EXCEPTIONS, String(label.value)))
 						report.fail(
 							node,
-							`$hot.allow names an exception from the closed list (internal/macros/src/hot.ts: ${Object.keys(HOT_EXCEPTIONS).join(', ')}).`
+							`$hot.$allow names an exception from the closed list (internal/macros/src/hot.ts: ${Object.keys(HOT_EXCEPTIONS).join(', ')}).`
 						);
 					this.#allowed.add(node);
 					return true;
@@ -81,7 +92,7 @@ export class HotPass implements Pass<Scope> {
 			if (found.length !== 0)
 				report.fail(
 					found[0]!.node,
-					`${name} is $hot: ${found[0]!.what}. Make it without, or name the exception: $hot.allow('<name>', …) from internal/macros/src/hot.ts.`
+					`${name} is $hot: ${found[0]!.what}. Make it without, or name the exception: $hot.$allow('<name>', …) from internal/macros/src/hot.ts.`
 				);
 		}
 	}
@@ -93,9 +104,10 @@ export class HotPass implements Pass<Scope> {
 				node,
 				`${mark} marks a function where it is defined: \`const name: (…) => R = ${mark}(function name(…) { … })\` at the top of its module.`
 			);
-		if (mark !== '$hot.allow') return false;
+		refuse_unprefixed(this.#c.report, node);
+		if (mark !== '$hot.$allow') return false;
 		if (!this.#allowed.has(node))
-			this.#c.report.fail(node, '$hot.allow marks an allocation inside a $hot function.');
+			this.#c.report.fail(node, '$hot.$allow marks an allocation inside a $hot function.');
 		this.#c.emitter.rewrite(node, code`${node.arguments[1]}`);
 		v.next();
 		return true;

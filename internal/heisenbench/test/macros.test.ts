@@ -31,7 +31,7 @@ test("another checkout's file of a package with no $machine machine there compil
 			join(root, rel),
 			dedent`
 				import type { Run } from '@ogygia/machine';
-				export const f = (m: Run) => m.go('armed');
+				export const f = (m: Run) => m.$go('armed');
 			`
 		);
 		assert.deepEqual(compile_as_run(root, [rel]), []);

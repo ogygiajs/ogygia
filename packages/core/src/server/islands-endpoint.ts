@@ -589,7 +589,7 @@ export class IslandsEndpoint {
 	): Promise<{ slot: string; html: string } | null> {
 		const r = create_region_request();
 		const parcel = await this.#capability_parcel(r, endpoint, event, batch, signal, ip);
-		r.go(parcel === null ? 'refused' : 'sent');
+		r.$go(parcel === null ? 'refused' : 'sent');
 		return parcel;
 	}
 
@@ -607,10 +607,10 @@ export class IslandsEndpoint {
 		const cap = capability_of(new URLSearchParams(endpoint.slice(q + 1)));
 		const { id, payload, sig } = cap;
 
-		if (is_public(cap) || this.#capability_precheck(cap) || !r.go('prechecked')) return null;
-		if (!r.go('probed') || (ip !== undefined && this.#host.probe_rate.limited(ip))) return null;
-		if (!this.#verify_region_mac(cap, event) || !r.go('verified')) return null;
-		if (!r.go('charged') || (ip !== undefined && this.#host.render_over(ip))) return null;
+		if (is_public(cap) || this.#capability_precheck(cap) || !r.$go('prechecked')) return null;
+		if (!r.$go('probed') || (ip !== undefined && this.#host.probe_rate.limited(ip))) return null;
+		if (!this.#verify_region_mac(cap, event) || !r.$go('verified')) return null;
+		if (!r.$go('charged') || (ip !== undefined && this.#host.render_over(ip))) return null;
 
 		const target = capability_target(cap);
 		if (target === null) return null;
@@ -638,7 +638,7 @@ export class IslandsEndpoint {
 		const t0 = stats ? clock.mono() : 0;
 		const timing: { queue_ms?: number; render_ms?: number } = {};
 		let outcome: 'hit' | 'miss' | 'none' = 'none';
-		if (!r.go('rendering')) return null;
+		if (!r.$go('rendering')) return null;
 		const body = await this.#render_component(
 			id,
 			target,
@@ -696,7 +696,7 @@ export class IslandsEndpoint {
 		const r = create_region_request();
 		const res = await this.#region_answer(r, event);
 		// (a success with no render before it is an illegal move: `sent` is only reached rendering)
-		r.go(res.status < 300 ? 'sent' : 'refused');
+		r.$go(res.status < 300 ? 'sent' : 'refused');
 		return res;
 	}
 
@@ -738,10 +738,10 @@ export class IslandsEndpoint {
 				warn('endpoint_foreign_key', { id, key: String(cap.k), own: signing_key().fp });
 			return region_denied(refused);
 		}
-		r.go('prechecked');
+		r.$go('prechecked');
 
 		// Pre-HMAC probe — forged floods hit this, not render() (HMAC-CPU-DOS).
-		if (!r.go('probed')) return region_response('Too Many Requests', { status: 429 });
+		if (!r.$go('probed')) return region_response('Too Many Requests', { status: 429 });
 		if (this.#host.probe_rate.limited(ip)) return over_budget(this.#host.probe_rate, ip);
 
 		if (renewal) {
@@ -758,7 +758,7 @@ export class IslandsEndpoint {
 				return region_denied('sig');
 			}
 		}
-		if (!r.go('verified')) return region_denied('sig');
+		if (!r.$go('verified')) return region_denied('sig');
 
 		const shared = is_public(cap);
 		const off = shared && public_cache_off();
@@ -784,7 +784,7 @@ export class IslandsEndpoint {
 		const renew_headers: Record<string, string> = renewed ? { 'x-ogygia-capability': renewed } : {};
 
 		// Valid capability — now charge the per-IP render budget.
-		if (!r.go('charged')) return region_response('Too Many Requests', { status: 429 });
+		if (!r.$go('charged')) return region_response('Too Many Requests', { status: 429 });
 		if (this.#host.render_over(ip)) return over_budget(this.#host.render_rate, ip);
 
 		// Its own id, or (minted by another build) an entry of this build rendering its component.
@@ -818,7 +818,7 @@ export class IslandsEndpoint {
 		);
 		const timing: { queue_ms?: number; render_ms?: number } = {};
 		let outcome: 'hit' | 'miss' | 'none' = 'none';
-		if (!r.go('rendering')) return region_response('Region render failed', { status: 500 });
+		if (!r.$go('rendering')) return region_response('Region render failed', { status: 500 });
 		const body = await view.run(() =>
 			this.#render_component(
 				id,

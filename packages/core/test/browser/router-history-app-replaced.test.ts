@@ -72,13 +72,13 @@ async function idle(r: SpaRouter): Promise<void> {
 	const give_up = performance.now() + 5000;
 	while (performance.now() < give_up) {
 		await tick();
-		if (r.nav.kind === 'idle') {
+		if (r.nav.$kind === 'idle') {
 			await tick();
 			await tick();
-			if (r.nav.kind === 'idle') return;
+			if (r.nav.$kind === 'idle') return;
 		}
 	}
-	throw new Error(`the router is still ${r.nav.kind}`);
+	throw new Error(`the router is still ${r.nav.$kind}`);
 }
 
 async function click(r: SpaRouter, href: string): Promise<void> {

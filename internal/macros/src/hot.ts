@@ -1,6 +1,6 @@
 /**
  * The places a `$hot` function allocates on purpose, each named with its reason. A hot function
- * names one with `$hot.allow('<name>', expr)`; any other allocation in it fails the build. The list
+ * names one with `$hot.$allow('<name>', expr)`; any other allocation in it fails the build. The list
  * is closed: a new exception is a change to this table, reviewed like code.
  *
  * @packageDocumentation

@@ -251,7 +251,13 @@ function kind_of(node: Node, parent: Node | null, above: readonly Node[]): SiteK
 			if ((name === 'error' || name === 'close') && object !== null && /controller/i.test(object))
 				return 'stream';
 			if (name === 'postMessage' || name === 'sendBeacon') return 'message';
-			if (name === 'move' && member && args.length >= 2 && names_state(args[0])) return 'refused';
+			if (
+				(name === 'move' || name === '$move') &&
+				member &&
+				args.length >= 2 &&
+				names_state(args[0])
+			)
+				return 'refused';
 			if (name === 'timingSafeEqual') return 'crypto';
 			if (name === 'verify' && object !== null && /crypto|subtle|hmac/i.test(object))
 				return 'crypto';

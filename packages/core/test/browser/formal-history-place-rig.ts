@@ -305,7 +305,7 @@ function seen(r: SpaRouter) {
 		asked,
 		left,
 		fetched: [...fetched],
-		nav: r.nav.kind
+		nav: r.nav.$kind
 	};
 }
 
@@ -368,16 +368,16 @@ function describe(s: State, t: State): string {
 async function settle(r: SpaRouter, pops_before: number, popped: boolean): Promise<string | null> {
 	const give_up = performance.now() + FAIL_AFTER_MS;
 	while (performance.now() < give_up) {
-		if ((!popped || pops > pops_before) && r.nav.kind === 'idle') {
+		if ((!popped || pops > pops_before) && r.nav.$kind === 'idle') {
 			await tick();
 			await tick();
-			if (r.nav.kind === 'idle') return null;
+			if (r.nav.$kind === 'idle') return null;
 		}
 		await tick();
 	}
 	return popped && pops === pops_before
 		? 'the router never heard the popstate'
-		: `the router is still ${r.nav.kind}`;
+		: `the router is still ${r.nav.$kind}`;
 }
 
 /** Walks one walk of `plan`; what differed, or null. */

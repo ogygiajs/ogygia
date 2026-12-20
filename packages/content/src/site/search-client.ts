@@ -36,14 +36,14 @@ const worker_life = $machine<{ starting: {}; up: {}; ending: {}; ended: {} }>()(
 type WorkerLife = RunOf<typeof worker_life>;
 
 function heard(life: WorkerLife, worker: Worker): void {
-	if (life.move('starting', 'up')) life.visit().defer(() => worker.terminate());
-	else life.move('ending', 'ended');
+	if (life.$move('starting', 'up')) life.visit().defer(() => worker.terminate());
+	else life.$move('ending', 'ended');
 }
 
 function end(life: WorkerLife, worker: Worker): void {
-	if (life.move('up', 'ended')) return;
+	if (life.$move('up', 'ended')) return;
 	// @why WebKit on Linux breaks its network process when a module worker is terminated while it still loads its modules (#2841) (test: test/search-client.test.ts › a client destroyed while its worker still loads leaves the worker alone until it has loaded, then ends it)
-	if (life.move('starting', 'ending')) life.visit().defer(() => worker.terminate());
+	if (life.$move('starting', 'ending')) life.visit().defer(() => worker.terminate());
 }
 
 type Link = { worker: Worker; life: Scope };
@@ -104,8 +104,8 @@ export class SearchClient {
 		this.#url = opts.endpoint ?? `${base}/search.json`;
 
 		this.ready = Promise.race([
-			this.#state.wait('ready').then((s) => s !== STALE),
-			this.#state.wait('failed').then(() => false)
+			this.#state.$wait('ready').then((s) => s !== STALE),
+			this.#state.$wait('failed').then(() => false)
 		]).then((ok) => {
 			if (!ok) throw this.#error();
 		});
@@ -133,7 +133,7 @@ export class SearchClient {
 	destroy(): void {
 		if (this.#state.now.kind === 'destroyed') return;
 		this.#drop_link();
-		this.#state.go('destroyed');
+		this.#state.$go('destroyed');
 		this.#reject_all();
 	}
 
@@ -145,7 +145,7 @@ export class SearchClient {
 			worker = new Worker(new URL('./search-worker.js', import.meta.url), { type: 'module' });
 		} catch (cause) {
 			const error = cause instanceof Error ? cause : new Error(String(cause));
-			this.#state.go('failed', { error, attempt });
+			this.#state.$go('failed', { error, attempt });
 			return null;
 		}
 		const boot = createRun(worker_life);
@@ -173,21 +173,21 @@ export class SearchClient {
 			this.#fail(new Error(e.message || `search worker failed to start (${this.#url})`));
 		};
 		const link = { worker, life };
-		this.#state.go('loading', { attempt, link });
+		this.#state.$go('loading', { attempt, link });
 		worker.postMessage({ type: 'load', url: this.#url });
 		return link;
 	}
 
 	#loaded(): void {
 		const s = this.#state.now;
-		if (s.kind === 'loading') this.#state.go('ready', { link: s.link, attempt: s.attempt });
+		if (s.kind === 'loading') this.#state.$go('ready', { link: s.link, attempt: s.attempt });
 	}
 
 	/** A query was answered: the worker works, so a later crash starts the tries over. */
 	#answered(): void {
 		const s = this.#state.now;
 		if (s.kind === 'ready' && s.attempt !== 0)
-			this.#state.go('ready', { link: s.link, attempt: 0 });
+			this.#state.$go('ready', { link: s.link, attempt: 0 });
 	}
 
 	/** Why queries are refused now. */
@@ -202,7 +202,7 @@ export class SearchClient {
 		const s = this.#state.now;
 		if (s.kind !== 'loading' && s.kind !== 'ready') return;
 		this.#drop_link();
-		this.#state.go('failed', { error, attempt: s.attempt });
+		this.#state.$go('failed', { error, attempt: s.attempt });
 		this.#reject_all();
 	}
 

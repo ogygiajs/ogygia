@@ -219,7 +219,7 @@ export class Collection<
 	 */
 	#dispose(): void {
 		if (this.#life.now.kind === 'disposed') return;
-		this.#life.go('disposed');
+		this.#life.$go('disposed');
 		this.#in_graph.close(); // (it leaves the graph)
 		// its watchers end (see watchChanges)
 		this.#disposals++;
@@ -228,7 +228,7 @@ export class Collection<
 
 	/** A disposed collection read again: back in the graph, to start when its catalog is needed. */
 	#awake(): void {
-		if (this.#life.move('disposed', 'idle')) {
+		if (this.#life.$move('disposed', 'idle')) {
 			this.#in_graph = scope();
 			GRAPH.all.add(this as unknown as Collection<Record<string, unknown>>, this.#in_graph);
 		}
@@ -506,7 +506,7 @@ export class Collection<
 		this.#awake();
 		if (this.#life.now.kind !== 'running') {
 			this.#visits.bump();
-			this.#life.go('running', {
+			this.#life.$go('running', {
 				stamp: this.#visits.stamp(),
 				start: flights({
 					name: 'content-collection start',

@@ -2552,7 +2552,7 @@
 			"name": "treats state names like Object.prototype keys as plain names"
 		},
 		{
-			"site": "packages/machine/src/run.ts > Run > wait > throw:0",
+			"site": "packages/machine/src/run.ts > Run > $wait > throw:0",
 			"reason": "`throw machine_error('machine_unknown_state', { name: this._def.name, …`: proved: the throw removed turns the test red, twice",
 			"test": "packages/machine/test/machine.test.ts",
 			"name": "throws in dev for a state that does not exist"
@@ -7617,7 +7617,7 @@
 		},
 		{
 			"site": "packages/core/src/server/stream-regions.ts > batch_stream > start > stale:0",
-			"why": "the renders' task is STALE only when the batch's streaming visit ended, and the batch leaves streaming only for cancelled (the request's owner ended, or the stream was cancelled). Without the check, `batch.move('streaming', 'ended')` right after it is refused (the batch is cancelled) and returns at the same point: no done parcel, no close of a cancelled stream (test: batch-stream-cancel.test.ts › cancelled after its first hole: the holes not started never start, and no late write throws)."
+			"why": "the renders' task is STALE only when the batch's streaming visit ended, and the batch leaves streaming only for cancelled (the request's owner ended, or the stream was cancelled). Without the check, `batch.$move('streaming', 'ended')` right after it is refused (the batch is cancelled) and returns at the same point: no done parcel, no close of a cancelled stream (test: batch-stream-cancel.test.ts › cancelled after its first hole: the holes not started never start, and no late write throws)."
 		},
 		{
 			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > throw:0",

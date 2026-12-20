@@ -5,6 +5,7 @@
 
 import { compiler_boundary } from './rules/compiler-boundary.ts';
 import { dispose_by_close } from './rules/dispose-by-close.ts';
+import { dollar_members } from './rules/dollar-members.ts';
 import { downloads_heard } from './rules/downloads-heard.ts';
 import { fake_timers_whole } from './rules/fake-timers-whole.ts';
 import { html_sink } from './rules/html-sink.ts';
@@ -49,6 +50,7 @@ export default {
 		'fake-timers-whole': fake_timers_whole,
 		'no-wall-clock-budget': no_wall_clock_budget,
 		'downloads-heard': downloads_heard,
+		'dollar-members': dollar_members,
 		'one-signed-hop': one_signed_hop,
 		'prefer-class-for-state': prefer_class_for_state,
 		'runes-as-fields': runes_as_fields,
