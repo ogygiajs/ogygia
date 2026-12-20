@@ -46,7 +46,6 @@ export function profiler_maps_plugins(): VitePlugin[] {
 		// Kit's sequential closeBundle hands the output to the adapter
 		closeBundle: {
 			order: 'pre',
-			sequential: true,
 			handler() {
 				if (!pending) return;
 				const { dir, bundle, written } = pending;

@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { stub_of } from '../src/stubs.ts';
 import {
 	changes_of,
 	file_of_function,
+	LEDGER,
 	gate_closure,
 	module_graph,
 	plan,
@@ -79,7 +82,59 @@ test('changesets, docs, lint config and other workflows never widen the scope', 
 		UNITS,
 		NO_GATE
 	);
-	assert.deepEqual(changes, { everything: false, paths: new Set(['packages/core/src/a.ts']) });
+	assert.deepEqual(changes, {
+		everything: false,
+		paths: new Set(['README.md', 'packages/core/src/a.ts'])
+	});
+});
+
+test('a Markdown file outside every package is placed like a package file, not a reason to run everything', () => {
+	const changes = changes_of(
+		['internal/notes/FORMAL.md', '.claude/skills/ogygia/SKILL.md'],
+		UNITS,
+		NO_GATE
+	);
+	assert.deepEqual(changes, {
+		everything: false,
+		paths: new Set(['internal/notes/FORMAL.md', '.claude/skills/ogygia/SKILL.md'])
+	});
+	const g = graph_of({
+		'packages/core/bench/a.bench.ts': `const doc = new URL('../../../internal/notes/FORMAL.md', import.meta.url);`,
+		'packages/core/bench/b.bench.ts': ``,
+		'internal/notes/FORMAL.md': ``
+	});
+	const picked = plan({
+		changed: new Set(['internal/notes/FORMAL.md']),
+		benches: ['packages/core/bench/a.bench.ts', 'packages/core/bench/b.bench.ts'].map((file) => ({
+			file,
+			reached: reach([file], g)
+		})),
+		tests: [],
+		fresh: [],
+		contracts: []
+	});
+	assert.deepEqual(picked.benches, ['packages/core/bench/a.bench.ts']);
+});
+
+test("a change to the exemption ledger widens nothing, though the gate's own run reads it", () => {
+	const units = [...UNITS, unit('internal/heisenbench', 'hb')];
+	const gate = new Set([LEDGER, 'internal/heisenbench/src/unmeasured.ts']);
+	assert.deepEqual(changes_of([LEDGER, 'packages/core/src/a.ts'], units, gate), {
+		everything: false,
+		paths: new Set(['packages/core/src/a.ts'])
+	});
+});
+
+test('the exemption ledger the scope names is the file the gate reads', () => {
+	assert.ok(existsSync(fileURLToPath(new URL(`../../../${LEDGER}`, import.meta.url))));
+});
+
+test("a document in the gate's folder that no gate file loads is not in its closure", () => {
+	const g = graph_of({
+		'internal/heisenbench/src/unmeasured.ts': ``,
+		'internal/heisenbench/README.md': ``
+	});
+	assert.ok(!gate_closure(g).has('internal/heisenbench/README.md'));
 });
 
 test('a bare specifier resolves every condition of its exports entry, and dist maps to src', () => {
@@ -199,7 +254,7 @@ test('a test that never reaches the changed file is out of scope', () => {
 
 test("the gate's closure is what its own files and the packages' tsdown configs run, through macros", () => {
 	const g = graph_of({
-		'internal/heisenbench/src/unmeasured.ts': `import './macros.ts';`,
+		'internal/heisenbench/src/unmeasured.ts': `import './macros.ts'; const x = new URL('../unmeasured.json', import.meta.url);`,
 		'internal/heisenbench/src/macros.ts': `import '../../macros/src/plugin.ts'; const s = new URL('../../../packages/core/src/', import.meta.url);`,
 		'internal/heisenbench/unmeasured.json': ``,
 		'internal/macros/src/plugin.ts': ``,
