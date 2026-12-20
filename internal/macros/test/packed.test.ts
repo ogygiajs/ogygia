@@ -21,6 +21,20 @@ describe('a packed package', () => {
 		).toEqual(['dist/a.js: $dev is a macro, left uncompiled.']);
 	});
 
+	test('a $machine definition left uncompiled is refused under every macro name', () => {
+		expect(
+			packed_problems(
+				[
+					{
+						path: 'dist/server/cookie-carry.js',
+						text: "const CARRY = $machine()({ name: 'cookie carry', initial: 'recording', steps: { recording: ['sent'], sent: [] } });"
+					}
+				],
+				{}
+			)
+		).toEqual(['dist/server/cookie-carry.js: $machine is a macro, left uncompiled.']);
+	});
+
 	test('a declaration that names a macro is refused, by line', () => {
 		expect(
 			packed_problems(

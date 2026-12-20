@@ -404,7 +404,9 @@ state graph, and after each step compares what the code shows with the design's 
 | QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 1961  |
 | Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
 | Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
+| MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn    | 11060  | 47367 | 17286 |
 | Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
+| ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                    | 13429  | 34412 | 5441  |
 | Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)  | 531    | 1490  | 808   |
 | FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)     | 603    | 3152  | 1     |
 | FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                           | 111    | 482   | 1     |
@@ -877,7 +879,10 @@ does; a send's tries are held until the design answers each (applied, applied wi
 or not applied), and the receiver is the rig's, which drops a second copy of an id (so
 `no_dedupe` is in the rig's `unseen`: only the rig's own receiver could break it); a handler
 throws as it starts, or takes its turn and waits on a plain `await` (which keeps the turn) for the
-design's next step of it: post, `turn.wait(work)` or end. Timers are the rig's (`Timers`, in
+design's next step of it: post, `turn.wait(work)` or end (MailboxWaits' handler may also fail,
+and never awaits its waits: it calls `turn.wait` and hears each on its own, so its code goes on as
+the design's does; its second wait is the rig's call on the same turn, from outside it; a
+rejection left unhandled is counted by the handler that rejected). Timers are the rig's (`Timers`, in
 `formal-rig.ts`): each one the code sets is kept with its delay and the time it is due on the
 rig's clock, and fires only on the design's step (the queue's deadline timer on `TimerRuns`, and
 only the timers due by then; a send's deadline, the pending timer of the policy's deadline length
@@ -898,7 +903,9 @@ said (`machine_queue_start_failed` and `machine_mailbox_handler_failed` by the j
 that threw; any other is a difference). Their walks, forks and walks told apart are about
 100,000 steps and take about 35 s in all (most of it drawing the graphs at three jobs, items or
 handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
-`resume_cuts_line` and `late_wait_ends_turn` are walked).
+`resume_cuts_line` and `late_wait_ends_turn` are walked). MailboxWaits adds about 170,000 steps
+to the main walks and about 600,000 to its forks and walks told apart, about 60 s more in all, most
+of it drawing its graphs (two handlers, each with two waits that may be out at once).
 
 The QueueRules rig drives a `passQueue()` with the rules the page's downloads use (`priority`,
 `ready`, windows, and a budget of `ms: 0` with `defer`), in a smaller shape: a `max` of 2 (the
@@ -916,7 +923,8 @@ walks told apart take about 40 s of test time in all, most of it drawing its pla
 
 The machine's rigs of Scope and Flights run the same way, beside them. The Scope rig drives four
 real scopes (`top`, its `child()`ren `mid` and `side`, side the newer, and `mid`'s child `leaf`)
-through `defer`, `close` and `signal` (no listener, timer, observer, `adopt` or `task`). A cleanup
+through `defer`, `close` and `signal` (no listener, timer, observer, `adopt` or `task`: listeners,
+timers and tasks are the ScopeHolds rig's, below). A cleanup
 is the rig's own code: it does, when the code calls it, what the design's step that runs it does
 (nothing, close the scope the step names, open, closed or still closing, and throw on what that
 close threw, give a scope a cleanup, or throw), and each scope's signal has a
@@ -925,7 +933,19 @@ reads ahead from the walk: the cleanups the code runs and the signals it aborts 
 be, in order, the ones the design's steps up to the next rest run and abort. After the call it
 compares each scope's `closed` and `signal.aborted`, and what the app's close threw (each cleanup's
 throw, out of the AggregateErrors around it, once). `close_reruns` (its graph has no end) and
-`return_bottom_only` (no walk from where it forks reaches a rest) are in its `unseen`. The Flights
+`return_bottom_only` (no walk from where it forks reaches a rest) are in its `unseen`. The ScopeHolds
+rig drives one real scope through what Scope's leaves out: hold 1 is a capture listener on a real
+`EventTarget` (given as `{ capture: true }`), hold 2 a listener on a Node-style emitter, hold 3 a
+`timeout` on the rig's `Timers`; each returns its early release, which the app, the listener on the
+signal and the cleanup may call. A hold the design gives with a release that throws is set on a
+target whose removal (or the timer's clear) lets go of it and then throws. A task's work waits on a
+promise the rig settles on the design's landing, or closes its scope before it returns. As Scope's,
+it reads ahead from the walk: the signal aborting, each removal and the cleanup running, in order,
+must be what the design's steps up to the next rest do. After each call the code's microtasks run
+out, and it compares `closed` and `signal.aborted`; for each hold whether it is still held (an event
+dispatched to the target is heard, the emitter has it, the timer is set) and how many removals the
+code made; each task's outcome and whether its work ran; the cleanup; and what each close threw.
+`release_spins` (no walk from where it forks reaches a rest) is in its `unseen`. The Flights
 rig drives a real `flights()` of one key, with `keep` made from the answer and a `retry` policy of
 the design's tries (the standard waits, no jitter, a deadline of 10 s; at the design's 2 tries only
 the first wait, 200 ms, is walked), through
@@ -1140,7 +1160,7 @@ type says it (a model has a `rig` or an `unrigged`, never both, never neither), 
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
 LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
-Queue, QueueRules, Outbox, Mailbox, Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
+Queue, QueueRules, Outbox, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
 are unrigged.
 
@@ -2055,13 +2075,21 @@ bug yet, tracked in #2375:
   a try the deadline aborts that the receiver still applies.
 - **Mailbox:** a handler that loops on `turn.wait` for ever while the others still get their
   turns (`turn.wait` "ends the turn ... then queues for a turn again", so the box serves the rest
-  meanwhile). The model bounds each handler to `MaxWaits` waits, so every handler's work ends, and
-  cannot say this. A handler that throws or rejects after its first wait (an unhandled rejection
-  for a post, the ask's rejection for an ask) is not modelled: only a throw as it starts. The
-  rig does not tell the design's `settled` apart from `waiting`: the code settles a handler's work
-  and takes it back in one run of microtasks, so the rig's `settles` step does nothing and its
-  `pc_of` reads `settled` as `waiting`. Code that settled the work but never took the handler back
-  is seen only on the next step, `taken_back`.
+  meanwhile). The models bound each handler to `MaxWaits` waits, so every handler's work ends, and
+  cannot say this. Mailbox orders the turns of three handlers with one wait out each; MailboxWaits
+  takes the waits apart at two handlers: two waits out at once (the second from outside the turn,
+  one in all), a rejection heard in the turn, a handler that fails after it began (an unhandled
+  rejection for a post, the ask's rejection for an ask), one whose code ends while a wait is out,
+  and a box whose owner had already closed. Neither walks: three handlers with two waits out each
+  (over a million states, so `resume_cuts_line` is told apart by Mailbox's rig alone); `box.wait`
+  from outside any turn (the code takes the same branch as a wait of a handler that ended); work
+  that gives `STALE` (Whole's); the stack depth of a long run of sync handlers (#342: a step of the
+  design is the whole drain, and `mailbox.test.ts` holds the flat stack); the order across the
+  boxes of several owners (nothing is promised: each owner's box is its own); and the close as one
+  of a scope's cleanups among others (Scope's). The rigs do not tell a design's `settled` apart
+  from `waiting`: the code settles a wait's work and hands it back in one run of microtasks, so the
+  rig's `settles` step does nothing and reads `settled` as `waiting`. Code that settled the work
+  but never handed the wait back is seen only on the next step, `taken_back`.
 - **Flights:** a retry policy's jitter (the waits between tries are the standard ones, with
   none); a try the deadline aborted whose work lands later; a listener of `onRaise` that throws
   (reported, and the join goes on). A flight's priority is two values (0 and 1), enough to raise
@@ -2074,10 +2102,10 @@ bug yet, tracked in #2375:
   deadline's timer firing with a try out and tries left (`under_policy`, policy.ts) is not walked
   (the rig fails that try by the clock instead); a weight of 0 (an answer `flights.ts` keeps) is not
   in FlightsRoom; `backoff: 0` is not modelled.
-- **Scope:** what a scope holds besides cleanups (listeners, timers, observers, disposables, an
-  async disposal that fails); a listener on a scope's signal that closes a scope or gives one a
-  cleanup (the design's abort calls no app code); a cleanup given to a closed scope that throws (to
-  the caller of `defer`); more than two children of one scope. The rig runs at 2 cleanups (at 3 its
+- **Scope:** what a scope holds besides cleanups, and a listener on its signal, are ScopeHolds';
+  a cleanup given to a closed scope that throws (to the caller of `defer`); more than two children
+  of one scope; a child opened from a cleanup of a closing scope (the shared closed scope,
+  `child()` of a closed one; `test/scope.test.ts`). The rig runs at 2 cleanups (at 3 its
   plan takes about 2 minutes to draw). Code whose `close()` of a scope still closing runs the
   close again differs from the design only with a third cleanup left after it, so nothing catches
   it today: closing a scope whose close is running is walked, but the real code is never run at 3
@@ -2085,6 +2113,16 @@ bug yet, tracked in #2375:
   parent caught before and the child hands its own errors to its caller, while the design saves the
   child's errors into the parent; both reach the app's close with the same errors, so no check
   tells them apart.
+- **ScopeHolds:** observers and disposables (a cleanup each, so Scope's order is theirs); an async
+  disposal, and whether its failure is reported or thrown to `await using` (it settles after the
+  close returns, so it is no step of the close's; `test/scope.test.ts`); `every`, `'frame'` and
+  `'idle'` (held and let go as a `timeout` is); a timer that fires and a `once` listener that
+  hears (each lets go of itself: no release of the close's, and `test/scope.test.ts` shows a
+  long-lived scope holds none); a non-capture DOM listener (`test/scope.test.ts`); a throw in the
+  listener on the signal (the platform's, never the close's); children (Scope's). One scope, so a
+  close made in app code inside a close finds it closed: how closes nest is Scope's. Its order
+  between what a scope holds and its cleanups (listeners and timers first, in the order they came,
+  then the cleanups) is the code's, walked by the rig, and no promise: the docs say "then the rest".
 - **Federation:** everything but signed calls, the replay memory, a signed request's redirect, a
   peer's page reads as mounts make them, a publish's thaw notices, the deploy thaw, the peer probe
   and the holes that forward to a peer's region endpoints (the list ends "The federation's

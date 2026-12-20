@@ -4,7 +4,8 @@
  * `leaf = mid.child()`, driven along every step of the design Scope
  * (internal/formal/designs/Scope.tla). The lines it walks: `child()`, `defer(cleanup)` (on an open
  * scope and on a closed one), `close()` (from the app and from inside a cleanup) and `signal`. It
- * walks no listener, timer, observer, `adopt`, `task` or `await using`.
+ * walks no listener, timer, observer, `adopt`, `task` or `await using`: listeners, timers and tasks
+ * are the ScopeHolds rig's (formal-scope-holds-rig.ts).
  *
  * Each walk has scopes of its own. A cleanup is the rig's own code: given as the design gives it
  * (`defer`), it does, when the code calls it, what the design's step that runs it does: nothing,

@@ -63,7 +63,7 @@ export interface Rig {
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, Mailbox,
- *  Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
+ *  MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
  *  KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
@@ -485,6 +485,85 @@ export const MODELS: readonly Model[] = [
 					"its graph has no end: a scope never marked closed is closed again by each cleanup that closes it, and each close adds a frame, so no plan can be drawn. The rig compares each scope's `closed` after every call of the code, so code that marks a scope closed late differs on its own walks",
 				return_bottom_only:
 					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. A close made inside a close is walked on the main walks, and code whose nested close never returns leaves the cleanups after it unrun there'
+			}
+		}
+	},
+	{
+		name: 'ScopeHolds',
+		code: ['packages/machine/src/scope.ts'],
+		states: 47390,
+		constants: { Holds: '{1, 2, 3}', Tasks: '{1, 2}' },
+		invariants: ['RunsOnce', 'LetGo', 'StaleOnceClosed'],
+		properties: [
+			'NeverSet',
+			'StaleWithoutRunning',
+			'ReleasedAtOnce',
+			'SignalFirst',
+			'AnswersWhileOpen',
+			'ThrowsWhatThrew'
+		],
+		liveness: ['ClosesReturn'],
+		bugs: [
+			{
+				name: 'release_twice',
+				breaks: 'RunsOnce',
+				what: 'a close lets go again of a listener or a timer its early release let go of already'
+			},
+			{
+				name: 'throw_stops_rest',
+				breaks: 'LetGo',
+				what: "a release that throws ends the close's releases, so what the scope held after it stays held"
+			},
+			{
+				name: 'set_after_close',
+				breaks: 'NeverSet',
+				what: 'a listener or a timer given to a closed scope is set'
+			},
+			{
+				name: 'task_runs_closed',
+				breaks: 'StaleWithoutRunning',
+				what: 'a task started on a closed scope runs its work before it gives STALE'
+			},
+			{
+				name: 'release_late',
+				breaks: 'ReleasedAtOnce',
+				what: 'an early release does not let go: what it releases stays held until the close'
+			},
+			{
+				name: 'release_first',
+				breaks: 'SignalFirst',
+				what: 'a close lets go of its listeners and timers before it aborts its signal'
+			},
+			{
+				name: 'task_hangs',
+				breaks: 'StaleOnceClosed',
+				what: 'a close does not settle the tasks still waiting: each waits for its work, which may never land'
+			},
+			{
+				name: 'answer_after_close',
+				breaks: 'AnswersWhileOpen',
+				what: 'a task whose work lands after its scope closed gives what landed: the close does not settle it and the landing does not read the signal'
+			},
+			{
+				name: 'release_throw_lost',
+				breaks: 'ThrowsWhatThrew',
+				what: "a release's throw is caught and dropped: the close throws only its cleanup's"
+			},
+			{
+				name: 'release_spins',
+				breaks: 'ClosesReturn',
+				what: 'a release that throws sends the close back to take what the scope holds, which still holds it, for ever'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Holds: '{1, 2, 3}', Tasks: '{1}' },
+			rests: (s) => s.phase === 'none',
+			test: 'packages/machine/test/formal-scope-holds.node.test.ts',
+			apart: 'packages/machine/test/formal-scope-holds-apart.node.test.ts',
+			unseen: {
+				release_spins:
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. A release that throws is walked on the main walks, and code that never ends its close there never returns the call'
 			}
 		}
 	},
@@ -1720,6 +1799,12 @@ export const MODELS: readonly Model[] = [
 		],
 		properties: ['DroppedNeverRuns', 'JoinsAtTheBack', 'LateTakesNoTurn'],
 		liveness: ['GetsItsTurn'],
+		unread: {
+			'MailboxPromise!AskRejects':
+				'MailboxWaits checks it: a handler that fails after it began is that design’s, at two handlers',
+			'MailboxPromise!RejectionHeard':
+				'MailboxWaits checks it: a handler that fails after it began is that design’s, at two handlers'
+		},
 		bugs: [
 			{
 				name: 'post_runs_nested',
@@ -1798,6 +1883,92 @@ export const MODELS: readonly Model[] = [
 				late_wait_ends_turn: { Handlers: '{1, 2, 3}', MaxWaits: '0' }
 			},
 			unseen: {}
+		}
+	},
+	{
+		name: 'MailboxWaits',
+		code: ['packages/machine/src/mailbox.ts'],
+		states: 35188,
+		constants: { Handlers: '{1, 2}', MaxWaits: '2' },
+		invariants: ['OneTurn', 'NothingStuck', 'SettledOnceClosed', 'RejectionHeard', 'AskAnswered'],
+		properties: ['JoinsAtTheBack', 'OutsideWaitTakesNoTurn'],
+		liveness: ['GetsItsTurn', 'WaitHeard'],
+		unread: {
+			'MailboxPromise!InOrderPosted':
+				'Mailbox checks it, at three handlers: the waits here change no order a handler starts in',
+			'MailboxPromise!DroppedNeverRuns':
+				'Mailbox checks it, at three handlers: the waits here drop nothing the close does not drop there',
+			'MailboxPromise!ThrowHeard':
+				'Mailbox checks it, at three handlers: a throw as a handler starts goes as it goes there'
+		},
+		bugs: [
+			{
+				name: 'reject_skips_turn',
+				breaks: 'OneTurn',
+				what: 'a wait whose work rejects is heard at once, outside the turn, while another handler holds it'
+			},
+			{
+				name: 'pass_ends_drain',
+				breaks: 'NothingStuck',
+				what: 'a queued wait of a handler whose code already ended ends the drain, so the jobs queued after it never get the turn'
+			},
+			{
+				name: 'close_keeps_waits',
+				breaks: 'SettledOnceClosed',
+				what: "the owner's close leaves a handler's waits out, the one from outside its turn among them, instead of giving them STALE"
+			},
+			{
+				name: 'reject_unheard',
+				breaks: 'RejectionHeard',
+				what: 'a posted handler that rejects is swallowed, not left an unhandled rejection'
+			},
+			{
+				name: 'ask_reject_hangs',
+				breaks: 'AskAnswered',
+				what: 'an ask whose handler rejects is never answered, instead of rejecting with its error'
+			},
+			{
+				name: 'resume_cuts_line',
+				breaks: 'JoinsAtTheBack',
+				what: 'a wait that settled goes to the front of the queue, ahead of the jobs queued before it'
+			},
+			{
+				name: 'outside_wait_ends_turn',
+				breaks: 'OutsideWaitTakesNoTurn',
+				what: "a handler's second wait, from outside its turn (it is already waiting, or its code ended), ends the turn of the handler holding it (#341)"
+			},
+			{
+				name: 'post_lost_when_busy',
+				breaks: 'GetsItsTurn',
+				what: 'a handler posted while a turn is held is marked queued but never put in the queue, so it never runs'
+			},
+			{
+				name: 'busy_take_back_lost',
+				breaks: 'WaitHeard',
+				what: 'a wait that settled while another handler holds the turn is never queued, so its handler never hears it'
+			},
+			{
+				name: 'reject_keeps_turn',
+				breaks: DEADLOCK,
+				what: 'a handler that rejects keeps the turn, so the queue never moves'
+			},
+			{
+				name: 'ended_wait_takes_turn',
+				breaks: DEADLOCK,
+				what: 'a wait of a handler whose code already ended takes the turn when it is heard, and nothing ever ends that turn'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Handlers: '{1, 2}', MaxWaits: '1' },
+			rests: (s) => s.holder === 0 && (s.queue as unknown[]).length === 0,
+			test: 'packages/machine/test/formal-mailbox.node.test.ts',
+			apart: 'packages/machine/test/formal-mailbox-apart.node.test.ts',
+			bug_sizes: {},
+			unseen: {
+				resume_cuts_line:
+					"at two handlers no queue holds a job ahead of a wait's: only one handler waits behind the one holding the turn, and its waits are heard together; three handlers is over a million states, too many to draw. Mailbox's rig tells the same bug apart at three handlers, on the same line of the code"
+			}
 		}
 	},
 	{

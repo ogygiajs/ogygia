@@ -25,6 +25,7 @@ AfterWhatIsAhead(queue, next) == IsPrefix(SelectSeq(queue, LAMBDA x : x \in Rang
 \* post(handler): "else after what is ahead of it" / "A post during a turn runs after it" /
 \* turn.wait(work): "Ends the turn while work settles, then queues for a turn again": a queued
 \* handler, and one that waits, gets its turn, unless closing dropped it or made it STALE.
+\* "Rejections throw back in the turn": a wait that rejects is heard as one that gives a value is.
 AsksATurn(asks, runs, dropped) == asks
 GetsATurn(asks, runs, dropped) == runs \/ dropped
 \* post(handler): "A handler that throws when it runs at once throws to the poster; one that ran
@@ -37,6 +38,14 @@ ThrowHeard(threw, said) == threw => said \in {"poster", "reported"}
 AskAnswered(dropped, done, answer) ==
     /\ dropped => answer = "stale"
     /\ done => answer = "value"
+
+\* ask(handler): "`post`, and the handler's value: rejects with its error, `STALE` when it was
+\* dropped."
+AskRejects(failed, answer) == failed => answer = "error"
+
+\* "One posted (not asked) that rejects later is an unhandled rejection, as a direct call's would
+\* be."
+RejectionHeard(failed, said) == failed => said = "unhandled"
 
 \* "A wait from anyone else (a second wait of a handler already waiting, a timer it left behind after
 \* it ended, `box.wait` from outside any turn) ends nobody's turn (#341)." / wait(work): "It ends
