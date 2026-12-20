@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { judge, plan, read_report, runs_for } from './stable-tests.ts';
+import { judge, plan, read_report, runs_for, WALKS_A_DESIGN } from './stable-tests.ts';
 
 const CONFIGS = new Set(['packages/core', 'packages/machine', 'internal/sim']);
 
@@ -82,4 +82,25 @@ test("vitest's JSON report reads as test → passed, skips left out, a file that
 		'a.test.ts › two': false,
 		'b.test.ts (did not load)': false
 	});
+});
+
+test('a test file that walks a design is not repeated, its neighbours still are', () => {
+	const rigs = [
+		'const plan = await commands.formal_rig(NAME);',
+		'const plans = await commands.formal_rig_clean(NAME, bugs);',
+		'const plan = rig_plan(NAME) as unknown as Plan;'
+	];
+	for (const text of rigs) assert.ok(WALKS_A_DESIGN.test(text), text);
+	for (const text of [
+		"it('a rig plan is drawn', () => {})",
+		"import { rig_plan } from '../src/rigs.ts';"
+	])
+		assert.ok(!WALKS_A_DESIGN.test(text), text);
+	const walks = new Set(['packages/core/test/browser/formal-region-wake.test.ts']);
+	const groups = plan(
+		['packages/core/test/browser/formal-region-wake.test.ts', 'packages/core/test/a.test.ts'],
+		(dir) => CONFIGS.has(dir),
+		(file) => walks.has(file)
+	);
+	assert.deepEqual(Object.fromEntries(groups), { 'packages/core': ['test/a.test.ts'] });
 });

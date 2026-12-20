@@ -16,14 +16,28 @@ import path from 'node:path';
 const UNIT_TEST = /\.test\.[cm]?[jt]sx?$/;
 const VITEST_CONFIGS = ['vitest.config.ts', 'vitest.config.mts', 'vitest.config.js'] as const;
 
-/** The changed unit test files, grouped by the folder whose vitest config runs them. */
+/** A test file that walks a design (a formal rig: it asks for the design's plan and drives the code
+ *  along it). The plan fixes every step and the rig holds every timer, so a walk has no clock and no
+ *  order of its own for a repeat under load to vary, and its walks take minutes: a repeat would cost
+ *  the gate more than the rest of `check` while it proves nothing the run in `check` has not. */
+export const WALKS_A_DESIGN = /\b(?:rig_plan|formal_rig(?:_clean)?)\s*\(/;
+
+/** The changed unit test files, grouped by the folder whose vitest config runs them, those that walk
+ *  a design (`walks_a_design`, given a file's path) left out. */
 export function plan(
 	changed: readonly string[],
-	has_config: (dir: string) => boolean
+	has_config: (dir: string) => boolean,
+	walks_a_design: (file: string) => boolean = () => false
 ): Map<string, string[]> {
 	const groups = new Map<string, string[]>();
 	for (const file of changed) {
 		if (!UNIT_TEST.test(file) || file.includes('/fixtures/')) continue;
+		if (walks_a_design(file)) {
+			console.log(
+				`stable: ${file} walks a design (a replay with no clock or order of its own), not repeated`
+			);
+			continue;
+		}
 		let dir = path.posix.dirname(file);
 		while (dir !== '.' && !has_config(dir)) dir = path.posix.dirname(dir);
 		if (dir === '.') continue;
@@ -132,8 +146,10 @@ async function main(): Promise<void> {
 			})
 				.split('\n')
 				.filter(Boolean);
-	const groups = plan(changed, (dir) =>
-		VITEST_CONFIGS.some((c) => existsSync(path.join(root, dir, c)))
+	const groups = plan(
+		changed,
+		(dir) => VITEST_CONFIGS.some((c) => existsSync(path.join(root, dir, c))),
+		(file) => WALKS_A_DESIGN.test(readFileSync(path.join(root, file), 'utf8'))
 	);
 	const total = [...groups.values()].reduce((n, f) => n + f.length, 0);
 	if (total === 0) {
