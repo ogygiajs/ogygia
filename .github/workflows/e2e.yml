@@ -283,7 +283,7 @@ jobs:
           key: formal-plans-check-${{ runner.arch }}-${{ hashFiles('internal/formal/designs/**', 'internal/formal/promises/**', 'internal/formal/machines/**', 'internal/formal/src/**', 'pnpm-workspace.yaml') }}
 
       # Root `check` (build:lib + every package's check, every fixture app's and app's svelte-check
-      # with warnings failing, each package's test and e2e tsc) — the e2e suites alone never run it,
+      # with warnings failing, each package's test and e2e tsrs) — the e2e suites alone never run it,
       # which let type debt rot invisibly until upstream-watch tripped on it. Two tasks at a time:
       # every package's check runs its own vitest pool (core's with a browser), and turbo's default
       # ten at once on this 4-core runner starved them into timeouts.
@@ -321,11 +321,11 @@ jobs:
       # the simulator's own check, every test file of it (#2079: a file left out of the run rotted on
       # main), each finding it filed staying fixed among them (test/found, #1702): the palaestra's two
       # sim builds (rules on; a deploy's tests need both, #2962), its own build left as dst.yml builds
-      # it (v1, built last), then tsc and every test against them (a gen-pinned one needs its
+      # it (v1, built last), then tsrs and every test against them (a gen-pinned one needs its
       # generated app and skips here)
       - name: Build the palaestra twice (rules on)
         run: pnpm sim:builds
-      - name: The simulator's check (tsc, every test file)
+      - name: The simulator's check (tsrs, every test file)
         working-directory: internal/sim
         run: pnpm run check
 

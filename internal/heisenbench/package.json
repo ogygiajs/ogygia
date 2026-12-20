@@ -11,7 +11,7 @@
 	"devDependencies": {
 		"@types/node": "catalog:",
 		"svelte": "catalog:",
-		"typescript": "catalog:tsgo",
+		"tsrs": "catalog:",
 		"vitest": "catalog:"
 	},
 	"heisenbench": {

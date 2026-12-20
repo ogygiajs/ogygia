@@ -48,7 +48,7 @@
 	"scripts": {
 		"build": "tsdown",
 		"prepublishOnly": "pnpm run build",
-		"check": "tsc -p . && tsc -p test && vitest run",
+		"check": "tsrs -p . && tsrs -p test && vitest run",
 		"test": "vitest run"
 	},
 	"dependencies": {
@@ -57,13 +57,13 @@
 	"devDependencies": {
 		"@ogygia/config": "workspace:*",
 		"@types/node": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
 		"fast-check": "catalog:",
 		"playwright": "catalog:",
 		"rolldown": "catalog:",
 		"tsdown": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}

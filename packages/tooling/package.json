@@ -14,7 +14,7 @@
 		"./tsconfig.e2e.json": "./tsconfig.e2e.json"
 	},
 	"scripts": {
-		"check": "tsc -p . && vitest run",
+		"check": "tsrs -p . && vitest run",
 		"test": "vitest run"
 	},
 	"dependencies": {
@@ -23,7 +23,7 @@
 	"devDependencies": {
 		"@playwright/test": "catalog:",
 		"@types/node": "catalog:",
-		"@typescript/native": "catalog:tsgo",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	},

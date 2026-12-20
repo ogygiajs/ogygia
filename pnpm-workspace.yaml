@@ -49,8 +49,11 @@ catalog:
   rolldown: ^1.2.2
   tsdown: ^0.23.4
   typescript: ^6.0.3
-  # oxlint's type-aware rules (`oxlint --type-aware`: typescript/no-deprecated), on typescript-go
-  oxlint-tsgolint: 7.0.2005
+  # TypeScript 7's checker in Rust: its `tsrs` bin is every package's and app's type check
+  # (`tsrs -p …`), and its `tsrs-lint` runs oxlint's type-aware rules (oxlint finds it in the root's
+  # install). svelte-check and the libraries' d.ts emit load the `typescript` module, 6, above
+  # (svelte-check's peer range stops at 6). Exact: a new version can report differently.
+  tsrs: 7.1.0
   '@types/node': ^26.1.2
   magic-string: ^1.4.5
   estree-walker: ^3.0.3
@@ -130,13 +133,6 @@ catalogs:
     '@twinkleplop/twoslash-svelte': ^0.3.1
     svelte: ^5.56.8
     vite: ^8.2.4
-  # TypeScript 7 (the native compiler): the root's, and `@typescript/native` beside TypeScript 6 in
-  # every package and app that runs `tsc` (its `tsc` bin wins the name, so `tsc -p …` is 7), while
-  # svelte-check and the libraries' d.ts emit load the `typescript` module, 6 (svelte-check's peer
-  # range stops at 6).
-  tsgo:
-    typescript: ^7.0.2
-    '@typescript/native': npm:typescript@^7.0.2
   # Kit 3, read by core's kit-shim-surface test (internal/kit-sources), and the svelte its peers ask
   # for: its own importer, so they never move the versions ogygia and the apps resolve.
   # (and jumpstart's Kit 3 fixture app, packages/jumpstart/e2e/app-kit3)
