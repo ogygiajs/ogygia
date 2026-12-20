@@ -254,7 +254,7 @@ test('a test that never reaches the changed file is out of scope', () => {
 
 test("the gate's closure is what its own files and the packages' tsdown configs run, through macros", () => {
 	const g = graph_of({
-		'internal/heisenbench/src/unmeasured.ts': `import './macros.ts';`,
+		'internal/heisenbench/src/unmeasured.ts': `import './macros.ts'; const x = new URL('../unmeasured.json', import.meta.url);`,
 		'internal/heisenbench/src/macros.ts': `import '../../macros/src/plugin.ts'; const s = new URL('../../../packages/core/src/', import.meta.url);`,
 		'internal/heisenbench/unmeasured.json': ``,
 		'internal/macros/src/plugin.ts': ``,

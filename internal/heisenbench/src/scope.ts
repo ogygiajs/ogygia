@@ -20,7 +20,9 @@
  * holds every file under it; the specifiers the bench preload stubs lead to their stubs (./stubs.ts),
  * and a package's package.json is an edge of every import resolved through it. A change the graph
  * cannot place (the lockfile, the root package.json, a root config) runs everything, and so does a
- * change to a file the gate's own run loads (`gate_closure`).
+ * change to a file the gate's own run loads (`gate_closure`), but the exemption ledger, which only
+ * the gate step reads. A Markdown file outside every package is placed: a bench that names it reads
+ * it.
  *
  * @packageDocumentation
  */
@@ -44,7 +46,6 @@ export type Graph = ReadonlyMap<string, ReadonlySet<string>>;
 const INERT: readonly RegExp[] = [
 	/^\.changeset\//,
 	/^\.github\/(?!workflows\/heisenbench\.yml$)/,
-	/^[^/]+\.md$/,
 	/^\.oxlintrc\.json$/,
 	/^\.oxfmtrc\.json$/,
 	/^\.gitignore$/,
@@ -217,7 +218,9 @@ export type Changes =
 	| { everything: false; paths: Set<string> };
 
 /** `everything` when a changed path is one the gate's own run loads (`gate`, ./scope.ts
- *  `gate_closure`) or sits outside every unit and is not inert; else the changed paths. */
+ *  `gate_closure`) or sits outside every unit and is not inert; else the changed paths. A Markdown
+ *  file outside every unit is placed like a unit's file (a bench that names it reads it), and the
+ *  exemption ledger widens nothing: the gate step, which every run has, reads it at the head. */
 export function changes_of(
 	changed: readonly string[],
 	units: readonly Unit[],
@@ -225,12 +228,17 @@ export function changes_of(
 ): Changes {
 	const paths = new Set<string>();
 	for (const path of changed) {
+		if (path === LEDGER) continue;
 		if (gate.has(path)) return { everything: true, because: path };
 		if (unit_of(path, units)) {
 			paths.add(path);
 			continue;
 		}
 		if (INERT.some((re) => re.test(path))) continue;
+		if (path.endsWith('.md')) {
+			paths.add(path);
+			continue;
+		}
 		return { everything: true, because: path };
 	}
 	return { everything: false, paths };
@@ -242,14 +250,16 @@ export function reaches_any(reached: ReadonlySet<string>, wanted: ReadonlySet<st
 	return false;
 }
 
-/** The files the gate's own run loads: every file of the gate (internal/heisenbench, but its tests,
- *  which the workflow runs in a step of their own) and every package's tsdown config (which decides
+/** The files the gate's own run loads: every code file of the gate (internal/heisenbench, but its
+ *  tests, which the workflow runs in a step of their own) and every package's tsdown config (which decides
  *  what the macros compile for a bench), and all they run. A change to one can change any bench or
  *  test run. */
 export function gate_closure(graph: Graph): Set<string> {
 	const roots = [...graph.keys()].filter(
 		(f) =>
-			(f.startsWith('internal/heisenbench/') && !f.startsWith('internal/heisenbench/test/')) ||
+			(f.startsWith('internal/heisenbench/') &&
+				!f.startsWith('internal/heisenbench/test/') &&
+				CODE_EXT.test(f)) ||
 			/^packages\/[^/]+\/tsdown\.config\.ts$/.test(f)
 	);
 	return reach(roots, graph).run;
