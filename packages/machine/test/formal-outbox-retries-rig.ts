@@ -10,7 +10,9 @@
  * deadlines are the rig's own timers (`Timers`): a send's deadline is the pending timer of the
  * policy's deadline length set as its first try went out, a wait the pending timer of the policy's
  * wait length set as its try failed; each fires on the design's step, so no walk waits on the clock.
- * After each step the code's microtasks run out.
+ * After each step the code's microtasks run out. A send given up is two steps of the design (`giveUp`
+ * hears it, then its id is let go) and one of the code's: the puts and joins the design makes
+ * between them the rig makes from inside its `giveUp`, and it compares once the id is let go.
  *
  * Then it compares, for each item, what each put of its send now resolved to (out, true or false)
  * and that each put of an earlier send has its answer, how many tries `send` was handed for the send
@@ -46,10 +48,11 @@ type O = {
 	inorder: boolean;
 	put_order: [string, number][];
 	start_order: [string, number][];
+	ending: { who: string; moves: boolean };
 };
 
 type Step = {
-	kind: 'put' | 'join' | 'deadline' | 'applied' | 'fails' | 'wait_ends';
+	kind: 'put' | 'join' | 'deadline' | 'applied' | 'fails' | 'wait_ends' | 'release';
 	i: string;
 };
 
@@ -60,6 +63,8 @@ function step_of(s: O, t: O): Step {
 	const find = (test: (i: string) => boolean) => items.find(test);
 	const join = find((i) => t.joined[i] !== s.joined[i]);
 	if (join !== undefined) return { kind: 'join', i: join };
+	if (s.ending.who !== 'none' && t.ending.who === 'none')
+		return { kind: 'release', i: s.ending.who };
 	const late = find((i) => t.past[i] !== s.past[i]);
 	if (late !== undefined) return { kind: 'deadline', i: late };
 	const done = find((i) => s.phase[i] === 'trying' && t.result[i] === 'true');
@@ -81,7 +86,8 @@ const WORDS: Record<Step['kind'], string> = {
 	deadline: "'s deadline comes",
 	applied: "'s try is applied",
 	fails: "'s try is not applied",
-	wait_ends: "'s wait ends"
+	wait_ends: "'s wait ends",
+	release: "'s id is let go once giveUp returned"
 };
 
 export const describe_step = (s: State, t: State): string => {
@@ -119,6 +125,8 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 	const gave_up: Record<string, number> = {};
 	const sends: Record<string, Send[]> = {};
 	let kept: Answer | null = null;
+	let window: { i: string; steps: Step[]; at: number } | null = null;
+	let window_said: string | null = null;
 	const unclaimed = (ms: number, mine: Map<string, Timer>) => {
 		const claimed = new Set([...mine.values()].filter((x) => !x.cleared));
 		return timers.pending().filter((x) => x.ms === ms && !claimed.has(x));
@@ -131,7 +139,13 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 			id: (x) => x.id,
 			inOrder: states[0]!.inorder,
 			retry: policy({ attempts, backoff: [WAIT], jitter: 0, deadline: DEADLINE }),
-			giveUp: (x) => (gave_up[x.id] = (gave_up[x.id] ?? 0) + 1),
+			giveUp: (x) => {
+				gave_up[x.id] = (gave_up[x.id] ?? 0) + 1;
+				if (window === null || window.i !== x.id) return;
+				const { steps, at } = window;
+				window = null;
+				for (const [n, step] of steps.entries()) window_said ??= put(step.i, step.kind, at + 1 + n);
+			},
 			waitUntil: (work) => (kept = answer_of(work)),
 			send: ({ id }, signal) =>
 				new Promise<void>((resolve, reject) => {
@@ -146,22 +160,38 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 					signal.addEventListener('abort', () => (t.aborted = true));
 				})
 		});
+		const put = (i: string, kind: Step['kind'], k: number): string | null => {
+			const list = (sends[i] ??= []);
+			if (kind === 'put') {
+				list.push({ puts: [], kept: [] });
+				handed[i] = 0;
+			}
+			const send = list[list.length - 1]!;
+			kept = null;
+			send.puts.push(answer_of(box.put({ id: i })));
+			if (kept === null) return `step ${k}: a put of ${i} handed waitUntil nothing`;
+			send.kept.push(kept);
+			return null;
+		};
 		for (let k = 1; k < states.length; k++) {
 			const s = states[k - 1]!;
 			const t = states[k]!;
 			const step = step_of(s, t);
 			const i = step.i;
-			if (step.kind === 'put' || step.kind === 'join') {
-				const list = (sends[i] ??= []);
-				if (step.kind === 'put') {
-					list.push({ puts: [], kept: [] });
-					handed[i] = 0;
-				}
-				const send = list[list.length - 1]!;
-				kept = null;
-				send.puts.push(answer_of(box.put({ id: i })));
-				if (kept === null) return `step ${k}: a put of ${i} handed waitUntil nothing`;
-				send.kept.push(kept);
+			if (s.ending.who !== 'none') {
+				if (step.kind !== 'release') continue;
+			} else if (t.ending.who !== 'none') {
+				let end = k + 1;
+				while (states[end]!.ending.who !== 'none') end++;
+				const steps = states.slice(k + 1, end).map((x, n) => step_of(states[k + n]!, x));
+				window = { i: t.ending.who, steps, at: k };
+			}
+			if (step.kind === 'release') {
+				if (window !== null) return `step ${k}: giveUp never heard ${i}`;
+				if (window_said !== null) return window_said;
+			} else if (step.kind === 'put' || step.kind === 'join') {
+				const d = put(i, step.kind, k);
+				if (d !== null) return d;
 			} else if (step.kind === 'deadline') {
 				const timer = deadline.get(i);
 				if (timer === undefined || timer.cleared)
@@ -181,6 +211,7 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 				else one.reject(new Error(`formal rig: ${i}'s try fails`));
 			}
 			await settle();
+			if (t.ending.who !== 'none') continue;
 			if (step.kind === 'fails') {
 				const mine = unclaimed(WAIT, wait);
 				if (mine.length === 1) wait.set(i, mine[0]!);

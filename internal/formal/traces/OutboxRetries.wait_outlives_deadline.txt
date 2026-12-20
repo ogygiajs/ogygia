@@ -12,6 +12,7 @@ It breaks NoTryAfterDeadline.
      start_order = <<>>
      held = [a |-> FALSE, b |-> FALSE]
      tries = [a |-> 0, b |-> 0]
+     ending = [who |-> "none", moves |-> FALSE]
      inorder = FALSE
      puts = [a |-> 0, b |-> 0]
 2. Puts.

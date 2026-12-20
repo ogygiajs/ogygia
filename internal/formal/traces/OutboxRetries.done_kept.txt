@@ -12,6 +12,7 @@ It breaks EachPutSends.
      start_order = <<>>
      held = [a |-> FALSE, b |-> FALSE]
      tries = [a |-> 0, b |-> 0]
+     ending = [who |-> "none", moves |-> FALSE]
      inorder = FALSE
      puts = [a |-> 0, b |-> 0]
 2. Puts.
@@ -40,6 +41,8 @@ It breaks EachPutSends.
        -> [a |-> 1, b |-> 0]
      held: [a |-> TRUE, b |-> FALSE]
        -> [a |-> FALSE, b |-> FALSE]
+     ending: [who |-> "none", moves |-> FALSE]
+       -> [who |-> "a", moves |-> TRUE]
 4. Puts.
      put_order: <<<<"a", 1>>>>
        -> <<<<"a", 1>>, <<"a", 2>>>>

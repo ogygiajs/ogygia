@@ -12,6 +12,7 @@ It breaks OneAtATime.
      start_order = <<>>
      held = [a |-> FALSE, b |-> FALSE]
      tries = [a |-> 0, b |-> 0]
+     ending = [who |-> "none", moves |-> FALSE]
      inorder = TRUE
      puts = [a |-> 0, b |-> 0]
 2. Puts.

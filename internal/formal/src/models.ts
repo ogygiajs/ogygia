@@ -1654,9 +1654,9 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'OutboxRetries',
 		code: ['packages/machine/src/outbox.ts', 'packages/machine/src/policy.ts'],
-		states: 16314,
+		states: 27002,
 		constants: { Items: '{"a", "b"}', Attempts: '2', MaxSends: '2' },
-		invariants: ['KeptUntilEnd', 'OneAtATime', 'OneSendPerId', 'EachPutSends'],
+		invariants: ['KeptUntilEnd', 'OneAtATime', 'OneSendPerId', 'EachPutSends', 'TriesInAll'],
 		properties: ['WaitsBeforeRetry', 'NoTryAfterDeadline'],
 		liveness: [],
 		bugs: [
@@ -1681,6 +1681,16 @@ export const MODELS: readonly Model[] = [
 				what: 'a put of an id whose send ended answers what that send ended with, and sends nothing'
 			},
 			{
+				name: 'give_up_put_joins',
+				breaks: 'EachPutSends',
+				what: 'a put from giveUp of the id being given up joins the send that is ending: it answers false, and nothing is sent'
+			},
+			{
+				name: 'one_try_more',
+				breaks: 'TriesInAll',
+				what: "a send is tried once more than its policy's tries"
+			},
+			{
 				name: 'no_wait',
 				breaks: 'WaitsBeforeRetry',
 				what: 'a failed try with tries left is tried again at once, with no wait'
@@ -1696,10 +1706,10 @@ export const MODELS: readonly Model[] = [
 				what: 'with inOrder, a send given up at its deadline while it waits does not start the next in line, so the line never moves'
 			}
 		],
-		today: [],
+		today: [{ bug: 'give_up_put_joins', issue: 3012 }],
 		rig: {
 			sizes: { Items: '{"a", "b"}', Attempts: '2', MaxSends: '1' },
-			rests: () => true,
+			rests: (s) => (s.ending as { who: string }).who === 'none',
 			test: 'packages/machine/test/formal-outbox-retries.node.test.ts',
 			apart: 'packages/machine/test/formal-outbox-retries-apart.node.test.ts',
 			bug_sizes: { done_kept: { MaxSends: '2' } },

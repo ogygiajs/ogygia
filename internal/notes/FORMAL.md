@@ -403,7 +403,7 @@ state graph, and after each step compares what the code shows with the design's 
 | Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
 | QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 1961  |
 | Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
-| OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)         | 922    | 1828  | 782   |
+| OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)         | 1474   | 2488  | 832   |
 | Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
 | Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
 | Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)  | 531    | 1490  | 808   |
@@ -912,7 +912,14 @@ pending timer of the policy's wait length set as its try failed, and fires on th
 compares of the send now, that each put of an earlier send has its answer, whether the work each
 put handed `waitUntil` is still held (all of the send now while it is out, none once it ended),
 and the pending timers: one deadline per send trying or waiting, and one wait per send waiting.
-Every planted bug is told apart; its walks, forks and walks told apart take a few seconds.
+A send given up is two steps of the design (`giveUp` hears it, then its id is let go) and one of
+the code's: the puts and joins the design makes between them the rig makes from inside its own
+`giveUp`, and it compares once the id is let go. At 1 send of an id those are puts and joins of
+the other item; a put of the id being given up is walked only from `done_kept`'s forks, at 2 sends
+of an id, in `formal-rig`. `give_up_put_joins` is in its `today` (#3012: a put from `giveUp` of the
+id given up joins the send that is ending, answers false and sends nothing), so its walks are drawn
+with it planted. Every other planted bug is told apart; its walks, forks and walks told apart take
+a few seconds.
 
 The QueueRules rig drives a `passQueue()` with the rules the page's downloads use (`priority`,
 `ready`, windows, and a budget of `ms: 0` with `defer`), in a smaller shape: a `max` of 2 (the

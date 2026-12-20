@@ -12,6 +12,7 @@ It leaves the design stuck.
      start_order = <<>>
      held = [a |-> FALSE, b |-> FALSE]
      tries = [a |-> 0, b |-> 0]
+     ending = [who |-> "none", moves |-> FALSE]
      inorder = TRUE
      puts = [a |-> 0, b |-> 0]
 2. Puts.
@@ -56,3 +57,8 @@ It leaves the design stuck.
        -> [a |-> 1, b |-> 0]
      held: [a |-> TRUE, b |-> TRUE]
        -> [a |-> FALSE, b |-> TRUE]
+     ending: [who |-> "none", moves |-> FALSE]
+       -> [who |-> "a", moves |-> FALSE]
+6. Release.
+     ending: [who |-> "a", moves |-> FALSE]
+       -> [who |-> "none", moves |-> FALSE]

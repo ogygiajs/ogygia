@@ -21,6 +21,10 @@ OneSendPerId(started) == \A a, b \in DOMAIN started : a < b => started[a] # star
 \* new send." Each put that joined no send has a send of its own (started, or waiting in line).
 EachPutSends(puts, sends) == puts = sends
 
+\* retry: "A `policy`: tries in all, the waits between them, their spread, and a deadline." A send
+\* is tried no more times than its policy's tries.
+TriesInAll(tries, attempts) == tries <= attempts
+
 \* retry: "A `policy`: tries in all, the waits between them, their spread, and a deadline." A try
 \* after a failed one goes out once the wait between them ended.
 WaitsBeforeRetry(phase) == phase = "waiting"
