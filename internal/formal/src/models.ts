@@ -62,8 +62,8 @@ export interface Rig {
 	readonly unseen: Readonly<Record<string, string>>;
 }
 
-/** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, Mailbox,
- *  Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
+/** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
+ *  Mailbox, Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
  *  KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
@@ -1649,6 +1649,61 @@ export const MODELS: readonly Model[] = [
 				no_dedupe:
 					"the receiver is the rig's own (the app's side of the wire): it applies an id once and drops a second copy by construction, so only the rig's code, never the outbox's, could apply a copy twice"
 			}
+		}
+	},
+	{
+		name: 'OutboxRetries',
+		code: ['packages/machine/src/outbox.ts', 'packages/machine/src/policy.ts'],
+		states: 16314,
+		constants: { Items: '{"a", "b"}', Attempts: '2', MaxSends: '2' },
+		invariants: ['KeptUntilEnd', 'OneAtATime', 'OneSendPerId', 'EachPutSends'],
+		properties: ['WaitsBeforeRetry', 'NoTryAfterDeadline'],
+		liveness: [],
+		bugs: [
+			{
+				name: 'kept_first_try',
+				breaks: 'KeptUntilEnd',
+				what: 'the work waitUntil is handed ends with the first try, so a platform may stop the instance while the send waits to be tried again'
+			},
+			{
+				name: 'line_moves_on_wait',
+				breaks: 'OneAtATime',
+				what: 'with inOrder, a send that waits to be tried again lets the next in line start'
+			},
+			{
+				name: 'join_restarts',
+				breaks: 'OneSendPerId',
+				what: 'a put of an id whose send waits to be tried again starts that send over'
+			},
+			{
+				name: 'done_kept',
+				breaks: 'EachPutSends',
+				what: 'a put of an id whose send ended answers what that send ended with, and sends nothing'
+			},
+			{
+				name: 'no_wait',
+				breaks: 'WaitsBeforeRetry',
+				what: 'a failed try with tries left is tried again at once, with no wait'
+			},
+			{
+				name: 'wait_outlives_deadline',
+				breaks: 'NoTryAfterDeadline',
+				what: 'a deadline that comes while a send waits to be tried again does not end the wait, so a try goes out after the deadline'
+			},
+			{
+				name: 'deadline_keeps_line',
+				breaks: DEADLOCK,
+				what: 'with inOrder, a send given up at its deadline while it waits does not start the next in line, so the line never moves'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Items: '{"a", "b"}', Attempts: '2', MaxSends: '1' },
+			rests: () => true,
+			test: 'packages/machine/test/formal-outbox-retries.node.test.ts',
+			apart: 'packages/machine/test/formal-outbox-retries-apart.node.test.ts',
+			bug_sizes: { done_kept: { MaxSends: '2' } },
+			unseen: {}
 		}
 	},
 	{

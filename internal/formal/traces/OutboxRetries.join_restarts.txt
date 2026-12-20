@@ -1,0 +1,41 @@
+OutboxRetries, with the planted bug join_restarts: a put of an id whose send waits to be tried again starts that send over
+It breaks OneSendPerId.
+
+1. It starts.
+     phase = [a |-> "idle", b |-> "idle"]
+     line = <<>>
+     put_order = <<>>
+     joined = [a |-> FALSE, b |-> FALSE]
+     past = [a |-> FALSE, b |-> FALSE]
+     result = [a |-> "none", b |-> "none"]
+     gave_up = [a |-> 0, b |-> 0]
+     start_order = <<>>
+     held = [a |-> FALSE, b |-> FALSE]
+     tries = [a |-> 0, b |-> 0]
+     inorder = FALSE
+     puts = [a |-> 0, b |-> 0]
+2. Puts.
+     phase: [a |-> "idle", b |-> "idle"]
+       -> [a |-> "trying", b |-> "idle"]
+     put_order: <<>>
+       -> <<<<"a", 1>>>>
+     result: [a |-> "none", b |-> "none"]
+       -> [a |-> "out", b |-> "none"]
+     start_order: <<>>
+       -> <<<<"a", 1>>>>
+     held: [a |-> FALSE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE]
+     tries: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+     puts: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+3. Try fails.
+     phase: [a |-> "trying", b |-> "idle"]
+       -> [a |-> "waiting", b |-> "idle"]
+4. Joins.
+     phase: [a |-> "waiting", b |-> "idle"]
+       -> [a |-> "trying", b |-> "idle"]
+     joined: [a |-> FALSE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE]
+     start_order: <<<<"a", 1>>>>
+       -> <<<<"a", 1>>, <<"a", 1>>>>

@@ -1,0 +1,58 @@
+OutboxRetries, with the planted bug deadline_keeps_line: with inOrder, a send given up at its deadline while it waits does not start the next in line, so the line never moves
+It leaves the design stuck.
+
+1. It starts.
+     phase = [a |-> "idle", b |-> "idle"]
+     line = <<>>
+     put_order = <<>>
+     joined = [a |-> FALSE, b |-> FALSE]
+     past = [a |-> FALSE, b |-> FALSE]
+     result = [a |-> "none", b |-> "none"]
+     gave_up = [a |-> 0, b |-> 0]
+     start_order = <<>>
+     held = [a |-> FALSE, b |-> FALSE]
+     tries = [a |-> 0, b |-> 0]
+     inorder = TRUE
+     puts = [a |-> 0, b |-> 0]
+2. Puts.
+     phase: [a |-> "idle", b |-> "idle"]
+       -> [a |-> "trying", b |-> "idle"]
+     put_order: <<>>
+       -> <<<<"a", 1>>>>
+     result: [a |-> "none", b |-> "none"]
+       -> [a |-> "out", b |-> "none"]
+     start_order: <<>>
+       -> <<<<"a", 1>>>>
+     held: [a |-> FALSE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE]
+     tries: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+     puts: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+3. Puts.
+     phase: [a |-> "trying", b |-> "idle"]
+       -> [a |-> "trying", b |-> "line"]
+     line: <<>>
+       -> <<"b">>
+     put_order: <<<<"a", 1>>>>
+       -> <<<<"a", 1>>, <<"b", 1>>>>
+     result: [a |-> "out", b |-> "none"]
+       -> [a |-> "out", b |-> "out"]
+     held: [a |-> TRUE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> TRUE]
+     puts: [a |-> 1, b |-> 0]
+       -> [a |-> 1, b |-> 1]
+4. Try fails.
+     phase: [a |-> "trying", b |-> "line"]
+       -> [a |-> "waiting", b |-> "line"]
+5. Deadline comes.
+     phase: [a |-> "waiting", b |-> "line"]
+       -> [a |-> "idle", b |-> "line"]
+     past: [a |-> FALSE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE]
+     result: [a |-> "out", b |-> "out"]
+       -> [a |-> "false", b |-> "out"]
+     gave_up: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+     held: [a |-> TRUE, b |-> TRUE]
+       -> [a |-> FALSE, b |-> TRUE]

@@ -1,0 +1,42 @@
+OutboxRetries, with the planted bug wait_outlives_deadline: a deadline that comes while a send waits to be tried again does not end the wait, so a try goes out after the deadline
+It breaks NoTryAfterDeadline.
+
+1. It starts.
+     phase = [a |-> "idle", b |-> "idle"]
+     line = <<>>
+     put_order = <<>>
+     joined = [a |-> FALSE, b |-> FALSE]
+     past = [a |-> FALSE, b |-> FALSE]
+     result = [a |-> "none", b |-> "none"]
+     gave_up = [a |-> 0, b |-> 0]
+     start_order = <<>>
+     held = [a |-> FALSE, b |-> FALSE]
+     tries = [a |-> 0, b |-> 0]
+     inorder = FALSE
+     puts = [a |-> 0, b |-> 0]
+2. Puts.
+     phase: [a |-> "idle", b |-> "idle"]
+       -> [a |-> "trying", b |-> "idle"]
+     put_order: <<>>
+       -> <<<<"a", 1>>>>
+     result: [a |-> "none", b |-> "none"]
+       -> [a |-> "out", b |-> "none"]
+     start_order: <<>>
+       -> <<<<"a", 1>>>>
+     held: [a |-> FALSE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE]
+     tries: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+     puts: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+3. Try fails.
+     phase: [a |-> "trying", b |-> "idle"]
+       -> [a |-> "waiting", b |-> "idle"]
+4. Deadline comes.
+     past: [a |-> FALSE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE]
+5. Wait ends.
+     phase: [a |-> "waiting", b |-> "idle"]
+       -> [a |-> "trying", b |-> "idle"]
+     tries: [a |-> 1, b |-> 0]
+       -> [a |-> 2, b |-> 0]

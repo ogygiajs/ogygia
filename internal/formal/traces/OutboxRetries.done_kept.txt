@@ -1,0 +1,47 @@
+OutboxRetries, with the planted bug done_kept: a put of an id whose send ended answers what that send ended with, and sends nothing
+It breaks EachPutSends.
+
+1. It starts.
+     phase = [a |-> "idle", b |-> "idle"]
+     line = <<>>
+     put_order = <<>>
+     joined = [a |-> FALSE, b |-> FALSE]
+     past = [a |-> FALSE, b |-> FALSE]
+     result = [a |-> "none", b |-> "none"]
+     gave_up = [a |-> 0, b |-> 0]
+     start_order = <<>>
+     held = [a |-> FALSE, b |-> FALSE]
+     tries = [a |-> 0, b |-> 0]
+     inorder = FALSE
+     puts = [a |-> 0, b |-> 0]
+2. Puts.
+     phase: [a |-> "idle", b |-> "idle"]
+       -> [a |-> "trying", b |-> "idle"]
+     put_order: <<>>
+       -> <<<<"a", 1>>>>
+     result: [a |-> "none", b |-> "none"]
+       -> [a |-> "out", b |-> "none"]
+     start_order: <<>>
+       -> <<<<"a", 1>>>>
+     held: [a |-> FALSE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE]
+     tries: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+     puts: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+3. Deadline comes.
+     phase: [a |-> "trying", b |-> "idle"]
+       -> [a |-> "idle", b |-> "idle"]
+     past: [a |-> FALSE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE]
+     result: [a |-> "out", b |-> "none"]
+       -> [a |-> "false", b |-> "none"]
+     gave_up: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+     held: [a |-> TRUE, b |-> FALSE]
+       -> [a |-> FALSE, b |-> FALSE]
+4. Puts.
+     put_order: <<<<"a", 1>>>>
+       -> <<<<"a", 1>>, <<"a", 2>>>>
+     puts: [a |-> 1, b |-> 0]
+       -> [a |-> 2, b |-> 0]
