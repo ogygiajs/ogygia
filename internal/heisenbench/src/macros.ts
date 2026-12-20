@@ -16,7 +16,7 @@ import {
 	core_compile
 } from '../../../packages/core/macros.config.ts';
 import { macro_packages } from '../../../packages/config/src/macro-packages.ts';
-import { compile_file, package_options } from '../../macros/src/plugin.ts';
+import { compile_file, package_options, read_options } from '../../macros/src/plugin.ts';
 import { write_whole } from './whole-file.ts';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -36,7 +36,7 @@ const MACRO_ROOTS: ReadonlyArray<{ readonly root: string; readonly compile: Comp
 		compile: (code: string, file: string) => core_compile(code, file, MODE)
 	})),
 	...macro_packages().map((dir) => {
-		const options = { ...package_options(dir), mode: MODE } as const;
+		const options = read_options({ ...package_options(dir), mode: MODE });
 		return {
 			root: join(dir, 'src') + sep,
 			compile: (code: string, file: string) => compile_file(options, code, file)
