@@ -3826,7 +3826,7 @@
 		{
 			"site": "packages/core/src/runtime/rules.ts > failure > stale:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
-			"test": "packages/core/test/browser/rules.test.ts",
+			"test": "packages/core/test/browser/rules-uncoded.test.ts",
 			"name": "no failure without a code: a STALE rejection, an ogygia error with no code page"
 		},
 		{

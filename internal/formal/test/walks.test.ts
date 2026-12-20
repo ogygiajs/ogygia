@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { coverage, walks, type Graph } from '../src/graph.ts';
+import { MODELS } from '../src/models.ts';
+import { rig_plan } from '../src/rigs.ts';
+
+it('walks take every pair of steps one right after the other, not only every step', () => {
+	const g: Graph = {
+		states: [{ s: 0 }, { s: 1 }, { s: 2 }, { s: 3 }],
+		init: [0],
+		edges: [
+			[0, 1],
+			[0, 2],
+			[1, 3],
+			[2, 1]
+		]
+	};
+	assert.deepEqual(coverage(g, walks(g)), { steps: [4, 4], pairs: [3, 3] });
+});
+
+it('each rig walks every pair of steps one right after the other of its design', () => {
+	for (const m of MODELS) {
+		if (m.rig === undefined) continue;
+		const plan = rig_plan(m.name);
+		const { steps, pairs } = coverage(plan, plan.walks);
+		assert.equal(steps[0], steps[1], `${m.name}: ${steps[0]} of ${steps[1]} steps walked`);
+		assert.equal(pairs[0], pairs[1], `${m.name}: ${pairs[0]} of ${pairs[1]} pairs walked`);
+	}
+});
+
+/** A small seeded generator (mulberry32): the same seed draws the same graph. */
+function seeded(seed: number): () => number {
+	let a = seed;
+	return () => {
+		a = (a + 0x6d2b79f5) | 0;
+		let t = Math.imul(a ^ (a >>> 15), 1 | a);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+/** A random graph of dead ends, self-loops and two start states, each state reached from a start,
+ *  with no two steps between the same two states. */
+function drawn(seed: number): Graph {
+	const rand = seeded(seed);
+	const n = 3 + Math.floor(rand() * 8);
+	const wanted = new Set<string>();
+	for (let i = 0; i < n * 2; i++) wanted.add(`${Math.floor(rand() * n)}>${Math.floor(rand() * n)}`);
+	const init = [0, 1];
+	const reached = new Set(init);
+	for (let again = true; again;) {
+		again = false;
+		for (const key of wanted) {
+			const [a, b] = key.split('>').map(Number) as [number, number];
+			if (reached.has(a) && !reached.has(b)) again = reached.add(b).size > 0;
+		}
+	}
+	const kept = [...reached].sort((a, b) => a - b);
+	const at = new Map(kept.map((s, i) => [s, i]));
+	const edges: Array<[number, number]> = [];
+	for (const key of wanted) {
+		const [a, b] = key.split('>').map(Number) as [number, number];
+		if (reached.has(a)) edges.push([at.get(a)!, at.get(b)!]);
+	}
+	return { states: kept.map((s) => ({ s })), init: [0, 1], edges };
+}
+
+it('walks take every pair of steps of a graph with dead ends, self-loops, two starts and a place to end', () => {
+	for (let seed = 1; seed <= 200; seed++) {
+		const g = drawn(seed);
+		const out_of = g.states.map((_, s) => g.edges.filter(([a]) => a === s));
+		let every = 0;
+		for (const [, b] of g.edges) every += out_of[b]!.length;
+		const reaches = (from: number, ok: (s: number) => boolean): boolean => {
+			const seen = new Set([from]);
+			for (const s of seen) {
+				if (ok(s)) return true;
+				for (const [, b] of out_of[s]!) seen.add(b);
+			}
+			return false;
+		};
+		for (const ends of [undefined, (s: { s?: unknown }) => (s.s as number) % 2 === 0]) {
+			const ws = walks(g, ends);
+			const { steps, pairs } = coverage(g, ws);
+			assert.deepEqual(pairs, [every, every], `seed ${seed}: pairs`);
+			assert.deepEqual(steps, [g.edges.length, g.edges.length], `seed ${seed}: steps`);
+			for (const w of ws) {
+				assert.ok(g.init.includes(w[0]!), `seed ${seed}: a walk starts at a start`);
+				if (ends === undefined) continue;
+				const last = w.at(-1)!;
+				const may = reaches(last, (s) => ends(g.states[s]!));
+				assert.equal(may, ends(g.states[last]!), `seed ${seed}: a walk ends where it may`);
+			}
+		}
+	}
+});

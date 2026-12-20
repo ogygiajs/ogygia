@@ -12,7 +12,7 @@
 	"scripts": {
 		"perf": "node src/main.ts perf",
 		"bisect": "node src/main.ts bisect",
-		"check": "tsc -p . && vitest run",
+		"check": "tsrs -p . && vitest run",
 		"test": "vitest run"
 	},
 	"dependencies": {
@@ -21,6 +21,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}

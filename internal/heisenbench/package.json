@@ -8,10 +8,13 @@
 		"unmeasured": "node src/unmeasured.ts",
 		"test": "node --test \"test/*.test.ts\""
 	},
+	"dependencies": {
+		"@ogygia/machine": "workspace:*"
+	},
 	"devDependencies": {
 		"@types/node": "catalog:",
 		"svelte": "catalog:",
-		"typescript": "catalog:tsgo",
+		"tsrs": "catalog:",
 		"vitest": "catalog:"
 	},
 	"heisenbench": {

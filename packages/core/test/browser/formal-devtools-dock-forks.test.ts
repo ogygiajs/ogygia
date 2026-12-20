@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { commands } from 'vitest/browser';
-import { FIRST_SHARD, told_here } from './formal-rig-plans.ts';
+import { LAST_SHARD, told_here } from './formal-rig-plans.ts';
 import { NAME, rig_setup, rig_teardown, walks } from './formal-devtools-dock-rig.ts';
 
 beforeAll(rig_setup);
 afterAll(rig_teardown);
 
-it.runIf(FIRST_SHARD)(
+it.runIf(LAST_SHARD)(
 	'the real dock takes every step of the design DevtoolsDock at the rig’s sizes, compared with the design after each',
 	async () => {
 		const plan = await commands.formal_rig(NAME);

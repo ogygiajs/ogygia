@@ -11,8 +11,9 @@
  *   2. list every function of packages/<pkg>/src (Heisenbench `inventory`), and the ones no bench ran
  *   3. run each package's node tests with the input recorder on (record.ts) for those functions
  *   4. replay the recorded inputs (Heisenbench `replay`): the output must come back the same
- *   5. the base commit's functions (its packages/<pkg>/src, from git), and the gate
- *      (Heisenbench `unmeasured`), with the exemptions in internal/heisenbench/unmeasured.json
+ *   5. the base commit's functions (its packages/<pkg>/src, from git, compiled by its own macros),
+ *      and the gate (Heisenbench `unmeasured`), with the exemptions in
+ *      internal/heisenbench/unmeasured.json
  *
  * An exemption is `{ "id": "packages/core/src/x.ts > fn", "reason": "why nothing can measure it" }`.
  * One whose id names no function any more fails the gate too (./stale.ts).
@@ -38,21 +39,30 @@
  * clears --out first only when it is new, empty or its own (it holds the gate's `.unmeasured-gate`
  * mark); any other folder is refused, untouched.
  */
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import {
+	execFileSync,
+	spawn,
+	spawnSync,
+	type ChildProcess,
+	type StdioOptions
+} from 'node:child_process';
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	renameSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync
 } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { availableParallelism } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { scope as owner_scope, STALE, type Scope } from '@ogygia/machine';
 import { heisenbench_dir, bench_packages, link_heisenbench, REPO_ROOT } from './heisenbench.ts';
 import {
 	gone_exemptions,
@@ -64,7 +74,7 @@ import {
 import { failed_cases, failed_cases_md } from './failed-cases.ts';
 import { read_ledger_file } from '../../sim/src/ledger-json.ts';
 import { unmirror } from './unmirror.ts';
-import { as_run, compile_as_run } from './macros.ts';
+import { as_run } from './macros.ts';
 import {
 	changed_files,
 	changes_of,
@@ -115,6 +125,7 @@ const shown = (file: string): string => {
 const heisenbench = heisenbench_dir();
 link_heisenbench(heisenbench);
 const CLI = join(heisenbench, 'src', 'cli.ts');
+const BASE_COMPILE = fileURLToPath(new URL('./base-compile.ts', import.meta.url));
 const node_options = `${process.env.NODE_OPTIONS ?? ''} --import=${PRELOAD}`.trim();
 
 function heisenbench_cli(args: string[], o: { preload?: boolean } = {}): number {
@@ -131,7 +142,11 @@ function source_files(rev: string | null): string[] {
 	const args = rev
 		? ['ls-tree', '-r', '--name-only', rev, '--', 'packages']
 		: ['ls-files', '--', 'packages'];
-	return execFileSync('git', args, { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 1 << 28 })
+	return execFileSync('git', args, {
+		cwd: REPO_ROOT,
+		encoding: 'utf8',
+		maxBuffer: 1 << 28
+	})
 		.split('\n')
 		.filter(
 			(f) =>
@@ -157,32 +172,221 @@ function renames(rev: string): Map<string, string> {
 	return moved;
 }
 
-/** Heisenbench `inventory` of the package sources at `rev`, read where they sit now (a file git
- *  sees as moved since `rev` is read at its new path, so a move is not a crop of new functions). */
-function base_inventory_of(rev: string): string {
-	const base_root = mkdtempSync(join(tmpdir(), 'ogygia-base-'));
-	const files = source_files(rev);
-	const tar = execFileSync('git', ['archive', '--format=tar', rev, '--', ...files], {
-		cwd: REPO_ROOT,
-		maxBuffer: 1 << 30
+/** What a commit's macros compile reads, from git: the packages' sources and configs, the macros, and
+ *  the gate's compile (./macros.ts `compile_as_run`). */
+const COMPILE_PATHS = [
+	':(glob)packages/*/src/**',
+	':(glob)packages/*/bench/**',
+	':(glob)packages/*/*.json',
+	':(glob)packages/*/*.ts',
+	'internal/macros',
+	'internal/compilerkit',
+	'internal/heisenbench/src',
+	'internal/heisenbench/package.json'
+];
+
+/** Gives each workspace folder of `checkout` (another commit's files, inside this repository) this
+ *  checkout's installed packages, with each link to a workspace folder pointing at `checkout`'s, so
+ *  `checkout`'s code runs its own macros. A workspace folder `checkout` lacks is left out. */
+function link_modules(checkout: string): void {
+	const repo = realpathSync(REPO_ROOT);
+	const link = (from: string, to: string): void => {
+		mkdirSync(to, { recursive: true });
+		for (const entry of readdirSync(from, { withFileTypes: true })) {
+			if (entry.name === '.bin') continue;
+			const at = join(from, entry.name);
+			if (entry.isDirectory() && entry.name.startsWith('@')) {
+				link(at, join(to, entry.name));
+				continue;
+			}
+			const real = realpathSync(at);
+			const rel = relative(repo, real);
+			const workspace =
+				!rel.startsWith('..') && !isAbsolute(rel) && rel.split(sep)[0] !== 'node_modules';
+			const target = workspace ? join(checkout, rel) : real;
+			if (existsSync(target)) symlinkSync(target, join(to, entry.name), 'junction');
+		}
+	};
+	for (const unit of workspace_units(REPO_ROOT)) {
+		const from = join(REPO_ROOT, unit.dir, 'node_modules');
+		if (unit.dir !== '' && existsSync(from) && existsSync(join(checkout, unit.dir)))
+			link(from, join(checkout, unit.dir, 'node_modules'));
+	}
+}
+
+/** How a process ended: its exit code, or the signal that ended it, or why it could not start. */
+type Ended = {
+	readonly code: number | null;
+	readonly signal: NodeJS.Signals | null;
+	readonly error?: Error;
+};
+
+/** A process started by {@link start}. */
+type Started = {
+	readonly what: string;
+	readonly child: ChildProcess;
+	readonly ended: Promise<Ended>;
+	/** What it wrote to stderr, when its stderr is piped. */
+	readonly stderr: () => string;
+};
+
+/** Starts `cmd` in the repository, owned by `procs`: closing `procs` stops it (SIGTERM, then SIGKILL
+ *  after 5 s), and `procs`' async close waits until it has ended. `ended` settles when it ends,
+ *  however it ends. */
+function start(procs: Scope, cmd: string, args: readonly string[], stdio: StdioOptions): Started {
+	const child = spawn(cmd, args, { cwd: REPO_ROOT, stdio });
+	const life = owner_scope();
+	const err: Buffer[] = [];
+	if (child.stderr) life.on(child.stderr, 'data', (chunk: Buffer) => err.push(chunk));
+	const ended = new Promise<Ended>((end) => {
+		life.on(child, 'close', (code: number | null, signal: NodeJS.Signals | null) => {
+			life.close();
+			end({ code, signal });
+		});
+		life.on(child, 'error', (error: Error) => {
+			if (child.pid !== undefined) return;
+			life.close();
+			end({ code: null, signal: null, error });
+		});
 	});
-	execFileSync('tar', ['-x', '-C', base_root], { input: tar });
-	const moved = renames(rev);
-	const base_files = files.map((f) => {
-		const to = moved.get(f);
-		if (to === undefined) return f;
-		mkdirSync(dirname(join(base_root, to)), { recursive: true });
-		renameSync(join(base_root, f), join(base_root, to));
-		return to;
+	procs.adopt({
+		async [Symbol.asyncDispose]() {
+			if (child.exitCode === null && child.signalCode === null) {
+				child.kill('SIGTERM');
+				life.timeout(() => child.kill('SIGKILL'), 5_000);
+			}
+			await ended;
+		}
 	});
-	for (const kept of compile_as_run(base_root, base_files))
-		log(`base file kept as written (this checkout's macros cannot compile it): ${kept}`);
-	const base_list = join(out, 'base-files.txt');
-	writeFileSync(base_list, `${base_files.join('\n')}\n`);
-	const base_inventory = join(out, 'base-inventory.json');
-	heisenbench_cli(['inventory', '--list', base_list, '--root', base_root, '--out', base_inventory]);
-	rmSync(base_root, { recursive: true, force: true });
-	return base_inventory;
+	return {
+		what: [cmd, args[0]].join(' '),
+		child,
+		ended,
+		stderr: () => Buffer.concat(err).toString()
+	};
+}
+
+/** Heisenbench `inventory` of the package sources at `rev`, each compiled by `rev`'s own macros (a
+ *  function's id is what that commit's build makes of it), read where they sit now (a file git sees
+ *  as moved since `rev` is read at its new path, so a move is not a crop of new functions). `rev`'s
+ *  macros run in a process of their own (./base-compile.ts) from a folder under .heisenbench, where
+ *  this checkout's packages resolve, reading `rev`'s sources as written; what they make goes to a
+ *  second copy. Every step is a process the gate owns, so SIGINT or SIGTERM stops them, removes both
+ *  copies, and then ends the gate by that signal. Throws when `rev` predates the base-compiler gate,
+ *  or its macros cannot compile one of its files. */
+async function base_inventory_of(rev: string): Promise<string> {
+	const has = (object: string): boolean =>
+		spawnSync('git', ['cat-file', '-e', object], {
+			cwd: REPO_ROOT,
+			stdio: 'ignore'
+		}).status === 0;
+	if (!has(`${rev}^{commit}`)) throw new Error(`[unmeasured] --base ${rev} names no commit here`);
+	for (const path of COMPILE_PATHS)
+		if (!path.startsWith(':') && !has(`${rev}:${path}`))
+			throw new Error(
+				`[unmeasured] the base ${rev} has no ${path}: it predates the base-compiler gate, which compiles the base with its own macros (ogygia since #2155): run the gate with a later --base`
+			);
+	const owner = owner_scope();
+	const stop: { by: NodeJS.Signals | null } = { by: null };
+	try {
+		mkdirSync(join(REPO_ROOT, '.heisenbench'), { recursive: true });
+		const held = mkdtempSync(join(REPO_ROOT, '.heisenbench', 'base-'));
+		const procs = owner.child();
+		owner.adopt({
+			async [Symbol.asyncDispose]() {
+				await procs[Symbol.asyncDispose]();
+				rmSync(held, { recursive: true, force: true });
+			}
+		});
+		for (const signal of ['SIGINT', 'SIGTERM'] as const)
+			owner.on(process, signal, () => {
+				stop.by = signal;
+				owner.close();
+			});
+		const finish = async (...runs: Started[]): Promise<void> => {
+			const ends = await owner.task(() => Promise.all(runs.map((r) => r.ended)));
+			if (ends === STALE) throw new Error(`[unmeasured] stopped by ${stop.by ?? 'its owner'}`);
+			ends.forEach((e, i) => {
+				if (e.error === undefined && e.code === 0) return;
+				const how = e.error?.message ?? e.signal ?? `exit ${e.code}`;
+				throw new Error(`[unmeasured] ${runs[i]!.what} failed (${how}):\n${runs[i]!.stderr()}`);
+			});
+		};
+		const files = source_files(rev);
+		const checkout = join(held, 'checkout');
+		const base_root = join(held, 'files');
+		const extract = (into: string, paths: readonly string[]): Started[] => {
+			mkdirSync(into);
+			const git = start(
+				procs,
+				'git',
+				['archive', '--format=tar', rev, '--', ...paths],
+				['ignore', 'pipe', 'pipe']
+			);
+			const tar = start(procs, 'tar', ['-x', '-C', into], [git.child.stdout, 'ignore', 'pipe']);
+			git.child.stdout?.destroy();
+			return [git, tar];
+		};
+		await finish(...extract(checkout, COMPILE_PATHS), ...extract(base_root, files));
+		link_modules(checkout);
+		const list = join(held, 'files.txt');
+		const kept_out = join(held, 'kept.json');
+		writeFileSync(list, `${files.join('\n')}\n`);
+		const compiler = join(checkout, 'internal', 'heisenbench', 'src', 'macros.ts');
+		await finish(
+			start(
+				procs,
+				process.execPath,
+				['--no-warnings', BASE_COMPILE, compiler, base_root, list, kept_out],
+				['ignore', 'inherit', 'pipe']
+			)
+		);
+		const kept = JSON.parse(readFileSync(kept_out, 'utf8')) as string[];
+		if (kept.length)
+			throw new Error(
+				[
+					`[unmeasured] ${rev}'s own macros cannot compile ${kept.length} of its file${kept.length === 1 ? '' : 's'}, so their functions' ids are not what its build made of them:`,
+					...kept.map((k) => `  ${k}`),
+					`Fix them on ${rev}, or run the gate with another --base`
+				].join('\n')
+			);
+		const moved = renames(rev);
+		const base_files = files.map((f) => {
+			const to = moved.get(f);
+			if (to === undefined) return f;
+			mkdirSync(dirname(join(base_root, to)), { recursive: true });
+			renameSync(join(base_root, f), join(base_root, to));
+			return to;
+		});
+		const base_list = join(out, 'base-files.txt');
+		writeFileSync(base_list, `${base_files.join('\n')}\n`);
+		const base_inventory = join(out, 'base-inventory.json');
+		await finish(
+			start(
+				procs,
+				process.execPath,
+				[
+					'--no-warnings',
+					CLI,
+					'inventory',
+					'--list',
+					base_list,
+					'--root',
+					base_root,
+					'--out',
+					base_inventory
+				],
+				'inherit'
+			)
+		);
+		return base_inventory;
+	} finally {
+		try {
+			await owner[Symbol.asyncDispose]();
+		} finally {
+			if (stop.by !== null) process.kill(process.pid, stop.by);
+		}
+	}
 }
 
 /** Runs `tasks` with at most `limit` at once; resolves when every one has ended. */
@@ -203,7 +407,11 @@ function run_logged(
 	mkdirSync(dirname(o.log_file), { recursive: true });
 	writeFileSync(o.log_file, '');
 	return new Promise((done) => {
-		const child = spawn(cmd, args, { cwd: o.cwd, env: o.env, stdio: ['ignore', 'pipe', 'pipe'] });
+		const child = spawn(cmd, args, {
+			cwd: o.cwd,
+			env: o.env,
+			stdio: ['ignore', 'pipe', 'pipe']
+		});
 		const write = (chunk: Buffer) => writeFileSync(o.log_file, chunk, { flag: 'a' });
 		child.stdout.on('data', write);
 		child.stderr.on('data', write);
@@ -339,7 +547,9 @@ ${gone.map((e) => `- \`${e.id}\``).join('\n')}
 /** The new functions no exemption names: what the gate can fail on. */
 function fresh_of(inventory: string, base_inventory: string): { id: string }[] {
 	return unexempted_new_functions(
-		JSON.parse(readFileSync(inventory, 'utf8')) as { functions: SourceFunction[] },
+		JSON.parse(readFileSync(inventory, 'utf8')) as {
+			functions: SourceFunction[];
+		},
 		read_inventory(base_inventory),
 		exemptions,
 		gate_rule
@@ -350,7 +560,10 @@ function fresh_of(inventory: string, base_inventory: string): { id: string }[] {
 function threw_of(reports: readonly string[]): { md: string; any: boolean } {
 	const threw = failed_cases(reports.map((r) => JSON.parse(readFileSync(r, 'utf8'))));
 	for (const c of threw) log(`bench case threw: ${c.file} › ${c.name}`);
-	return { md: threw.length ? failed_cases_md(threw) : '', any: threw.length > 0 };
+	return {
+		md: threw.length ? failed_cases_md(threw) : '',
+		any: threw.length > 0
+	};
 }
 
 /** Writes gate.md (and the job summary) and ends with `status`. */
@@ -366,7 +579,7 @@ if (ids_only) {
 	const { gone, md } = stale_of(inventory);
 	const parts = [md || '\nNo stale exemption.\n'];
 	if (values.base) {
-		const fresh = fresh_of(inventory, base_inventory_of(values.base));
+		const fresh = fresh_of(inventory, await base_inventory_of(values.base));
 		for (const f of fresh) log(`new, no exemption: ${f.id}`);
 		const lines = fresh.length
 			? [
@@ -431,12 +644,15 @@ if (scope && 'benches' in scope) {
 	const t0 = Date.now();
 	const inventory = inventory_now(null);
 	const stale = stale_of(inventory);
-	const base_inventory = base_inventory_of(values.base!);
+	const base_inventory = await base_inventory_of(values.base!);
 	const fresh = fresh_of(inventory, base_inventory);
 	for (const f of fresh) log(`new, no exemption: ${f.id}`);
 	const contracts = (
-		(JSON.parse(readFileSync(inventory, 'utf8')) as { contracts?: { id: string }[] }).contracts ??
-		[]
+		(
+			JSON.parse(readFileSync(inventory, 'utf8')) as {
+				contracts?: { id: string }[];
+			}
+		).contracts ?? []
 	).map((c) => c.id);
 	const picked = plan({
 		changed: scope.changed,
@@ -548,7 +764,7 @@ if (existsSync(skipped)) {
 	writeFileSync(join(out, 'skipped.json'), `${JSON.stringify(ids)}\n`);
 	gate_args.push('--skipped', join(out, 'skipped.json'));
 }
-if (values.base) gate_args.push('--base-inventory', base_inventory_of(values.base));
+if (values.base) gate_args.push('--base-inventory', await base_inventory_of(values.base));
 const gate_status = heisenbench_cli(gate_args);
 const threw = threw_of(reports);
 finish(
