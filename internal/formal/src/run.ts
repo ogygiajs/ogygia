@@ -239,6 +239,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	Outbox: { Items: { whole: 3 }, Attempts: 2 },
 	Lock: { Owners: { whole: 3 }, MaxTokens: 4, MaxAsks: 3 },
 	Mailbox: { Handlers: 3, MaxWaits: 2 },
+	MailboxWaits: { Handlers: 2, MaxWaits: 2 },
 	RegionWake: { Regions: { whole: 2 }, MaxVisits: 2, MaxLeaves: 2, MaxRenders: 1 },
 	RegionHole: {
 		Addresses: { whole: 2 },
