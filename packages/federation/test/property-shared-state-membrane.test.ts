@@ -332,6 +332,54 @@ function apply_op(
 	}
 }
 
+/** Every prototype a typed array, ArrayBuffer or DataView of `initial()` answers from. */
+const BINARY_PROTOS: object[] = [
+	...new Set(
+		Object.values(initial())
+			.filter((v) => ArrayBuffer.isView(v) || v instanceof ArrayBuffer)
+			.flatMap(chain)
+	)
+];
+
+/** Wraps every method and getter on `protos` so it hands its `this` and arguments to `note`,
+ *  as page code that patched them after ogygia loaded would see them. Returns the undo. */
+function patch_members(protos: object[], note: (v: unknown) => void): () => void {
+	const undo: [object, PropertyKey, PropertyDescriptor][] = [];
+	const put = (proto: object, key: PropertyKey, d: PropertyDescriptor) => {
+		undo.push([proto, key, Object.getOwnPropertyDescriptor(proto, key)!]);
+		Object.defineProperty(proto, key, d);
+	};
+	for (const proto of protos) {
+		for (const key of Reflect.ownKeys(proto)) {
+			const d = Object.getOwnPropertyDescriptor(proto, key)!;
+			if (key === 'constructor' || !d.configurable) continue;
+			const method = d.value as ((...a: unknown[]) => unknown) | undefined;
+			const getter = Reflect.get(d, 'get') as (() => unknown) | undefined;
+			if (typeof method === 'function') {
+				put(proto, key, {
+					...d,
+					value(this: unknown, ...a: unknown[]) {
+						note(this);
+						for (const x of a) note(x);
+						return Reflect.apply(method, this, a);
+					}
+				});
+			} else if (getter) {
+				put(proto, key, {
+					...d,
+					get(this: unknown) {
+						note(this);
+						return Reflect.apply(getter, this, []);
+					}
+				});
+			}
+		}
+	}
+	return () => {
+		for (const [proto, key, d] of undo) Object.defineProperty(proto, key, d);
+	};
+}
+
 /** Runs `ops` on a fresh state and returns the first broken rule, or null. */
 function run(ops: Op[]): string | null {
 	const name = `t.prop.membrane.${String(runs++)}`;
@@ -469,6 +517,10 @@ function run(ops: Op[]): string | null {
 	};
 
 	store_objects(page_value(name), ever_raw, []);
+	let patched_on = false;
+	const unpatch = patch_members(BINARY_PROTOS, (v) => {
+		if (patched_on) note(v);
+	});
 	const was = Object.getOwnPropertyDescriptor(Object.prototype, Symbol.toPrimitive);
 	Object.defineProperty(Object.prototype, Symbol.toPrimitive, {
 		configurable: true,
@@ -480,14 +532,19 @@ function run(ops: Op[]): string | null {
 	});
 	try {
 		for (const o of ops) {
+			patched_on = true;
 			try {
 				take(apply_op(o, state.current, make));
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a rejected write or a callback that threw is a legal outcome here; the rule checked after it is what the property asserts
-			} catch {}
+			} catch {
+			} finally {
+				patched_on = false;
+			}
 			const why = broken();
 			if (why) return `${why} (after ${describe_op(o)})`;
 		}
 	} finally {
+		unpatch();
 		if (was) Object.defineProperty(Object.prototype, Symbol.toPrimitive, was);
 		else Reflect.deleteProperty(Object.prototype, Symbol.toPrimitive);
 	}

@@ -2,7 +2,7 @@
 // two builds' svelte runtimes must never see each other's live values. Reactive proxies
 // degrade to snapshots; functions/class instances throw AT THE WRITE SITE.
 import { types } from 'node:util';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { stringify } from 'devalue';
 import { SharedState } from '../src/shared-state.ts';
 
@@ -1091,6 +1091,27 @@ interface Patched {
 	st: Set<unknown>;
 	d: Date;
 	r: RegExp;
+	u8: Uint8Array;
+	buf: ArrayBuffer;
+	view: Int16Array;
+	dv: DataView;
+}
+
+/** A fresh value of every kind `touch_everything` reads and writes. */
+function patched(): Patched {
+	const buf = new ArrayBuffer(8);
+	return {
+		o: { x: { n: 1 } },
+		list: [{ n: 1 }, { n: 2 }],
+		m: new Map([['a', { n: 1 }]]),
+		st: new Set<unknown>(['a', { n: 1 }]),
+		d: new Date(0),
+		r: /a/g,
+		u8: new Uint8Array([1, 2, 3]),
+		buf,
+		view: new Int16Array(buf, 2, 2),
+		dv: new DataView(buf, 0, 6)
+	};
 }
 
 /** Reads and writes every kind of value the state holds, each in its own try. */
@@ -1127,7 +1148,31 @@ function touch_everything(s: SharedState<Patched>): void {
 		(v) => 'a'.replace(v.r, 'b'),
 		(v) => 'a,b'.split(v.r),
 		(v) => (v.d as { og_probe?: unknown }).og_probe,
-		(v) => (v.r as { og_probe?: unknown }).og_probe
+		(v) => (v.r as { og_probe?: unknown }).og_probe,
+		(v) => [v.u8.length, v.u8.byteLength, v.u8.byteOffset, v.u8.buffer],
+		(v) => Object.prototype.toString.call(v.u8),
+		(v) => v.u8[0],
+		(v) => (v.u8[0] = 9),
+		(v) => v.u8.at(-1),
+		(v) => v.u8.includes(2),
+		(v) => v.u8.join('-'),
+		(v) => v.u8.map((x) => x + 1),
+		(v) => v.u8.set([7], 1),
+		(v) => v.u8.fill(4, 0, 1),
+		(v) => v.u8.sort(),
+		(v) => v.u8.subarray(1)[0],
+		(v) => (v.u8.subarray(1)[0] = 6),
+		(v) => v.u8.slice(0, 2),
+		(v) => [...v.u8],
+		(v) => (v.u8 as { og_probe?: unknown }).og_probe,
+		(v) => [v.buf.byteLength, v.buf.maxByteLength, v.buf.resizable, v.buf.detached],
+		(v) => v.buf.slice(0, 2),
+		(v) => (v.view[1] = 3),
+		(v) => [v.view.length, v.view.buffer],
+		(v) => [v.dv.byteLength, v.dv.byteOffset, v.dv.buffer],
+		(v) => v.dv.getUint8(0),
+		(v) => v.dv.setUint16(2, 258),
+		(v) => (v.dv as { og_probe?: unknown }).og_probe
 	];
 	for (const step of steps) {
 		try {
@@ -1136,6 +1181,22 @@ function touch_everything(s: SharedState<Patched>): void {
 		} catch {}
 	}
 }
+
+/** A recording patch on every method and getter `protos` define, each its own case. */
+function every_member(label: string, protos: object[]): [string, Patch][] {
+	const out: [string, Patch][] = [];
+	for (const proto of protos) {
+		for (const key of Reflect.ownKeys(proto)) {
+			const d = Object.getOwnPropertyDescriptor(proto, key)!;
+			if (key === 'constructor') continue;
+			if (typeof d.value === 'function') out.push([`${label}.${String(key)}`, spying(proto, key)]);
+			else if (d.get) out.push([`the ${label}.${String(key)} getter`, spying_getter(proto, key)]);
+		}
+	}
+	return out;
+}
+
+const TYPED_PROTO = Object.getPrototypeOf(Uint8Array.prototype) as object;
 
 describe('built-ins page code patches after ogygia loads never receive the raw store', () => {
 	const own = (key: PropertyKey): Patch => spying(Object.prototype, key);
@@ -1231,17 +1292,15 @@ describe('built-ins page code patches after ogygia loads never receive the raw s
 					},
 					body
 				)
-		]
+		],
+		...every_member('TypedArray.prototype', [TYPED_PROTO]),
+		...every_member('Uint8Array.prototype', [Uint8Array.prototype]),
+		...every_member('Int16Array.prototype', [Int16Array.prototype]),
+		...every_member('ArrayBuffer.prototype', [ArrayBuffer.prototype]),
+		...every_member('DataView.prototype', [DataView.prototype])
 	])('%s', (how, patch) => {
 		const name = `t.patched.after.${how}`;
-		const s = new SharedState<Patched>(name, {
-			o: { x: { n: 1 } },
-			list: [{ n: 1 }, { n: 2 }],
-			m: new Map([['a', { n: 1 }]]),
-			st: new Set<unknown>(['a', { n: 1 }]),
-			d: new Date(0),
-			r: /a/g
-		});
+		const s = new SharedState<Patched>(name, patched());
 		const g = globalThis as Record<symbol, { map: Map<string, object> }>;
 		const page = g[Symbol.for('ogygia.shared')].map;
 		const stored = raw_objects(name, new Set<object>([page, page.get(name)!]));
@@ -1940,5 +1999,158 @@ describe('Temporal values in shared state, where the runtime has Temporal', () =
 		expect(date.year).toBe(2020);
 		expect(String(date.add({ days: 1 }))).toBe('2020-02-01');
 		expect(date.toString()).toBe('2020-01-31');
+	});
+});
+
+const TEMPORAL = (
+	globalThis as unknown as { Temporal?: Record<string, { from(s: string): object }> }
+).Temporal;
+
+/** One value of each kind devalue serializes that shared state refuses, by name. */
+function refused_kinds(): [string, () => object][] {
+	const out: [string, () => object][] = [
+		['a URL', () => new URL('https://example.com/a?q=1')],
+		['URLSearchParams', () => new URLSearchParams('a=1')],
+		['a boxed Number', () => Object(1.5) as object],
+		['a boxed String', () => Object('ab') as object],
+		['a boxed Boolean', () => Object(false) as object],
+		['a boxed BigInt', () => Object(2n) as object]
+	];
+	if (TEMPORAL) {
+		out.push(
+			['a Temporal.PlainDate', () => TEMPORAL.PlainDate!.from('2020-01-31')],
+			['a Temporal.Instant', () => TEMPORAL.Instant!.from('2020-01-01T00:00:00Z')],
+			['a Temporal.Duration', () => TEMPORAL.Duration!.from('PT1H')]
+		);
+	}
+	return out;
+}
+
+describe('URL, URLSearchParams, boxed and Temporal values are refused on every write', () => {
+	interface Holder {
+		o: Box;
+		list: unknown[];
+		m: Map<string, unknown>;
+		st: Set<unknown>;
+	}
+	const holder = (): Holder => ({ o: { x: 1 }, list: [1], m: new Map(), st: new Set() });
+	const vanilla = (name: string) =>
+		(
+			globalThis as unknown as {
+				ogygia: { shared(n: string): { set(v: unknown): void } };
+			}
+		).ogygia.shared(name);
+
+	const writes: [string, (s: SharedState<Holder>, v: object, name: string) => unknown][] = [
+		['written whole', (s, v) => (s.current = { ...holder(), o: v as Box })],
+		['nested in a whole write', (s, v) => (s.current = { ...holder(), o: { deep: [{ v }] } })],
+		['set on a property', (s, v) => (s.current.o.y = v)],
+		['nested in a property write', (s, v) => (s.current.o.y = { inner: [v] })],
+		['pushed', (s, v) => s.current.list.push(v)],
+		['nested in a push', (s, v) => s.current.list.push({ inner: v })],
+		['spliced in', (s, v) => s.current.list.splice(0, 0, v)],
+		['filled', (s, v) => s.current.list.fill(v)],
+		['set in a Map', (s, v) => s.current.m.set('k', v)],
+		['a Map key', (s, v) => s.current.m.set(v as unknown as string, 1)],
+		['added to a Set', (s, v) => s.current.st.add(v)],
+		['through the vanilla door', (_, v, name) => vanilla(name).set({ o: v })],
+		['nested through the vanilla door', (_, v, name) => vanilla(name).set({ o: { a: [v] } })]
+	];
+
+	for (const [kind, make] of refused_kinds()) {
+		it.each(writes)(
+			`${kind} %s throws shared_state_not_plain and leaves the store`,
+			async (how, write) => {
+				const name = `t.refused.${kind}.${how}`;
+				const s = new SharedState(name, holder());
+				const before = version(name);
+				expect_not_plain(() => write(s, make(), name));
+				await Promise.resolve();
+				expect(version(name)).toBe(before);
+				expect(stringify(raw(name))).toBe(stringify(holder()));
+			}
+		);
+
+		it(`${kind} in the opening value throws shared_state_not_plain`, () => {
+			expect_not_plain(() => new SharedState(`t.refused.${kind}.initial`, { v: make() }));
+			expect_not_plain(
+				() => new SharedState(`t.refused.${kind}.initial.nested`, { o: { a: [make()] } })
+			);
+		});
+	}
+
+	it('the refusal names the kind and what to store instead', () => {
+		const s = new SharedState('t.refused.reason', holder());
+		expect(() => (s.current.o.u = new URL('https://example.com/'))).toThrow(
+			/Shared state cannot hold a URL; store its href instead/
+		);
+	});
+});
+
+describe('a method or getter an engine adds later runs on a copy, never on the stored value', () => {
+	it('a getter or method added before ogygia loads never receives the stored value', async () => {
+		const seen: unknown[] = [];
+		const getter = {
+			configurable: true,
+			get(this: unknown) {
+				seen.push(this);
+				return 1;
+			}
+		};
+		const method = {
+			configurable: true,
+			writable: true,
+			value(this: unknown) {
+				seen.push(this);
+				return 1;
+			}
+		};
+		const added: [object, PropertyKey, PropertyDescriptor][] = [
+			[TYPED_PROTO, 'og_later', getter],
+			[ArrayBuffer.prototype, 'og_later', getter],
+			[DataView.prototype, 'og_later', getter],
+			[RegExp.prototype, 'og_later', getter],
+			[Date.prototype, 'getOgLater', method]
+		];
+		for (const [owner, key, d] of added) Object.defineProperty(owner, key, d);
+		try {
+			vi.resetModules();
+			const { SharedState: Loaded } = await import('../src/shared-state.ts');
+			const buf = new ArrayBuffer(4);
+			const s = new Loaded('t.later', {
+				u8: new Uint8Array([1, 2]),
+				buf,
+				dv: new DataView(buf),
+				r: /a/g,
+				d: new Date(0)
+			});
+			const later = (v: object) => (v as { og_later: unknown }).og_later;
+			later(s.current.u8);
+			later(s.current.buf);
+			later(s.current.dv);
+			later(s.current.r);
+			(s.current.d as unknown as { getOgLater(): unknown }).getOgLater();
+		} finally {
+			for (const [owner, key] of added) Reflect.deleteProperty(owner, key);
+		}
+		expect(seen).toHaveLength(5);
+		const stored = raw_objects('t.later');
+		expect(seen.filter((v) => stored.has(v as object))).toEqual([]);
+	});
+});
+
+describe('a subarray of a stored typed array, written back into the state', () => {
+	it('shares the stored bytes, as a plain subarray does', () => {
+		const make = () => ({ u8: new Uint8Array([1, 2, 3]), list: [] as Uint8Array[] });
+		const plain = make();
+		const s = new SharedState('t.bin.subarray.alias', make());
+		for (const v of [plain, s.current]) {
+			v.list.push(v.u8.subarray(1));
+			v.u8[1] = 9;
+		}
+		const now = raw('t.bin.subarray.alias') as ReturnType<typeof make>;
+		expect(Array.from(now.list[0]!)).toEqual(Array.from(plain.list[0]!));
+		expect(now.list[0]!.buffer).toBe(now.u8.buffer);
+		expect(Array.from(s.current.list[0]!)).toEqual([9, 3]);
 	});
 });
