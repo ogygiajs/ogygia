@@ -405,6 +405,7 @@ state graph, and after each step compares what the code shows with the design's 
 | Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
 | OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)         | 1474   | 2488  | 832   |
 | Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
+| MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn    | 11060  | 47367 | 17286 |
 | Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
 | ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                    | 13429  | 34412 | 5441  |
 | Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)  | 531    | 1490  | 808   |
@@ -879,7 +880,10 @@ does; a send's tries are held until the design answers each (applied, applied wi
 or not applied), and the receiver is the rig's, which drops a second copy of an id (so
 `no_dedupe` is in the rig's `unseen`: only the rig's own receiver could break it); a handler
 throws as it starts, or takes its turn and waits on a plain `await` (which keeps the turn) for the
-design's next step of it: post, `turn.wait(work)` or end. Timers are the rig's (`Timers`, in
+design's next step of it: post, `turn.wait(work)` or end (MailboxWaits' handler may also fail,
+and never awaits its waits: it calls `turn.wait` and hears each on its own, so its code goes on as
+the design's does; its second wait is the rig's call on the same turn, from outside it; a
+rejection left unhandled is counted by the handler that rejected). Timers are the rig's (`Timers`, in
 `formal-rig.ts`): each one the code sets is kept with its delay and the time it is due on the
 rig's clock, and fires only on the design's step (the queue's deadline timer on `TimerRuns`, and
 only the timers due by then; a send's deadline, the pending timer of the policy's deadline length
@@ -900,7 +904,9 @@ said (`machine_queue_start_failed` and `machine_mailbox_handler_failed` by the j
 that threw; any other is a difference). Their walks, forks and walks told apart are about
 100,000 steps and take about 35 s in all (most of it drawing the graphs at three jobs, items or
 handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
-`resume_cuts_line` and `late_wait_ends_turn` are walked).
+`resume_cuts_line` and `late_wait_ends_turn` are walked). MailboxWaits adds about 170,000 steps
+to the main walks and about 600,000 to its forks and walks told apart, about 60 s more in all, most
+of it drawing its graphs (two handlers, each with two waits that may be out at once).
 
 The OutboxRetries rig drives a real `outbox()` with an `id`, a `waitUntil` and a policy of the
 design's tries with a wait of 1 s between them (no jitter, a deadline), in order or not as the
@@ -1173,7 +1179,7 @@ type says it (a model has a `rig` or an `unrigged`, never both, never neither), 
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
 LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
-Queue, QueueRules, Outbox, OutboxRetries, Mailbox, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
+Queue, QueueRules, Outbox, OutboxRetries, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
 are unrigged.
 
@@ -2099,13 +2105,21 @@ bug yet, tracked in #2375:
   dedupe) is Outbox's, so OutboxRetries' tries are applied or not.
 - **Mailbox:** a handler that loops on `turn.wait` for ever while the others still get their
   turns (`turn.wait` "ends the turn ... then queues for a turn again", so the box serves the rest
-  meanwhile). The model bounds each handler to `MaxWaits` waits, so every handler's work ends, and
-  cannot say this. A handler that throws or rejects after its first wait (an unhandled rejection
-  for a post, the ask's rejection for an ask) is not modelled: only a throw as it starts. The
-  rig does not tell the design's `settled` apart from `waiting`: the code settles a handler's work
-  and takes it back in one run of microtasks, so the rig's `settles` step does nothing and its
-  `pc_of` reads `settled` as `waiting`. Code that settled the work but never took the handler back
-  is seen only on the next step, `taken_back`.
+  meanwhile). The models bound each handler to `MaxWaits` waits, so every handler's work ends, and
+  cannot say this. Mailbox orders the turns of three handlers with one wait out each; MailboxWaits
+  takes the waits apart at two handlers: two waits out at once (the second from outside the turn,
+  one in all), a rejection heard in the turn, a handler that fails after it began (an unhandled
+  rejection for a post, the ask's rejection for an ask), one whose code ends while a wait is out,
+  and a box whose owner had already closed. Neither walks: three handlers with two waits out each
+  (over a million states, so `resume_cuts_line` is told apart by Mailbox's rig alone); `box.wait`
+  from outside any turn (the code takes the same branch as a wait of a handler that ended); work
+  that gives `STALE` (Whole's); the stack depth of a long run of sync handlers (#342: a step of the
+  design is the whole drain, and `mailbox.test.ts` holds the flat stack); the order across the
+  boxes of several owners (nothing is promised: each owner's box is its own); and the close as one
+  of a scope's cleanups among others (Scope's). The rigs do not tell a design's `settled` apart
+  from `waiting`: the code settles a wait's work and hands it back in one run of microtasks, so the
+  rig's `settles` step does nothing and reads `settled` as `waiting`. Code that settled the work
+  but never handed the wait back is seen only on the next step, `taken_back`.
 - **Flights:** a retry policy's jitter (the waits between tries are the standard ones, with
   none); a try the deadline aborted whose work lands later; a listener of `onRaise` that throws
   (reported, and the join goes on). A flight's priority is two values (0 and 1), enough to raise
