@@ -54,8 +54,8 @@ async function build(rules: boolean): Promise<string> {
 }
 
 const QUOTE = '[`"\']';
-const MOVES_RE = new RegExp(`\\.(?:go|move|wait)\\((${QUOTE})(\\w+)\\1`, 'g');
-const KINDS_RE = new RegExp(`\\.kind[!=]==?(${QUOTE})(\\w+)\\1|case(${QUOTE})(\\w+)\\3`, 'g');
+const MOVES_RE = new RegExp(`\\.\\$?(?:go|move|wait)\\((${QUOTE})(\\w+)\\1`, 'g');
+const KINDS_RE = new RegExp(`\\.\\$?kind[!=]==?(${QUOTE})(\\w+)\\1|case(${QUOTE})(\\w+)\\3`, 'g');
 
 /** The states of `names` that `code` moves or compares by name. */
 function named(code: string, names: ReadonlySet<string>): string[] {

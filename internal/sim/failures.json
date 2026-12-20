@@ -640,13 +640,13 @@
 		{
 			"site": "packages/core/src/runtime/page-defer.ts > install_page_defer > live > stale:0",
 			"reason": "a streamed value that arrives after its page was swapped out settles unresolved without being decoded, so it loads and says nothing for the page on screen",
-			"test": "packages/core/test/browser/class-download-streamed.test.ts",
+			"test": "packages/core/test/browser/class-download-streamed-swapped.test.ts",
 			"name": "a streamed value of the page a navigation swapped out loads nothing for the page on screen, is never decoded and says nothing, not even a dev warning: the stream is its own document’s page’s (#2326)"
 		},
 		{
 			"site": "packages/core/src/runtime/page-defer.ts > install_page_defer > live > stale:1",
 			"reason": "a streamed value whose page ends while its class loads settles unresolved once the load ends, never decoded",
-			"test": "packages/core/test/browser/class-download-streamed.test.ts",
+			"test": "packages/core/test/browser/class-download-streamed-mid-load.test.ts",
 			"name": "a streamed value whose page a navigation swaps out while its class loads is never decoded and says nothing: it settles unresolved once the load ends (#2326)"
 		},
 		{
@@ -784,13 +784,13 @@
 		{
 			"site": "packages/content/src/site/server.ts > bake_in_site > import:0",
 			"reason": "core, loaded only when a page remote bakes a component body in its site; a load that fails rejects the remote with that error, so the page fails out loud and no unscoped body is sent",
-			"test": "packages/content/test/site-remotes-reads.test.ts",
+			"test": "packages/content/test/site-remotes-unscoped.test.ts",
 			"name": "a @ogygia/core that does not load rejects the page, and never sends an unscoped body"
 		},
 		{
 			"site": "packages/content/src/site/server.ts > bake_in_site > import:1",
 			"reason": "the body scope component, loaded on the same use; as above, a failed load rejects the remote",
-			"test": "packages/content/test/site-remotes-reads.test.ts",
+			"test": "packages/content/test/site-remotes-unscoped.test.ts",
 			"name": "a body scope that does not load rejects the page, and never sends an unscoped body"
 		},
 		{
@@ -1336,7 +1336,7 @@
 		{
 			"site": "packages/core/src/runtime/seeds.ts > merge_page_facts > catch:0",
 			"reason": "a page-facts script that does not parse (the server writes it, so only a mangled answer): it is skipped, the readable ones still join, and dev says page_payload_unreadable",
-			"test": "packages/core/test/browser/page-facts-before-devalue.test.ts",
+			"test": "packages/core/test/browser/page-facts-unreadable.test.ts",
 			"name": "facts that do not parse are skipped, the readable ones still join, and dev says why"
 		},
 		{
@@ -2552,7 +2552,7 @@
 			"name": "treats state names like Object.prototype keys as plain names"
 		},
 		{
-			"site": "packages/machine/src/run.ts > Run > wait > throw:0",
+			"site": "packages/machine/src/run.ts > Run > $wait > throw:0",
 			"reason": "`throw machine_error('machine_unknown_state', { name: this._def.name, …`: proved: the throw removed turns the test red, twice",
 			"test": "packages/machine/test/machine.test.ts",
 			"name": "throws in dev for a state that does not exist"
@@ -3826,7 +3826,7 @@
 		{
 			"site": "packages/core/src/runtime/rules.ts > failure > stale:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
-			"test": "packages/core/test/browser/rules.test.ts",
+			"test": "packages/core/test/browser/rules-uncoded.test.ts",
 			"name": "no failure without a code: a STALE rejection, an ogygia error with no code page"
 		},
 		{
@@ -7617,7 +7617,7 @@
 		},
 		{
 			"site": "packages/core/src/server/stream-regions.ts > batch_stream > start > stale:0",
-			"why": "the renders' task is STALE only when the batch's streaming visit ended, and the batch leaves streaming only for cancelled (the request's owner ended, or the stream was cancelled). Without the check, `batch.move('streaming', 'ended')` right after it is refused (the batch is cancelled) and returns at the same point: no done parcel, no close of a cancelled stream (test: batch-stream-cancel.test.ts › cancelled after its first hole: the holes not started never start, and no late write throws)."
+			"why": "the renders' task is STALE only when the batch's streaming visit ended, and the batch leaves streaming only for cancelled (the request's owner ended, or the stream was cancelled). Without the check, `batch.$move('streaming', 'ended')` right after it is refused (the batch is cancelled) and returns at the same point: no done parcel, no close of a cancelled stream (test: batch-stream-cancel.test.ts › cancelled after its first hole: the holes not started never start, and no late write throws)."
 		},
 		{
 			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > throw:0",

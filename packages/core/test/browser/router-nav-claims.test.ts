@@ -105,7 +105,7 @@ beforeEach(() => {
 	vi.spyOn(r, 'hand_off').mockImplementation((url, _visit, move) => {
 		handed.push(url.pathname);
 		handed_moves.push(move);
-		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
+		if (r.nav.now.kind !== 'idle') r.nav.$go('idle');
 	});
 });
 afterEach(() => {
@@ -135,7 +135,7 @@ function first_document(path: string, html: string): Element {
 	r = new SpaRouter();
 	vi.spyOn(r, 'hand_off').mockImplementation((url) => {
 		handed.push(url.pathname);
-		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
+		if (r.nav.now.kind !== 'idle') r.nav.$go('idle');
 	});
 	return el;
 }
@@ -564,12 +564,12 @@ test('a next-page sheet loaded at high priority for the wait goes live at the pr
 test('a navigation whose claim a newer one took fetches nothing', async () => {
 	const nav = await import('../../src/runtime/router-nav.ts');
 	pages['/rn-claimed'] = { body: '<p>next</p>' };
-	r.nav.go('claimed', { href: 'about:first' });
+	r.nav.$go('claimed', { href: 'about:first' });
 	const first = r.nav.epoch;
-	r.nav.go('claimed', { href: 'about:second' });
+	r.nav.$go('claimed', { href: 'about:second' });
 	await nav.navigate(r, new URL('/rn-claimed', location.href), r.current_url, {}, first);
 	expect(fetched).toEqual([]);
-	r.nav.go('idle');
+	r.nav.$go('idle');
 });
 
 test('a back step reads the live head as written for the page on screen, not the address the browser moved to', async () => {

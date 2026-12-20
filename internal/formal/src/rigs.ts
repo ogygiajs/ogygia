@@ -32,7 +32,7 @@ export function rig_of(name: string): {
 }
 
 /** What a rig walks: the graph of its design at its sizes with the model's `today` planted, and
- *  the walks that take every step of it. */
+ *  the walks that take every pair of its steps one right after the other. */
 export function rig_plan(name: string): Plan {
 	const { rig, today } = rig_of(name);
 	const g = DRAWN.graph(name, rig.sizes, today);

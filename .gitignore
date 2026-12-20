@@ -2,7 +2,7 @@
 /kit/
 /svelte/
 
-node_modules/
+node_modules
 .pnpm-store/
 .turbo/
 .svelte-kit/
@@ -67,7 +67,7 @@ coverage/
 /examples/mfe/*/.svelte-kit/
 
 # Slidev talk nested installs / builds
-/talks/*/node_modules/
+/talks/*/node_modules
 /talks/*/dist/
 /talks/*/.slidev/
 

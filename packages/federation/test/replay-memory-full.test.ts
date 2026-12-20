@@ -2,7 +2,7 @@
 // captured call presented again inside its window is refused however many calls came between
 // (#2312). A call with only the older headers took two places in the old memory, a token call one.
 import { createHash, generateKeyPairSync, sign as ed_sign } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import fed_server from '../src/server.ts';
 import { sign_headers, verify_signed_request } from '../src/wire.ts';
@@ -33,9 +33,12 @@ beforeAll(() => {
 	});
 	vi.setSystemTime(1_800_000_000_000);
 });
+afterEach(() => {
+	vi.advanceTimersByTime(2 * SKEW + 2);
+	vi.restoreAllMocks();
+});
 afterAll(() => {
 	vi.useRealTimers();
-	vi.restoreAllMocks();
 });
 
 /** A call with only the older headers, signed here with the nonce given (as a peer could). */
@@ -80,16 +83,15 @@ it('an older-header call presented twice at the last moment of its window is acc
 	vi.advanceTimersByTime(SKEW);
 	expect(send(c)?.user?.sub).toBe('u1');
 	expect(send(c)).toBeNull();
-	vi.advanceTimersByTime(SKEW + 1);
 });
 
 describe('a full replay memory refuses new calls, never forgets a live one (#2312)', () => {
 	for (const older of [true, false])
 		it(`a captured ${older ? 'older-header' : 'token'} call is refused after ${FULL} others inside its window`, () => {
 			const warned: string[] = [];
-			const spy = vi
-				.spyOn(console, 'warn')
-				.mockImplementation((...a: unknown[]) => void warned.push(a.join(' ')));
+			vi.spyOn(console, 'warn').mockImplementation(
+				(...a: unknown[]) => void warned.push(a.join(' '))
+			);
 			const a = call(-1, older);
 			expect(send(a)?.user?.sub).toBe('u1');
 			let accepted = 0;
@@ -100,15 +102,13 @@ describe('a full replay memory refuses new calls, never forgets a live one (#231
 			// once the window has passed, the memory has room again
 			vi.advanceTimersByTime(SKEW + 1);
 			expect(send(call(FULL, older))?.user?.sub).toBe('u1');
-			vi.advanceTimersByTime(SKEW + 1);
-			spy.mockRestore();
 		}, 300_000);
 
 	it('under steady overload a full memory is said once, while some calls expire and new ones take their places', () => {
 		const warned: string[] = [];
-		const spy = vi
-			.spyOn(console, 'warn')
-			.mockImplementation((...a: unknown[]) => void warned.push(a.join(' ')));
+		vi.spyOn(console, 'warn').mockImplementation(
+			(...a: unknown[]) => void warned.push(a.join(' '))
+		);
 		const early = FULL / 20;
 		const a = call(-1, false);
 		expect(send(a)?.user?.sub).toBe('u1');
@@ -122,7 +122,5 @@ describe('a full replay memory refuses new calls, never forgets a live one (#231
 		for (let i = 0; i < early + 5; i++) if (send(call(FULL + 10 + i, false))) accepted++;
 		expect(accepted).toBe(early);
 		expect(warned.filter((w) => w.includes('federation_replay_full'))).toHaveLength(1);
-		vi.advanceTimersByTime(2 * SKEW + 2);
-		spy.mockRestore();
 	}, 300_000);
 });

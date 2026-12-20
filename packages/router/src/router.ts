@@ -108,6 +108,7 @@ export interface Router<T extends TableShape = RouteTable> {
 	 *  `(await app.entries()).map(({ path }) => ({ path: path.slice('/app/'.length) }))`. */
 	entries(): Promise<Array<{ path: string }>>;
 	/** Type-only phantom map: `export type App = typeof app.$infer`. */
+	// oxlint-disable-next-line ogygia/dollar-members -- a public, type-only phantom (`typeof app.$infer`) the build never rewrites: renaming it is a public API change
 	readonly $infer: InferMap<T>;
 }
 

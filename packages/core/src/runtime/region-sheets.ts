@@ -47,9 +47,9 @@ export function sheet_of(link: HTMLLinkElement): RegionSheet {
 	const s = createRun(sheet_definition);
 	sheets.set(link, s);
 	const visit = s.visit();
-	visit.listen(link, 'load', () => s.go('loaded'));
-	visit.listen(link, 'error', () => s.go('failed'));
-	if (link.sheet !== null) s.go('loaded');
+	visit.listen(link, 'load', () => s.$go('loaded'));
+	visit.listen(link, 'error', () => s.$go('failed'));
+	if (link.sheet !== null) s.$go('loaded');
 	return s;
 }
 

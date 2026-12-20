@@ -118,7 +118,7 @@ export class HoleRetries implements PageRetries {
 		const s = this.#phase.now;
 		if (s.kind !== 'trying' || !s.going.has(hole)) return;
 		this.#budget.answered(s.spent);
-		this.#phase.go('calm');
+		this.#phase.$go('calm');
 		const waiting = this.#waiting;
 		this.#waiting = [];
 		const spread = backoffAfter(this.#rule, 1, 0) * this.#rule.jitter;
@@ -159,7 +159,7 @@ export class HoleRetries implements PageRetries {
 		let asked = 0;
 		for (const w of this.#waiting) if (w.at_least > asked) asked = w.at_least;
 		const spread = Math.round(asked * (1 + this.#rule.jitter * random.float()));
-		this.#phase.go('waiting', { tries, asked });
+		this.#phase.$go('waiting', { tries, asked });
 		this.#phase.visit().later(() => this.#try(tries), Math.max(backoff, spread));
 	}
 
@@ -170,7 +170,7 @@ export class HoleRetries implements PageRetries {
 		const batch = waiting.filter((w) => w.together);
 		const going = batch.length > 0 ? batch : waiting.slice(0, 1);
 		this.#waiting = waiting.filter((w) => !going.includes(w));
-		this.#phase.go('trying', {
+		this.#phase.$go('trying', {
 			tries: tries + 1,
 			going: new Set(going.map((w) => w.hole)),
 			failed: new Set<object>(),
@@ -181,7 +181,7 @@ export class HoleRetries implements PageRetries {
 	}
 
 	#give_up(): void {
-		this.#phase.go('calm');
+		this.#phase.$go('calm');
 		const waiting = this.#waiting;
 		this.#waiting = [];
 		for (const w of waiting) w.go(false);

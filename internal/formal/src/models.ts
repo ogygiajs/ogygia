@@ -62,8 +62,8 @@ export interface Rig {
 	readonly unseen: Readonly<Record<string, string>>;
 }
 
-/** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, Mailbox,
- *  Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
+/** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
+ *  Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
  *  KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
@@ -1731,6 +1731,71 @@ export const MODELS: readonly Model[] = [
 		}
 	},
 	{
+		name: 'OutboxRetries',
+		code: ['packages/machine/src/outbox.ts', 'packages/machine/src/policy.ts'],
+		states: 27002,
+		constants: { Items: '{"a", "b"}', Attempts: '2', MaxSends: '2' },
+		invariants: ['KeptUntilEnd', 'OneAtATime', 'OneSendPerId', 'EachPutSends', 'TriesInAll'],
+		properties: ['WaitsBeforeRetry', 'NoTryAfterDeadline'],
+		liveness: [],
+		bugs: [
+			{
+				name: 'kept_first_try',
+				breaks: 'KeptUntilEnd',
+				what: 'the work waitUntil is handed ends with the first try, so a platform may stop the instance while the send waits to be tried again'
+			},
+			{
+				name: 'line_moves_on_wait',
+				breaks: 'OneAtATime',
+				what: 'with inOrder, a send that waits to be tried again lets the next in line start'
+			},
+			{
+				name: 'join_restarts',
+				breaks: 'OneSendPerId',
+				what: 'a put of an id whose send waits to be tried again starts that send over'
+			},
+			{
+				name: 'done_kept',
+				breaks: 'EachPutSends',
+				what: 'a put of an id whose send ended answers what that send ended with, and sends nothing'
+			},
+			{
+				name: 'give_up_put_joins',
+				breaks: 'EachPutSends',
+				what: 'a put from giveUp of the id being given up joins the send that is ending: it answers false, and nothing is sent'
+			},
+			{
+				name: 'one_try_more',
+				breaks: 'TriesInAll',
+				what: "a send is tried once more than its policy's tries"
+			},
+			{
+				name: 'no_wait',
+				breaks: 'WaitsBeforeRetry',
+				what: 'a failed try with tries left is tried again at once, with no wait'
+			},
+			{
+				name: 'wait_outlives_deadline',
+				breaks: 'NoTryAfterDeadline',
+				what: 'a deadline that comes while a send waits to be tried again does not end the wait, so a try goes out after the deadline'
+			},
+			{
+				name: 'deadline_keeps_line',
+				breaks: DEADLOCK,
+				what: 'with inOrder, a send given up at its deadline while it waits does not start the next in line, so the line never moves'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Items: '{"a", "b"}', Attempts: '2', MaxSends: '1' },
+			rests: (s) => (s.ending as { who: string }).who === 'none',
+			test: 'packages/machine/test/formal-outbox-retries.node.test.ts',
+			apart: 'packages/machine/test/formal-outbox-retries-apart.node.test.ts',
+			bug_sizes: { done_kept: { MaxSends: '2' }, give_up_put_joins: { MaxSends: '2' } },
+			unseen: {}
+		}
+	},
+	{
 		name: 'Lock',
 		code: ['packages/machine/src/lock.ts'],
 		states: 7084,
@@ -1799,6 +1864,12 @@ export const MODELS: readonly Model[] = [
 		],
 		properties: ['DroppedNeverRuns', 'JoinsAtTheBack', 'LateTakesNoTurn'],
 		liveness: ['GetsItsTurn'],
+		unread: {
+			'MailboxPromise!AskRejects':
+				'MailboxWaits checks it: a handler that fails after it began is that design’s, at two handlers',
+			'MailboxPromise!RejectionHeard':
+				'MailboxWaits checks it: a handler that fails after it began is that design’s, at two handlers'
+		},
 		bugs: [
 			{
 				name: 'post_runs_nested',
@@ -1877,6 +1948,92 @@ export const MODELS: readonly Model[] = [
 				late_wait_ends_turn: { Handlers: '{1, 2, 3}', MaxWaits: '0' }
 			},
 			unseen: {}
+		}
+	},
+	{
+		name: 'MailboxWaits',
+		code: ['packages/machine/src/mailbox.ts'],
+		states: 35188,
+		constants: { Handlers: '{1, 2}', MaxWaits: '2' },
+		invariants: ['OneTurn', 'NothingStuck', 'SettledOnceClosed', 'RejectionHeard', 'AskAnswered'],
+		properties: ['JoinsAtTheBack', 'OutsideWaitTakesNoTurn'],
+		liveness: ['GetsItsTurn', 'WaitHeard'],
+		unread: {
+			'MailboxPromise!InOrderPosted':
+				'Mailbox checks it, at three handlers: the waits here change no order a handler starts in',
+			'MailboxPromise!DroppedNeverRuns':
+				'Mailbox checks it, at three handlers: the waits here drop nothing the close does not drop there',
+			'MailboxPromise!ThrowHeard':
+				'Mailbox checks it, at three handlers: a throw as a handler starts goes as it goes there'
+		},
+		bugs: [
+			{
+				name: 'reject_skips_turn',
+				breaks: 'OneTurn',
+				what: 'a wait whose work rejects is heard at once, outside the turn, while another handler holds it'
+			},
+			{
+				name: 'pass_ends_drain',
+				breaks: 'NothingStuck',
+				what: 'a queued wait of a handler whose code already ended ends the drain, so the jobs queued after it never get the turn'
+			},
+			{
+				name: 'close_keeps_waits',
+				breaks: 'SettledOnceClosed',
+				what: "the owner's close leaves a handler's waits out, the one from outside its turn among them, instead of giving them STALE"
+			},
+			{
+				name: 'reject_unheard',
+				breaks: 'RejectionHeard',
+				what: 'a posted handler that rejects is swallowed, not left an unhandled rejection'
+			},
+			{
+				name: 'ask_reject_hangs',
+				breaks: 'AskAnswered',
+				what: 'an ask whose handler rejects is never answered, instead of rejecting with its error'
+			},
+			{
+				name: 'resume_cuts_line',
+				breaks: 'JoinsAtTheBack',
+				what: 'a wait that settled goes to the front of the queue, ahead of the jobs queued before it'
+			},
+			{
+				name: 'outside_wait_ends_turn',
+				breaks: 'OutsideWaitTakesNoTurn',
+				what: "a handler's second wait, from outside its turn (it is already waiting, or its code ended), ends the turn of the handler holding it (#341)"
+			},
+			{
+				name: 'post_lost_when_busy',
+				breaks: 'GetsItsTurn',
+				what: 'a handler posted while a turn is held is marked queued but never put in the queue, so it never runs'
+			},
+			{
+				name: 'busy_take_back_lost',
+				breaks: 'WaitHeard',
+				what: 'a wait that settled while another handler holds the turn is never queued, so its handler never hears it'
+			},
+			{
+				name: 'reject_keeps_turn',
+				breaks: DEADLOCK,
+				what: 'a handler that rejects keeps the turn, so the queue never moves'
+			},
+			{
+				name: 'ended_wait_takes_turn',
+				breaks: DEADLOCK,
+				what: 'a wait of a handler whose code already ended takes the turn when it is heard, and nothing ever ends that turn'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Handlers: '{1, 2}', MaxWaits: '1' },
+			rests: (s) => s.holder === 0 && (s.queue as unknown[]).length === 0,
+			test: 'packages/machine/test/formal-mailbox.node.test.ts',
+			apart: 'packages/machine/test/formal-mailbox-apart.node.test.ts',
+			bug_sizes: {},
+			unseen: {
+				resume_cuts_line:
+					"at two handlers no queue holds a job ahead of a wait's: only one handler waits behind the one holding the turn, and its waits are heard together; three handlers is over a million states, too many to draw. Mailbox's rig tells the same bug apart at three handlers, on the same line of the code"
+			}
 		}
 	},
 	{

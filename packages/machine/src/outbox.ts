@@ -25,8 +25,8 @@ export interface OutboxOptions<T> {
 	retry?: Policy;
 	/** One send at a time, in the order they were put. Default false: sends go out together. */
 	inOrder?: boolean;
-	/** Hears a send that ran out of tries or time, with the last error, once. Default: prints
-	 *  `machine_outbox_gave_up`. */
+	/** Hears a send that ran out of tries or time, with the last error, once. The send is over by
+	 *  then: a put of its id here is a new send. Default: prints `machine_outbox_gave_up`. */
 	giveUp?: (item: T, error: unknown) => void;
 	/** The platform's way to keep a request alive past its response (`waitUntil`): handed each send.
 	 *  Default: none (the send runs on in the process). */
@@ -81,8 +81,8 @@ class Box<T> implements Outbox<T> {
 			keep: 0,
 			run: (p) =>
 				this._box === null
-					? this._deliver(p.item)
-					: (this._box.ask(() => this._deliver(p.item)) as Promise<boolean>)
+					? this._deliver(p)
+					: (this._box.ask(() => this._deliver(p)) as Promise<boolean>)
 		});
 	}
 
@@ -105,7 +105,8 @@ class Box<T> implements Outbox<T> {
 		return sent;
 	}
 
-	async _deliver(item: T): Promise<boolean> {
+	async _deliver(p: Put<T>): Promise<boolean> {
+		const item = p.item;
 		try {
 			await under_policy(
 				this._retry,
@@ -121,6 +122,7 @@ class Box<T> implements Outbox<T> {
 			);
 			return true;
 		} catch (error) {
+			this._flights.drop({ key: p.key });
 			this._gave_up(item, error);
 			return false;
 		}

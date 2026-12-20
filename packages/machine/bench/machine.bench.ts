@@ -970,8 +970,8 @@ bench(
 		const def = compiledRunDef('chain', n, 0, masks, [[1, 60_000, 0]]);
 		let moved = 0;
 		for (let i = 0; i < 20; i++) {
-			const m = (createRun as (def: RunDef) => { go(to: number): boolean; stop(): void })(def);
-			for (let k = 1; k < n; k++) if (m.go(k)) moved++;
+			const m = (createRun as (def: RunDef) => { $go(to: number): boolean; stop(): void })(def);
+			for (let k = 1; k < n; k++) if (m.$go(k)) moved++;
 			m.stop();
 		}
 		return moved;

@@ -197,7 +197,7 @@ export async function streamFrames(
 	batch_scope.defer(() => stream.stop());
 	if (started) batch_scope.defer(() => started.controller.abort());
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a machine's wait never rejects
-	void stream.wait('stalled').then((s) => s !== STALE && batch_scope.close());
+	void stream.$wait('stalled').then((s) => s !== STALE && batch_scope.close());
 
 	try {
 		let res: Response;
@@ -222,7 +222,7 @@ export async function streamFrames(
 			return;
 		}
 		if (RULES && buggify.fires('batch.refused')) res = new Response('busy', { status: 503 });
-		stream.go('reading');
+		stream.$go('reading');
 		status = res.status;
 		if ((DEVTOOLS || holeBatchMissed) && res.redirected) {
 			refused = 'redirected';
@@ -260,7 +260,7 @@ export async function streamFrames(
 			const { done, value } = read;
 			if (batch_scope.closed) return;
 			if (done) break;
-			stream.go('reading');
+			stream.$go('reading');
 			buffer += decoder.decode(value, { stream: true });
 			let consumed = 0;
 			for (let p = read_parcel(buffer, 0); p; p = read_parcel(buffer, consumed)) {

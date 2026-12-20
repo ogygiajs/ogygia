@@ -225,22 +225,22 @@ bench(
 		let arrived = 0;
 		for (let i = 0; i < n; i++) {
 			// a soft refresh out when the visitor clicks: the navigation ends it
-			soft.go('refreshing', { href: '/a' });
+			soft.$go('refreshing', { href: '/a' });
 			const refresh = soft.visit().task(async () => 'the page refreshed');
-			nav.go('claimed', { href: `/p${i}` });
+			nav.$go('claimed', { href: `/p${i}` });
 			const mine = nav.epoch;
-			if (soft.kind === 'refreshing') soft.go('idle');
-			nav.go('loading', { href: `/p${i}` });
+			if (soft.$kind === 'refreshing') soft.$go('idle');
+			nav.$go('loading', { href: `/p${i}` });
 			const page = nav.visit().task(async () => `<h1>p${i}</h1>`);
 			// every third click is taken over by a newer one while its page is out
-			if (i % 3 === 0) nav.go('claimed', { href: `/p${i}b` });
+			if (i % 3 === 0) nav.$go('claimed', { href: `/p${i}b` });
 			const [html] = await Promise.all([page, refresh]);
 			if (typeof html !== 'string' || nav.epoch !== mine) {
-				nav.go('idle');
+				nav.$go('idle');
 				continue;
 			}
-			nav.go('settling', { href: `/p${i}` });
-			nav.go('idle');
+			nav.$go('settling', { href: `/p${i}` });
+			nav.$go('idle');
 			arrived++;
 		}
 		return arrived;
@@ -370,48 +370,48 @@ bench(
 			const hole = create_hole();
 			const answer = create_answer();
 			const wake = create_wake();
-			hole.go('armed', { attempts: 0, denied: 0 });
+			hole.$go('armed', { attempts: 0, denied: 0 });
 			hole.visit().defer(leave); // (a schedule's listener)
-			hole.go('fetching', { attempts: 0, denied: 0, revalidate: false });
+			hole.$go('fetching', { attempts: 0, denied: 0, revalidate: false });
 			if (i % 3 === 0) {
 				// its fetch failed: it waits, re-arms, and tries again
-				hole.go('retrying', { attempts: 1, denied: 0, revalidate: false });
-				hole.go('armed', { attempts: 1, denied: 0 });
-				hole.go('fetching', { attempts: 1, denied: 0, revalidate: false });
+				hole.$go('retrying', { attempts: 1, denied: 0, revalidate: false });
+				hole.$go('armed', { attempts: 1, denied: 0 });
+				hole.$go('fetching', { attempts: 1, denied: 0, revalidate: false });
 			}
 			if (i % 7 === 0) {
-				hole.go('failed');
+				hole.$go('failed');
 				continue;
 			}
-			hole.go('idle');
-			answer.go(i % 5 === 0 ? 'kept' : 'answered');
-			if (answer.kind === 'kept') continue;
-			wake.go('armed', { tries: 0 });
+			hole.$go('idle');
+			answer.$go(i % 5 === 0 ? 'kept' : 'answered');
+			if (answer.$kind === 'kept') continue;
+			wake.$go('armed', { tries: 0 });
 			wake.visit().defer(leave); // (the capture, handed on to `waking`)
-			wake.go('waking', { tries: 0 });
-			if (i % 11 === 0) wake.go('failed', { error: i });
-			else wake.go('awake');
-			wake.go('cold');
+			wake.$go('waking', { tries: 0 });
+			if (i % 11 === 0) wake.$go('failed', { error: i });
+			else wake.$go('awake');
+			wake.$go('cold');
 		}
 		for (let i = 0; i < n / 4; i++) {
 			const live = create_live();
-			live.go('static', { bound: { address: 'a' } });
+			live.$go('static', { bound: { address: 'a' } });
 			live.visit().defer(leave); // (its subscription)
-			live.go('hydrating', { module: 'a', pending: { props: null } });
-			live.go('live', { module: 'a', app });
+			live.$go('hydrating', { module: 'a', pending: { props: null } });
+			live.$go('live', { module: 'a', app });
 			live.visit().defer(() => app.dispose());
-			live.go('hydrating', { module: 'b', pending: { props: null } });
-			live.go('idle');
+			live.$go('hydrating', { module: 'b', pending: { props: null } });
+			live.$go('idle');
 		}
 		// frames that wait for their sheets: a newer one takes over the older one's visit
 		let painted = 0;
 		for (let i = 0; i < n / 4; i++) {
 			const paint = create_paint();
-			paint.go('painting');
+			paint.$go('painting');
 			const older = paint.epoch;
-			paint.go('painting');
+			paint.$go('painting');
 			if (paint.epoch !== older) painted++;
-			paint.go('idle');
+			paint.$go('idle');
 		}
 		return left + painted;
 	},
@@ -427,13 +427,13 @@ bench(
 		};
 		for (let i = 0; i < n; i++) {
 			const region = create_region_life();
-			region.go('connected', new_lifetime());
+			region.$go('connected', new_lifetime());
 			region.data.life.defer(leave);
-			region.move('connected', 'scheduled', region.data);
-			region.move('scheduled', 'connected', region.data);
-			region.move('connected', 'scheduled', region.data);
+			region.$move('connected', 'scheduled', region.data);
+			region.$move('scheduled', 'connected', region.data);
+			region.$move('connected', 'scheduled', region.data);
 			region.data.life.close();
-			region.go('detached', detached());
+			region.$go('detached', detached());
 		}
 		return left;
 	},

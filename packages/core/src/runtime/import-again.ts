@@ -263,13 +263,13 @@ export function import_again<T>(
 		if (s.kind === 'failed') {
 			// (each retry its own URL, counted as it starts: two calls at once ask under two)
 			const attempt = s.attempt + 1;
-			state.go('failed', { url: s.url, attempt });
+			state.$go('failed', { url: s.url, attempt });
 			const url = retry_url(s.url, attempt);
 			run = (fresh(url) as Promise<T>).catch((error: unknown) => {
 				const wait = (verdict?: Promise<void>) => {
 					const now = state.now;
 					if (now.kind === 'failed')
-						state.go('failed', { url: now.url, attempt: now.attempt, verdict });
+						state.$go('failed', { url: now.url, attempt: now.attempt, verdict });
 				};
 				// Whether its own file came is read once its timing entry lands (Firefox on a loaded
 				// machine: after the import rejects; WebKit gives a dropped download none, so the wait
@@ -284,7 +284,7 @@ export function import_again<T>(
 					.then((status) => status_told(url, status))
 					.then((status) => {
 						// its own file came, and it still failed: a dependency's failure, which no URL fixes
-						if (status !== null && status < 400 && state.move('failed', 'stuck', { error }))
+						if (status !== null && status < 400 && state.$move('failed', 'stuck', { error }))
 							reload.once('reload', () => say_reload_needed(url, error));
 						// (only a failed state holds a verdict)
 						else if ((state.now as { verdict?: unknown }).verdict === verdict) wait();
@@ -296,7 +296,7 @@ export function import_again<T>(
 			run = load().catch((error: unknown) => {
 				const failed = is_failed_import(error);
 				const url = file != null && failed ? file_url(file, base) : null;
-				if (url !== null) state.move('fresh', 'failed', { url, attempt: 0 });
+				if (url !== null) state.$move('fresh', 'failed', { url, attempt: 0 });
 				else if (failed && error instanceof Error) unknown.add(error);
 				throw error;
 			});
@@ -304,7 +304,7 @@ export function import_again<T>(
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the failure is the caller's: `run` itself is returned and rejects to it
 		run.then(
 			() => {
-				if (state.kind !== 'loaded') state.go('loaded', { run });
+				if (state.$kind !== 'loaded') state.$go('loaded', { run });
 			},
 			() => {}
 		);

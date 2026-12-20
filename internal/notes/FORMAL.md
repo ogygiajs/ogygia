@@ -291,9 +291,11 @@ state graph, and after each step compares what the code shows with the design's 
 
 - `src/graph.ts` asks the checker for the graph (`PrintT(ToJson(...))` on every state it finds
   and every step it takes), so the graph is the checker's own, never a second reading of the
-  design. `walks` covers it: walks from the start that, between them, take every step, each ending
-  in a state the rig says is a rest (nothing of the code's half done), so the next walk starts
-  clean.
+  design. `walks` covers it: walks from the start that, between them, take every pair of steps
+  one right after the other (so every step too: 1-switch coverage, Chow 1978), each ending in a
+  state the rig says is a rest (nothing of the code's half done), so the next walk starts clean. A
+  bug that needs step A then step B is found on purpose, not by luck. `coverage` counts the steps
+  and pairs a plan walks, and `test/walks.test.ts` holds every rig to all of both.
 - A model's `rig`, in `src/models.ts`, is its rig; `src/rigs.ts` draws the rigs' plans. A rig's
   sizes are smaller than its model's: the model checks thousands of states in a second, the
   browser takes each step for real.
@@ -372,50 +374,52 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design            | Rig test                                                          | Sizes                                                  | States | Steps | Walks |
-| ----------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
-| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
-| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 387   |
-| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 751    | 1225  | 837   |
-| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 2016  |
-| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 118   |
-| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 893   |
-| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 853    | 1781  | 655   |
-| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 569   |
-| BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 99    |
-| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 2854  |
-| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 2688  |
-| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 1757  |
-| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 45335 | 9085  |
-| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 10936  | 77447 | 11193 |
-| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 3488   | 5404  | 1881  |
-| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 4964  | 2208  |
-| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 306   |
-| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 244   |
-| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 2013  | 417   |
-| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 2905  |
-| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 981   |
-| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 2671  |
-| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 473   |
-| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 319   |
-| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 666   | 165   |
-| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 445   | 91    |
-| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 408   |
-| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 1961  |
-| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 1528  |
-| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 1014  |
-| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 2268  |
-| ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                    | 13429  | 34412 | 5441  |
-| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)  | 531    | 1490  | 808   |
-| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)     | 603    | 3152  | 1     |
-| FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                           | 111    | 482   | 1     |
-| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2506   | 3801  | 871   |
-| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 512   |
-| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 3508  |
-| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 2769  |
-| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 2207  |
-| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 5536  |
-| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 204   |
+| Design            | Rig test                                                          | Sizes                                                  | States | Steps | Pairs  | Walks |
+| ----------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ------ | ----- |
+| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 58601  | 9248  |
+| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 21454  | 2766  |
+| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 540    | 840   | 1126   | 792   |
+| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 6450   | 2880  |
+| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 4432   | 644   |
+| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 4677   | 1319  |
+| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 898    | 1888  | 3365   | 1184  |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423   | 1113  |
+| BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
+| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
+| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
+| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
+| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 11372 | 15946  | 13052 |
+| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 10936  | 20057 | 36456  | 20733 |
+| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 2964   | 4690  | 7498   | 2781  |
+| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 5028  | 13818  | 6370  |
+| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 1128   | 541   |
+| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 2006   | 594   |
+| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 901   | 2336   | 1152  |
+| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 12571  | 5305  |
+| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424   | 1485  |
+| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 24946  | 11931 |
+| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 5496   | 1437  |
+| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 1749   | 495   |
+| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 313   | 415    | 227   |
+| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 254   | 253    | 127   |
+| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 2392   | 900   |
+| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 10508  | 3638  |
+| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 6596   | 3512  |
+| OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)         | 1474   | 2488  | 4720   | 1720  |
+| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 4264   | 1646  |
+| MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn    | 11060  | 47367 | 164948 | 58064 |
+| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 24487  | 5448  |
+| ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                    | 13429  | 34412 | 102773 | 20373 |
+| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)  | 531    | 1490  | 3181   | 1509  |
+| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)     | 603    | 3152  | 15242  | 2     |
+| FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                           | 111    | 482   | 1762   | 1     |
+| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2618   | 3979  | 5664   | 1327  |
+| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 576    | 512   |
+| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 22799  | 10940 |
+| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 22296  | 4773  |
+| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 22962  | 7209  |
+| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 33018  | 12064 |
+| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 301    | 218   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -590,7 +594,7 @@ on screen, the address bar, the router's mark on the entry the browser is on (ea
 to the code's id from when it is met), the app's state there, whether the router's `current` is that
 entry, and the pages fetched. Its walks at the rig's sizes (about 9,000 walks, 10 to 12 s), its
 forks (about 6,800 walks) and its walks told apart all run in `formal-rig`, none in `check`
-(`formal-history-forks.test.ts` holds the walks at the rig's sizes, in the job's first part). The
+(`formal-history-forks.test.ts` holds the walks at the rig's sizes, in the job's last part). The
 files its walks drive (`router.ts`, `router-nav.ts`, `navigation.ts`, `seeds.ts`, `session.ts`,
 `boot-link.ts`, `lazy-link.ts`) are that job's input. It does not walk the router's place machine
 (HistoryPlace's rig does, below), and the write `adopt` makes of the
@@ -619,7 +623,7 @@ router's place (heard through `observe()`: its kind, its entries and its step), 
 how many times the guard was asked and the page was left (`leave`), and the pages fetched. Its walks
 at the rig's sizes (about 10,500 walks, 8 s), its forks and its walks told apart run in `formal-rig`,
 none in `check` (`formal-history-place-forks.test.ts` holds the walks at the rig's sizes, in the
-job's first part). It was proved by breaking the real code by hand: `landed` with the own-entry
+job's last part). It was proved by breaking the real code by hand: `landed` with the own-entry
 shortcut taken away (a Back onto the page's own entry, from one the app pushed, leaves the page) and
 with the place left as it was on that entry (the router stays off the page it is on); each was
 caught.
@@ -645,7 +649,7 @@ few microtasks later in the code, so its promise is held to the design at the de
 settles it). A walk's end fails out loud when a refresh's promise or the navigation never settles.
 Its walks at the rig's sizes (1016 walks, 6 s), its forks (1258 walks, 6 s) and its
 walks told apart run in `formal-rig`, none in `check` (`formal-soft-refresh-forks.test.ts` holds
-the walks at the rig's sizes, in the job's first part); `soft-refresh.ts` joins the router's rig
+the walks at the rig's sizes, in the job's last part); `soft-refresh.ts` joins the router's rig
 code as that job's input. It was proved by breaking the real code by hand: a navigation's commit
 that leaves the refresh's machine as it was (a refresh still out once the next page went in) was
 caught at the navigation's step; a refresh that merges a page redirected to another page, and one
@@ -669,7 +673,7 @@ window's timers pending and the `ogygia:hydrated` listeners `arm_form_restore` a
 on the document (a timer that fires and leaves the window listening differs). Its walks
 at the rig's sizes (2208 walks, 8 s), its forks (2864 walks, 11 s) and its walks told apart run in `formal-rig`, none in
 `check` (`formal-form-continuity-forks.test.ts` holds the walks at the rig's sizes, in the job's
-first part); `form-continuity.ts` joins the router's rig code as that job's input. It was proved by
+last part); `form-continuity.ts` joins the router's rig code as that job's input. It was proved by
 breaking the real code by hand: no restore of an island hydrated as the page goes in, no
 `ogygia:hydrated` listener, a page left with its field as the server sent it that keeps what was
 saved, a window the next page leaves open when it has no fields saved, and the router arming the
@@ -697,7 +701,7 @@ page fetches out, the restorer waits' timers pending, the builds held, the pages
 browser, each page sheet's copies in the head and how many of them the page owns, and whether the
 element on screen has its sheet. Its walks at the rig's sizes (306 walks, under a second), its forks
 (252 walks, under a second) and its walks told apart run in `formal-rig`, none in `check`
-(`formal-page-sheets-forks.test.ts` holds the walks at the rig's sizes, in the job's first part).
+(`formal-page-sheets-forks.test.ts` holds the walks at the rig's sizes, in the job's last part).
 The rig takes the wait's length from the code (`RESTORER_WAIT_MS`), so the 3 s the promise names is
 held by its own test, `router-restorer-wait.node.test.ts`; rewrite's `restore.ts` joins the router's
 rig code as that job's input. It was proved by breaking the real code by hand: the restorer's head
@@ -725,7 +729,7 @@ on screen, the page its note names and how many of the page's findings since its
 failed download must say `devtools_dock_load_failed` once and the button must come back (the fresh
 URL of the next ask is `import_again`'s, which the rig mocks). Its walks at the rig's sizes (244 walks,
 3 to 4 s), its forks (560 walks, about 7 s) and its walks told apart run in `formal-rig`, none in
-`check` (`formal-devtools-dock-forks.test.ts` holds the walks at the rig's sizes, in the job's first
+`check` (`formal-devtools-dock-forks.test.ts` holds the walks at the rig's sizes, in the job's last
 part); they pass in all three engines. The dock's code (`ui.ts`, `ui-app.ts`, `Devtools.svelte`,
 `PageTab.svelte`, `page.ts`, the hook record and the beacon) is that job's input. It was proved by
 breaking the real code by hand: the Page tab's read not keyed on the refresh, a close that leaves the
@@ -878,7 +882,10 @@ does; a send's tries are held until the design answers each (applied, applied wi
 or not applied), and the receiver is the rig's, which drops a second copy of an id (so
 `no_dedupe` is in the rig's `unseen`: only the rig's own receiver could break it); a handler
 throws as it starts, or takes its turn and waits on a plain `await` (which keeps the turn) for the
-design's next step of it: post, `turn.wait(work)` or end. Timers are the rig's (`Timers`, in
+design's next step of it: post, `turn.wait(work)` or end (MailboxWaits' handler may also fail,
+and never awaits its waits: it calls `turn.wait` and hears each on its own, so its code goes on as
+the design's does; its second wait is the rig's call on the same turn, from outside it; a
+rejection left unhandled is counted by the handler that rejected). Timers are the rig's (`Timers`, in
 `formal-rig.ts`): each one the code sets is kept with its delay and the time it is due on the
 rig's clock, and fires only on the design's step (the queue's deadline timer on `TimerRuns`, and
 only the timers due by then; a send's deadline, the pending timer of the policy's deadline length
@@ -899,7 +906,29 @@ said (`machine_queue_start_failed` and `machine_mailbox_handler_failed` by the j
 that threw; any other is a difference). Their walks, forks and walks told apart are about
 100,000 steps and take about 35 s in all (most of it drawing the graphs at three jobs, items or
 handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
-`resume_cuts_line` and `late_wait_ends_turn` are walked).
+`resume_cuts_line` and `late_wait_ends_turn` are walked). MailboxWaits adds about 610,000 steps
+to the main walks (every pair of its steps) and about 600,000 to its forks and walks told apart,
+about 100 s more in all, most of it drawing its graphs and walking its pairs (two handlers, each
+with two waits that may be out at once).
+
+The OutboxRetries rig drives a real `outbox()` with an `id`, a `waitUntil` and a policy of the
+design's tries with a wait of 1 s between them (no jitter, a deadline), in order or not as the
+walk's first state says, through what Outbox's leaves out: the wait after a failed try, the
+deadline coming during it, a put of an id waiting to be tried again, and a later put of an id
+whose send ended (at 2 sends of an id only on `done_kept`'s and `give_up_put_joins`' walks,
+`bug_sizes`; at 2 the main walks
+take about 20 s). A try is held until the design applies it or fails it. A wait is the
+pending timer of the policy's wait length set as its try failed, and fires on the design's
+`WaitEnds`; a deadline is Outbox's. After each step it compares, beside what the Outbox rig
+compares of the send now, that each put of an earlier send has its answer, whether the work each
+put handed `waitUntil` is still held (all of the send now while it is out, none once it ended),
+and the pending timers: one deadline per send trying or waiting, and one wait per send waiting.
+A send given up is two steps of the design (`giveUp` hears it, then its id is let go) and one of
+the code's: the puts and joins the design makes between them the rig makes from inside its own
+`giveUp`, and it compares once the id is let go. At 1 send of an id those are puts and joins of
+the other item; a put of the id being given up is walked only at 2 sends of an id: from `done_kept`'s
+forks, and on `give_up_put_joins`' own walks told apart. Every planted bug is told apart; its walks, forks and walks told apart
+take a few seconds.
 
 The QueueRules rig drives a `passQueue()` with the rules the page's downloads use (`priority`,
 `ready`, windows, and a budget of `ms: 0` with `defer`), in a smaller shape: a `max` of 2 (the
@@ -1154,7 +1183,7 @@ type says it (a model has a `rig` or an `unrigged`, never both, never neither), 
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
 LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
-Queue, QueueRules, Outbox, Mailbox, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
+Queue, QueueRules, Outbox, OutboxRetries, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
 are unrigged.
 
@@ -2065,17 +2094,36 @@ bug yet, tracked in #2375:
   holds when its push's drain meets a rule that throws (#2930, fixed by reading, not by a design).
   A recheck is walked only after a rule threw: one where nothing a pass reads changed starts
   nothing, and an app that rechecks for ever keeps a resume to come for ever.
-- **Outbox:** a later put of an id whose send is done is a new send (the design puts each id once);
-  a try the deadline aborts that the receiver still applies.
+- **Outbox:** a try the deadline aborts that the receiver still applies (nothing is promised of
+  it: the put is `false`, and a second copy of it is dropped). A later put of an id whose send is
+  done, the wait between tries, and `waitUntil` are OutboxRetries'.
+- **OutboxRetries:** a wait that would end past the deadline gives up at once, before the deadline
+  comes (`under_policy`'s, walked by Policy; `test/outbox.test.ts`); jitter, and more than one wait
+  (at 2 tries there is one); the retry budget (`under_policy` never asks one, so an outbox's sends
+  spend none); a `waitUntil` that throws, an `id` that throws or names nothing, and a `giveUp` that
+  throws (each is one call with no step after it: `test/outbox.test.ts`); the default `giveUp`'s
+  `machine_outbox_gave_up` (the rig's `giveUp` is its own). An outbox has no close, no abort and no
+  flush: a send ends only applied or given up, so there is no `STALE` to walk. Nothing is kept
+  across a restart: a send still out when the process ends is lost, and `waitUntil` is the only
+  promise about the instance's life. What a try's answer does (its reply lost, the receiver's
+  dedupe) is Outbox's, so OutboxRetries' tries are applied or not.
 - **Mailbox:** a handler that loops on `turn.wait` for ever while the others still get their
   turns (`turn.wait` "ends the turn ... then queues for a turn again", so the box serves the rest
-  meanwhile). The model bounds each handler to `MaxWaits` waits, so every handler's work ends, and
-  cannot say this. A handler that throws or rejects after its first wait (an unhandled rejection
-  for a post, the ask's rejection for an ask) is not modelled: only a throw as it starts. The
-  rig does not tell the design's `settled` apart from `waiting`: the code settles a handler's work
-  and takes it back in one run of microtasks, so the rig's `settles` step does nothing and its
-  `pc_of` reads `settled` as `waiting`. Code that settled the work but never took the handler back
-  is seen only on the next step, `taken_back`.
+  meanwhile). The models bound each handler to `MaxWaits` waits, so every handler's work ends, and
+  cannot say this. Mailbox orders the turns of three handlers with one wait out each; MailboxWaits
+  takes the waits apart at two handlers: two waits out at once (the second from outside the turn,
+  one in all), a rejection heard in the turn, a handler that fails after it began (an unhandled
+  rejection for a post, the ask's rejection for an ask), one whose code ends while a wait is out,
+  and a box whose owner had already closed. Neither walks: three handlers with two waits out each
+  (over a million states, so `resume_cuts_line` is told apart by Mailbox's rig alone); `box.wait`
+  from outside any turn (the code takes the same branch as a wait of a handler that ended); work
+  that gives `STALE` (Whole's); the stack depth of a long run of sync handlers (#342: a step of the
+  design is the whole drain, and `mailbox.test.ts` holds the flat stack); the order across the
+  boxes of several owners (nothing is promised: each owner's box is its own); and the close as one
+  of a scope's cleanups among others (Scope's). The rigs do not tell a design's `settled` apart
+  from `waiting`: the code settles a wait's work and hands it back in one run of microtasks, so the
+  rig's `settles` step does nothing and reads `settled` as `waiting`. Code that settled the work
+  but never handed the wait back is seen only on the next step, `taken_back`.
 - **Flights:** a retry policy's jitter (the waits between tries are the standard ones, with
   none); a try the deadline aborted whose work lands later; a listener of `onRaise` that throws
   (reported, and the join goes on). A flight's priority is two values (0 and 1), enough to raise

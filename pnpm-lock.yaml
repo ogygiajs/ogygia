@@ -1185,6 +1185,10 @@ importers:
         version: 7.1.0
 
   internal/heisenbench:
+    dependencies:
+      '@ogygia/machine':
+        specifier: workspace:*
+        version: link:../../packages/machine
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

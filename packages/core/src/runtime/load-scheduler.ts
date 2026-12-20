@@ -97,12 +97,12 @@ class LoadScheduler {
 	}
 
 	critical_done(): boolean {
-		return this.gate.kind === 'settled';
+		return this.gate.$kind === 'settled';
 	}
 
 	on_first_input(): void {
-		const kind = this.gate.kind;
-		if (kind === 'fresh') this.gate.go('touched');
+		const kind = this.gate.$kind;
+		if (kind === 'fresh') this.gate.$go('touched');
 		else if (kind === 'waiting') this.settle_critical('input');
 	}
 
@@ -113,7 +113,7 @@ class LoadScheduler {
 			s.kind === 'waiting'
 				? { outcome, resources: s.resources, waited_ms: Math.round(now() - s.t0) }
 				: { outcome, resources: 0, waited_ms: 0 };
-		this.gate.go('settled', { report });
+		this.gate.$go('settled', { report });
 		if (DEVTOOLS) dt_emit({ domain: 'runtime', name: 'load.critical', ...report });
 		if (criticalSettled)
 			criticalSettled({
@@ -132,7 +132,7 @@ class LoadScheduler {
 			const waiting =
 				s.kind === 'touched' || document.visibilityState === 'hidden' ? [] : pending_critical();
 			if (!waiting.length) return this.settle_critical('none');
-			gate.go('waiting', { t0: now(), resources: waiting.length });
+			gate.$go('waiting', { t0: now(), resources: waiting.length });
 			const wait = gate.visit();
 			wait.later(() => this.settle_critical('cap'), CRITICAL_CAP_MS);
 			let left = waiting.length;
@@ -143,7 +143,7 @@ class LoadScheduler {
 				wait.listen(el, 'load', one, { once: true });
 				wait.listen(el, 'error', one, { once: true });
 			}
-			$await(gate.wait('settled'));
+			$await(gate.$wait('settled'));
 		});
 	}
 

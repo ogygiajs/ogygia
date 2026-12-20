@@ -85,13 +85,13 @@ class Staged<B> implements Stage<B> {
 		this._commit = o.commit;
 		const life = (this._life = (owner as Life).child());
 		life.defer(() => {
-			const kind = this._m.kind;
+			const kind = this._m.$kind;
 			if (kind === BUILDING || kind === BUILT) this._discard();
 		});
 		const staging: Staging = {
 			signal: life.signal,
 			discard: (step) => {
-				const kind = this._m.kind;
+				const kind = this._m.$kind;
 				if (kind === DISCARDED) run([step], this._name);
 				else if (kind !== COMMITTED) this._steps.push(step);
 			}
@@ -101,7 +101,7 @@ class Staged<B> implements Stage<B> {
 			.then(
 				(built) => {
 					if (built === STALE) this._discard();
-					else this._m.move((RULES ? 'building' : 0) as 'building', BUILT, { value: built });
+					else this._m.$move((RULES ? 'building' : 0) as 'building', BUILT, { value: built });
 					return built;
 				},
 				(error: unknown) => {
@@ -112,9 +112,9 @@ class Staged<B> implements Stage<B> {
 	}
 
 	_discard(): void {
-		const kind = this._m.kind;
+		const kind = this._m.$kind;
 		if (kind === COMMITTED || kind === DISCARDED) return;
-		this._m.go(DISCARDED);
+		this._m.$go(DISCARDED);
 		const steps = this._steps;
 		this._steps = [];
 		run(steps, this._name);
@@ -124,7 +124,7 @@ class Staged<B> implements Stage<B> {
 	commit(): boolean {
 		const s = this._m.now;
 		if (s.kind !== BUILT || this._life.closed) return false;
-		this._m.go(COMMITTING);
+		this._m.$go(COMMITTING);
 		const undo: (() => void)[] = [];
 		try {
 			this._commit(s.value as B, (step) => void undo.push(step));
@@ -133,7 +133,7 @@ class Staged<B> implements Stage<B> {
 			this._discard();
 			throw error;
 		}
-		this._m.go(COMMITTED);
+		this._m.$go(COMMITTED);
 		this._steps = [];
 		this._life.close();
 		return true;
