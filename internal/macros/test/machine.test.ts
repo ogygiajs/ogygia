@@ -225,6 +225,18 @@ describe('refused at build: a site the types cannot tie to its definition', () =
 		);
 	});
 
+	test('a member the build rewrites, written without its $, is refused with its $ name', () => {
+		for (const [row, name] of [
+			[`export const f = (m: Hole) => m.go('armed');`, 'go'],
+			[`export const f = (m: Hole) => m.move('idle', 'armed');`, 'move'],
+			[`export const f = (m: Hole) => m.wait('armed');`, 'wait'],
+			[`export const f = (m: Hole | null) => m?.kind === 'idle';`, 'kind']
+		] as const)
+			expect(site(row)).toContain(
+				`.${name} is not a member of a machine: the build rewrites it, so it is written .$${name}`
+			);
+	});
+
 	test('a state named by anything but a literal', () => {
 		expect(site(`export const f = (m: Hole, to: 'idle' | 'armed') => m.go(to);`)).toContain(
 			'a state of machine hole is written out here'

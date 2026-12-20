@@ -145,4 +145,14 @@ describe('refused', () => {
 			'$hot.allow marks an allocation inside a $hot function'
 		);
 	});
+
+	test('a member of $hot written without its $ is refused, inside a $hot function or out', () => {
+		const message = '$hot.allow is not a member of $hot: the build rewrites';
+		refused(
+			'const g: (h: number[]) => void = $hot(function g(h: number[]): void {',
+			"\t$hot.allow('grow', h.push(1));",
+			'});'
+		).fails(message);
+		refused("const a = $hot.allow('grow', [1]);").fails(message);
+	});
 });
