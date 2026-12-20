@@ -1785,7 +1785,7 @@ export const MODELS: readonly Model[] = [
 				what: 'with inOrder, a send given up at its deadline while it waits does not start the next in line, so the line never moves'
 			}
 		],
-		today: [{ bug: 'give_up_put_joins', issue: 3012 }],
+		today: [],
 		rig: {
 			sizes: { Items: '{"a", "b"}', Attempts: '2', MaxSends: '1' },
 			rests: (s) => (s.ending as { who: string }).who === 'none',

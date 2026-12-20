@@ -917,10 +917,8 @@ A send given up is two steps of the design (`giveUp` hears it, then its id is le
 the code's: the puts and joins the design makes between them the rig makes from inside its own
 `giveUp`, and it compares once the id is let go. At 1 send of an id those are puts and joins of
 the other item; a put of the id being given up is walked only from `done_kept`'s forks, at 2 sends
-of an id, in `formal-rig`. `give_up_put_joins` is in its `today` (#3012: a put from `giveUp` of the
-id given up joins the send that is ending, answers false and sends nothing), so its walks are drawn
-with it planted. Every other planted bug is told apart; its walks, forks and walks told apart take
-a few seconds.
+of an id, in `formal-rig`. Every planted bug is told apart; its walks, forks and walks told apart
+take a few seconds.
 
 The QueueRules rig drives a `passQueue()` with the rules the page's downloads use (`priority`,
 `ready`, windows, and a budget of `ms: 0` with `defer`), in a smaller shape: a `max` of 2 (the

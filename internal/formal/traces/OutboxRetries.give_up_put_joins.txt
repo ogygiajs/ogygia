@@ -1,5 +1,5 @@
 OutboxRetries, with the planted bug give_up_put_joins: a put from giveUp of the id being given up joins the send that is ending: it answers false, and nothing is sent
-It breaks EachPutSends. Main still has this bug: #3012.
+It breaks EachPutSends.
 
 1. It starts.
      phase = [a |-> "idle", b |-> "idle"]
