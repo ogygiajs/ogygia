@@ -1,9 +1,20 @@
-import { expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import { install_rules, runtime_rules } from '../../src/runtime/rules.ts';
 import { EMPTY_REGION_CSS, EMPTY_REGION_STYLE_TAG } from '../../src/empty-region-style.ts';
 import { CSR_FALSE_META } from '../../src/wire-markup.ts';
 
 install_rules(false);
+
+let head_before: ReadonlySet<Node> = new Set();
+beforeEach(() => {
+	head_before = new Set(document.head.childNodes);
+});
+afterEach(() => {
+	for (const n of Array.from(document.head.childNodes)) if (!head_before.has(n)) n.remove();
+});
+
+/** The page's head carries the empty-region style, as the handle writes it. */
+const styled = () => document.head.insertAdjacentHTML('beforeend', EMPTY_REGION_STYLE_TAG);
 const style_rule = () =>
 	runtime_rules
 		.broken()
@@ -35,6 +46,7 @@ test('the same page with the style in its head keeps the rule', () => {
 });
 
 test('the style gives an empty region waiting on a visible wake an inline box until content lands, then its own display:contents again', async () => {
+	styled();
 	document.body.innerHTML =
 		'<ogygia-region style="display:contents" wake="visible"></ogygia-region>';
 	const el = document.querySelector('ogygia-region')!;
@@ -46,6 +58,7 @@ test('the style gives an empty region waiting on a visible wake an inline box un
 });
 
 const boxes = (attrs: string, inner = '') => {
+	if (!document.head.querySelector('style[data-ogygia-empty-style]')) styled();
 	document.body.innerHTML = `<ogygia-region style="display:contents" ${attrs}>${inner}</ogygia-region>`;
 	return document.querySelector('ogygia-region')!.getClientRects().length;
 };
@@ -139,6 +152,7 @@ test('a woken or hidden region marked blank keeps the blank-region rule (#2748)'
 });
 
 test('a region marked blank inside a hidden ancestor keeps the blank-region rule: the style reached it, and it is hidden with its page part, not lost (#2748)', () => {
+	styled();
 	document.body.innerHTML =
 		'<div style="display:none"><ogygia-region style="display:contents" wake="visible" entry="tab" data-og-blank=""><!----> </ogygia-region></div><details><summary>s</summary><ogygia-region style="display:contents" wake="visible" entry="more" data-og-blank=""></ogygia-region></details>';
 	expect(blank_rule()).toEqual([]);

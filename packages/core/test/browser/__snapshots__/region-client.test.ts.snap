@@ -279,7 +279,7 @@ exports[`island on a csr=true page 1`] = `
 
 exports[`island with children 1`] = `
 "{
- "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/tiny.js\\" wake=\\"load\\" style=\\"display: contents;\\"><b data-tiny=\\"\\">tiny</b><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\">[{\\"n\\":1,\\"children\\":2},1,[\\"OgygiaRef\\",3],{\\"k\\":4,\\"i\\":5,\\"d\\":6},\\"snippet\\",\\"slot:og2\\",{\\"m\\":7,\\"id\\":8},\\"slot\\",\\"og2\\"]</script><!---->",
+ "body": "<!----><!----><!----><ogygia-region entry=\\"/islands/tiny.js\\" wake=\\"load\\" style=\\"display: contents;\\"><b data-tiny=\\"\\">tiny</b><!----></ogygia-region><script type=\\"application/ogygia-props\\" data-ogygia-props=\\"\\">[{\\"n\\":1,\\"children\\":2},1,[\\"OgygiaRef\\",3],{\\"k\\":4,\\"i\\":5,\\"d\\":6},\\"snippet\\",\\"slot:og<slot1>\\",{\\"m\\":7,\\"id\\":8},\\"slot\\",\\"og<slot1>\\"]</script><!---->",
  "head_tags": [],
  "apply_live": [],
  "console": []

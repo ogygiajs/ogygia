@@ -24,7 +24,6 @@ test('an island whose props are a seed REFERENCE hydrates with the referenced da
 	await expect
 		.poll(() => document.querySelector(HYDRATED) !== null, { timeout: 10_000 })
 		.toBe(true);
-	// `start: 3` came from `page.data.counter` through the reference
 	await expect.element(page.getByTestId('count')).toHaveTextContent('3');
 	expect(document.querySelector('button')).toBe(ssr_button);
 	await page.getByRole('button', { name: 'add' }).click();

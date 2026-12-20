@@ -92,5 +92,6 @@ test('mark without the beacon tag: runs the work, queues nothing', async () => {
 		expect(sent).toEqual([]);
 	} finally {
 		t.close();
+		delete (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.beacon.waiting')];
 	}
 });
