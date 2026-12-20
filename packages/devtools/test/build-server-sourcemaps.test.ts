@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { server_sourcemaps_plugin } from '../src/build/server-sourcemaps.ts';
+import { build_end_order } from './hook-order.ts';
 
 // With the profiler on, the server build writes hidden sourcemaps; the client build writes them too
 // and moves every one off its output (the profiler's server module keeps the app's: profiler-maps.ts).
@@ -97,4 +98,13 @@ describe('server_sourcemaps_plugin', () => {
 		).toBeUndefined();
 		expect(handler(true)({ build: { ssr: true } }, { command: 'serve' })).toBeUndefined();
 	});
+});
+
+it("in a real build, the client maps move only once another plugin's writeBundle is over, even listed after it", async () => {
+	expect(
+		await build_end_order(
+			server_sourcemaps_plugin(() => true),
+			'writeBundle'
+		)
+	).toEqual(['other starts', 'other over', 'ours starts']);
 });
