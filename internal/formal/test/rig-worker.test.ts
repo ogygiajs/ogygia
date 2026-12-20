@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { it } from 'node:test';
+import { after, it } from 'node:test';
 
-it('a rig plan drawn once is kept on disk, and read from there by the next run that asks', async () => {
-	const dir = mkdtempSync(join(tmpdir(), 'ogygia-formal-plans-'));
-	process.env.OGYGIA_FORMAL_PLANS = dir;
-	const { plan_for, PLANS } = await import('../src/rig-worker.ts');
+const dir = mkdtempSync(join(tmpdir(), 'ogygia-formal-plans-'));
+process.env.OGYGIA_FORMAL_PLANS = dir;
+const { plan_for, plan_key, PLANS, CHECKER } = await import('../src/rig-worker.ts');
+after(() => {
+	delete process.env.OGYGIA_FORMAL_PLANS;
+	rmSync(dir, { recursive: true, force: true });
+});
+
+it('a rig plan drawn once is kept on disk, and read from there by the next run that asks', () => {
 	assert.equal(PLANS, dir);
 	const drawn = plan_for({ name: 'RegionWake' }) as { walks: unknown[] };
 	assert.ok(drawn.walks.length > 0);
@@ -19,8 +24,7 @@ it('a rig plan drawn once is kept on disk, and read from there by the next run t
 	assert.notDeepEqual(plan_for({ name: 'RegionWake', clean: [] }), { walks: ['read from disk'] });
 });
 
-it('a rig plan is kept under the checker’s version too, so a new checker draws it afresh', async () => {
-	const { plan_key, CHECKER } = await import('../src/rig-worker.ts');
+it('a rig plan is kept under the checker’s version too, so a new checker draws it afresh', () => {
 	const installed = JSON.parse(
 		readFileSync(new URL('../node_modules/everystate/package.json', import.meta.url), 'utf8')
 	).version;

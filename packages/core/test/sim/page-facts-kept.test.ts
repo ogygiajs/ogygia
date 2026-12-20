@@ -7,7 +7,7 @@
 // - a hole that starts after a write from its browser never renders facts the page read before
 //   that write ended (a write: a POST that may change what the server holds);
 // - every hole settles, seeded or looked up.
-import { describe, it, vi } from 'vitest';
+import { beforeAll, describe, it, vi } from 'vitest';
 import * as devalue from 'devalue';
 import { fc, simulate, type Sim } from '@ogygia/config/sim';
 import { with_request_store } from '@sveltejs/kit/internal/server';
@@ -288,6 +288,17 @@ async function race(options: { runs: number; seed: number; path?: string }): Pro
 		options
 	);
 }
+
+// @why a hole's first render loads its modules for real while a run's clock runs on, past the render deadline (test: test/sim/page-facts-kept.test.ts › pinned: a hole after a write never renders the page's facts from before it (seed 2371))
+beforeAll(async () => {
+	const [endpoint] = await page_view();
+	const request = new Request(new URL(endpoint, ORIGIN), {
+		headers: { referer: PAGE, 'sec-fetch-site': 'same-origin', cookie: 'who=bob' }
+	});
+	await (await serve(request, async () => new Response(kit_data({ who: 'bob' })))).text();
+	reset_page_lookups();
+	render_cache_clear();
+});
 
 describe("a page view's kept facts, raced by its holes and writes", () => {
 	for (const seed of SEEDS)
