@@ -11454,23 +11454,23 @@
 		},
 		{
 			"id": "packages/core/src/server/cookie-carry.ts > header_cookies",
-			"reason": "dev only (DEV_CHECKS, folds out of production): the request's cookie header read as Kit reads it, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
+			"reason": "dev only (RULES, folds out of production): the request's cookie header read as Kit reads it, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/cookie-carry.ts > read_value",
-			"reason": "dev only (DEV_CHECKS, folds out of production): one request cookie's value decoded, as Kit decodes it; proven in packages/router/test/router-hook-order.test.ts"
+			"reason": "dev only (RULES, folds out of production): one request cookie's value decoded, as Kit decodes it; proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/cookie-carry.ts > set_before",
-			"reason": "dev only (DEV_CHECKS, folds out of production): the names set before ogygia's handle ran, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
+			"reason": "dev only (RULES, folds out of production): the names set before ogygia's handle ran, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/cookie-carry.ts > set_before > map:0~5a1b15",
-			"reason": "dev only (DEV_CHECKS, folds out of production): one cookie as a name and value pair; proven in packages/router/test/router-hook-order.test.ts"
+			"reason": "dev only (RULES, folds out of production): one cookie as a name and value pair; proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/cookie-carry.ts > CookieCarry > #send > map:0~1c6dfa",
-			"reason": "dev only (DEV_CHECKS, folds out of production): the recorded names the dev check leaves out, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
+			"reason": "dev only (RULES, folds out of production): the recorded names the dev check leaves out, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/cookie-carry.ts > CookieCarry > static start > fetch > catch:0~a1b2d0",
@@ -11482,7 +11482,7 @@
 		},
 		{
 			"id": "packages/core/src/server/cookie-carry.ts > visitor_not_saved",
-			"reason": "dev only (DEV_CHECKS, folds out of production), and cold: at most once per new visitor first read after the answer left; proven in packages/router/test/router-hook-order.test.ts"
+			"reason": "dev only (RULES, folds out of production), and cold: at most once per new visitor first read after the answer left; proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
 			"id": "packages/router/src/router.ts > Stopped > constructor",

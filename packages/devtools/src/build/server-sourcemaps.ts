@@ -61,7 +61,6 @@ export function server_sourcemaps_plugin(measuring: () => boolean): Plugin {
 		// other step (Kit's own, an adapter's) can copy the output; the stash starts empty each build
 		writeBundle: {
 			order: 'post',
-			sequential: true,
 			handler(options, bundle) {
 				if (!client_ours || !options.dir) return;
 				const stash = client_maps_stash(options.dir);
