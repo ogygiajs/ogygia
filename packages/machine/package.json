@@ -30,6 +30,10 @@
 		"./testing": {
 			"types": "./dist/testing.d.ts",
 			"default": "./src/testing.ts"
+		},
+		"./messages": {
+			"types": "./dist/message-tables.d.ts",
+			"default": "./src/message-tables.ts"
 		}
 	},
 	"publishConfig": {
@@ -41,6 +45,10 @@
 			"./testing": {
 				"types": "./dist/testing.d.ts",
 				"default": "./dist/testing.js"
+			},
+			"./messages": {
+				"types": "./dist/message-tables.d.ts",
+				"default": "./dist/message-tables.js"
 			}
 		},
 		"access": "public"

@@ -422,7 +422,7 @@ else retries.answered(spent); // that retry got its answer: it is not spent
 
 ## Messages
 
-Every error and warning the package prints has a code and a page at `https://ogygiajs.dev/e/<code>`. `MACHINE_ERRORS` and `MACHINE_WARNINGS` are the tables they come from, by code: each entry's text and page.
+Every error and warning the package prints has a code and a page at `https://ogygiajs.dev/e/<code>`. The tables they come from, `MACHINE_ERRORS` and `MACHINE_WARNINGS` (each entry's text and page, by code), are on the `@ogygia/machine/messages` subpath.
 
 ## Staged changes
 

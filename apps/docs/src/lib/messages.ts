@@ -19,7 +19,7 @@ import * as federation from '@ogygia/federation/internal/messages';
 import * as flags from '@ogygia/flags/internal/messages';
 import * as image from '@ogygia/image/internal/messages';
 import * as jumpstart from '@ogygia/jumpstart/internal/messages';
-import * as machine from '@ogygia/machine';
+import * as machine from '@ogygia/machine/messages';
 import * as postrender from '@ogygia/postrender/internal/messages';
 import * as rewrite from '@ogygia/rewrite/internal/messages';
 import * as testing from '@ogygia/testing/internal/messages';
