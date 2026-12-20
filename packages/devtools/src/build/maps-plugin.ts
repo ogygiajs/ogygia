@@ -46,6 +46,7 @@ export function profiler_maps_plugins(): VitePlugin[] {
 		// Kit's sequential closeBundle hands the output to the adapter
 		closeBundle: {
 			order: 'pre',
+			// @why a build ignores it (Rolldown runs each closeBundle in turn), but Vite's dev container closes through hookParallel, which honors it (test: test/build-maps-plugin.test.ts › on dev server close, the maps plugin's closeBundle starts only once an earlier closeBundle is over)
 			sequential: true,
 			handler() {
 				if (!pending) return;
