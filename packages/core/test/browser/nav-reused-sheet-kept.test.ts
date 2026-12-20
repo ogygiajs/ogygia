@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { connected_regions } from '../../src/runtime/connected.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
+import { record_server_body } from '../../src/runtime/ownership.ts';
 import { note_code_sheets, use_code_sheets, use_sheets } from '../../src/runtime/region-sheets.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
 import { prepare_spa_document } from '../../src/runtime/seeds.ts';
@@ -21,6 +22,7 @@ let page = scope();
 beforeEach(() => {
 	init(link_boot());
 	document.body.innerHTML = '<p>first</p>';
+	record_server_body(document.body, document.body, Array.from(document.body.childNodes));
 	prepare_spa_document();
 	window.fetch = async () =>
 		new Response(

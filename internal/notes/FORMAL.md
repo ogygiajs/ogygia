@@ -405,6 +405,7 @@ state graph, and after each step compares what the code shows with the design's 
 | Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 2392   | 900   |
 | QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 10508  | 3638  |
 | Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 6596   | 3512  |
+| OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)         | 1474   | 2488  | 4720   | 1720  |
 | Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 4264   | 1646  |
 | MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn    | 11060  | 47367 | 164948 | 58064 |
 | Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 24487  | 5448  |
@@ -910,6 +911,25 @@ to the main walks (every pair of its steps) and about 600,000 to its forks and w
 about 100 s more in all, most of it drawing its graphs and walking its pairs (two handlers, each
 with two waits that may be out at once).
 
+The OutboxRetries rig drives a real `outbox()` with an `id`, a `waitUntil` and a policy of the
+design's tries with a wait of 1 s between them (no jitter, a deadline), in order or not as the
+walk's first state says, through what Outbox's leaves out: the wait after a failed try, the
+deadline coming during it, a put of an id waiting to be tried again, and a later put of an id
+whose send ended (at 2 sends of an id only on `done_kept`'s and `give_up_put_joins`' walks,
+`bug_sizes`; at 2 the main walks
+take about 20 s). A try is held until the design applies it or fails it. A wait is the
+pending timer of the policy's wait length set as its try failed, and fires on the design's
+`WaitEnds`; a deadline is Outbox's. After each step it compares, beside what the Outbox rig
+compares of the send now, that each put of an earlier send has its answer, whether the work each
+put handed `waitUntil` is still held (all of the send now while it is out, none once it ended),
+and the pending timers: one deadline per send trying or waiting, and one wait per send waiting.
+A send given up is two steps of the design (`giveUp` hears it, then its id is let go) and one of
+the code's: the puts and joins the design makes between them the rig makes from inside its own
+`giveUp`, and it compares once the id is let go. At 1 send of an id those are puts and joins of
+the other item; a put of the id being given up is walked only at 2 sends of an id: from `done_kept`'s
+forks, and on `give_up_put_joins`' own walks told apart. Every planted bug is told apart; its walks, forks and walks told apart
+take a few seconds.
+
 The QueueRules rig drives a `passQueue()` with the rules the page's downloads use (`priority`,
 `ready`, windows, and a budget of `ms: 0` with `defer`), in a smaller shape: a `max` of 2 (the
 downloads set none), one window (the downloads use two, and a job may be in both), and a `ready`
@@ -1163,7 +1183,7 @@ type says it (a model has a `rig` or an `unrigged`, never both, never neither), 
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
 LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
-Queue, QueueRules, Outbox, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
+Queue, QueueRules, Outbox, OutboxRetries, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
 are unrigged.
 
@@ -2074,8 +2094,19 @@ bug yet, tracked in #2375:
   holds when its push's drain meets a rule that throws (#2930, fixed by reading, not by a design).
   A recheck is walked only after a rule threw: one where nothing a pass reads changed starts
   nothing, and an app that rechecks for ever keeps a resume to come for ever.
-- **Outbox:** a later put of an id whose send is done is a new send (the design puts each id once);
-  a try the deadline aborts that the receiver still applies.
+- **Outbox:** a try the deadline aborts that the receiver still applies (nothing is promised of
+  it: the put is `false`, and a second copy of it is dropped). A later put of an id whose send is
+  done, the wait between tries, and `waitUntil` are OutboxRetries'.
+- **OutboxRetries:** a wait that would end past the deadline gives up at once, before the deadline
+  comes (`under_policy`'s, walked by Policy; `test/outbox.test.ts`); jitter, and more than one wait
+  (at 2 tries there is one); the retry budget (`under_policy` never asks one, so an outbox's sends
+  spend none); a `waitUntil` that throws, an `id` that throws or names nothing, and a `giveUp` that
+  throws (each is one call with no step after it: `test/outbox.test.ts`); the default `giveUp`'s
+  `machine_outbox_gave_up` (the rig's `giveUp` is its own). An outbox has no close, no abort and no
+  flush: a send ends only applied or given up, so there is no `STALE` to walk. Nothing is kept
+  across a restart: a send still out when the process ends is lost, and `waitUntil` is the only
+  promise about the instance's life. What a try's answer does (its reply lost, the receiver's
+  dedupe) is Outbox's, so OutboxRetries' tries are applied or not.
 - **Mailbox:** a handler that loops on `turn.wait` for ever while the others still get their
   turns (`turn.wait` "ends the turn ... then queues for a turn again", so the box serves the rest
   meanwhile). The models bound each handler to `MaxWaits` waits, so every handler's work ends, and

@@ -1,0 +1,35 @@
+OutboxRetries, with the planted bug no_wait: a failed try with tries left is tried again at once, with no wait
+It breaks WaitsBeforeRetry.
+
+1. It starts.
+     phase = [a |-> "idle", b |-> "idle"]
+     line = <<>>
+     put_order = <<>>
+     joined = [a |-> FALSE, b |-> FALSE]
+     past = [a |-> FALSE, b |-> FALSE]
+     result = [a |-> "none", b |-> "none"]
+     gave_up = [a |-> 0, b |-> 0]
+     start_order = <<>>
+     held = [a |-> FALSE, b |-> FALSE]
+     tries = [a |-> 0, b |-> 0]
+     ending = [who |-> "none", moves |-> FALSE]
+     inorder = FALSE
+     puts = [a |-> 0, b |-> 0]
+2. Puts.
+     phase: [a |-> "idle", b |-> "idle"]
+       -> [a |-> "trying", b |-> "idle"]
+     put_order: <<>>
+       -> <<<<"a", 1>>>>
+     result: [a |-> "none", b |-> "none"]
+       -> [a |-> "out", b |-> "none"]
+     start_order: <<>>
+       -> <<<<"a", 1>>>>
+     held: [a |-> FALSE, b |-> FALSE]
+       -> [a |-> TRUE, b |-> FALSE]
+     tries: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+     puts: [a |-> 0, b |-> 0]
+       -> [a |-> 1, b |-> 0]
+3. Try fails.
+     tries: [a |-> 1, b |-> 0]
+       -> [a |-> 2, b |-> 0]
