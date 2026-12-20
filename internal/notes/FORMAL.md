@@ -591,7 +591,7 @@ on screen, the address bar, the router's mark on the entry the browser is on (ea
 to the code's id from when it is met), the app's state there, whether the router's `current` is that
 entry, and the pages fetched. Its walks at the rig's sizes (about 9,000 walks, 10 to 12 s), its
 forks (about 6,800 walks) and its walks told apart all run in `formal-rig`, none in `check`
-(`formal-history-forks.test.ts` holds the walks at the rig's sizes, in the job's first part). The
+(`formal-history-forks.test.ts` holds the walks at the rig's sizes, in the job's last part). The
 files its walks drive (`router.ts`, `router-nav.ts`, `navigation.ts`, `seeds.ts`, `session.ts`,
 `boot-link.ts`, `lazy-link.ts`) are that job's input. It does not walk the router's place machine
 (HistoryPlace's rig does, below), and the write `adopt` makes of the
@@ -620,7 +620,7 @@ router's place (heard through `observe()`: its kind, its entries and its step), 
 how many times the guard was asked and the page was left (`leave`), and the pages fetched. Its walks
 at the rig's sizes (about 10,500 walks, 8 s), its forks and its walks told apart run in `formal-rig`,
 none in `check` (`formal-history-place-forks.test.ts` holds the walks at the rig's sizes, in the
-job's first part). It was proved by breaking the real code by hand: `landed` with the own-entry
+job's last part). It was proved by breaking the real code by hand: `landed` with the own-entry
 shortcut taken away (a Back onto the page's own entry, from one the app pushed, leaves the page) and
 with the place left as it was on that entry (the router stays off the page it is on); each was
 caught.
@@ -646,7 +646,7 @@ few microtasks later in the code, so its promise is held to the design at the de
 settles it). A walk's end fails out loud when a refresh's promise or the navigation never settles.
 Its walks at the rig's sizes (1016 walks, 6 s), its forks (1258 walks, 6 s) and its
 walks told apart run in `formal-rig`, none in `check` (`formal-soft-refresh-forks.test.ts` holds
-the walks at the rig's sizes, in the job's first part); `soft-refresh.ts` joins the router's rig
+the walks at the rig's sizes, in the job's last part); `soft-refresh.ts` joins the router's rig
 code as that job's input. It was proved by breaking the real code by hand: a navigation's commit
 that leaves the refresh's machine as it was (a refresh still out once the next page went in) was
 caught at the navigation's step; a refresh that merges a page redirected to another page, and one
@@ -670,7 +670,7 @@ window's timers pending and the `ogygia:hydrated` listeners `arm_form_restore` a
 on the document (a timer that fires and leaves the window listening differs). Its walks
 at the rig's sizes (2208 walks, 8 s), its forks (2864 walks, 11 s) and its walks told apart run in `formal-rig`, none in
 `check` (`formal-form-continuity-forks.test.ts` holds the walks at the rig's sizes, in the job's
-first part); `form-continuity.ts` joins the router's rig code as that job's input. It was proved by
+last part); `form-continuity.ts` joins the router's rig code as that job's input. It was proved by
 breaking the real code by hand: no restore of an island hydrated as the page goes in, no
 `ogygia:hydrated` listener, a page left with its field as the server sent it that keeps what was
 saved, a window the next page leaves open when it has no fields saved, and the router arming the
@@ -698,7 +698,7 @@ page fetches out, the restorer waits' timers pending, the builds held, the pages
 browser, each page sheet's copies in the head and how many of them the page owns, and whether the
 element on screen has its sheet. Its walks at the rig's sizes (306 walks, under a second), its forks
 (252 walks, under a second) and its walks told apart run in `formal-rig`, none in `check`
-(`formal-page-sheets-forks.test.ts` holds the walks at the rig's sizes, in the job's first part).
+(`formal-page-sheets-forks.test.ts` holds the walks at the rig's sizes, in the job's last part).
 The rig takes the wait's length from the code (`RESTORER_WAIT_MS`), so the 3 s the promise names is
 held by its own test, `router-restorer-wait.node.test.ts`; rewrite's `restore.ts` joins the router's
 rig code as that job's input. It was proved by breaking the real code by hand: the restorer's head

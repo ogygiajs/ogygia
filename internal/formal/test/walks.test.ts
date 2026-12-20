@@ -45,11 +45,10 @@ function drawn(seed: number): Graph {
 	const rand = seeded(seed);
 	const n = 3 + Math.floor(rand() * 8);
 	const wanted = new Set<string>();
-	for (let i = 0; i < n * 2; i++)
-		wanted.add(`${Math.floor(rand() * n)}>${Math.floor(rand() * n)}`);
+	for (let i = 0; i < n * 2; i++) wanted.add(`${Math.floor(rand() * n)}>${Math.floor(rand() * n)}`);
 	const init = [0, 1];
 	const reached = new Set(init);
-	for (let again = true; again; ) {
+	for (let again = true; again;) {
 		again = false;
 		for (const key of wanted) {
 			const [a, b] = key.split('>').map(Number) as [number, number];
