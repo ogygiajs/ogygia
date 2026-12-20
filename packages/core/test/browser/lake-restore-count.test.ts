@@ -8,7 +8,13 @@ import { hold, release } from '../../src/runtime/lakes.ts';
 import { install_rules, runtime_rules } from '../../src/runtime/rules.ts';
 
 install_rules(false);
-const lake_rule = () => runtime_rules.broken().filter((b) => b.code === 'rule_lake_restored');
+/** The lake rule's record of `host`: what it found broken there, whatever other hosts broke. */
+const lake_rule = (host: string) =>
+	runtime_rules
+		.broken()
+		.filter((b) => b.code === 'rule_lake_restored')
+		.flatMap((b) => b.detail.split('; '))
+		.filter((detail) => detail.startsWith(`${host} `));
 
 const LAKE = (id: string) =>
 	`<ogygia-region wake="none" entry="${id}"><p data-${id}>${id}</p></ogygia-region>`;
@@ -23,7 +29,7 @@ test('a hydrate that keeps every lake it held breaks no rule, and moves nothing'
 	expect(document.querySelector('[data-two]'), 'held in place').toBe(two);
 	release(host, held);
 	expect(document.querySelector('[data-two]')).toBe(two);
-	expect(lake_rule()).toEqual([]);
+	expect(lake_rule('host-a')).toEqual([]);
 });
 
 test('a hydrate that rendered one lake fewer than it held is a broken rule', () => {
@@ -33,7 +39,7 @@ test('a hydrate that rendered one lake fewer than it held is a broken rule', () 
 	host.querySelector('[entry="two"]')!.remove();
 	release(host, held);
 	expect(document.querySelector('[data-two]')).toBeNull();
-	expect(lake_rule().map((b) => b.detail)).toEqual([
+	expect(lake_rule('host-b')).toEqual([
 		'host-b held 2 lake(s) and found 1 of them after its hydrate'
 	]);
 });
@@ -49,7 +55,7 @@ test('a lake the hydrate created fresh takes the content of the one it held unde
 	host.querySelector('[entry="one"]')!.replaceWith(fresh);
 	release(host, held);
 	expect(fresh.querySelector('[data-one]')).toBe(p);
-	expect(lake_rule().filter((b) => b.detail.startsWith('host-e'))).toEqual([]);
+	expect(lake_rule('host-e')).toEqual([]);
 });
 
 test('two lakes of one component keep their own content, whatever order the hydrate left them in', () => {
