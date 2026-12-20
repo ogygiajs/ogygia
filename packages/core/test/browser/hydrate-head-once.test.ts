@@ -1,6 +1,5 @@
 // When an island's hydrate takes the head's `<svelte:head>` open markers away: on a page Kit does
-// not hydrate, once, at the first island; never on a page Kit hydrates. The tests run in order: the
-// first hydrate of this file is the Kit page's.
+// not hydrate, once, at the first island; never on a page Kit hydrates.
 import { afterAll, beforeAll, beforeEach, expect, inject, test } from 'vitest';
 import { from_b64 } from './b64.ts';
 import type { Component } from 'svelte';
@@ -37,12 +36,14 @@ afterAll(() => {
 	runtime_session.kit_page = kit_page;
 	document.head.querySelector('meta[name="x"]')?.remove();
 });
-beforeEach(() => {
+/** A fresh page: an empty body, and a head with one `<svelte:head>` block. */
+function fresh_page(): void {
 	document.body.innerHTML = '';
 	for (const c of Array.from(document.head.childNodes)) if (c.nodeType === 8) c.remove();
 	document.head.querySelector('meta[name="x"]')?.remove();
 	document.head.insertAdjacentHTML('beforeend', HEAD);
-});
+}
+beforeEach(fresh_page);
 
 test('on a page Kit hydrates, an island of ours leaves the head’s markers to Kit', () => {
 	runtime_session.kit_page = true;
@@ -50,14 +51,12 @@ test('on a page Kit hydrates, an island of ours leaves the head’s markers to K
 	expect(head_comments()).toEqual(['svelte-1abc23', '']);
 });
 
-test('on a page Kit does not hydrate, the first island takes the open markers away', () => {
+test('on a page Kit does not hydrate, the first island takes the open markers away, and a later island leaves the head as it is: it is done once per page', () => {
 	runtime_session.kit_page = false;
 	expect(hydrate_island(answer(), '/counter', counter, null, false)).not.toBeNull();
 	expect(head_comments()).toEqual(['']);
-});
 
-test('a later island leaves the head as it is: it is done once per page', () => {
-	runtime_session.kit_page = false;
+	fresh_page();
 	expect(hydrate_island(answer(), '/counter', counter, null, false)).not.toBeNull();
 	expect(head_comments()).toEqual(['svelte-1abc23', '']);
 });

@@ -28,6 +28,7 @@ beforeAll(async () => {
 
 test("islands' head tags keep the server order when the islands wake in the other order", () => {
 	document.head.innerHTML = `<meta charset="utf-8"><title>page</title>${decode('head_style_head_b64')}<meta name="after" content="x">`;
+	neutralize_head_hydration_markers();
 	boot_link()[L_RUNTIME_SESSION].adopt_document_head();
 	document.body.innerHTML = decode('head_style_body_b64');
 	const order = () =>
@@ -48,7 +49,7 @@ test("islands' head tags keep the server order when the islands wake in the othe
 
 test("a style written over several lines in an island's head is one copy once the island wakes (#1122)", () => {
 	document.head.innerHTML = `<meta charset="utf-8"><title>page</title>${decode('head_style_head_b64')}<meta name="after" content="x">`;
-	// (the first hydrate in this file already ran it, once per document; this head is a fresh page's)
+	// (the first hydrate in this document already ran it, once per document; this head is a fresh page's)
 	neutralize_head_hydration_markers();
 	boot_link()[L_RUNTIME_SESSION].adopt_document_head();
 	document.body.innerHTML = decode('head_style_body_b64');

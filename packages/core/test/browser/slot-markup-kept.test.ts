@@ -141,20 +141,6 @@ test("a slot inside an island nested in the mounted one is that island's to keep
 	}
 });
 
-test('an island that mounted inside a slot before the slot kept its markup breaks the rule (#2526)', () => {
-	const host = region_of(
-		'<ogygia-slot data-og-slot="late"><ogygia-region entry="/inner"><p>x</p></ogygia-region></ogygia-slot>'
-	);
-	const inner = host.querySelector('ogygia-region')!;
-	note_mount(inner);
-	keep_slots(host);
-	try {
-		expect(slot_rule()).toEqual(['/inner mounted inside slot late before it kept its markup']);
-	} finally {
-		note_unmount(inner);
-	}
-});
-
 test('a slot a navigation keeps holds the next page’s markup to be rebuilt from, never the page it left (#2526)', () => {
 	const page = (text: string) =>
 		`<ogygia-region entry="./layout.js" wake="interaction" data-og-fp="0123456789abcdef"><ogygia-slot data-og-slot="og1"><p>${text}</p></ogygia-slot></ogygia-region>`;

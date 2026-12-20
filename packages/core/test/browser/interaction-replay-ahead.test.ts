@@ -18,14 +18,12 @@ const arm = (id: string) => {
 	);
 };
 
-test('the replay half asked for ahead is not fetched when no island is still armed at its turn (#451)', async () => {
+test('the replay half asked for ahead is not fetched when no island is still armed at its turn (#451), and is fetched ahead, before any press, once an island is armed', async () => {
 	arm('woke-alone')();
 	await critical_settled();
 	await new Promise((r) => setTimeout(r, 200));
 	expect(replay_requests()).toHaveLength(0);
-});
 
-test('the replay half is fetched ahead, before any press, while an island is armed', async () => {
 	const disarm = arm('still-armed');
 	await critical_settled();
 	await expect.poll(() => replay_requests().length, { timeout: 5000 }).toBeGreaterThan(0);
