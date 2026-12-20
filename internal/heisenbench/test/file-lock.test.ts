@@ -1,7 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FileLock } from '../src/file-lock.ts';
@@ -25,12 +25,29 @@ function hold_and_die(path: string): void {
 	]);
 }
 
+/** Writes turn 0 of `path` as held by `holder`, the way a process with that record would. */
+function plant_holder(path: string, holder: string): void {
+	mkdirSync(path, { recursive: true });
+	writeFileSync(join(path, '0.held'), `${holder}\n`);
+}
+
+/** The turn files in `path`: what a waiter reads to find the newest turn. */
+function turn_files(path: string): string[] {
+	return readdirSync(path).filter((name) => /^\d+\.(held|free)$/.test(name));
+}
+
 test('a live holder keeps the lock: a try fails and a wait runs out', () => {
+	const path = lock_path();
+	plant_holder(path, String(process.ppid));
+	assert.equal(new FileLock(path).try_acquire(), false);
+	assert.throws(() => new FileLock(path, { wait_ms: 50, poll_ms: 5 }).acquire(), /waited 50 ms/);
+});
+
+test('a holder released in this process lets the next one in', () => {
 	const path = lock_path();
 	const holder = new FileLock(path);
 	holder.acquire();
 	assert.equal(new FileLock(path).try_acquire(), false);
-	assert.throws(() => new FileLock(path, { wait_ms: 50, poll_ms: 5 }).acquire(), /waited 50 ms/);
 	holder.release();
 	assert.equal(new FileLock(path).try_acquire(), true);
 });
@@ -44,26 +61,86 @@ test('a lock whose holder died is taken over', () => {
 	lock.release();
 });
 
-test('taking over a dead holder never frees or doubles a lock a live process took meanwhile', () => {
+test('a holder whose process id now belongs to a later process is taken over', () => {
 	const path = lock_path();
-	hold_and_die(path);
+	plant_holder(path, `${process.pid}:a start time this process never had`);
+	assert.equal(new FileLock(path).try_acquire(), true);
+});
+
+test('a lock file from before start times, holding only a live process id, still holds', () => {
+	const path = lock_path();
+	plant_holder(path, String(process.pid));
+	assert.equal(new FileLock(path).try_acquire(), false);
+});
+
+test('a second lock on a path this thread holds refuses at once, naming the path', () => {
+	const path = lock_path();
+	const holder = new FileLock(path);
+	holder.acquire();
+	const started = Date.now();
+	assert.throws(
+		() => new FileLock(path, { wait_ms: 2_000, poll_ms: 5 }).acquire(),
+		(error: Error) =>
+			error.message.includes(path) && /already held by another FileLock/.test(error.message)
+	);
+	assert.ok(Date.now() - started < 1_000, 'the refusal came without waiting');
+	holder.release();
+});
+
+test('turn files that no waiter can need are removed', () => {
+	const path = lock_path();
+	const lock = new FileLock(path);
+	for (let i = 0; i < 50; i++) lock.hold(() => {});
+	assert.ok(turn_files(path).length <= 2, `left ${turn_files(path).join(', ')}`);
+});
+
+test('a taker whose view went stale while old turns were removed never takes a removed turn', () => {
+	const path = lock_path();
+	new FileLock(path).hold(() => {});
 	const live = new FileLock(path);
-	const steps: string[] = [];
+	let paused = false;
 	const late = new FileLock(path, {
-		wait_ms: 50,
-		poll_ms: 5,
 		step: (name) => {
-			steps.push(name);
-			if (steps.length === 1) assert.equal(live.try_acquire(), true);
-			assert.equal(
-				new FileLock(path).try_acquire(),
-				false,
-				`a third process took the lock after step "${name}" while a live one held it`
-			);
+			if (name !== 'turn chosen' || paused) return;
+			paused = true;
+			for (let i = 0; i < 3; i++) new FileLock(path).hold(() => {});
+			assert.equal(live.try_acquire(), true);
 		}
 	});
-	assert.throws(() => late.acquire(), /waited 50 ms/);
-	assert.ok(steps.length > 0);
-	assert.equal(new FileLock(path).try_acquire(), false);
+	assert.equal(late.try_acquire(), false, 'a stale taker took a removed turn while a live one held');
+	assert.ok(paused);
 	live.release();
+	assert.equal(late.try_acquire(), true);
+	late.release();
+});
+
+test('the lock lets one process in at a time, under contention from several', async () => {
+	const path = lock_path();
+	const log = join(path, '..', 'log');
+	writeFileSync(log, '');
+	const worker = `const { FileLock } = await import(${JSON.stringify(FILE_LOCK)});
+		const { appendFileSync, rmSync, writeFileSync } = await import('node:fs');
+		const inside = ${JSON.stringify(join(path, '..', 'inside'))};
+		const lock = new FileLock(${JSON.stringify(path)}, { wait_ms: 30_000, poll_ms: 1 });
+		for (let i = 0; i < 25; i++)
+			lock.hold(() => {
+				writeFileSync(inside, '', { flag: 'wx' });
+				appendFileSync(${JSON.stringify(log)}, process.pid + '\\n');
+				rmSync(inside);
+			});`;
+	const runs = await Promise.all(
+		Array.from(
+			{ length: 4 },
+			() =>
+				new Promise<{ code: number | null; said: string }>((done) => {
+					const child = spawn(process.execPath, ['--input-type=module', '--eval', worker]);
+					let said = '';
+					child.stderr.on('data', (chunk) => (said += chunk));
+					child.on('close', (code) => done({ code, said }));
+				})
+		)
+	);
+	for (const run of runs) assert.equal(run.code, 0, run.said);
+	assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 100);
+	assert.ok(turn_files(path).length <= 2, `left ${turn_files(path).join(', ')}`);
 });
