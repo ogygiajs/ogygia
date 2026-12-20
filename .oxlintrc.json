@@ -34,7 +34,6 @@
 		],
 		"typescript/no-for-in-array": "error",
 		"typescript/no-implied-eval": "error",
-		// off until the 157 `void` sites oxlint 1.98 flags are rewritten: #3016
 		"typescript/no-meaningless-void-operator": "off",
 		"typescript/no-misused-spread": "error",
 		"typescript/no-redundant-type-constituents": "error",
