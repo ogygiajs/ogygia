@@ -3,14 +3,14 @@
  * `src` alone, so a maker its browser half calls with options the build reads ships without its
  * runtime check (the boot carries no option prose for it), and nothing outside `src` is touched.
  */
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { rolldown } from 'rolldown';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
-import { package_macros, package_options } from '../src/plugin.ts';
+import { compile_file, package_macros, package_options, read_options } from '../src/plugin.ts';
 
 const SAY = `${dedent`
 	import { say } from '@ogygia/machine';
@@ -61,5 +61,17 @@ describe('package_macros', () => {
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
+	});
+
+	test("a tool that compiles a package's files one at a time reads the package's types once", () => {
+		const flags = fileURLToPath(new URL('../../../packages/flags/', import.meta.url));
+		const file = join(flags, 'src/index.ts');
+		const code = readFileSync(file, 'utf8');
+		const options = read_options(package_options(flags));
+		for (let i = 0; i < 3; i++)
+			expect(compile_file(options, code, file)?.code).toContain('compiledRunDef');
+		expect(options.types?.typed.builds).toBe(1);
+		// @ts-expect-error a tsconfig path would be read again for every file
+		void (() => compile_file(package_options(flags), code, file));
 	});
 });
