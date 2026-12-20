@@ -2393,6 +2393,10 @@
 			"reason": "the same plugin list's map, one plugin per package, constant work"
 		},
 		{
+			"id": "packages/flags/src/index.ts > fmix32",
+			"reason": "constant work: two multiplies and three shifts on one uint32, once per layer member per layered read (the layered reads are benched in packages/flags/bench/flags.bench.ts); proven in packages/flags/test/layer-lanes.test.ts"
+		},
+		{
 			"id": "packages/flags/src/index.ts > source_down",
 			"reason": "constant work: one request's prime written and one failure said, once per request whose flag source failed; proven in packages/flags/test/source-failed.test.ts and packages/flags/test/flags.test.ts"
 		},

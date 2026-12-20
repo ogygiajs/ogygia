@@ -379,16 +379,32 @@ function override(c: CtxLike, name: string): string | undefined {
 
 // ── layers: mutual exclusion (a `layer: 'name'` string option) ───────────────────────────────
 
-// (a layer's members are the flags defined now with that layer: the registry is the one table)
+/** The murmur3 finalizer: every input bit reaches every output bit, so the low bits FNV-1a leaves
+ *  tied to the input's low bits are mixed away before a lane is compared. */
+const fmix32 = (h: number): number => {
+	h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+	h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+	return (h ^ (h >>> 16)) >>> 0;
+};
+
+/** The member of layer `group` that owns visitor `v`, by rendezvous (highest random weight)
+ *  hashing over the flags defined now with that layer: each member's weight hashes (group, member,
+ *  visitor), and the largest wins, ties to the smaller name. The owner depends only on (group,
+ *  names, visitor), never registration order; adding a member only takes visitors to it; and two
+ *  layers split visitors independently. */
 function layer_member_for(group: string, v: string): string | undefined {
-	const members: string[] = [];
-	for (const d of _registry.values()) if (d.layer === group) members.push(d.query.name);
-	if (members.length === 0) return undefined;
-	// Index into a SORTED view: registration order is module-import order, which can differ
-	// between two server builds/replicas — lane assignment must depend only on (group, names,
-	// visitor), never on which chunk loaded first.
-	const lanes = [...members].sort();
-	return lanes[pct(`layer:${group}:${v}`) % lanes.length];
+	let owner: string | undefined;
+	let best = -1;
+	for (const d of _registry.values()) {
+		if (d.layer !== group) continue;
+		const name = d.query.name;
+		const w = fmix32(fnv1a32(`${group}:${name}:${v}`));
+		if (w > best || (w === best && owner !== undefined && name < owner)) {
+			owner = name;
+			best = w;
+		}
+	}
+	return owner;
 }
 
 // ── the primitive ────────────────────────────────────────────────────────────────────────────
@@ -402,9 +418,10 @@ export interface ComponentPick {
 /** Rare knobs (third arg to `flag`). */
 export interface FlagOptions<Value = unknown> {
 	/** Mutual-exclusion group. Members sharing a `layer` string split visitors into equal LANES:
-	 *  one sticky hash of (group, visitor) over the sorted member names picks each visitor's
-	 *  OWNER, and every other member answers control before its own rule runs — two experiments
-	 *  on one surface never share a visitor, so their measurements stay attributable. Real
+	 *  a sticky hash of (group, member, visitor) per member picks each visitor's OWNER (adding a
+	 *  member only takes visitors to it; two layers split independently), and every other member
+	 *  answers control before its own rule runs — two experiments on one surface never share a
+	 *  visitor, so their measurements stay attributable. Real
 	 *  exposure = a member's split ÷ member count. Override/carried/source outrank the gate. */
 	layer?: string;
 	/** Standard Schema for a vendor-authored payload read via `.value(c)`. A vendor value that
