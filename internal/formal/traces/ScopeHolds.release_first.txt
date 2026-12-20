@@ -1,0 +1,48 @@
+ScopeHolds, with the planted bug release_first: a close lets go of its listeners and timers before it aborts its signal
+It breaks SignalFirst.
+
+1. It starts.
+     phase = "none"
+     aborted = FALSE
+     thrown = {}
+     throwing = <<FALSE, FALSE, FALSE>>
+     cleanup = "held"
+     list = <<>>
+     errs = {}
+     threw = {}
+     act = <<"none", 0>>
+     worked = <<FALSE, FALSE>>
+     task = <<"none", "none">>
+     closed = FALSE
+     frees = <<0, 0, 0>>
+     hold = <<"none", "none", "none">>
+2. App gives.
+     act: <<"none", 0>>
+       -> <<"give", 1>>
+     hold: <<"none", "none", "none">>
+       -> <<"live", "none", "none">>
+3. App starts.
+     phase: "none"
+       -> "take"
+     act: <<"give", 1>>
+       -> <<"task_closes", 1>>
+     worked: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     task: <<"none", "none">>
+       -> <<"waiting", "none">>
+     closed: FALSE
+       -> TRUE
+4. Takes.
+     phase: "take"
+       -> "release"
+     list: <<>>
+       -> <<1>>
+     act: <<"task_closes", 1>>
+       -> <<"none", 0>>
+5. Releases.
+     list: <<1>>
+       -> <<>>
+     frees: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     hold: <<"live", "none", "none">>
+       -> <<"freed", "none", "none">>
