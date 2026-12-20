@@ -231,7 +231,7 @@ export class CookieCarry {
 	}
 
 	#send(res: Response): Response {
-		if (!this.#m.move('recording', 'sent')) return res;
+		if (!this.#m.$move('recording', 'sent')) return res;
 		this.#cookies.set = (name) => {
 			throw new OgygiaError('cookie_after_answer', { name });
 		};
