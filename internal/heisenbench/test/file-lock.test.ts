@@ -1,7 +1,16 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FileLock } from '../src/file-lock.ts';
@@ -61,6 +70,30 @@ test('a lock whose holder died is taken over', () => {
 	lock.release();
 });
 
+test('taking over a dead holder never frees or doubles a lock a live process took meanwhile', () => {
+	const path = lock_path();
+	hold_and_die(path);
+	const live = new FileLock(path);
+	const steps: string[] = [];
+	const late = new FileLock(path, {
+		wait_ms: 50,
+		poll_ms: 5,
+		step: (name) => {
+			steps.push(name);
+			if (steps.length === 1) assert.equal(live.try_acquire(), true);
+			assert.equal(
+				new FileLock(path).try_acquire(),
+				false,
+				`a third process took the lock after step "${name}" while a live one held it`
+			);
+		}
+	});
+	assert.throws(() => late.acquire(), /waited 50 ms/);
+	assert.ok(steps.length > 0);
+	assert.equal(new FileLock(path).try_acquire(), false);
+	live.release();
+});
+
 test('a holder whose process id now belongs to a later process is taken over', () => {
 	const path = lock_path();
 	plant_holder(path, `${process.pid}:a start time this process never had`);
@@ -85,6 +118,61 @@ test('a second lock on a path this thread holds refuses at once, naming the path
 	);
 	assert.ok(Date.now() - started < 1_000, 'the refusal came without waiting');
 	holder.release();
+});
+
+test('a second lock on a symlinked alias of a path this thread holds refuses at once', () => {
+	const path = lock_path();
+	const holder = new FileLock(path);
+	holder.acquire();
+	const alias = join(path, '..', 'alias');
+	symlinkSync(path, alias);
+	const started = Date.now();
+	assert.throws(
+		() => new FileLock(alias, { wait_ms: 2_000, poll_ms: 5 }).acquire(),
+		/already held by another FileLock/
+	);
+	assert.ok(Date.now() - started < 1_000, 'the refusal came without waiting');
+	holder.release();
+});
+
+test('a floor above every turn file left, as after the turn files were deleted, still lets a wait take the lock', () => {
+	const path = lock_path();
+	const lock = new FileLock(path);
+	for (let i = 0; i < 3; i++) lock.hold(() => {});
+	for (const name of turn_files(path)) rmSync(join(path, name));
+	execFileSync(
+		process.execPath,
+		[
+			'--input-type=module',
+			'--eval',
+			`const { FileLock } = await import(${JSON.stringify(FILE_LOCK)});
+			new FileLock(${JSON.stringify(path)}, { wait_ms: 500, poll_ms: 5 }).hold(() => {});`
+		],
+		{ timeout: 5_000 }
+	);
+});
+
+test('a take that fails after creating its turn file removes it, leaving no turn without an owner', () => {
+	const path = lock_path();
+	const lock = new FileLock(path, {
+		step: (name) => {
+			if (name === 'turn chosen') mkdirSync(join(path, 'floor'));
+		}
+	});
+	assert.throws(() => lock.try_acquire(), { code: 'EISDIR' });
+	assert.deepEqual(turn_files(path), []);
+});
+
+test('a take that fails while removing old turns ends its turn, so no one waits on it', () => {
+	const path = lock_path();
+	plant_holder(path, '0');
+	mkdirSync(join(path, '0.free'));
+	assert.throws(() => new FileLock(path).try_acquire(), { code: 'ERR_FS_EISDIR' });
+	assert.ok(existsSync(join(path, '1.free')), `left ${turn_files(path).join(', ')}`);
+	assert.throws(
+		() => new FileLock(path, { wait_ms: 50, poll_ms: 5 }).acquire(),
+		(error: Error) => !/already held by another FileLock/.test(error.message)
+	);
 });
 
 test('turn files that no waiter can need are removed', () => {
