@@ -379,19 +379,13 @@ function override(c: CtxLike, name: string): string | undefined {
 
 // ── layers: mutual exclusion (a `layer: 'name'` string option) ───────────────────────────────
 
-/** The murmur3 finalizer: every input bit reaches every output bit, so the low bits FNV-1a leaves
- *  tied to the input's low bits are mixed away before a lane is compared. */
+// @why FNV-1a's low output bits depend only on the input's low bits, so lanes compared on its raw output move in lockstep across layers; the murmur3 finalizer mixes every bit into every bit (test: test/layer-lanes.test.ts › two layers split the same visitors independently of each other)
 const fmix32 = (h: number): number => {
 	h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
 	h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
 	return (h ^ (h >>> 16)) >>> 0;
 };
 
-/** The member of layer `group` that owns visitor `v`, by rendezvous (highest random weight)
- *  hashing over the flags defined now with that layer: each member's weight hashes (group, member,
- *  visitor), and the largest wins, ties to the smaller name. The owner depends only on (group,
- *  names, visitor), never registration order; adding a member only takes visitors to it; and two
- *  layers split visitors independently. */
 function layer_member_for(group: string, v: string): string | undefined {
 	let owner: string | undefined;
 	let best = -1;
