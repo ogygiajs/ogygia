@@ -1,8 +1,0 @@
-{
-	"seed": 412,
-	"steps": 2,
-	"plan": {
-		"actions": [{ "kind": "deploy" }, { "kind": "open", "path": "/p2" }],
-		"idle": true
-	}
-}

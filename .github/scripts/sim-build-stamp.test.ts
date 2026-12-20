@@ -19,9 +19,18 @@ function steps(yaml: string): string[] {
 }
 
 test('each rules build of an app the simulator runs names its build', () => {
+	const builder = readFileSync(
+		new URL('../../internal/sim/src/builds.ts', import.meta.url),
+		'utf8'
+	);
 	let seen = 0;
 	for (const name of ['dst.yml', 'e2e.yml'])
 		for (const step of steps(workflow(name))) {
+			if (/pnpm (run )?sim:builds/.test(step)) {
+				seen++;
+				assert.match(builder, /OGYGIA_RULES: '1', VITE_SIM_BUILD: id/, `${name}: sim:builds`);
+				continue;
+			}
 			if (!/OGYGIA_RULES/.test(step) || !/vite(\.js)? build/.test(step)) continue;
 			seen++;
 			assert.match(step, /VITE_SIM_BUILD:\s*'?v1'?/, `${name}: ${step.split('\n')[0].trim()}`);

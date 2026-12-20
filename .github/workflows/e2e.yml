@@ -319,15 +319,12 @@ jobs:
         run: pnpm run check:maps
 
       # the simulator's own check, every test file of it (#2079: a file left out of the run rotted on
-      # main), each finding it filed staying fixed among them (test/found, #1702): the palaestra built
-      # as dst.yml builds it (rules on), then tsc and every test against it (a gen-pinned one needs its
+      # main), each finding it filed staying fixed among them (test/found, #1702): the palaestra's two
+      # sim builds (rules on; a deploy's tests need both, #2962), its own build left as dst.yml builds
+      # it (v1, built last), then tsc and every test against them (a gen-pinned one needs its
       # generated app and skips here)
-      - name: Build the palaestra (rules on)
-        working-directory: apps/palaestra
-        env:
-          OGYGIA_RULES: '1'
-          VITE_SIM_BUILD: v1
-        run: node node_modules/vite/bin/vite.js build
+      - name: Build the palaestra twice (rules on)
+        run: pnpm sim:builds
       - name: The simulator's check (tsc, every test file)
         working-directory: internal/sim
         run: pnpm run check

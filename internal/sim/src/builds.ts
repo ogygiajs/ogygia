@@ -9,6 +9,11 @@
  * from `VITE_SIM_BUILD`: a rebuild of the same code is the same world, test/builds.test.ts), and code that
  * reads `import.meta.env.VITE_SIM_BUILD` (palaestra's Counter renders it: its chunk's hash, and
  * its HTML, are the build's own). Without them a run has one build and never deploys.
+ *
+ * The first build is built last, so `.svelte-kit/output` is left holding it: what the tests and
+ * the calm run that read the app's own build expect, as after a single `VITE_SIM_BUILD=v1` build
+ * (test/builds.test.ts). An upgraded app's first build is its released copy's, so there the app's
+ * own holds the second.
  */
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -176,7 +181,7 @@ function main(): void {
 			: process.argv[at + 1]
 	);
 	const release = released_of(app);
-	for (const id of BUILD_IDS) {
+	for (const id of BUILD_IDS.toReversed()) {
 		if (release !== null && id === BUILD_IDS[0]) {
 			build_released(app, release, id);
 			continue;

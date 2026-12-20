@@ -2,7 +2,11 @@
 // rebuild renamed the chunks it reaches, each request drew another fate, and a seed ran another run.
 // A mutant's build is a rebuild: gen 208 seed 13 "killed" 18 federation mutants alike, one a log
 // label's (run 3). Each sim build's version is its id.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { BUILD_IDS, builds_of } from '../src/builds.ts';
 
 const config = async (app: string, build?: string) => {
 	const before = process.env.VITE_SIM_BUILD;
@@ -35,3 +39,20 @@ describe("a sim build's Kit version", () => {
 		expect(await config('sim-gen-peer')).toBe('peer');
 	});
 });
+
+const PALAESTRA = fileURLToPath(new URL('../../../apps/palaestra', import.meta.url));
+
+describe.skipIf(builds_of(PALAESTRA).length === 0)(
+	"the app's own build, after `pnpm sim:builds`",
+	() => {
+		it('is the first sim build, as after one `VITE_SIM_BUILD=v1` build', () => {
+			const version = (output: string) =>
+				(
+					JSON.parse(readFileSync(join(output, 'client', '_app', 'version.json'), 'utf8')) as {
+						version: string;
+					}
+				).version;
+			expect(version(join(PALAESTRA, '.svelte-kit', 'output'))).toBe(BUILD_IDS[0]);
+		});
+	}
+);
