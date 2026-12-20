@@ -63,7 +63,11 @@ interface Holder {
 	start: string | null;
 }
 
-/** A start time read during one wait, so a wait does not ask the system again at every poll. */
+/**
+ * A start time read during one wait, so a wait does not ask the system again at every poll. Only a
+ * start that matches the holder's is answered from it: a different one is read again, since the
+ * process id may have been reused by the holder now written.
+ */
 interface SeenStart {
 	start: string | null;
 	at: number;
@@ -141,7 +145,7 @@ function holder_alive(holder: Holder, seen: Map<number, SeenStart>, processes: P
 	}
 	if (holder.start === null) return true;
 	let now = seen.get(holder.pid);
-	if (now === undefined || Date.now() - now.at >= START_TRUSTED_MS) {
+	if (now === undefined || now.start !== holder.start || Date.now() - now.at >= START_TRUSTED_MS) {
 		now = { start: processes.start_time(holder.pid), at: Date.now() };
 		seen.set(holder.pid, now);
 	}
@@ -314,10 +318,13 @@ export class FileLock {
 		return text === null ? null : parse_holder(text);
 	}
 
-	/** The lowest turn that may still be taken: every turn below it was removed, or soon will be. */
+	/**
+	 * The lowest turn that may still be taken: every turn below it was removed, or soon will be. A
+	 * `floor` that holds no whole number is no floor, so a take never picks a turn that is not one.
+	 */
 	#floor(): number {
-		const text = read_or_null(join(this.path, 'floor'));
-		return text === null ? 0 : Number.parseInt(text, 10);
+		const text = read_or_null(join(this.path, 'floor'))?.trim();
+		return text !== undefined && /^\d+$/.test(text) ? Number(text) : 0;
 	}
 
 	/** Raises the floor to `turn`, this holder's, then removes every turn file below it. */
