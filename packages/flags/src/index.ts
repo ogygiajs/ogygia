@@ -187,7 +187,7 @@ function queue_definition() {
 	});
 }
 let _exposures: RunOf<ReturnType<typeof queue_definition>> | null = null;
-/** The exposures' queue, made on first use: a bundle that never sends one keeps none of it. */
+/** The exposures' queue, made on first use (the first exposure, or the first request's flush), not when the module loads. */
 function exposures(): RunOf<ReturnType<typeof queue_definition>> {
 	return (_exposures ??= $machine.$run(queue_definition()));
 }
