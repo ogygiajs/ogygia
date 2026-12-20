@@ -1,20 +1,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { walks, type Graph } from '../src/graph.ts';
+import { coverage, walks, type Graph } from '../src/graph.ts';
 import { MODELS } from '../src/models.ts';
 import { rig_plan } from '../src/rigs.ts';
-
-/** Each pair of steps one right after the other that `g` has, by its states, and those `ws` take. */
-function pairs(g: Graph, ws: readonly number[][]): { all: Set<string>; taken: Set<string> } {
-	const out_of = g.states.map((): number[] => []);
-	for (const [a, b] of g.edges) out_of[a]!.push(b);
-	const all = new Set<string>();
-	for (const [a, b] of g.edges) for (const d of out_of[b]!) all.add(`${a}>${b}>${d}`);
-	const taken = new Set<string>();
-	for (const w of ws)
-		for (let i = 2; i < w.length; i++) taken.add(`${w[i - 2]}>${w[i - 1]}>${w[i]}`);
-	return { all, taken };
-}
 
 it('walks take every pair of steps one right after the other, not only every step', () => {
 	const g: Graph = {
@@ -27,18 +15,15 @@ it('walks take every pair of steps one right after the other, not only every ste
 			[2, 1]
 		]
 	};
-	const { all, taken } = pairs(g, walks(g));
-	assert.deepEqual(
-		[...all].filter((p) => !taken.has(p)),
-		[]
-	);
+	assert.deepEqual(coverage(g, walks(g)), { steps: [4, 4], pairs: [3, 3] });
 });
 
 it('each rig walks every pair of steps one right after the other of its design', () => {
 	for (const m of MODELS) {
 		if (m.rig === undefined) continue;
 		const plan = rig_plan(m.name);
-		const { all, taken } = pairs(plan, plan.walks);
-		assert.equal(taken.size, all.size, `${m.name}: ${taken.size} of ${all.size} pairs walked`);
+		const { steps, pairs } = coverage(plan, plan.walks);
+		assert.equal(steps[0], steps[1], `${m.name}: ${steps[0]} of ${steps[1]} steps walked`);
+		assert.equal(pairs[0], pairs[1], `${m.name}: ${pairs[0]} of ${pairs[1]} pairs walked`);
 	}
 });
