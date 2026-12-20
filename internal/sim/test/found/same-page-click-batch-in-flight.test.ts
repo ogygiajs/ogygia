@@ -43,6 +43,7 @@ describe.skipIf(!ready)('found: a click to the same page while its batch is in f
 			PLAN
 		);
 		const clicked = res.log.map((l) => /^(\d+) # action 2:/.exec(l)).find((m) => m !== null);
+		expect(clicked, "the run's log says when action 2 ran").toBeDefined();
 		const second = Number(clicked![1]) + AFTER;
 		expect(res.missed, 'the case it is for: both clicks found their link').toEqual([]);
 		expect(

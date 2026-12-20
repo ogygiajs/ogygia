@@ -6,23 +6,21 @@
 // library says one ("Failed to perform request"), which a deploy explains. Re-picked as seed 292
 // once a fork mixed its name into its parent's key (#2962); 940000092 had stopped reaching its last
 // step on main before that (#2993). With the loader's old words (src/modules.ts `fetch_code`) it
-// says 73b3398100. (Skipped without the app built; without its two builds there is no deploy.)
+// says 73b3398100. (Skipped without the app's two sim builds: with one, a run never deploys.)
 //
 //   1. new tab at /nav-batch                          6. tab 0: press #491, then an outage
 //   2. tab 0: click link #733                            500 ms in, for 120000 ms
 //   3. tab 1: follow link #647, come back 20000 ms    7. deploy the next build
 //   4. new tab at /dup                                8. tab 1: forward
 //   5. tab 0: click link #366                         9. tab 1: follow link #112, come back 20000 ms
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { BUILD_IDS, builds_of } from '../../src/builds.ts';
 import { signature } from '../../src/ci.ts';
 import type { Plan } from '../../src/cli.ts';
 
 const APP = fileURLToPath(new URL('../../../../apps/palaestra', import.meta.url));
-const ready = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
-	existsSync(`${APP}${b}/server/index.js`)
-);
+const ready = builds_of(APP).length === BUILD_IDS.length;
 
 const SEED = 292;
 const PLAN: Plan = {

@@ -33,7 +33,7 @@ describe.skipIf(!built)('found: an island file stalled midway as its tab goes of
 		async (seed) => {
 			const r = await run(seed, PLAN.actions.length, Infinity, undefined, PLAN);
 			expect(
-				r.coverage.steps['wake: waking -> offline'],
+				r.coverage.steps['wake: waking -> offline'] ?? 0,
 				'the case it is for: a wake failed offline'
 			).toBeGreaterThan(0);
 			expect(r.broken.filter((b) => b.oracle === 'islands-wake')).toEqual([]);
