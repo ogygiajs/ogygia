@@ -12,6 +12,7 @@ import { image_specifier } from '../src/vite/macro.ts';
 import { source_id } from '../src/source-id.ts';
 import { build_handoff, BUILD_ENV } from '../src/handoff.ts';
 import { app_with_sharp, make_images } from './fixtures.ts';
+import { end_order } from './hook-order.ts';
 import { remove_dir } from './remove-dir.ts';
 
 let root: string;
@@ -244,13 +245,19 @@ test('on adapter-auto, the message says to list the platform adapter itself: aut
 	);
 });
 
-test("only an app that lists vercel() gets the output check, run after the server build's other closeBundle hooks", () => {
+test('only an app that lists vercel() gets the output check, and only in a build', () => {
 	expect(image({}).map((p) => p.name)).not.toContain('@ogygia/image:vercel-config');
 	const check = image({ encoder: [vercel(), sharp()] }).find(
 		(p) => p.name === '@ogygia/image:vercel-config'
 	)!;
 	expect(check.apply).toBe('build');
-	expect(check.closeBundle).toMatchObject({ order: 'post', sequential: true });
+});
+
+test("in a real build, the output check starts only once the adapter's closeBundle, which writes the output config, is over, even listed after it", async () => {
+	const check = image({ encoder: [vercel(), sharp()] }).find(
+		(p) => p.name === '@ogygia/image:vercel-config'
+	)!;
+	expect(await end_order(check, 'closeBundle')).toEqual(['kit starts', 'kit over', 'ours starts']);
 });
 
 test('vercel() alone offers no still of a moving image, and its server build says so once; a list with sharp() does', async () => {
