@@ -1,0 +1,60 @@
+MailboxWaits, with the planted bug post_lost_when_busy: a handler posted while a turn is held is marked queued but never put in the queue, so it never runs
+It breaks GetsItsTurn.
+
+1. It starts.
+     posted = <<>>
+     answer = <<"none", "none">>
+     said = <<"none", "none">>
+     w = <<<<"none", "none">>, <<"none", "none">>>>
+     pc = <<"new", "new">>
+     waited = <<0, 0>>
+     holder = 0
+     queue = <<>>
+     started = <<>>
+     closed = FALSE
+     side = FALSE
+     form = <<"post", "post">>
+2. Post.
+     posted: <<>>
+       -> <<2>>
+     pc: <<"new", "new">>
+       -> <<"new", "running">>
+     holder: 0
+       -> 2
+     started: <<>>
+       -> <<2>>
+3. Post.
+     posted: <<2>>
+       -> <<2, 1>>
+     pc: <<"new", "running">>
+       -> <<"queued", "running">>
+4. Handler waits.
+     w: <<<<"none", "none">>, <<"none", "none">>>>
+       -> <<<<"none", "none">>, <<"waiting", "none">>>>
+     pc: <<"queued", "running">>
+       -> <<"queued", "out">>
+     waited: <<0, 0>>
+       -> <<0, 1>>
+     holder: 2
+       -> 0
+5. Waits outside.
+     w: <<<<"none", "none">>, <<"waiting", "none">>>>
+       -> <<<<"none", "none">>, <<"waiting", "waiting">>>>
+     side: FALSE
+       -> TRUE
+6. Lets go.
+     pc: <<"queued", "out">>
+       -> <<"queued", "done">>
+7. Work settled.
+     w: <<<<"none", "none">>, <<"waiting", "waiting">>>>
+       -> <<<<"none", "none">>, <<"settled", "waiting">>>>
+8. Work settled.
+     w: <<<<"none", "none">>, <<"settled", "waiting">>>>
+       -> <<<<"none", "none">>, <<"settled", "settled">>>>
+9. Taken back.
+     w: <<<<"none", "none">>, <<"settled", "settled">>>>
+       -> <<<<"none", "none">>, <<"none", "settled">>>>
+10. Taken back.
+     w: <<<<"none", "none">>, <<"none", "settled">>>>
+       -> <<<<"none", "none">>, <<"none", "none">>>>
+Then nothing more happens, for ever.
