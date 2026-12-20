@@ -58,7 +58,7 @@ export const load: PageServerLoad = (event) => ({
 
 Suppose two experiments touch the hero section, a redesign and an autoplay video. If one visitor lands in both treatments and conversions move, you can't tell which change caused it. Experiments on the same surface should never share a visitor.
 
-Flags that share a `layer` string form a group. For each visitor, the layer makes one sticky decision before any member's own rule runs: it hashes the layer name and the visitor's id over the members' names, sorted, to pick the visitor's *owner*. Picture all traffic split into equal lanes, one per member. Reading a member then starts with one question: is this flag the owner for this visitor?
+Flags that share a `layer` string form a group. For each visitor, the layer makes one sticky decision before any member's own rule runs: each member draws a sticky score from the layer name, its own name and the visitor's id, and the member with the highest score is the visitor's *owner*. Picture all traffic split into equal lanes, one per member. Reading a member then starts with one question: is this flag the owner for this visitor?
 
 - *If it isn't*, it answers its control at once, and its targeting and weights never run for that visitor. That answer still sends an ordinary control [exposure](#exposures), so its control count includes visitors another member owns.
 - *If it is*, it carries on as if the layer didn't exist, inside its own lane.
@@ -78,9 +78,9 @@ export const heroVideo = flag(
 );
 ```
 
-Mind the arithmetic. A member only experiments inside its own lane, so its real reach is its split divided by the number of members: a 50% variant in a two-member layer reaches 25% of all traffic, and adding a third member shrinks each lane to a third. Adding or removing a member reassigns lanes, so do it between experiments, not during one.
+Mind the arithmetic. A member only experiments inside its own lane, so its real reach is its split divided by the number of members: a 50% variant in a two-member layer reaches 25% of all traffic, and adding a third member shrinks each lane to a third. Adding a member only moves visitors to the new member, and removing one only moves that member's visitors; two layers split visitors independently of each other. The existing lanes still shrink, so add or remove members between experiments, not during one.
 
-The lanes are worked out over the members registered when the flag is read. Members are sorted by name, so the order modules load in never changes a lane, but a member whose module hasn't loaded at all isn't counted. On plain SvelteKit, import all your flags in `hooks.server.ts` ([Registration](/docs/flags/declaring#registration)). Visitors with no id all hash into the same lane, so for them one member runs its own rule (its targeting, say) and every other member answers its control ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
+The lanes are worked out over the members registered when the flag is read. The owner depends only on the layer, the member names and the visitor, so the order modules load in never changes a lane, but a member whose module hasn't loaded at all isn't counted. On plain SvelteKit, import all your flags in `hooks.server.ts` ([Registration](/docs/flags/declaring#registration)). Visitors with no id all hash into the same lane, so for them one member runs its own rule (its targeting, say) and every other member answers its control ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
 
 Some things outrank the layer. An [override](/docs/flags/overrides), carried claims and a [source](/docs/flags/sources) all come before the lane check, so `?og-exp=hero-redesign:bold` shows QA the variant even for a visitor the other member owns, and a source that answers for a member bypasses the lane, which makes the vendor responsible for exclusion. Don't run the same surface in both systems.
 

@@ -392,7 +392,7 @@ function layer_member_for(group: string, v: string): string | undefined {
 	for (const d of _registry.values()) {
 		if (d.layer !== group) continue;
 		const name = d.query.name;
-		const w = fmix32(fnv1a32(`${group}:${name}:${v}`));
+		const w = fmix32(fnv1a32(`${group}\0${name}\0${v}`));
 		if (w > best || (w === best && owner !== undefined && name < owner)) {
 			owner = name;
 			best = w;
