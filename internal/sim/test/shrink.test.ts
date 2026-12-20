@@ -34,9 +34,9 @@ describe('shrinking a failing run', () => {
 			const res = await ddmin(items, seen.check);
 			const before = await ddmin_with_final_pass(items, needs(...needed));
 			const kept = res.items.length;
-			expect(res.items, `needing ${needed}`).toEqual(before.items);
-			expect(res.runs, `needing ${needed}`).toBe(seen.asked.length);
-			expect(before.runs - res.runs, `needing ${needed}`).toBe(kept > 1 ? kept : 0);
+			expect(res.items, `needing ${needed.join()}`).toEqual(before.items);
+			expect(res.runs, `needing ${needed.join()}`).toBe(seen.asked.length);
+			expect(before.runs - res.runs, `needing ${needed.join()}`).toBe(kept > 1 ? kept : 0);
 		}
 	});
 

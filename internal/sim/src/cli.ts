@@ -1052,9 +1052,6 @@ async function shrink(file: string): Promise<void> {
 	const check = (candidates: ReadonlyArray<readonly Action[]>) =>
 		Promise.all(candidates.map((a) => ran(a).then((x) => fails(x.result))));
 	let { items, runs } = await ddmin(plan.actions, check);
-	// (the first load alone, with no action at all)
-	if (items.length === 1 && (await check([[]]))[0]) items = [];
-	runs++;
 	const a = await ran(items);
 	const b = await ran(items, a.worker);
 	if (end_pool(pool, 0).failed > 0) process.exitCode = 1;
