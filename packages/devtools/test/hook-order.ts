@@ -1,18 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { build, createServer, type Plugin } from 'vite';
+import { build, type Plugin } from 'vite';
 
 type EndHook = 'writeBundle' | 'closeBundle';
 
 type Handler = (this: unknown, ...args: unknown[]) => unknown;
-
-/** where the notes go; a dev server closes each of its environments at once, so notes are kept for
- *  the client's alone */
-function note(ran: string[], ctx: unknown, what: string): void {
-	const env = (ctx as { environment?: { name?: string } } | null)?.environment?.name;
-	if (env === undefined || env === 'client') ran.push(what);
-}
 
 /** `ours` with its `hook` kept as it ships, only its handler wrapped to note when it starts */
 function noting(ours: Plugin, hook: EndHook, ran: string[]): Plugin {
@@ -24,21 +17,21 @@ function noting(ours: Plugin, hook: EndHook, ran: string[]): Plugin {
 		[hook]: {
 			...shipped,
 			async handler(this: unknown, ...args: unknown[]) {
-				note(ran, this, 'ours starts');
+				ran.push('ours starts');
 				await shipped.handler.call(this, ...args);
 			}
 		}
 	};
 }
 
-/** another plugin's `hook`, with `order` (none when undefined), that awaits a timer before it is over */
-function other(hook: EndHook, ran: string[], order?: 'pre'): Plugin {
-	async function handler(this: unknown) {
-		note(ran, this, 'other starts');
+/** another plugin's `hook`, with no order, that awaits a timer before it is over */
+function other(hook: EndHook, ran: string[]): Plugin {
+	async function handler() {
+		ran.push('other starts');
 		await new Promise((done) => setTimeout(done, 50));
-		note(ran, this, 'other over');
+		ran.push('other over');
 	}
-	return { name: 'other', [hook]: order ? { order, handler } : handler };
+	return { name: 'other', [hook]: handler };
 }
 
 function in_temp<T>(run: (dir: string) => Promise<T>): Promise<T> {
@@ -65,23 +58,6 @@ export function build_end_order(ours: Plugin, hook: EndHook): Promise<string[]> 
 				lib: { entry, formats: ['es'], fileName: 'entry' }
 			}
 		});
-		return ran;
-	});
-}
-
-/** Starts and closes a real Vite dev server with a plugin whose `closeBundle` is `order: 'pre'` and
- *  awaits a timer listed first, then `ours`. Returns what ran on close, in the order it ran. */
-export function dev_close_order(ours: Plugin): Promise<string[]> {
-	const ran: string[] = [];
-	return in_temp(async (dir) => {
-		const server = await createServer({
-			configFile: false,
-			logLevel: 'silent',
-			root: dir,
-			server: { middlewareMode: true, ws: false, watch: null },
-			plugins: [other('closeBundle', ran, 'pre'), noting(ours, 'closeBundle', ran)]
-		});
-		await server.close();
 		return ran;
 	});
 }

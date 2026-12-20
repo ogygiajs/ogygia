@@ -2,4 +2,4 @@
 '@ogygia/devtools': patch
 ---
 
-The profiler's client-maps `writeBundle` no longer sets `sequential: true`, which Rolldown ignores: Vite 8 already runs it after other plugins' `writeBundle`, so the order is unchanged.
+The profiler's build plugins no longer set `sequential: true` on their client-maps `writeBundle` and maps `closeBundle`, which Rolldown ignores, so the order they run in is unchanged.
