@@ -1479,89 +1479,6 @@ describe('typed arrays, ArrayBuffer and DataView in shared state', () => {
 	});
 });
 
-describe('boxed primitives, URL and URLSearchParams in shared state', () => {
-	interface Boxed {
-		num: number;
-		str: string;
-		bool: boolean;
-		big: bigint;
-		url: URL;
-		params: URLSearchParams;
-	}
-	const boxed = (): Boxed =>
-		({
-			num: Object(1.25),
-			str: Object('ab'),
-			bool: Object(false),
-			big: Object(2n),
-			url: new URL('https://example.com/a?q=1'),
-			params: new URLSearchParams('a=1&b=2')
-		}) as Boxed;
-
-	it('boxed primitives answer their own methods', () => {
-		const s = new SharedState('t.boxed.reads', boxed());
-		const v = s.current;
-		expect(+v.num).toBe(1.25);
-		expect(v.num.toFixed(1)).toBe('1.3');
-		expect(v.str.toUpperCase()).toBe('AB');
-		expect(`${v.str}!`).toBe('ab!');
-		expect(v.str.length).toBe(2);
-		expect(v.bool.valueOf()).toBe(false);
-		expect(v.big.toString()).toBe('2');
-	});
-
-	it('a URL answers its getters and methods, and its searchParams are the state', () => {
-		const s = new SharedState('t.url.reads', boxed());
-		const v = s.current;
-		expect([v.url.href, v.url.pathname, String(v.url), v.url.toJSON()]).toEqual([
-			'https://example.com/a?q=1',
-			'/a',
-			'https://example.com/a?q=1',
-			'https://example.com/a?q=1'
-		]);
-		expect(v.url.searchParams.get('q')).toBe('1');
-		expect(v.params.get('b')).toBe('2');
-		expect(v.params.size).toBe(2);
-		expect([...v.params]).toEqual([
-			['a', '1'],
-			['b', '2']
-		]);
-	});
-
-	it.each<[string, (v: Boxed) => unknown, string, string]>([
-		['a URL setter', (v) => (v.url.pathname = '/b'), 'https://example.com/b?q=1', 'a=1&b=2'],
-		[
-			'a write through a URL’s searchParams',
-			(v) => v.url.searchParams.set('q', '2'),
-			'https://example.com/a?q=2',
-			'a=1&b=2'
-		],
-		[
-			'URLSearchParams#append',
-			(v) => v.params.append('c', '3'),
-			'https://example.com/a?q=1',
-			'a=1&b=2&c=3'
-		],
-		['URLSearchParams#delete', (v) => v.params.delete('a'), 'https://example.com/a?q=1', 'b=2']
-	])('%s changes the store and publishes once', async (how, write, href, params) => {
-		const name = `t.url.write.${how}`;
-		const s = new SharedState(name, boxed());
-		expect(await publishes(name, () => write(s.current))).toBe(1);
-		const now = raw(name) as Boxed;
-		expect([now.url.href, now.params.toString()]).toEqual([href, params]);
-	});
-
-	it.each<[string, (v: Boxed) => unknown]>([
-		['a URL setter to the value it holds', (v) => (v.url.pathname = '/a')],
-		['URLSearchParams#set of the value it holds', (v) => v.params.set('b', '2')],
-		['URLSearchParams#sort of sorted params', (v) => v.params.sort()]
-	])('%s publishes nothing', async (how, write) => {
-		const name = `t.url.noop.${how}`;
-		const s = new SharedState(name, boxed());
-		expect(await publishes(name, () => write(s.current))).toBe(0);
-	});
-});
-
 describe("a RegExp's lastIndex in shared state", () => {
 	it.each<[string, (r: RegExp) => unknown]>([
 		['test', (r) => r.test('a')],
@@ -1631,24 +1548,6 @@ describe("a RegExp's lastIndex in shared state", () => {
 			expect(typeof last).not.toBe('function');
 			expect(last).not.toBeInstanceOf(Cart);
 		}
-	});
-});
-
-describe("a URL's searchParams in shared state", () => {
-	it("a patched URLSearchParams#toString never receives the stored URL's own search params", () => {
-		const s = new SharedState('t.url.params.linked', {
-			url: new URL('https://example.com/a?q=1')
-		});
-		const seen: unknown[] = [];
-		spying(URLSearchParams.prototype, 'toString')(seen, () => {
-			s.current.url.searchParams.set('q', '2');
-			void s.current.url.href;
-			s.current.url.pathname = '/b';
-			void s.current.url.searchParams.get('q');
-		});
-		const stored = (raw('t.url.params.linked') as { url: URL }).url;
-		expect(stored.href).toBe('https://example.com/b?q=2');
-		expect(seen).not.toContain(stored.searchParams);
 	});
 });
 
@@ -1830,9 +1729,6 @@ interface Kinds {
 	buf: ArrayBuffer;
 	view: Int16Array;
 	dv: DataView;
-	num: number;
-	url: URL;
-	params: URLSearchParams;
 	o: Box;
 }
 
@@ -1847,9 +1743,6 @@ function kinds(): Kinds {
 		buf,
 		view: new Int16Array(buf, 2, 1),
 		dv: new DataView(buf),
-		num: Object(3) as number,
-		url: new URL('https://example.com/?q=1'),
-		params: new URLSearchParams('a=1'),
 		o: { x: 1 }
 	};
 }
@@ -1892,7 +1785,7 @@ describe('a value of the state inside a new value is copied as the value it is',
 });
 
 describe("a delete of a stored Map's, Set's or Date's own property publishes", () => {
-	it.each(['m', 'st', 'd', 'r', 'u8', 'url'] as const)('%s', async (key) => {
+	it.each(['m', 'st', 'd', 'r', 'u8'] as const)('%s', async (key) => {
 		const name = `t.delete.own.${key}`;
 		const s = new SharedState(name, kinds());
 		(s.current[key] as unknown as Box).extra = 1;
@@ -1986,19 +1879,6 @@ describe('Array#fill in shared state checks its value only when it stores it', (
 		const s = new SharedState('t.fill.order', { list: [1, 2] as unknown[] });
 		s.current.list.fill(value, start as never, end as never);
 		expect(order).toEqual(['start', 'end', 'value']);
-	});
-});
-
-describe('Temporal values in shared state, where the runtime has Temporal', () => {
-	const Temporal = (globalThis as { Temporal?: { PlainDate: { from(s: string): object } } })
-		.Temporal;
-
-	it.runIf(Temporal !== undefined)('a PlainDate answers its getters and methods', () => {
-		const s = new SharedState('t.temporal', { date: Temporal!.PlainDate.from('2020-01-31') });
-		const date = s.current.date as { year: number; add(d: object): object; toString(): string };
-		expect(date.year).toBe(2020);
-		expect(String(date.add({ days: 1 }))).toBe('2020-02-01');
-		expect(date.toString()).toBe('2020-01-31');
 	});
 });
 

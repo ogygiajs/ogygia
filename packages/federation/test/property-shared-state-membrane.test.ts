@@ -4,11 +4,7 @@ import { fc, sim_params } from '@ogygia/config/sim';
 import { parse, stringify } from 'devalue';
 import { SharedState } from '../src/shared-state.ts';
 
-const TEMPORAL = (
-	globalThis as unknown as { Temporal?: Record<string, { from(s: string): object }> }
-).Temporal;
-
-/** A fresh value of every kind devalue stores, under its kind's key. */
+/** A fresh value of every kind the state stores, under its kind's key. */
 function initial(): Record<string, unknown> {
 	const buf = new ArrayBuffer(8);
 	const values: Record<string, unknown> = {
@@ -27,20 +23,9 @@ function initial(): Record<string, unknown> {
 		b64: new BigInt64Array([1n, -2n]),
 		buf,
 		view: new Int16Array(buf, 2, 2),
-		dv: new DataView(buf, 0, 6),
-		num: Object(1.5),
-		str: Object('ab'),
-		bool: Object(true),
-		big: Object(2n),
-		url: new URL('https://example.com/p?q=1#h'),
-		params: new URLSearchParams('a=1&b=2')
+		dv: new DataView(buf, 0, 6)
 	};
 	if (typeof Float16Array === 'function') values.f16 = new Float16Array([1, 2]);
-	if (TEMPORAL) {
-		values.instant = TEMPORAL.Instant.from('2020-01-01T00:00:00Z');
-		values.date = TEMPORAL.PlainDate.from('2020-01-31');
-		values.duration = TEMPORAL.Duration.from('PT1H30M');
-	}
 	return values;
 }
 
@@ -597,16 +582,6 @@ function deep(value: unknown, stamps?: WeakMap<object, number>, aliases = true):
 		} else if (x instanceof DataView) {
 			body = `${next(x.buffer)}@${String(x.byteOffset)}+${String(x.byteLength)}`;
 		} else if (x instanceof ArrayBuffer) body = Array.from(new Uint8Array(x.slice(0))).join(',');
-		else if (
-			x instanceof Number ||
-			x instanceof String ||
-			x instanceof Boolean ||
-			x instanceof BigInt
-		) {
-			body = next((x as { valueOf(): unknown }).valueOf());
-		} else if (Object.prototype.toString.call(x).startsWith('[object Temporal.')) body = String(x);
-		else if (x instanceof URL) body = x.href;
-		else if (x instanceof URLSearchParams) body = x.toString();
 		else if (typeof (x as Iterator<unknown>).next === 'function') {
 			const items: string[] = [];
 			for (let i = 0; i < 10; i++) {

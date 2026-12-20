@@ -3374,7 +3374,7 @@
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > fail",
-			"reason": "an error path (a throw is not replayable): the TypeError or RangeError a state Map or Set method throws for a bad argument or receiver, constant work; proven in packages/federation/test/shared-state.test.ts"
+			"reason": "an error path (a throw is not replayable): the TypeError or RangeError a state Map or Set method throws for a bad argument or receiver, or the Error that refuses a URL, URLSearchParams, boxed or Temporal value, constant work; proven in packages/federation/test/shared-state.test.ts"
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > intrinsic",
@@ -3425,20 +3425,8 @@
 			"reason": "the ArrayBuffer kind's rebuild: returns the buffer it is given, constant work; its caller (copy) is measured by the binary benches"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > boxed",
-			"reason": "module init, run once at load four times (Number, String, Boolean, BigInt boxes): one intrinsic read and the prototype's members; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > every_getter",
-			"reason": "module init, run once at load per kind with slot getters: one Set of the kind's getter names; no input, nothing to scale"
-		},
-		{
 			"id": "packages/federation/src/shared-state.ts > filter:0~02ce65",
 			"reason": "module init, run once at load: keeps the typed-array constructors this runtime has, one typeof per name (eleven); no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > filter:0~5b542c",
-			"reason": "module init, run once at load: keeps the Temporal types this runtime has, one typeof per name; no input, nothing to scale"
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > leaf",
@@ -3447,10 +3435,6 @@
 		{
 			"id": "packages/federation/src/shared-state.ts > leaf > value",
 			"reason": "the default slot value of a kind that has none: returns undefined, constant work; every kind devalue reads through a slot gives its own, so it never runs"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > filter:0~1bf92a",
-			"reason": "module init, run once at load: one startsWith per own name of Date.prototype to list the Date reads that run on the target; no input, nothing to scale"
 		},
 		{
 			"id": "packages/federation/src/shared-state.ts > map:0~c1fe91",
@@ -3473,31 +3457,11 @@
 			"reason": "module init, run once at load per kind: one descriptor read per own key of the kind's prototypes; no input, nothing to scale"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > temporal",
-			"reason": "module init, run once at load per Temporal type, only where the runtime has Temporal (this one has not, so it never ran): one prototype read and its members; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > temporal > leaf:1~a81603 > brand",
-			"reason": "the Temporal kinds' brand check: one captured toJSON call in a try, constant work; never ran: this runtime has no Temporal; proven in packages/federation/test/shared-state.test.ts where Temporal exists"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > temporal > leaf:1~a81603 > copy",
-			"reason": "the Temporal kinds' copy: one captured from(), constant work; never ran: this runtime has no Temporal; proven in packages/federation/test/shared-state.test.ts where Temporal exists"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > temporal > leaf:1~a81603 > tag",
-			"reason": "the Temporal kinds' devalue tag: one template string, constant work; never ran: this runtime has no Temporal"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > temporal > leaf:1~a81603 > value",
-			"reason": "the Temporal kinds' slot value: one captured toString call, constant work; never ran: this runtime has no Temporal"
-		},
-		{
 			"id": "packages/federation/src/shared-state.ts > typed_leaf",
 			"reason": "module init, run once at load per typed-array constructor (eleven): builds the kind's members and replaces subarray; no input, nothing to scale"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > typed_leaf > binary:1~c4c3f6 > brand",
+			"id": "packages/federation/src/shared-state.ts > typed_leaf > binary:1~afd676 > brand",
 			"reason": "the typed-array kinds' brand, kept for the shape every kind has: one tag compare, constant work; never ran, because leaf_of finds a typed array by its captured toStringTag getter before it tries any brand"
 		},
 		{

@@ -160,22 +160,8 @@ const view_offset = accessor<Native<[], number>>(DataView.prototype, 'byteOffset
 const view_size = accessor<Native<[], number>>(DataView.prototype, 'byteLength');
 const view_buffer = accessor<Native<[], ArrayBuffer>>(DataView.prototype, 'buffer');
 const buffer_size = accessor<Native<[], number>>(ArrayBuffer.prototype, 'byteLength');
-const url_href = own_descriptor(URL.prototype, 'href')!;
-const url_get_href = url_href.get as Native<[], string>;
-const url_set_href = url_href.set as Native<[string]>;
-const url_search = own_descriptor(URL.prototype, 'search')!;
-const url_get_search = url_search.get as Native<[], string>;
-const url_set_search = url_search.set as Native<[string]>;
-const params_string = intrinsic<Native<[], string>>(URLSearchParams.prototype, 'toString');
-const params_append = intrinsic<Native<[string, string]>>(URLSearchParams.prototype, 'append');
-const params_delete = intrinsic<Native<[string]>>(URLSearchParams.prototype, 'delete');
-const params_entries = intrinsic<Native<[], object>>(URLSearchParams.prototype, 'entries');
-const params_next = next_of(URLSearchParams, params_entries);
-const OwnObject = Object;
 const OwnUint8Array = Uint8Array;
 const OwnDataView = DataView;
-const OwnURL = URL;
-const OwnURLSearchParams = URLSearchParams;
 const TYPED: ReadonlyMap<PropertyKey, new (...args: unknown[]) => object> = new Map(
 	[
 		'Int8Array',
@@ -314,11 +300,27 @@ function has_key(set: ReadonlySet<PropertyKey>, key: PropertyKey): boolean {
 	return apply(set_has, set, [key]);
 }
 
-function every_getter(members: Members): ReadonlySet<PropertyKey> {
-	return new Set(members.getters.keys());
-}
-
-const DATE_READS = [
+// @why every name here only reads the Date's time value, so it runs on the stored Date; a method not listed, an engine's later one included, runs on a copy (test: test/shared-state.test.ts › a method or getter an engine adds later runs on a copy, never on the stored value)
+const DATE_DIRECT: ReadonlySet<PropertyKey> = new Set([
+	'getDate',
+	'getDay',
+	'getFullYear',
+	'getHours',
+	'getMilliseconds',
+	'getMinutes',
+	'getMonth',
+	'getSeconds',
+	'getTime',
+	'getTimezoneOffset',
+	'getUTCDate',
+	'getUTCDay',
+	'getUTCFullYear',
+	'getUTCHours',
+	'getUTCMilliseconds',
+	'getUTCMinutes',
+	'getUTCMonth',
+	'getUTCSeconds',
+	'getYear',
 	'valueOf',
 	'toISOString',
 	'toString',
@@ -326,13 +328,7 @@ const DATE_READS = [
 	'toTimeString',
 	'toUTCString',
 	'toGMTString'
-];
-
-const DATE_DIRECT: ReadonlySet<PropertyKey> = new Set(
-	Reflect.ownKeys(Date.prototype).filter(
-		(key) => typeof key === 'string' && (key.startsWith('get') || DATE_READS.includes(key))
-	)
-);
+]);
 
 const DATE = leaf(members_of([Date.prototype]), {
 	brand: (v) => branded(date_get_time, v),
@@ -428,13 +424,12 @@ function subarray(this: object, begin?: unknown, end?: unknown): object {
 
 function binary(
 	protos: readonly object[],
-	spec: Pick<Leaf, 'brand' | 'tag'> & Partial<Leaf>,
+	spec: Pick<Leaf, 'brand' | 'tag' | 'slots'> & Partial<Leaf>,
 	bytes: (v: object) => Uint8Array,
 	rebuild: (t: object, buffer: ArrayBuffer) => object
 ): Leaf {
 	const members = members_of(protos);
 	return leaf(members, {
-		slots: every_getter(members),
 		copy: (_, t) => rebuild(t, apply(typed_buffer, fresh(bytes(t)), [])),
 		mark: (copy) => fresh(bytes(copy)),
 		settle: (_, t, copy, before) => settle_bytes(bytes(t), bytes(copy), before as Uint8Array),
@@ -444,12 +439,29 @@ function binary(
 
 const SUBARRAY: ReadonlySet<PropertyKey> = new Set(['subarray']);
 
+// @why each getter listed here only reads an internal slot of the stored view or buffer, so it runs on the stored value; a getter not listed, an engine's later one included, runs on a copy (test: test/shared-state.test.ts › a method or getter an engine adds later runs on a copy, never on the stored value)
+const TYPED_SLOTS: ReadonlySet<PropertyKey> = new Set([
+	'length',
+	'byteOffset',
+	'byteLength',
+	'buffer',
+	Symbol.toStringTag
+]);
+const BUFFER_SLOTS: ReadonlySet<PropertyKey> = new Set([
+	'byteLength',
+	'maxByteLength',
+	'resizable',
+	'detached'
+]);
+const VIEW_SLOTS: ReadonlySet<PropertyKey> = new Set(['byteOffset', 'byteLength', 'buffer']);
+
 function typed_leaf(name: PropertyKey, kind: new (...args: unknown[]) => object): Leaf {
 	const out = binary(
 		[read(kind, 'prototype') as object, TYPED_PROTO],
 		{
 			brand: (v) => apply(typed_tag, v, []) === name,
 			tag: () => name as string,
+			slots: TYPED_SLOTS,
 			direct: SUBARRAY,
 			elements: true
 		},
@@ -471,6 +483,7 @@ const ARRAY_BUFFER = binary(
 	{
 		brand: (v) => branded(buffer_size, v),
 		tag: () => 'ArrayBuffer',
+		slots: BUFFER_SLOTS,
 		refused: DETACHING
 	},
 	(v) => construct(OwnUint8Array, [v]) as Uint8Array,
@@ -479,7 +492,7 @@ const ARRAY_BUFFER = binary(
 
 const DATA_VIEW = binary(
 	[DataView.prototype],
-	{ brand: (v) => branded(view_size, v), tag: () => 'DataView' },
+	{ brand: (v) => branded(view_size, v), tag: () => 'DataView', slots: VIEW_SLOTS },
 	(v) =>
 		construct(OwnUint8Array, [
 			apply(view_buffer, v, []),
@@ -489,128 +502,7 @@ const DATA_VIEW = binary(
 	(_, buffer) => construct(OwnDataView, [buffer])
 );
 
-function boxed(proto: object, tag: string): Leaf {
-	const unbox = intrinsic<Native>(proto, 'valueOf');
-	return leaf(members_of([proto]), {
-		brand: (v) => branded(unbox, v),
-		tag: () => tag,
-		value: (t) => apply(unbox, t, []),
-		copy: (_, t) => OwnObject(apply(unbox, t, [])) as object
-	});
-}
-
-const PARAMS_OF = new OwnWeakMap<object, object>();
-const URL_OF = new OwnWeakMap<object, object>();
-
-// @why Node's URL href getter serializes the URL's own linked searchParams with the live URLSearchParams#toString, so a stored URL never gets one (test: test/shared-state.test.ts › a patched URLSearchParams#toString never receives the stored URL's own search params)
-function search_params(this: object): object {
-	const made = apply(weak_get, PARAMS_OF, [this]);
-	if (made) return made;
-	const params = construct(OwnURLSearchParams, []);
-	apply(weak_set, PARAMS_OF, [this, params]);
-	apply(weak_set, URL_OF, [params, this]);
-	return params;
-}
-
-const URL_MEMBERS = members_of([URL.prototype]);
-URL_MEMBERS.getters.set('searchParams', search_params as Native);
-
-const URL_KIND = leaf(URL_MEMBERS, {
-	brand: (v) => branded(url_get_href, v),
-	tag: () => 'URL',
-	value: (t) => apply(url_get_href, t, []),
-	slots: every_getter(URL_MEMBERS),
-	copy: (_, t) => construct(OwnURL, [apply(url_get_href, t, [])]),
-	settle: (_, t, copy) => {
-		const href = apply(url_get_href, copy, []);
-		if (href === apply(url_get_href, t, [])) return false;
-		apply(url_set_href, t, [href]);
-		return true;
-	}
-});
-
-function pairs(params: object): unknown[][] {
-	const out: unknown[][] = [];
-	const it = apply(params_entries, params, []);
-	for (let r = apply(params_next, it, []); !r.done; r = apply(params_next, it, [])) {
-		define(out, out.length, value_of(r.value));
-	}
-	return out;
-}
-
-function params_source(t: object): string {
-	const url = apply(weak_get, URL_OF, [t]);
-	return url ? apply(url_get_search, url, []) : apply(params_string, t, []);
-}
-
-const PARAMS = leaf(members_of([URLSearchParams.prototype]), {
-	brand: (v) => branded(params_string, v),
-	tag: () => 'URLSearchParams',
-	value: (t) => apply(params_string, construct(OwnURLSearchParams, [params_source(t)]), []),
-	copy: (_, t) => construct(OwnURLSearchParams, [params_source(t)]),
-	mark: (copy) => apply(params_string, copy, []),
-	settle: (_, t, copy, before) => {
-		const now = apply(params_string, copy, []);
-		if (now === before) return false;
-		const url = apply(weak_get, URL_OF, [t]);
-		if (url) {
-			const search = now === '' ? '' : `?${now}`;
-			if (search === apply(url_get_search, url, [])) return false;
-			apply(url_set_search, url, [search]);
-			return true;
-		}
-		const old = pairs(t);
-		for (let i = 0; i < old.length; i++) apply(params_delete, t, [old[i]![0] as string]);
-		const items = pairs(copy);
-		for (let i = 0; i < items.length; i++) {
-			apply(params_append, t, [items[i]![0] as string, items[i]![1] as string]);
-		}
-		return true;
-	}
-});
-
-const TEMPORAL = read(globalThis, 'Temporal') as Record<string, unknown> | undefined;
-
-function temporal(name: string): Leaf {
-	const kind = read(TEMPORAL!, name) as object;
-	const proto = read(kind, 'prototype') as object;
-	const from = read(kind, 'from') as Native<[object], object>;
-	const to_json = intrinsic<Native>(proto, 'toJSON');
-	const to_string = intrinsic<Native>(proto, 'toString');
-	const members = members_of([proto]);
-	return leaf(members, {
-		brand: (v) => branded(to_json, v),
-		tag: () => `Temporal.${name}`,
-		value: (t) => apply(to_string, t, []),
-		slots: every_getter(members),
-		copy: (_, t) => apply(from, kind, [t])
-	});
-}
-
-const LEAVES: readonly Leaf[] = [
-	DATE,
-	REGEXP,
-	ARRAY_BUFFER,
-	DATA_VIEW,
-	boxed(Number.prototype, 'Number'),
-	boxed(String.prototype, 'String'),
-	boxed(Boolean.prototype, 'Boolean'),
-	boxed(BigInt.prototype, 'BigInt'),
-	URL_KIND,
-	PARAMS,
-	...[
-		'Duration',
-		'Instant',
-		'PlainDate',
-		'PlainTime',
-		'PlainDateTime',
-		'PlainMonthDay',
-		'PlainYearMonth',
-		'ZonedDateTime'
-	]
-		.filter((name) => TEMPORAL !== undefined && typeof read(TEMPORAL, name) === 'function')
-		.map(temporal)
-];
+const LEAVES: readonly Leaf[] = [DATE, REGEXP, ARRAY_BUFFER, DATA_VIEW];
 
 function leaf_of(t: object): Leaf | undefined {
 	const typed = apply(typed_tag, t, []);
@@ -641,14 +533,37 @@ function slot_value(v: unknown, base: (v: never) => unknown): never {
 
 const BASE = defaultStringifyOperations;
 
+const TEMPORAL_KIND = 'a Temporal value; store its toString() instead';
+
+// @why devalue serializes these kinds, but the membrane has no rule yet for running their built-ins without the stored value, so a write of one is refused (test: test/shared-state.test.ts › URL, URLSearchParams, boxed and Temporal values are refused on every write)
+const REFUSED: ReadonlyMap<string, string> = new Map([
+	['URL', 'a URL; store its href instead'],
+	['URLSearchParams', 'URLSearchParams; store its toString() instead'],
+	['Number', 'a boxed Number; store the number itself instead'],
+	['String', 'a boxed String; store the string itself instead'],
+	['Boolean', 'a boxed Boolean; store the boolean itself instead'],
+	['BigInt', 'a boxed BigInt; store the bigint itself instead'],
+	['Temporal.Duration', TEMPORAL_KIND],
+	['Temporal.Instant', TEMPORAL_KIND],
+	['Temporal.PlainDate', TEMPORAL_KIND],
+	['Temporal.PlainTime', TEMPORAL_KIND],
+	['Temporal.PlainDateTime', TEMPORAL_KIND],
+	['Temporal.PlainMonthDay', TEMPORAL_KIND],
+	['Temporal.PlainYearMonth', TEMPORAL_KIND],
+	['Temporal.ZonedDateTime', TEMPORAL_KIND]
+]);
+
+function admitted_tag(tag: string): string {
+	const refused = lookup(REFUSED, tag);
+	return refused === undefined ? tag : fail(Error, `Shared state cannot hold ${refused}`);
+}
+
 const THROUGH_STATE: Partial<StringifyOperations> = {
 	tagOf: (v) => {
 		const held = held_in_state(v);
-		return held ? tag_of(held.t) : BASE.tagOf(v);
+		return admitted_tag(held ? tag_of(held.t) : BASE.tagOf(v));
 	},
-	unbox: (v) => slot_value(v, BASE.unbox),
 	toISOString: (v) => slot_value(v, BASE.toISOString),
-	toStringValue: (v) => slot_value(v, BASE.toStringValue),
 	regExpInfo: (v) => slot_value(v, BASE.regExpInfo),
 	viewInfo: (v) => {
 		const held = held_in_state(v);

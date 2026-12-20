@@ -410,8 +410,7 @@ function binary() {
 	const buf = new ArrayBuffer(64);
 	return new SharedState(`bench.binary.${made++}`, {
 		bytes: new Uint8Array(Array.from({ length: 64 }, (_, i) => i)),
-		view: new DataView(buf),
-		url: new URL('https://example.com/cart?item=1')
+		view: new DataView(buf)
 	});
 }
 
@@ -463,17 +462,6 @@ bench(
 	{ setup: () => ({ s: binary() }) }
 );
 
-bench(
-	'shared state: reading a URL pathname twenty times, and setting a search param',
-	({ s }) => {
-		let n = 0;
-		for (let i = 0; i < 20; i++) n += s.current.url.pathname.length;
-		s.current.url.searchParams.set('item', '2');
-		return n;
-	},
-	{ setup: () => ({ s: binary() }) }
-);
-
 /** A fresh state holding one value of each kind devalue reads through a slot. */
 function every_kind() {
 	return new SharedState<Record<string, unknown>>(`bench.kinds.${made++}`, {
@@ -481,11 +469,7 @@ function every_kind() {
 		re: /tag-1/gi,
 		bytes: new Uint8Array(64),
 		view: new DataView(new ArrayBuffer(16)),
-		buf: new ArrayBuffer(16),
-		num: Object(1),
-		str: Object('a'),
-		url: new URL('https://example.com/cart?item=1'),
-		params: new URLSearchParams('a=1&b=2')
+		buf: new ArrayBuffer(16)
 	});
 }
 
@@ -497,15 +481,4 @@ bench(
 		return to.current.copy;
 	},
 	{ setup: () => ({ from: every_kind(), to: every_kind() }) }
-);
-
-bench(
-	'shared state: setting a param of a URLSearchParams twenty times, a URL hash, and formatting a boxed number',
-	({ s }) => {
-		const params = s.current.params as URLSearchParams;
-		for (let i = 0; i < 20; i++) params.set('c', String(i));
-		(s.current.url as URL).hash = 'top';
-		return (s.current.num as number).toFixed(2);
-	},
-	{ setup: () => ({ s: every_kind() }) }
 );
