@@ -1,4 +1,4 @@
-// @why Firefox, once it drops the router's step in this test, takes no later step of the document's history, so the test has a document (a file) of its own (test: packages/core/test/browser/router-history-own-step-together.test.ts › a Back and a Forward together, a guard cancelling, from the page's own entry with an entry the app pushed after it, ask the guard at most once a step, and the browser ends on the page's entry)
+// @why Firefox, once it drops the Forward in this test, keeps its history index on the Forward's entry while the document stays on the Back's, so the steps after it go wrong in the same document, and the test has a document (a file) of its own (test: packages/core/test/browser/router-history-own-step-together.test.ts › a Back and a Forward together, a guard cancelling, from the page's own entry with an entry the app pushed after it, ask the guard at most once a step, and the browser ends on the page's entry)
 import { afterEach, expect, test } from 'vitest';
 import { ENGINE } from './_browsers.ts';
 import { back_on, click, end, in_bar, on_screen, path_of, start } from './_own-step.ts';
@@ -27,7 +27,7 @@ test("a Back and a Forward together, a guard cancelling, from the page's own ent
 	if (ENGINE === 'firefox' && seen.place === 'off') {
 		// @why Firefox, given a Forward before its Back has landed, may drop the Forward and the router's `traverseTo` after it, whose promises then never settle (test: packages/core/test/browser/router-history-own-step.test.ts › a step of the router's the browser drops ends at its bound: the router stops waiting for it, and judges the next step as any other)
 		expect(`${in_bar()} ${on_screen()} ${r.nav.kind} ${seen.pops}`).toBe('a b idle 2');
-		expect(seen.asked).toBe(1);
+		expect(`${seen.asked} ${seen.bounds}`).toBe('1 1');
 		return;
 	}
 	await back_on(r, seen, 'b', returns + 1);

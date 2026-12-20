@@ -20,6 +20,7 @@ export type Seen = {
 	pops: number;
 	place: string;
 	returns: number;
+	bounds: number;
 	machine?: AnyMachine;
 };
 
@@ -38,20 +39,22 @@ export function end(): void {
  *  a guard that cancels a Back or Forward when `cancels` says so (the count of the ones asked about
  *  before it), every one by default; its listeners go when the test ends. `place` is where this
  *  router's `machine` is (not an earlier test's router's), and `returns` counts its own steps back
- *  that landed (`returning` to `on`). */
+ *  that landed (`returning` to `on`), `bounds` its steps back that ended at their bound
+ *  (`returning` to `off`). */
 export function start(cancels: (asked: number) => boolean = () => true): {
 	r: SpaRouter;
 	seen: Seen;
 } {
 	owner = scope();
 	init(link_boot());
-	const seen: Seen = { asked: 0, pops: 0, place: 'none', returns: 0 };
+	const seen: Seen = { asked: 0, pops: 0, place: 'none', returns: 0, bounds: 0 };
 	owner.defer(
 		observe((name, from, next, machine) => {
 			if (name !== 'history place' || !next) return;
 			if (from.kind === 'none') seen.machine ??= machine;
 			if (machine !== seen.machine) return;
 			if (from.kind === 'returning' && next.kind === 'on') seen.returns++;
+			if (from.kind === 'returning' && next.kind === 'off') seen.bounds++;
 			seen.place = next.kind;
 		})
 	);
