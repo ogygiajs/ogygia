@@ -114,8 +114,7 @@ export function as_run(files: readonly string[]): string[] {
 /** `files` (repository paths under `root`, a copy of this checkout's files) made the form a run
  *  loads, in place, as {@link as_run} names them: each file with macros compiled as this checkout's
  *  build compiles it. The gate calls a base commit's own copy of this on that commit's files
- *  (./unmeasured.ts), so keep its signature. The files these macros cannot compile stay as written,
- *  and are returned. */
+ *  (./base-compile.ts). The files these macros cannot compile stay as written, and are returned. */
 export function compile_as_run(root: string, files: readonly string[]): string[] {
 	const kept: string[] = [];
 	for (const f of files) {
