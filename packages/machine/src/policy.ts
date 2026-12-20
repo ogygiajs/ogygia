@@ -172,10 +172,7 @@ export function retryBudget(p: Policy): RetryBudget {
 	return new Retries(p.budget);
 }
 
-/** The standard policy: 4 tries, after 0.2 s, 1 s and 5 s, each wait cut by up to half ("equal
- *  jitter": senders that failed together then retry over a wider span, not all at once), all within
- *  30 s. Long enough to ride out a restart or a brief outage of the other side, short enough to fit
- *  the time a serverless platform keeps a request alive after its response. */
+// @why each wait is cut by up to half, so senders that failed together retry over a wider span (test: test/policy-spread.test.ts › a thousand senders failing together retry at most 150 per 10 ms at the peak)
 const STANDARD: Policy = Object.freeze({
 	attempts: 4,
 	backoff: Object.freeze([200, 1000, 5000]),

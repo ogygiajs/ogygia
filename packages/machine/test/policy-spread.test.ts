@@ -58,11 +58,22 @@ describe('the standard policy spreads retries after an outage (#2966)', () => {
 		}
 	});
 
-	it('spreading wider makes no sender give up before the outage ends that the narrow spread did not', () => {
+	it('spreading wider makes no sender give up before the outage ends, though spreading all the way does', () => {
 		for (const seed of SEEDS) {
-			const wide = through_outage(policy.standard, seed).gave_up;
-			const narrow = through_outage(NARROW, seed).gave_up;
-			expect(wide, `seed ${seed}`).toBeLessThanOrEqual(narrow);
+			expect(through_outage(policy.standard, seed).gave_up, `seed ${seed}`).toBe(0);
+			expect(through_outage(NARROW, seed).gave_up, `seed ${seed}`).toBe(0);
+			expect(through_outage(policy({ jitter: 1 }), seed).gave_up, `seed ${seed}`).toBeGreaterThan(
+				0
+			);
 		}
+	});
+
+	it('is 4 tries after 0.2 s, 1 s and 5 s, each cut by up to half, all within 30 s', () => {
+		expect(policy.standard).toEqual({
+			attempts: 4,
+			backoff: [200, 1000, 5000],
+			jitter: 0.5,
+			deadline: 30_000
+		});
 	});
 });
