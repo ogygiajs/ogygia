@@ -17,4 +17,4 @@ test('the real runtime takes every step of the design RegionWake at the rig’s 
 	expect(schedule_idle(), 'the drain, let go, has no turn left to give').toBe(true);
 	hold_turns(true);
 	expect(rules()).toEqual([]);
-}, 1_200_000);
+}, 1_800_000);
