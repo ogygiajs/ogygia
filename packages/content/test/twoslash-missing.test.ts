@@ -1,5 +1,4 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { highlight } from '../src/markdown/highlight.ts';
 
 const missing = vi.hoisted(() => new Set<string>());
 
@@ -27,6 +26,7 @@ beforeEach(() => {
 
 it('twoslash on without @twinkleplop/twoslash installed fails the build, naming the package', async () => {
 	missing.add('@twinkleplop/twoslash');
+	const { highlight } = await import('../src/markdown/highlight.ts');
 	await expect(
 		highlight('let a = 1;', 'ts', { highlight: { twoslash: true } }, 'twoslash')
 	).rejects.toMatchObject({
@@ -39,6 +39,7 @@ it('twoslash on without @twinkleplop/twoslash installed fails the build, naming 
 
 it('svelte twoslash without @twinkleplop/twoslash-svelte installed fails the build, naming that package', async () => {
 	missing.add('@twinkleplop/twoslash-svelte');
+	const { highlight } = await import('../src/markdown/highlight.ts');
 	await expect(
 		highlight('let a = 1;', 'ts', {
 			highlight: { twoslash: { svelte: true } }

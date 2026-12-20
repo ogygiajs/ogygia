@@ -1,5 +1,4 @@
-import { expect, it, vi } from 'vitest';
-import { highlight } from '../src/markdown/highlight.ts';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 const LOAD_FAILED_FROM_HIGHLIGHT_RE =
 	/highlight\(\)'s highlight\.twoslash loads @twinkleplop\/twoslash, .*Unexpected token in its bundle/;
@@ -22,8 +21,14 @@ vi.mock('@twinkleplop/twoslash-svelte', async (importOriginal) => {
 	return importOriginal();
 });
 
+beforeEach(() => {
+	broken.clear();
+	vi.resetModules();
+});
+
 it('an installed twoslash package that fails to load is not reported as missing: its own code names the cause', async () => {
 	broken.add('@twinkleplop/twoslash');
+	const { highlight } = await import('../src/markdown/highlight.ts');
 	await expect(
 		highlight('let a = 2;', 'ts', { highlight: { twoslash: true } }, 'twoslash')
 	).rejects.toMatchObject({
@@ -33,8 +38,8 @@ it('an installed twoslash package that fails to load is not reported as missing:
 });
 
 it('a package twoslash-svelte needs that is missing is reported as a load failure of twoslash-svelte, naming the cause', async () => {
-	broken.clear();
 	broken.add('@twinkleplop/twoslash-svelte');
+	const { highlight } = await import('../src/markdown/highlight.ts');
 	await expect(
 		highlight('let a = 3;', 'ts', { highlight: { twoslash: { svelte: true } } })
 	).rejects.toMatchObject({

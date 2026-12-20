@@ -53,6 +53,14 @@ const write = (rel: string, content = '') => {
 	writeFileSync(abs, content);
 };
 
+const UI_PACKAGE = JSON.stringify({
+	name: '@corp/ui',
+	ogygia: {
+		files: ['./src/components', './src/tables/**/*.ts', './src/entry.svelte', './nope']
+	}
+});
+const DEV_WIDGETS_PACKAGE = JSON.stringify({ name: 'dev-widgets', ogygia: { files: ['./lib'] } });
+
 beforeAll(() => {
 	app = realpathSync(mkdtempSync(path.join(tmpdir(), 'og-pkg-files-')));
 	write(
@@ -64,15 +72,7 @@ beforeAll(() => {
 		})
 	);
 	// declared: dir + glob + file + one missing entry
-	write(
-		'node_modules/@corp/ui/package.json',
-		JSON.stringify({
-			name: '@corp/ui',
-			ogygia: {
-				files: ['./src/components', './src/tables/**/*.ts', './src/entry.svelte', './nope']
-			}
-		})
-	);
+	write('node_modules/@corp/ui/package.json', UI_PACKAGE);
 	write('node_modules/@corp/ui/src/components/Card.svelte');
 	write('node_modules/@corp/ui/src/tables/admin.ts');
 	write('node_modules/@corp/ui/src/tables/skip.js'); // glob is *.ts — must not match
@@ -81,10 +81,7 @@ beforeAll(() => {
 	write('node_modules/plain/package.json', JSON.stringify({ name: 'plain' }));
 	write('node_modules/plain/src/Sneaky.svelte');
 	// devDependency with a declaration — devDeps count too
-	write(
-		'node_modules/dev-widgets/package.json',
-		JSON.stringify({ name: 'dev-widgets', ogygia: { files: ['./lib'] } })
-	);
+	write('node_modules/dev-widgets/package.json', DEV_WIDGETS_PACKAGE);
 	write('node_modules/dev-widgets/lib/W.svelte');
 });
 afterAll(() => rmSync(app, { recursive: true, force: true }));
@@ -106,12 +103,11 @@ describe('discover_package_files', () => {
 			'node_modules/@corp/ui/package.json',
 			JSON.stringify({ name: '@corp/ui', ogygia: { files: ['../../../src'] } })
 		);
-		expect(() => discover_package_files(app)).toThrow(/escapes the package/);
-		// restore for later tests
-		write(
-			'node_modules/@corp/ui/package.json',
-			JSON.stringify({ name: '@corp/ui', ogygia: { files: ['./src/components'] } })
-		);
+		try {
+			expect(() => discover_package_files(app)).toThrow(/escapes the package/);
+		} finally {
+			write('node_modules/@corp/ui/package.json', UI_PACKAGE);
+		}
 	});
 
 	it('rejects a malformed declaration loudly', () => {
@@ -119,11 +115,11 @@ describe('discover_package_files', () => {
 			'node_modules/dev-widgets/package.json',
 			JSON.stringify({ name: 'dev-widgets', ogygia: { files: './lib' } })
 		);
-		expect(() => discover_package_files(app)).toThrow(/must be an array/);
-		write(
-			'node_modules/dev-widgets/package.json',
-			JSON.stringify({ name: 'dev-widgets', ogygia: { files: ['./lib'] } })
-		);
+		try {
+			expect(() => discover_package_files(app)).toThrow(/must be an array/);
+		} finally {
+			write('node_modules/dev-widgets/package.json', DEV_WIDGETS_PACKAGE);
+		}
 	});
 });
 

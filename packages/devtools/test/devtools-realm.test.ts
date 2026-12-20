@@ -54,6 +54,7 @@ describe('two copies of the realm', () => {
 		const set_interval = () => 0;
 		const win = { setInterval: set_interval, clearInterval: () => {} };
 		vi.stubGlobal('window', win);
+		vi.stubGlobal('EventTarget', class {});
 		const dock = await import('../src/devtools/leftovers.ts');
 		dock.watch_leftovers();
 		const once = win.setInterval;
