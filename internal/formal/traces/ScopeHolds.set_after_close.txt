@@ -1,0 +1,45 @@
+ScopeHolds, with the planted bug set_after_close: a listener or a timer given to a closed scope is set
+It breaks NeverSet.
+
+1. It starts.
+     phase = "none"
+     aborted = FALSE
+     thrown = {}
+     throwing = <<FALSE, FALSE, FALSE>>
+     cleanup = "held"
+     list = <<>>
+     errs = {}
+     threw = {}
+     act = <<"none", 0>>
+     worked = <<FALSE, FALSE>>
+     task = <<"none", "none">>
+     closed = FALSE
+     frees = <<0, 0, 0>>
+     hold = <<"none", "none", "none">>
+2. App starts.
+     phase: "none"
+       -> "signal"
+     act: <<"none", 0>>
+       -> <<"task_closes", 1>>
+     worked: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     task: <<"none", "none">>
+       -> <<"waiting", "none">>
+     closed: FALSE
+       -> TRUE
+3. Aborts.
+     phase: "signal"
+       -> "heard"
+     aborted: FALSE
+       -> TRUE
+     act: <<"task_closes", 1>>
+       -> <<"none", 0>>
+     task: <<"waiting", "none">>
+       -> <<"stale", "none">>
+4. Signal heard.
+     phase: "heard"
+       -> "take"
+     act: <<"none", 0>>
+       -> <<"give", 1>>
+     hold: <<"none", "none", "none">>
+       -> <<"live", "none", "none">>
