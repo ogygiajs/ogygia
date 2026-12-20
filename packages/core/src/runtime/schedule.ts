@@ -3,7 +3,7 @@ import { watch_turns } from './rules.ts';
 import { clock, tasks, timers, type MachineGraph, type Stale } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { createRun, graph } from '@ogygia/machine';
+import { graph } from '@ogygia/machine';
 import { passQueue } from '@ogygia/machine';
 
 const RULES =
@@ -66,7 +66,7 @@ const drain_definition = $machine<{ idle: {}; queued: {}; waiting: { at: number 
 		waiting: ['queued']
 	}
 });
-const drainer = createRun(drain_definition);
+const drainer = $machine.$run(drain_definition);
 
 /** The drain's machine as data (test/machine-steps.test.ts holds each step to where it is taken). */
 export function drain_graph(): MachineGraph {

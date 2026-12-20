@@ -38,7 +38,7 @@
  *
  * @packageDocumentation
  */
-import { lock, machine } from '@ogygia/machine';
+import { lock } from '@ogygia/machine';
 import { warn } from '../messages.ts';
 
 /** What an app build's ends named their files by, for a later rebuild to find them: the source id in
@@ -76,15 +76,19 @@ const END_STEPS = {
 	ended: []
 } as const;
 
-const END = machine<EndStates>()({ name: 'image build end', initial: 'outside', steps: END_STEPS });
+const END = $machine<EndStates>()({
+	name: 'image build end',
+	initial: 'outside',
+	steps: END_STEPS
+});
 
 class AppBuild {
-	readonly #life = END.create();
+	readonly #life = $machine.$run(END);
 	readonly #turn = lock();
 	readonly #names: Names = new Map();
 
 	open(): void {
-		this.#life.go('inside');
+		this.#life.$go('inside');
 	}
 
 	get owes(): boolean {
@@ -99,7 +103,7 @@ class AppBuild {
 
 	async restarted(): Promise<boolean> {
 		if (this.#life.now.kind === 'outside') return false;
-		this.#life.move('inside', 'ended', { failed: null, owned: true });
+		this.#life.$move('inside', 'ended', { failed: null, owned: true });
 		await this.#alone(async () => {
 			const failed = await this.#end_owed();
 			if (failed) warn('image_owed_end', { reason: (failed.error as Error).message });
@@ -109,13 +113,13 @@ class AppBuild {
 
 	async written(end: End, late: boolean, owned: boolean): Promise<void> {
 		if (this.owned && !owned && !late) return;
-		if (this.#life.move('inside', 'waiting', { end, owned })) return;
-		if (this.#life.move('waiting', 'waiting', { end, owned })) return;
+		if (this.#life.$move('inside', 'waiting', { end, owned })) return;
+		if (this.#life.$move('waiting', 'waiting', { end, owned })) return;
 		await this.#alone(() => this.#make(end, late));
 	}
 
 	async close(): Promise<void> {
-		if (this.#life.move('inside', 'outside')) return;
+		if (this.#life.$move('inside', 'outside')) return;
 		await this.#alone(async () => {
 			await this.#end_owed();
 			const now = this.#life.now;
@@ -132,14 +136,14 @@ class AppBuild {
 		const now = this.#life.now;
 		if (now.kind !== 'waiting') return null;
 		const { owned } = now;
-		this.#life.go('ending', { owned });
+		this.#life.$go('ending', { owned });
 		let failed: { error: unknown } | null = null;
 		try {
 			await this.#make(now.end, false);
 		} catch (error) {
 			failed = { error };
 		}
-		this.#life.go('ended', { failed, owned });
+		this.#life.$go('ended', { failed, owned });
 		return failed;
 	}
 
@@ -165,12 +169,12 @@ const LEG_STEPS = {
 	rebuilding: ['rebuilding']
 } as const;
 
-const LEG = machine<LegStates>()({ name: 'image server leg', initial: 'new', steps: LEG_STEPS });
+const LEG = $machine<LegStates>()({ name: 'image server leg', initial: 'new', steps: LEG_STEPS });
 
 class Leg implements ServerLeg {
 	readonly #build: AppBuild;
 	readonly #watched: boolean;
-	readonly #life = LEG.create();
+	readonly #life = $machine.$run(LEG);
 
 	constructor(build: AppBuild, watched: boolean) {
 		this.#build = build;
@@ -178,9 +182,9 @@ class Leg implements ServerLeg {
 	}
 
 	async start(): Promise<boolean> {
-		if (this.#life.move('new', 'started') || !this.#watched) return false;
+		if (this.#life.$move('new', 'started') || !this.#watched) return false;
 		const late = await this.#build.restarted();
-		this.#life.go('rebuilding', { late });
+		this.#life.$go('rebuilding', { late });
 		return late;
 	}
 

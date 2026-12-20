@@ -617,10 +617,6 @@
 			"reason": "browser only: a dev server fetch of one app file, then the map parse (lines_of_map, measured on its own)"
 		},
 		{
-			"id": "packages/machine/src/machine.ts > drawn_off",
-			"reason": "constant work: throws machine_graph_off in a production build; proven in packages/machine/test/observe-production.test.ts"
-		},
-		{
 			"id": "packages/machine/src/cache.ts > Store > get weight",
 			"reason": "the cache's total kept weight: one field read, constant work; run by packages/machine/test/cache.test.ts"
 		},
@@ -2197,8 +2193,12 @@
 			"reason": "a stopped window's report from its V8 inspector capture, with the requests it saw (moved out of #window_stop as it was, closures too); proven in packages/devtools/test/profiler-recorder.test.ts and packages/devtools/e2e/profiler-window-instances.spec.ts"
 		},
 		{
-			"id": "packages/devtools/src/profiler/index.ts > call:0 > after > recording > data",
+			"id": "packages/devtools/src/profiler/index.ts > runDef:0~57c08c > after > recording > data",
 			"reason": "the recorder machine's timed step (a recording still running 32 s after it started is cut): its data, constant work, after a real wait no bench can make; proven in packages/devtools/test/profiler-recorder.test.ts (the hard cap)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > <anonymous>~ecbbc7",
+			"reason": "the same timed step's data as the build compiles it for production: the recorder machine's timed step (a recording still running 32 s after it started is cut): its data, constant work, after a real wait no bench can make; proven in packages/devtools/test/profiler-recorder.test.ts (the hard cap)"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > own_spans",
@@ -2341,8 +2341,20 @@
 			"reason": "the e2e harness: the child process's exit event, handed to on_exit"
 		},
 		{
-			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > server > kill > timeout:0~8d6a1d",
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > server > kill > later:0~8d6a1d",
 			"reason": "the e2e harness: the grace time's SIGKILL to the server's process group; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > exited",
+			"reason": "the e2e harness: a server that exits on its own while it boots fails the boot, once; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > exited > early",
+			"reason": "the e2e harness: the error for a server that exited while it booted, with its output's tail, once; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > failed",
+			"reason": "the e2e harness: a boot that never saw a ready answer stops the server and fails, once; proven in packages/tooling/test/servers.test.ts"
 		},
 		{
 			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > signal_group",
@@ -3269,7 +3281,7 @@
 			"reason": "browser only: cancels the launcher's idle callback when its button visit ends, constant work"
 		},
 		{
-			"id": "packages/devtools/src/devtools/ui.ts > after_load_idle > on:2~348955",
+			"id": "packages/devtools/src/devtools/ui.ts > after_load_idle > listen:2~99cbc3",
 			"reason": "browser only: the page's load event arms the launcher's idle wait (one timeout on its visit), constant work"
 		},
 		{
@@ -3287,10 +3299,6 @@
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #pause > Promise:0~e1f03a > timeout:0~4a8350",
 			"reason": "the window wait's end (one scope close), constant work"
-		},
-		{
-			"id": "packages/devtools/src/profiler/index.ts > Profiler > #schedule > timeout:0~900efb",
-			"reason": "a background loop's next cycle firing on a real timer of its scheduled visit (not replayable); the cycle records with the inspector"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #schedule",
@@ -6585,20 +6593,12 @@
 			"reason": "once per leg per build (closeBundle): a filter over the open legs (two at most), constant work"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > end_leg > filter:0~ab7572",
-			"reason": "one state read per leg (two at most), constant work"
-		},
-		{
 			"id": "packages/compiler/src/driver.ts > Compiler > find_leg",
 			"reason": "one Map read, constant work"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > leg",
 			"reason": "once per build hook: one Map read, or a filter over the open legs (two at most), constant work"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > Compiler > leg > filter:0~ab7572",
-			"reason": "one state read per leg (two at most), constant work"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > relocate",
@@ -8209,10 +8209,6 @@
 			"reason": "constant work: one 404 response, on a refusal only; test/server.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/settle.ts > call:0~733e88 > run > run:0~0907b9",
-			"reason": "the image endpoint's encode path: the reader (Kit's read()) and the maker (sharp), once per file, in an encode slot; test/server.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/settle.ts > remembered",
 			"reason": "only on a refused remote fetch: one cache set; test/remote-request.test.ts runs it"
 		},
@@ -9321,10 +9317,6 @@
 			"reason": "build time, once per font of a prerendered card drawn; the e2e static build runs it"
 		},
 		{
-			"id": "packages/image/src/vite/card.ts > Cards > call:0~cf0614 > run",
-			"reason": "build time, once per card chunk: one dynamic import (a flight); the e2e static build runs it"
-		},
-		{
 			"id": "packages/image/src/vite/card.ts > card_digest",
 			"reason": "build time, once per card per server build: one SHA-256 over the files of the card's module graph; test/card-build.test.ts runs it"
 		},
@@ -9351,10 +9343,6 @@
 		{
 			"id": "packages/image/src/vite/build-files.ts > BuildMakes > card > in_turn:1~a82623 > draw_card:2~d4eb54",
 			"reason": "build time, network bound: one remote fetch per image a card's draw reads, and one hash of its bytes"
-		},
-		{
-			"id": "packages/image/src/settle.ts > call:0~d045b8 > run > endpoint_images:0~cb8f97",
-			"reason": "once per remote image a live card's draw reads: one flag set and the guarded remote fetch, network bound"
 		},
 		{
 			"id": "packages/image/src/settle.ts > kept_file",
@@ -9829,16 +9817,12 @@
 			"reason": "module setup: builds one flights maker (checked or trusted), four per process, constant work"
 		},
 		{
-			"id": "packages/machine/src/machine.ts > graph",
+			"id": "packages/machine/src/run.ts > graph",
 			"reason": "dev and rules builds only: a definition's graph for the devtools and the docs, linear in its states; proven in packages/machine/test/graph.test.ts"
 		},
 		{
-			"id": "packages/machine/src/machine.ts > paths",
-			"reason": "dev and rules builds only: a definition's paths for tests, linear in its steps; proven in packages/machine/test/graph.test.ts"
-		},
-		{
-			"id": "packages/machine/src/machine.ts > next_of",
-			"reason": "dev and rules builds only: one state's steps for graph()/paths(), linear in its steps; proven in packages/machine/test/graph.test.ts"
+			"id": "packages/machine/src/run.ts > graph > map:0~aeefa5",
+			"reason": "dev and rules builds only: one state's entry of a definition's graph, linear in its steps; proven in packages/machine/test/graph.test.ts"
 		},
 		{
 			"id": "packages/machine/src/run.ts > notify",
@@ -9857,8 +9841,8 @@
 			"reason": "dev and rules builds only (RULES): a move while observers watch, as enter does plus the notice; proven in packages/machine/test/machine.test.ts"
 		},
 		{
-			"id": "packages/machine/src/run.ts > watch_moves",
-			"reason": "dev and rules builds only (RULES): adds one observer of every move, once per watcher; proven in packages/machine/test/machine.test.ts"
+			"id": "packages/machine/src/run.ts > observe > <anonymous>~862ce3",
+			"reason": "dev and rules builds only (RULES): the observer's removal, once per watcher; proven in packages/machine/test/machine.test.ts"
 		},
 		{
 			"id": "packages/machine/src/run.ts > checked_data",
@@ -12319,6 +12303,18 @@
 		{
 			"id": "packages/content/src/markdown/highlight.ts > fence_config_key > flatMap:0~4cfc8e",
 			"reason": "one entry per variant generator in the code pipeline, once per config; the default pipeline has none, and a generator is a closure (not cloneable); the variant tests run it"
+		},
+		{
+			"id": "packages/compiler/src/vite/session.ts > state_name",
+			"reason": "constant work: names the session's state for plugin_session_order, once per hook called out of order"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #holder_kind",
+			"reason": "constant work: names who holds the recorder for a busy answer, once per request refused"
+		},
+		{
+			"id": "packages/config/src/macro-packages.ts > runs_macros",
+			"reason": "tooling: one folder listing per config read, when a test, bench or build config loads"
 		}
 	]
 }

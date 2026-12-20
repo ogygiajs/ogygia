@@ -1,4 +1,3 @@
-import { createRun } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { element_address, resolve_address } from './interaction.ts';
 import { OGYGIA_NO_KEEP } from '../wire-markup.ts';
@@ -23,7 +22,7 @@ const store = lru<string, FieldRec[]>({ name: 'form continuity', max: MAX_PAGES 
 /** How long a page's restore window stays open for islands still waking. */
 export const RESTORE_WINDOW_MS = 5000;
 
-const restore_window = createRun(
+const restore_window = $machine.$run(
 	$machine<{ idle: {}; open: {} }>()({
 		name: 'form-restore',
 		initial: 'idle',

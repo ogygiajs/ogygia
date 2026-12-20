@@ -1,6 +1,6 @@
 import { buggify, clock, net, rootLife, STALE, tasks, type MachineGraph } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { createRun, graph } from '@ogygia/machine';
+import { graph } from '@ogygia/machine';
 import { lru, registry } from '@ogygia/machine';
 import { group_batches } from '../batches.ts';
 import { frameAddress } from '../frame.ts';
@@ -172,7 +172,7 @@ export async function streamFrames(
 	let status = 0;
 	let refused: 'redirected' | 'document' | undefined;
 	let final_url: string | undefined;
-	const stream = createRun(batch_stream);
+	const stream = $machine.$run(batch_stream);
 	const batch_scope = rootLife();
 	const holders = new Set<Life>();
 	let called_off = false;

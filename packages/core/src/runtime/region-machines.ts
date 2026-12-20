@@ -1,6 +1,6 @@
 import { mailbox, type Kind, type Mailbox, type MachineGraph } from '@ogygia/machine';
 import { ENDED_LIFE, rootLife } from '@ogygia/machine';
-import { createRun, graph } from '@ogygia/machine';
+import { graph } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import type { IslandHandle } from './hydrate-core.ts';
 
@@ -42,7 +42,7 @@ export function region_life_graph(): MachineGraph {
 
 /** A region element's life machine, detached. */
 export function create_region_life(): RegionLife {
-	return createRun(region_definition, DETACHED);
+	return $machine.$run(region_definition, DETACHED);
 }
 
 /** A new lifetime in the page: its scope and its mailbox. */
@@ -100,7 +100,7 @@ export function hole_graph(): MachineGraph {
 
 /** A hole's fetch machine, idle. */
 export function create_hole(): Hole {
-	return createRun(hole_definition);
+	return $machine.$run(hole_definition);
 }
 
 type AnswerStates = {
@@ -133,7 +133,7 @@ export function answer_graph(): MachineGraph {
 
 /** A hole's answer machine: nothing on screen yet. */
 export function create_answer(): Answer {
-	return createRun(answer_definition);
+	return $machine.$run(answer_definition);
 }
 
 type WakeStates = {
@@ -180,7 +180,7 @@ export function wake_graph(): MachineGraph {
 
 /** An island's wake machine, cold. */
 export function create_wake(): Wake {
-	return createRun(wake_definition);
+	return $machine.$run(wake_definition);
 }
 
 type LiveBinding = { address: string | null };
@@ -221,7 +221,7 @@ export type Live = Run<LiveStates, typeof live_steps>;
 
 /** A live region's machine, before its first tick. */
 export function create_live(): Live {
-	return createRun(live_definition);
+	return $machine.$run(live_definition);
 }
 
 type PaintStates = {
@@ -247,7 +247,7 @@ export type Paint = Run<PaintStates, typeof paint_steps>;
 
 /** A region's paint machine: which frame (a hole's answer, a static live tick) paints next. */
 export function create_paint(): Paint {
-	return createRun(paint_definition);
+	return $machine.$run(paint_definition);
 }
 
 /** Where a region element's machines are, by machine name. (Its answer has no rest: a region put

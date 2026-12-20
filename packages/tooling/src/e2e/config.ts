@@ -5,7 +5,7 @@ import { E2E_BUILD_ENV } from './build.ts';
 import { SERVER_LOG_ENV } from './server-log.ts';
 import { port } from './servers.ts';
 
-const BUILD = fileURLToPath(new URL('./build.ts', import.meta.url));
+const BUILD = fileURLToPath(new URL('../../src/e2e/build.ts', import.meta.url));
 const TEE = fileURLToPath(new URL('./tee.ts', import.meta.url));
 
 export interface SuiteOptions {

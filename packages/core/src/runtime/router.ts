@@ -1,4 +1,4 @@
-import { clock, createRun, random, STALE, type RunOf, type Stale } from '@ogygia/machine';
+import { clock, random, STALE, type RunOf, type Stale } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { fragment_is_top, fragment_target } from './fragment.ts';
@@ -258,7 +258,7 @@ export class RouterHistory {
 	 *   `at`. It stops waiting `STEP_MS` after the step went out, however many of the visitor's
 	 *   steps land meanwhile (an engine may drop the step), and is then off.
 	 */
-	readonly #place: RunOf<typeof PLACE> = createRun(PLACE);
+	readonly #place: RunOf<typeof PLACE> = $machine.$run(PLACE);
 	/** The mark the router's own steps carry (`navigate` event `info`). */
 	readonly #mark = {};
 	/** The `info` of the browser's last step, until its `popstate`. */

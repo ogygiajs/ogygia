@@ -296,7 +296,7 @@ function run_seeds(
 		rmSync(results, { force: true });
 		sh(
 			sim,
-			`nice -n 10 node --experimental-vm-modules --no-warnings src/cli.ts --app ${app} --runs ${runs} --from ${from} --steps 30 --jobs ${jobs}${AIM ? ` --buggify-aim ${AIM}` : ''}`,
+			`nice -n 10 node --experimental-vm-modules --no-warnings --import ../heisenbench/src/macro-hook.ts src/cli.ts --app ${app} --runs ${runs} --from ${from} --steps 30 --jobs ${jobs}${AIM ? ` --buggify-aim ${AIM}` : ''}`,
 			log
 		);
 		if (!existsSync(results)) continue;

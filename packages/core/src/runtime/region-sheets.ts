@@ -1,5 +1,4 @@
 import type { Run } from '@ogygia/machine';
-import { createRun } from '@ogygia/machine';
 import { connected_regions } from './connected.ts';
 import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { runtime_session } from './session.ts';
@@ -44,7 +43,7 @@ const sheets = new WeakMap<HTMLLinkElement, RegionSheet>();
 export function sheet_of(link: HTMLLinkElement): RegionSheet {
 	const known = sheets.get(link);
 	if (known !== undefined) return known;
-	const s = createRun(sheet_definition);
+	const s = $machine.$run(sheet_definition);
 	sheets.set(link, s);
 	const visit = s.visit();
 	visit.listen(link, 'load', () => s.$go('loaded'));

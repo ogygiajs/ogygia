@@ -26,7 +26,7 @@
  */
 import type { MachineGraph } from '@ogygia/machine';
 import type { Run } from '@ogygia/machine';
-import { createRun, graph } from '@ogygia/machine';
+import { graph } from '@ogygia/machine';
 
 type States = {
 	idle: { handed?: string };
@@ -54,5 +54,5 @@ export function navigation_graph(): MachineGraph {
 
 /** A navigation machine, idle. */
 export function create_navigation(): Navigation {
-	return createRun(definition);
+	return $machine.$run(definition);
 }

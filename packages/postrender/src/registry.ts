@@ -17,7 +17,6 @@ import type { RequestEvent } from '@sveltejs/kit';
 import {
 	buggify,
 	flights,
-	machine,
 	outbox,
 	policy,
 	registry,
@@ -116,7 +115,7 @@ export function reset_for_tests(): void {
 	slot.handled = new WeakMap();
 	slot.fallback = null;
 	replica_blindspot.ok(BLINDSPOT);
-	store_health = health_def.create();
+	store_health = $machine.$run(health_def);
 	renders.drop(() => true);
 	taking_life.close();
 	taking_life = scope();
@@ -187,12 +186,12 @@ export async function evict_tags(
 // call starts in is its mark. A call that answers ends the streak only when the visit is still that
 // one, nothing failed since it started; a slow call that was out when the store went down, and
 // answers after, leaves the streak be.
-const health_def = machine<{ ok: {}; failing: { reads: boolean; writes: boolean } }>()({
+const health_def = $machine<{ ok: {}; failing: { reads: boolean; writes: boolean } }>()({
 	name: 'postrender store',
 	initial: 'ok',
 	steps: { ok: ['failing'], failing: ['failing', 'ok'] }
 });
-let store_health = health_def.create();
+let store_health = $machine.$run(health_def);
 type Health = typeof store_health.now;
 
 type CallKind = 'reads' | 'writes';
@@ -201,7 +200,7 @@ const kind_of = (op: string): CallKind => (op === 'get' ? 'reads' : 'writes');
 function store_failed(op: string, key: string, error: unknown): void {
 	const was = store_health.now;
 	const kind = kind_of(op);
-	store_health.go('failing', {
+	store_health.$go('failing', {
 		reads: kind === 'reads' || (was.kind === 'failing' && was.reads),
 		writes: kind === 'writes' || (was.kind === 'failing' && was.writes)
 	});
@@ -209,7 +208,7 @@ function store_failed(op: string, key: string, error: unknown): void {
 }
 
 function store_answered(mark: Health, kind: CallKind): void {
-	if (store_health.now === mark && mark.kind === 'failing' && mark[kind]) store_health.go('ok');
+	if (store_health.now === mark && mark.kind === 'failing' && mark[kind]) store_health.$go('ok');
 }
 
 /** `work` against the store: its failure is said, then thrown (for a caller that tries again). */

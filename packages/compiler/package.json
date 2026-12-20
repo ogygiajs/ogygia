@@ -91,6 +91,7 @@
 		"fast-check": "catalog:",
 		"jsdom": "catalog:",
 		"mdsvex": "catalog:",
+		"ogygia-internal-macros": "workspace:*",
 		"rolldown": "catalog:",
 		"sass-embedded": "catalog:",
 		"svelte": "catalog:",

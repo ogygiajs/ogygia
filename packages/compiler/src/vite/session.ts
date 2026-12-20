@@ -1,4 +1,4 @@
-import { machine, type Machine } from '@ogygia/machine';
+import type { Run } from '@ogygia/machine';
 import type { Compiler } from '../driver.ts';
 import { OgygiaError } from '../messages.ts';
 
@@ -8,21 +8,21 @@ const SESSION_STEPS = {
 	configured: ['configured', 'resolved'],
 	resolved: ['configured', 'resolved']
 } as const;
-const SESSION = machine<SessionStates>()({
+const SESSION = $machine<SessionStates>()({
 	name: 'plugin session',
 	initial: 'created',
 	steps: SESSION_STEPS
 });
 
-export type Session = Machine<SessionStates, typeof SESSION_STEPS>;
+export type Session = Run<SessionStates, typeof SESSION_STEPS>;
 
 export function new_session(): Session {
-	return SESSION.create();
+	return $machine.$run(SESSION);
 }
 
 /** The `config` hook ran (again). */
 export function configured(session: Session): void {
-	session.go('configured');
+	session.$go('configured');
 }
 
 /**
@@ -34,7 +34,7 @@ export function configured(session: Session): void {
 export function resolve(session: Session, make: (prev: Compiler | null) => Compiler): Compiler {
 	const now = session.now;
 	const compiler = make(now.kind === 'resolved' ? now.compiler : null);
-	session.go('resolved', { compiler });
+	session.$go('resolved', { compiler });
 	return compiler;
 }
 
@@ -46,5 +46,16 @@ export function compiler_of(session: Session, hook: string): Compiler {
 }
 
 function refuse(session: Session, hook: string): never {
-	throw new OgygiaError('plugin_session_order', { hook, state: session.now.kind });
+	throw new OgygiaError('plugin_session_order', { hook, state: state_name(session) });
+}
+
+function state_name(session: Session): 'created' | 'configured' | 'resolved' {
+	switch (session.now.kind) {
+		case 'created':
+			return 'created';
+		case 'configured':
+			return 'configured';
+		default:
+			return 'resolved';
+	}
 }

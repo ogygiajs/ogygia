@@ -7,6 +7,7 @@ import { afterEach, expect, inject, test, vi } from 'vitest';
 import { from_b64 } from './b64.ts';
 import { STALE } from '@ogygia/machine';
 import * as life from '@ogygia/machine';
+import { runDefinition } from '@ogygia/machine/testing';
 import { bootDev } from '../../src/runtime/full.ts';
 import {
 	note_handed,
@@ -172,7 +173,7 @@ test('nothing of an old page open: a visit before the one on screen still open',
 
 test('the address bar and the history model: checked once no navigation is out', () => {
 	const nav = life.createRun(
-		life.runDefinition<{ idle: {}; loading: {} }>()({
+		runDefinition<{ idle: {}; loading: {} }>()({
 			name: 'nav',
 			initial: 'idle',
 			steps: { idle: ['loading'], loading: ['idle'] }
@@ -242,13 +243,15 @@ test('no failure without a code: a STALE rejection, an ogygia error with no code
 		}
 	]);
 	// dev: a machine move asks for a check, and what is broken is said with its code, once
-	const { machine } = await import('@ogygia/machine');
-	const m = machine<{ a: {}; b: {} }>()({
-		name: 'probe',
-		initial: 'a',
-		steps: { a: ['b'], b: [] }
-	}).create();
-	m.go('b');
+	const { createRun } = await import('@ogygia/machine');
+	const m = createRun(
+		runDefinition<{ a: {}; b: {} }>()({
+			name: 'probe',
+			initial: 'a',
+			steps: { a: ['b'], b: [] }
+		})
+	);
+	m.$go('b');
 	await tick(10);
 	const said = warn.mock.calls
 		.map((c) => String(c[0]))

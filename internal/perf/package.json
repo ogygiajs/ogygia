@@ -10,8 +10,8 @@
 		"./package.json": "./package.json"
 	},
 	"scripts": {
-		"perf": "node src/main.ts perf",
-		"bisect": "node src/main.ts bisect",
+		"perf": "node --import ../heisenbench/src/macro-hook.ts src/main.ts perf",
+		"bisect": "node --import ../heisenbench/src/macro-hook.ts src/main.ts bisect",
 		"check": "tsc -p . && vitest run",
 		"test": "vitest run"
 	},
@@ -21,6 +21,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
+		"ogygia-internal-macros": "workspace:*",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}
