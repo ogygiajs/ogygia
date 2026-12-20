@@ -1,7 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -103,4 +103,58 @@ test('a scoped run picks every contracted function and the benches and packages 
 	assert.ok(plan.benches.length > 0);
 	assert.ok(plan.benches.every((b) => /\.bench\.[cm]?ts$/.test(b)));
 	assert.ok(plan.packages.length > 0);
+});
+
+/** A commit on top of HEAD (never checked out: the working tree and the branch stay as they are)
+ *  whose files are HEAD's with `edits` applied, each `[path, (text) => text]`. */
+function commit_beside_head(edits: readonly [string, (text: string) => string][]): string {
+	const index = join(temp_out(), 'index');
+	const env = { ...process.env, GIT_INDEX_FILE: index };
+	const git = (args: string[], input?: string): string =>
+		execFileSync('git', args, { cwd: REPO_ROOT, env, input, encoding: 'utf8' }).trim();
+	git(['read-tree', 'HEAD']);
+	for (const [path, edit] of edits) {
+		const blob = git(['hash-object', '-w', '--stdin'], edit(git(['show', `HEAD:${path}`])));
+		git(['update-index', '--cacheinfo', `100644,${blob},${path}`]);
+	}
+	const tree = git(['write-tree']);
+	return git([
+		'-c',
+		'user.name=t',
+		'-c',
+		'user.email=t@example.com',
+		'commit-tree',
+		tree,
+		'-p',
+		'HEAD',
+		'-m',
+		'a base whose compiler accepts what this checkout refuses'
+	]);
+}
+
+test("a base whose code this checkout's compiler refuses is compiled by the base's own compiler: its functions are not new", () => {
+	const REFUSED = '\n$dev();\n';
+	const base = commit_beside_head([
+		['packages/core/src/runtime/rules.ts', (text) => `${text}${REFUSED}`],
+		[
+			'internal/macros/src/compile.ts',
+			(text) =>
+				text.replace(
+					'export function compile(code: string, file: string, options: CompileOptions): CompileResult | null {',
+					`export function compile(code: string, file: string, options: CompileOptions): CompileResult | null {\n\tcode = code.replace(${JSON.stringify(REFUSED)}, '\\n');`
+				)
+		]
+	]);
+	const out = temp_out();
+	const run = spawnSync(process.execPath, [GATE, '--ids-only', '--base', base, '--out', out], {
+		cwd: REPO_ROOT,
+		encoding: 'utf8'
+	});
+	assert.equal(run.status, 0, `the gate failed:\n${run.stdout}\n${run.stderr}`);
+	assert.doesNotMatch(run.stdout, /new, no exemption/, run.stdout);
+	assert.match(readFileSync(join(out, 'gate.md'), 'utf8'), /No new function without an exemption/);
+	const left = existsSync(join(REPO_ROOT, '.heisenbench'))
+		? readdirSync(join(REPO_ROOT, '.heisenbench')).filter((name) => name.startsWith('base-'))
+		: [];
+	assert.deepEqual(left, [], "the base's checkout is removed");
 });
