@@ -11,8 +11,9 @@
  *   2. list every function of packages/<pkg>/src (Heisenbench `inventory`), and the ones no bench ran
  *   3. run each package's node tests with the input recorder on (record.ts) for those functions
  *   4. replay the recorded inputs (Heisenbench `replay`): the output must come back the same
- *   5. the base commit's functions (its packages/<pkg>/src, from git), and the gate
- *      (Heisenbench `unmeasured`), with the exemptions in internal/heisenbench/unmeasured.json
+ *   5. the base commit's functions (its packages/<pkg>/src, from git, compiled by its own macros),
+ *      and the gate (Heisenbench `unmeasured`), with the exemptions in
+ *      internal/heisenbench/unmeasured.json
  *
  * An exemption is `{ "id": "packages/core/src/x.ts > fn", "reason": "why nothing can measure it" }`.
  * One whose id names no function any more fails the gate too (./stale.ts).
@@ -45,14 +46,17 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	renameSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync
 } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { availableParallelism } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { scope as owner_scope } from '@ogygia/machine';
 import { heisenbench_dir, bench_packages, link_heisenbench, REPO_ROOT } from './heisenbench.ts';
 import {
 	gone_exemptions,
@@ -64,7 +68,7 @@ import {
 import { failed_cases, failed_cases_md } from './failed-cases.ts';
 import { read_ledger_file } from '../../sim/src/ledger-json.ts';
 import { unmirror } from './unmirror.ts';
-import { as_run, compile_as_run } from './macros.ts';
+import { as_run } from './macros.ts';
 import {
 	changed_files,
 	changes_of,
@@ -157,32 +161,121 @@ function renames(rev: string): Map<string, string> {
 	return moved;
 }
 
-/** Heisenbench `inventory` of the package sources at `rev`, read where they sit now (a file git
- *  sees as moved since `rev` is read at its new path, so a move is not a crop of new functions). */
-function base_inventory_of(rev: string): string {
-	const base_root = mkdtempSync(join(tmpdir(), 'ogygia-base-'));
-	const files = source_files(rev);
-	const tar = execFileSync('git', ['archive', '--format=tar', rev, '--', ...files], {
-		cwd: REPO_ROOT,
-		maxBuffer: 1 << 30
-	});
-	execFileSync('tar', ['-x', '-C', base_root], { input: tar });
-	const moved = renames(rev);
-	const base_files = files.map((f) => {
-		const to = moved.get(f);
-		if (to === undefined) return f;
-		mkdirSync(dirname(join(base_root, to)), { recursive: true });
-		renameSync(join(base_root, f), join(base_root, to));
-		return to;
-	});
-	for (const kept of compile_as_run(base_root, base_files))
-		log(`base file kept as written (this checkout's macros cannot compile it): ${kept}`);
-	const base_list = join(out, 'base-files.txt');
-	writeFileSync(base_list, `${base_files.join('\n')}\n`);
-	const base_inventory = join(out, 'base-inventory.json');
-	heisenbench_cli(['inventory', '--list', base_list, '--root', base_root, '--out', base_inventory]);
-	rmSync(base_root, { recursive: true, force: true });
-	return base_inventory;
+/** What a commit's macros compile reads, from git: the packages' sources and configs, the macros, and
+ *  the gate's compile (./macros.ts `compile_as_run`). */
+const COMPILE_PATHS = [
+	':(glob)packages/*/src/**',
+	':(glob)packages/*/bench/**',
+	':(glob)packages/*/*.json',
+	':(glob)packages/*/*.ts',
+	'internal/macros',
+	'internal/compilerkit',
+	'internal/heisenbench/src',
+	'internal/heisenbench/package.json'
+];
+
+/** Gives each workspace folder of `checkout` (another commit's files, inside this repository) this
+ *  checkout's installed packages, with each link to a workspace folder pointing at `checkout`'s, so
+ *  `checkout`'s code runs its own macros. A workspace folder `checkout` lacks is left out. */
+function link_modules(checkout: string): void {
+	const repo = realpathSync(REPO_ROOT);
+	const link = (from: string, to: string): void => {
+		mkdirSync(to, { recursive: true });
+		for (const entry of readdirSync(from, { withFileTypes: true })) {
+			if (entry.name === '.bin') continue;
+			const at = join(from, entry.name);
+			if (entry.isDirectory() && entry.name.startsWith('@')) {
+				link(at, join(to, entry.name));
+				continue;
+			}
+			const real = realpathSync(at);
+			const rel = relative(repo, real);
+			const workspace =
+				!rel.startsWith('..') && !isAbsolute(rel) && rel.split(sep)[0] !== 'node_modules';
+			const target = workspace ? join(checkout, rel) : real;
+			if (existsSync(target)) symlinkSync(target, join(to, entry.name), 'junction');
+		}
+	};
+	for (const unit of workspace_units(REPO_ROOT)) {
+		const from = join(REPO_ROOT, unit.dir, 'node_modules');
+		if (unit.dir !== '' && existsSync(from) && existsSync(join(checkout, unit.dir)))
+			link(from, join(checkout, unit.dir, 'node_modules'));
+	}
+}
+
+/** Heisenbench `inventory` of the package sources at `rev`, each compiled by `rev`'s own macros (a
+ *  function's id is what that commit's build makes of it), read where they sit now (a file git sees
+ *  as moved since `rev` is read at its new path, so a move is not a crop of new functions). `rev`'s
+ *  macros run from a folder under .heisenbench, where this checkout's packages resolve, reading
+ *  `rev`'s sources as written; what they make goes to a second copy. Both are removed when it ends,
+ *  by a throw or a signal too. Throws when `rev`'s macros cannot compile one of its files. */
+async function base_inventory_of(rev: string): Promise<string> {
+	const owner = owner_scope();
+	try {
+		mkdirSync(join(REPO_ROOT, '.heisenbench'), { recursive: true });
+		const held = mkdtempSync(join(REPO_ROOT, '.heisenbench', 'base-'));
+		owner.defer(() => rmSync(held, { recursive: true, force: true }));
+		for (const signal of ['SIGINT', 'SIGTERM'] as const)
+			owner.on(process, signal, () => {
+				owner.close();
+				process.kill(process.pid, signal);
+			});
+		const files = source_files(rev);
+		const checkout = join(held, 'checkout');
+		const base_root = join(held, 'files');
+		for (const [into, paths] of [
+			[checkout, COMPILE_PATHS],
+			[base_root, files]
+		] as const) {
+			mkdirSync(into);
+			const tar = execFileSync('git', ['archive', '--format=tar', rev, '--', ...paths], {
+				cwd: REPO_ROOT,
+				maxBuffer: 1 << 30
+			});
+			execFileSync('tar', ['-x', '-C', into], { input: tar });
+		}
+		link_modules(checkout);
+		const compiler = join(checkout, 'internal', 'heisenbench', 'src', 'macros.ts');
+		const { compile_as_run } = (await import(pathToFileURL(compiler).href)) as {
+			compile_as_run?: (root: string, files: readonly string[]) => string[];
+		};
+		if (typeof compile_as_run !== 'function')
+			throw new Error(
+				`[unmeasured] ${rev}'s internal/heisenbench/src/macros.ts has no compile_as_run, so its files cannot be compiled as its build compiled them: run the gate with a --base that has it (ogygia since #2155)`
+			);
+		const kept = compile_as_run(base_root, files);
+		if (kept.length)
+			throw new Error(
+				[
+					`[unmeasured] ${rev}'s own macros cannot compile ${kept.length} of its file${kept.length === 1 ? '' : 's'}, so their functions' ids are not what its build made of them:`,
+					...kept.map((k) => `  ${k}`),
+					`Fix them on ${rev}, or run the gate with another --base`
+				].join('\n')
+			);
+		const moved = renames(rev);
+		const base_files = files.map((f) => {
+			const to = moved.get(f);
+			if (to === undefined) return f;
+			mkdirSync(dirname(join(base_root, to)), { recursive: true });
+			renameSync(join(base_root, f), join(base_root, to));
+			return to;
+		});
+		const base_list = join(out, 'base-files.txt');
+		writeFileSync(base_list, `${base_files.join('\n')}\n`);
+		const base_inventory = join(out, 'base-inventory.json');
+		heisenbench_cli([
+			'inventory',
+			'--list',
+			base_list,
+			'--root',
+			base_root,
+			'--out',
+			base_inventory
+		]);
+		return base_inventory;
+	} finally {
+		owner.close();
+	}
 }
 
 /** Runs `tasks` with at most `limit` at once; resolves when every one has ended. */
@@ -366,7 +459,7 @@ if (ids_only) {
 	const { gone, md } = stale_of(inventory);
 	const parts = [md || '\nNo stale exemption.\n'];
 	if (values.base) {
-		const fresh = fresh_of(inventory, base_inventory_of(values.base));
+		const fresh = fresh_of(inventory, await base_inventory_of(values.base));
 		for (const f of fresh) log(`new, no exemption: ${f.id}`);
 		const lines = fresh.length
 			? [
@@ -431,7 +524,7 @@ if (scope && 'benches' in scope) {
 	const t0 = Date.now();
 	const inventory = inventory_now(null);
 	const stale = stale_of(inventory);
-	const base_inventory = base_inventory_of(values.base!);
+	const base_inventory = await base_inventory_of(values.base!);
 	const fresh = fresh_of(inventory, base_inventory);
 	for (const f of fresh) log(`new, no exemption: ${f.id}`);
 	const contracts = (
@@ -548,7 +641,7 @@ if (existsSync(skipped)) {
 	writeFileSync(join(out, 'skipped.json'), `${JSON.stringify(ids)}\n`);
 	gate_args.push('--skipped', join(out, 'skipped.json'));
 }
-if (values.base) gate_args.push('--base-inventory', base_inventory_of(values.base));
+if (values.base) gate_args.push('--base-inventory', await base_inventory_of(values.base));
 const gate_status = heisenbench_cli(gate_args);
 const threw = threw_of(reports);
 finish(

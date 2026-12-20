@@ -105,6 +105,15 @@ test('a scoped run picks every contracted function and the benches and packages 
 	assert.ok(plan.packages.length > 0);
 });
 
+/** A line this checkout's macros refuse (a `$dev` that marks no function). */
+const REFUSED = '\n$dev();\n';
+
+/** The base checkouts the gate holds under .heisenbench (`base-*`). */
+function base_checkouts(): string[] {
+	const held = join(REPO_ROOT, '.heisenbench');
+	return existsSync(held) ? readdirSync(held).filter((name) => name.startsWith('base-')) : [];
+}
+
 /** A commit on top of HEAD (never checked out: the working tree and the branch stay as they are)
  *  whose files are HEAD's with `edits` applied, each `[path, (text) => text]`. */
 function commit_beside_head(edits: readonly [string, (text: string) => string][]): string {
@@ -133,7 +142,6 @@ function commit_beside_head(edits: readonly [string, (text: string) => string][]
 }
 
 test("a base whose code this checkout's compiler refuses is compiled by the base's own compiler: its functions are not new", () => {
-	const REFUSED = '\n$dev();\n';
 	const base = commit_beside_head([
 		['packages/core/src/runtime/rules.ts', (text) => `${text}${REFUSED}`],
 		[
@@ -150,11 +158,23 @@ test("a base whose code this checkout's compiler refuses is compiled by the base
 		cwd: REPO_ROOT,
 		encoding: 'utf8'
 	});
-	assert.equal(run.status, 0, `the gate failed:\n${run.stdout}\n${run.stderr}`);
+	assert.equal(run.status, 0, `the gate failed:\n${run.stdout}${run.stderr}`);
 	assert.doesNotMatch(run.stdout, /new, no exemption/, run.stdout);
 	assert.match(readFileSync(join(out, 'gate.md'), 'utf8'), /No new function without an exemption/);
-	const left = existsSync(join(REPO_ROOT, '.heisenbench'))
-		? readdirSync(join(REPO_ROOT, '.heisenbench')).filter((name) => name.startsWith('base-'))
-		: [];
-	assert.deepEqual(left, [], "the base's checkout is removed");
+	assert.deepEqual(base_checkouts(), [], "the base's checkout is removed");
+});
+
+test('a base its own compiler refuses fails the gate, naming the file, and its checkout is removed', () => {
+	const base = commit_beside_head([
+		['packages/core/src/runtime/rules.ts', (text) => `${text}${REFUSED}`]
+	]);
+	const run = spawnSync(
+		process.execPath,
+		[GATE, '--ids-only', '--base', base, '--out', temp_out()],
+		{ cwd: REPO_ROOT, encoding: 'utf8' }
+	);
+	assert.notEqual(run.status, 0);
+	assert.match(run.stderr, /own macros cannot compile 1 of its file/);
+	assert.match(run.stderr, /packages\/core\/src\/runtime\/rules\.ts/);
+	assert.deepEqual(base_checkouts(), [], "the base's checkout is removed");
 });

@@ -283,7 +283,7 @@ catalogs:
       version: 1.62.1
     rolldown:
       specifier: ^1.2.2
-      version: 1.2.16
+      version: 1.3.4
     sass-embedded:
       specifier: ^1.104.1
       version: 1.104.1
@@ -1192,6 +1192,10 @@ importers:
         version: 7.0.2
 
   internal/heisenbench:
+    dependencies:
+      '@ogygia/machine':
+        specifier: workspace:*
+        version: link:../../packages/machine
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -5899,6 +5903,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
