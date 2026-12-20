@@ -6,7 +6,7 @@
 	"scripts": {
 		"formal": "node src/run.ts",
 		"write": "node src/machines.ts --write",
-		"check": "tsc -p . && node --test test/*.test.ts"
+		"check": "tsrs -p . && node --test test/*.test.ts"
 	},
 	"dependencies": {
 		"@ogygia/machine": "workspace:*",
@@ -17,6 +17,6 @@
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
-		"typescript": "catalog:tsgo"
+		"tsrs": "catalog:"
 	}
 }

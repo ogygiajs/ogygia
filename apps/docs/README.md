@@ -30,7 +30,7 @@ From the repository root:
 ```bash
 pnpm dev:docs                        # build the libraries, then the dev server on port 5174
 pnpm build:docs                      # build the libraries, then the site
-pnpm --filter docs check             # svelte-check, tsc on the specs, the releases tests
+pnpm --filter docs check             # svelte-check, tsrs on the specs, the releases tests
 pnpm --filter docs check:links       # after a build: every internal link and #anchor resolves
 pnpm turbo run e2e --filter=docs     # e2e: dev HMR under csr=false, search, sidebar, releases
 ```

@@ -8,7 +8,7 @@
 		"./browser": "./src/browser.ts"
 	},
 	"scripts": {
-		"check": "tsc -p ."
+		"check": "tsrs -p ."
 	},
 	"dependencies": {
 		"fast-check": "catalog:",
@@ -16,7 +16,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
-		"@typescript/native": "catalog:tsgo",
+		"tsrs": "catalog:",
 		"typescript": "catalog:"
 	}
 }

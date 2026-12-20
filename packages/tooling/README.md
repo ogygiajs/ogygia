@@ -57,7 +57,7 @@ test('SSR: the sub-package island rendered', async ({ baseURL }) => {
 ```bash
 pnpm test:e2e                            # every suite side by side (packages/tooling/src/e2e/run.ts)
 pnpm --filter @ogygia/tooling test       # this package's own tests
-pnpm --filter @ogygia/tooling check      # tsc, then vitest
+pnpm --filter @ogygia/tooling check      # tsrs, then vitest
 ```
 
 `test/package-boundaries.test.ts` lives here too. It keeps `ogygia` depending on

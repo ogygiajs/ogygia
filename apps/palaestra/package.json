@@ -7,7 +7,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p e2e",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsrs -p e2e",
 		"e2e": "playwright test"
 	},
 	"dependencies": {
@@ -26,12 +26,12 @@
 		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"@types/node": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"axe-core": "catalog:",
 		"playwright": "catalog:",
 		"rolldown": "catalog:",
 		"svelte": "catalog:",
 		"svelte-check": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:"
 	}
