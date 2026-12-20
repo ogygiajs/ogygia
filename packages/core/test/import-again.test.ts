@@ -217,6 +217,8 @@ describe('import_again', () => {
 	});
 
 	it('the page says it needs a reload exactly once, however many retries fail with their own file loaded', async () => {
+		vi.resetModules();
+		const { import_again, on_reload_needed } = await import('../src/runtime/import-again.ts');
 		const said: string[] = [];
 		on_reload_needed((url) => said.push(url));
 		// (every retry's own file came: a 200 in the timeline, so each failure is a dependency's)

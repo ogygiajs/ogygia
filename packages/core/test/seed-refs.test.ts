@@ -27,7 +27,6 @@ import Tiny from './_fixtures/Tiny.svelte';
 import KitPagePass from './_fixtures/KitPagePass.svelte';
 import { region_props } from './_region-settings.ts';
 import { DocumentTail, set_tail_reader } from '../src/server/document-tail.ts';
-import { page } from '$app/state';
 
 const big = (label: string, n = 4) => ({
 	id: label,
@@ -284,15 +283,13 @@ const island = (props: Record<string, unknown>) =>
 let tail: DocumentTail;
 afterEach(() => {
 	set_tail_reader(null);
-	for (const k of Object.keys(page.data)) delete (page.data as Record<string, unknown>)[k];
 });
 
 describe('Region.svelte × seed references', () => {
 	it('page pass + tail rendered against the seed: a props subtree that is a seed node becomes a reference', () => {
 		tail = new DocumentTail();
 		set_tail_reader(() => tail);
-		Object.assign(page.data, { catalog: { blocks: [big('one'), big('two')] } });
-		const data = page.data as { catalog: { blocks: ReturnType<typeof big>[] } };
+		const data = { catalog: { blocks: [big('one'), big('two')] } };
 		render_in_kit_pass([
 			island({ block: data.catalog.blocks[0] }), // identity
 			island({ block: clone(data.catalog.blocks[1]) }) // clone
@@ -310,8 +307,7 @@ describe('Region.svelte × seed references', () => {
 	});
 
 	it('the fingerprint does not depend on the seed: same island, referenced or copied → same data-og-fp', () => {
-		Object.assign(page.data, { catalog: { blocks: [big('one')] } });
-		const data = page.data as { catalog: { blocks: ReturnType<typeof big>[] } };
+		const data = { catalog: { blocks: [big('one')] } };
 		const fp_of = (out: { body: string }) => out.body.match(/data-og-fp="([0-9a-f]+)"/)![1];
 		tail = new DocumentTail();
 		set_tail_reader(() => tail);
@@ -326,8 +322,7 @@ describe('Region.svelte × seed references', () => {
 	it('seed NOT shipped (no $page reader on the page): full copies, never a reference', () => {
 		tail = new DocumentTail();
 		set_tail_reader(() => tail);
-		Object.assign(page.data, { catalog: { blocks: [big('one')] } });
-		const data = page.data as { catalog: { blocks: ReturnType<typeof big>[] } };
+		const data = { catalog: { blocks: [big('one')] } };
 		render_in_kit_pass([island({ block: data.catalog.blocks[0] })]);
 		const html = tail.render(null);
 		expect(html).not.toContain(SEED_REF_KEY);
@@ -337,8 +332,7 @@ describe('Region.svelte × seed references', () => {
 	it('outside the page pass (a hole, a ticket, a test render): full copies even with a seed', () => {
 		tail = new DocumentTail();
 		set_tail_reader(() => tail);
-		Object.assign(page.data, { catalog: { blocks: [big('one')] } });
-		const data = page.data as { catalog: { blocks: ReturnType<typeof big>[] } };
+		const data = { catalog: { blocks: [big('one')] } };
 		const out = render(region, { props: island({ block: data.catalog.blocks[0] }) });
 		expect(out.body).not.toContain(SEED_REF_KEY);
 		expect(out.body).toContain('one body');
@@ -380,9 +374,9 @@ describe('Region.svelte × seed references', () => {
 	it('plain props with no seed data in them take the JSON lane', () => {
 		tail = new DocumentTail();
 		set_tail_reader(() => tail);
-		Object.assign(page.data, { catalog: { blocks: [big('one')] } });
+		const data = { catalog: { blocks: [big('one')] } };
 		render_in_kit_pass([island({ n: 1, label: 'plain' })]);
-		const html = tail.render(SeedIndex.of(page.data));
+		const html = tail.render(SeedIndex.of(data));
 		expect(html).toContain('data-og-format="json"');
 		expect(html).toContain('>{"n":1,"label":"plain"}<');
 	});

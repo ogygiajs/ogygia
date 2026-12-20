@@ -72,16 +72,16 @@ async function streamed_page(render: () => void): Promise<string> {
 
 describe("a layout's setContext holding a store with a method of its own that no island reads (#2385, decision 144)", () => {
 	const with_reset = () => Object.assign(writable(0), { reset() {} });
-	const render = () => {
+	const render = (key: string) => () => {
 		record_page({ data: {} }, false);
 		record_ctx('theme', 'dark');
-		record_ctx('cart', with_reset());
+		record_ctx(key, with_reset());
 	};
 
 	it('the page renders whole, its other keys cross, and the server warns naming the key', async () => {
 		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		try {
-			const html = await page(render);
+			const html = await page(render('cart'));
 			expect(html).toMatch(/<\/html>$/);
 			expect(html).toContain('data-ogygia-provide-page');
 			expect(html).toContain('dark');
@@ -94,7 +94,7 @@ describe("a layout's setContext holding a store with a method of its own that no
 	it('a streamed page renders whole', async () => {
 		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		try {
-			const html = await streamed_page(render);
+			const html = await streamed_page(render('basket'));
 			expect(html).toContain('<p>first</p>');
 			expect(html).toMatch(/<p>last<\/p>[\s\S]*<\/html>$/);
 			expect(html).toContain('dark');
