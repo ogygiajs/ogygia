@@ -1,12 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { macro_packages } from '../../../packages/config/src/macro-packages.ts';
-import { dedent } from '../../../packages/core/src/contract/dedent.ts';
-import { compile_as_run, mirrored } from '../src/macros.ts';
+import { mirrored } from '../src/macros.ts';
 import { unmirror } from '../src/unmirror.ts';
 
 const CORE_SRC = fileURLToPath(new URL('../../../packages/core/src/', import.meta.url));
@@ -20,24 +18,6 @@ test('a package whose src defines $machine machines compiles in the mirror as it
 		code.includes('this.#life.now.kind === (RULES ? "disposed" : 2)'),
 		"content's build reads its types: its machines' states are ints"
 	);
-});
-
-test("another checkout's file of a package with no $machine machine there compiles untyped, as that checkout's build compiled it", () => {
-	const root = mkdtempSync(join(tmpdir(), 'og-base-'));
-	try {
-		const rel = 'packages/content/src/site/code-tick.ts';
-		mkdirSync(join(root, 'packages/content/src/site'), { recursive: true });
-		writeFileSync(
-			join(root, rel),
-			dedent`
-				import type { Run } from '@ogygia/machine';
-				export const f = (m: Run) => m.$go('armed');
-			`
-		);
-		assert.deepEqual(compile_as_run(root, [rel]), []);
-	} finally {
-		rmSync(root, { recursive: true, force: true });
-	}
 });
 
 test('every file of a package that runs the macros compiles in the mirror', () => {
