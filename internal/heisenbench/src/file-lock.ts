@@ -18,6 +18,12 @@
  * since `floor` was raised before `<j>.held` was removed, it sees `j` below the floor, removes its
  * own file and looks again, never taking turn `j`. A removed file a stale process reads is missing,
  * and a missing file means look again, never a holder or an ended turn.
+ *
+ * A taker picks the turn after the newest, or the floor when that is higher. While the lock is
+ * used as above, the floor's own `.held` file exists until the floor is raised past it, so picking
+ * the floor finds it taken, or re-checks the floor after the create and backs off; it succeeds
+ * only when the floor's turn file is truly gone (deleted by hand). Every back-off therefore follows
+ * progress made by another taker, and a take never loops on a floor no turn file reaches.
  */
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -27,11 +33,12 @@ import {
 	mkdirSync,
 	readFileSync,
 	readdirSync,
+	realpathSync,
 	renameSync,
 	rmSync,
 	writeFileSync
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 export interface FileLockOptions {
 	/** How long `acquire` waits for a live holder before it throws. */
@@ -48,6 +55,18 @@ interface Holder {
 	start: string | null;
 }
 
+/** A start time read during one wait, so a wait does not ask the system again at every poll. */
+interface SeenStart {
+	start: string | null;
+	at: number;
+}
+
+/**
+ * How long a start time read during a wait is trusted while its process stays alive. A process
+ * seen dead drops its entry at once; this limit bounds how long a reuse that falls between two
+ * polls, never seen dead, goes unnoticed.
+ */
+const START_TRUSTED_MS = 2_000;
 const SLEEPER = new Int32Array(new SharedArrayBuffer(4));
 const TURN = /^(\d+)\.(held|free)$/;
 const HELD = /^(\d+)\.held$/;
@@ -75,7 +94,8 @@ function start_time(pid: number): string | null {
 		}
 	}
 	try {
-		const said = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+		// @why macOS lstart has one-second resolution: a process id reused within the same second reads as the same start, so its holder counts as alive and the wait goes on, erring safe (test: file-lock.test.ts › a holder whose process id now belongs to a later process is taken over)
+		const said = execFileSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], {
 			encoding: 'utf8',
 			stdio: ['ignore', 'pipe', 'ignore'],
 			env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' }
@@ -104,11 +124,18 @@ function parse_holder(text: string): Holder {
 	return { pid: Number.parseInt(line.slice(0, colon), 10), start: line.slice(colon + 1) || null };
 }
 
-function holder_alive(holder: Holder): boolean {
-	if (!(holder.pid > 0) || !process_alive(holder.pid)) return false;
+function holder_alive(holder: Holder, seen: Map<number, SeenStart>): boolean {
+	if (!(holder.pid > 0) || !process_alive(holder.pid)) {
+		seen.delete(holder.pid);
+		return false;
+	}
 	if (holder.start === null) return true;
-	const now = start_time(holder.pid);
-	return now === null || now === holder.start;
+	let now = seen.get(holder.pid);
+	if (now === undefined || Date.now() - now.at >= START_TRUSTED_MS) {
+		now = { start: start_time(holder.pid), at: Date.now() };
+		seen.set(holder.pid, now);
+	}
+	return now.start === null || now.start === holder.start;
 }
 
 /** The text of `file`, or null when it does not exist. */
@@ -135,7 +162,7 @@ function create(file: string, from: string | null): boolean {
 
 export class FileLock {
 	readonly path: string;
-	#key: string;
+	#key: string | null = null;
 	#wait_ms: number;
 	#poll_ms: number;
 	#step: (name: string) => void;
@@ -143,7 +170,6 @@ export class FileLock {
 
 	constructor(path: string, options: FileLockOptions = {}) {
 		this.path = path;
-		this.#key = resolve(path);
 		this.#wait_ms = options.wait_ms ?? 20 * 60_000;
 		this.#poll_ms = options.poll_ms ?? 100;
 		this.#step = options.step ?? (() => {});
@@ -151,8 +177,12 @@ export class FileLock {
 
 	/** One try: true when this lock now holds `path`. Ends the turn of a holder that died. */
 	try_acquire(): boolean {
+		return this.#try(new Map());
+	}
+
+	#try(seen: Map<number, SeenStart>): boolean {
 		if (this.#turn !== null) throw new Error(`${this.path} is already held by this lock`);
-		mkdirSync(this.path, { recursive: true });
+		const key = this.#resolve();
 		const offer = join(this.path, `offer.${process.pid}.${randomUUID()}`);
 		writeFileSync(offer, record());
 		try {
@@ -161,21 +191,28 @@ export class FileLock {
 				if (turn >= 0 && !existsSync(this.#free(turn))) {
 					const holder = this.#holder(turn);
 					if (holder === null) continue;
-					if (holder_alive(holder)) return false;
+					if (holder_alive(holder, seen)) return false;
 					this.#step('dead holder seen');
 					create(this.#free(turn), null);
 					this.#step('dead holder turn ended');
 				}
+				const chosen = Math.max(turn + 1, this.#floor());
 				this.#step('turn chosen');
-				if (!create(this.#held(turn + 1), offer)) continue;
-				if (turn + 1 < this.#floor()) {
-					rmSync(this.#held(turn + 1), { force: true });
-					continue;
+				if (!create(this.#held(chosen), offer)) continue;
+				try {
+					if (chosen < this.#floor()) {
+						rmSync(this.#held(chosen), { force: true });
+						continue;
+					}
+					this.#turn = chosen;
+					HELD_HERE.set(key, this);
+					this.#trim(chosen);
+					return true;
+				} catch (error) {
+					if (this.#turn === chosen) this.#end();
+					else rmSync(this.#held(chosen), { force: true });
+					throw error;
 				}
-				this.#turn = turn + 1;
-				HELD_HERE.set(this.#key, this);
-				this.#trim(turn + 1);
-				return true;
 			}
 		} finally {
 			rmSync(offer, { force: true });
@@ -187,13 +224,14 @@ export class FileLock {
 	 * `FileLock` in this thread holds `path`: that holder cannot let go while this thread waits.
 	 */
 	acquire(): void {
-		const here = HELD_HERE.get(this.#key);
+		const here = HELD_HERE.get(this.#resolve());
 		if (here !== undefined && here !== this)
 			throw new Error(
 				`${this.path} is already held by another FileLock in this thread, so waiting for it here would never end; release that lock first, or pass it to this caller`
 			);
 		const deadline = Date.now() + this.#wait_ms;
-		while (!this.try_acquire()) {
+		const seen = new Map<number, SeenStart>();
+		while (!this.#try(seen)) {
 			if (Date.now() > deadline) {
 				const holder = this.#holder(this.#newest());
 				throw new Error(
@@ -208,9 +246,7 @@ export class FileLock {
 	release(): void {
 		const turn = this.#turn;
 		if (turn === null) throw new Error(`${this.path} is not held by this lock`);
-		this.#turn = null;
-		if (HELD_HERE.get(this.#key) === this) HELD_HERE.delete(this.#key);
-		if (!create(this.#free(turn), null))
+		if (!this.#end())
 			throw new Error(
 				`${this.path}: turn ${turn} of process ${process.pid} was ended by another process while it held the lock`
 			);
@@ -224,6 +260,22 @@ export class FileLock {
 		} finally {
 			this.release();
 		}
+	}
+
+	/** Creates the lock directory and returns its real path: the key for locks held in this thread. */
+	#resolve(): string {
+		mkdirSync(this.path, { recursive: true });
+		this.#key = realpathSync(this.path);
+		return this.#key;
+	}
+
+	/** Ends this holder's turn; false when another process had already ended it. */
+	#end(): boolean {
+		const turn = this.#turn;
+		if (turn === null) return true;
+		this.#turn = null;
+		if (this.#key !== null && HELD_HERE.get(this.#key) === this) HELD_HERE.delete(this.#key);
+		return create(this.#free(turn), null);
 	}
 
 	#held(turn: number): string {
