@@ -22,6 +22,15 @@ const VITEST_CONFIGS = ['vitest.config.ts', 'vitest.config.mts', 'vitest.config.
  *  the gate more than the rest of `check` while it proves nothing the run in `check` has not. */
 export const WALKS_A_DESIGN = /\b(?:rig_plan|formal_rig(?:_clean)?)\s*\(/;
 
+/** A test that races a timer of its own (a real `setTimeout`, or downloads it holds back): a rig
+ *  that does this has a clock a repeat under load can vary, so it is repeated like any test. */
+const RACES_A_TIMER = /\b(?:setTimeout|hold_downloads)\s*\(/;
+
+/** Whether a test file's text walks a design and nothing else: a rig with no timer of its own. */
+export function walks_a_design(text: string): boolean {
+	return WALKS_A_DESIGN.test(text) && !RACES_A_TIMER.test(text);
+}
+
 /** The changed unit test files, grouped by the folder whose vitest config runs them, those that walk
  *  a design (`walks_a_design`, given a file's path) left out. */
 export function plan(
@@ -149,7 +158,7 @@ async function main(): Promise<void> {
 	const groups = plan(
 		changed,
 		(dir) => VITEST_CONFIGS.some((c) => existsSync(path.join(root, dir, c))),
-		(file) => WALKS_A_DESIGN.test(readFileSync(path.join(root, file), 'utf8'))
+		(file) => walks_a_design(readFileSync(path.join(root, file), 'utf8'))
 	);
 	const total = [...groups.values()].reduce((n, f) => n + f.length, 0);
 	if (total === 0) {

@@ -726,7 +726,7 @@ on screen, the page its note names and how many of the page's findings since its
 failed download must say `devtools_dock_load_failed` once and the button must come back (the fresh
 URL of the next ask is `import_again`'s, which the rig mocks). Its walks at the rig's sizes (244 walks,
 3 to 4 s), its forks (560 walks, about 7 s) and its walks told apart run in `formal-rig`, none in
-`check` (`formal-devtools-dock-forks.test.ts` holds the walks at the rig's sizes, in the job's first
+`check` (`formal-devtools-dock-forks.test.ts` holds the walks at the rig's sizes, in the job's last
 part); they pass in all three engines. The dock's code (`ui.ts`, `ui-app.ts`, `Devtools.svelte`,
 `PageTab.svelte`, `page.ts`, the hook record and the beacon) is that job's input. It was proved by
 breaking the real code by hand: the Page tab's read not keyed on the refresh, a close that leaves the
