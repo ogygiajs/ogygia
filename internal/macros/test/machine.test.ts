@@ -205,6 +205,27 @@ describe('call sites', () => {
 		expect(code).toContain(`s.kind !== ${at('failed', 4)}`);
 	});
 
+	test('a file with no machine call site, though it reads a .kind and calls a .go, gets no rules check and keeps its head', () => {
+		const p = new Package({
+			'hole.ts': [...HOLE_TYPES, ...HOLE],
+			'other.ts': [
+				`/**`,
+				` * Not a machine in sight.`,
+				` *`,
+				` * @packageDocumentation`,
+				` */`,
+				`type Shape = { kind: 'square' | 'circle' };`,
+				`type Car = { go(to: string): boolean };`,
+				`export function round(s: Shape): boolean { return s.kind === 'circle'; }`,
+				`export function drive(c: Car): boolean { return c.go('home'); }`
+			]
+		});
+		const code = p.compile('other.ts');
+		expect(code).not.toContain('RULES');
+		expect(code).not.toContain('import.meta.env');
+		expect(code.startsWith('/**\n * Not a machine in sight.')).toBe(true);
+	});
+
 	test('a definition compiles only with the package’s types', () => {
 		expect(fails(...HOLE)).toContain(
 			"a $machine definition compiles only with the package's types"
