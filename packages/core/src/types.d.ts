@@ -1,5 +1,5 @@
 // Ambient declarations for the library's own build: its virtual modules (generated from the table,
-// one file per realm) and the Kit modules it references. These make `tsc --noEmit` clean; they are
+// one file per realm) and the Kit modules it references. These make `tsrs --noEmit` clean; they are
 // not shipped (excluded from tsdown entry).
 
 // oxlint-disable typescript/triple-slash-reference -- ambient module declarations are global: an import would make this file a module
