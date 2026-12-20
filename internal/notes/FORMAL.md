@@ -374,49 +374,50 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design            | Rig test                                                          | Sizes                                                  | States | Steps | Pairs | Walks |
-| ----------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- | ----- |
-| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 58601 | 9248  |
-| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 21454 | 2766  |
-| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 540    | 840   | 1126  | 792   |
-| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 6450  | 2880  |
-| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 4432  | 644   |
-| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 4677  | 1319  |
-| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 898    | 1888  | 3365  | 1184  |
-| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423  | 1113  |
-| BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246   | 163   |
-| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887  | 4576  |
-| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161  | 3216  |
-| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918  | 3273  |
-| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 11372 | 15946 | 13052 |
-| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 10936  | 20057 | 36456 | 20733 |
-| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 2964   | 4690  | 7498  | 2781  |
-| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 5028  | 13818 | 6370  |
-| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 1128  | 541   |
-| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 2006  | 594   |
-| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 901   | 2336  | 1152  |
-| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 12571 | 5305  |
-| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424  | 1485  |
-| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 24946 | 11931 |
-| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 5496  | 1437  |
-| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 1749  | 495   |
-| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 313   | 415   | 227   |
-| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 254   | 253   | 127   |
-| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 2392  | 900   |
-| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 10508 | 3638  |
-| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 6596  | 3512  |
-| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 4264  | 1646  |
-| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 24487 | 5448  |
-| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)  | 531    | 1490  | 3181  | 1509  |
-| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)     | 603    | 3152  | 15242 | 2     |
-| FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                           | 111    | 482   | 1762  | 1     |
-| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2618   | 3979  | 5664  | 1327  |
-| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 576   | 512   |
-| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 22799 | 10940 |
-| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 22296 | 4773  |
-| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 22962 | 7209  |
-| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 33018 | 12064 |
-| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 301   | 218   |
+| Design            | Rig test                                                          | Sizes                                                  | States | Steps | Pairs  | Walks |
+| ----------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ------ | ----- |
+| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 58601  | 9248  |
+| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 21454  | 2766  |
+| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 540    | 840   | 1126   | 792   |
+| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 6450   | 2880  |
+| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 4432   | 644   |
+| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 4677   | 1319  |
+| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 898    | 1888  | 3365   | 1184  |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423   | 1113  |
+| BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
+| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
+| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
+| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
+| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 11372 | 15946  | 13052 |
+| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 10936  | 20057 | 36456  | 20733 |
+| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 2964   | 4690  | 7498   | 2781  |
+| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 5028  | 13818  | 6370  |
+| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 1128   | 541   |
+| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 2006   | 594   |
+| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 901   | 2336   | 1152  |
+| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 12571  | 5305  |
+| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424   | 1485  |
+| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 24946  | 11931 |
+| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 5496   | 1437  |
+| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 1749   | 495   |
+| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 313   | 415    | 227   |
+| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 254   | 253    | 127   |
+| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 2392   | 900   |
+| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 10508  | 3638  |
+| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 6596   | 3512  |
+| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 4264   | 1646  |
+| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 24487  | 5448  |
+| ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                    | 13429  | 34412 | 102773 | 20373 |
+| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)  | 531    | 1490  | 3181   | 1509  |
+| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)     | 603    | 3152  | 15242  | 2     |
+| FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                           | 111    | 482   | 1762   | 1     |
+| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2618   | 3979  | 5664   | 1327  |
+| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 576    | 512   |
+| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 22799  | 10940 |
+| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 22296  | 4773  |
+| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 22962  | 7209  |
+| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 33018  | 12064 |
+| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 301    | 218   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -918,7 +919,8 @@ walks told apart take about 40 s of test time in all, most of it drawing its pla
 
 The machine's rigs of Scope and Flights run the same way, beside them. The Scope rig drives four
 real scopes (`top`, its `child()`ren `mid` and `side`, side the newer, and `mid`'s child `leaf`)
-through `defer`, `close` and `signal` (no listener, timer, observer, `adopt` or `task`). A cleanup
+through `defer`, `close` and `signal` (no listener, timer, observer, `adopt` or `task`: listeners,
+timers and tasks are the ScopeHolds rig's, below). A cleanup
 is the rig's own code: it does, when the code calls it, what the design's step that runs it does
 (nothing, close the scope the step names, open, closed or still closing, and throw on what that
 close threw, give a scope a cleanup, or throw), and each scope's signal has a
@@ -927,7 +929,19 @@ reads ahead from the walk: the cleanups the code runs and the signals it aborts 
 be, in order, the ones the design's steps up to the next rest run and abort. After the call it
 compares each scope's `closed` and `signal.aborted`, and what the app's close threw (each cleanup's
 throw, out of the AggregateErrors around it, once). `close_reruns` (its graph has no end) and
-`return_bottom_only` (no walk from where it forks reaches a rest) are in its `unseen`. The Flights
+`return_bottom_only` (no walk from where it forks reaches a rest) are in its `unseen`. The ScopeHolds
+rig drives one real scope through what Scope's leaves out: hold 1 is a capture listener on a real
+`EventTarget` (given as `{ capture: true }`), hold 2 a listener on a Node-style emitter, hold 3 a
+`timeout` on the rig's `Timers`; each returns its early release, which the app, the listener on the
+signal and the cleanup may call. A hold the design gives with a release that throws is set on a
+target whose removal (or the timer's clear) lets go of it and then throws. A task's work waits on a
+promise the rig settles on the design's landing, or closes its scope before it returns. As Scope's,
+it reads ahead from the walk: the signal aborting, each removal and the cleanup running, in order,
+must be what the design's steps up to the next rest do. After each call the code's microtasks run
+out, and it compares `closed` and `signal.aborted`; for each hold whether it is still held (an event
+dispatched to the target is heard, the emitter has it, the timer is set) and how many removals the
+code made; each task's outcome and whether its work ran; the cleanup; and what each close threw.
+`release_spins` (no walk from where it forks reaches a rest) is in its `unseen`. The Flights
 rig drives a real `flights()` of one key, with `keep` made from the answer and a `retry` policy of
 the design's tries (the standard waits, no jitter, a deadline of 10 s; at the design's 2 tries only
 the first wait, 200 ms, is walked), through
@@ -1142,7 +1156,7 @@ type says it (a model has a `rig` or an `unrigged`, never both, never neither), 
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
 LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
-Queue, QueueRules, Outbox, Mailbox, Scope, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
+Queue, QueueRules, Outbox, Mailbox, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
 are unrigged.
 
@@ -2076,10 +2090,10 @@ bug yet, tracked in #2375:
   deadline's timer firing with a try out and tries left (`under_policy`, policy.ts) is not walked
   (the rig fails that try by the clock instead); a weight of 0 (an answer `flights.ts` keeps) is not
   in FlightsRoom; `backoff: 0` is not modelled.
-- **Scope:** what a scope holds besides cleanups (listeners, timers, observers, disposables, an
-  async disposal that fails); a listener on a scope's signal that closes a scope or gives one a
-  cleanup (the design's abort calls no app code); a cleanup given to a closed scope that throws (to
-  the caller of `defer`); more than two children of one scope. The rig runs at 2 cleanups (at 3 its
+- **Scope:** what a scope holds besides cleanups, and a listener on its signal, are ScopeHolds';
+  a cleanup given to a closed scope that throws (to the caller of `defer`); more than two children
+  of one scope; a child opened from a cleanup of a closing scope (the shared closed scope,
+  `child()` of a closed one; `test/scope.test.ts`). The rig runs at 2 cleanups (at 3 its
   plan takes about 2 minutes to draw). Code whose `close()` of a scope still closing runs the
   close again differs from the design only with a third cleanup left after it, so nothing catches
   it today: closing a scope whose close is running is walked, but the real code is never run at 3
@@ -2087,6 +2101,16 @@ bug yet, tracked in #2375:
   parent caught before and the child hands its own errors to its caller, while the design saves the
   child's errors into the parent; both reach the app's close with the same errors, so no check
   tells them apart.
+- **ScopeHolds:** observers and disposables (a cleanup each, so Scope's order is theirs); an async
+  disposal, and whether its failure is reported or thrown to `await using` (it settles after the
+  close returns, so it is no step of the close's; `test/scope.test.ts`); `every`, `'frame'` and
+  `'idle'` (held and let go as a `timeout` is); a timer that fires and a `once` listener that
+  hears (each lets go of itself: no release of the close's, and `test/scope.test.ts` shows a
+  long-lived scope holds none); a non-capture DOM listener (`test/scope.test.ts`); a throw in the
+  listener on the signal (the platform's, never the close's); children (Scope's). One scope, so a
+  close made in app code inside a close finds it closed: how closes nest is Scope's. Its order
+  between what a scope holds and its cleanups (listeners and timers first, in the order they came,
+  then the cleanups) is the code's, walked by the rig, and no promise: the docs say "then the rest".
 - **Federation:** everything but signed calls, the replay memory, a signed request's redirect, a
   peer's page reads as mounts make them, a publish's thaw notices, the deploy thaw, the peer probe
   and the holes that forward to a peer's region endpoints (the list ends "The federation's

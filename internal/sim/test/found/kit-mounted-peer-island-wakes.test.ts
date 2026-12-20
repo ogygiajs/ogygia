@@ -1,12 +1,13 @@
-// FOUND BY THE SIMULATOR (gen 7, 13 of 20 seeds; #1697), shrunk to 1 action:
+// FOUND BY THE SIMULATOR (gen 7, 13 of 20 seeds; #1697), shrunk to 1 action; re-picked as gen 21
+// once a fork mixed its name into its parent's key (#2962):
 // [islands-wake] after tab 0: go to /peer/q0: at rest: https://app.test/peer/q0: <ogygia-region entry="https://peer.test/_app/ogygia/og-region.a09445325122.js" wake="load" ...> showing "n1017 n1017 pressed 0 n1016"
 //
 //   1. tab 0: go to /peer/q0
 //
-// App 7 has no router, and mounts its peer's pages with `mount.kit` in a catchall that prints the
+// App 21 has no router, and mounts its peer's pages with `mount.kit` in a catchall that prints the
 // peer's document with `{@html}`: the page holds the peer's island and no region of its own, and
 // no runtime script ever loaded.
-// (Needs the app built for the simulator: `node src/gen.ts --seed 7`, then `pnpm sim:builds --app ../../apps/sim-gen`; skipped otherwise.)
+// (Needs the app built for the simulator: `node src/gen.ts --seed 21`, then `pnpm sim:builds --app ../../apps/sim-gen`; skipped otherwise.)
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -14,7 +15,7 @@ import { signature } from '../../src/ci.ts';
 import type { Plan } from '../../src/cli.ts';
 
 const APP = fileURLToPath(new URL('../../../../apps/sim-gen', import.meta.url));
-const GEN: number | null = 7;
+const GEN: number | null = 21;
 const ready = ((): boolean => {
 	const built = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'];
 	if (!built.some((b) => existsSync(`${APP}${b}/server/index.js`))) return false;

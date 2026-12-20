@@ -1,9 +1,10 @@
 // FOUND BY THE SIMULATOR (gen 25: unstyled-region on /p3, "no rules for svelte-4flyj5", on every
-// seed that shows /p3). /p3's island (n15) holds a styled held region (n14) the server baked with
+// seed that shows /p3), re-picked as gen 104 once a fork mixed its name into its parent's key
+// (#2962). /p4's island (n39) holds a styled held region (n38) the server baked with
 // its sheet inside it. The island reads the held region's query again once it hydrates, and the
 // repaint lost the sheet: the answer's link was lifted to the head only when no link of that href
 // was in the document, the one inside the region counted, and the morph then took that one out.
-// (Needs the app built for the simulator: `node src/gen.ts --seed 25`, then
+// (Needs the app built for the simulator: `node src/gen.ts --seed 104`, then
 // `pnpm sim:builds --app ../../apps/sim-gen`; skipped otherwise.)
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ import { World } from '../../src/world.ts';
 
 const APP = fileURLToPath(new URL('../../../../apps/sim-gen', import.meta.url));
 const OUTPUT = `${APP}/.svelte-kit/sim-builds/v1`;
-const GEN = 25;
+const GEN = 104;
 const ready = ((): boolean => {
 	if (!existsSync(`${OUTPUT}/server/index.js`)) return false;
 	const plan = `${APP}/src/lib/gen/plan.json`;
@@ -37,7 +38,7 @@ describe.skipIf(!ready)('found: a held region repainted inside an island keeps i
 		});
 		try {
 			const tab = world.tab(world.visitor('v'));
-			await world.go(tab, 'goto', '/p3');
+			await world.go(tab, 'goto', '/p4');
 			await world.rest();
 			const doc = tab.page.mainFrame.document as unknown as Document;
 			const held = doc.querySelector('[data-gen="held-host"] [data-gen="held"]');

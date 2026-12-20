@@ -48,13 +48,31 @@ describe('the random app', () => {
 			);
 			expect(files.filter((f) => f.endsWith('.remote.ts'))).toHaveLength(hosted.length);
 			const read = (f: string) => readFileSync(join(app, 'src', 'lib', 'gen', f), 'utf8');
+			const presets: Record<string, Record<string, string>> = JSON.parse(read('plan.json')).presets;
+			const preset_options = (name: string): Record<string, string> | undefined => {
+				if (name in presets) return presets[name];
+				const kept = /^hole-(2s|30s)(?:-(\w+))?$/.exec(name);
+				if (kept === null) return undefined;
+				return { render: 'deferred', maxAge: kept[1], ...(kept[2] ? { fetch: kept[2] } : {}) };
+			};
+			const with_preset_options = (line: string): string => {
+				const named = /preset: '([^']+)'/.exec(line)?.[1];
+				const options = named === undefined ? undefined : preset_options(named);
+				if (options === undefined) return line;
+				const said = Object.entries(options).map(([k, v]) => `${k}: '${v}'`);
+				return line.replace(/with \{[^}]*\}/, `with { ${said.join(', ')} }`);
+			};
 			for (const n of nodes)
 				for (const c of n.children) {
-					const line = read(`N${n.id}.svelte`)
-						.split('\n')
-						.find((l) =>
-							l.includes(`import ${c.kind === 'held' || c.kind === 'live' ? 'H' : 'N'}${c.id} `)
-						)!;
+					const line = with_preset_options(
+						read(`N${n.id}.svelte`)
+							.split('\n')
+							.find((l) =>
+								l.includes(`import ${c.kind === 'held' || c.kind === 'live' ? 'H' : 'N'}${c.id} `)
+							)!
+					);
+					if (c.margin) expect(line).toContain(`margin: '${c.margin}'`);
+					if (c.maxAge) expect(line).toContain(`maxAge: '${c.maxAge}'`);
 					if (c.kind === 'hole') expect(line).toContain("render: 'deferred'");
 					if (c.kind === 'lake') expect(line).toContain("wake: 'none'");
 					if (c.kind === 'island') expect(line).toContain(`wake: '${c.wake}'`);
