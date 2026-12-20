@@ -1,12 +1,12 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
-import { machine } from '@ogygia/machine';
+import { createRun } from '@ogygia/machine';
 import { OgygiaError, warn } from '../messages/server.ts';
 import { request_scope } from '../plugin/request-scope.ts';
 
-const DEV_CHECKS =
+const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
-const CARRY = machine<{ recording: {}; sent: {} }>()({
+const CARRY = $machine<{ recording: {}; sent: {} }>()({
 	name: 'cookie carry',
 	initial: 'recording',
 	steps: { recording: ['sent'], sent: [] }
@@ -167,7 +167,7 @@ export class CookieCarry {
 	readonly #cookies: Cookies;
 	readonly #request: Request;
 	readonly #written: readonly Written[];
-	readonly #m = CARRY.create();
+	readonly #m = createRun(CARRY);
 
 	private constructor(event: RequestEvent, written: readonly Written[]) {
 		this.#cookies = event.cookies;
@@ -235,7 +235,7 @@ export class CookieCarry {
 		this.#cookies.set = (name) => {
 			throw new OgygiaError('cookie_after_answer', { name });
 		};
-		if (DEV_CHECKS) {
+		if (RULES) {
 			const early = set_before(
 				this.#request,
 				this.#cookies,
@@ -270,5 +270,5 @@ export class CookieCarry {
 /** Says, in dev, that a new visitor id could not be stored in its cookie (the answer that would
  *  carry it had left): the id still serves this render. */
 export function visitor_not_saved(cookie: string, cause: unknown): void {
-	if (DEV_CHECKS) warn('visitor_not_saved', { cookie }, cause);
+	if (RULES) warn('visitor_not_saved', { cookie }, cause);
 }
