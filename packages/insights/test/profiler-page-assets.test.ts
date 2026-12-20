@@ -8,6 +8,7 @@ import {
 	tag_attrs,
 	weigh_assets,
 	runtime_scripts,
+	assets_diff,
 	type Weight
 } from '../src/page-assets.ts';
 import { next_tag } from '@ogygia/core/internal/instruments';
@@ -257,5 +258,17 @@ describe('runtime_scripts', () => {
 		expect(r.files).toBe(3);
 		expect(r.island_entries).toBe(1);
 		expect(r.by.map((b) => b.who)).toEqual(['this app', 'cdn.example lib']);
+	});
+});
+
+describe('assets_diff', () => {
+	test('two chunks whose module lists read alike when joined are two files', () => {
+		const at = (contains: string[]) => ({
+			assets: [{ url: '/c.js', kind: 'script', bytes: 10_000, contains }],
+			totals: { js: 10_000, lazy_js: 0 }
+		});
+		const d = assets_diff(at(['a|b']), at(['a', 'b']));
+		expect(d.added.map((x) => x.contains)).toEqual([['a', 'b']]);
+		expect(d.removed.map((x) => x.contains)).toEqual([['a|b']]);
 	});
 });

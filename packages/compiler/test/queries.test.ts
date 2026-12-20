@@ -365,6 +365,39 @@ describe('queries', () => {
 		expect(same([1], { 0: 1 })).toBe(false);
 		expect(same(undefined, null)).toBe(false);
 	});
+
+	test('two different Dates, RegExps or URLs are not the same answer', () => {
+		expect(same(new Date(1), new Date(2))).toBe(false);
+		expect(same(/a/, /b/)).toBe(false);
+		expect(same(new URL('https://example.com/a'), new URL('https://example.com/b'))).toBe(false);
+		expect(same({ at: new Date(1) }, { at: new Date(2) })).toBe(false);
+		expect(same(Object.create(null), Object.create(null))).toBe(true);
+	});
+
+	test('an answer that is now a different Date has moved: its readers run again', () => {
+		const cells = new Map<string, number>();
+		let reads = 0;
+		const cell = input(
+			'cell',
+			(k: string) => k,
+			(k: string) => cells.get(k) ?? 0
+		);
+		const when = derived(
+			'when',
+			(k: string) => k,
+			(cx, k: string) => new Date(cx.get(cell, k))
+		);
+		const shown = derived(
+			'shown',
+			(k: string) => k,
+			(cx, k: string) => (reads++, cx.get(when, k).getTime())
+		);
+		const db = new Queries('test');
+		expect(db.get(shown, 'a')).toBe(0);
+		db.set(cell, 'a', 5);
+		expect(db.get(shown, 'a')).toBe(5);
+		expect(reads).toBe(2);
+	});
 });
 
 // ── Kit's route answers: dev (one reader told of each edit) matches a cold start ──────────────
