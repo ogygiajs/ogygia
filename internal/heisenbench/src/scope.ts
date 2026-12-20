@@ -52,6 +52,9 @@ const INERT: readonly RegExp[] = [
 	/^LICENSE$/
 ];
 
+/** The exemption ledger, which the gate step reads at the head of every run. */
+export const LEDGER = 'internal/heisenbench/unmeasured.json';
+
 const CODE_EXT = /\.(?:[cm]?[jt]sx?|svelte|svx)$/;
 const SPEC_RE = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)['"]([^'"\n]+)['"]/g;
 const RELATIVE_RE = /['"`](\.\.?\/[^'"`\s$]*)['"`]/g;
