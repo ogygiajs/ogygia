@@ -47,6 +47,14 @@ export interface FileLockOptions {
 	poll_ms?: number;
 	/** Called at each step of a take, by name: a seam for tests that order processes by hand. */
 	step?: (name: string) => void;
+	/** How a wait asks the system about a holder's process: a seam for tests that reuse a process id by hand. */
+	processes?: Processes;
+}
+
+/** The readers a wait uses to judge a holder: is its process id alive, and when did that process start. */
+interface Processes {
+	alive: (pid: number) => boolean;
+	start_time: (pid: number) => string | null;
 }
 
 interface Holder {
@@ -124,15 +132,17 @@ function parse_holder(text: string): Holder {
 	return { pid: Number.parseInt(line.slice(0, colon), 10), start: line.slice(colon + 1) || null };
 }
 
-function holder_alive(holder: Holder, seen: Map<number, SeenStart>): boolean {
-	if (!(holder.pid > 0) || !process_alive(holder.pid)) {
+const SYSTEM: Processes = { alive: process_alive, start_time };
+
+function holder_alive(holder: Holder, seen: Map<number, SeenStart>, processes: Processes): boolean {
+	if (!(holder.pid > 0) || !processes.alive(holder.pid)) {
 		seen.delete(holder.pid);
 		return false;
 	}
 	if (holder.start === null) return true;
 	let now = seen.get(holder.pid);
 	if (now === undefined || Date.now() - now.at >= START_TRUSTED_MS) {
-		now = { start: start_time(holder.pid), at: Date.now() };
+		now = { start: processes.start_time(holder.pid), at: Date.now() };
 		seen.set(holder.pid, now);
 	}
 	return now.start === null || now.start === holder.start;
@@ -166,6 +176,7 @@ export class FileLock {
 	#wait_ms: number;
 	#poll_ms: number;
 	#step: (name: string) => void;
+	#processes: Processes;
 	#turn: number | null = null;
 
 	constructor(path: string, options: FileLockOptions = {}) {
@@ -173,6 +184,7 @@ export class FileLock {
 		this.#wait_ms = options.wait_ms ?? 20 * 60_000;
 		this.#poll_ms = options.poll_ms ?? 100;
 		this.#step = options.step ?? (() => {});
+		this.#processes = options.processes ?? SYSTEM;
 	}
 
 	/** One try: true when this lock now holds `path`. Ends the turn of a holder that died. */
@@ -191,7 +203,7 @@ export class FileLock {
 				if (turn >= 0 && !existsSync(this.#free(turn))) {
 					const holder = this.#holder(turn);
 					if (holder === null) continue;
-					if (holder_alive(holder, seen)) return false;
+					if (holder_alive(holder, seen, this.#processes)) return false;
 					this.#step('dead holder seen');
 					create(this.#free(turn), null);
 					this.#step('dead holder turn ended');

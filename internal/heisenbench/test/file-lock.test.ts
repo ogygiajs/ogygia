@@ -100,6 +100,49 @@ test('a holder whose process id now belongs to a later process is taken over', (
 	assert.equal(new FileLock(path).try_acquire(), true);
 });
 
+test('a live holder whose process id was reused since a waiter last read its start time keeps the lock', () => {
+	const path = lock_path();
+	const pid = 999_999;
+	plant_holder(path, `${pid}:first start`);
+	let start = 'first start';
+	let alive_calls = 0;
+	const waiter = new FileLock(path, {
+		wait_ms: 200,
+		poll_ms: 5,
+		processes: {
+			alive: () => {
+				alive_calls += 1;
+				if (alive_calls === 2) {
+					writeFileSync(join(path, '0.free'), '');
+					writeFileSync(join(path, '1.held'), `${pid}:second start\n`);
+					start = 'second start';
+				}
+				return true;
+			},
+			start_time: () => start
+		}
+	});
+	assert.throws(() => waiter.acquire(), /waited 200 ms/);
+	assert.ok(alive_calls > 2);
+	assert.ok(!existsSync(join(path, '1.free')), "the waiter ended the live second holder's turn");
+});
+
+test('a floor file that holds no number still lets a second wait take the lock', () => {
+	const path = lock_path();
+	mkdirSync(path, { recursive: true });
+	writeFileSync(join(path, 'floor'), 'not a number\n');
+	execFileSync(
+		process.execPath,
+		[
+			'--input-type=module',
+			'--eval',
+			`const { FileLock } = await import(${JSON.stringify(FILE_LOCK)});
+			for (let i = 0; i < 2; i++) new FileLock(${JSON.stringify(path)}, { wait_ms: 500, poll_ms: 5 }).hold(() => {});`
+		],
+		{ timeout: 5_000 }
+	);
+});
+
 test('a lock file from before start times, holding only a live process id, still holds', () => {
 	const path = lock_path();
 	plant_holder(path, String(process.pid));
