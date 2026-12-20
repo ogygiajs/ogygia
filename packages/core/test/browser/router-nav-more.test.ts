@@ -91,7 +91,9 @@ beforeEach(() => {
 		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
 	});
 	reloads = 0;
-	vi.spyOn(r, 'reload').mockImplementation(() => void reloads++);
+	vi.spyOn(r, 'reload').mockImplementation(() => {
+		reloads++;
+	});
 });
 afterEach(() => {
 	sessionStorage.removeItem('ogygia:soft-refresh-reload');
@@ -136,7 +138,9 @@ test('a commit that throws under a view transition skips the transition', async 
 					ready: Promise.resolve(),
 					finished: Promise.resolve(),
 					updateCallbackDone: Promise.resolve(),
-					skipTransition: () => void skipped++
+					skipTransition: () => {
+						skipped++;
+					}
 				};
 			}) as never
 	);

@@ -27,7 +27,7 @@ function rows(props: Record<string, unknown>) {
 	try {
 		const children = (renderer: { push(html: string): void }) =>
 			(region as unknown as (r: unknown, p: unknown) => void)(renderer, region_props(props));
-		void render(kit_pass, { props: { children } }).body;
+		const _body = render(kit_pass, { props: { children } }).body;
 		tail.render(null, true);
 		return tail.island_rows() ?? [];
 	} finally {

@@ -82,7 +82,7 @@ describe('an identity header a proxy adds is a personal read (a render that read
 			const event = event_with({ [header]: 'alice' });
 			const reads = new ReadSet();
 			observe_reads(event as never, reads);
-			void [...event.request.headers];
+			const _all = [...event.request.headers];
 			expect(reads.perVisitor).toBe('headers');
 		});
 	}
@@ -97,7 +97,7 @@ describe('an identity header a proxy adds is a personal read (a render that read
 		observe_reads(event as never, reads);
 		for (const name of ['accept', 'sec-fetch-user', 'sec-ch-ua', 'x-request-id'])
 			event.request.headers.get(name);
-		void [...event.request.headers];
+		const _all = [...event.request.headers];
 		expect(reads.perVisitor).toBeNull();
 	});
 });

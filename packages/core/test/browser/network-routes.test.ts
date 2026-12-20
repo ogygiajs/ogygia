@@ -22,7 +22,9 @@ it_with_network_routes(
 		const load = (lane: number) => {
 			started++;
 			open++;
-			const done = () => void open--;
+			const done = () => {
+				open--;
+			};
 			const loading = import(/* @vite-ignore */ `/src/ref-sink.ts?lane=${lane}-${started}`);
 			loading.then(done, done);
 			return loading;

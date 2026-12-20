@@ -166,7 +166,9 @@ class World {
 
 	clear(): void {
 		this.epoch++;
-		void invalidate(PATH).then(() => void this.cleared++);
+		void invalidate(PATH).then(() => {
+			this.cleared++;
+		});
 	}
 }
 

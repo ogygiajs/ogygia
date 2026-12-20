@@ -190,7 +190,7 @@ export async function really_read(source: string): Promise<Set<string>> {
 			default: Parameters<typeof render>[0];
 		};
 		// (the render runs when its body is read)
-		void render(mod.default, { props: {} }).body;
+		const _body = render(mod.default, { props: {} }).body;
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

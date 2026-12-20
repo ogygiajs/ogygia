@@ -46,7 +46,7 @@ describe('a weak reference made in a run', () => {
 		const SimWeakRef = realm.WeakRef as WeakRefConstructor;
 		const real = await (async () => {
 			const target = { payload: Array.from({ length: 1000 }, () => 1) };
-			void new SimWeakRef(target);
+			const _held = new SimWeakRef(target);
 			return new WeakRef(target);
 		})();
 

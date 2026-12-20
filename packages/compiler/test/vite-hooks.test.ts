@@ -315,7 +315,12 @@ describe('the config hook', () => {
 		app();
 		write('node_modules/x-tool/package.json', JSON.stringify({ name: 'x-tool' }));
 		let built = 0;
-		const listed = definePlugin({ name: 'x-tool', build: () => void built++ });
+		const listed = definePlugin({
+			name: 'x-tool',
+			build: () => {
+				built++;
+			}
+		});
 		await setup('build', { plugins: [listed] });
 		expect(built).toBe(1);
 		await setup('build', { plugins: [listed], options: { standalone: true } });
@@ -1851,7 +1856,13 @@ describe('the build legs', () => {
 		const plugin = definePlugin({
 			name: 'x-tool',
 			build: (b) =>
-				void b.markup({ extensions: ['.svx'], text: () => [], scan: () => void scans++ })
+				void b.markup({
+					extensions: ['.svx'],
+					text: () => [],
+					scan: () => {
+						scans++;
+					}
+				})
 		});
 		await begin((await setup('build', { plugins: [plugin] })).p, 'ssr', 'client');
 		expect(scans).toBe(1);

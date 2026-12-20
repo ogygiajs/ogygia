@@ -73,11 +73,11 @@ describe('plainFlights: flights() with no world, weigh, touches or key of two fi
 	it('takes none of them in its types', () => {
 		const run = () => 1;
 		// @ts-expect-error -- a world is flights()'s
-		void (() => plainFlights({ run, world: world() }));
+		const _world = () => plainFlights({ run, world: world() });
 		// @ts-expect-error -- a weigh is flights()'s
-		void (() => plainFlights({ run, weigh: () => 1, max: 10 }));
+		const _weigh = () => plainFlights({ run, weigh: () => 1, max: 10 });
 		// @ts-expect-error -- a key of two fields is flights()'s
-		void (() => plainFlights.keyed<{ a: string; b: string }>()({ key: ['a', 'b'], run }));
+		const _key = () => plainFlights.keyed<{ a: string; b: string }>()({ key: ['a', 'b'], run });
 		expect(true).toBe(true);
 	});
 });

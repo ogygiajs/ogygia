@@ -74,7 +74,9 @@ test('a nested region that is not armed hands the event to the armed region abov
 	arm_interaction(
 		outer,
 		() => {},
-		() => void fired++,
+		() => {
+			fired++;
+		},
 		lifeOf(page)
 	);
 	inner.querySelector('button')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -88,7 +90,9 @@ test('disarm forgets the region: later events pass through untouched', () => {
 	const disarm = arm_interaction(
 		gone,
 		() => {},
-		() => void fired++,
+		() => {
+			fired++;
+		},
 		lifeOf(page)
 	);
 	disarm();

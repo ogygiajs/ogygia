@@ -215,8 +215,6 @@ const _docData: App['/docs/[slug]']['data'] = { user: 'x', nav: ['a'], doc: 'y' 
 const _shell: App['(app)']['data'] = { user: 'x' };
 const _section: App['(docs)']['data'] = { user: 'x', nav: ['a'] };
 
-void [_home, _postParams, _bad, _form, _noForm, _search, _docData, _shell, _section];
-
 // Exact shapes: search is the schema's output; form unwraps fail(status, F) to F, null with no
 // actions; an endpoint that returns a raw Response has an unknown payload.
 expect_type<Equal<App['/search']['search'], { q: string }>>(true);

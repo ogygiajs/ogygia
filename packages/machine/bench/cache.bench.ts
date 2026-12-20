@@ -45,7 +45,9 @@ bench(
 		let heard = 0;
 		const noticed = cache<string, number>({
 			max: c.size + 1,
-			onEvict: () => void heard++
+			onEvict: () => {
+				heard++;
+			}
 		});
 		for (const [k, v] of c.entries()) noticed.set(k, v);
 		noticed.clear();

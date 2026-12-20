@@ -531,7 +531,11 @@ describe('pages — a thrown error finds its boundary', () => {
 
 	it('a POST to a named action the page does not have answers 404 and runs no action (the default included)', async () => {
 		let ran = 0;
-		const app = await branch({ action: () => void ran++ });
+		const app = await branch({
+			action: () => {
+				ran++;
+			}
+		});
 		const res = (await app.fetch(req('/p?/delete', { method: 'POST', body: new FormData() })))!;
 		expect(res.status).toBe(404);
 		expect(ran).toBe(0);

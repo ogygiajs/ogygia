@@ -435,7 +435,7 @@ export const registry = [RawX, WakeX, LoadY, WakeX2];
 					js: Record<string, string[]>;
 					css: Record<string, string[]>;
 				};
-				const portableEntry = `/_app/ogygia/og-region.${counterFacades[0]?.match(OG_REGION_HASH_RE)?.[1] ?? ''}.js`;
+				const _portableEntry = `/_app/ogygia/og-region.${counterFacades[0]?.match(OG_REGION_HASH_RE)?.[1] ?? ''}.js`;
 				// Presence of deps handoff proves generateBundle walked Rolldown OutputChunk.imports.
 				// Shape is `{ js: { entry: [...] }, css: { entry: [...] } }`.
 				const jsKeys = Object.keys(deps.js ?? {});
@@ -444,7 +444,6 @@ export const registry = [RawX, WakeX, LoadY, WakeX2];
 					jsKeys.some((k) => k.includes('og-region.')),
 					`${jsKeys.length} js entries, ${Object.keys(deps.css ?? {}).length} css entries`
 				);
-				void portableEntry;
 			}
 		}
 	});

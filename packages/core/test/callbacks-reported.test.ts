@@ -98,7 +98,9 @@ describe("an app's callback that throws is reported, and the rest still run", ()
 			// (an after hook is called at once with the page it was added on)
 			vi.stubGlobal('location', new URL('http://app.test/a'));
 			router.afterNavigate(boom('after'));
-			router.afterNavigate(() => void after_ran++);
+			router.afterNavigate(() => {
+				after_ran++;
+			});
 		});
 		expect(messages(added)).toEqual(['after']);
 		const after = reported(() => router.run_after(from, to, 'link'));

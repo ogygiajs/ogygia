@@ -124,7 +124,9 @@ export class ValkeyStore implements PostrenderStore {
 
 	async evictWhere({ prefix }: { prefix: string }): Promise<void> {
 		const p = normalize_prefix(prefix);
-		await this.#scan_prefix(subtree_prefix(p), async (keys) => void (await this.#speak.del(keys)));
+		await this.#scan_prefix(subtree_prefix(p), async (keys) => {
+			await this.#speak.del(keys);
+		});
 		await this.#speak.del([KEY_NS + p]);
 	}
 

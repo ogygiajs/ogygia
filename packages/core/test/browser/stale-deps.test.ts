@@ -16,7 +16,9 @@ afterEach(() => {
 
 test('two islands that fail to import together reload the tab once', async () => {
 	let reloads = 0;
-	const reload = () => void reloads++;
+	const reload = () => {
+		reloads++;
+	};
 	await Promise.all([
 		recover_from_stale_deps('/a.js', reload),
 		recover_from_stale_deps('/b.js', reload)
@@ -27,7 +29,9 @@ test('two islands that fail to import together reload the tab once', async () =>
 test('an entry the server no longer serves is a real missing module: no reload, the error stays', async () => {
 	window.fetch = async () => new Response('', { status: 404 });
 	let reloads = 0;
-	await recover_from_stale_deps('/gone.js', () => void reloads++);
+	await recover_from_stale_deps('/gone.js', () => {
+		reloads++;
+	});
 	expect(reloads).toBe(0);
 });
 
@@ -41,7 +45,9 @@ test('with no session storage nothing could stop the next page reloading too: no
 	});
 	try {
 		let reloads = 0;
-		await recover_from_stale_deps('/a.js', () => void reloads++);
+		await recover_from_stale_deps('/a.js', () => {
+			reloads++;
+		});
 		expect(reloads).toBe(0);
 	} finally {
 		if (own) Object.defineProperty(window, 'sessionStorage', own);
@@ -56,14 +62,18 @@ test('code from an origin the page loads no code from is never fetched to confir
 		return new Response('export {}', { status: 200 });
 	};
 	let reloads = 0;
-	await recover_from_stale_deps('https://elsewhere.example.com/a.js', () => void reloads++);
+	await recover_from_stale_deps('https://elsewhere.example.com/a.js', () => {
+		reloads++;
+	});
 	expect(asked).toEqual([]);
 	expect(reloads).toBe(0);
 });
 
 test('a failure after the reload was asked for, in the same page, asks for none', async () => {
 	let reloads = 0;
-	const reload = () => void reloads++;
+	const reload = () => {
+		reloads++;
+	};
 	await recover_from_stale_deps('/a.js', reload);
 	await recover_from_stale_deps('/b.js', reload);
 	expect(reloads).toBe(1);

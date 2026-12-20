@@ -269,7 +269,7 @@ function render_in_kit_pass(list: Array<Record<string, unknown>>) {
 	};
 	// `render()`'s body is LAZY — read it, or nothing renders
 	const out = render(kit_pass, { props: { children } });
-	void out.body;
+	const _body = out.body;
 	return out;
 }
 const island = (props: Record<string, unknown>) =>

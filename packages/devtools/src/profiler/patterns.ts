@@ -3111,8 +3111,6 @@ function look_inside(
 		const hit = try_lines(def.path, fb.start, fb.lines, per_item, true);
 		if (hit) return hit;
 	}
-	void body;
-	void svelte;
 	return undefined;
 }
 
