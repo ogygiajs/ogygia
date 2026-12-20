@@ -245,13 +245,12 @@ test('on adapter-auto, the message says to list the platform adapter itself: aut
 	);
 });
 
-test("only an app that lists vercel() gets the output check, run after the server build's other closeBundle hooks", () => {
+test('only an app that lists vercel() gets the output check, and only in a build', () => {
 	expect(image({}).map((p) => p.name)).not.toContain('@ogygia/image:vercel-config');
 	const check = image({ encoder: [vercel(), sharp()] }).find(
 		(p) => p.name === '@ogygia/image:vercel-config'
 	)!;
 	expect(check.apply).toBe('build');
-	expect(check.closeBundle).toMatchObject({ order: 'post', sequential: true });
 });
 
 test("in a real build, the output check starts only once the adapter's closeBundle, which writes the output config, is over, even listed after it", async () => {

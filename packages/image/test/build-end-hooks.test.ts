@@ -705,11 +705,6 @@ test("in a real build, the server leg's end starts only once Kit 2's writeBundle
 	expect(await end_order(loader, 'writeBundle')).toEqual(['kit starts', 'kit over', 'ours starts']);
 });
 
-test("the server leg's end comes after Kit's writeBundle, which prerenders on Kit 2", () => {
-	const loader = app.bundle(false).plugin('@ogygia/image:load');
-	expect(loader.writeBundle).toMatchObject({ order: 'post', sequential: true });
-});
-
 test('Kit 2 watch rebuilds that fail to compile after one whose images could not be made say nothing of it (its own build did), fail no close (Vite catches nothing there) and find no marked page', async () => {
 	const server = await kit2(true);
 	app.names('gone.jpg');
