@@ -160,6 +160,7 @@ export function vercel_config_check(
 		},
 		closeBundle: {
 			order: 'post',
+			// oxlint-disable-next-line typescript/no-deprecated -- removed in its own change, see PR body
 			sequential: true,
 			handler() {
 				if (!encoder || !config?.build.ssr) return;

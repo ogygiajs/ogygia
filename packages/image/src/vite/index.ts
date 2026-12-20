@@ -519,6 +519,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		},
 		writeBundle: {
 			order: 'post',
+			// oxlint-disable-next-line typescript/no-deprecated -- removed in its own change, see PR body
 			sequential: true,
 			async handler(out) {
 				if (!paths || !config || !server_build(this)) return;
