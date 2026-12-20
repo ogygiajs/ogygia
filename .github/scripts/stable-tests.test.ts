@@ -1,6 +1,14 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { judge, plan, read_report, runs_for, WALKS_A_DESIGN } from './stable-tests.ts';
+import {
+	judge,
+	plan,
+	read_report,
+	runs_for,
+	walks_a_design,
+	WALKS_A_DESIGN
+} from './stable-tests.ts';
 
 const CONFIGS = new Set(['packages/core', 'packages/machine', 'internal/sim']);
 
@@ -103,4 +111,10 @@ test('a test file that walks a design is not repeated, its neighbours still are'
 		(file) => walks.has(file)
 	);
 	assert.deepEqual(Object.fromEntries(groups), { 'packages/core': ['test/a.test.ts'] });
+});
+
+test('a rig file that races a timer of its own is still repeated', () => {
+	const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+	assert.ok(walks_a_design(read('packages/core/test/browser/formal-region-wake.test.ts')));
+	assert.ok(!walks_a_design(read('packages/core/test/browser/formal-rig-slow-download.test.ts')));
 });
