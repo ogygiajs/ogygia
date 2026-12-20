@@ -1122,6 +1122,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/datashake
     devDependencies:
+      '@ogygia/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
