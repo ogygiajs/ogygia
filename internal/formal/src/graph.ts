@@ -5,7 +5,8 @@
  * `Edges` on each step it takes), so the graph is the checker's own, never a second reading of the
  * design.
  *
- * `walks` covers it: walks from the start that, between them, take every step of the graph.
+ * `walks` covers it: walks from the start that, between them, take every pair of steps of the graph
+ * one right after the other, so every step too (1-switch coverage, Chow 1978).
  */
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { run_check } from './checker.ts';
@@ -94,10 +95,8 @@ export function state_graph(
 }
 
 /**
- * Walks that between them take every step of `g`: each starts at a start state, takes a step not
- * yet taken while there is one, else goes by the fewest steps to the nearest state that has one,
- * and ends where none is left within reach. `ends_at(state)` says where a walk may end (a rig ends
- * a walk only where nothing of the code's is half done): a walk goes on to the nearest such state.
+ * The steps out of each state that `may` allows, and the fewest of them from a state to the
+ * nearest one `done` says (null when none is in reach).
  */
 function paths(g: Graph, may: (e: number) => boolean = () => true) {
 	const out_of = g.states.map((): number[] => []);
@@ -152,32 +151,125 @@ export function walks_through(
 	};
 }
 
+/**
+ * Walks that between them take every pair of steps of `g` one right after the other (and each step
+ * a walk can start with as its first): each starts at a start state, takes a step that makes a
+ * pair not yet taken while there is one (one whose own pairs are not all taken first), else goes
+ * by the fewest steps to the nearest such step, and ends where none is left within reach. So each
+ * step is taken too. `ends_at(state)` says where a walk may end (a rig ends a walk only where
+ * nothing of the code's is half done): a walk goes on to the nearest such state.
+ */
 export function walks(g: Graph, ends_at: (s: State) => boolean = () => true): number[][] {
 	const { out_of, path_to } = paths(g);
-	const untaken = new Set(g.edges.map((_, e) => e));
+	const count = g.edges.length;
+	const place = new Int32Array(count);
+	for (const out of out_of) out.forEach((e, i) => (place[e] = i));
+	const first = new Int32Array(count + 1);
+	g.edges.forEach(([, to], e) => (first[e + 1] = first[e]! + out_of[to]!.length));
+	const taken = new Uint8Array(first[count]!);
+	const left = Int32Array.from(g.edges, ([, to]) => out_of[to]!.length);
+	const starts = new Set(g.init.flatMap((s) => out_of[s]!));
+	let todo = taken.length + starts.size;
+	const open = (last: number, e: number) =>
+		last < 0 ? starts.has(e) : taken[first[last]! + place[e]!] === 0;
+	const take = (last: number, e: number) => {
+		if (!open(last, e)) return;
+		todo--;
+		if (last < 0) starts.delete(e);
+		else {
+			taken[first[last]! + place[e]!] = 1;
+			left[last]!--;
+		}
+	};
+	const back = new Int32Array(count);
+	const seen = new Uint32Array(count);
+	let round = 0;
+	const jump = (here: number): number[] | null => {
+		round++;
+		const line: number[] = [];
+		for (const e of out_of[here]!) {
+			seen[e] = round;
+			back[e] = -1;
+			line.push(e);
+		}
+		for (let i = 0; i < line.length; i++) {
+			const p = line[i]!;
+			const to = g.edges[p]![1];
+			if (left[p]! > 0) {
+				const steps = [out_of[to]!.find((e) => open(p, e))!];
+				for (let at = p; at >= 0; at = back[at]!) steps.unshift(at);
+				return steps;
+			}
+			for (const e of out_of[to]!) {
+				if (seen[e] === round) continue;
+				seen[e] = round;
+				back[e] = p;
+				line.push(e);
+			}
+		}
+		return null;
+	};
+	const next = (last: number, here: number): number[] | null => {
+		let found = -1;
+		for (const e of out_of[here]!) {
+			if (!open(last, e)) continue;
+			if (left[e]! > 0) return [e];
+			if (found < 0) found = e;
+		}
+		return found >= 0 ? [found] : jump(here);
+	};
 	const result: number[][] = [];
-	while (untaken.size > 0) {
-		const start = g.init.find((i) => path_to(i, (s) => out_of[s]!.some((e) => untaken.has(e))));
-		if (start === undefined) break;
+	while (todo > 0) {
+		let start = -1;
+		let steps: number[] | null = null;
+		for (const s of g.init) {
+			steps = next(-1, s);
+			if (steps !== null) {
+				start = s;
+				break;
+			}
+		}
+		if (steps === null) break;
 		const walk = [start];
 		let here = start;
-		for (;;) {
-			const next = out_of[here]!.find((e) => untaken.has(e));
-			const steps =
-				next !== undefined ? [next] : path_to(here, (s) => out_of[s]!.some((e) => untaken.has(e)));
-			if (steps === null) break;
+		let last = -1;
+		while (steps !== null) {
 			for (const e of steps) {
-				untaken.delete(e);
+				take(last, e);
+				last = e;
 				here = g.edges[e]![1];
 				walk.push(here);
 			}
+			steps = next(last, here);
 		}
-		const home = path_to(here, (s) => ends_at(g.states[s]!));
-		for (const e of home ?? []) {
-			untaken.delete(e);
+		for (const e of path_to(here, (s) => ends_at(g.states[s]!)) ?? []) {
+			take(last, e);
+			last = e;
 			walk.push(g.edges[e]![1]);
 		}
 		result.push(walk);
 	}
 	return result;
+}
+
+/** How much of `g` `ws` walk: its steps taken of all, and its pairs of steps one right after the
+ *  other taken of all (every step is reached from a start, so every pair is too). It keys a step by
+ *  its two states, so two edges between the same two states would count as one; `state_graph` lists
+ *  each such step once. */
+export function coverage(
+	g: Graph,
+	ws: readonly (readonly number[])[]
+): { steps: readonly [number, number]; pairs: readonly [number, number] } {
+	const out_of = g.states.map((): number[] => []);
+	for (const [a, b] of g.edges) out_of[a]!.push(b);
+	let pairs = 0;
+	for (const [, b] of g.edges) pairs += out_of[b]!.length;
+	const steps = new Set<string>();
+	const taken = new Set<string>();
+	for (const w of ws)
+		for (let i = 1; i < w.length; i++) {
+			steps.add(`${w[i - 1]}>${w[i]}`);
+			if (i > 1) taken.add(`${w[i - 2]}>${w[i - 1]}>${w[i]}`);
+		}
+	return { steps: [steps.size, g.edges.length], pairs: [taken.size, pairs] };
 }

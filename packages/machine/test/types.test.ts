@@ -1,4 +1,4 @@
-// Type tests: `tsc -p test` (the package's `check`) fails when a line marked @ts-expect-error
+// Type tests: `tsrs -p test` (the package's `check`) fails when a line marked @ts-expect-error
 // compiles, or when an expectTypeOf does not hold. The bodies under `compile_only` never run.
 import { describe, expectTypeOf, it } from 'vitest';
 import {

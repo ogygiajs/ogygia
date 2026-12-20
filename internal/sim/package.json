@@ -8,7 +8,7 @@
 		"sim:long": "node --experimental-vm-modules --no-warnings --import ../heisenbench/src/macro-hook.ts src/cli.ts --long",
 		"sim:builds": "node --no-warnings src/builds.ts",
 		"sim:gen": "node --no-warnings src/gen.ts",
-		"check": "tsc -p . && vitest run",
+		"check": "tsrs -p . && vitest run",
 		"test": "vitest run"
 	},
 	"dependencies": {
@@ -23,7 +23,7 @@
 		"parse5": "catalog:sim",
 		"periscopic": "catalog:",
 		"rolldown": "catalog:",
-		"typescript": "catalog:tsgo",
+		"tsrs": "catalog:",
 		"vitest": "catalog:"
 	}
 }

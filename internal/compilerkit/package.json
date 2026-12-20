@@ -22,7 +22,7 @@
 		"./package.json": "./package.json"
 	},
 	"scripts": {
-		"check": "tsc -p . && vitest run",
+		"check": "tsrs -p . && vitest run",
 		"test": "vitest run"
 	},
 	"dependencies": {
@@ -34,6 +34,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
+		"tsrs": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:"
 	}
