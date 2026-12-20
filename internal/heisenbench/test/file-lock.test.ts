@@ -107,7 +107,11 @@ test('a taker whose view went stale while old turns were removed never takes a r
 			assert.equal(live.try_acquire(), true);
 		}
 	});
-	assert.equal(late.try_acquire(), false, 'a stale taker took a removed turn while a live one held');
+	assert.equal(
+		late.try_acquire(),
+		false,
+		'a stale taker took a removed turn while a live one held'
+	);
 	assert.ok(paused);
 	live.release();
 	assert.equal(late.try_acquire(), true);
