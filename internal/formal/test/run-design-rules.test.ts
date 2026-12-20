@@ -27,6 +27,7 @@ describe('pnpm formal', () => {
 						liveness: [],
 						bugs: mailbox.bugs.filter((b) => b.breaks !== 'GetsItsTurn'),
 						unread: {
+							...mailbox.unread,
 							'MailboxPromise!AsksATurn': 'a test: its liveness property left out',
 							'MailboxPromise!GetsATurn': 'a test: its liveness property left out'
 						}
