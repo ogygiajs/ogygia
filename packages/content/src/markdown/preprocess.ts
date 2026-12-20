@@ -40,6 +40,7 @@ import {
 import { markdown_env } from './snippet.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { encode_parts } from '@ogygia/core/internal/instruments';
 import type { MarkdownOptions } from './index.ts';
 
 /** Default file extensions handled by {@link markdown}. */
@@ -212,7 +213,7 @@ export function markdown_group(
 	const fence_key = (): string[] =>
 		(config_key ??= fence_config_key(cfg, pipeline, code?.cacheSalt, installed_now()));
 	const doc_sig = (extensions_now: readonly MarkdownExtension[]) => {
-		fixed_sig ??= [
+		fixed_sig ??= encode_parts([
 			String(region_mode),
 			String(read_as),
 			String(headingIds),
@@ -225,12 +226,12 @@ export function markdown_group(
 			cache_identity(parsePlugins),
 			cache_identity({ templates, defaultTemplate, selectTemplate, math }),
 			...fence_key()
-		].join('\0');
-		return [
+		]);
+		return encode_parts([
 			fixed_sig,
-			pipeline.variants.map((g) => g.cache_key ?? '').join(','),
-			extensions_now.map((e) => `${e.name}:${e.cache_key()}`).join(',')
-		].join('\0');
+			encode_parts(pipeline.variants.map((g) => g.cache_key ?? '')),
+			encode_parts(extensions_now.flatMap((e) => [e.name, e.cache_key()]))
+		]);
 	};
 
 	const group: PreprocessorGroup = {

@@ -37,3 +37,12 @@ describe('RegionStore', () => {
 		expect(fences.get(key)).toBeNull();
 	});
 });
+
+describe('RegionStore addresses', () => {
+	it('two different part lists give different keys, even when a part holds the separator', () => {
+		const store = new RegionStore('x');
+		expect(store.key(['a\0b'])).not.toBe(store.key(['a', 'b']));
+		expect(store.key(['a\0', 'b'])).not.toBe(store.key(['a', '\0b']));
+		expect(store.key(['', ''])).not.toBe(store.key(['\0']));
+	});
+});
