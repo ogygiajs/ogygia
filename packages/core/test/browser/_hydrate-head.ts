@@ -7,6 +7,7 @@ import { load_devalue } from '../../src/runtime/devalue-lane.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 import Counter from './fixtures/Counter.svelte';
 
+/** The Counter fixture, as the module a region's entry loads. */
 export const counter = { default: Counter as unknown as Component<Record<string, unknown>> };
 const HEAD = '<!--svelte-1abc23--><meta name="x"><!---->';
 
