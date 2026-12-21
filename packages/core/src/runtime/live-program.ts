@@ -117,29 +117,15 @@ export async function apply_live(
 	const interactive = !!desc.hydrate && !!desc.module;
 
 	if (!interactive) {
+		const address = desc.url ? link.frameAddress(desc.url) : null;
 		const now = live.now;
-		const bound = now.kind === 'static' ? now.bound : { address: null };
-		if (now.kind !== 'static') live.$go('static', { bound });
+		if (now.kind !== 'static' || now.bound.address !== address) {
+			live.$go('static', { bound: { address } });
+			if (address !== null) listen_at(el, address, st, link);
+		}
 		const boot = boot_link();
-		const subscribe = boot[L_FRAMES_SUBSCRIBE];
 		const peek = boot[L_FRAMES_PEEK];
 		const ticket = boot[L_FRAMES_TICKET];
-		if (desc.url && bound.address === null) {
-			const box = link.box(el);
-			const address = link.frameAddress(desc.url);
-			const off = subscribe?.(address, (f) => {
-				box.post((t) => {
-					if (link.older_by(f, st.painted) !== null) return;
-					st.painted = link.stands_at(st.painted, f);
-					return morph_live(el, f.html, t, link);
-				});
-			});
-			if (off) {
-				bound.address = address;
-				live.visit().defer(off);
-			}
-		}
-		const address = desc.url ? link.frameAddress(desc.url) : null;
 		const stored = address && peek ? peek(address) : null;
 		const mine = address && ticket ? (desc.written ??= { v: ticket(address) }) : null;
 		const held = stored === null || (stored.v === mine?.v && stored.d === mine.d) ? null : stored;
@@ -186,6 +172,20 @@ export async function apply_live(
 	if (HOOK_ANSWER_PLACED) hooks().answerPlaced!({ el });
 	link.init_shadow_registries(el);
 	await live_hydrate(el, desc.props, mine, desc.module, pending, turn, link);
+}
+
+// @why a static tick at another address is a new visit: the old address's subscription, and a frame it queued, end with the old one (test: test/browser/live-static-switch-address.test.ts › an old address refresh queued before the switch does not paint over the new address)
+function listen_at(el: HTMLElement, address: string, st: LiveState, link: LiveLink): void {
+	const visit = link.live(el).visit();
+	const box = link.box(el);
+	const off = boot_link()[L_FRAMES_SUBSCRIBE]?.(address, (f) => {
+		box.post((t) => {
+			if (visit.closed || link.older_by(f, st.painted) !== null) return;
+			st.painted = link.stands_at(st.painted, f);
+			return morph_live(el, f.html, t, link);
+		});
+	});
+	if (off) visit.defer(off);
 }
 
 async function morph_live(
