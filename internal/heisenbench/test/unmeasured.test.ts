@@ -35,7 +35,7 @@ function gate(out: string, path: 'relative' | 'absolute' = 'relative'): SpawnSyn
 /** The gate's inventory ids, from a run into `out`. */
 function inventory_ids(out: string, path: 'relative' | 'absolute' = 'relative'): string[] {
 	const run = gate(out, path);
-	assert.equal(run.status, 0, `the gate failed:\n${run.stderr}`);
+	assert.equal(run.status, 0, `the gate failed:\n${run.stdout}${run.stderr}`);
 	const inventory = JSON.parse(readFileSync(join(out, 'inventory.json'), 'utf8')) as {
 		functions: { id: string }[];
 	};
@@ -59,7 +59,7 @@ test("the gate names a core file's functions as its macros compile them: the cod
 test('an absolute --out outside the repository is printed as that path, never as one relative to the repository', () => {
 	const out = temp_out();
 	const run = gate(out, 'absolute');
-	assert.equal(run.status, 0, `the gate failed:\n${run.stderr}`);
+	assert.equal(run.status, 0, `the gate failed:\n${run.stdout}${run.stderr}`);
 	assert.ok(run.stdout.includes(`see ${join(out, 'gate.md')}`), run.stdout);
 });
 
@@ -87,7 +87,7 @@ test('a scoped run picks every contracted function and the benches and packages 
 		cwd: REPO_ROOT,
 		encoding: 'utf8'
 	});
-	assert.equal(run.status, 0, `the gate failed:\n${run.stderr}`);
+	assert.equal(run.status, 0, `the gate failed:\n${run.stdout}${run.stderr}`);
 	const plan = JSON.parse(readFileSync(join(out, 'plan.json'), 'utf8')) as {
 		everything?: string;
 		checked: string[];
