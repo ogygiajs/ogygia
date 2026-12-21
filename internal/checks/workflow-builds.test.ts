@@ -898,3 +898,55 @@ test('a subshell keeps its cd; bash -c, env, nohup and npm test are read; workfl
 		'w.yml › workflow-default › pnpm exec vitest run'
 	]);
 });
+
+test('a vite build needs only what its config and src load, not e2e or bench files', () => {
+	const doc = parse(dedent`
+		jobs:
+		  app:
+		    steps:
+		      - run: pnpm turbo run build --filter=palaestra^...
+		      - working-directory: apps/palaestra
+		        run: node node_modules/vite/bin/vite.js build
+	`) as Workflow;
+	assert.deepEqual(unbuilt('w.yml', doc), []);
+});
+
+test('node -r, --loader and --import=x are traced, and npm --prefix, npm run, sh -c and env -u are read', () => {
+	const dir = scratch({ 'plain.ts': 'console.log(1);\n' });
+	const doc = parse(dedent`
+		jobs:
+		  require:
+		    steps:
+		      - working-directory: ${dir}
+		        run: node -r @ogygia/core/plugin/utils plain.ts
+		  loader:
+		    steps:
+		      - working-directory: ${dir}
+		        run: node --loader @ogygia/core/plugin/utils plain.ts
+		  import-inline:
+		    steps:
+		      - working-directory: ${dir}
+		        run: node --import=@ogygia/core/plugin/utils plain.ts
+		  npm-prefix:
+		    steps:
+		      - run: npm --prefix packages/core test
+		  npm-run:
+		    steps:
+		      - run: cd packages/core && npm run test
+		  sh-c:
+		    steps:
+		      - run: sh -c "pnpm -C packages/core test"
+		  env-u:
+		    steps:
+		      - run: env -u CI pnpm -C packages/core test
+	`) as Workflow;
+	assert.deepEqual(unbuilt('w.yml', doc), [
+		'w.yml › require › node -r @ogygia/core/plugin/utils plain.ts',
+		'w.yml › loader › node --loader @ogygia/core/plugin/utils plain.ts',
+		'w.yml › import-inline › node --import=@ogygia/core/plugin/utils plain.ts',
+		'w.yml › npm-prefix › npm --prefix packages/core test',
+		'w.yml › npm-run › cd packages/core && npm run test',
+		'w.yml › sh-c › sh -c "pnpm -C packages/core test"',
+		'w.yml › env-u › env -u CI pnpm -C packages/core test'
+	]);
+});
