@@ -13,3 +13,8 @@ export function write_faults(app: string, faults: object): void {
 	fs.writeFileSync(next, JSON.stringify(faults));
 	fs.renameSync(next, path.join(app, 'faults.json'));
 }
+
+/** The text of the build output file `at`, or null while it is not there. */
+export function read_output(at: string): string | null {
+	return fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : null;
+}

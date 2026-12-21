@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { dedent } from '@ogygia/core/contract';
 import { afterEach, beforeEach, expect, test as vitest_test } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
-import { READ_FAULTS, write_faults } from './faults-file.ts';
+import { READ_FAULTS, read_output, write_faults } from './polled-files.ts';
 import { build_env, kit2_app, kit3_app, Kit3Watch, RUN_KEPT } from './kit3-app.ts';
 import { remove_dir } from './remove-dir.ts';
 
@@ -315,7 +315,7 @@ function marked(dir: string): string[] {
 
 function published(title: string): boolean {
 	const at = path.join(app, 'build/index.html');
-	return fs.existsSync(at) && fs.readFileSync(at, 'utf8').includes(`<h1>${title}</h1>`);
+	return read_output(at)?.includes(`<h1>${title}</h1>`) ?? false;
 }
 
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 2500));

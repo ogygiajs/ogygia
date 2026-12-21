@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { READ_FAULTS, write_faults } from './faults-file.ts';
+import { READ_FAULTS, read_output, write_faults } from './polled-files.ts';
 import { remove_dir } from './remove-dir.ts';
 
 const WRITING_MS = 2000;
@@ -54,4 +54,36 @@ test('a poll of faults.json while the test writes new faults reads the old fault
 	const code = await ended;
 	expect(out.replace('ready\n', '')).toBe('');
 	expect(code).toBe(0);
+});
+
+const REBUILD = `
+	const fs = require('node:fs');
+	fs.mkdirSync('build');
+	fs.writeFileSync('build/index.html', '<h1>one</h1>');
+	process.stdout.write('ready\\n');
+	for (;;) {
+		fs.rmSync('build', { recursive: true });
+		fs.mkdirSync('build');
+		fs.writeFileSync('build/index.html', '<h1>one</h1>');
+	}
+`;
+
+test('a poll of the build output while a rebuild deletes and writes it again reads the page or nothing, and never throws', async () => {
+	dir = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-output-'));
+	const rebuild = spawn(process.execPath, ['-e', REBUILD], {
+		cwd: dir,
+		stdio: ['ignore', 'pipe', 'inherit']
+	});
+	const ended = new Promise<void>((resolve) => rebuild.on('exit', () => resolve()));
+	await new Promise<void>((resolve) => rebuild.stdout.once('data', () => resolve()));
+	const at = path.join(dir, 'build/index.html');
+	const seen = new Set<string | null>();
+	try {
+		const until = Date.now() + WRITING_MS;
+		while (Date.now() < until) seen.add(read_output(at));
+	} finally {
+		rebuild.kill();
+		await ended;
+	}
+	expect([...seen].every((text) => text === null || '<h1>one</h1>'.startsWith(text))).toBe(true);
 });
