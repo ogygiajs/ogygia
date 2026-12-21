@@ -44,6 +44,12 @@ function is_remote_module(id: string) {
 	return REMOTE_FILE.test(bare);
 }
 
+function shown(value: unknown): string {
+	if (typeof value === 'number') return String(value);
+	if (typeof value === 'string') return `the string ${JSON.stringify(value)}`;
+	return `a value of type ${typeof value}`;
+}
+
 /**
  * Content dev HMR (one of the `content()` plugin's Vite plugins). Collections live in `.remote.ts` /
  * `.server.ts` modules; when a content file changes: invalidate the remotes → full-reload so SSR
@@ -52,14 +58,7 @@ function is_remote_module(id: string) {
 export function content_hmr(options: ContentHmrOptions = {}): Plugin {
 	const asked = options.hmrDebounceMs ?? 50;
 	if (typeof asked !== 'number' || !Number.isFinite(asked) || asked > MAX_TIMER_MS)
-		throw new OgygiaError('content_hmr_debounce_invalid', {
-			value:
-				typeof asked === 'number'
-					? String(asked)
-					: typeof asked === 'string'
-						? `the string ${JSON.stringify(asked)}`
-						: `a value of type ${typeof asked}`
-		});
+		throw new OgygiaError('content_hmr_debounce_invalid', { value: shown(asked) });
 	const debounceMs = Math.max(0, asked);
 	let root = '';
 	/**
