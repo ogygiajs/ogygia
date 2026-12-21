@@ -86,7 +86,7 @@ describe('package_macros', () => {
 				expect(compile_file(options, code, file)?.code).toContain('compiledRunDef');
 			expect(options.types?.typed.builds).toBe(1);
 			// @ts-expect-error a tsconfig path would be read again for every file
-			void (() => compile_file(package_options(root), code, file));
+			const _path = () => compile_file(package_options(root), code, file);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
