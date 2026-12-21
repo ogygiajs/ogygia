@@ -5,7 +5,11 @@ import path from 'node:path';
  *  `FAULTS` plugin and its `SLOW_HOOKS` handle both poll it while a build runs. */
 export const READ_FAULTS = "JSON.parse(fs.readFileSync('faults.json', 'utf8'))";
 
-/** Writes `faults` to `faults.json` in the folder `app`, which the fixture may be reading. */
+/** Writes `faults` to `faults.json` in the folder `app` all at once, so a poll that reads it
+ *  meanwhile gets the old faults or the new ones, never part of a file. The new file is written
+ *  beside `app`, where no watcher of the app sees it, then renamed over `faults.json`. */
 export function write_faults(app: string, faults: object): void {
-	fs.writeFileSync(path.join(app, 'faults.json'), JSON.stringify(faults));
+	const next = `${app}.faults.json`;
+	fs.writeFileSync(next, JSON.stringify(faults));
+	fs.renameSync(next, path.join(app, 'faults.json'));
 }
