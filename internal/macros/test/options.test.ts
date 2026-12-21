@@ -11,6 +11,8 @@ import { policy } from '@ogygia/machine';
 import { describe, expect, test } from 'vitest';
 import { runInNewContext } from 'node:vm';
 import { compile } from '../src/compile.ts';
+import { MAKERS } from '../src/makers.ts';
+import { CHECKED_MAKERS } from '../src/names.ts';
 
 const OPTIONS = { mode: 'dev', runtime: 'rt', reference: 'rt' } as const;
 const IMPORTS = "import { cache, flights, policy, queue, say } from '@ogygia/machine';";
@@ -425,4 +427,10 @@ describe('a name the build reads is the binding in scope where it is written', (
 		);
 		expect(code).toContain('trustedFlights(');
 	});
+});
+
+test('every maker the build checks is named in the plain list the Svelte lint reads', () => {
+	expect([...new Set([...MAKERS.keys()].map((k) => k.split('.')[0]))].sort()).toEqual([
+		...CHECKED_MAKERS
+	]);
 });
