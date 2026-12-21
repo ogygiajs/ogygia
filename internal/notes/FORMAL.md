@@ -1344,8 +1344,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   away from arms its schedule (`Connects`, 5.10); since `Fires` also stands for a refresh and may
   fire from `idle`, no property tells the two apart, and the code's asking is the test's
   (hole-lifecycle › a re-minted hole taken off and put back…). A frame its old address handed before a re-mint
-  and still queued paints in the code, where the design calls it STALE and paints nothing (5.8):
-  the code records it for its old address, so `FailsOnlyUnanswered` holds; the paint is #3055.
+  and still queued, or still waiting for its sheets or `answerParsed`, is STALE in the code as in the
+  design: it paints nothing (`ForIt`, 5.8; hole-lifecycle › an answer from its old address that
+  lands after a re-mint paints nothing…).
 - **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's
   failed holes waiting for its one try (`runtime/hole-retries.ts`, the `page-retry` machine), over
   three holes that ask alone or ride a batch, the policy's tries and the page's budget. The try
