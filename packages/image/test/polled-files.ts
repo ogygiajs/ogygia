@@ -14,7 +14,14 @@ export function write_faults(app: string, faults: object): void {
 	fs.renameSync(next, path.join(app, 'faults.json'));
 }
 
-/** The text of the build output file `at`, or null while it is not there. */
+/** The text of the build output file `at`, or null while it is not there. A rebuild deletes its
+ *  output folder before it writes it again, so the file can go between any check and the read:
+ *  a read that finds it gone is "not written yet", and any other failure throws. */
 export function read_output(at: string): string | null {
-	return fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : null;
+	try {
+		return fs.readFileSync(at, 'utf8');
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+		throw error;
+	}
 }
