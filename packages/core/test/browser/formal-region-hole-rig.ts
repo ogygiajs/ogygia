@@ -6,7 +6,8 @@
  * (internal/notes/FORMAL.md, "Rigs: the code walked along a design").
  *
  * Each walk has a frame store of its own and one hole of its own, `wake`less and `when="interaction"`,
- * so its schedule fires only at the design's step: a press inside it. The hole sits in a static
+ * so its schedule fires only at the design's step: a press inside it (a person's input, a real
+ * pointer resting over it among them, is held while the rig walks). The hole sits in a static
  * held region (a live region with no island), whose tick re-mints it, as a refresh does: the tick's
  * markup carries the hole at its new address, and the live program moves it there. The app's
  * steps are real: the hole put in the region and taken out, a press, a tick, and an answer written
@@ -101,6 +102,21 @@ const PAGE: PageRetries = {
 	left: () => {}
 };
 
+/** The input a person gives: held while the rig walks, so the only press is the design's step. */
+const REAL_INPUT = [
+	'pointerover',
+	'pointerenter',
+	'pointermove',
+	'pointerdown',
+	'pointerup',
+	'mouseover',
+	'mousedown',
+	'click',
+	'focusin',
+	'touchstart',
+	'keydown'
+] as const;
+
 /** The rig's realm: it hears `holeFailed`, as an app's realm does. */
 const REALMS = [
 	{
@@ -160,6 +176,14 @@ export async function rig_setup(): Promise<void> {
 	setup.defer(() => {
 		removeEventListener('error', heard);
 		removeEventListener('unhandledrejection', heard);
+	});
+	const held = (e: Event) => {
+		if (e.isTrusted) e.stopImmediatePropagation();
+	};
+	// @why a real pointer resting where the hole appears wakes it with no step of the design: the window's capture runs before the runtime's document listener (test: test/browser/formal-region-hole-pointer.test.ts › the hole takes only the design's steps while the real pointer rests where its fallback appears)
+	for (const type of REAL_INPUT) addEventListener(type, held, { capture: true });
+	setup.defer(() => {
+		for (const type of REAL_INPUT) removeEventListener(type, held, { capture: true });
 	});
 	setup.defer(
 		observe((name, _from, to) => {
