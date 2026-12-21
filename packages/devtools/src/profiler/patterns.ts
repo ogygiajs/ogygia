@@ -1676,11 +1676,7 @@ export function find_patterns(input: PatternInput): Pattern[] {
 			if (!rule.match(t, ctx)) continue;
 			// a sort's time is its comparator's: when the comparator calls a function with a shape of
 			// its own (a date parsed per compare), that is the problem to name, not the sort
-			if (
-				rule.kind === 'sort-per-call' &&
-				input.source &&
-				look_inside(input.source, l, t, body, svelte, ctx)
-			)
+			if (rule.kind === 'sort-per-call' && input.source && look_inside(input.source, l, t, ctx))
 				break;
 			const group =
 				rule.kind === 'library-per-item' ? `${rule.kind}\0${ctx.lib_names[0] ?? ''}` : rule.kind;
@@ -1736,7 +1732,7 @@ export function find_patterns(input: PatternInput): Pattern[] {
 		// one level in: the called app function's body, or the loop's block, with this line's cost
 		// and context, and name the line inside that has the shape (this line becomes "called from").
 		if (!matched && input.source && l.cpu_ms + (l.lib_ms ?? 0) >= 1) {
-			const inner = look_inside(input.source, l, t, body, svelte, ctx);
+			const inner = look_inside(input.source, l, t, ctx);
 			if (inner) {
 				let e = found.get(inner.rule.kind);
 				if (!e) found.set(inner.rule.kind, (e = { rule: inner.rule, sites: [] }));
@@ -3018,8 +3014,6 @@ function look_inside(
 	source: SourceReader,
 	l: LedgerLine,
 	t: readonly string[],
-	body: readonly string[],
-	svelte: boolean,
 	ctx: Ctx
 ): { rule: Rule; path: string; line: number; code: string; via: boolean } | undefined {
 	const try_lines = (
@@ -3111,8 +3105,6 @@ function look_inside(
 		const hit = try_lines(def.path, fb.start, fb.lines, per_item, true);
 		if (hit) return hit;
 	}
-	void body;
-	void svelte;
 	return undefined;
 }
 

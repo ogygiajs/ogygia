@@ -15,6 +15,7 @@ type Entry = { state: unknown; url: string; key: string };
 type Step = { by: number | string; who: 'router' | 'visitor'; info?: unknown };
 const to = (path: string) => new URL(path, home).href;
 const id = () => (history.state as { ogygia?: unknown } | null)?.ogygia;
+const read_current = (r: SpaRouter) => r.history.current;
 
 /**
  * One document's session history, as a browser keeps it: the router's own step and the visitor's
@@ -79,7 +80,7 @@ function session(r: SpaRouter, keyless = false) {
 		},
 		/** The router's new entry after the one the browser is on, which it names first. */
 		router_push(path: string) {
-			void r.history.current;
+			read_current(r);
 			add(() => r.history.commit(new URL(to(path)), 'push'));
 		},
 		/** The entry the browser is on, written in place (the app's own `replaceState`). */
@@ -197,7 +198,7 @@ describe('a guard that cancels Back or Forward (#2807)', () => {
 			b.allow(-1, page);
 			b.rewrite('/hg/b?from=mail');
 			for (const by of [-1, -1, 1, 1, -1]) {
-				if (read) void r.history.current;
+				if (read) read_current(r);
 				b.press(by);
 				expect(b.drain()).toBe(true);
 				expect(location.href).toBe(to('/hg/b?from=mail'));
@@ -300,11 +301,11 @@ describe('the history model under a guard that cancels, simulated', () => {
 						for (const act of acts) {
 							if ('press' in act) b.press(act.press);
 							else if ('rewrite' in act) b.rewrite(`${new URL(location.href).pathname}?w=${++n}`);
-							else if ('read' in act) void r.history.current;
+							else if ('read' in act) read_current(r);
 							else b.tick();
 						}
 						if (!b.drain(100)) throw new Error('the steps never ran out (a loop)');
-						void r.history.current;
+						read_current(r);
 						if (id() !== page.id)
 							throw new Error(`the address bar is on ${String(id())}, the page on ${page.id}`);
 						if (r.history.current !== page) throw new Error('the model left the page');

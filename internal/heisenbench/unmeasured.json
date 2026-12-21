@@ -1901,10 +1901,6 @@
 			"reason": "failure path only: keeps the waiting holes that do not go on this try (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > $go:1~ea472f > map:0~f1777a",
-			"reason": "failure path only: the holes that go on the page's try, as a set (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > later:0~1b7126",
 			"reason": "failure path only: a try out longer than the server may take for one region counts as failed (see HoleRetries > #wait_for); proven in packages/core/test/hole-retries.test.ts"
 		},
@@ -2525,14 +2521,6 @@
 			"reason": "browser only: the wait for Kit to apply its page (a global accessor and a Svelte effect root), once per wait; proven in packages/core/test/browser/kit-page-thread.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > one",
-			"reason": "browser only: a critical resource's load or error event, once per resource per document; proven in packages/core/test/browser/load-scheduler.test.ts and load-scheduler-critical-error.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > later:0~301398",
-			"reason": "browser only: the critical wait's cap (2.5 s), once per document; proven in packages/core/test/browser/load-scheduler.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > on_first_input",
 			"reason": "browser only: the visitor's first click or key, once per document; proven in packages/core/test/browser/load-scheduler.test.ts and load-scheduler-touched.test.ts"
 		},
@@ -2973,10 +2961,6 @@
 			"reason": "browser only: one copy button's tick machine, made once per button, constant work; run by packages/content/test/browser/code-chrome.test.ts"
 		},
 		{
-			"id": "packages/content/src/site/code-tick.ts > ticker > <anonymous>~d9a29e",
-			"reason": "browser only: one copy's tick (a move, the look shown, its undo deferred), constant work; run by packages/content/test/browser/code-chrome.test.ts"
-		},
-		{
 			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > onerror",
 			"reason": "browser only: a worker's crash event, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
 		},
@@ -3209,7 +3193,7 @@
 			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
 		},
 		{
-			"id": "packages/testing/src/index.ts > undo > adopt:0~4056a1 > [computed]",
+			"id": "packages/testing/src/index.ts > undo > adopt:0~01319c > [computed]",
 			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
 		},
 		{
@@ -3547,14 +3531,6 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of",
 			"reason": "browser only: makes a link's download machine and its load/error listeners (a live link element, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~4913c9",
-			"reason": "browser only: a link's error moves its machine to failed, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~3099bf",
-			"reason": "browser only: a link's load moves its machine to loaded, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > use_sheets",
@@ -5987,10 +5963,6 @@
 		{
 			"id": "packages/devtools/src/profiler/ui/fake-progress.svelte.ts > FakeProgress > close",
 			"reason": "closes the bar's scope (its timers), constant work; proven in packages/devtools/test/profiler-fake-progress.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #teardown > note_left:1~da11c6",
-			"reason": "browser only, dev and e2e builds: the rule's reader of the element's busy machines, handed over at its teardown: reads the element's four machines' states for the rule on a region that left, constant work; proven in packages/core/test/browser/rules.test.ts and packages/core/test/browser/paint-left-mid-wait.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > note_left",
@@ -11081,22 +11053,6 @@
 			"reason": "browser only: notes or clears one class module's last failed download (one Map write on a page-owned record), constant work; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2",
-			"reason": "browser only: a failed retry's import (an Error: not replayable): starts the wait for its verdict, constant work of its own; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > wait",
-			"reason": "browser only: holds (or clears) the verdict on the loader's failed state (machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e",
-			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e > once:1~b3964f",
-			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/import-again.ts > status_told",
 			"reason": "browser only (#2325): a retry's status when its timing said only that a response came (WebKit): loads the status read on use (an import: not replayable), constant work; proven in packages/core/test/import-again.test.ts and packages/core/test/import-again-status-lost.test.ts"
 		},
@@ -12269,10 +12225,6 @@
 			"reason": "browser only: reads one field (an Element, not cloneable) and, for a named radio, the radios of its group, linear in the group; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > task:0~cea4dd",
-			"reason": "browser only: a held soft refresh's wait for the click navigation to go idle, one machine wait, constant work; proven in packages/core/test/browser/soft-refresh-held-under-nav.test.ts (#2894)"
-		},
-		{
 			"id": "packages/core/src/runtime/form-continuity.ts > now",
 			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or chosen options, linear in a select's options; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
@@ -12319,6 +12271,54 @@
 		{
 			"id": "packages/content/src/markdown/highlight.ts > fence_config_key > flatMap:0~4cfc8e",
 			"reason": "one entry per variant generator in the code pipeline, once per config; the default pipeline has none, and a generator is a closure (not cloneable); the variant tests run it"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > $go:1~ea472f > map:0~f1777a",
+			"reason": "failure path only: the holes that go on the page's try, as a set (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > one",
+			"reason": "browser only: a critical resource's load or error event, once per resource per document; proven in packages/core/test/browser/load-scheduler.test.ts and load-scheduler-critical-error.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > later:0~301398",
+			"reason": "browser only: the critical wait's cap (2.5 s), once per document; proven in packages/core/test/browser/load-scheduler.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/code-tick.ts > ticker > <anonymous>~d9a29e",
+			"reason": "browser only: one copy's tick (a move, the look shown, its undo deferred), constant work; run by packages/content/test/browser/code-chrome.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~4913c9",
+			"reason": "browser only: a link's error moves its machine to failed, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~3099bf",
+			"reason": "browser only: a link's load moves its machine to loaded, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #teardown > note_left:1~da11c6",
+			"reason": "browser only, dev and e2e builds: the rule's reader of the element's busy machines, handed over at its teardown: reads the element's four machines' states for the rule on a region that left, constant work; proven in packages/core/test/browser/rules.test.ts and packages/core/test/browser/paint-left-mid-wait.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2",
+			"reason": "browser only: a failed retry's import (an Error: not replayable): starts the wait for its verdict, constant work of its own; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > wait",
+			"reason": "browser only: holds (or clears) the verdict on the loader's failed state (machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e",
+			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e > once:1~b3964f",
+			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > task:0~cea4dd",
+			"reason": "browser only: a held soft refresh's wait for the click navigation to go idle, one machine wait, constant work; proven in packages/core/test/browser/soft-refresh-held-under-nav.test.ts (#2894)"
 		}
 	]
 }

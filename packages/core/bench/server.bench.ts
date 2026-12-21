@@ -112,7 +112,7 @@ bench(
 					event.cookies.getAll();
 					request.headers.get('accept-language');
 					request.headers.get('host');
-					void event.locals.user;
+					const _user = event.locals.user;
 					open_reads()?.page();
 					return `<p>${vid ?? 'anon'}</p>`;
 				},
@@ -157,9 +157,9 @@ bench(
 			await event.fetch('https://elsewhere.example.org/y');
 			await event.fetch('http://[bad');
 			event.getClientAddress();
-			void event.platform.env.KEY;
+			const _key = event.platform.env.KEY;
 			event.platform.context.waitUntil();
-			void event.platform.region;
+			const _region = event.platform.region;
 			seen += request.headers.has('cookie') ? 1 : 0;
 			for (const [name] of request.headers) seen += name.length;
 			const copy = request.clone();
@@ -258,7 +258,9 @@ bench(
 					options: undefined,
 					server: {
 						lastBuild: p === 0 ? () => `run ${run}` : undefined,
-						invalidate: () => void answered++
+						invalidate: () => {
+							answered++;
+						}
 					}
 				});
 			start_app_plugins(entries, SIGNER);

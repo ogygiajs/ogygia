@@ -241,12 +241,10 @@ function beacon_scripts(page: Page): () => Promise<string[]> {
 		if (r.request().resourceType() !== 'script') return;
 		reads.push(
 			r.text().then(
-				(body) =>
-					void (
-						body.includes('ogygia.beacon.waiting') &&
-						body.includes('largest-contentful-paint') &&
-						found.push(r.url())
-					),
+				(body) => {
+					if (body.includes('ogygia.beacon.waiting') && body.includes('largest-contentful-paint'))
+						found.push(r.url());
+				},
 				() => {} // ok: a body the browser dropped (a redirect) carries no code
 			)
 		);

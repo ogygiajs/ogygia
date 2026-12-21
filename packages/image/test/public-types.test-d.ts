@@ -19,11 +19,8 @@ const art: Twin[] = [
 const laid: Laid = getImage(hero, { preset: 'hero', art });
 const preloads: LaidPreload[] = laid.preloads;
 const first: LaidPreload | undefined = preloads[0];
-const href: string | undefined = first?.href;
-const sources: LaidSource[] = laid.sources;
-void href;
-void sources;
+const _href: string | undefined = first?.href;
+const _sources: LaidSource[] = laid.sources;
 
 // @ts-expect-error a twin names the media condition it answers
-const no_media: Twin = { aspect: '1/1' };
-void no_media;
+const _no_media: Twin = { aspect: '1/1' };

@@ -59,7 +59,9 @@ let failed_writes = 0;
 let warned = 0;
 let unhandled = 0;
 let others = process.listeners('unhandledRejection');
-const hear = () => void unhandled++;
+const hear = () => {
+	unhandled++;
+};
 
 type Region = { id: string; promise: Promise<unknown> };
 

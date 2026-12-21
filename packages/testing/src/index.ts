@@ -308,7 +308,11 @@ const warned_engines = cache<string, true>({ name: 'older engines said', max: 10
 
 /** `step` runs when `owner` ends (awaited by `await owner[Symbol.asyncDispose]()`). */
 function undo(owner: Scope, step: () => Promise<unknown>): void {
-	owner.adopt({ [Symbol.asyncDispose]: async () => void (await step()) });
+	owner.adopt({
+		[Symbol.asyncDispose]: async () => {
+			await step();
+		}
+	});
 }
 
 /** The primitives over any driver. */

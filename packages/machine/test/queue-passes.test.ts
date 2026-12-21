@@ -94,7 +94,9 @@ describe('priority', () => {
 			...by_rank,
 			now: () => t,
 			budget: { ms: 1, yield: y.yield, defer: true },
-			start: () => void t++
+			start: () => {
+				t++;
+			}
 		});
 		q.push(job('a', { rank: 2 }));
 		q.push(job('b', { rank: 2 }));
@@ -226,7 +228,9 @@ describe('windows', () => {
 			windows,
 			now: () => t,
 			budget: { ms: 1, yield: y.yield, defer: true },
-			start: () => void t++
+			start: () => {
+				t++;
+			}
 		});
 		q.push(job('bg1', { bg: true }));
 		q.push(job('bg2', { bg: true }));
@@ -720,7 +724,9 @@ describe('passes', () => {
 			owner,
 			now: () => t,
 			budget: { ms: 1, yield: y.yield, defer: true },
-			start: () => void t++,
+			start: () => {
+				t++;
+			},
 			stale: (j) => void stale.push(j.id)
 		});
 		q.push(job('a'));

@@ -948,7 +948,14 @@ test('after the swap, the kit remotes the page left are let go', async () => {
 	set_remote_seeds(
 		new Proxy(
 			{},
-			{ get: (_, key) => (key === 'release_remote_instances' ? () => void released++ : () => {}) }
+			{
+				get: (_, key) =>
+					key === 'release_remote_instances'
+						? () => {
+								released++;
+							}
+						: () => {}
+			}
 		) as never
 	);
 	pages['/rn-remotes'] = { body: '<p>next</p>' };

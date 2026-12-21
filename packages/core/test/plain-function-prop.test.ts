@@ -70,7 +70,12 @@ describe('a plain function passed as an island prop', () => {
 	});
 
 	it.each([
-		['sets a page value from a field of it', (item: { id?: unknown }) => void (item.id ?? 0)],
+		[
+			'sets a page value from a field of it',
+			(item: { id?: unknown }) => {
+				const _value = item.id ?? 0;
+			}
+		],
 		['reads a length', (s: { length?: number }) => s.length],
 		['writes it into a string', (v: unknown) => `${String(v)}${v as string}`],
 		['is async', async (v: { id?: unknown }) => v.id]
@@ -126,7 +131,7 @@ describe('a plain function passed as an island prop', () => {
 describe('a callback inside a prop (#2385)', () => {
 	const cross = (v: unknown) =>
 		new PropsWire(prepare_region_props({ v }, 'Probe'), 'Probe').wire(null).text;
-	const callback = (item: unknown) => void item;
+	const callback = (_item: unknown) => {};
 	it.each([
 		['an object', { config: { onSelect: callback } }],
 		['an array', [callback]],
@@ -227,7 +232,7 @@ describe('a null-prototype object in a prop (#2385)', () => {
 });
 
 it('a callback in a <Provide>’s values is refused, naming its context key (#2385)', () => {
-	expect(() => serialize_context({ theme: 'dark', onSave: (x: unknown) => void x })).toThrow(
+	expect(() => serialize_context({ theme: 'dark', onSave: (_x: unknown) => {} })).toThrow(
 		/<Provide>: context key `onSave` is a function/
 	);
 });
@@ -247,9 +252,8 @@ describe('a snippet is told from a callback by the mark the build gives it, neve
 
 	it('a callback is refused without running: at the top, inside a Map, or in a <Provide>', () => {
 		let calls = 0;
-		const onSave = (v: unknown) => {
+		const onSave = (_v: unknown) => {
 			calls++;
-			void v;
 		};
 		expect(() => prepare_region_props({ onSave }, 'Probe')).toThrow(/can't cross/);
 		expect(() => wire_of(new Map([['k', onSave]]))).toThrow(/can't cross/);

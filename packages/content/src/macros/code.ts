@@ -18,14 +18,7 @@
  * AST-precise over the module's JS regions (whole file for `.ts`/`.js`, `<script>` blocks for
  * `.svelte`), with the marker in a comment or string never mistaken for a call.
  */
-import {
-	og_js_regions,
-	is_js_module,
-	og_member,
-	dedent,
-	parse_region,
-	type JsRegion
-} from '@ogygia/compiler';
+import { og_js_regions, og_member, dedent, parse_region, type JsRegion } from '@ogygia/compiler';
 import { OgygiaError } from '../messages/build.ts';
 
 // Both snippet constructs share this transform: `code(source, lang, meta?)` and `md(text)` each bake
@@ -195,6 +188,5 @@ export async function rewrite_code(
 	}
 	out += src.slice(last);
 	// A `.ts` module and a `.svelte` script block both accept a top-of-scope import at the anchor.
-	void is_js_module;
 	return out;
 }
