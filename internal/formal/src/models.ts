@@ -2197,7 +2197,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'RegionHole',
 		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
-		states: 9895,
+		states: 11023,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',

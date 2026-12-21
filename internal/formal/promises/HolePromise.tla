@@ -13,7 +13,7 @@ ForIt(painted, for_addr, for_visit, addr, visit) == painted => (for_addr = addr 
 OnlyAnAnswerChangesIt(changed, landed) == changed => landed
 
 \* holes.md: "an answer that lands from anywhere ends the hole's own waiting (a retry it waited for is
-\* called off)" and "a failed fetch only retries while nothing is on screen".
+\* called off)" and "a failed fetch only retries while nothing for its address is on screen".
 NoRetryOverAnswer(retrying, answered) == retrying => ~answered
 
 \* holes.md: "a hole that leaves the page drops its schedules, its retry, and its place in a shared
@@ -28,8 +28,9 @@ RefusalStays(at_refused) == ~at_refused
 \* hole that failed (out of tries, or refused) has said so.
 FailureTold(failed, told) == failed => told
 
-\* holes.md 5.3: with an answer up, a refetch that fails goes `fetching -> idle`. The `holeFailed`
-\* hook's docs: "A server island's answer never came". A hole that failed has nothing on screen.
+\* holes.md 5.3: with an answer for its address up, a fetch that fails goes `fetching -> idle`. The
+\* `holeFailed` hook's docs: "A server island's answer never came". A hole that failed has no answer
+\* for its address on screen (5.10: an older address's answer is not one).
 FailsOnlyUnanswered(failed, answered) == failed => ~answered
 
 \* holes.md 5.7: a failure that lands after the hole left "finds the visit gone and does nothing:

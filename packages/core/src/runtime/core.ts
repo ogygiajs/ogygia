@@ -1067,7 +1067,9 @@ class OgygiaRegion extends HTMLElement {
 	}
 
 	#answered(kind: 'answered' | 'kept'): void {
-		this.#answer.$go(kind === 'kept' ? 'kept' : 'answered');
+		const address = this.#frame_address;
+		if (kind === 'kept') this.#answer.$go('kept', { address });
+		else this.#answer.$go('answered', { address });
 		const hole = this.#hole.$kind;
 		if (hole === 'armed' || hole === 'retrying' || hole === 'offline' || hole === 'failed')
 			this.#hole.$go('idle');
@@ -1229,7 +1231,7 @@ class OgygiaRegion extends HTMLElement {
 		const next = ends
 			? GIVE_UP
 			: next_try(!refused && no_response(err), other_build ? denied : attempts, rule);
-		const answered = this.#answer.$kind !== 'none';
+		const answered = this.#answered_here();
 		const offline = next === WAIT_ONLINE;
 		const final = next === GIVE_UP && !answered;
 		const retries = retries_of(runtime_session.visit);
@@ -1272,8 +1274,13 @@ class OgygiaRegion extends HTMLElement {
 		return this.#connect(turn);
 	}
 
+	#answered_here(): boolean {
+		const a = this.#answer.now;
+		return a.kind !== 'none' && a.address === this.#frame_address;
+	}
+
 	#gave_up(revalidate: boolean): void {
-		this.#hole.$go(this.#answer.$kind === 'none' ? 'failed' : 'idle');
+		this.#hole.$go(this.#answered_here() ? 'idle' : 'failed');
 		if (HAS & F_LAKES)
 			lakes.after_fetch_exhausted(this, { revalidate }, () => this.#wake_waiting_regions());
 	}
