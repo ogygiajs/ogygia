@@ -52,7 +52,14 @@ function is_remote_module(id: string) {
 export function content_hmr(options: ContentHmrOptions = {}): Plugin {
 	const asked = options.hmrDebounceMs ?? 50;
 	if (typeof asked !== 'number' || !Number.isFinite(asked) || asked > MAX_TIMER_MS)
-		throw new OgygiaError('content_hmr_debounce_invalid', { value: String(asked) });
+		throw new OgygiaError('content_hmr_debounce_invalid', {
+			value:
+				typeof asked === 'number'
+					? String(asked)
+					: typeof asked === 'string'
+						? `the string ${JSON.stringify(asked)}`
+						: `a value of type ${typeof asked}`
+		});
 	const debounceMs = Math.max(0, asked);
 	let root = '';
 	/**
