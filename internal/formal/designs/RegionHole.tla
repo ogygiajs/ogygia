@@ -3,8 +3,8 @@
 \* #hole_armed, #server, #bind, #fetch_html, #fetch_failed, #answered, #teardown). It moves its
 \* hole and hole-answer machines, read from their generated modules.
 \*
-\* The app puts the hole on the page (a new lifetime: its schedule is armed, unless an answer is up
-\* already) and takes it off (its lifetime ends: the hole goes idle, its retry and its fetch's place
+\* The app puts the hole on the page (a new lifetime: its schedule is armed, unless an answer for
+\* its address is up already) and takes it off (its lifetime ends: the hole goes idle, its retry and its fetch's place
 \* go with it, its answer stays). Its schedule fires: it fetches its address. A refresh re-mints it
 \* at a new address (the fetch out at the old one is left). An answer at its address lands from
 \* elsewhere (a twin's fetch, a batch, a write). Each fetch it started lands (the network's step)
@@ -77,13 +77,14 @@ Paints(kind) ==
     /\ shown' = [addr |-> addr, visit |-> visit]
     /\ landed' = TRUE
 
-\* The app puts the hole on the page: a new lifetime. With no answer up, its schedule is armed.
+\* The app puts the hole on the page: a new lifetime. With nothing for its address up (none, or an
+\* answer for an address it was re-minted away from), its schedule is armed (the code asks at once).
 Connects ==
     /\ dom = "out"
     /\ visit < MaxVisits
     /\ dom' = "in"
     /\ visit' = visit + 1
-    /\ IF answer = "none" /\ hole \in {"idle", "failed"} /\ HoleMay("armed")
+    /\ IF ~AnsweredHere /\ hole \in {"idle", "failed"} /\ HoleMay("armed")
        THEN hole' = "armed" /\ tries' = 0
        ELSE UNCHANGED <<hole, tries>>
     /\ landed' = FALSE

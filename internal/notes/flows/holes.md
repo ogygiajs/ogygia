@@ -165,3 +165,9 @@ re-minted at an address whose fetch errs retries it, though its old address’s 
 2. That answer is for a call this hole no longer is, so the fetch fails as with nothing on screen:
    a server error retries (`fetching → retrying`), a refusal fails (`fetching → failed`) and tells
    `holeFailed`. The old answer stays up until the new one lands.
+3. An answer counts for the address it came from, not the one the hole is at when it paints: a
+   frame the old address handed before the re-mint and painted after it, or the old answer painted
+   again when the hole is put back on the page, still leaves the new address owed, and a hole put
+   back asks it. Tests: › `an answer from its old address that lands after a re-mint is not one for
+   the new address: a refusal there leaves it failed`, and › `a re-minted hole taken off and put
+   back with its old address’s answer asks its new address, and a refusal there fails it`.
