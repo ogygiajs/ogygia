@@ -1,7 +1,17 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import {
+	existsSync,
+	globSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync
+} from 'node:fs';
 import path from 'node:path';
 import { parseSync } from 'rolldown/utils';
 import { parse } from 'yaml';
@@ -715,4 +725,93 @@ test('a step whose code reads only source is not found: lint and check tests, gi
 		      - run: node internal/sim/src/failures.ts --base HEAD^1
 	`) as Workflow;
 	assert.deepEqual(unbuilt('w.yml', doc), []);
+});
+
+/** A scratch directory under the root (in `node_modules/.cache`, which git ignores), by its relative path. */
+function scratch(files: Record<string, string>): string {
+	const cache = path.join(ROOT, 'node_modules/.cache');
+	mkdirSync(cache, { recursive: true });
+	const dir = mkdtempSync(path.join(cache, 'workflow-builds-'));
+	after(() => rmSync(dir, { recursive: true, force: true }));
+	for (const [name, text] of Object.entries(files)) writeFileSync(path.join(dir, name), text);
+	return path.relative(ROOT, dir);
+}
+
+test('an import is followed into a package that exports its src, through --import, and into a dist path', () => {
+	const dir = scratch({
+		'router.ts': "import { route } from '@ogygia/router';\nconsole.log(route);\n",
+		'plain.ts': 'console.log(1);\n',
+		'dist.ts': "import '../../../packages/core/dist/index.js';\n"
+	});
+	const doc = parse(dedent`
+		jobs:
+		  src-export:
+		    steps:
+		      - working-directory: ${dir}
+		        run: node router.ts
+		  import-flag:
+		    steps:
+		      - working-directory: ${dir}
+		        run: node --import @ogygia/core/plugin/utils plain.ts
+		  relative-dist:
+		    steps:
+		      - working-directory: ${dir}
+		        run: node dist.ts
+	`) as Workflow;
+	assert.deepEqual(unbuilt('w.yml', doc), [
+		'w.yml › src-export › node router.ts',
+		'w.yml › import-flag › node --import @ogygia/core/plugin/utils plain.ts',
+		'w.yml › relative-dist › node dist.ts'
+	]);
+});
+
+test('a subshell keeps its cd; bash -c, env, nohup and npm test are read; workflow defaults set the directory', () => {
+	const doc = parse(dedent`
+		defaults:
+		  run:
+		    working-directory: packages/core
+		jobs:
+		  subshell:
+		    defaults:
+		      run:
+		        working-directory: .
+		    steps:
+		      - run: |
+		          (cd packages/core && echo here)
+		          pnpm exec vitest run
+		  bash-c:
+		    defaults:
+		      run:
+		        working-directory: .
+		    steps:
+		      - run: bash -c "pnpm build:lib"
+		      - run: pnpm -C packages/core test
+		  env:
+		    defaults:
+		      run:
+		        working-directory: .
+		    steps:
+		      - run: env CI=1 pnpm -C packages/core test
+		  nohup:
+		    defaults:
+		      run:
+		        working-directory: .
+		    steps:
+		      - run: nohup pnpm -C packages/core test
+		  npm:
+		    defaults:
+		      run:
+		        working-directory: .
+		    steps:
+		      - run: cd packages/core && npm test
+		  workflow-default:
+		    steps:
+		      - run: pnpm exec vitest run
+	`) as Workflow;
+	assert.deepEqual(unbuilt('w.yml', doc), [
+		'w.yml › env › env CI=1 pnpm -C packages/core test',
+		'w.yml › nohup › nohup pnpm -C packages/core test',
+		'w.yml › npm › cd packages/core && npm test',
+		'w.yml › workflow-default › pnpm exec vitest run'
+	]);
 });
