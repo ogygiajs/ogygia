@@ -8,12 +8,6 @@
 			"inputs": ["$TURBO_DEFAULT$", "!e2e/**", "!playwright.config.ts"],
 			"outputs": ["dist/**"]
 		},
-		"@ogygia/federation#check": {
-			"dependsOn": ["^build", "build"],
-			"inputs": ["$TURBO_DEFAULT$", "!e2e/app/**"],
-			"env": ["OGYGIA_BROWSERS", "OGYGIA_SIM_*", "OGYGIA_FUZZ_SEED"],
-			"outputs": []
-		},
 		"@ogygia/image#check": {
 			"dependsOn": ["^build", "build"],
 			"inputs": ["$TURBO_DEFAULT$", "!e2e/app/**"],

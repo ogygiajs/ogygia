@@ -12314,11 +12314,11 @@
 		},
 		{
 			"id": "packages/image/src/settle.ts > trustedFlights:0~733e88 > run",
-			"reason": "a remote original's fetch: network IO through the remote transport, once per URL (keep: 0); proven in packages/image/test/remote-image.test.ts and remote-request.test.ts; unmeasured on the base as `call:0~733e88 > run` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
+			"reason": "a remote original's fetch: network IO through the remote transport, once per URL (keep: 0); proven in packages/image/test/remote-request.test.ts; unmeasured on the base as `call:0~733e88 > run` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
 			"id": "packages/image/src/settle.ts > trustedFlights:0~733e88 > run > run:0~0907b9",
-			"reason": "the remote fetch inside the fetches queue (a URL, hosts and a transport: not cloneable), network bound; proven in packages/image/test/remote-image.test.ts; unmeasured on the base as `call:0~733e88 > run > run:0~0907b9` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
+			"reason": "the remote fetch inside the fetches queue (a URL, hosts and a transport: not cloneable), network bound; proven in packages/image/test/remote-request.test.ts; unmeasured on the base as `call:0~733e88 > run > run:0~0907b9` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
 			"id": "packages/image/src/settle.ts > trustedFlights:0~d045b8 > run",
