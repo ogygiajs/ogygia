@@ -58,22 +58,47 @@ test('decision tables: the Decisions section’s table alone, its rows summed', 
 	assert.deepEqual(count_decisions(DECISIONS), { tables: 2, rows: 190 });
 });
 
-test('decision tables: a file with no Decisions table counts none, and a row with no count throws', () => {
+test('decision tables: a missing section, Rows column or row count throws, saying which', () => {
 	const none = dedent`
 		# Formal models
 
 		## Run them
 	`;
-	assert.equal(count_decisions(none), null);
+	assert.throws(() => count_decisions(none), /FORMAL\.md has no "## Decisions" section/);
+	assert.throws(
+		() => count_decisions(DECISIONS.replace('## Decisions', '## Choices')),
+		/no "## Decisions" section/
+	);
+	assert.throws(
+		() =>
+			count_decisions(
+				DECISIONS.replace('| Choice | Test     | Rows |', '| Choice | Test     | Size |')
+			),
+		/no table with a "Rows" column/
+	);
 	assert.throws(
 		() => count_decisions(DECISIONS.replace('| 180  |', '| many |')),
-		/Decisions row has no row count: \| One/
+		/Decisions row with no row count: \| One/
 	);
+	assert.throws(
+		() => count_decisions(DECISIONS.replace('| 180  |', '| 0    |')),
+		/Decisions row with no row count: \| One/
+	);
+});
+
+test('decision tables: a table with no row throws instead of counting 0 tables', () => {
+	const empty = dedent`
+		## Decisions
+
+		| Choice | Rows |
+		| ------ | ---- |
+	`;
+	assert.throws(() => count_decisions(empty), /Decisions table with no row/);
 });
 
 test('decision tables: FORMAL.md as it is has a Decisions table to count', () => {
 	const d = count_decisions(readFileSync(join(ROOT, 'internal/notes/FORMAL.md'), 'utf8'));
-	assert.ok(d && d.tables > 0 && d.rows >= d.tables, JSON.stringify(d));
+	assert.ok(d.tables > 0 && d.rows >= d.tables, JSON.stringify(d));
 });
 
 /** A repository root with `files` written in it. */
@@ -95,30 +120,33 @@ test('a commit with no formal models has no formal block', async () => {
 	}
 });
 
-test('the formal block counts the commit’s models, draws each rigged one’s plan, and reads its decisions', async () => {
-	const dir = repo({
-		'internal/formal/src/models.ts': dedent`
+/** A commit with three models, two of them rigged, and FORMAL.md's decisions as given. */
+const FAKE_FORMAL = (formal_md: string | null): Record<string, string> => ({
+	'internal/formal/src/models.ts': dedent`
 			export const MODELS = [
 				{ name: 'A', states: 100, bugs: [{}, {}], today: [{}] },
 				{ name: 'B', states: 20, bugs: [{}], today: [], rig: {} },
 				{ name: 'C', states: 3, bugs: [], today: [], rig: {} }
 			];
 		`,
-		'internal/formal/src/rigs.ts': dedent`
+	'internal/formal/src/rigs.ts': dedent`
 			export function rig_plan(name) {
 				if (name === 'A') throw new Error('A has no rig');
 				const n = name === 'B' ? 2 : 1;
 				return { states: Array(3 * n).fill({}), edges: [], walks: Array(n).fill([0]) };
 			}
 		`,
-		'internal/formal/src/graph.ts': dedent`
+	'internal/formal/src/graph.ts': dedent`
 			export function coverage(plan, walks) {
 				const n = walks.length;
 				return { steps: [0, 4 * n], pairs: [0, 5 * n] };
 			}
 		`,
-		'internal/notes/FORMAL.md': DECISIONS
-	});
+	...(formal_md === null ? {} : { 'internal/notes/FORMAL.md': formal_md })
+});
+
+test('the formal block counts the commit’s models, draws each rigged one’s plan, and reads its decisions', async () => {
+	const dir = repo(FAKE_FORMAL(DECISIONS));
 	try {
 		assert.deepEqual(await collect_formal(dir), {
 			models: 3,
@@ -128,6 +156,15 @@ test('the formal block counts the commit’s models, draws each rigged one’s p
 			rigs: { count: 2, states: 9, steps: 12, pairs: 15, walks: 3 },
 			decisions: { tables: 2, rows: 190 }
 		});
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test('a commit with formal models but no FORMAL.md fails the count instead of dropping its decisions', async () => {
+	const dir = repo(FAKE_FORMAL(null));
+	try {
+		await assert.rejects(collect_formal(dir), /formal models but no internal\/notes\/FORMAL\.md/);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

@@ -59,11 +59,16 @@ export function count_rigs(plans: readonly RigCount[]): Formal['rigs'] {
 	};
 }
 
-/** FORMAL.md's "Decisions" table: its tables and their rows summed. Null when the file has no such
- *  table; a row whose Rows cell is no number throws, naming the row. */
+/** FORMAL.md's "Decisions" table: its tables and their rows summed. A file with no such section,
+ *  no Rows column, no row, or a row whose Rows cell is no number throws, saying which. */
 export function count_decisions(formal_md: string): Formal['decisions'] {
+	const fail = (why: string): never => {
+		throw new Error(
+			`formal-count: internal/notes/FORMAL.md ${why}. The tests report counts the decision tables from it: fix the table, or formal-count.ts with it.`
+		);
+	};
 	const section = /^## Decisions\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(formal_md)?.[1];
-	if (section === undefined) return null;
+	if (section === undefined) return fail('has no "## Decisions" section');
 	const lines = section.split('\n').filter((l) => l.startsWith('|'));
 	const cells = (l: string) =>
 		l
@@ -71,13 +76,12 @@ export function count_decisions(formal_md: string): Formal['decisions'] {
 			.split('|')
 			.map((c) => c.trim());
 	const at = lines.length ? cells(lines[0]!).indexOf('Rows') : -1;
-	if (at === -1) return null;
+	if (at === -1) return fail('has no table with a "Rows" column under "## Decisions"');
 	const rows = lines.slice(2).map((l) => {
 		const n = Number(cells(l)[at]);
-		if (!Number.isInteger(n) || n < 0)
-			throw new Error(`formal-count: FORMAL.md's Decisions row has no row count: ${l}`);
-		return n;
+		return Number.isInteger(n) && n > 0 ? n : fail(`has a Decisions row with no row count: ${l}`);
 	});
+	if (rows.length === 0) fail('has a Decisions table with no row');
 	return { tables: rows.length, rows: rows.reduce((a, b) => a + b, 0) };
 }
 
@@ -106,9 +110,13 @@ export async function collect_formal(root: string): Promise<Formal | null> {
 		};
 	});
 	const formal_md = join(root, 'internal/notes/FORMAL.md');
+	if (!existsSync(formal_md))
+		throw new Error(
+			'formal-count: the commit has formal models but no internal/notes/FORMAL.md, whose Decisions table the tests report counts.'
+		);
 	return {
 		...count_models(MODELS),
 		rigs: count_rigs(plans),
-		decisions: existsSync(formal_md) ? count_decisions(readFileSync(formal_md, 'utf8')) : null
+		decisions: count_decisions(readFileSync(formal_md, 'utf8'))
 	};
 }

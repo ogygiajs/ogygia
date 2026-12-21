@@ -1,6 +1,3 @@
-// The formal models on the tests page: the headline number and the card from a report's `formal`,
-// and both as Svelte renders them on the server. Run by plain node:
-// `node --test src/lib/tests/formal.test.ts`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -47,7 +44,7 @@ test('the headline and the card count from the report and link the method at its
 	])
 		assert.ok(v.card.includes(n), n);
 	assert.match(v.card, /7 tables, 779 rows/);
-	assert.match(v.card, /still has 2 of the planted bugs/);
+	assert.match(v.card, /2 planted bugs are still open, each with an issue/);
 	assert.doesNotMatch(v.card, /—/);
 	assert.equal(
 		v.href,
@@ -55,12 +52,15 @@ test('the headline and the card count from the report and link the method at its
 	);
 });
 
-test('the card leaves out decision tables a commit has none of, and planted bugs it no longer has', () => {
-	const v = formal_view({ ...FULL, decisions: null, today: 0 }, COMMIT);
-	assert.ok(v);
-	assert.doesNotMatch(v.card, /tables/);
-	assert.doesNotMatch(v.card, /still has/);
-	assert.match(v.card, /44 rigs/);
+test('the card leaves out open planted bugs when none is left, and says one in the singular', () => {
+	const none = formal_view({ ...FULL, today: 0 }, COMMIT);
+	assert.ok(none);
+	assert.doesNotMatch(none.card, /still open/);
+	assert.match(none.card, /44 rigs/);
+	assert.match(
+		formal_view({ ...FULL, today: 1 }, COMMIT)?.card ?? '',
+		/1 planted bug is still open/
+	);
 });
 
 async function component(file: string): Promise<(props: { view: FormalView | null }) => string> {

@@ -136,14 +136,15 @@ export type Formal = {
 	states: number;
 	/** Bugs planted in the models, one at a time, each of which the checker must catch. */
 	bugs: number;
-	/** Planted bugs the code at the report's commit still has, each with its issue. */
+	/** Planted bugs still open at the report's commit, each with its issue (a rig holds a rigged
+	 *  model's to the code; an unrigged model's is read from the code by hand). */
 	today: number;
 	/** Rigs: tests that walk the real code along a model, step by step. `pairs` are the pairs of
 	 *  steps one right after the other that the walks take. */
 	rigs: { count: number; states: number; steps: number; pairs: number; walks: number };
-	/** Decision tables (every combination of a choice's inputs, run through the real code); null
-	 *  when the commit lists none. */
-	decisions: { tables: number; rows: number } | null;
+	/** Decision tables (every combination of a choice's inputs, run through the real code), as
+	 *  FORMAL.md lists them. */
+	decisions: { tables: number; rows: number };
 };
 
 export type Summary = {
@@ -600,15 +601,12 @@ export function formal_view(f: Formal | undefined, commit: string): FormalView |
 		'A model is a design written as the states it can be in and the steps between them.',
 		`A checker visits every state each of the ${count(f.models)} models can reach, ${count(f.states)} in all, and finds no bug.`,
 		`Then it plants ${count(f.bugs)} bugs, one at a time, and must catch each one.`,
-		`${count(r.count)} rigs walk the real code along a model, ${count(r.steps)} steps in ${count(r.walks)} walks, and compare the code with the model after each step.`
+		`${count(r.count)} rigs walk the real code along a model, ${count(r.steps)} steps in ${count(r.walks)} walks, and compare the code with the model after each step.`,
+		`A choice of a few inputs is a table of every combination: ${count(d.tables)} tables, ${count(d.rows)} rows, each run through the real code.`
 	];
-	if (d)
-		sentences.push(
-			`A choice of a few inputs is a table of every combination: ${count(d.tables)} tables, ${count(d.rows)} rows, each run through the real code.`
-		);
 	if (f.today)
 		sentences.push(
-			`The code still has ${count(f.today)} of the planted bugs, each named in an issue.`
+			`${count(f.today)} planted ${f.today === 1 ? 'bug is' : 'bugs are'} still open, each with an issue.`
 		);
 	return {
 		headline: { n: count(f.states), what: `states checked across ${count(f.models)} models` },
