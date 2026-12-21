@@ -2339,8 +2339,13 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"no rig drives the drain's order or its timers yet (the RegionWake rig gives each turn by hand): its `today` is read from schedule.ts by hand (#2462)"
+		rig: {
+			sizes: { N: '2' },
+			rests: () => true,
+			test: 'packages/core/test/formal-hydrate-drain.test.ts',
+			apart: 'packages/core/test/formal-hydrate-drain-apart.test.ts',
+			unseen: {}
+		}
 	},
 	{
 		name: 'KeptFacts',
