@@ -33,12 +33,14 @@ import { dedent } from '../../packages/core/src/contract/dedent.ts';
  *   shell or a package manager (`sh`, `bash`, `pnpm`, `npx`, or `exec` from `node:child_process`)
  *   runs its project's tasks, so it needs what its project's code imports. Starting `git`, `gh`
  *   or one other file (`process.execPath`) does not count.
- * - A tool that runs a project's code (`vitest`, `vite`, `playwright test`, a file under
- *   `node_modules`) needs what any source file of that project imports. A project is a directory
- *   with a `package.json`.
+ * - A tool that runs a project's code (`vitest`, `playwright test`) needs what any source file
+ *   of that project imports. `vite` needs what its `vite.config`, `svelte.config` and `src/`
+ *   (not its tests or benches) import: its e2e specs and benches are not in the build. A bin run
+ *   from `node_modules` is read as that tool. A project is a directory with a `package.json`.
  * - `pnpm [run] <script>`, `pnpm -C <dir> <script>`, `pnpm --filter <name> <script>`,
- *   `pnpm test`, `pnpm exec`, `npm test` and `npm run` run the script's own commands in its
- *   project, read the same way, as do `bash -c`, `sh -c`, `env`, `nohup` and `timeout`.
+ *   `pnpm test`, `pnpm exec`, `npm test`, `npm run` and `npm --prefix <dir>` run the script's
+ *   own commands in its project, read the same way, as do `bash -c`, `sh -c`, `env` (with `-u`,
+ *   `-C`, `-S`), `nohup` and `timeout`.
  * - `turbo run <task>` builds what it selects (`build`) or what that depends on (a task with
  *   `^build`: `check`, `test`, `e2e`), so it needs nothing itself. Through the root scripts,
  *   `pnpm build:lib`, `pnpm build` and `pnpm run check` build every package; a partial build
@@ -320,6 +322,26 @@ function project_needs(project: Project): Set<string> {
 	return needs;
 }
 
+/**
+ * The built packages a `vite` command in a project loads: its `vite.config` and `svelte.config`
+ * and what they import, and its `src/`. Its tests, e2e specs and benches are not loaded.
+ */
+function vite_needs(project: Project): Set<string> {
+	const top = project.dir === '.' ? '' : `${project.dir}/`;
+	return files_need(
+		tracked('--', project.dir)
+			.filter(
+				(f) =>
+					/^(vite|svelte)\.config\.[mc]?[jt]s$/.test(f.slice(top.length)) ||
+					(f.startsWith(`${top}src/`) &&
+						SOURCE.test(f) &&
+						!f.endsWith('.d.ts') &&
+						!/\.(test|spec|bench)\.[mc]?[jt]s$/.test(f))
+			)
+			.map((f) => path.join(ROOT, f))
+	);
+}
+
 /** The built packages running these files (absolute paths) reads. */
 function files_need(files: string[]): Set<string> {
 	const needs = new Set<string>();
@@ -482,7 +504,7 @@ function effect(words: string[], cwd: string): Effect[] {
 			cwd
 		);
 	if (cmd === 'nohup') return effect(args, cwd);
-	if (cmd === 'env') return effect(args.slice(args.findIndex((a) => !a.startsWith('-'))), cwd);
+	if (cmd === 'env') return env(args, cwd);
 	if (cmd === 'sh' || cmd === 'bash') {
 		const at = args.findIndex((a) => /^-\w*c\w*$/.test(a));
 		return at === -1 ? [] : read_commands(commands(args[at + 1] ?? ''), cwd);
@@ -491,10 +513,10 @@ function effect(words: string[], cwd: string): Effect[] {
 	if (cmd === 'pnpm') return pnpm(args, cwd);
 	if (cmd === 'turbo') return turbo(args, cwd);
 	if (cmd === 'node') return node(args, cwd);
-	const runs_code =
-		cmd === 'vitest' ||
-		(cmd === 'vite' && ['build', 'dev', 'preview', 'serve', undefined].includes(args[0])) ||
-		(cmd === 'playwright' && args[0] === 'test');
+	if (cmd === 'vite' && ['build', 'dev', 'preview', 'serve', undefined].includes(args[0])) {
+		return [{ needs: vite_needs(project_of(cwd)) }];
+	}
+	const runs_code = cmd === 'vitest' || (cmd === 'playwright' && args[0] === 'test');
 	return runs_code ? [{ needs: project_needs(project_of(cwd)) }] : [];
 }
 
@@ -566,11 +588,41 @@ const ENTRY_FLAGS = new Set(['--import', '--require', '-r', '--loader', '--exper
 /** `node` flags that take the next word as their value. */
 const NODE_VALUE_FLAGS = new Set(['--conditions', '-C', '--env-file', '--input-type']);
 
+/** `npm` flags that take the next word as their value. */
+const NPM_VALUE_FLAGS = new Set(['--prefix', '-C', '--workspace', '-w', '--userconfig', '--cache']);
+
+/** `env` flags that take the next word as their value. */
+const ENV_VALUE_FLAGS = new Set(['-u', '--unset', '-C', '--chdir', '-S', '--split-string']);
+
+/** The index of the first word that is not a flag or the value of one of `value_flags`. */
+function first_word(args: string[], value_flags: Set<string>): number {
+	let i = 0;
+	while (i < args.length && args[i].startsWith('-')) i += value_flags.has(args[i]) ? 2 : 1;
+	return Math.min(i, args.length);
+}
+
+/** Reads an `env` command: `-C` moves the command, `-S` splits its string into words. */
+function env(args: string[], cwd: string): Effect[] {
+	const at = first_word(args, ENV_VALUE_FLAGS);
+	let dir = cwd;
+	const split: string[] = [];
+	for (let i = 0; i < at; i++) {
+		const [flag, inline] = args[i].split(/=(.*)/s);
+		const value = ENV_VALUE_FLAGS.has(flag) && inline === undefined ? args[++i] : inline;
+		if ((flag === '-C' || flag === '--chdir') && value !== undefined)
+			dir = dirs_of(cwd, value)[0] ?? cwd;
+		if ((flag === '-S' || flag === '--split-string') && value !== undefined) {
+			split.push(...(commands(value)[0] ?? []));
+		}
+	}
+	return effect([...split, ...args.slice(at)], dir);
+}
+
 /** Reads an `npm` command: `npm test`, `npm run <script>` and `npm exec` as pnpm's. */
 function npm(args: string[], cwd: string): Effect[] {
-	const at = args.findIndex((a) => !a.startsWith('-'));
+	const at = first_word(args, NPM_VALUE_FLAGS);
 	const prefix = args
-		.slice(0, Math.max(at, 0))
+		.slice(0, at)
 		.flatMap((a, i, all) =>
 			a === '--prefix' || a === '-C'
 				? ['-C', all[i + 1]]
@@ -578,7 +630,7 @@ function npm(args: string[], cwd: string): Effect[] {
 					? ['-C', a.slice(9)]
 					: []
 		);
-	const [sub, ...rest] = at === -1 ? [] : args.slice(at);
+	const [sub, ...rest] = args.slice(at);
 	if (sub === 'test' || sub === 't') return pnpm([...prefix, 'run', 'test', ...rest], cwd);
 	if (sub === 'run' || sub === 'run-script' || sub === 'exec')
 		return pnpm([...prefix, sub === 'exec' ? 'exec' : 'run', ...rest], cwd);
