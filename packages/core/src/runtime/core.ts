@@ -1278,7 +1278,8 @@ class OgygiaRegion extends HTMLElement {
 			if (shared) this.#said_failed(err, endpoint, attempts, !go, deny, other_build);
 		}
 		if (!go) return this.#gave_up(revalidate);
-		if (revalidate) return this.#fetch_html(turn, true);
+		// @why a hole that had an answer spent its schedule (#336), so its retry asks at once: through #connect it reached #put_back, which asks nothing while bound (test: packages/core/test/browser/hole-lifecycle.test.ts › a re-minted hole put back, whose new address errs, tries again and settles)
+		if (revalidate || this.#answer.$kind !== 'none') return this.#fetch_html(turn, revalidate);
 		return this.#connect(turn);
 	}
 
