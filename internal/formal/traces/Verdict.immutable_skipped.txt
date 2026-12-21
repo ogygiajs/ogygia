@@ -1,0 +1,17 @@
+Verdict, with the planted bug immutable_skipped: a fetched `Response`'s immutable headers are not rebuilt, so the verdict cannot be written and the app's public headers leave on a keyed answer
+It breaks ImmutableRebuilt.
+
+1. It starts.
+     done = FALSE
+     final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     i = [key |-> "personal", query |-> "unproved", edge |-> "equal", grant |-> "grant", app |-> "none", targeted |-> FALSE, resp |-> "immutable", soon |-> FALSE]
+     rebuilt = FALSE
+     writers = {}
+     verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+2. Answer.
+     done: FALSE
+       -> TRUE
+     writers: {}
+       -> {"core"}
+     verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "nostore", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {"Cookie"}, tgt |-> -1]

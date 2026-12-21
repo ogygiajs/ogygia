@@ -14,8 +14,9 @@
  * Then it compares, for each item, what each of its puts resolved to (out, true or false), how many
  * tries `send` was handed, whether a try of it is out, how many times the receiver applied it and how
  * many times `giveUp` heard it, the order sends started, and how many timers are pending (one
- * deadline per send started and not yet answered), with the design's. Any message the code says is a
- * difference.
+ * deadline per send started and not yet answered), with the design's. A try after one whose reply was
+ * lost must be handed the very item that try was, with the same id, so a receiver drops the second
+ * copy (#97). Any message the code says is a difference.
  */
 import { outbox, policy } from '../src/index.ts';
 import { Said, settle, Timers, walk_all, type Plan, type State, type Timer } from './formal-rig.ts';
@@ -83,7 +84,13 @@ export const describe_step = (s: State, t: State): string => {
 };
 
 /** A try `send` was handed and the rig holds. */
-type Try = { id: string; resolve: () => void; reject: (e: Error) => void; aborted: boolean };
+type Try = {
+	id: string;
+	item: { id: string };
+	resolve: () => void;
+	reject: (e: Error) => void;
+	aborted: boolean;
+};
 
 /** What a put resolved to, as the design says it: out, true or false. */
 type Answer = { now: string };
@@ -106,6 +113,10 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 	const applied: Record<string, number> = {};
 	const gave_up: Record<string, number> = {};
 	const puts: Record<string, Answer[]> = {};
+	// The item of each try whose reply was lost, until the next try of its id; what a retry carried
+	// that was not it.
+	const lost = new Map<string, { id: string }>();
+	const carried: string[] = [];
 	timers.install();
 	said.install();
 	try {
@@ -115,8 +126,17 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 			inOrder: states[0]!.inorder,
 			retry: policy({ attempts, backoff: 0, jitter: 0, deadline: DEADLINE }),
 			giveUp: (x) => (gave_up[x.id] = (gave_up[x.id] ?? 0) + 1),
-			send: ({ id }, signal) =>
+			send: (item, signal) =>
 				new Promise<void>((resolve, reject) => {
+					const id = item.id;
+					const before = lost.get(id);
+					if (before !== undefined) {
+						lost.delete(id);
+						if (item !== before || item.id !== before.id)
+							carried.push(
+								`a try of ${id} after a lost reply was handed another item (${JSON.stringify(item)})`
+							);
+					}
 					if (!sends.includes(id)) {
 						sends.push(id);
 						const claimed = new Set(deadline.values());
@@ -124,7 +144,7 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 						if (mine.length === 1) deadline.set(id, mine[0]!);
 					}
 					handed[id] = (handed[id] ?? 0) + 1;
-					const t: Try = { id, resolve, reject, aborted: false };
+					const t: Try = { id, item, resolve, reject, aborted: false };
 					tries.push(t);
 					signal.addEventListener('abort', () => (t.aborted = true));
 				})
@@ -146,10 +166,13 @@ async function walk(plan: Plan, path: number[], attempts: number): Promise<strin
 				const one = out[0]!;
 				tries.splice(tries.indexOf(one), 1);
 				if (step.kind !== 'not_applied' && applied[i] === undefined) applied[i] = 1;
+				if (step.kind === 'reply_lost') lost.set(i, one.item);
 				if (step.kind === 'applied') one.resolve();
 				else one.reject(new Error(`formal rig: ${i}'s try fails`));
 			}
 			await settle();
+			if (carried.length > 0)
+				return `step ${k} (${describe_step(states[k - 1]!, t)}): ${carried[0]}`;
 			const d = differs(t, { puts, tries, handed, sends, applied, gave_up, said, timers });
 			if (d !== null) return `step ${k} (${describe_step(states[k - 1]!, t)}): ${d}`;
 		}

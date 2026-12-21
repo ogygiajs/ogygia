@@ -1,0 +1,14 @@
+SignedHop, with the planted bug claims_observed: building the claims recomputes the declared varies as observed reads, so the shell's page varies on flags only its peer reads
+It breaks ClaimsUnobserved.
+
+1. It starts.
+     now = 0
+     told = FALSE
+     oks = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Hop.
+     last: [kind |-> "none"]
+       -> [kind |-> "hop", before |-> {}, answer |-> "redirect", elsewhere |-> FALSE, failed |-> TRUE, who |-> "va", claims |-> {<<"hop", "control">>}, after |-> {"hop", "local"}]

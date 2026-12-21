@@ -1,0 +1,24 @@
+View, with the planted bug edge_hit_unexposed: the ingest skips a `hit` as it skips `origin`, so an experiment on an edge-cached page sees only its misses
+It breaks EdgeHitExposed.
+
+1. It starts.
+     made = {}
+     rids = "none"
+     reqs = <<>>
+     said = 0
+     log = {}
+     exp = {}
+     losses = 0
+     got = {}
+2. Edge.
+     made: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"]}
+     reqs: <<>>
+       -> <<[cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok", via |-> "edge"]>>
+     log: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"]}
+3. Deliver.
+     log: {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"]}
+       -> {}
+     got: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"]}

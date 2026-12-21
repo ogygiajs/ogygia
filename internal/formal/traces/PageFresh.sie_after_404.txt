@@ -1,0 +1,37 @@
+PageFresh, with the planted bug sie_after_404: a render that answers 404 leaves the page stored, so a later outage brings the deleted page back stale
+It breaks GoneNeverStale.
+
+1. It starts.
+     leaf = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     purge2 = 0
+     mode = "ok"
+     now = 0
+     gone = FALSE
+     fill = [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]]
+     copy = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     swr = 0
+     lease = "free"
+     ver = 0
+     ans = [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+     refresh = [p1 |-> [r |-> 0, ver |-> 0, n |-> 0], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+     aging = "read"
+2. Req.
+     leaf: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 1, eu |-> 2]
+     copy: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 1, eu |-> 2]
+     ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+3. Tick.
+     now: 0
+       -> 1
+     ans: [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+4. Renders.
+     mode: "ok"
+       -> "gone"
+5. Req.
+     gone: FALSE
+       -> TRUE
+     ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "gone", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]

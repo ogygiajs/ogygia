@@ -1,0 +1,31 @@
+BatchAsk, with the planted bug tick_lost: the scheduled move to `asking` never runs, so a read waiting in the batch waits until its request ends
+It breaks ReadSettles.
+
+1. It starts.
+     ctx = 0
+     cur = 1
+     bt = "idle"
+     out = 0
+     spentcall = FALSE
+     rd = <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     late = FALSE
+     calls = <<0, 0, 0, 0>>
+     ended = FALSE
+     budget = "unset"
+2. Read.
+     bt: "idle"
+       -> "collecting"
+     rd: <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     budget: "unset"
+       -> "running"
+3. Read.
+     rd: <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+4. Read.
+     rd: <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"]>>
+5. Owed by.
+     budget: "running"
+       -> "spent"
+Then nothing more happens, for ever.

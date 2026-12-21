@@ -1,0 +1,36 @@
+StoredAssignment, with the planted bug cleanup_by_loaded: cleanup judges against the members the process has loaded, so a member whose module did not load drops from every visitor's cookie
+It breaks CleanupIndependentOfLoadOrder.
+
+1. It starts.
+     ld = "idle"
+     mods = [A |-> "unrun", B |-> "unrun"]
+     ck = [sig |-> 1, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     now = 0
+     mlist = {}
+     settled = {}
+     rv = [a |-> 1, b |-> 1]
+     last = [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+     waits = TRUE
+     gen = 1
+     wt = "none"
+2. Load.
+     ld: "idle"
+       -> "loading"
+     mlist: {}
+       -> {"A", "B"}
+3. Owed by.
+     mods: [A |-> "unrun", B |-> "unrun"]
+       -> [A |-> "done", B |-> "unrun"]
+4. Owed by.
+     mods: [A |-> "done", B |-> "unrun"]
+       -> [A |-> "done", B |-> "threw"]
+     wt: "none"
+       -> "threw"
+5. Owed by.
+     ld: "loading"
+       -> "complete"
+6. Request.
+     ck: [sig |-> 1, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+       -> [sig |-> 1, es |-> [x |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], a |-> [on |-> TRUE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     last: [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+       -> [v |-> "control", kind |-> "request", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> TRUE, cleaned |-> {"x", "b"}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]

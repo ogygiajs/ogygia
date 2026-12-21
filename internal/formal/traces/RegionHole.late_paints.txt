@@ -6,7 +6,7 @@ It breaks ForIt.
      current = 0
      answer = "none"
      dom = "out"
-     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
      addr = "a1"
      shown = [visit |-> 0, addr |-> "none"]
      told = FALSE
@@ -25,8 +25,8 @@ It breaks ForIt.
 3. Fires.
      current: 0
        -> 1
-     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-       -> <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
      hole: "armed"
        -> "fetching"
 4. Remints.
@@ -41,7 +41,7 @@ It breaks ForIt.
        -> TRUE
      answer: "none"
        -> "answered"
-     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
      shown: [visit |-> 0, addr |-> "none"]
        -> [visit |-> 1, addr |-> "a1"]

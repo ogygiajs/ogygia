@@ -3,12 +3,15 @@ It breaks CheckEnds.
 
 1. It starts.
      phase = "unchecked"
+     snap = "none"
      stage = "none"
      heard = "none"
      answers = 0
      marker = "before"
+     old = "kept"
      due = TRUE
      first = "before"
+     drain = FALSE
      warns = 0
      read = "unread"
      ids = 0
@@ -23,6 +26,8 @@ It breaks CheckEnds.
      stage: "none"
        -> "asking"
 3. Store answers.
+     snap: "none"
+       -> "full"
      stage: "asking"
        -> "sending"
      heard: "none"
@@ -31,6 +36,10 @@ It breaks CheckEnds.
        -> 1
      marker: "before"
        -> "this"
+     old: "kept"
+       -> "evicted"
+     drain: FALSE
+       -> TRUE
      ids: 0
        -> 1
      sends: [p1 |-> "none", p2 |-> "none"]

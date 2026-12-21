@@ -19,6 +19,13 @@
 \* from it, the app sends a signed request to a peer, which answers with its document or with a
 \* redirect elsewhere.
 \*
+\* The hop's claims (packages/federation/src/mount.ts): a visitor's request to the shell, which may
+\* have read some of its flags before the mount, mounts the peer. The peer declares the varies it
+\* reads: one a hop carries (`hop`), and one whose carrier does not cross a hop (`local`, an override
+\* or a non-sticky assignment). Inside `app.unobserved()`, the shell recomputes each declared vary
+\* through its owner and signs the values whose carrier crosses a hop into `claims.vary`; the
+\* shell also read a vary the peer does not declare (`shell`).
+\*
 \* Not modelled: a delivery to another instance of the app with the same audience (the memory is
 \* per process, so there the window alone bounds a replay: audience binding stops only a replay at
 \* another app), the calm mark below which a taken call ends the warning's streak (the rig's memory
@@ -37,6 +44,15 @@ Forms == {"both", "cap", "older"}
 \* signature covers.
 Tampers == {"none", "sig", "field"}
 Answers == {"doc", "redirect"}
+
+\* The visitors, and the varies: the peer declares `hop` and `local`, the shell alone reads `shell`.
+Visitors == {"va", "vb"}
+Declared == {"hop", "local"}
+Varies == Declared \cup {"shell"}
+\* Whether a vary's carrier crosses a hop.
+Crosses(d) == d # "local"
+\* The value the shell's owner recomputes for vary d of visitor w.
+Value(w, d) == IF w = "va" THEN "control" ELSE "treat"
 
 \* How far ahead of the receiver's clock a caller signs: in step, or past the window.
 Aheads == {0, Skew + 1}
@@ -132,12 +148,18 @@ Foreign(s, f) ==
     /\ UNCHANGED <<now, calls, mem, oks, told, sends>>
 
 \* The app sends a signed request to a peer, which answers a; `elsewhere`: the redirect's target
-\* heard it.
-Hop(a) ==
+\* heard it. The request is visitor w's, whose shell read the varies `before` ahead of the mount;
+\* `claims`: the varies signed and their values; `after`: the shell's read set once they are built.
+Hop(a, w, before) ==
     /\ First
-    /\ last' = [kind |-> "hop", answer |-> a,
+    /\ LET from == IF Bug("claims_by_timing") THEN before ELSE {d \in Declared : Crosses(d)} IN
+       last' = [kind |-> "hop", answer |-> a,
                 elsewhere |-> a = "redirect" /\ Bug("follows"),
-                failed |-> a = "redirect" /\ ~Bug("reads_redirect")]
+                failed |-> a = "redirect" /\ ~Bug("reads_redirect"),
+                who |-> w,
+                claims |-> {<<d, Value(w, d)>> : d \in from},
+                before |-> before,
+                after |-> IF Bug("claims_observed") THEN before \cup Declared ELSE before]
     /\ UNCHANGED <<now, calls, mem, oks, told, sends>>
 
 App ==
@@ -145,7 +167,7 @@ App ==
     \/ \E d \in Aheads : Sign(d)
     \/ \E c \in 1..MaxCalls, f \in Forms, t \in Tampers : Send(c, f, t)
     \/ \E s \in Foreigners, f \in Forms : Foreign(s, f)
-    \/ \E a \in Answers : Hop(a)
+    \/ \E a \in Answers, w \in Visitors, b \in SUBSET Varies : Hop(a, w, b)
 
 Owers == {}
 Busy(o) == FALSE
@@ -171,4 +193,13 @@ FullSaid == last.kind = "send" => P!FullSaid(last.verdict = "full", told)
 OnlyThePeer == last.kind = "hop" => P!OnlyThePeer(last.elsewhere)
 
 RedirectFails == last.kind = "hop" => P!RedirectFails(last.failed, last.answer = "redirect")
+
+\* The hop's claims: the varies they name, against those the peer declares that a hop carries, and
+\* whether each carries the visitor's own value.
+ClaimsAreDeclared ==
+    last.kind = "hop" =>
+        P!ClaimsAreDeclared({c[1] : c \in last.claims}, {d \in Declared : Crosses(d)},
+                            \A c \in last.claims : c[2] = Value(last.who, c[1]))
+
+ClaimsUnobserved == last.kind = "hop" => P!ClaimsUnobserved(last.before, last.after)
 ====

@@ -1,0 +1,41 @@
+PageFresh, with the planted bug refresh_per_process: a refresh ignores the region's lease, so each process refreshes the same stale page at once
+It breaks OneRefresh.
+
+1. It starts.
+     leaf = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     purge2 = 0
+     mode = "ok"
+     now = 0
+     gone = FALSE
+     fill = [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]]
+     copy = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     swr = 1
+     lease = "free"
+     ver = 0
+     ans = [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+     refresh = [p1 |-> [r |-> 0, ver |-> 0, n |-> 0], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+     aging = "put"
+2. Req.
+     leaf: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 2, eu |-> 3]
+     copy: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 1, eu |-> 3]
+     ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+3. Tick.
+     now: 0
+       -> 1
+     ans: [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+4. Req.
+     lease: "free"
+       -> "p1"
+     ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "stale", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+     refresh: [p1 |-> [r |-> 0, ver |-> 0, n |-> 0], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+       -> [p1 |-> [r |-> 1, ver |-> 0, n |-> 1], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+5. Req.
+     lease: "p1"
+       -> "p2"
+     refresh: [p1 |-> [r |-> 1, ver |-> 0, n |-> 1], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+       -> [p1 |-> [r |-> 1, ver |-> 0, n |-> 1], p2 |-> [r |-> 1, ver |-> 0, n |-> 1]]

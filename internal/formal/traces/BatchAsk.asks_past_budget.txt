@@ -1,0 +1,37 @@
+BatchAsk, with the planted bug asks_past_budget: a batch collected before the budget was spent is still asked once it is, so a slow vendor gates the chain past its budget
+It breaks BudgetStops.
+
+1. It starts.
+     ctx = 0
+     cur = 1
+     bt = "idle"
+     out = 0
+     spentcall = FALSE
+     rd = <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     late = FALSE
+     calls = <<0, 0, 0, 0>>
+     ended = FALSE
+     budget = "unset"
+2. Read.
+     bt: "idle"
+       -> "collecting"
+     rd: <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     budget: "unset"
+       -> "running"
+3. Owed by.
+     budget: "running"
+       -> "spent"
+4. Owed by.
+     cur: 1
+       -> 2
+     bt: "collecting"
+       -> "asking"
+     out: 0
+       -> 1
+     spentcall: FALSE
+       -> TRUE
+     rd: <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> TRUE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     calls: <<0, 0, 0, 0>>
+       -> <<1, 0, 0, 0>>

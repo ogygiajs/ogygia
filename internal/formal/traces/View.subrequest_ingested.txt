@@ -1,0 +1,26 @@
+View, with the planted bug subrequest_ingested: the receiver hands on the line of the edge's own Cache API lookup, so one visitor request is exposed under two ids
+It breaks EdgeAndOriginOnce.
+
+1. It starts.
+     made = {}
+     rids = "none"
+     reqs = <<>>
+     said = 0
+     log = {}
+     exp = {}
+     losses = 0
+     got = {}
+2. Edge.
+     made: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"]}
+     reqs: <<>>
+       -> <<[cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok", via |-> "edge"]>>
+     log: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"]}
+3. Deliver.
+     log: {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"]}
+       -> {}
+     exp: {}
+       -> {[r |-> 1, part |-> "hole", via |-> "log", id |-> <<"l", 1, "hole">>, right |-> TRUE], [r |-> 1, part |-> "page", via |-> "log", id |-> <<"s", 1, "sub">>, right |-> TRUE], [r |-> 1, part |-> "page", via |-> "log", id |-> <<"l", 1, "page">>, right |-> TRUE]}
+     got: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"]}

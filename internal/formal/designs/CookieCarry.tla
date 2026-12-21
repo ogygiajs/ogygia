@@ -1,7 +1,9 @@
 ---- MODULE CookieCarry ----
 \* The cookies one request sets, and the answer a route table served from the hook sends
 \* (packages/core/src/server/cookie-carry.ts: CookieCarry.start, served, send; packages/router/
-\* src/router.ts: `handle`, which sends its answer through the carry).
+\* src/router.ts: `handle`, which sends its answer through the carry), with the state a vary owner
+\* persists at the answer (packages/core/src/hooks.ts: owned(), which calls each owner's `persist`
+\* once as it builds the answer's headers, on every answer path; `app.lateState`).
 \*
 \* One request, to `/p.html`. The handle starts recording as it comes in. The app writes cookies
 \* (each its own step): with `cookies.set` (from a hook, a load, an action, a late region), or
@@ -14,7 +16,10 @@
 \* and resolved path, the last write winning, and one for its data file when its path ends in
 \* `.html`; a later one carries none. A write of the request's own after the first answer is
 \* refused with `cookie_after_answer` (a set throws, a fetch rejects); a sub-request anyone else
-\* answered is never the request's.
+\* answered is never the request's. An answer is the route table's or the page store's hit. An
+\* owner's state changes (the app's step: a read decides a sticky flag, or a later one changes it):
+\* the first answer asks the owner to `persist` once and carries a line for its state; a change
+\* after that cannot be sent, and the owner tells core, which says `state_after_answer`.
 \*
 \* Not modelled: a domain on a cookie at any other path (a domain is keyed apart from the path, so
 \* one form shows it), what a line serializes past its name, path and value (Kit's own `serialize`
@@ -22,7 +27,11 @@
 \* nothing), and the dev check of cookies set before the handle (`cookie_set_before_handle`).
 EXTENDS Prelude, Planted
 
-CONSTANTS Names, MaxWrites
+CONSTANTS Names, MaxWrites, MaxStates
+
+\* Where an answer comes from: the route table, or the page store's hit (no render, the same
+\* answer path).
+AnswerPaths == {"router", "hit"}
 
 \* How a write gives its path, and where each comes from.
 Forms == {"root", "page", "here"}
@@ -43,10 +52,13 @@ Paths == {"/", Html}
 \* whether it is the request's own and whether the first answer had left. rec: the writes the carry
 \* recorded, with the form each was written in. answers: how many answers left. lines: the cookie
 \* lines the first answer carried; later: those a later one carried. last: the last step: a write's
-\* name, form, domain and source, and whether it was refused.
-VARIABLES made, rec, answers, lines, later, last
+\* name, form, domain and source, and whether it was refused, or an answer. owned: the
+\* owner's state (0: none, then each change). calls: how many times the first answer asked the
+\* owner to persist; plines: the state each persist line it carried holds. late: the owner's
+\* changes after it persisted; said: whether `state_after_answer` was said.
+VARIABLES made, rec, answers, lines, later, last, owned, calls, plines, late, said
 
-vars == <<made, rec, answers, lines, later, last>>
+vars == <<made, rec, answers, lines, later, last, owned, calls, plines, late, said>>
 
 P == INSTANCE CookieCarryPromise
 
@@ -57,6 +69,11 @@ Init ==
     /\ lines = {}
     /\ later = {}
     /\ last = [kind |-> "none"]
+    /\ owned = 0
+    /\ calls = 0
+    /\ plines = <<>>
+    /\ late = 0
+    /\ said = FALSE
 
 \* What the carry keys a recorded write by.
 Key(w) ==
@@ -97,23 +114,43 @@ Write(n, f, d, s) ==
                   ELSE rec
        /\ last' = [kind |-> "write", n |-> n, f |-> f, d |-> d, s |-> s, refused |-> refused,
                    own |-> own, after |-> after]
-    /\ UNCHANGED <<answers, lines, later>>
+    /\ UNCHANGED <<answers, lines, later, owned, calls, plines, late, said>>
 
-\* An answer leaves through the carry.
-Answer ==
+\* The persist calls of the first answer on path h: one, on every path.
+Calls(h) ==
+    IF h = "hit" /\ Bug("hit_skips_persist") THEN 0
+    ELSE IF Bug("persist_twice") THEN 2
+    ELSE 1
+
+\* An answer leaves through the carry, from path h.
+Answer(h) ==
     /\ answers < 2
     /\ answers' = answers + 1
     /\ IF answers = 0
        THEN /\ lines' = LinesOf(Winners)
+            /\ calls' = Calls(h)
+            /\ plines' = IF owned > 0 THEN [k \in 1..Calls(h) |-> owned] ELSE <<>>
             /\ UNCHANGED later
        ELSE /\ later' = IF Bug("every_answer") THEN LinesOf(Winners) ELSE {}
-            /\ UNCHANGED lines
+            /\ UNCHANGED <<lines, calls, plines>>
     /\ last' = [kind |-> "answer"]
-    /\ UNCHANGED <<made, rec>>
+    /\ UNCHANGED <<made, rec, owned, late, said>>
+
+\* The owner's state changes; after the first answer persisted, it tells core.
+Change ==
+    /\ owned < MaxStates
+    /\ owned' = owned + 1
+    /\ IF answers > 0
+       THEN /\ late' = late + 1
+            /\ said' = (said \/ ~Bug("state_dropped_silently"))
+       ELSE UNCHANGED <<late, said>>
+    /\ last' = [kind |-> "change"]
+    /\ UNCHANGED <<made, rec, answers, lines, later, calls, plines>>
 
 App ==
     \/ \E n \in Names, f \in Forms, s \in Sources : \E d \in DomainsOf(f) : Write(n, f, d, s)
-    \/ Answer
+    \/ \E h \in AnswerPaths : Answer(h)
+    \/ Change
 
 Owers == {}
 Busy(o) == FALSE
@@ -141,4 +178,9 @@ HtmlTwin ==
                        l.p = Html)
 FirstCarries == P!FirstCarries(Cardinality(later))
 RefusedAfter == last.kind = "write" => P!RefusedAfter(last.refused, last.own, last.after)
+\* The state the first answer persisted is the owner's as it left: no change came between.
+PersistOnce ==
+    answers > 0 =>
+        P!PersistOnce(calls, Len(plines), IF owned - late > 0 THEN 1 ELSE 0)
+StateAfterAnswerSaid == P!StateAfterAnswerSaid(late > 0, said)
 ====

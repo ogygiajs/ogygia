@@ -1,0 +1,32 @@
+PageFresh, with the planted bug sie_without_failure: a page within its stale-if-error window is served stale without a render, though a render would have succeeded
+It breaks SieOnlyAfterFailure.
+
+1. It starts.
+     leaf = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     purge2 = 0
+     mode = "ok"
+     now = 0
+     gone = FALSE
+     fill = [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]]
+     copy = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     swr = 0
+     lease = "free"
+     ver = 0
+     ans = [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+     refresh = [p1 |-> [r |-> 0, ver |-> 0, n |-> 0], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+     aging = "read"
+2. Req.
+     leaf: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 1, eu |-> 2]
+     copy: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 1, eu |-> 2]
+     ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+3. Tick.
+     now: 0
+       -> 1
+     ans: [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+4. Req.
+     ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "sie", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]

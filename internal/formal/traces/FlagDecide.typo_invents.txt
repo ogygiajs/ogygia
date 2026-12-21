@@ -1,64 +1,51 @@
-FlagDecide, with the planted bug typo_invents: a variant the flag does not declare, from an override or the source, becomes the answer
+FlagDecide, with the planted bug typo_invents: a variant the member does not declare, from an override or a vendor, becomes the answer
 It breaks DeclaredOnly.
 
 1. It starts.
      phase = "idle"
+     wrote = "none"
      reads = 0
-     second = "none"
-     said = <<>>
+     jar = [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
      sentv = "none"
      who = "none"
-     streaks = 0
+     viewed = FALSE
      ovr = "none"
-     recorded = "none"
-     open = FALSE
+     noted = 0
      asks = 0
+     valued = 0
      car = "none"
-     gates = 0
-     early = FALSE
-     prior = <<"none", "none">>
-     map = "unset"
-     anyearly = FALSE
+     kept = "none"
+     prior = [v |-> "none", who |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
+     ent = "none"
      sent = 0
-     unprimed = 0
-     marks = 0
+     past = FALSE
      got = "none"
+     waiting = FALSE
+     spent = FALSE
+     loaded = FALSE
      started = 0
-     held = FALSE
-     memo = "none"
+     memo = [v |-> "none", by |-> "none"]
      timer = "none"
      call = "none"
+     outside = FALSE
+     hold = FALSE
 2. Starts.
      phase: "idle"
-       -> "new"
+       -> "open"
      started: 0
        -> 1
-3. Reads.
+3. First read.
      reads: 0
        -> 1
-     sentv: "none"
-       -> "typo"
      who: "none"
-       -> "vc"
+       -> "k1"
      ovr: "none"
        -> "typo"
-     recorded: "none"
-       -> "typo"
+     noted: 0
+       -> 1
      car: "none"
        -> "control"
-     gates: 0
-       -> 1
-     early: FALSE
-       -> TRUE
-     anyearly: FALSE
-       -> TRUE
-     sent: 0
-       -> 1
-     unprimed: 0
-       -> 1
-     marks: 0
-       -> 1
      got: "none"
        -> "typo"
-     memo: "none"
-       -> "typo"
+     memo: [v |-> "none", by |-> "none"]
+       -> [v |-> "typo", by |-> "override"]

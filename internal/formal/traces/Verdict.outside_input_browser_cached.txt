@@ -1,0 +1,21 @@
+Verdict, with the planted bug outside_input_browser_cached: a private answer keyed by a header or an origin-only rule keeps the app's `max-age`, so the browser keeps it fresh though no `Vary` can key what it read
+It breaks VaryNamesWhatWasRead.
+
+1. It starts.
+     done = FALSE
+     final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     i = [key |-> "header", query |-> "unproved", edge |-> "none", grant |-> "grant", app |-> "maxage", targeted |-> FALSE, resp |-> "immutable", soon |-> FALSE]
+     rebuilt = FALSE
+     writers = {}
+     verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+2. Answer.
+     done: FALSE
+       -> TRUE
+     final: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "private", ma |-> 60, sma |-> -1, sie |-> -1], vary |-> {"x-h"}, tgt |-> -1]
+     rebuilt: FALSE
+       -> TRUE
+     writers: {}
+       -> {"core"}
+     verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "private", ma |-> 60, sma |-> -1, sie |-> -1], vary |-> {"x-h"}, tgt |-> -1]
