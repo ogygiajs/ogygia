@@ -2,16 +2,17 @@
 // compiles, or when an expectTypeOf does not hold. The bodies under `compile_only` never run.
 import { describe, expectTypeOf, it } from 'vitest';
 import {
+	createRun,
 	flights,
 	lock,
+	type LockToken,
 	mailbox,
-	machine,
+	type RunOf,
 	scope,
 	STALE,
-	type LockToken,
-	type Machine,
 	type Stale
 } from '../src/index.ts';
+import { runDefinition } from '../src/testing.ts';
 
 type Hole = {
 	idle: {};
@@ -21,7 +22,7 @@ type Hole = {
 	maybe: { note?: string };
 	done: {};
 };
-const hole = machine<Hole>()({
+const hole = runDefinition<Hole>()({
 	name: 'hole',
 	initial: 'idle',
 	steps: {
@@ -39,7 +40,7 @@ function compile_only(_body: () => void): void {}
 
 describe('types', () => {
 	it('now is a union that narrows on kind', () => {
-		const m = hole.create();
+		const m = createRun(hole);
 		const s = m.now;
 		expectTypeOf(s.kind).toEqualTypeOf<
 			'idle' | 'fetching' | 'applying' | 'failed' | 'maybe' | 'done'
@@ -59,47 +60,47 @@ describe('types', () => {
 	});
 
 	it('go takes only states some step leads to, with their data', () => {
-		const m = hole.create();
+		const m = createRun(hole);
 		compile_only(() => {
-			m.go('fetching', { attempt: 1 });
-			m.go('applying');
-			m.go('maybe');
-			m.go('maybe', { note: 'x' });
+			m.$go('fetching', { attempt: 1 });
+			m.$go('applying');
+			m.$go('maybe');
+			m.$go('maybe', { note: 'x' });
 		});
 		compile_only(() => {
 			// @ts-expect-error: `nope` is not a state
-			m.go('nope');
+			m.$go('nope');
 			// @ts-expect-error: `idle` takes no data
-			m.go('idle', { attempt: 1 });
+			m.$go('idle', { attempt: 1 });
 			// @ts-expect-error: `fetching` needs its data
-			m.go('fetching');
+			m.$go('fetching');
 			// @ts-expect-error: wrong data
-			m.go('fetching', { attempt: 'one' });
+			m.$go('fetching', { attempt: 'one' });
 			// @ts-expect-error: `kind` cannot be passed as data
-			m.go('fetching', { attempt: 1, kind: 'x' });
+			m.$go('fetching', { attempt: 1, kind: 'x' });
 		});
 	});
 
 	it('move checks the step itself', () => {
-		const m = hole.create();
-		m.move('fetching', 'applying');
-		m.move('fetching', 'failed', { error: 1, attempt: 1 });
+		const m = createRun(hole);
+		m.$move('fetching', 'applying');
+		m.$move('fetching', 'failed', { error: 1, attempt: 1 });
 		compile_only(() => {
 			// @ts-expect-error: `idle` does not step to `applying`
-			m.move('idle', 'applying');
+			m.$move('idle', 'applying');
 			// @ts-expect-error: `done` is final
-			m.move('done', 'idle');
+			m.$move('done', 'idle');
 			// @ts-expect-error: `failed` needs its data
-			m.move('fetching', 'failed');
+			m.$move('fetching', 'failed');
 		});
 	});
 
 	it('task gives the answer or STALE', () => {
-		const m = hole.create();
-		expectTypeOf(m.scope.task(async () => 'x')).toEqualTypeOf<Promise<string | Stale>>();
-		expectTypeOf(m.scope.task(() => 1)).toEqualTypeOf<Promise<number | Stale>>();
+		const m = createRun(hole);
+		expectTypeOf(m.visit().task(async () => 'x')).toEqualTypeOf<Promise<string | Stale>>();
+		expectTypeOf(m.visit().task(() => 1)).toEqualTypeOf<Promise<number | Stale>>();
 		compile_only(async () => {
-			const r = await m.scope.task(async (signal) => {
+			const r = await m.visit().task(async (signal) => {
 				expectTypeOf(signal).toEqualTypeOf<AbortSignal>();
 				return 'x';
 			});
@@ -109,68 +110,68 @@ describe('types', () => {
 	});
 
 	it('wait gives that state or STALE', () => {
-		const m = hole.create();
-		expectTypeOf(m.wait('failed')).toEqualTypeOf<
+		const m = createRun(hole);
+		expectTypeOf(m.$wait('failed')).toEqualTypeOf<
 			Promise<
 				{ readonly kind: 'failed'; readonly error: unknown; readonly attempt: number } | Stale
 			>
 		>();
 		compile_only(() => {
 			// @ts-expect-error: not a state
-			void m.wait('nope');
+			void m.$wait('nope');
 		});
 	});
 
 	it('create takes the initial state data when it has some', () => {
-		const counted = machine<{ at: { n: number }; done: {} }>()({
+		const counted = runDefinition<{ at: { n: number }; done: {} }>()({
 			name: 'counted',
 			initial: 'at',
 			steps: { at: ['at', 'done'], done: [] }
 		});
-		counted.create({ n: 1 });
-		expectTypeOf(hole.create()).toEqualTypeOf<Machine<Hole, typeof hole.steps>>();
+		createRun(counted, { n: 1 });
+		expectTypeOf(createRun(hole)).toEqualTypeOf<RunOf<typeof hole>>();
 		compile_only(() => {
 			// @ts-expect-error: `at` needs its data
-			counted.create();
+			createRun(counted);
 			// @ts-expect-error: `idle` takes none
-			hole.create({ n: 1 });
+			createRun(hole, { n: 1 });
 		});
 	});
 
 	it('the definition is checked as it is written', () => {
 		compile_only(() => {
-			machine<{ a: {}; b: {} }>()({
+			runDefinition<{ a: {}; b: {} }>()({
 				name: 'x',
 				initial: 'a',
 				// @ts-expect-error: `b` is missing
 				steps: { a: ['b'] }
 			});
-			machine<{ a: {}; b: {} }>()({
+			runDefinition<{ a: {}; b: {} }>()({
 				name: 'x',
 				initial: 'a',
 				// @ts-expect-error: `c` is not a state
 				steps: { a: ['c'], b: [] }
 			});
-			machine<{ a: {}; b: {} }>()({
+			runDefinition<{ a: {}; b: {} }>()({
 				name: 'x',
 				initial: 'a',
 				// @ts-expect-error: `c` is not a state
 				steps: { a: ['b'], b: [], c: [] }
 			});
-			machine<{ a: {}; b: {} }>()({
+			runDefinition<{ a: {}; b: {} }>()({
 				name: 'x',
 				// @ts-expect-error: `c` is not a state
 				initial: 'c',
 				steps: { a: ['b'], b: [] }
 			});
 			// @ts-expect-error: a state's data cannot have `kind`
-			machine<{ a: { kind: string } }>();
+			runDefinition<{ a: { kind: string } }>();
 		});
 	});
 
 	it('after: a timeout takes one of its state’s steps, with the data that state needs', () => {
 		compile_only(() => {
-			machine<{ a: { n: number }; b: { m: number }; c: {} }>()({
+			runDefinition<{ a: { n: number }; b: { m: number }; c: {} }>()({
 				name: 'ok',
 				initial: 'a',
 				steps: { a: ['b', 'c'], b: [], c: [] },
@@ -179,28 +180,28 @@ describe('types', () => {
 					b: undefined
 				}
 			});
-			machine<{ a: {}; b: {}; c: {} }>()({
+			runDefinition<{ a: {}; b: {}; c: {} }>()({
 				name: 'x',
 				initial: 'a',
 				steps: { a: ['b'], b: ['c'], c: [] },
 				// @ts-expect-error: `c` is not one of `a`'s steps
 				after: { a: { ms: 1, to: 'c' } }
 			});
-			machine<{ a: {}; b: { m: number } }>()({
+			runDefinition<{ a: {}; b: { m: number } }>()({
 				name: 'x',
 				initial: 'a',
 				steps: { a: ['b'], b: [] },
 				// @ts-expect-error: `b` needs its data
 				after: { a: { ms: 1, to: 'b' } }
 			});
-			machine<{ a: {}; b: { m: number } }>()({
+			runDefinition<{ a: {}; b: { m: number } }>()({
 				name: 'x',
 				initial: 'a',
 				steps: { a: ['b'], b: [] },
 				// @ts-expect-error: wrong data
 				after: { a: { ms: 1, to: 'b', data: () => ({ m: 'one' }) } }
 			});
-			machine<{ a: {}; b: {} }>()({
+			runDefinition<{ a: {}; b: {} }>()({
 				name: 'x',
 				initial: 'a',
 				steps: { a: ['b'], b: [] },
@@ -208,15 +209,6 @@ describe('types', () => {
 				after: { a: { ms: 1, to: 'b', data: () => ({}) } }
 			});
 		});
-	});
-
-	it('graph and paths name the states', () => {
-		expectTypeOf(hole.graph().initial).toEqualTypeOf<
-			'idle' | 'fetching' | 'applying' | 'failed' | 'maybe' | 'done'
-		>();
-		expectTypeOf(hole.paths()).toEqualTypeOf<
-			('idle' | 'fetching' | 'applying' | 'failed' | 'maybe' | 'done')[][]
-		>();
 	});
 
 	it('flights: one key takes no input, a keyed one its input, answers may be STALE', () => {

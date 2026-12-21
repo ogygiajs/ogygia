@@ -617,10 +617,6 @@
 			"reason": "browser only: a dev server fetch of one app file, then the map parse (lines_of_map, measured on its own)"
 		},
 		{
-			"id": "packages/machine/src/machine.ts > drawn_off",
-			"reason": "constant work: throws machine_graph_off in a production build; proven in packages/machine/test/observe-production.test.ts"
-		},
-		{
 			"id": "packages/machine/src/cache.ts > Store > get weight",
 			"reason": "the cache's total kept weight: one field read, constant work; run by packages/machine/test/cache.test.ts"
 		},
@@ -1901,6 +1897,10 @@
 			"reason": "failure path only: keeps the waiting holes that do not go on this try (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > $go:1~ea472f > map:0~f1777a",
+			"reason": "failure path only: the holes that go on the page's try, as a set (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > later:0~1b7126",
 			"reason": "failure path only: a try out longer than the server may take for one region counts as failed (see HoleRetries > #wait_for); proven in packages/core/test/hole-retries.test.ts"
 		},
@@ -2193,8 +2193,12 @@
 			"reason": "a stopped window's report from its V8 inspector capture, with the requests it saw (moved out of #window_stop as it was, closures too); proven in packages/devtools/test/profiler-recorder.test.ts and packages/devtools/e2e/profiler-window-instances.spec.ts"
 		},
 		{
-			"id": "packages/devtools/src/profiler/index.ts > call:0 > after > recording > data",
+			"id": "packages/devtools/src/profiler/index.ts > runDef:0~57c08c > after > recording > data",
 			"reason": "the recorder machine's timed step (a recording still running 32 s after it started is cut): its data, constant work, after a real wait no bench can make; proven in packages/devtools/test/profiler-recorder.test.ts (the hard cap)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > <anonymous>~ecbbc7",
+			"reason": "the same timed step's data as the build compiles it for production: the recorder machine's timed step (a recording still running 32 s after it started is cut): its data, constant work, after a real wait no bench can make; proven in packages/devtools/test/profiler-recorder.test.ts (the hard cap)"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > own_spans",
@@ -2337,8 +2341,20 @@
 			"reason": "the e2e harness: the child process's exit event, handed to on_exit"
 		},
 		{
-			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > server > kill > timeout:0~8d6a1d",
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > server > kill > later:0~8d6a1d",
 			"reason": "the e2e harness: the grace time's SIGKILL to the server's process group; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > exited",
+			"reason": "the e2e harness: a server that exits on its own while it boots fails the boot, once; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > exited > early",
+			"reason": "the e2e harness: the error for a server that exited while it booted, with its output's tail, once; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > failed",
+			"reason": "the e2e harness: a boot that never saw a ready answer stops the server and fails, once; proven in packages/tooling/test/servers.test.ts"
 		},
 		{
 			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > signal_group",
@@ -2519,6 +2535,14 @@
 		{
 			"id": "packages/core/src/runtime/kit-page-thread.svelte.ts > kit_page_flights:0",
 			"reason": "browser only: the wait for Kit to apply its page (a global accessor and a Svelte effect root), once per wait; proven in packages/core/test/browser/kit-page-thread.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > one",
+			"reason": "browser only: a critical resource's load or error event, once per resource per document; proven in packages/core/test/browser/load-scheduler.test.ts and load-scheduler-critical-error.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > later:0~301398",
+			"reason": "browser only: the critical wait's cap (2.5 s), once per document; proven in packages/core/test/browser/load-scheduler.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > on_first_input",
@@ -2961,6 +2985,10 @@
 			"reason": "browser only: one copy button's tick machine, made once per button, constant work; run by packages/content/test/browser/code-chrome.test.ts"
 		},
 		{
+			"id": "packages/content/src/site/code-tick.ts > ticker > <anonymous>~d9a29e",
+			"reason": "browser only: one copy's tick (a move, the look shown, its undo deferred), constant work; run by packages/content/test/browser/code-chrome.test.ts"
+		},
+		{
 			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > onerror",
 			"reason": "browser only: a worker's crash event, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
 		},
@@ -3193,10 +3221,6 @@
 			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
 		},
 		{
-			"id": "packages/testing/src/index.ts > undo > adopt:0~01319c > [computed]",
-			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
-		},
-		{
 			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~8e08a3",
 			"reason": "the wait for a region answer's sheets on the page visit (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser)"
 		},
@@ -3253,7 +3277,7 @@
 			"reason": "browser only: cancels the launcher's idle callback when its button visit ends, constant work"
 		},
 		{
-			"id": "packages/devtools/src/devtools/ui.ts > after_load_idle > on:2~348955",
+			"id": "packages/devtools/src/devtools/ui.ts > after_load_idle > listen:2~99cbc3",
 			"reason": "browser only: the page's load event arms the launcher's idle wait (one timeout on its visit), constant work"
 		},
 		{
@@ -3271,10 +3295,6 @@
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #pause > Promise:0~e1f03a > timeout:0~4a8350",
 			"reason": "the window wait's end (one scope close), constant work"
-		},
-		{
-			"id": "packages/devtools/src/profiler/index.ts > Profiler > #schedule > timeout:0~900efb",
-			"reason": "a background loop's next cycle firing on a real timer of its scheduled visit (not replayable); the cycle records with the inspector"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #schedule",
@@ -3531,6 +3551,14 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of",
 			"reason": "browser only: makes a link's download machine and its load/error listeners (a live link element, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~4913c9",
+			"reason": "browser only: a link's error moves its machine to failed, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~3099bf",
+			"reason": "browser only: a link's load moves its machine to loaded, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > use_sheets",
@@ -5965,6 +5993,10 @@
 			"reason": "closes the bar's scope (its timers), constant work; proven in packages/devtools/test/profiler-fake-progress.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #teardown > note_left:1~da11c6",
+			"reason": "browser only, dev and e2e builds: the rule's reader of the element's busy machines, handed over at its teardown: reads the element's four machines' states for the rule on a region that left, constant work; proven in packages/core/test/browser/rules.test.ts and packages/core/test/browser/paint-left-mid-wait.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/rules.ts > note_left",
 			"reason": "browser only, dev and e2e builds: records a region element that left the page (DOM nodes, not cloneable), constant work; proven in packages/core/test/browser/rules.test.ts"
 		},
@@ -6557,20 +6589,12 @@
 			"reason": "once per leg per build (closeBundle): a filter over the open legs (two at most), constant work"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > end_leg > filter:0~ab7572",
-			"reason": "one state read per leg (two at most), constant work"
-		},
-		{
 			"id": "packages/compiler/src/driver.ts > Compiler > find_leg",
 			"reason": "one Map read, constant work"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > leg",
 			"reason": "once per build hook: one Map read, or a filter over the open legs (two at most), constant work"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > Compiler > leg > filter:0~ab7572",
-			"reason": "one state read per leg (two at most), constant work"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > relocate",
@@ -8181,10 +8205,6 @@
 			"reason": "constant work: one 404 response, on a refusal only; test/server.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/settle.ts > call:0~733e88 > run > run:0~0907b9",
-			"reason": "the image endpoint's encode path: the reader (Kit's read()) and the maker (sharp), once per file, in an encode slot; test/server.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/settle.ts > remembered",
 			"reason": "only on a refused remote fetch: one cache set; test/remote-request.test.ts runs it"
 		},
@@ -9293,10 +9313,6 @@
 			"reason": "build time, once per font of a prerendered card drawn; the e2e static build runs it"
 		},
 		{
-			"id": "packages/image/src/vite/card.ts > Cards > call:0~cf0614 > run",
-			"reason": "build time, once per card chunk: one dynamic import (a flight); the e2e static build runs it"
-		},
-		{
 			"id": "packages/image/src/vite/card.ts > card_digest",
 			"reason": "build time, once per card per server build: one SHA-256 over the files of the card's module graph; test/card-build.test.ts runs it"
 		},
@@ -9323,10 +9339,6 @@
 		{
 			"id": "packages/image/src/vite/build-files.ts > BuildMakes > card > in_turn:1~a82623 > draw_card:2~d4eb54",
 			"reason": "build time, network bound: one remote fetch per image a card's draw reads, and one hash of its bytes"
-		},
-		{
-			"id": "packages/image/src/settle.ts > call:0~d045b8 > run > endpoint_images:0~cb8f97",
-			"reason": "once per remote image a live card's draw reads: one flag set and the guarded remote fetch, network bound"
 		},
 		{
 			"id": "packages/image/src/settle.ts > kept_file",
@@ -9801,16 +9813,12 @@
 			"reason": "module setup: builds one flights maker (checked or trusted), four per process, constant work"
 		},
 		{
-			"id": "packages/machine/src/machine.ts > graph",
+			"id": "packages/machine/src/run.ts > graph",
 			"reason": "dev and rules builds only: a definition's graph for the devtools and the docs, linear in its states; proven in packages/machine/test/graph.test.ts"
 		},
 		{
-			"id": "packages/machine/src/machine.ts > paths",
-			"reason": "dev and rules builds only: a definition's paths for tests, linear in its steps; proven in packages/machine/test/graph.test.ts"
-		},
-		{
-			"id": "packages/machine/src/machine.ts > next_of",
-			"reason": "dev and rules builds only: one state's steps for graph()/paths(), linear in its steps; proven in packages/machine/test/graph.test.ts"
+			"id": "packages/machine/src/run.ts > graph > map:0~aeefa5",
+			"reason": "dev and rules builds only: one state's entry of a definition's graph, linear in its steps; proven in packages/machine/test/graph.test.ts"
 		},
 		{
 			"id": "packages/machine/src/run.ts > notify",
@@ -9829,8 +9837,8 @@
 			"reason": "dev and rules builds only (RULES): a move while observers watch, as enter does plus the notice; proven in packages/machine/test/machine.test.ts"
 		},
 		{
-			"id": "packages/machine/src/run.ts > watch_moves",
-			"reason": "dev and rules builds only (RULES): adds one observer of every move, once per watcher; proven in packages/machine/test/machine.test.ts"
+			"id": "packages/machine/src/run.ts > observe > <anonymous>~862ce3",
+			"reason": "dev and rules builds only (RULES): the observer's removal, once per watcher; proven in packages/machine/test/machine.test.ts"
 		},
 		{
 			"id": "packages/machine/src/run.ts > checked_data",
@@ -9843,10 +9851,6 @@
 		{
 			"id": "packages/machine/src/run.ts > check",
 			"reason": "dev builds and tests only: a definition's checks before its first machine, linear in its steps; proven in packages/machine/test/machine.test.ts"
-		},
-		{
-			"id": "packages/machine/src/run.ts > definition",
-			"reason": "module setup: hands the runtime's define, once per definition at load, constant work"
 		},
 		{
 			"id": "packages/machine/src/scope.ts > ended",
@@ -11053,6 +11057,22 @@
 			"reason": "browser only: notes or clears one class module's last failed download (one Map write on a page-owned record), constant work; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
 		},
 		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2",
+			"reason": "browser only: a failed retry's import (an Error: not replayable): starts the wait for its verdict, constant work of its own; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > wait",
+			"reason": "browser only: holds (or clears) the verdict on the loader's failed state (machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e",
+			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e > once:1~b3964f",
+			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/import-again.ts > status_told",
 			"reason": "browser only (#2325): a retry's status when its timing said only that a response came (WebKit): loads the status read on use (an import: not replayable), constant work; proven in packages/core/test/import-again.test.ts and packages/core/test/import-again-status-lost.test.ts"
 		},
@@ -12225,6 +12245,10 @@
 			"reason": "browser only: reads one field (an Element, not cloneable) and, for a named radio, the radios of its group, linear in the group; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > task:0~cea4dd",
+			"reason": "browser only: a held soft refresh's wait for the click navigation to go idle, one machine wait, constant work; proven in packages/core/test/browser/soft-refresh-held-under-nav.test.ts (#2894)"
+		},
+		{
 			"id": "packages/core/src/runtime/form-continuity.ts > now",
 			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or chosen options, linear in a select's options; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
@@ -12273,52 +12297,64 @@
 			"reason": "one entry per variant generator in the code pipeline, once per config; the default pipeline has none, and a generator is a closure (not cloneable); the variant tests run it"
 		},
 		{
-			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > $go:1~ea472f > map:0~f1777a",
-			"reason": "failure path only: the holes that go on the page's try, as a set (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
+			"id": "packages/compiler/src/vite/session.ts > state_name",
+			"reason": "constant work: names the session's state for plugin_session_order, once per hook called out of order"
 		},
 		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > one",
-			"reason": "browser only: a critical resource's load or error event, once per resource per document; proven in packages/core/test/browser/load-scheduler.test.ts and load-scheduler-critical-error.test.ts"
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #holder_kind",
+			"reason": "constant work: names who holds the recorder for a busy answer, once per request refused"
 		},
 		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > later:0~301398",
-			"reason": "browser only: the critical wait's cap (2.5 s), once per document; proven in packages/core/test/browser/load-scheduler.test.ts"
+			"id": "packages/config/src/macro-packages.ts > runs_macros",
+			"reason": "tooling: one folder listing per config read, when a test, bench or build config loads"
 		},
 		{
-			"id": "packages/content/src/site/code-tick.ts > ticker > <anonymous>~d9a29e",
-			"reason": "browser only: one copy's tick (a move, the look shown, its undo deferred), constant work; run by packages/content/test/browser/code-chrome.test.ts"
+			"id": "packages/image/src/settle.ts > trustedFlights:0~733e88 > run",
+			"reason": "a remote original's fetch: network IO through the remote transport, once per URL (keep: 0); proven in packages/image/test/remote-request.test.ts; unmeasured on the base as `call:0~733e88 > run` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
-			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~4913c9",
-			"reason": "browser only: a link's error moves its machine to failed, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
+			"id": "packages/image/src/settle.ts > trustedFlights:0~733e88 > run > run:0~0907b9",
+			"reason": "the remote fetch inside the fetches queue (a URL, hosts and a transport: not cloneable), network bound; proven in packages/image/test/remote-request.test.ts; unmeasured on the base as `call:0~733e88 > run > run:0~0907b9` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
-			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~3099bf",
-			"reason": "browser only: a link's load moves its machine to loaded, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
+			"id": "packages/image/src/settle.ts > trustedFlights:0~d045b8 > run",
+			"reason": "a card's original: draws the card, its images read through the endpoint (async, not recorded), once per card; proven in packages/image/test/card-endpoint.test.ts and card-remote-live.test.ts; unmeasured on the base as `call:0~d045b8 > run` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #teardown > note_left:1~da11c6",
-			"reason": "browser only, dev and e2e builds: the rule's reader of the element's busy machines, handed over at its teardown: reads the element's four machines' states for the rule on a region that left, constant work; proven in packages/core/test/browser/rules.test.ts and packages/core/test/browser/paint-left-mid-wait.test.ts"
+			"id": "packages/image/src/settle.ts > trustedFlights:0~d045b8 > run > endpoint_images:0~cb8f97",
+			"reason": "a card image's remote read: marks the card shown and fetches the bytes (network IO, not cloneable); proven in packages/image/test/card-remote-live.test.ts; unmeasured on the base as `call:0~d045b8 > run > endpoint_images:0~cb8f97` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2",
-			"reason": "browser only: a failed retry's import (an Error: not replayable): starts the wait for its verdict, constant work of its own; proven in packages/core/test/import-again.test.ts"
+			"id": "packages/image/src/settle.ts > trustedFlights:0~915abc > keep",
+			"reason": "how long a made file stays in memory: one comparison on a made file (holds bytes, a closure-held value, not replayable), constant work; proven in packages/image/test/kit3-watch-remote.test.ts; unmeasured on the base as `call:0~915abc > keep` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > wait",
-			"reason": "browser only: holds (or clears) the verdict on the loader's failed state (machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
+			"id": "packages/image/src/settle.ts > trustedFlights:0~915abc > weigh",
+			"reason": "a made file's weight: its byte length (a made file, not replayable), constant work; proven in packages/image/test/kit3-watch.test.ts; unmeasured on the base as `call:0~915abc > weigh` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e",
-			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
+			"id": "packages/image/src/settle.ts > trustedFlights:0~915abc > run",
+			"reason": "an image file's make: reads the original (disk or network) and encodes it in the encodes queue (async, not replayable); the encoders are benched in packages/image/bench/image.bench.ts; proven in packages/image/test/kit3-watch.test.ts and kit3-prerender.test.ts; unmeasured on the base as `call:0~915abc > run` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e > once:1~b3964f",
-			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts"
+			"id": "packages/image/src/settle.ts > trustedFlights:0~915abc > run > run:0~fb59da",
+			"reason": "the encode inside the encodes queue: reads the original and runs the encoder (async, not replayable); the encoders are benched in packages/image/bench/image.bench.ts; proven in packages/image/test/kit3-watch.test.ts; unmeasured on the base as `call:0~915abc > run > run:0~fb59da` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
 		},
 		{
-			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > task:0~cea4dd",
-			"reason": "browser only: a held soft refresh's wait for the click navigation to go idle, one machine wait, constant work; proven in packages/core/test/browser/soft-refresh-held-under-nav.test.ts (#2894)"
+			"id": "packages/image/src/vite/build-files.ts > BuildMakes > trustedFlights:0~20cf02 > run",
+			"reason": "a build's make of one file, in the build's encode turn (async, not recorded); the encoders are benched in packages/image/bench/image.bench.ts; proven in packages/image/test/build-files.test.ts and build-counts.test.ts; unmeasured on the base as `BuildMakes > call:0~20cf02 > run` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > BuildMakes > trustedFlights:0~20cf02 > run > in_turn:1~693a9e",
+			"reason": "the make inside the build's encode turn: a file store and an original (not cloneable), encoder bound; proven in packages/image/test/build-files.test.ts; unmeasured on the base as `BuildMakes > call:0~20cf02 > run > in_turn:1~693a9e` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
+		},
+		{
+			"id": "packages/image/src/vite/card.ts > Cards > trustedFlights:0~cf0614 > run",
+			"reason": "a card chunk's import, once per chunk (keep: Infinity; a module import, not recorded); proven in packages/image/test/card-build.test.ts; unmeasured on the base as `Cards > call:0~cf0614 > run` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
+		},
+		{
+			"id": "packages/testing/src/index.ts > undo > adopt:0~01319c > [computed]",
+			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
 		}
 	]
 }

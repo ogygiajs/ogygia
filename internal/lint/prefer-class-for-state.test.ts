@@ -106,15 +106,15 @@ export { registry };
 	);
 });
 
-const LOAD_SCHEDULER = `import { machine } from '@ogygia/machine';
-const drain_definition = machine<{ idle: {}; draining: {} }>()({
+const LOAD_SCHEDULER = `import { STALE } from '@ogygia/machine';
+const drain_definition = $machine<{ idle: {}; draining: {} }>()({
 	idle: ['draining'],
 	draining: ['idle']
 });
 let waiting = 0;
 let in_flight_background = 0;
 let in_flight_holes = 0;
-let drainer = drain_definition.create();
+let drainer = $machine.$run(drain_definition);
 export function ask(background: boolean, hole: boolean): () => void {
 	waiting++;
 	if (background) in_flight_background++;
@@ -127,16 +127,16 @@ export function ask(background: boolean, hole: boolean): () => void {
 }
 function drain(): void {
 	if (!waiting) return;
-	drainer.go('draining');
+	drainer.$go('draining');
 	waiting--;
-	drainer.go('idle');
+	drainer.$go('idle');
 }
 export function reset_load_scheduler(): void {
 	waiting = 0;
 	in_flight_background = 0;
 	in_flight_holes = 0;
 	drainer.stop();
-	drainer = drain_definition.create();
+	drainer = $machine.$run(drain_definition);
 }
 `;
 
@@ -259,11 +259,11 @@ test('machine definitions, Svelte runes, plugin objects and classes are not repo
 	assert.deepEqual(
 		reported(
 			'packages/demo/src/machine.ts',
-			`import { machine } from '@ogygia/machine';
-export const door = machine<{ open: {}; shut: {} }>()({ open: ['shut'], shut: ['open'] });
+			`import { STALE } from '@ogygia/machine';
+export const door = $machine<{ open: {}; shut: {} }>()({ open: ['shut'], shut: ['open'] });
 export function door_with_count() {
 	let opened = 0;
-	return machine<{ open: {}; shut: {} }>()({
+	return $machine<{ open: {}; shut: {} }>()({
 		open: { to: ['shut'], enter: () => void opened++ },
 		shut: ['open']
 	});

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { machine, scope, stage, STALE, trace, type Staging } from '../src/index.ts';
-import { heldBy, lifeOf } from '../src/index.ts';
+import { createRun, lifeOf, scope, stage, STALE, trace, type Staging } from '../src/index.ts';
+import { held as heldBy } from '../src/scope.ts';
+import { runDefinition } from '../src/testing.ts';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -235,13 +236,15 @@ describe('a commit in progress', () => {
 	it('a commit that closes its owner keeps what it committed (#343)', async () => {
 		// a navigation: the stage belongs to the visit, and switching the page in moves the machine
 		// on, which closes that visit
-		const nav = machine<{ loading: {}; shown: {} }>()({
-			name: 'nav',
-			initial: 'loading',
-			steps: { loading: ['shown'], shown: [] }
-		}).create();
+		const nav = createRun(
+			runDefinition<{ loading: {}; shown: {} }>()({
+				name: 'nav',
+				initial: 'loading',
+				steps: { loading: ['shown'], shown: [] }
+			})
+		);
 		const page = live();
-		const next = stage(nav.scope, {
+		const next = stage(nav.visit(), {
 			build: ({ discard }) => {
 				page.log.push('sheet in');
 				discard(() => page.log.push('sheet out'));
@@ -249,7 +252,7 @@ describe('a commit in progress', () => {
 			},
 			commit: (built) => {
 				page.value = built;
-				nav.go('shown');
+				nav.$go('shown');
 			}
 		});
 		await next.ready;

@@ -1,6 +1,7 @@
 /**
- * The machine runtime, as plain data and a record whose methods are its moves: what `machine()`
- * is built on, and what ogygia's own runtime calls (`runDef`, `compiledRunDef`, `createRun`).
+ * The machine runtime: what `$machine`'s compiled output calls (`runDef`, `compiledRunDef`, and
+ * `createRun` for `$machine.$run`), the machines it makes (class `Run`), and `runDefinition`, the
+ * same `runDef` typed, for tests (`@ogygia/machine/testing`), which the macros do not compile.
  *
  * - A definition (`Def`) is its states as ints, each state's steps as a bitmask of the states it may
  *   go to (`masks`, `words` words of 32 bits per state: one for a machine of 32 states or fewer),
@@ -15,7 +16,7 @@
  *   visits (`epoch`): a move looks up its step and writes a few fields, and makes no object. The state
  *   as one value (`now`) is made only when something reads it, once per visit, so `m.now === mine`
  *   still tells two visits apart; `m.epoch` does the same with no object at all.
- * - A visit's life (its scope) is made on first need and closed by the move that leaves it.
+ * - A visit's life is made on first need (`visit()`) and closed by the move that leaves it.
  *
  * @packageDocumentation
  */
@@ -23,8 +24,86 @@ import { DEV } from 'esm-env';
 import { machine_error, report, warn_once } from './messages.ts';
 import { registry, type Registry } from './registry.ts';
 import { ENDED, is_time, Life, MAX_TIMEOUT_MS } from './scope.ts';
+import { noop } from './noop.ts';
 import { STALE, type Stale } from './stale.ts';
-import type { Config, DataArgs, Kind, Shape, StateIn, StateOf, Steps } from './machine.ts';
+
+export { STALE, type Stale };
+
+/** The data each state carries, by state name: `{ idle: {}; failed: { error: unknown } }`. A
+ *  state's data cannot have a `kind` field: that is the state's name. */
+export type Shape<S> = { [K in keyof S]: object & { kind?: never } };
+
+/** A state name of `S`. */
+export type Kind<S> = keyof S & string;
+
+/** The machine's state: one value, `kind` plus that state's data. Narrows on `kind`. */
+export type StateOf<S> = { [K in Kind<S>]: Readonly<{ kind: K } & S[K]> }[Kind<S>];
+
+/** Where each state can go next. A final state has an empty list. */
+export type Steps<S> = { readonly [K in Kind<S>]: readonly Kind<S>[] };
+
+/** The data argument of a move to a state with data `D`: none for a state with no data, optional
+ *  when all of it is optional, required otherwise. */
+export type DataArgs<D> = [keyof D] extends [never] ? [] : {} extends D ? [data?: D] : [data: D];
+
+/** The steps written in the definition: every state, and nothing else. */
+type ExactSteps<S, T> = T & { readonly [K in Exclude<keyof T, keyof S>]: never };
+
+/** The value of state `K`. */
+export type StateIn<S, K extends Kind<S>> = Extract<StateOf<S>, { kind: K }>;
+
+/**
+ * How long state `K` lasts on its own, and the step it then takes: one of its own steps, with that
+ * state's data made from the state it leaves (required exactly when the target has data).
+ */
+export type Timeout<S extends Shape<S>, T extends Steps<S>, K extends Kind<S>> = {
+	[To in T[K][number] & Kind<S>]: {
+		/** Milliseconds in the state before the step (0 or more), or made from the state's value. */
+		readonly ms: number | ((now: StateIn<S, K>) => number);
+		readonly to: To;
+	} & ([keyof S[To]] extends [never]
+		? { readonly data?: never }
+		: {} extends S[To]
+			? { readonly data?: (now: StateIn<S, K>) => S[To] }
+			: { readonly data: (now: StateIn<S, K>) => S[To] });
+}[T[K][number] & Kind<S>];
+
+/** The states that end on their own after a time: `{ fetching: { ms: 10_000, to: 'failed', … } }`. */
+export type After<S extends Shape<S>, T extends Steps<S>> = {
+	readonly [K in Kind<S>]?: Timeout<S, T, K>;
+};
+
+/** A definition as it is written: `$machine<S>()(config)`, `runDefinition<S>()(config)`. */
+export interface Config<S extends Shape<S>, T extends Steps<S>, I extends Kind<S>> {
+	/** Names the machine in messages and to observers (minifiers rename functions, not this). */
+	name: string;
+	/** The state a machine starts in. */
+	initial: I;
+	/** Where each state can go next. */
+	steps: ExactSteps<S, T>;
+	/**
+	 * States that end on their own: still in the state after `ms`, the machine takes the step `to`
+	 * (a step of that state, checked as it is written). A move out of it first, or `stop()`,
+	 * cancels it; coming back starts the time again. In place of a timer kept by hand beside the
+	 * machine, which outlives the state it was for.
+	 */
+	after?: After<S, T>;
+}
+
+/** A definition as data: its states and steps, for devtools, docs and the formal models. */
+export interface MachineGraph<K extends string = string> {
+	readonly name: string;
+	readonly initial: K;
+	readonly states: readonly {
+		readonly kind: K;
+		/** Where it can go next. */
+		readonly steps: readonly K[];
+		/** No steps out. */
+		readonly final: boolean;
+		/** The step it takes on its own, and after how long (`null`: made from the state's value). */
+		readonly after: { readonly to: K; readonly ms: number | null } | null;
+	}[];
+}
 
 /** Dev and rules builds (tests, the rules, the simulator): moves are told to observers, and a
  *  definition draws its graph and paths. Folded out of any other (../rules-env.d.ts). */
@@ -34,18 +113,18 @@ export const RULES: boolean =
 /** A machine's state as one value: its name (`kind`) and the data it was entered with. */
 export type State = { readonly kind: string };
 
+/** Any machine, as an observer sees it. */
+export interface AnyMachine {
+	readonly now: State;
+}
+
 /** Told about every move of every machine: `to` is `null` when the machine stopped. */
-export type Observer = (
-	name: string,
-	from: State,
-	to: State | null,
-	machine: { readonly now: State }
-) => void;
+export type Observer = (name: string, from: State, to: State | null, machine: AnyMachine) => void;
 
 /** Who watches every move, in the order they started: each held until its stop (never evicted). */
 export const observers: Registry<Observer> = registry<Observer>();
 
-/** A move of something that is not a `machine()` but keeps its states the same way (a flights'
+/** A move of something that is not a `Run` but keeps its states the same way (a flights'
  *  entries), told to the observers when there are any. */
 export function heard(
 	name: string,
@@ -130,11 +209,6 @@ export interface Def<S = unknown, T = unknown, I = unknown> {
 	readonly after: (Timed | null)[];
 	/** The states each one reaches in one or more steps, as `masks` (built on the first `$wait`). */
 	reach: number[] | null;
-	/** Each visit's value is made as the machine enters it, a copy of the data at that moment (the
-	 *  public `machine()`'s promise, whose `create` makes the first one); else on first read. */
-	copies: boolean;
-	/** What a visit's life is made as (the public `machine()`'s: a `Scope`, its own life). */
-	life: new (label: string | null) => Life;
 }
 
 type Key = string | number;
@@ -197,10 +271,12 @@ export class Run<
 	 *  visit, closed for good on a stopped machine. */
 	visit(): Life {
 		if (this._stopped) return ENDED;
-		return (this._life ??= new this._def.life(this._def.name));
+		return (this._life ??= new Life(this._def.name));
 	}
 
-	/** Go to `to` from whatever state it is in, if its steps allow it (see `Machine.go`). */
+	/** Go to `to` from whatever state it is in, if its steps allow it. Returns `true` when it moved.
+	 *  A move the steps do not allow throws in dev; in production it is refused (`false`) and
+	 *  printed once. A stopped machine refuses quietly. */
 	$go<S extends Shape<S>, T extends Steps<S>, K extends T[Kind<S>][number]>(
 		this: Run<S, T>,
 		to: K,
@@ -214,7 +290,8 @@ export class Run<
 		return true;
 	}
 
-	/** Go from `from` to `to`, only while it is still in `from` (see `Machine.move`). */
+	/** Go from `from` to `to`, only while it is still in `from`: `false`, quietly, when something
+	 *  else moved it first. The move is checked against the steps when it is written. */
 	$move<S extends Shape<S>, T extends Steps<S>, F extends Kind<S>, K extends T[F][number]>(
 		this: Run<S, T>,
 		from: F,
@@ -236,7 +313,8 @@ export class Run<
 		return false;
 	}
 
-	/** The next time it is in `name` (see `Machine.wait`). */
+	/** The next time it is in `name`: at once when it is in it now. `STALE` as soon as `name` can no
+	 *  longer be reached from where it is, or when it stops, so a wait never hangs. */
 	$wait<S, K extends Kind<S>>(this: Run<S>, name: K): Promise<StateIn<S, K> | Stale>;
 	$wait(name: Key): Promise<State | Stale> {
 		const def = this._def;
@@ -256,7 +334,8 @@ export class Run<
 		return new Promise((resolve) => (this._waiters ??= []).push({ kind: k, resolve }));
 	}
 
-	/** Ends it (see `Machine.stop`). Safe twice. */
+	/** Ends it: leaves its state (closing its visit's life), settles its waits with `STALE`, and
+	 *  refuses every move after. Safe twice. */
 	stop(): void {
 		if (this._stopped) return;
 		this._stopped = true;
@@ -321,7 +400,7 @@ function enter(m: Bare, to: number, data: object | undefined): void {
 	if (DEV) checked_data(def, to, data);
 	m._k = to;
 	m.data = data;
-	m._now = def.copies ? made(def.keys[to]!, data) : null;
+	m._now = null;
 	m.epoch++;
 	// detached before anything runs, so a cleanup that moves the machine again starts clean
 	const l = m._life;
@@ -339,7 +418,7 @@ function enter_told(m: Bare, to: number, data: object | undefined): void {
 	const prev = value_of(m);
 	m._k = to;
 	m.data = data;
-	m._now = def.copies ? made(def.keys[to]!, data) : null;
+	m._now = null;
 	m.epoch++;
 	const l = m._life;
 	m._life = null;
@@ -437,7 +516,7 @@ type TimeoutConfig = {
 	data?: (now: State) => object;
 };
 
-/** @internal What a definition is written as (see `machine()`'s `Config`). */
+/** @internal What a definition is written as (`Config`, untyped). */
 export interface DefConfig {
 	name: string;
 	initial: string;
@@ -475,11 +554,7 @@ function check(def: Def, names: readonly string[]): void {
 /** `runDef`: reads a definition into the runtime's form, refusing what cannot run (in every build:
  *  no state to start in, a timeout that is not one of its state's steps or not a time; in dev:
  *  every other mistake, `check`). */
-export function define(
-	config: DefConfig,
-	copies = false,
-	life: new (label: string | null) => Life = Life
-): Def {
+export function define(config: DefConfig): Def {
 	const name = String(config.name);
 	const steps: Record<string, readonly string[]> = Object.create(null);
 	const ids: Record<string, number> = Object.create(null);
@@ -521,9 +596,7 @@ export function define(
 		next,
 		steps: Object.freeze(steps),
 		after,
-		reach: null,
-		copies,
-		life
+		reach: null
 	};
 	if (DEV) check(def, names);
 	// each state's own timeout: refused in every build when it is not one of the state's steps, or
@@ -569,7 +642,7 @@ export type CompiledTimeout = readonly [
  * number of states, its initial state's int, each state's steps as masks (`runDef`'s layout) and
  * its timeouts, and no names: its call sites were compiled to its states' ints, so each state's
  * key is its int, its machines move by int and their `$kind` is an int. What a production build
- * runs in place of `runDef`, which dev and rules builds keep (its checks, `graph()`, `paths()` and
+ * runs in place of `runDef`, which dev and rules builds keep (its checks, `graph()` and
  * the observers read names).
  */
 export function compiled(
@@ -606,13 +679,12 @@ export function compiled(
 		next,
 		steps: NO_STEPS,
 		after,
-		reach: null,
-		copies: false,
-		life: Life
+		reach: null
 	};
 }
 
-/** `createRun`: a new machine of `def`, in its initial state (with `data`, if that state has data). */
+/** `createRun`: what `$machine.$run(def, data?)` compiles to: a new machine of `def`, in its
+ *  initial state (with `data`, if that state has data). */
 export function create<S extends Shape<S>, T extends Steps<S>, I extends Kind<S>>(
 	def: Def<S, T, I>,
 	...data: DataArgs<S[I]>
@@ -621,8 +693,8 @@ export function create(def: Def, data?: object): Run {
 	return new Run(def, data);
 }
 
-/** `runDefinition`: defines a machine for ogygia's own runtime, as `machine()` does (the same `Config`,
- *  the same refusals), as the runtime's plain definition: its machines are made by `createRun`. */
+/** `runDefinition` (`@ogygia/machine/testing`): `runDef`, typed, for a test's machine (the same
+ *  `Config` and refusals as `$machine`, its names kept). Its machines are made by `createRun`. */
 export function definition<S extends Shape<S>>(): <
 	const T extends Steps<S>,
 	const I extends Kind<S>
@@ -632,9 +704,40 @@ export function definition<S extends Shape<S>>(): <
 	return define as never;
 }
 
-/** @internal Watches every machine's moves in dev and rules builds (see `observe`). */
-export function watch_moves(observer: Observer): () => void {
+/**
+ * Watches every machine's moves (tests, the rules, the simulator), in dev and rules builds. Returns
+ * the function that stops watching. An observer that throws is reported and does not break the
+ * move. In any other build it hears nothing, and says so once (`machine_observe_off`).
+ */
+export function observe(observer: Observer): () => void {
+	if (!RULES) {
+		warn_once('machine_observe_off', {});
+		return noop;
+	}
 	const watch = new Life();
 	observers.add(observer, watch);
 	return () => watch.close();
+}
+
+/** A definition's graph, in dev and rules builds (`machine_graph_off` in any other, and for a
+ *  compiled definition, which has no names). */
+export function graph(def: Def): MachineGraph {
+	const names = RULES ? def.names : null;
+	if (names === null) throw machine_error('machine_graph_off', {});
+	return {
+		name: def.name,
+		initial: names[def.initial]!,
+		states: names.map((kind, k) => {
+			const timed = def.after[k];
+			return {
+				kind,
+				steps: def.steps[kind]!,
+				final: def.steps[kind]!.length === 0,
+				after:
+					timed === null || timed === undefined
+						? null
+						: { to: names[timed.to]!, ms: typeof timed.ms === 'number' ? timed.ms : null }
+			};
+		})
+	};
 }

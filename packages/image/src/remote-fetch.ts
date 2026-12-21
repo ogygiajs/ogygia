@@ -9,7 +9,7 @@
  *
  * @packageDocumentation
  */
-import { net, scope, STALE } from '@ogygia/machine';
+import { net, scope } from '@ogygia/machine';
 import { image_type } from './image-type.ts';
 import type { HostMatch, RemoteHosts } from './remote-hosts.ts';
 
@@ -222,12 +222,12 @@ export async function fetch_image(ask: FetchAsk): Promise<Fetched | null> {
 	const owner = scope();
 	owner.timeout(() => owner.close(), ask.limits.timeout);
 	try {
-		const got = await owner.task((signal) => fetch_chain(ask, signal));
-		if (got === STALE)
-			throw new RemoteFailed(
-				'timeout',
-				`no answer within remote.timeout, ${ask.limits.timeout} ms`
-			);
+		const got = $await(
+			owner.task((signal) => fetch_chain(ask, signal)),
+			Promise.reject(
+				new RemoteFailed('timeout', `no answer within remote.timeout, ${ask.limits.timeout} ms`)
+			)
+		);
 		return got;
 	} finally {
 		owner.close();

@@ -319,7 +319,7 @@ function main(): void {
 			if (
 				!sh(
 					sim,
-					`nice -n 10 node --experimental-vm-modules --no-warnings src/cli.ts --app '${app}' --from ${from} --runs ${runs} --steps ${steps} --calm --no-replay --jobs ${jobs} --observe '${out}'`
+					`nice -n 10 node --experimental-vm-modules --no-warnings --import ../heisenbench/src/macro-hook.ts src/cli.ts --app '${app}' --from ${from} --runs ${runs} --steps ${steps} --calm --no-replay --jobs ${jobs} --observe '${out}'`
 				)
 			)
 				notes.push('the simulator exited non-zero (a finding, or a crash: differ.log)');

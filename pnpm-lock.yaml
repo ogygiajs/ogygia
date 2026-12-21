@@ -1112,6 +1112,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/datashake
     devDependencies:
+      '@ogygia/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -1283,6 +1286,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      ogygia-internal-macros:
+        specifier: workspace:*
+        version: link:../macros
       tsrs:
         specifier: 'catalog:'
         version: 7.1.0
@@ -1499,6 +1505,9 @@ importers:
       mdsvex:
         specifier: 'catalog:'
         version: 1.2.0(@twinkleplop/twoslash-svelte@0.3.4(supports-color@10.2.2))(@twinkleplop/twoslash@0.3.4(supports-color@10.2.2)(typescript@6.0.3))(katex@0.16.47)(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
+      ogygia-internal-macros:
+        specifier: workspace:*
+        version: link:../../internal/macros
       rolldown:
         specifier: 'catalog:'
         version: 1.2.16
@@ -2087,6 +2096,9 @@ importers:
       ogygia:
         specifier: workspace:*
         version: link:../ogygia
+      ogygia-internal-macros:
+        specifier: workspace:*
+        version: link:../../internal/macros
       satori:
         specifier: 'catalog:'
         version: 0.33.5
@@ -2591,6 +2603,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      ogygia-internal-macros:
+        specifier: workspace:*
+        version: link:../../internal/macros
       tsdown:
         specifier: 'catalog:'
         version: 0.23.4(@vue/language-core@3.3.9)(typescript@6.0.3)
@@ -2901,12 +2916,21 @@ importers:
         specifier: workspace:*
         version: link:../machine
     devDependencies:
+      '@ogygia/config':
+        specifier: workspace:*
+        version: link:../config
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.62.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      ogygia-internal-macros:
+        specifier: workspace:*
+        version: link:../../internal/macros
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.4(@vue/language-core@3.3.9)(typescript@6.0.3)
       tsrs:
         specifier: 'catalog:'
         version: 7.1.0

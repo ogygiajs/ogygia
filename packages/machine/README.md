@@ -4,48 +4,42 @@ Tiny typed state machines for [ogygia](https://ogygiajs.dev). The server, the br
 
 A machine is in one state at a time, and each state lists where it can go next. Every move goes through one place, which gives you three things a pile of flags cannot:
 
-- **Work that cannot land late.** Each visit to a state is a scope (`m.scope`). `m.scope.task()` runs async work for that visit. Leaving the state aborts the work and turns its answer into `STALE`, even if the machine comes back to the same state later.
-- **Cleanups that run exactly once.** A listener, a timer, an observer or a cleanup given to `m.scope` belongs to the visit. Leaving lets go of it.
-- **Waits that never hang.** `wait()` settles with `STALE` as soon as the state it waits for can no longer be reached.
+- **Work that cannot land late.** Each visit to a state is a life (`m.visit()`). `m.visit().task()` runs async work for that visit. Leaving the state aborts the work and turns its answer into `STALE`, even if the machine comes back to the same state later.
+- **Cleanups that run exactly once.** A listener, a timer, an observer or a cleanup given to `m.visit()` belongs to the visit. Leaving lets go of it.
+- **Waits that never hang.** `$wait()` settles with `STALE` as soon as the state it waits for can no longer be reached.
+
+The package is internal to ogygia: its machines are written with the `$machine` macro, which only ogygia's own builds compile (`internal/macros/`), and its API changes with them.
 
 ## Which one, and what it rules out
 
 Each primitive exists so that a family of bugs cannot be written. Pick by the need:
 
-| Need                                                           | Use                                  | What it rules out                                                                                                                                  |
-| -------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A thing that moves between named states                        | `machine()`                          | illegal moves (a type error, and a coded refusal at runtime)                                                                                       |
-| Async work that must not land late                             | `m.scope.task()` / `scope().task()`  | a stale answer applied after the state moved on: it returns `STALE`                                                                                |
-| Cleanups, listeners, timers, observers                         | `scope()` (or the visit's `m.scope`) | leaks and double cleanups: each runs exactly once, when the owner ends                                                                             |
-| One in-flight job per key, shared by every caller              | `flights()`                          | duplicate fetches, failed results cached forever (a failure is never kept)                                                                         |
-| Retries and backoff                                            | `policy()`                           | ad hoc retry loops with different rules in different places                                                                                        |
-| Work that must be sent, in order, and survive failures         | `outbox()`                           | silently dropped or reordered sends                                                                                                                |
-| Several changes that land together or not at all               | `stage()`                            | half-applied updates                                                                                                                               |
-| Freshness ("is this answer still about the current thing?")    | `world()` stamps                     | comparing stale ids by hand. A `world` is about freshness; a `scope` is about lifetime                                                             |
-| Events on one owner handled one at a time                      | `mailbox()`                          | two handlers seeing each other's half-done work                                                                                                    |
-| Exclusive access                                               | `lock()`                             | two owners writing at once                                                                                                                         |
-| A cap on work in flight, first come first served               | `queue()`                            | hand-written semaphores; a freed place taken out of turn; a waiter that waits forever                                                              |
-| A choice made from several finite inputs (flags, small unions) | `decisions()`                        | unhandled or contradictory combinations, dead flags, and choices scattered over nested ternaries: every row can be listed, snapshotted and checked |
+| Need                                                           | Use                                    | What it rules out                                                                                                                                  |
+| -------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A thing that moves between named states                        | `$machine`                             | illegal moves (a type error, and a coded refusal at runtime)                                                                                       |
+| Async work that must not land late                             | `m.visit().task()` / `scope().task()`  | a stale answer applied after the state moved on: it returns `STALE`                                                                                |
+| Cleanups, listeners, timers, observers                         | `scope()` (or the visit's `m.visit()`) | leaks and double cleanups: each runs exactly once, when the owner ends                                                                             |
+| One in-flight job per key, shared by every caller              | `flights()`                            | duplicate fetches, failed results cached forever (a failure is never kept)                                                                         |
+| Retries and backoff                                            | `policy()`                             | ad hoc retry loops with different rules in different places                                                                                        |
+| Work that must be sent, in order, and survive failures         | `outbox()`                             | silently dropped or reordered sends                                                                                                                |
+| Several changes that land together or not at all               | `stage()`                              | half-applied updates                                                                                                                               |
+| Freshness ("is this answer still about the current thing?")    | `world()` stamps                       | comparing stale ids by hand. A `world` is about freshness; a `scope` is about lifetime                                                             |
+| Events on one owner handled one at a time                      | `mailbox()`                            | two handlers seeing each other's half-done work                                                                                                    |
+| Exclusive access                                               | `lock()`                               | two owners writing at once                                                                                                                         |
+| A cap on work in flight, first come first served               | `queue()`                              | hand-written semaphores; a freed place taken out of turn; a waiter that waits forever                                                              |
+| A choice made from several finite inputs (flags, small unions) | `decisions()`                          | unhandled or contradictory combinations, dead flags, and choices scattered over nested ternaries: every row can be listed, snapshotted and checked |
 
 - A wait never hangs. If what it waits for can no longer happen, it settles with `STALE`.
 - Machines are functions and plain data, never classes to extend. The definition is data, so
-  `graph()` and `paths()` can read it.
+  `graph()` can read it.
 
 The model-checked promises in `internal/formal/promises/` quote this page; `internal/checks/doc-refs.ts`
 fails when a quoted line is no longer here.
 
-## Install
-
-```bash
-pnpm add @ogygia/machine
-```
-
 ## Use
 
 ```ts
-import { machine, STALE } from '@ogygia/machine';
-
-const hole = machine<{
+const hole = $machine<{
 	idle: {};
 	fetching: { attempt: number };
 	answered: { html: string };
@@ -61,27 +55,27 @@ const hole = machine<{
 	}
 });
 
-const h = hole.create();
+const h = $machine.$run(hole);
 
-h.go('fetching', { attempt: 1 });
-const html = await h.scope.task((signal) => fetch(url, { signal }).then((r) => r.text()));
-if (html === STALE) return; // it moved on meanwhile
-h.move('fetching', 'answered', { html }); // only if it is still fetching
+h.$go('fetching', { attempt: 1 });
+// (STALE when it moved on meanwhile: `$await` returns then)
+const html = $await(h.visit().task((signal) => fetch(url, { signal }).then((r) => r.text())));
+h.$move('fetching', 'answered', { html }); // only if it is still fetching
 
 const s = h.now; // narrows on `kind`
 if (s.kind === 'answered') s.html;
 ```
 
-The first call (`machine<{ ... }>()`) takes each state's data. The second reads the exact steps, so a move they do not allow is a type error: `h.move('idle', 'answered')` does not compile.
+The first call (`$machine<{ ... }>()`) takes each state's data. The second reads the exact steps, so a move they do not allow is a type error: `h.$move('idle', 'answered')` does not compile. The build reads the definition and checks it; a production build writes it as ints (`compiledRunDef`), and each `$go`, `$move`, `$wait` and `$kind` as the state's int.
 
-|                         |                                                                                                                                                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `now`                   | The state it is in: `kind` plus that state's data. A new value on every visit (`m.now === saved`).                                                                                                                   |
-| `go(to, data?)`         | Moves along a step from wherever it is. `true` when it moved.                                                                                                                                                        |
-| `move(from, to, data?)` | Moves only if it is still in `from` (`false`, quietly, when something else moved it first).                                                                                                                          |
-| `scope`                 | This visit's [scope](#scopes): `scope.task(work)` is `STALE` once the machine leaves, `scope.defer(cleanup)` runs as it leaves, `scope.on` / `.timeout` / `.watch` hold a listener, timer or observer for the visit. |
-| `wait(kind)`            | The next time it is in `kind`, or `STALE` once `kind` cannot be reached.                                                                                                                                             |
-| `stop()`                | Ends the machine: aborts its tasks, runs its cleanups, settles its waits, refuses every move after.                                                                                                                  |
+|                          |                                                                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `now`                    | The state it is in: `kind` plus that state's data. A new value on every visit (`m.now === saved`).                                                                                                                   |
+| `$go(to, data?)`         | Moves along a step from wherever it is. `true` when it moved.                                                                                                                                                        |
+| `$move(from, to, data?)` | Moves only if it is still in `from` (`false`, quietly, when something else moved it first).                                                                                                                          |
+| `visit()`                | This visit's life (a [scope](#scopes)'s record): `task(work)` is `STALE` once the machine leaves, `defer(cleanup)` runs as it leaves, `listen` / `later` / `watch` hold a listener, timer or observer for the visit. |
+| `$wait(kind)`            | The next time it is in `kind`, or `STALE` once `kind` cannot be reached.                                                                                                                                             |
+| `stop()`                 | Ends the machine: aborts its tasks, runs its cleanups, settles its waits, refuses every move after.                                                                                                                  |
 
 A move the steps do not allow throws in dev and in tests. In production it is refused (`false`), the machine stays where it is, and the move is printed once with its code: [machine_illegal_move](https://ogygiajs.dev/e/machine_illegal_move).
 
@@ -90,7 +84,7 @@ A move the steps do not allow throws in dev and in tests. In production it is re
 A state in `after` lasts at most `ms`. Still in it when the time is up, the machine takes the step `to` (one of that state's own steps, checked as you write it), with that state's data made from the one it leaves.
 
 ```ts
-const hole = machine<{ idle: {}; fetching: { attempt: number }; failed: { attempt: number } }>()({
+const hole = $machine<{ idle: {}; fetching: { attempt: number }; failed: { attempt: number } }>()({
 	name: 'hole',
 	initial: 'idle',
 	steps: { idle: ['fetching'], fetching: ['idle', 'failed'], failed: ['fetching'] },
@@ -101,11 +95,11 @@ const hole = machine<{ idle: {}; fetching: { attempt: number }; failed: { attemp
 });
 ```
 
-Leaving the state first, or `stop()`, cancels the time; coming back starts it again. The timed step is a move like any other: the visit's scope closes, waits and observers hear it. Only a state with a timeout pays for a timer.
+Leaving the state first, or `stop()`, cancels the time; coming back starts it again. The timed step is a move like any other: the visit's life closes, waits and observers hear it. Only a state with a timeout pays for a timer.
 
 ## The definition as data
 
-`hole.graph()` gives every state, its steps, whether it is final and its timeout, as plain data (devtools draw it, docs show it). `hole.paths()` gives paths from `initial` that between them take every step: drive a machine down each in a test and every move the definition allows has run.
+`graph(hole)` gives every state, its steps, whether it is final and its timeout, as plain data (devtools draw it, the formal models are made from it). It draws in dev and rules builds: a production definition carries no names.
 
 ## Scopes
 
@@ -428,7 +422,7 @@ else retries.answered(spent); // that retry got its answer: it is not spent
 
 ## Messages
 
-Every error and warning the package prints has a code and a page at `https://ogygiajs.dev/e/<code>`. `MACHINE_ERRORS` and `MACHINE_WARNINGS` are the tables they come from, by code: each entry's text and page.
+Every error and warning the package prints has a code and a page at `https://ogygiajs.dev/e/<code>`. The tables they come from, `MACHINE_ERRORS` and `MACHINE_WARNINGS` (each entry's text and page, by code), are on the `@ogygia/machine/messages` subpath.
 
 ## Staged changes
 
@@ -655,11 +649,13 @@ expect(table(wake)).toMatchSnapshot();
 
 ## The runtime under the makers
 
-`machine()`, `scope()`, `flights()`, `queue()`, `cache()` and `say()` are thin over a leaner runtime. ogygia's own packages call it directly, because its records carry their moves as methods and make no handle or closure per call. An app rarely needs it: the makers above behave the same.
+`$machine`, `scope()`, `flights()`, `queue()`, `cache()` and `say()` are thin over a leaner runtime. ogygia's own packages call it directly, because its records carry their moves as methods and make no handle or closure per call.
 
 ```ts
-import { createRun, lifeOf, rootLife, runDefinition, scope } from '@ogygia/machine';
+import { createRun, lifeOf, rootLife, scope } from '@ogygia/machine';
+import { runDefinition } from '@ogygia/machine/testing';
 
+// a test's machine: source writes `$machine`
 const door = runDefinition<{ shut: {}; open: {} }>()({
 	name: 'door',
 	initial: 'shut',
@@ -672,20 +668,19 @@ lifeOf(scope()); // a public scope is its own life
 
 A `Run`'s `$go`, `$move`, `$wait` and `$kind` start with `$` because ogygia's build rewrites them for a `$machine` definition: a production build moves and reads by the state's int. Written without the `$`, the build refuses them.
 
-|                                                                                                                                              |                                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `runDefinition<S>()(config)`                                                                                                                 | A definition, as `machine<S>()` takes it (the same `Config`, the same refusals), as plain data (`RunDef`).                                       |
-| `runDef(config)`                                                                                                                             | The same, untyped: what ogygia's `$machine` keeps in dev and rules builds.                                                                       |
-| `compiledRunDef(name, names, init, ...)`                                                                                                     | A definition the build already read and checked: what `$machine` writes in production (no step names, so `graph()` and `paths()` are off there). |
-| `createRun(def, data?)`                                                                                                                      | A running machine (`Run`, typed by `RunOf<typeof def>`), in its initial state.                                                                   |
-| `graph(def)` / `paths(def)`                                                                                                                  | A definition's graph and covering paths, as `Definition.graph()` / `.paths()` (dev and rules builds).                                            |
-| `Life`, `rootLife(label?)`                                                                                                                   | The record a `Scope` is a view of, and a new root one.                                                                                           |
-| `lifeOf(scope)`                                                                                                                              | The life of a scope (the same object).                                                                                                           |
-| `heldBy(life)`                                                                                                                               | How many listeners, timers, cleanups and open children it still holds (0 once closed): what a leak test reads.                                   |
-| `ENDED_LIFE`                                                                                                                                 | A life closed for good: what late work is given.                                                                                                 |
-| `DISPOSE`                                                                                                                                    | `Symbol.dispose`, or the registered symbol where the runtime has none.                                                                           |
-| `plainFlights`                                                                                                                               | `flights()` without `world`, `weigh`, `touches` or a key of two fields: a page that needs none carries none of their code.                       |
-| `plainQueue` / `passQueue`                                                                                                                   | `queue()` split by kind: a bounded first-come-first-served line, and a line that ranks, gates, windows or budgets.                               |
-| `lru({ max, name?, owner? })`                                                                                                                | `cache()` with only `max`: each value weighs 1 and stays until it is the least recently used.                                                    |
-| `checkFlights`, `checkPlainFlights`, `checkQueue`, `checkPlainQueue`, `checkCache`, `checkSay`                                               | The makers' option checks alone: they throw [machine_bad_option](https://ogygiajs.dev/e/machine_bad_option) for an option the maker refuses.     |
-| `trustedFlights`, `trustedPlainFlights`, `trustedQueue`, `trustedPassQueue`, `trustedPlainQueue`, `trustedCache`, `trustedLru`, `trustedSay` | Each maker without its checks, for options a build already checked. ogygia's build rewrites its own literal calls to these.                      |
+|                                                                                                                                              |                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `runDef(config)`                                                                                                                             | A definition, untyped, as plain data (`RunDef`): what `$machine` keeps in dev and rules builds.                                              |
+| `runDefinition<S>()(config)`                                                                                                                 | `@ogygia/machine/testing`: the same, typed as `$machine<S>()` types it, for a test.                                                          |
+| `compiledRunDef(name, size, initial, masks, timed?)`                                                                                         | A definition the build already read and checked: what `$machine` writes in production (no step names, so `graph()` is off there).            |
+| `createRun(def, data?)`                                                                                                                      | A running machine (`Run`, typed by `RunOf<typeof def>`), in its initial state: what `$machine.$run(def, data?)` compiles to.                 |
+| `graph(def)`                                                                                                                                 | A definition's graph (dev and rules builds).                                                                                                 |
+| `Life`, `rootLife(label?)`                                                                                                                   | The record a `Scope` is a view of, and a new root one.                                                                                       |
+| `lifeOf(scope)`                                                                                                                              | The life of a scope (the same object).                                                                                                       |
+| `ENDED_LIFE`                                                                                                                                 | A life closed for good: what late work is given.                                                                                             |
+| `DISPOSE`                                                                                                                                    | `Symbol.dispose`, or the registered symbol where the runtime has none.                                                                       |
+| `plainFlights`                                                                                                                               | `flights()` without `world`, `weigh`, `touches` or a key of two fields: a page that needs none carries none of their code.                   |
+| `plainQueue` / `passQueue`                                                                                                                   | `queue()` split by kind: a bounded first-come-first-served line, and a line that ranks, gates, windows or budgets.                           |
+| `lru({ max, name?, owner? })`                                                                                                                | `cache()` with only `max`: each value weighs 1 and stays until it is the least recently used.                                                |
+| `checkFlights`, `checkPlainFlights`, `checkQueue`, `checkPlainQueue`, `checkCache`, `checkSay`                                               | The makers' option checks alone: they throw [machine_bad_option](https://ogygiajs.dev/e/machine_bad_option) for an option the maker refuses. |
+| `trustedFlights`, `trustedPlainFlights`, `trustedQueue`, `trustedPassQueue`, `trustedPlainQueue`, `trustedCache`, `trustedLru`, `trustedSay` | Each maker without its checks, for options a build already checked. ogygia's build rewrites its own literal calls to these.                  |

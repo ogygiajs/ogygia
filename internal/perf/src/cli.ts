@@ -1,6 +1,6 @@
 /**
  * perf and bisect — the runners around the pure modules. Internal tooling since 0.18 (the published
- * `ogygia` command is gone); run through `node internal/perf/src/main.ts perf|bisect …`.
+ * `ogygia` command is gone); run through `node --import ./internal/heisenbench/src/macro-hook.ts internal/perf/src/main.ts perf|bisect …`.
  *
  *   ogygia perf --url http://127.0.0.1:4173 --pages /,/docs [--runs 5] [--key $SECRET]
  *               [--baseline perf-baseline.json] [--budget budget.json] [--out perf-snapshot.json]
@@ -15,7 +15,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { clock, machine } from '@ogygia/machine';
+import { clock } from '@ogygia/machine';
 import { OgygiaError } from './messages.ts';
 import { measure, type PerfSnapshot } from './measure.ts';
 import { verdict, type Budget } from './compare.ts';
@@ -121,7 +121,7 @@ type ServerStates = {
 	exited_early: { how: string };
 	exited: {};
 };
-const server_machine = machine<ServerStates>()({
+const server_machine = $machine<ServerStates>()({
 	name: 'bisect server',
 	initial: 'spawning',
 	steps: {
@@ -191,7 +191,7 @@ export async function serve(
 		await sleep(200);
 	}
 
-	const m = server_machine.create();
+	const m = $machine.$run(server_machine);
 	let output = '';
 	const keep = (chunk: Buffer | string) => {
 		output = `${output}${String(chunk)}`.slice(-OUTPUT_CHARS);
@@ -223,12 +223,12 @@ export async function serve(
 		if (exit_seen) return;
 		exit_seen = true;
 		const unasked =
-			m.move('spawning', 'exited_early', { how }) || m.move('ready', 'exited_early', { how });
+			m.$move('spawning', 'exited_early', { how }) || m.$move('ready', 'exited_early', { how });
 		if (unasked) signal_group('SIGKILL');
 		while (pid !== undefined && group_alive(pid)) await sleep(25);
 		// (its last output read too, for a failure message: the pipes close once no writer is left)
 		await Promise.race([closed, sleep(1000)]);
-		if (!m.move('stopping', 'exited')) m.move('exited_early', 'exited');
+		if (!m.$move('stopping', 'exited')) m.$move('exited_early', 'exited');
 	};
 	// oxlint-disable-next-line ogygia/no-silent-failures -- on_exit never rejects
 	child.once('exit', (code, sig) => void on_exit(sig ? `signal ${sig}` : `code ${code}`));
@@ -239,38 +239,46 @@ export async function serve(
 	});
 
 	const stop = async (): Promise<void> => {
-		if (m.move('spawning', 'stopping') || m.move('ready', 'stopping')) {
+		if (m.$move('spawning', 'stopping') || m.$move('ready', 'stopping')) {
 			signal_group('SIGTERM');
 			// (the stopping visit's: an exit before it clears it; the child holds the process meanwhile)
-			m.scope.timeout(() => signal_group('SIGKILL'), grace_ms);
+			m.visit().later(() => signal_group('SIGKILL'), grace_ms);
 		}
-		await m.wait('exited');
+		$await(m.$wait('exited'));
 	};
 
-	const answered = await m.scope.task(async (signal) => {
-		while (clock.mono() < deadline && !signal.aborted) {
-			try {
-				const res = await fetch(url, {
-					redirect: 'manual',
-					signal: AbortSignal.any([signal, AbortSignal.timeout(2000)])
-				});
-				await res.body?.cancel();
-				if (res.status < 500) return true;
-				// oxlint-disable-next-line ogygia/no-silent-failures -- not up yet; the loop asks again until the timeout says so
-			} catch {}
-			await sleep(200, signal);
+	const failed = async (): Promise<never> => {
+		const now = m.now;
+		if (now.kind === 'exited_early') {
+			const early = () =>
+				new OgygiaError('cli_server_exited_early', { cmd, how: now.how, output: tail() });
+			$await(m.$wait('exited'), Promise.reject(early()));
+			throw early();
 		}
-		return false;
-	});
+		await stop();
+		throw new OgygiaError('cli_server_not_ready', { url, ms: ready_ms, output: tail() });
+	};
+	const answered = $await(
+		m.visit().task(async (signal) => {
+			while (clock.mono() < deadline && !signal.aborted) {
+				try {
+					const res = await fetch(url, {
+						redirect: 'manual',
+						signal: AbortSignal.any([signal, AbortSignal.timeout(2000)])
+					});
+					await res.body?.cancel();
+					if (res.status < 500) return true;
+					// oxlint-disable-next-line ogygia/no-silent-failures -- not up yet; the loop asks again until the timeout says so
+				} catch {}
+				await sleep(200, signal);
+			}
+			return false;
+		}),
+		failed()
+	);
 	// (still in this spawning visit: our child has not exited, so the answer was its)
-	if (answered === true && m.move('spawning', 'ready')) return stop;
-	const now = m.now;
-	if (now.kind === 'exited_early') {
-		await m.wait('exited');
-		throw new OgygiaError('cli_server_exited_early', { cmd, how: now.how, output: tail() });
-	}
-	await stop();
-	throw new OgygiaError('cli_server_not_ready', { url, ms: ready_ms, output: tail() });
+	if (answered === true && m.$move('spawning', 'ready')) return stop;
+	return failed();
 }
 
 export async function runBisect(argv: string[]): Promise<number> {
