@@ -287,7 +287,7 @@ test('a hole re-minted at an address whose fetch errs retries it, though its old
 	expect(new_asks).toBe(2);
 });
 
-test('an answer from its old address that lands after a re-mint is not one for the new address: a refusal there leaves it failed', async () => {
+test('an answer from its old address that lands after a re-mint paints nothing and is not one for the new address: a refusal there leaves it failed', async () => {
 	const E1 = ep('life00000014', 'cHJvcHMx');
 	const E2 = ep('life00000014', 'cHJvcHMy');
 	const refusals: (() => void)[] = [];
@@ -318,17 +318,17 @@ test('an answer from its old address that lands after a re-mint is not one for t
 		await host.tick(E2);
 		await expect.poll(() => refusals.length, { timeout: 5_000 }).toBe(1);
 		held.resolve();
-		await expect
-			.poll(() => host.hole().querySelector('[data-testid="old"]') !== null, {
-				timeout: 5_000,
-				message: 'the old address’s answer lands after the re-mint'
-			})
-			.toBe(true);
 		refusals[0]();
 		await expect
 			.poll(() => failed, { timeout: 5_000, message: 'the new address refused' })
 			.toEqual(['forbidden']);
 		expect(moves.filter((m) => m.startsWith('hole:')).at(-1)).toBe('hole: fetching -> failed');
+		await tick(100);
+		expect(
+			host.hole().querySelector('[data-testid="old"]'),
+			'the old address’s answer, landing after the re-mint, is STALE'
+		).toBeNull();
+		expect(moves, 'nothing answered the hole').not.toContain('hole-answer: none -> answered');
 	} finally {
 		off();
 		hear_none();
