@@ -750,3 +750,55 @@ test('a hole whose failed fetch lands as it leaves the page settles quietly, wha
 	}
 	expect(thrown.map((e) => String((e as Error)?.message ?? e))).toEqual([]);
 });
+
+test('a re-minted hole put back, whose repaint of its old address’s answer lands after its new address refused, stays failed', async () => {
+	const E1 = ep('life00000017', 'cHJvcHMx');
+	const E2 = ep('life00000017', 'cHJvcHMy');
+	let new_asks = 0;
+	window.fetch = (input) => {
+		if (!String(input).includes('cHJvcHMy'))
+			return Promise.resolve(html('<p data-testid="old">old props</p>'));
+		return ++new_asks === 1
+			? new Promise<Response>(() => {})
+			: Promise.resolve(new Response('', { status: 403 }));
+	};
+	const failed: string[] = [];
+	const held = Promise.withResolvers<void>();
+	let parses = 0;
+	const { moves, off } = hole_moves();
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const host = live_host('life0017');
+		bootDev();
+		hear({
+			holeFailed: (e) => void failed.push(e.reason),
+			answerParsed: ({ fragment }) => {
+				if (!fragment.querySelector('[data-testid="old"]')) return;
+				if (++parses < 2) return;
+				return held.promise;
+			}
+		});
+		await host.tick(E1);
+		await expect
+			.poll(() => host.hole().querySelector('[data-testid="old"]') !== null, { timeout: 5_000 })
+			.toBe(true);
+		await host.tick(E2);
+		await expect.poll(() => new_asks, { timeout: 5_000 }).toBe(1);
+		const hole = host.hole();
+		const parent = hole.parentElement!;
+		hole.remove();
+		await tick();
+		parent.append(hole);
+		await expect.poll(() => failed, { timeout: 5_000 }).toEqual(['forbidden']);
+		expect(parses).toBe(2);
+		held.resolve();
+		await tick(100);
+		expect(
+			moves.filter((m) => m.startsWith('hole:')).at(-1),
+			'the old answer, painted again, does not end the new address’s failure'
+		).toBe('hole: fetching -> failed');
+	} finally {
+		off();
+		hear_none();
+	}
+});
