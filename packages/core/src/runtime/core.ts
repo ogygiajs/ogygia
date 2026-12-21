@@ -1070,6 +1070,7 @@ class OgygiaRegion extends HTMLElement {
 
 	#answered(kind: 'answered' | 'kept', address: string | null): void {
 		this.#answer.$go(kind === 'kept' ? 'kept' : 'answered', { address });
+		if (address !== this.#frame_address) return;
 		const hole = this.#hole.$kind;
 		if (hole === 'armed' || hole === 'retrying' || hole === 'offline' || hole === 'failed')
 			this.#hole.$go('idle');

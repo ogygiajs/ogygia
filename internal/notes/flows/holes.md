@@ -19,8 +19,8 @@ The diagrams below are drawn from the machines and checked by `packages/core/tes
 
 So:
 
-- an answer that lands from anywhere ends the hole's own waiting (a retry it waited for is called
-  off), and the answer stands;
+- an answer for its address that lands from anywhere ends the hole's own waiting (a retry it
+  waited for is called off), and the answer stands;
 - a failed fetch only retries while nothing for its address is on screen; with an answer for its
   address up, it goes back to rest. An answer for an address the hole was re-minted away from is
   not one (5.8, 5.10);
@@ -172,7 +172,10 @@ re-minted at an address whose fetch errs retries it, though its old address’s 
    `holeFailed`. The old answer stays up until the new one lands.
 3. An answer counts for the address it came from, not the one the hole is at when it paints: the
    old answer painted again when the hole is put back on the page still leaves the new address
-   owed, and a hole put back asks it. A frame the old address handed before the re-mint paints
-   nothing (5.8), so it neither answers the new address nor calls off its retry. Tests: › `a
-   re-minted hole taken off and put back with its old address’s answer asks its new address, and a
-   refusal there fails it`, and the two in 5.8.
+   owed, and a hole put back asks it. That repaint, landing after the new address refused or erred,
+   leaves the hole failed or retrying: only an answer for the address the hole is at ends its
+   waiting. A frame the old address handed before the re-mint paints nothing (5.8), so it neither
+   answers the new address nor calls off its retry. Tests: › `a re-minted hole taken off and put
+   back with its old address’s answer asks its new address, and a refusal there fails it`, › `a
+   re-minted hole put back, whose repaint of its old address’s answer lands after its new address
+   refused, stays failed`, and the two in 5.8.
