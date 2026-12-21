@@ -1085,12 +1085,6 @@ class OgygiaRegion extends HTMLElement {
 		if (this.#paint.epoch === painting) this.#paint.$go('idle');
 	}
 
-	/**
-	 * Paints `html`, the answer for `address`, if the hole is still bound at `at` as it starts and
-	 * once its sheets and `answerParsed` are in: a paint the hole was re-minted away from is STALE
-	 * and paints nothing (holes.md 5.8). A subscribed frame is bound at its own address; a hole put
-	 * back repaints what it showed at the address it is bound at now.
-	 */
 	async #apply(
 		html: VerifiedHtml,
 		turn: Turn,
