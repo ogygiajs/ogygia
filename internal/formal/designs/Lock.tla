@@ -15,6 +15,9 @@ P == INSTANCE LockPromise
 
 Queued(o) == \E i \in DOMAIN queue : queue[i].owner = o
 Idle(o) == tok[o] = 0 /\ ~Queued(o)
+\* Tokens a take or a seize minted: every other mint is a hand-off, and each hand-off grants one
+\* ticket. MaxTokens bounds these alone, so a take or seize after hand-offs mints past MaxTokens.
+Issued == minted - Len(granted)
 
 Init ==
     /\ cur = 0
@@ -29,7 +32,7 @@ Init ==
 \* take(): a new token when the lock is free, null while it is held (`took`: the last take, whether
 \* the lock was held then and whether it got a token).
 Takes(o) ==
-    /\ Idle(o) /\ minted < MaxTokens
+    /\ Idle(o) /\ Issued < MaxTokens
     /\ took' = [held |-> cur # 0, got |-> cur = 0 \/ Bug("take_while_held")]
     /\ IF cur = 0 \/ Bug("take_while_held")
        THEN /\ minted' = minted + 1
@@ -65,7 +68,7 @@ Frees(o) ==
     /\ UNCHANGED <<asks, took, aborted>>
 
 Seizes(o) ==
-    /\ Idle(o) /\ minted < MaxTokens
+    /\ Idle(o) /\ Issued < MaxTokens
     /\ minted' = minted + 1
     /\ cur' = IF Bug("token_reused") /\ cur # 0 THEN cur ELSE minted + 1
     /\ tok' = [tok EXCEPT ![o] = IF Bug("token_reused") /\ cur # 0 THEN cur ELSE minted + 1]

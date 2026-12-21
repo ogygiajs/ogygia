@@ -1798,7 +1798,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Lock',
 		code: ['packages/machine/src/lock.ts'],
-		states: 7084,
+		states: 10846,
 		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
 		invariants: [
 			'Exclusive',
@@ -1848,7 +1848,15 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
+			sizes: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '3', MaxAsks: '3' },
+			bug_sizes: {
+				take_while_held: { MaxTokens: '4' },
+				abort_keeps_ask: { MaxTokens: '4' },
+				token_reused: { MaxTokens: '4' },
+				free_any: { MaxTokens: '4' },
+				free_no_handoff: { MaxTokens: '4' },
+				lifo: { MaxTokens: '4' }
+			},
 			rests: () => true,
 			test: 'packages/machine/test/formal-lock.node.test.ts',
 			apart: 'packages/machine/test/formal-lock-apart.node.test.ts',
