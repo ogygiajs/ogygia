@@ -383,11 +383,12 @@ test('a re-minted hole taken off and put back with its old address’s answer as
 	const E1 = ep('life00000015', 'cHJvcHMx');
 	const E2 = ep('life00000015', 'cHJvcHMy');
 	let new_asks = 0;
+	const first_new = Promise.withResolvers<Response>();
 	window.fetch = (input) => {
 		if (!String(input).includes('cHJvcHMy'))
 			return Promise.resolve(html('<p data-testid="old">old props</p>'));
 		return ++new_asks === 1
-			? new Promise<Response>(() => {})
+			? first_new.promise
 			: Promise.resolve(new Response('', { status: 403 }));
 	};
 	const failed: string[] = [];
@@ -419,6 +420,7 @@ test('a re-minted hole taken off and put back with its old address’s answer as
 			'the old answer is painted again'
 		).not.toBeNull();
 	} finally {
+		first_new.resolve(new Response('', { status: 403 }));
 		hear_none();
 	}
 });
@@ -755,11 +757,12 @@ test('a re-minted hole put back, whose repaint of its old address’s answer lan
 	const E1 = ep('life00000017', 'cHJvcHMx');
 	const E2 = ep('life00000017', 'cHJvcHMy');
 	let new_asks = 0;
+	const first_new = Promise.withResolvers<Response>();
 	window.fetch = (input) => {
 		if (!String(input).includes('cHJvcHMy'))
 			return Promise.resolve(html('<p data-testid="old">old props</p>'));
 		return ++new_asks === 1
-			? new Promise<Response>(() => {})
+			? first_new.promise
 			: Promise.resolve(new Response('', { status: 403 }));
 	};
 	const failed: string[] = [];
@@ -798,6 +801,7 @@ test('a re-minted hole put back, whose repaint of its old address’s answer lan
 			'the old answer, painted again, does not end the new address’s failure'
 		).toBe('hole: fetching -> failed');
 	} finally {
+		first_new.resolve(new Response('', { status: 403 }));
 		off();
 		hear_none();
 	}
