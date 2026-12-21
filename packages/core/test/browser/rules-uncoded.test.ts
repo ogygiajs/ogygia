@@ -4,6 +4,7 @@
 // Its own file: what it breaks stays broken for the document's life.
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { STALE } from '@ogygia/machine';
+import { runDefinition } from '@ogygia/machine/testing';
 import { bootDev } from '../../src/runtime/full.ts';
 
 type Broken = Array<{ code: string; detail: string }>;
@@ -46,13 +47,15 @@ test('no failure without a code: a STALE rejection, an ogygia error with no code
 		}
 	]);
 	// dev: a machine move asks for a check, and what is broken is said with its code, once
-	const { machine } = await import('@ogygia/machine');
-	const m = machine<{ a: {}; b: {} }>()({
-		name: 'probe',
-		initial: 'a',
-		steps: { a: ['b'], b: [] }
-	}).create();
-	m.go('b');
+	const { createRun } = await import('@ogygia/machine');
+	const m = createRun(
+		runDefinition<{ a: {}; b: {} }>()({
+			name: 'probe',
+			initial: 'a',
+			steps: { a: ['b'], b: [] }
+		})
+	);
+	m.$go('b');
 	await tick(10);
 	const said = warn.mock.calls
 		.map((c) => String(c[0]))

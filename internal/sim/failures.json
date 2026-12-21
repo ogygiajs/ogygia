@@ -4652,6 +4652,18 @@
 			"name": "a port someone else keeps holding fails the spawn, naming the port"
 		},
 		{
+			"site": "packages/tooling/src/e2e/servers.ts > spawn_server > failed > throw:0",
+			"reason": "the boot that never sees a ready answer within the timeout kills the server and fails, with its output",
+			"test": "packages/tooling/test/servers.test.ts",
+			"name": "a server that answers 500 is never up: the boot fails, with what the server said"
+		},
+		{
+			"site": "packages/tooling/src/e2e/servers.ts > spawn_server > exited > throw:0",
+			"reason": "the server that exits on its own while booting fails the boot, saying how it exited and its output",
+			"test": "packages/tooling/test/servers.test.ts",
+			"name": "a server that exits before it answers fails the boot, saying how it exited and what it said"
+		},
+		{
 			"site": "packages/tooling/src/e2e/servers.ts > spawn_server > catch:0",
 			"reason": "`catch { // ok: not up yet; the loop asks again until the timeout says…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/tooling/test/servers.test.ts",
@@ -6998,10 +7010,10 @@
 			"name": "DEV: a wait that runs long warns once (diagnosable), still resolves the moment Kit applies its page"
 		},
 		{
-			"site": "packages/machine/src/machine.ts > drawn_off > throw:0",
+			"site": "packages/machine/src/run.ts > graph > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/machine/test/observe-production.test.ts",
-			"name": "in a production build a definition draws no graph or paths: machine_graph_off, thrown"
+			"name": "in a production build a definition draws no graph: machine_graph_off, thrown"
 		},
 		{
 			"site": "packages/machine/src/scope.ts > Life > task > abort:0",
@@ -7511,6 +7523,14 @@
 		}
 	],
 	"equivalent": [
+		{
+			"site": "packages/tooling/src/e2e/servers.ts > spawn_server > stale:0",
+			"why": "the readiness task is STALE when the spawning visit ends (the server exited, or kill() was called); with the STALE check never true, the answer is STALE, not `true`, and the line after takes the same `failed()` the give-up takes"
+		},
+		{
+			"site": "packages/tooling/src/e2e/servers.ts > spawn_server > exited > stale:0",
+			"why": "the wait for `exited` gives up with `Promise.reject(early())`, the same error the line after throws, so with the STALE check never true the boot fails the same way"
+		},
 		{
 			"site": "packages/content/src/site/search-client.ts > heard > refused:1",
 			"why": "a refusal of `ending → ended` means the worker is not being ended (it is `up`, or already `ended`), so there is nothing to do: every message after the first one lands here, and the worker is left as it is either way."
@@ -8374,8 +8394,6 @@
 		"packages/tooling/src/e2e/servers.ts > spawn_server > abort:0",
 		"packages/tooling/src/e2e/servers.ts > spawn_server > fetch:0",
 		"packages/tooling/src/e2e/servers.ts > spawn_server > refused:0",
-		"packages/tooling/src/e2e/servers.ts > spawn_server > throw:1",
-		"packages/tooling/src/e2e/servers.ts > spawn_server > throw:2",
 		"packages/tooling/src/e2e/sim-replay.ts > until_rest > .catch:0",
 		"packages/tooling/src/e2e/sim-replay.ts > perf_watch > observer:0",
 		"packages/tooling/src/e2e/sim-replay.ts > perf_watch > observer:1",

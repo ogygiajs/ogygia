@@ -49,7 +49,7 @@ describe('the generated machines', () => {
 		mkdirSync(dirname(extra), { recursive: true });
 		writeFileSync(
 			extra,
-			"const door = machine<{ shut: {}; open: {} }>()({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });\n"
+			"const door = $machine<{ shut: {}; open: {} }>()({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });\n"
 		);
 		rmSync(join(root, STAGE));
 		assert.deepEqual(await drift(root, dir), [
@@ -66,7 +66,7 @@ describe('the generated machines', () => {
 		writeFileSync(
 			door,
 			dedent`
-				import { machine as make } from '@ogygia/machine';
+				import { runDefinition as make } from '@ogygia/machine/testing';
 				export const door = make()({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });
 			`
 		);
@@ -83,10 +83,10 @@ describe('the generated machines', () => {
 		writeFileSync(
 			door,
 			dedent`
-				import { machine } from '@ogygia/machine';
-				const make = machine<{ shut: {}; open: {} }>();
+				import { runDefinition } from '@ogygia/machine/testing';
+				const make = runDefinition<{ shut: {}; open: {} }>();
 				export const door = make({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });
-				register(machine);
+				register(runDefinition);
 			`
 		);
 		const failures = await drift(root, dir);
@@ -103,7 +103,7 @@ describe('the generated machines', () => {
 		made.push(root);
 		const kit = join(root, 'packages/demo/src/kit.ts');
 		mkdirSync(dirname(kit), { recursive: true });
-		writeFileSync(kit, "export { machine as mk } from '@ogygia/machine';\n");
+		writeFileSync(kit, "export { runDefinition as mk } from '@ogygia/machine/testing';\n");
 		writeFileSync(
 			join(root, 'packages/demo/src/door.ts'),
 			dedent`
@@ -165,7 +165,7 @@ describe('the generated machines', () => {
 		mkdirSync(dirname(odd), { recursive: true });
 		writeFileSync(
 			odd,
-			"const odd = machine<{ a: {} }>()({ name: 'odd', initial: 'a', steps: make_steps() });\n"
+			"const odd = $machine<{ a: {} }>()({ name: 'odd', initial: 'a', steps: make_steps() });\n"
 		);
 		const failures = await drift(root, dir);
 		assert.equal(failures.length, 1);

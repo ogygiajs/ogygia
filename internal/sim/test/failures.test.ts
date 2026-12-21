@@ -98,7 +98,7 @@ describe('failure sites', () => {
 				ctl.enqueue(chunk);
 				controller.error(e);
 				navigator.sendBeacon(url, data);
-				if (!m.move('busy', 'done')) return { ok: false };
+				if (!m.$move('busy', 'done')) return { ok: false };
 				crypto.subtle.verify(alg, key, sig, data);
 				if (res.body === null) throw new Error('no body');
 				setTimeout(go, 5);

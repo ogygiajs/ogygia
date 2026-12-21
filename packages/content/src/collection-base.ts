@@ -12,7 +12,6 @@ import type { ContentRef, ContentRelations, Entry, RefEntry, SchemaLike } from '
 import type { GroupMeta, Source, SourceEntry, SourceRef } from './source.ts';
 import {
 	backoffAfter,
-	createRun,
 	defining,
 	flights,
 	policy,
@@ -171,7 +170,7 @@ export class Collection<
 			await this.#source.init?.();
 		}
 	});
-	readonly #life: CollectionLife = createRun(collection_life);
+	readonly #life: CollectionLife = $machine.$run(collection_life);
 	/** Its time in the graph: from when it joins (made, or read again after a dispose) until it is
 	 *  disposed. The graph holds it under this scope. */
 	#in_graph: Scope = scope();

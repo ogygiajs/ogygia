@@ -12,7 +12,7 @@
  * Elements are kept by WeakRef so the tab can point at them without holding the page alive.
  */
 import { OG_FP, OGYGIA_DEVTOOLS_HOST } from '@ogygia/core/internal/instruments';
-import { flights, machine, scope, STALE } from '@ogygia/machine';
+import { flights, scope, STALE } from '@ogygia/machine';
 import { all_regions, region_name } from './regions.ts';
 import { on_hook } from './hook-entries.ts';
 import type {
@@ -194,7 +194,7 @@ type RunStates = {
 };
 
 /** One recording's run. Leaving `recording`, whichever way, takes its watchers off, once. */
-const run_definition = machine<RunStates>()({
+const run_definition = $machine<RunStates>()({
 	name: 'session-recorder',
 	initial: 'recording',
 	steps: { recording: ['saved', 'stopped'], saved: [], stopped: [] }
@@ -230,8 +230,8 @@ export function start_session(prior?: SavedPart[]): Recorder {
 	if (page_recording.active) return page_recording.active;
 	// the run's visit to `recording` owns every watcher below: leaving it (a stop, the page going
 	// away) takes them all off, once
-	const run = run_definition.create();
-	const s = run.scope;
+	const run = $machine.$run(run_definition);
+	const s = run.visit();
 	const from = performance.now();
 	const hooks: HookEntry[] = [];
 	const interactions: SessionInteraction[] = [];
@@ -376,7 +376,7 @@ export function start_session(prior?: SavedPart[]): Recorder {
 			...(el && looks_clickable(el) ? { clickable: true as const } : {})
 		});
 	};
-	s.on(globalThis, 'click', on_click, { capture: true, passive: true });
+	s.listen(globalThis, 'click', on_click, { capture: true, passive: true });
 	// EVERY NAVIGATION as it starts, with what started it: the link or form the browser names, else the
 	// input being handled at that moment (a reload in a click handler) — read when it fires, not
 	// guessed later from the last input (Chromium's Navigation API; elsewhere none are noted)
@@ -392,7 +392,7 @@ export function start_session(prior?: SavedPart[]): Recorder {
 		};
 	};
 	const INPUTS = ['click', 'submit', 'keydown', 'change'] as const;
-	for (const type of INPUTS) s.on(globalThis, type, on_input, { capture: true, passive: true });
+	for (const type of INPUTS) s.listen(globalThis, type, on_input, { capture: true, passive: true });
 	const navigation = (globalThis as { navigation?: EventTarget }).navigation;
 	const on_navigate = (e: Event) => {
 		const n = e as Event & {
@@ -412,7 +412,7 @@ export function start_session(prior?: SavedPart[]): Recorder {
 			fp: by ? (island_of(by)?.getAttribute(OG_FP) ?? null) : (input?.fp ?? null)
 		});
 	};
-	if (navigation) s.on(navigation, 'navigate', on_navigate);
+	if (navigation) s.listen(navigation, 'navigate', on_navigate);
 	// every request (a PerformanceObserver: the resource buffer holds only 250, a dev page fills it)
 	const requests: SessionRequest[] = [];
 	watch('resource', (es) => {
@@ -465,8 +465,8 @@ export function start_session(prior?: SavedPart[]): Recorder {
 			t: r1(performance.now()),
 			message: `unhandled rejection: ${String((e.reason as { message?: string })?.message ?? e.reason).slice(0, 280)}`
 		});
-	s.on(globalThis, 'error', on_error);
-	s.on(globalThis, 'unhandledrejection', on_rej);
+	s.listen(globalThis, 'error', on_error);
+	s.listen(globalThis, 'unhandledrejection', on_rej);
 	// The stop takes back only this run's part: a wrapper the page put on top stays, and this one,
 	// left under it, only passes lines on (test: devtools-session-console.test.ts)
 	const console_error = console.error;
@@ -543,7 +543,7 @@ export function start_session(prior?: SavedPart[]): Recorder {
 	// browser keeps in its back-forward cache (`persisted`) leaves the same way;
 	// restored with the session still unclaimed, it takes it back (test: session-bfcache-hide)
 	const on_hide = (e: PageTransitionEvent) => {
-		if (!run.move('recording', 'saved')) return;
+		if (!run.$move('recording', 'saved')) return;
 		if (e.persisted) {
 			// (the page owns the wait: it ends at the restore, or with the page)
 			const back = scope();
@@ -567,7 +567,7 @@ export function start_session(prior?: SavedPart[]): Recorder {
 			// oxlint-disable-next-line ogygia/no-silent-failures -- no storage: the session ends with this page
 		} catch {}
 	};
-	s.on(globalThis, 'pagehide', on_hide);
+	s.listen(globalThis, 'pagehide', on_hide);
 
 	// out of `recording` (a stop, or the page going away): the watchers come off (the scope's), and
 	// the module's recording is let go only while it is still this one (a newer one may have started
@@ -578,7 +578,7 @@ export function start_session(prior?: SavedPart[]): Recorder {
 	const stopping = flights({
 		name: 'session stop',
 		run: async () => {
-			run.move('recording', 'stopped');
+			run.$move('recording', 'stopped');
 			let cpu: unknown = null;
 			if (prof) {
 				try {

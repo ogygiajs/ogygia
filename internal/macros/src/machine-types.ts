@@ -38,8 +38,8 @@ interface Read {
 	readonly t: ts.Type;
 }
 
-/** `@ogygia/machine`'s run.ts or machine.ts, as its source or its built declarations. */
-const MACHINE_FILE_RE = /[/\\]machine[/\\](?:src|dist)[/\\](run|machine)\.(?:d\.)?ts$/;
+/** `@ogygia/machine`'s run.ts, as its source or its built declarations. */
+const MACHINE_FILE_RE = /[/\\]machine[/\\](?:src|dist)[/\\](run)\.(?:d\.)?ts$/;
 const STATE_ALIASES: ReadonlySet<string> = new Set(['StateOf', 'StateIn']);
 /** The types whose `kind` is a state's: a state's value, typed or plain. */
 const STATE_TYPES: ReadonlySet<string> = new Set(['StateOf', 'State']);
@@ -146,8 +146,7 @@ function type_arguments(checker: ts.TypeChecker, type: ts.Type): readonly ts.Typ
 }
 
 /** Where a property is declared: a machine's own (`run`: class `Run`'s, run.ts), a state's (`state`:
- *  the `kind` of `StateOf` or `State`), or neither (a machine with names, `Named` or `machine()`'s
- *  `Machine`, keeps them in every build). */
+ *  the `kind` of `StateOf` or `State`), or neither. */
 function declared_in(symbol: ts.Symbol | undefined): 'run' | 'state' | null {
 	const decls = symbol?.declarations ?? [];
 	let found: 'run' | 'state' | null = null;

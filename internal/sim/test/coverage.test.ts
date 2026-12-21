@@ -18,7 +18,7 @@ describe('coverage', () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const ast = parseAst(
 			dedent`
-				import { machine as make, $machine as core_make } from 'x';
+				import { runDefinition as make, $machine as core_make } from 'x';
 				make()({ name: 'door', initial: 'shut', steps: { shut: [] } });
 				core_make<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
 			`,
@@ -31,10 +31,10 @@ describe('coverage', () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const ast = parseAst(
 			dedent`
-				import { machine } from 'x';
-				const make = machine<{ shut: {} }>();
+				import { runDefinition } from 'x';
+				const make = runDefinition<{ shut: {} }>();
 				make({ name: 'door', initial: 'shut', steps: { shut: [] } });
-				const alias = machine;
+				const alias = runDefinition;
 				alias<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
 			`,
 			{ lang: 'ts' }
@@ -47,11 +47,11 @@ describe('coverage', () => {
 	it('says it cannot read a definer used where it cannot follow it, never skips it', async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
-			import { machine } from 'x';
-			register(machine);
-			const make = machine<{ a: {} }>();
+			import { runDefinition } from 'x';
+			register(runDefinition);
+			const make = runDefinition<{ a: {} }>();
 			later(make);
-			keep(machine<{ b: {} }>);
+			keep(runDefinition<{ b: {} }>);
 		`;
 		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
 		expect(defs).toEqual([]);
@@ -62,30 +62,30 @@ describe('coverage', () => {
 	const ROUNDABOUT: Readonly<Record<string, string>> = {
 		'a definer taken out of the namespace under another name': dedent`
 			import * as M from '@ogygia/machine';
-			const { machine: mk } = M;
+			const { runDefinition: mk } = M;
 			mk()${DOOR};
 		`,
 		'a definer taken out of a dynamic import': dedent`
-			const { machine: mk } = await import('@ogygia/machine');
+			const { runDefinition: mk } = await import('@ogygia/machine');
 			mk()${DOOR};
 		`,
 		'a definer read from the namespace by a computed key': dedent`
 			import * as M from '@ogygia/machine';
-			M['machine']()${DOOR};
+			M['runDefinition']()${DOOR};
 		`,
 		'a definer read from the namespace by a key in a variable': dedent`
 			import * as M from '@ogygia/machine';
-			const k = 'machine';
+			const k = 'runDefinition';
 			(M as any)[k]()${DOOR};
 		`,
 		'a definer of the namespace kept in a const': dedent`
 			import * as M from '@ogygia/machine';
-			const mk = M.machine;
+			const mk = M.runDefinition;
 			mk()${DOOR};
 		`,
 		'a definer of the namespace given its types and kept in a const': dedent`
 			import * as M from '@ogygia/machine';
-			const make = M.machine<{ shut: {} }>();
+			const make = M.runDefinition<{ shut: {} }>();
 			make${DOOR};
 		`,
 		'the namespace passed on': dedent`
@@ -93,14 +93,14 @@ describe('coverage', () => {
 			pick(M)()${DOOR};
 		`,
 		'a definer re-exported under another name': dedent`
-			export { machine as mk } from '@ogygia/machine';
+			export { runDefinition as mk } from '@ogygia/machine';
 		`,
 		'the namespace re-exported under a name': dedent`
 			export * as M from '@ogygia/machine';
 		`,
 		'a definer kept in a const that is exported': dedent`
-			import { machine } from '@ogygia/machine';
-			export const mk = machine;
+			import { runDefinition } from '@ogygia/machine';
+			export const mk = runDefinition;
 		`,
 		'runDef, which makes a definition from a config at run time': dedent`
 			import { runDef } from '@ogygia/machine';
@@ -108,7 +108,7 @@ describe('coverage', () => {
 		`,
 		'a definer of the namespace called in place': dedent`
 			import * as M from '@ogygia/machine';
-			M.machine<{ shut: {} }>()${DOOR};
+			M.runDefinition<{ shut: {} }>()${DOOR};
 		`,
 		'a namespace import of the package, used for anything': dedent`
 			import * as M from '@ogygia/machine';
@@ -122,22 +122,22 @@ describe('coverage', () => {
 			export * from '@ogygia/machine';
 		`,
 		'a definer re-exported from the package under its own name': dedent`
-			export { machine } from '@ogygia/machine';
+			export { runDefinition } from '@ogygia/machine';
 		`,
 		'a definer re-exported from a module of the app': dedent`
-			export { machine } from './kit.ts';
+			export { runDefinition } from './kit.ts';
 		`,
 		'an imported definer re-exported under its own name': dedent`
-			import { machine } from '@ogygia/machine';
-			export { machine };
+			import { runDefinition } from '@ogygia/machine';
+			export { runDefinition };
 		`,
 		'a definer taken out of require()': dedent`
-			const { machine: mk } = require('@ogygia/machine');
+			const { runDefinition: mk } = require('@ogygia/machine');
 			mk()${DOOR};
 		`,
 		'a definer read off createRequire()': dedent`
 			import { createRequire } from 'node:module';
-			createRequire(import.meta.url)('@ogygia/machine').machine()${DOOR};
+			createRequire(import.meta.url)('@ogygia/machine').runDefinition()${DOOR};
 		`,
 		'a dynamic import of the package that reads anything': dedent`
 			const fsm = await import('@ogygia/machine');
@@ -145,7 +145,7 @@ describe('coverage', () => {
 		`,
 		'a definer read off a name imported from the package': dedent`
 			import { scope } from '@ogygia/machine';
-			scope.machine()${DOOR};
+			scope.runDefinition()${DOOR};
 		`,
 		'a definer read off a name imported from the package by a string key': dedent`
 			import { scope } from '@ogygia/machine';
@@ -153,7 +153,7 @@ describe('coverage', () => {
 		`,
 		'a definer taken out of a name imported from the package': dedent`
 			import { scope } from '@ogygia/machine';
-			const { machine: mk } = scope;
+			const { runDefinition: mk } = scope;
 			mk()${DOOR};
 		`
 	};
@@ -169,8 +169,8 @@ describe('coverage', () => {
 	it('says once that a definer kept in a const and re-exported under its name cannot be read', async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
-			import { machine } from '@ogygia/machine';
-			const alias = machine;
+			import { runDefinition } from '@ogygia/machine';
+			const alias = runDefinition;
 			export { alias };
 		`;
 		const { unread } = read_definitions(parseAst(source, { lang: 'ts' }));
@@ -181,11 +181,11 @@ describe('coverage', () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
 			import * as M from '@ogygia/machine';
-			import { machine, scope } from '@ogygia/machine';
-			machine<{ shut: {} }>()${DOOR};
+			import { runDefinition, scope } from '@ogygia/machine';
+			runDefinition<{ shut: {} }>()${DOOR};
 			const s = scope();
-			here.machine.go('off');
-			export { machine };
+			here.runDefinition.go('off');
+			export { runDefinition };
 			export * as N from '@ogygia/machine';
 			type T = import('@ogygia/machine').Mailbox;
 		`;
@@ -210,14 +210,14 @@ describe('coverage', () => {
 	it("reads a parameter or local named like a definer, after a re-export, as the app's own, and still says the definer itself", async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
-			import { machine } from '@ogygia/machine';
+			import { runDefinition } from '@ogygia/machine';
 			export { scope } from '@ogygia/machine';
-			function drive(machine: Lamp) { keep(machine); return machine()(config); }
-			function pick() { const machine = choose(); later(machine); }
+			function drive(runDefinition: Lamp) { keep(runDefinition); return runDefinition()(config); }
+			function pick() { const runDefinition = choose(); later(runDefinition); }
 			const run = (definition: Make) => definition()(config);
-			function inner() { const make = machine<{ b: {} }>(); make({ name: 'door', initial: 'b', steps: { b: [] } }); }
-			function leaks() { keep(machine); }
-			machine<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
+			function inner() { const make = runDefinition<{ b: {} }>(); make({ name: 'door', initial: 'b', steps: { b: [] } }); }
+			function leaks() { keep(runDefinition); }
+			runDefinition<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
 		`;
 		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
 		expect(defs.map((d) => d.name)).toEqual(['door', 'lamp']);
@@ -227,11 +227,11 @@ describe('coverage', () => {
 	it("reads a local made by one declarator of a declaration as the app's own when another declarator of it keeps a definer", async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
-			import { machine } from '@ogygia/machine';
-			const make = machine<{ a: {} }>();
+			import { runDefinition } from '@ogygia/machine';
+			const make = runDefinition<{ a: {} }>();
 			make({ name: 'lamp', initial: 'a', steps: { a: [] } });
 			function f() {
-				const make = pick(), other = machine<{ b: {} }>();
+				const make = pick(), other = runDefinition<{ b: {} }>();
 				make({ name: 'door', initial: 'b', steps: { b: [] } });
 				other({ name: 'gate', initial: 'b', steps: { b: [] } });
 			}
@@ -244,11 +244,11 @@ describe('coverage', () => {
 	it("reads a constructor's parameter property, a const in a namespace and a const in a static block, named like a definer, as the app's own", async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
-			import { machine } from '@ogygia/machine';
-			class Lamp { constructor(private machine: Run) { keep(machine); } }
-			namespace Lamps { const machine = pick(); keep(machine); }
-			class Door { static { const machine = pick(); keep(machine); } }
-			machine<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
+			import { runDefinition } from '@ogygia/machine';
+			class Lamp { constructor(private runDefinition: Run) { keep(runDefinition); } }
+			namespace Lamps { const runDefinition = pick(); keep(runDefinition); }
+			class Door { static { const runDefinition = pick(); keep(runDefinition); } }
+			runDefinition<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
 		`;
 		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
 		expect(defs.map((d) => d.name)).toEqual(['lamp']);
@@ -259,10 +259,10 @@ describe('coverage', () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
 			import { scope } from '@ogygia/machine';
-			const here = { machine: pick(), definition: 1 };
-			here.machine.go('off');
+			const here = { runDefinition: pick(), definition: 1 };
+			here.runDefinition.go('off');
 			const n = here['definition'];
-			const { machine: run } = here;
+			const { runDefinition: run } = here;
 			scope();
 		`;
 		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
@@ -274,7 +274,7 @@ describe('coverage', () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
 			import * as M from '../../machine/src/run.ts';
-			import D from '../../machine/src/machine.ts';
+			import D from '../../machine/src/testing.ts';
 			const k = 'definition';
 			M[k]<{ shut: {} }>()${DOOR};
 			export * from '../../machine/src/scope.ts';
@@ -305,7 +305,7 @@ describe('coverage', () => {
 	it("reads the machine package's own entry, whose re-exports of the definers are its surface", async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
-			export { machine, graph } from './machine.ts';
+			export { runDefinition, graph } from './testing.ts';
 			export { definition as runDefinition, define as runDef } from './run.ts';
 			import { definition } from './run.ts';
 			definition<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });

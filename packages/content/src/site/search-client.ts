@@ -1,6 +1,5 @@
 import {
 	backoffAfter,
-	createRun,
 	policy,
 	scope,
 	STALE,
@@ -96,7 +95,7 @@ export class SearchClient {
 	#url: string;
 	#seq = 0;
 	#pending = new Map<number, Waiting>();
-	#state = createRun(lifecycle, { attempt: 0 });
+	#state = $machine.$run(lifecycle, { attempt: 0 });
 
 	constructor(opts: SearchClientOptions = {}) {
 		const base = (this.#base = (opts.base ?? '').replace(TRAILING_SLASHES_RE, ''));
@@ -148,7 +147,7 @@ export class SearchClient {
 			this.#state.$go('failed', { error, attempt });
 			return null;
 		}
-		const boot = createRun(worker_life);
+		const boot = $machine.$run(worker_life);
 		const life = scope();
 		life.defer(() => {
 			worker.onmessage = () => heard(boot, worker);

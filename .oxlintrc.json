@@ -136,7 +136,8 @@
 			"files": [
 				"packages/core/test/wire-markup.test.ts",
 				"packages/core/test/instruments-node-load.test.ts",
-				"packages/compiler/test/runtime-hooks.test.ts"
+				"packages/compiler/test/runtime-hooks.test.ts",
+				"packages/tooling/test/e2e-config-built.test.ts"
 			],
 			"rules": { "ogygia/tests-read-source": "off" }
 		}

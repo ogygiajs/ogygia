@@ -1,4 +1,4 @@
-import { observe, type AnyMachine } from './machine.ts';
+import { observe, type AnyMachine } from './run.ts';
 import { DISPOSE } from './scope.ts';
 
 /** How many lines a trace keeps by default. */

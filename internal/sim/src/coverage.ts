@@ -2,7 +2,7 @@
  * COVERAGE: what a run reached, for a search to steer by. Two kinds:
  *
  * - **Machine steps.** Every machine of the packages a simulated app runs is plain data
- *   (`machine()({ name, initial, steps })`), and its `paths()` is one path per step. So the steps,
+ *   (`$machine<S>()({ name, initial, steps })`): one path per step. So the steps,
  *   `name: from -> to`, are the targets: {@link universe} reads them from the source, and a run's
  *   reached steps come from each document's machine moves (`__ogygia_moves()`, rules builds).
  *   A `flights()` is a machine too: its entries move under the flights' own `name`.
@@ -139,8 +139,8 @@ function after_of(
 
 /**
  * The names a module calls a definer by. `definers`: its own names, each import of one under
- * another, and each const that is one (`const alias = machine`). `made`: each const that holds a
- * definer already given its types (`const make = machine<S>()`), so a call of it is a definition.
+ * another, and each const that is one (`const alias = runDefinition`). `made`: each const that holds a
+ * definer already given its types (`const make = runDefinition<S>()`), so a call of it is a definition.
  * `followed`: the names of both that the module bound itself, each of whose uses the reader must
  * be able to follow.
  */
@@ -226,8 +226,11 @@ const MACHINE_PACKAGE = '@ogygia/machine';
 /** The runtime's maker of a definition from a config it is handed at run time. */
 const RUN_DEF = 'runDef';
 
+/** The machine package's source folder, from the packages folder. */
+const MACHINE_SRC_DIR = 'machine/src/';
+
 /** The machine package's source, from the repository root. */
-const MACHINE_SRC = 'packages/machine/src/';
+const MACHINE_SRC = `packages/${MACHINE_SRC_DIR}`;
 
 /** Whether an import or export source names one of the machine package's source files by a path
  *  relative to `from` (the module's path from the repository root). */
@@ -379,7 +382,7 @@ function spec_name(spec: Node, key: 'local' | 'exported' | 'imported'): string |
 	return is(n, 'Identifier') ? (n.name as string) : literal(n);
 }
 
-const RUN_DEF_WHY = `${RUN_DEF} makes a definition from a config handed to it at run time, which the reader cannot see: write machine<S>()({ ... }) instead`;
+const RUN_DEF_WHY = `${RUN_DEF} makes a definition from a config handed to it at run time, which the reader cannot see: write $machine<S>()({ ... }) instead`;
 
 /** A string literal, or a template literal with nothing in it, as its text; null else. */
 function text_of(n: unknown): string | null {
@@ -400,7 +403,7 @@ const bound_to = (n: unknown, bound: ReadonlySet<string>): boolean => {
 };
 
 /** The definer's name a member read or a destructured key names, off a name the module imported
- *  from where the definers come from (`x.machine`, `x['machine']`, `const { machine } = x`), or
+ *  from where the definers come from (`x.runDefinition`, `x['runDefinition']`, `const { runDefinition } = x`), or
  *  null. A field of that name on anything else is the app's own: a definer reaches it only through
  *  a name the module binds, whose every use is followed. */
 function definer_key(n: unknown, up: readonly At[], bound: ReadonlySet<string>): string | null {
@@ -541,18 +544,19 @@ function unfollowed(ast: unknown, d: Definers, own: boolean, from: string | unde
 	return out;
 }
 
-/** Whether a source file may define a machine or a flights: it names a definer, `runDef` or a
- *  flights maker somewhere (a renamed import still names it, and a call needs no type
- *  arguments). */
+/** Whether a source file may define a machine or a flights: it names a definer, `runDef`, a
+ *  flights maker or the machine package (its source too) somewhere (a renamed import still names
+ *  it, a namespace import reaches every definer, and a call needs no type arguments). */
 export function may_define(source: string): boolean {
 	for (const name of DEFINERS) if (source.includes(name)) return true;
 	if (source.includes(RUN_DEF)) return true;
+	if (source.includes(MACHINE_PACKAGE) || source.includes(`/${MACHINE_SRC_DIR}`)) return true;
 	return source.includes('flights') || source.includes('Flights');
 }
 
 /**
- * Every machine definition in a parsed module (`machine<S>()({ ... })`, `$machine`, the runtime's
- * `definition` and `runDefinition`), read as data: its steps written in place or a const of the
+ * Every machine definition in a parsed module (`$machine<S>()({ ... })`, the runtime's `definition`
+ * and the tests' `runDefinition`), read as data: its steps written in place or a const of the
  * module, or a call of a definer kept in a const. A definer call whose name, initial, steps or
  * timeouts are not plain data is `unread`, with the reason, and so is each way the module reaches
  * the machine package or a definer that the reader cannot follow. `own`: a module of the machine
@@ -618,17 +622,12 @@ function files(dir: string): string[] {
 }
 
 /**
- * Every machine the packages define, by name, read from their source: `machine<S>()({ ... })`,
- * core's `$machine<S>()({ ... })` and the runtime's `runDefinition<S>()({ ... })` (`definition` inside the machine package) with a literal name,
+ * Every machine the packages define, by name, read from their source: `$machine<S>()({ ... })`,
+ * and `runDefinition<S>()({ ... })` (`definition` inside the machine package) with a literal name,
  * and each `flights({ name })` (its entries' steps, from flights' own `ENTRY_STEPS`).
  */
 /** The calls a machine definition is made by. */
-const DEFINERS: ReadonlySet<string> = new Set([
-	'machine',
-	'$machine',
-	'definition',
-	'runDefinition'
-]);
+const DEFINERS: ReadonlySet<string> = new Set(['$machine', 'definition', 'runDefinition']);
 /** What makes a flights: the public maker, and the runtime's plain one (no world or weigh). */
 const FLIGHTS_MAKERS: ReadonlySet<string> = new Set(['flights', 'plainFlights']);
 

@@ -1,6 +1,8 @@
 import { show, show_input, type Decisions } from './decisions.ts';
 import { bad_option, machine_error } from './messages.ts';
 
+export { definition as runDefinition } from './run.ts';
+
 /** One combination of a table's inputs: its plan, or why it is refused. */
 export type Row<I, P> =
 	| { readonly input: I; readonly plan: P }

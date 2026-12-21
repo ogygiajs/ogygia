@@ -12,6 +12,7 @@
 		"@ogygia/datashake": "workspace:*"
 	},
 	"devDependencies": {
+		"@ogygia/config": "workspace:*",
 		"@types/node": "catalog:",
 		"fast-check": "catalog:",
 		"svelte": "catalog:",

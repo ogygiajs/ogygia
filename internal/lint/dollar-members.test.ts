@@ -83,6 +83,21 @@ test('the type $machine hands out declares the members the build rewrites, and o
 	assert.deepEqual(reported('packages/machine/src/run.ts', source), [6]);
 });
 
+test('in the file of class Run, another class or type declaring a rewritten member is refused', () => {
+	const source = dedent`
+		export class Run {
+			$go(): boolean { return true; }
+		}
+		class Running extends Run {
+			$move(): boolean { return true; }
+		}
+		export interface Moves {
+			$wait(): void;
+		}
+	`;
+	assert.deepEqual(reported('packages/machine/src/run.ts', source), [5, 8]);
+});
+
 test('a file outside package source is not linted', () => {
 	assert.deepEqual(reported('apps/demo/src/a.ts', 'export class A { $go(): void {} }\n'), []);
 });

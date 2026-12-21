@@ -1,23 +1,17 @@
 export {
-	machine,
 	observe,
+	graph,
 	STALE,
-	type After,
 	type AnyMachine,
 	type MachineGraph,
-	type StateIn,
-	type Timeout,
 	type Config,
 	type DataArgs,
-	type Definition,
 	type Kind,
-	type Machine,
-	type Observer,
 	type Shape,
 	type Stale,
 	type StateOf,
 	type Steps
-} from './machine.ts';
+} from './run.ts';
 export { flights } from './flights-full.ts';
 export {
 	type FlightEntry,
@@ -84,11 +78,10 @@ export {
 } from './capability.ts';
 export { trace, type Trace, type TraceOptions } from './trace.ts';
 export { decisions, type Decisions, type DecisionsDef } from './decisions.ts';
-export { MachineError, MACHINE_ERRORS, MACHINE_WARNINGS, MESSAGE_PAGES } from './messages.ts';
+export { MachineError, MESSAGE_PAGES } from './messages.ts';
 export {
 	DISPOSE,
 	ENDED as ENDED_LIFE,
-	held as heldBy,
 	Life,
 	life_of as lifeOf,
 	root as rootLife
@@ -97,13 +90,11 @@ export {
 	compiled as compiledRunDef,
 	create as createRun,
 	define as runDef,
-	definition as runDefinition,
 	Run,
 	type CompiledTimeout,
 	type Def as RunDef,
 	type RunOf
 } from './run.ts';
-export { graph, paths } from './machine.ts';
 export {
 	check_flights as checkFlights,
 	check_plain_flights as checkPlainFlights,

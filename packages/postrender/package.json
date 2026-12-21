@@ -26,15 +26,15 @@
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
-			"default": "./src/index.ts"
+			"default": "./dist/index.js"
 		},
 		"./vite": {
 			"types": "./dist/vite.d.ts",
-			"default": "./src/vite.ts"
+			"default": "./dist/vite.js"
 		},
 		"./internal/messages": {
 			"types": "./dist/messages.d.ts",
-			"default": "./src/messages.ts"
+			"default": "./dist/messages.js"
 		}
 	},
 	"publishConfig": {
@@ -75,6 +75,7 @@
 		"@playwright/test": "catalog:",
 		"@sveltejs/kit": "catalog:",
 		"@types/node": "catalog:",
+		"ogygia-internal-macros": "workspace:*",
 		"tsdown": "catalog:",
 		"tsrs": "catalog:",
 		"typescript": "catalog:",

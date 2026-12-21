@@ -2,7 +2,8 @@
 // gets a random mix of moves, tasks, cleanups, waits and a stop, and after every step the machine
 // must agree with the model. Each seed is replayable: a failure names it.
 import { describe, expect, it } from 'vitest';
-import { machine, observe, STALE } from '../src/index.ts';
+import { createRun, observe, STALE } from '../src/index.ts';
+import { runDefinition } from '../src/testing.ts';
 import { macrotask } from './_tick.ts';
 
 /** mulberry32: a small seeded generator, so a failing seed replays exactly. */
@@ -47,13 +48,13 @@ function reachable(steps: Steps, from: string): Set<string> {
 
 type AnyM = {
 	now: { kind: string };
-	go(to: string): boolean;
-	move(from: string, to: string): boolean;
-	scope: {
+	$go(to: string): boolean;
+	$move(from: string, to: string): boolean;
+	visit(): {
 		task<R>(work: (signal: AbortSignal) => R): Promise<unknown>;
 		defer(cleanup: () => void): void;
 	};
-	wait(kind: string): Promise<unknown>;
+	$wait(kind: string): Promise<unknown>;
 	stop(): void;
 };
 
@@ -63,14 +64,12 @@ async function run(seed: number): Promise<void> {
 	const n = 1 + Math.floor(rand() * 7);
 	const steps = random_steps(rand, n);
 	const names = Object.keys(steps);
-	const def = machine<Record<string, {}>>()({
+	const def = runDefinition<Record<string, {}>>()({
 		name: `r${seed}`,
 		initial: 's0',
 		steps
-	} as never) as {
-		create(): AnyM;
-	};
-	const m = def.create();
+	} as never);
+	const m = createRun(def) as unknown as AnyM;
 
 	// the model
 	let kind = 's0';
@@ -128,17 +127,17 @@ async function run(seed: number): Promise<void> {
 			if (r < 0.3) {
 				const to = pick(names);
 				const legal = !stopped && steps[kind].includes(to);
-				if (stopped) expect(m.go(to)).toBe(false);
+				if (stopped) expect(m.$go(to)).toBe(false);
 				else if (legal) {
-					expect(m.go(to)).toBe(true);
+					expect(m.$go(to)).toBe(true);
 					enter(to);
-				} else expect(() => m.go(to)).toThrow(/machine_illegal_move/);
+				} else expect(() => m.$go(to)).toThrow(/machine_illegal_move/);
 			} else if (r < 0.5) {
 				const from = pick(names);
 				if (steps[from].length === 0) continue;
 				const to = pick(steps[from]);
 				const moved = !stopped && kind === from;
-				expect(m.move(from, to)).toBe(moved);
+				expect(m.$move(from, to)).toBe(moved);
 				if (moved) enter(to);
 			} else if (r < 0.6) {
 				const t: Task = {
@@ -151,7 +150,8 @@ async function run(seed: number): Promise<void> {
 					signal: null
 				};
 				tasks.push(t);
-				void m.scope
+				void m
+					.visit()
 					.task(
 						(signal) =>
 							new Promise<number>((resolve) => {
@@ -172,7 +172,7 @@ async function run(seed: number): Promise<void> {
 			} else if (r < 0.84) {
 				const c: Cleanup = { visit: stopped ? -1 : visit, runs: 0 };
 				cleanups.push(c);
-				m.scope.defer(() => c.runs++);
+				m.visit().defer(() => c.runs++);
 			} else if (r < 0.97) {
 				const target = pick(names);
 				const w: Wait = {
@@ -189,7 +189,7 @@ async function run(seed: number): Promise<void> {
 				};
 				waits.push(w);
 				void m
-					.wait(target)
+					.$wait(target)
 					.then((v) => (w.result = v === STALE ? STALE : (v as { kind: string }).kind));
 			} else if (!stopped) {
 				m.stop();

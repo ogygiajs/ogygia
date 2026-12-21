@@ -13,15 +13,20 @@
  * machines' call sites are compiled to its states' ints the same way (./machine-sites.ts), so a
  * definition compiles only where the build reads the package's types (./machine-types.ts).
  *
+ * `$machine.$run(def, data?)`: a new machine of a definition, in its initial state. It compiles to
+ * the runtime's `createRun(def, data?)`.
+ *
  * Refused at build: a call that is not `$machine<S>()({ … })` with one object literal; a `name` or
  * `initial` that is not a string literal; steps that are not an object literal of arrays of string
  * literals; a step to a state that is not one, written twice, or a state no step reaches from
  * `initial`; a timeout of a state that is not one, whose `to` is not one of its steps, or whose `ms`
- * the build reads (a number written there, or a module const of one) is not a time a timer holds.
+ * the build reads (a number written there, or a module const of one) is not a time a timer holds;
+ * a member of `$machine` other than `$run`, and a `$machine.$run` call with no definition, more than
+ * a definition and its data, or a spread.
  *
  * @packageDocumentation
  */
-import { code, type N, type Pass, type Visit } from 'ogygia-internal-compilerkit';
+import { code, macroName, type N, type Pass, type Visit } from 'ogygia-internal-compilerkit';
 import type { Scope } from 'periscopic';
 import { bound, changed, module_of } from './bound.ts';
 import type { Compiler } from './compiler.ts';
@@ -36,6 +41,9 @@ const MAX_TIMEOUT_MS = 2_147_483_647;
 
 const SHAPE =
 	'$machine<S>()({ name, initial, steps, after }) is one expression: the states’ data as its type, then one object literal.';
+
+const RUN_SHAPE =
+	'$machine.$run(def, data?) makes a machine of one definition: the definition, then its initial state’s data when that state has data.';
 
 /** A definition as the build read it. */
 export interface ReadMachine {
@@ -58,6 +66,8 @@ export class MachinePass implements Pass<Scope> {
 
 	call(node: N, v: Visit<Scope>): boolean {
 		const c = this.#c;
+		const mark = macroName(node);
+		if (mark?.startsWith('$machine.')) return this.#run(node, mark, v);
 		const inner = node.callee;
 		if (node.callee?.type === 'Identifier' && node.callee.name === '$machine')
 			c.report.fail(node, SHAPE);
@@ -77,6 +87,22 @@ export class MachinePass implements Pass<Scope> {
 		);
 		const data = `${JSON.stringify(read.name)}, ${read.names.length}, ${read.initial}, [${read.masks.join(', ')}]${timed.length === 0 ? '' : `, [${timed.join(', ')}]`}`;
 		e.rewrite(node, code`(${rules} ? ${define}(${config}) : ${compiled}(${data}))`);
+		return true;
+	}
+
+	/** `$machine.$run(def, data?)`: the runtime's `createRun`, called with the same arguments. */
+	#run(node: N, mark: string, v: Visit<Scope>): boolean {
+		const c = this.#c;
+		if (mark !== '$machine.$run')
+			c.report.fail(
+				node,
+				`${mark} is not a member of $machine: the build rewrites $machine's members, so each starts with $ ($machine.$run).`
+			);
+		const args = node.arguments as Array<N>;
+		if (args.length < 1 || args.length > 2 || args.some((a) => a.type === 'SpreadElement'))
+			c.report.fail(node, RUN_SHAPE);
+		c.emitter.rewrite(node.callee, code`${c.emitter.imported(MACHINE_RUNTIME, 'createRun')}`);
+		v.next();
 		return true;
 	}
 

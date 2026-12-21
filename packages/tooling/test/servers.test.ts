@@ -140,6 +140,22 @@ describe('spawn_server', () => {
 		await expect(spawning).rejects.toThrow(/never came up[\s\S]*missing nowhere\/tsconfig\.json/);
 	}, 30_000);
 
+	it('a server that exits before it answers fails the boot, saying how it exited and what it said', async () => {
+		const port = await free_port();
+		const spawning = spawn_server({
+			cmd: process.execPath,
+			args: ['-e', "console.log('no config here'); process.exit(3)"],
+			cwd: CWD,
+			app: null,
+			url: `http://127.0.0.1:${port}/`,
+			timeout_ms: 10_000
+		}).then((server) => {
+			spawned.push(server);
+			return 'counted a dead server as up';
+		});
+		await expect(spawning).rejects.toThrow(/exited early[\s\S]*code 3[\s\S]*no config here/);
+	}, 30_000);
+
 	it('a 404 still means up: the server answers, the path is only not there', async () => {
 		const port = await free_port();
 		const server = await spawn_server({

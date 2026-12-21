@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { machine, scope, STALE } from '../src/index.ts';
-import { heldBy, Life, lifeOf } from '../src/index.ts';
+import { createRun, Life, lifeOf, scope, STALE } from '../src/index.ts';
+import { held as heldBy } from '../src/scope.ts';
+import { runDefinition } from '../src/testing.ts';
 import { macrotask } from './_tick.ts';
 import { ASYNC_DISPOSE, DISPOSE } from './_dispose.ts';
 
@@ -756,10 +757,9 @@ describe('watch and adopt', () => {
 		try {
 			const s = scope();
 			s.close();
-			// (a stopped machine's scope is the one closed scope every stopped machine shares)
-			const m = machine<{ on: {} }>()({ name: 'gone', initial: 'on', steps: { on: [] } }).create();
-			m.stop();
-			const shared = m.scope as unknown as { _settling: unknown[] | null };
+			// (a closed scope's child is the one closed scope every closed owner shares)
+			const closed = s.child();
+			const shared = closed as unknown as { _settling: unknown[] | null };
 			const before = shared._settling?.length ?? 0;
 			const failing = () => ({
 				[ASYNC_DISPOSE]: vi.fn(() => Promise.reject(new Error('late')))
@@ -767,7 +767,7 @@ describe('watch and adopt', () => {
 			const a = failing();
 			const b = failing();
 			s.adopt(a);
-			m.scope.adopt(b);
+			closed.adopt(b);
 			expect(a[ASYNC_DISPOSE]).toHaveBeenCalledOnce();
 			expect(b[ASYNC_DISPOSE]).toHaveBeenCalledOnce();
 			await wait(20);
@@ -809,12 +809,14 @@ describe('task', () => {
 		await expect(Promise.race([out, hang])).resolves.toBe(STALE);
 
 		// a machine's visit: the work moves the machine out of the state it runs in
-		const m = machine<{ a: {}; b: {} }>()({
-			name: 'self',
-			initial: 'a',
-			steps: { a: ['b'], b: [] }
-		}).create();
-		const moved = m.scope.task(() => (m.go('b'), new Promise<never>(() => {})));
+		const m = createRun(
+			runDefinition<{ a: {}; b: {} }>()({
+				name: 'self',
+				initial: 'a',
+				steps: { a: ['b'], b: [] }
+			})
+		);
+		const moved = m.visit().task(() => (m.$go('b'), new Promise<never>(() => {})));
 		await expect(Promise.race([moved, hang])).resolves.toBe(STALE);
 	});
 
@@ -850,37 +852,37 @@ describe('task', () => {
 	});
 });
 
-describe('a machine visit is a scope', () => {
-	const door = machine<{ shut: {}; open: {}; gone: {} }>()({
+describe('a machine visit is a life', () => {
+	const door = runDefinition<{ shut: {}; open: {}; gone: {} }>()({
 		name: 'door',
 		initial: 'shut',
 		steps: { shut: ['open', 'gone'], open: ['shut', 'open'], gone: [] }
 	});
 
-	it('one scope per visit: the same through the visit, closed by leaving, a new one next time', () => {
-		const m = door.create();
-		const first = m.scope;
-		expect(m.scope).toBe(first);
-		m.go('open');
+	it('one life per visit: the same through the visit, closed by leaving, a new one next time', () => {
+		const m = createRun(door);
+		const first = m.visit();
+		expect(m.visit()).toBe(first);
+		m.$go('open');
 		expect(first.closed).toBe(true);
-		const second = m.scope;
+		const second = m.visit();
 		expect(second).not.toBe(first);
 		expect(second.closed).toBe(false);
-		m.go('open'); // the same state again is a new visit
+		m.$go('open'); // the same state again is a new visit
 		expect(second.closed).toBe(true);
-		expect(m.scope).not.toBe(second);
+		expect(m.visit()).not.toBe(second);
 	});
 
 	it('what a visit holds is let go when the machine leaves: listeners, timers, observers', async () => {
-		const m = door.create();
+		const m = createRun(door);
 		const target = new EventTarget();
 		const heard = vi.fn();
 		const timed = vi.fn();
 		const observer = { disconnect: vi.fn() };
-		m.scope.on(target, 'ping', heard);
-		m.scope.timeout(timed, 5);
-		m.scope.watch(observer);
-		m.go('open');
+		m.visit().listen(target, 'ping', heard);
+		m.visit().later(timed, 5);
+		m.visit().watch(observer);
+		m.$go('open');
 		target.dispatchEvent(new Event('ping'));
 		await wait(20);
 		expect(heard).not.toHaveBeenCalled();
@@ -888,34 +890,34 @@ describe('a machine visit is a scope', () => {
 		expect(observer.disconnect).toHaveBeenCalledOnce();
 	});
 
-	it('a stopped machine’s scope is closed: work does not run, cleanups run at once', async () => {
-		const m = door.create();
-		const s = m.scope;
+	it('a stopped machine’s life is closed: work does not run, cleanups run at once', async () => {
+		const m = createRun(door);
+		const s = m.visit();
 		m.stop();
 		expect(s.closed).toBe(true);
-		expect(m.scope.closed).toBe(true);
+		expect(m.visit().closed).toBe(true);
 		const cleanup = vi.fn();
-		m.scope.defer(cleanup);
+		m.visit().defer(cleanup);
 		expect(cleanup).toHaveBeenCalledOnce();
-		await expect(m.scope.task(() => 1)).resolves.toBe(STALE);
+		await expect(m.visit().task(() => 1)).resolves.toBe(STALE);
 	});
 
 	it('a move that throws from its cleanups names the machine', () => {
-		const m = door.create();
-		m.scope.defer(() => {
+		const m = createRun(door);
+		m.visit().defer(() => {
 			throw new Error('a');
 		});
-		m.scope.defer(() => {
+		m.visit().defer(() => {
 			throw new Error('b');
 		});
-		expect(() => m.go('open')).toThrow('[ogygia] machine door: 2 cleanups threw');
+		expect(() => m.$go('open')).toThrow('[ogygia] machine door: 2 cleanups threw');
 		expect(m.now.kind).toBe('open');
 	});
 
-	it('a visit nothing hangs work on makes no scope', () => {
-		const m = door.create();
-		m.go('open');
-		m.go('shut');
+	it('a visit nothing hangs work on makes no life', () => {
+		const m = createRun(door);
+		m.$go('open');
+		m.$go('shut');
 		expect((m as unknown as { _life: unknown })._life).toBeNull();
 	});
 });
