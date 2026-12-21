@@ -66,3 +66,105 @@ test('a package test step with no build before it is found, and one after build:
 		'w.yml › late › pnpm exec vitest run'
 	]);
 });
+
+test('a test step is found however pnpm runs it: -C, --filter, pnpm test in a cd, internal/sim and apps', () => {
+	const doc = parse(dedent`
+		jobs:
+		  dash-c:
+		    steps:
+		      - run: pnpm -C packages/core test
+		  filter:
+		    steps:
+		      - run: pnpm --filter @ogygia/core test
+		  plain:
+		    steps:
+		      - run: cd packages/core && pnpm test
+		  sim:
+		    steps:
+		      - name: Differ
+		        working-directory: internal/sim
+		        run: node --experimental-vm-modules --no-warnings src/differ.ts --runs 1
+		  app:
+		    steps:
+		      - name: Build the palaestra
+		        working-directory: apps/palaestra
+		        run: node node_modules/vite/bin/vite.js build
+	`) as Workflow;
+	assert.deepEqual(unbuilt('w.yml', doc), [
+		'w.yml › dash-c › pnpm -C packages/core test',
+		'w.yml › filter › pnpm --filter @ogygia/core test',
+		'w.yml › plain › cd packages/core && pnpm test',
+		'w.yml › sim › Differ',
+		'w.yml › app › Build the palaestra'
+	]);
+});
+
+test('pnpm build and pnpm run check are builds; a commented-out build and a partial build are not', () => {
+	const doc = parse(dedent`
+		jobs:
+		  build:
+		    steps:
+		      - run: pnpm build
+		      - working-directory: packages/core
+		        run: pnpm exec vitest run
+		  check:
+		    steps:
+		      - run: pnpm run check --concurrency=2
+		      - working-directory: packages/core
+		        run: pnpm exec vitest run
+		  same-step:
+		    steps:
+		      - run: |
+		          pnpm run build:lib
+		          cd packages/core && pnpm exec vitest run
+		  commented:
+		    steps:
+		      - run: |
+		          # pnpm build:lib
+		          echo skip # pnpm turbo run build
+		      - working-directory: packages/core
+		        run: pnpm exec vitest run
+		  partial:
+		    steps:
+		      - run: pnpm turbo run build --filter=@ogygia/machine...
+		      - working-directory: packages/core
+		        run: pnpm exec vitest run
+		  dry:
+		    steps:
+		      - run: pnpm --silent run check --dry=json > plan.json
+		      - working-directory: packages/core
+		        run: pnpm exec vitest run
+	`) as Workflow;
+	assert.deepEqual(unbuilt('w.yml', doc), [
+		'w.yml › commented › pnpm exec vitest run',
+		'w.yml › partial › pnpm exec vitest run',
+		'w.yml › dry › pnpm exec vitest run'
+	]);
+});
+
+test('a partial build covers a step that needs only what it built', () => {
+	const doc = parse(dedent`
+		jobs:
+		  app:
+		    steps:
+		      - run: pnpm turbo run build --filter=palaestra^...
+		      - working-directory: apps/palaestra
+		        run: node node_modules/vite/bin/vite.js build
+	`) as Workflow;
+	assert.deepEqual(unbuilt('w.yml', doc), []);
+});
+
+test('a step whose code reads only source is not found: lint and check tests, git scripts', () => {
+	const doc = parse(dedent`
+		jobs:
+		  lint:
+		    steps:
+		      - run: pnpm install --frozen-lockfile
+		      - run: node --test internal/checks/lint-job.test.ts
+		      - run: pnpm run lint:test
+		      - run: pnpm run ci:test
+		      - run: node internal/sim/src/steps.ts
+		      - run: node internal/sim/src/failures.ts --base HEAD^1
+	`) as Workflow;
+	assert.deepEqual(unbuilt('w.yml', doc), []);
+});
