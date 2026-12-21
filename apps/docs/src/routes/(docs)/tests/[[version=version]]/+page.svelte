@@ -3,7 +3,9 @@
 	import VersionPicker from '$lib/tests/VersionPicker.svelte';
 	import RatioNote from '$lib/tests/RatioNote.svelte';
 	import Robustness from '$lib/tests/Robustness.svelte';
-	import { KINDS, count, percent, robustness_view, slug_of } from '$lib/tests/data';
+	import FormalStat from '$lib/tests/FormalStat.svelte';
+	import FormalCard from '$lib/tests/FormalCard.svelte';
+	import { KINDS, count, formal_view, percent, robustness_view, slug_of } from '$lib/tests/data';
 	import '$lib/tests/tests.css';
 
 	let { data } = $props();
@@ -26,6 +28,7 @@
 	const ratio = (test: number, src: number) => (src ? (test / src).toFixed(2) : '–');
 	const day = $derived(s.date.slice(0, 10));
 	const robust = $derived(robustness_view(s.robustness, s.commit));
+	const formal = $derived(formal_view(s.formal, s.commit));
 </script>
 
 <PageHead
@@ -71,6 +74,7 @@
 			<span class="n">{t.coverage.lines.toFixed(1)}%</span>
 			<span class="what">of source lines run by the tests</span>
 		</div>
+		<FormalStat view={formal} />
 	</section>
 
 	<h2 id="kinds">By kind</h2>
@@ -208,6 +212,7 @@
 				above.
 			</p>
 		</section>
+		<FormalCard view={formal} />
 		<section>
 			<h3>Rules, not comments</h3>
 			<p>
