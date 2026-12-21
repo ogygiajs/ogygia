@@ -386,6 +386,7 @@ state graph, and after each step compares what the code shows with the design's 
 | StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423   | 1113  |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
+| PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                        | 2573   | 9434  | 28126  | 11974 |
 | PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice         | 632    | 1422  | 2958   | 1161  |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
@@ -1149,6 +1150,35 @@ told apart (`formal-hydrate-drain-forks.test.ts`, `formal-hydrate-drain-apart.te
 fixed there: a region given its turn stops loading its code (the drain's `stop_loading`) and its
 snapshot stops (`stop_snapshot`), so it reports no scroll and holds no turn below the fold.
 
+The page retry rig, PageRetry, runs in Node beside HydrateDrain's and walks the real retries of a
+page's holes (`HoleRetries`, `packages/core/src/runtime/hole-retries.ts`) under the page's own
+policy (`region_fetch`: 3 tries, the design's `Attempts`), its budget's floor the design's
+`Budget`: 3, not the policy's 2. The clock stands still, so a give-up at 2 would leave the budget
+spent for good and every later try would give up too; at 3 a try still goes out after a give-up, so
+what a give-up leaves behind (no hole still in the page's list) is walked. The rig is the page's holes, calling it as core.ts's do: a first ask is `tried()`, an answer `answered`, a
+failure `wait`, a hole of the try that sends nothing `left`, and a hole that leaves aborts its wait
+and is then `left` (core.ts's teardown). The page's timer (its try, or the try's deadline) fires
+only at the design's step, and the short random delays before the holes an answer lets go ask run
+within the answer's step. The clock stands still (`clock.mono`), so the budget's window forgets
+nothing, as the design's constant `Budget` does not. After each step it compares the page's phase,
+its tries, the holes its try went to and those of them that failed (read from its machine through
+`observe()`), the budget it holds spent (what it asked of its `retryBudget` and gave back), whether
+its one timer is set, and what each hole was told (still waiting, let go to ask, or given up). Its
+walks (a few seconds) run in core's `node` project on every pull request; its forks and its walks
+told apart (`formal-page-retry-forks.test.ts`, `formal-page-retry-apart.test.ts`) run in the
+`formal-rig` job's first part with HydrateDrain's. `try_timer_lost` is `unseen`: it only takes the
+page's try away, so the design with it takes no step the design without it does not, and the rig's
+own walks compare the page's timer at every step. A 429's `Retry-After` is time, which the design
+does not count, so no hole asks to wait longer. The rig showed the design wrong in one place, fixed
+there: a lone try goes to the hole that began to wait first (the code's list of waiters, as the
+design's own words said), not the hole with the lowest number. It was proved by breaking the real
+code by hand: the tries run out one late, the budget's refusal ignored, a try with no hole waiting,
+a lone try to the last waiter, a handed-back try with a failed hole handed back anyway, a handed-back
+try keeping its spend or counting as a try, a failed hole of the try not counted, an answer letting
+only the lone holes go or keeping its spend, a give-up letting only the first hole go, a give-up
+that keeps its holes in the page's list, no deadline,
+and a calm page that starts no wait for a failure; each was caught.
+
 The page lookup rig, PageLookup, runs in Node beside HydrateDrain's and walks the real page lookups
 of a process (`Lookups.look_up`, its waiter, `settle` and the write-off in
 `packages/core/src/server/render-page.ts`, with `lookup_opened`, `answering_lookup` and
@@ -1251,10 +1281,10 @@ by construction and hears nothing from another plugin's failed `writeBundle`, so
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
-HydrateDrain, PageLookup, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+HydrateDrain, PageRetry, PageLookup, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
-CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole and PageRetry
+CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models and RegionHole
 are unrigged.
 
 ## Read a trace
@@ -1378,7 +1408,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   answer painted is for the hole's address now (`ForIt`), only an answer changes what it shows
   (`OnlyAnAnswerChangesIt`), no retry runs over an answer (`NoRetryOverAnswer`), a hole off the
   page is at rest (`LeftAtRest`), no fetch goes to an address that refused (`RefusalStays`, 5.4),
-  a hole that failed has said so (`FailureTold`) and a STALE failure says nothing
+  a hole that failed has said so (`FailureTold`), only a hole with no answer for its address on
+  screen fails (`FailsOnlyUnanswered`, 5.3, 5.10), a STALE failure says nothing
   (`ToldOnlyItsOwn`, 5.7), and a fetch settles (`Settles`). An answer from anywhere may land while
   the hole's own fetch is out. It does not say yet: twins as holes of their own (5.5, a twin that
   leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding
@@ -1387,11 +1418,17 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   streamed answers (BatchStream's), or a hole's island waking (that is RegionWake's). A hole that failed waits for
   the page's try (#2394) or is given up with the page's other waiting holes (`retrying -> failed`);
   `MaxTries` stands for the policy's tries as one hole sees them, and the page's shared budget, its
-  batch of waiting holes and the try a hole hands back are PageRetry's.
+  batch of waiting holes and the try a hole hands back are PageRetry's. An answer is painted with
+  the address its fetch asked, and a hole put back with an answer for an address it was re-minted
+  away from arms its schedule (`Connects`, 5.10); since `Fires` also stands for a refresh and may
+  fire from `idle`, no property tells the two apart, and the code's asking is the test's
+  (hole-lifecycle › a re-minted hole taken off and put back…). A frame its old address handed before a re-mint
+  and still queued paints in the code, where the design calls it STALE and paints nothing (5.8):
+  the code records it for its old address, so `FailsOnlyUnanswered` holds; the paint is #3055.
 - **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's
   failed holes waiting for its one try (`runtime/hole-retries.ts`, the `page-retry` machine), over
   three holes that ask alone or ride a batch, the policy's tries and the page's budget. The try
-  goes to every waiting hole that rides a batch, else the first that failed; a hole the try went to
+  goes to every waiting hole that rides a batch, else the one that began to wait first; a hole the try went to
   sends its ask or hands the try back (it waits to be seen or clicked, or it left the page); a try
   out past the server's deadline counts as failed. It says the budget the page holds spent is the
   tries that failed and the one out, so a try handed back costs nothing (`BudgetOnlyForFailed`),

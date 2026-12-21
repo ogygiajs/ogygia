@@ -2197,7 +2197,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'RegionHole',
 		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
-		states: 11183,
+		states: 11423,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',
@@ -2205,7 +2205,7 @@ export const MODELS: readonly Model[] = [
 			MaxTries: '2',
 			MaxArrivals: '1'
 		},
-		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold'],
+		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold', 'FailsOnlyUnanswered'],
 		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'RefusalStays', 'ToldOnlyItsOwn'],
 		liveness: ['Settles'],
 		bugs: [
@@ -2255,6 +2255,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a fetch that fails after the hole left, or was re-minted, still says its failure'
 			},
 			{
+				name: 'refusal_fails_answer',
+				breaks: 'FailsOnlyUnanswered',
+				what: 'a refetch refused with an answer on screen fails the hole and tells holeFailed, though its answer came (#3044)'
+			},
+			{
 				name: 'refused_keeps_fetching',
 				breaks: DEADLOCK,
 				what: 'a refused answer leaves the hole fetching with no fetch out, so it never fails or retries'
@@ -2267,7 +2272,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'PageRetry',
 		code: ['packages/core/src/runtime/hole-retries.ts'],
-		states: 28905,
+		states: 30095,
 		constants: { N: '3', Attempts: '3', Budget: '2' },
 		invariants: ['BudgetOnlyForFailed', 'CountsOnlyWhatWasSent', 'LetGoTogether'],
 		properties: [],
@@ -2300,8 +2305,16 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"no rig drives the page's retries along this design yet: its `today` is read from hole-retries.ts by hand (#2462)"
+		rig: {
+			sizes: { N: '2', Attempts: '3', Budget: '3' },
+			rests: () => true,
+			test: 'packages/core/test/formal-page-retry.test.ts',
+			apart: 'packages/core/test/formal-page-retry-apart.test.ts',
+			unseen: {
+				try_timer_lost:
+					"it only takes the page's try away, so the design with it takes no step the design without it does not: the rig compares the page's timer at every step (one while it waits), so code that set none differs on the rig's own walks"
+			}
+		}
 	},
 	{
 		name: 'HydrateDrain',
