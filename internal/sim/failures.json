@@ -254,6 +254,18 @@
 	],
 	"covered": [
 		{
+			"site": "packages/content/src/site/components/palette-load.ts > (module) > import:0",
+			"reason": "a palette download that fails rejects the palette's get: the open does not happen, the link still goes to the search page, and the next intent asks for the palette again",
+			"test": "apps/docs/e2e/search-palette-load.spec.ts",
+			"name": "a failed palette download is asked for again, and a click while it fails follows /search"
+		},
+		{
+			"site": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe > run > fetch:0",
+			"reason": "a probe the network fails is not kept: its get rejects (the Record tab reads no profiler for now) and the next ask probes again",
+			"test": "packages/devtools/test/devtools-profiler-probe.test.ts",
+			"name": "a probe the network fails is not kept, and the next ask probes again"
+		},
+		{
 			"site": "packages/core/src/runtime/router.ts > RouterHistory > returning > stale:0",
 			"reason": "the router's step back, still out when its place moved on (a step of the visitor's landed, or its own step landed and it stepped again): the wait on the step's promises is STALE, and only the place's newest wait steps the router again",
 			"test": "packages/core/test/browser/router-history-own-step.test.ts",
@@ -312,6 +324,12 @@
 			"reason": "a twoslash object that is neither { svelte } nor a map of highlighters fails the build with content_twoslash_invalid, naming its keys, rather than being read as one or the other",
 			"test": "packages/content/test/twoslash-map.test.ts",
 			"name": "a twoslash object that is neither { svelte } nor a map of highlighters fails with a code, naming the key as highlight() was given it"
+		},
+		{
+			"site": "packages/content/src/vite/hmr.ts > content_hmr > throw:0",
+			"reason": "an hmrDebounceMs a timer cannot hold fails with content_hmr_debounce_invalid when the plugin is made, before any file change arms the debounce",
+			"test": "packages/content/test/hmr-debounce.test.ts",
+			"name": "an hmrDebounceMs a timer cannot hold fails when the plugin is made, with content_hmr_debounce_invalid"
 		},
 		{
 			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > catch:0",

@@ -373,6 +373,16 @@ export const CONTENT_BUILD_ERRORS = {
 			\`node_modules/.ogygia\`, and there is none. Restore that cache (in CI, cache the folder
 			between runs), run one build that is not frozen first, or pin a sha in the spec.
 		`
+	},
+	content_hmr_debounce_invalid: {
+		text: (a: { value: string }): string =>
+			`content({ hmrDebounceMs }): hmrDebounceMs is ${a.value}. It takes a finite number of milliseconds, at most 2147483647.`,
+		details: (): string => prose`
+			\`hmrDebounceMs\` is how long the dev server waits for more file changes before it reloads
+			the page. A timer holds at most 2147483647 ms (about 24.8 days), so the value is a finite
+			number up to that. One below 0 waits 0 ms. Set it to such a number, or leave it out for
+			the default, 50.
+		`
 	}
 };
 
