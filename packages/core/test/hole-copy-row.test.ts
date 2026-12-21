@@ -31,7 +31,7 @@ function holes(list: Array<Record<string, unknown>>) {
 			for (const props of list)
 				(region as unknown as (r: unknown, p: unknown) => void)(renderer, region_props(props));
 		};
-		void render(kit_pass, { props: { children } }).body;
+		const _body = render(kit_pass, { props: { children } }).body;
 		return tail.hole_rows();
 	} finally {
 		set_tail_reader(null);

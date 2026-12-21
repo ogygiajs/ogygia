@@ -36,9 +36,7 @@ const hole = runDefinition<Hole>()({
 });
 
 /** Holds code that only has to compile (or fail to): it never runs. */
-function compile_only(body: () => void): void {
-	void body;
-}
+function compile_only(_body: () => void): void {}
 
 describe('types', () => {
 	it('now is a union that narrows on kind', () => {
@@ -55,7 +53,7 @@ describe('types', () => {
 			expectTypeOf(s).toEqualTypeOf<{ readonly kind: 'fetching'; readonly attempt: number }>();
 		compile_only(() => {
 			// @ts-expect-error: only `failed` has `error`
-			void s.error;
+			const _error = s.error;
 			// @ts-expect-error: state values are readonly
 			s.kind = 'idle';
 		});

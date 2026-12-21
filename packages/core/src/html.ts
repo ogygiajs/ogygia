@@ -177,8 +177,8 @@ export function attr(name: string, value: string | number | boolean | null | und
 
 /** Markup made elsewhere and vouched for (a highlighter's output, a peer's signed document), placed
  *  as is. `why` says what makes it safe, for whoever reads the call. */
+// oxlint-disable-next-line eslint/no-unused-vars -- `why` is for whoever reads the call: the code never reads it
 export function trusted_html(markup: string, why: string): Html {
-	void why;
 	return new Html(MADE_HERE, markup);
 }
 

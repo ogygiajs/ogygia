@@ -362,7 +362,9 @@ bench(
 	'region machines: holes fetch, retry and answer; their islands arm and wake; live regions switch modes',
 	({ n }) => {
 		let left = 0;
-		const leave = () => void left++;
+		const leave = () => {
+			left++;
+		};
 		const app: IslandHandle = { dispose: leave };
 		for (let i = 0; i < n; i++) {
 			const hole = create_hole();
@@ -420,7 +422,9 @@ bench(
 	'region life: each region connects with a lifetime, schedules, fails a fetch and schedules again, then leaves',
 	({ n }) => {
 		let left = 0;
-		const leave = () => void left++;
+		const leave = () => {
+			left++;
+		};
 		for (let i = 0; i < n; i++) {
 			const region = create_region_life();
 			region.$go('connected', new_lifetime());
@@ -445,8 +449,12 @@ bench(
 			const life = scope();
 			const box = mailbox(life);
 			// the connect and its schedule firing: turns that run at once on an idle box
-			box.post(() => void ran++);
-			box.post(() => void ran++);
+			box.post(() => {
+				ran++;
+			});
+			box.post(() => {
+				ran++;
+			});
 			// the wake: the island's wait for its slot, its module, the kit page, a visitor's replay,
 			// its scheduler turn and its snippets, each a wait that lets the element's other events in
 			wakes.push(
@@ -456,10 +464,14 @@ bench(
 				})
 			);
 			// a frame landing while it waits (a turn of its own, between two of the wake's)
-			box.post(() => void ran++);
+			box.post(() => {
+				ran++;
+			});
 			if (i % 4 === 0) {
 				// it leaves the page mid-wake: its wait is STALE, what it queued is dropped
-				box.post(() => void ran++);
+				box.post(() => {
+					ran++;
+				});
 				queueMicrotask(() => life.close());
 			}
 		}

@@ -227,7 +227,9 @@ class Region {
 		this.mounted = zeros();
 		this.unmounted = zeros();
 		this.el.setAttribute('wake', 'interaction');
-		this.el.addEventListener('ogygia:hydrated', () => void this.woke[this.visit - 1]!++);
+		this.el.addEventListener('ogygia:hydrated', () => {
+			this.woke[this.visit - 1]!++;
+		});
 	}
 
 	gate(v: number): string {
@@ -589,7 +591,11 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 			note(differs(step.to, step.label, false));
 		}
 		if (run.throws) throw new Error(`${THROWN} (${run.label})`);
-		return code === 'mount' ? () => void region.unmounts[run.of.v - 1]!++ : undefined;
+		return code === 'mount'
+			? () => {
+					region.unmounts[run.of.v - 1]!++;
+				}
+			: undefined;
 	});
 	try {
 		let i = 1;

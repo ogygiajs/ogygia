@@ -661,7 +661,7 @@ describe('I/O wait attribution', () => {
 	});
 
 	it('renders "Waiting by function" from network callers + async I/O ops', () => {
-		const a = analyze({
+		const _a = analyze({
 			startTime: 0,
 			endTime: 5000,
 			nodes: [{ id: 1, callFrame: frame('(root)') }],
@@ -679,7 +679,6 @@ describe('I/O wait attribution', () => {
 		expect(callers).toContain('callService (data.ts:8)');
 		expect(callers).toContain('queryDatabase (db.ts:4)'); // the timer wait, invisible to CPU sampling
 		expect(callers).toContain('readConfig (config.ts:2)');
-		void a;
 	});
 
 	it('includes the waiting aggregate and callers in the JSON', () => {

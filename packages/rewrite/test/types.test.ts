@@ -12,9 +12,7 @@ import {
 	type WholePageRewrite
 } from '../src/index.ts';
 
-function compile_only(body: () => void): void {
-	void body;
-}
+function compile_only(_body: () => void): void {}
 
 describe('rewrite()', () => {
 	it('an element rewrite is a Kit handle with .check(); a page rewrite also has .html()', () => {
@@ -49,26 +47,21 @@ describe('rewrite()', () => {
 					els.map((e) => ({ html: e.html, sheets: [{ key: 'k', css: '', scope: 'shadow' }] }))
 			});
 			// @ts-expect-error a sheet's scope is page or shadow
-			const bad_scope: RewriteSheet = { key: 'k', css: '', scope: 'host' };
-			void bad_scope;
-			const with_attrs: RewriteSheet = {
+			const _bad_scope: RewriteSheet = { key: 'k', css: '', scope: 'host' };
+			const _with_attrs: RewriteSheet = {
 				key: 'k',
 				css: '',
 				scope: 'page',
 				attrs: { nonce: 'n', media: 'screen' }
 			};
-			void with_attrs;
 			// @ts-expect-error a sheet attribute's value is a string
-			const bad_attr: RewriteSheet = { key: 'k', css: '', scope: 'page', attrs: { media: 1 } };
-			void bad_attr;
-			const used: RewriteSheet[] = [
+			const _bad_attr: RewriteSheet = { key: 'k', css: '', scope: 'page', attrs: { media: 1 } };
+			const _used: RewriteSheet[] = [
 				{ key: 'a', css: '', scope: 'shadow', usedBy: 'x-button' },
 				{ key: 'b', css: '', scope: 'shadow', usedBy: ['.sc-x-button', '*'] }
 			];
-			void used;
 			// @ts-expect-error usedBy names elements by strings
-			const bad_used: RewriteSheet = { key: 'k', css: '', scope: 'shadow', usedBy: 1 };
-			void bad_used;
+			const _bad_used: RewriteSheet = { key: 'k', css: '', scope: 'shadow', usedBy: 1 };
 			rewrite({ match: 'x-', hold: ['x-panel'], render: (els) => els.map((e) => e.html) });
 			rewrite({
 				match: 'x-',

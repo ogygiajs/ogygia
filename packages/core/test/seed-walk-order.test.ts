@@ -53,7 +53,7 @@ async function request(list: Record<string, unknown>[]): Promise<string> {
 					const children = (renderer: unknown) => {
 						for (const props of list) region(renderer, props);
 					};
-					void render(kit_pass, { props: { children } }).body;
+					const _body = render(kit_pass, { props: { children } }).body;
 				});
 				html = (await opts!.transformPageChunk!({ html: DOC, done: true })) ?? '';
 				return new Response(html, { headers: { 'content-type': 'text/html' } });

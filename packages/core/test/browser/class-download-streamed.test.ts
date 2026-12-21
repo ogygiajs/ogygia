@@ -45,7 +45,7 @@ test('a streamed page value holding a class that was given up resolves with the 
 	expect(value.fresh, 'the value beside it is not lost').toBe('b');
 	let thrown: { code?: unknown; cause?: unknown } | null = null;
 	try {
-		void value.stamp?.label;
+		const _label = value.stamp?.label;
 	} catch (error) {
 		thrown = error as { code?: unknown; cause?: unknown };
 	}

@@ -715,8 +715,8 @@ describe('postrender/observe', () => {
 		const event = fake_event({ locals: { user: {}, flags: [], nothing: null } });
 		const obs = observe(event);
 		event.cookies.get('consent'); // absent → undefined = default
-		void event.locals.user; // {} = default
-		void event.locals.flags; // [] = default
+		const _user = event.locals.user; // {} = default
+		const _flags = event.locals.flags; // [] = default
 		expect(obs.disqualified_by).toBeNull();
 		expect(obs.wrote_cookie).toBe(false);
 	});
@@ -747,7 +747,7 @@ describe('postrender/observe', () => {
 	it('a populated locals read disqualifies, named', () => {
 		const event = fake_event({ locals: { user: { id: 7 } } });
 		const obs = observe(event);
-		void event.locals.user;
+		const _user = event.locals.user;
 		expect(obs.disqualified_by).toBe('locals.user');
 	});
 
@@ -755,7 +755,7 @@ describe('postrender/observe', () => {
 		const event = fake_event({ cookies: { session: 'abc' }, locals: { user: { id: 7 } } });
 		const obs = observe(event);
 		event.cookies.get('session');
-		void event.locals.user;
+		const _user = event.locals.user;
 		expect(observer.app.facts(event.request).reads.perVisitor).toBe('cookie:session');
 		expect(obs.disqualified_by).toBe('cookie:session');
 	});
@@ -836,8 +836,8 @@ describe('postrender/observe', () => {
 			});
 			const obs = observe(event);
 			Object.fromEntries(event.request.headers);
-			void (event.platform.env as { API: string }).API;
-			void (event.platform.context as { waitUntil: unknown }).waitUntil;
+			const _api = (event.platform.env as { API: string }).API;
+			const _wait_until = (event.platform.context as { waitUntil: unknown }).waitUntil;
 			await event.fetch('/api/public');
 			await event.fetch('http://other.example/feed');
 			expect(obs.disqualified_by).toBeNull();

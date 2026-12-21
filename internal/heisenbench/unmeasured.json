@@ -3221,10 +3221,6 @@
 			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
 		},
 		{
-			"id": "packages/testing/src/index.ts > undo > adopt:0~4056a1 > [computed]",
-			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
-		},
-		{
 			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~8e08a3",
 			"reason": "the wait for a region answer's sheets on the page visit (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser)"
 		},
@@ -12355,6 +12351,10 @@
 		{
 			"id": "packages/image/src/vite/card.ts > Cards > trustedFlights:0~cf0614 > run",
 			"reason": "a card chunk's import, once per chunk (keep: Infinity; a module import, not recorded); proven in packages/image/test/card-build.test.ts; unmeasured on the base as `Cards > call:0~cf0614 > run` (the build now runs the macros over image, so the maker it checked is named trustedFlights)"
+		},
+		{
+			"id": "packages/testing/src/index.ts > undo > adopt:0~01319c > [computed]",
+			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
 		}
 	]
 }

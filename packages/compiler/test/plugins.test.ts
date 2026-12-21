@@ -254,7 +254,14 @@ describe('realms, named by the plugin', () => {
 	it("without ogygia() a plugin reading the routes folder is told so, never handed src/routes (an app's files.routes may name another)", () => {
 		expect(() =>
 			resolve_plugins(
-				[def({ name: '@ogygia/flags', build: (b) => void b.routesDir.length })],
+				[
+					def({
+						name: '@ogygia/flags',
+						build: (b) => {
+							const _length = b.routesDir.length;
+						}
+					})
+				],
 				APP,
 				true
 			)

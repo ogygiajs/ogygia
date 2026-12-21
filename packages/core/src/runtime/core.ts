@@ -896,7 +896,10 @@ class OgygiaRegion extends HTMLElement {
 		// it was left (the region left the page, an answer came another way, a visitor woke it first)
 		// starts nothing (#335).
 		const armed = owner.visit();
-		const start = () => background_start(() => void (armed.closed || fire()));
+		const start = () =>
+			background_start(() => {
+				if (!armed.closed) fire();
+			});
 		const said = on_trigger(
 			when,
 			WAKE,

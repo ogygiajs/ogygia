@@ -51,7 +51,10 @@ export async function release_download(
 	link: HTMLLinkElement,
 	release: () => Promise<unknown>
 ): Promise<void> {
-	if (link.sheet) return void (await release());
+	if (link.sheet) {
+		await release();
+		return;
+	}
 	const done = new AbortController();
 	const ended = new Promise<void>((resolve) => {
 		const end = () => {

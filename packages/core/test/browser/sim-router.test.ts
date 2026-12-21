@@ -99,7 +99,9 @@ describe('the router, simulated', () => {
 					});
 					/** the refreshes that handed the page to the browser */
 					let reloads = 0;
-					vi.spyOn(r, 'reload').mockImplementation(() => void reloads++);
+					vi.spyOn(r, 'reload').mockImplementation(() => {
+						reloads++;
+					});
 					sessionStorage.removeItem('ogygia:soft-refresh-reload');
 					/** the navigations, in the order they started */
 					const navs: Path[] = [];

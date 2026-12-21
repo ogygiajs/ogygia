@@ -303,7 +303,9 @@ bench('machine: every message, worded', () => {
 	};
 	for (const code in table) length += table[code].text(args).length + table[code].details().length;
 	const error = console.error;
-	console.error = () => void length++;
+	console.error = () => {
+		length++;
+	};
 	try {
 		report('machine_observer_failed', { name: 'hole' }, new Error('observer'));
 		report('machine_timeout_not_a_time', { name: 'hole', state: 'fetching', ms: 'NaN' });
@@ -393,15 +395,16 @@ bench(
 		const q = queue<number>({
 			max: 4,
 			now: () => clock,
-			start: (job, place) => {
+			start: (_job, place) => {
 				started++;
 				void Promise.resolve().then(() => {
 					clock++;
 					place.release(); // the render ends
 				});
-				void job;
 			},
-			stale: () => void stale++
+			stale: () => {
+				stale++;
+			}
 		});
 		for (let i = 0; i < n; i++) {
 			q.push(i, i % 7 === 0 ? clock + 20 : undefined);
@@ -611,7 +614,11 @@ bench(
 					if (i % 3 === 0) cancel();
 				}
 				await using later = scope();
-				later.adopt({ [Symbol.asyncDispose]: async () => void done++ });
+				later.adopt({
+					[Symbol.asyncDispose]: async () => {
+						done++;
+					}
+				});
 				if (i % 5 === 0) {
 					const plain = scope();
 					plain.adopt({
@@ -706,7 +713,9 @@ bench(
 			const life = scope();
 			const box = mailbox(life);
 			// idle box: runs at once
-			box.post(() => void ran++);
+			box.post(() => {
+				ran++;
+			});
 			// a handler that waits twice, letting queued events in each time
 			asks.push(
 				box.ask(async (turn) => {
@@ -717,7 +726,10 @@ bench(
 			);
 			// queued behind the wait, plus a run of re-entrant posts from one turn
 			box.post(() => {
-				for (let k = 0; k < 8; k++) box.post(() => void ran++);
+				for (let k = 0; k < 8; k++)
+					box.post(() => {
+						ran++;
+					});
 			});
 			// a wait from outside any turn, and one more ask
 			asks.push(
@@ -739,7 +751,9 @@ bench(
 		const kept = page.reportError;
 		const said = console.error;
 		let heard = 0;
-		page.reportError = () => void heard++;
+		page.reportError = () => {
+			heard++;
+		};
 		console.error = () => {};
 		try {
 			const box = mailbox(scope());

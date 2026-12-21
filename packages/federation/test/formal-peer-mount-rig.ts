@@ -552,7 +552,7 @@ function new_call(step: Step, s: State, t: State): boolean {
 }
 
 /** Takes `step` on the code, from `s` to `t`. */
-async function act(w: World, step: Step, s: State, t: State): Promise<string | null> {
+async function act(w: World, step: Step, _s: State, _t: State): Promise<string | null> {
 	switch (step.kind) {
 		case 'read':
 			start_read(w, step.k);
@@ -587,11 +587,9 @@ async function act(w: World, step: Step, s: State, t: State): Promise<string | n
 			const h = calls.find((c) => c.id === w.call);
 			if (!h)
 				return `no call out at the peer to land (${calls.length} out: ${calls.map((c) => `origin ${c.origin}`).join(', ')})`;
-			void s;
 			return answer(h, step.o, step.v);
 		}
 	}
-	void t;
 }
 
 /** What differs between the code and the design's state `t`, after `step` from `s`. */

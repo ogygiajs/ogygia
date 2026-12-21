@@ -3,14 +3,11 @@
 import { MARK, type Mark, type MarkKey } from '../src/wire-markup.ts';
 
 // accepted
-const baked: Mark = MARK.baked;
-const key: MarkKey = 'ogygiaSpeculateHint';
-void baked;
-void key;
+const _baked: Mark = MARK.baked;
+const _key: MarkKey = 'ogygiaSpeculateHint';
 
 // @ts-expect-error: `typo` is not a declared marker
-void MARK.typo;
+const _typo = MARK.typo;
 
 // @ts-expect-error: a key outside the table is not a MarkKey
-const stray: MarkKey = 'bakd';
-void stray;
+const _stray: MarkKey = 'bakd';

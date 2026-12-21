@@ -18,6 +18,7 @@ import { region_props } from './_region-settings.ts';
 // `render()`'s body is a LAZY getter — the component runs on first read, so every render here reads it.
 
 const region = Region as unknown as Component<Record<string, unknown>>;
+const rendered = (props: Record<string, unknown>) => render(region, { props }).body;
 
 let records: Array<{
 	snap: unknown;
@@ -58,7 +59,7 @@ const seeds = () => records.map((r) => r.seed);
 describe('page snapshot recording', () => {
 	it('an island whose closure reads $page → snapshot recorded AND the seed asked for', () => {
 		set_reads_page(true);
-		void render(region, { props: island() }).body;
+		rendered(island());
 		expect(seeds()).toEqual(['all']);
 		expect(records[0].snap).toMatchObject({ status: 200 });
 		expect(records[0].snap).toHaveProperty('data');
@@ -66,34 +67,34 @@ describe('page snapshot recording', () => {
 
 	it('an island whose closure never reads $page → snapshot still recorded, seed NOT asked for', () => {
 		set_reads_page(false);
-		void render(region, { props: island() }).body;
+		rendered(island());
 		expect(seeds()).toEqual([false]);
 		expect(records[0].snap).toHaveProperty('data'); // the postrender verdict still sees the load data
 	});
 
 	it('the same rule for visible / interaction islands (the wake does not matter)', () => {
 		set_reads_page(false);
-		void render(region, { props: island({ load: undefined, visible: true }) }).body;
-		void render(region, { props: island({ load: undefined, interaction: true }) }).body;
+		rendered(island({ load: undefined, visible: true }));
+		rendered(island({ load: undefined, interaction: true }));
 		expect(seeds()).toEqual([false, false]);
 		set_reads_page(true);
-		void render(region, { props: island({ load: undefined, visible: true }) }).body;
+		rendered(island({ load: undefined, visible: true }));
 		expect(seeds()).toEqual([false, false, 'all']);
 	});
 
 	it('a server island that hydrates follows its client module; a static hole never asks', () => {
 		set_reads_page(true);
-		void render(region, { props: hole() }).body; // static hole: no client, no reader
-		void render(region, { props: hole({ __hydrate: 'load', __module: '/islands/hole.js' }) }).body;
+		rendered(hole()); // static hole: no client, no reader
+		rendered(hole({ __hydrate: 'load', __module: '/islands/hole.js' }));
 		set_reads_page(false);
-		void render(region, { props: hole({ __hydrate: 'load', __module: '/islands/hole.js' }) }).body;
+		rendered(hole({ __hydrate: 'load', __module: '/islands/hole.js' }));
 		expect(seeds()).toEqual([false, 'all', false]);
 	});
 
 	it('a lake and a plain inline held region never ask (no client at all)', () => {
 		set_reads_page(true);
-		void render(region, { props: region_props({ __mode: 'lake', __entry: '/lake.js' }) }).body;
-		void render(region, { props: { of: make_region(Tiny as never, {}) } }).body;
+		rendered(region_props({ __mode: 'lake', __entry: '/lake.js' }));
+		rendered({ of: make_region(Tiny as never, {}) });
 		expect(seeds().some(Boolean)).toBe(false);
 	});
 
@@ -101,19 +102,19 @@ describe('page snapshot recording', () => {
 	it('an island whose closure reads pinned keys asks for exactly those', () => {
 		set_reads_page(true);
 		set_page_keys(['_locale', 'user']);
-		void render(region, { props: island() }).body;
+		rendered(island());
 		expect(seeds()).toEqual([['_locale', 'user']]);
 		set_page_keys(null);
-		void render(region, { props: island() }).body;
+		rendered(island());
 		expect(seeds()).toEqual([['_locale', 'user'], 'all']);
 		set_page_keys([]); // reads only url / params: an empty ask still ships the seed, data empty
-		void render(region, { props: island() }).body;
+		rendered(island());
 		expect(seeds()).toEqual([['_locale', 'user'], 'all', []]);
 	});
 
 	it('a promise `of` (module unknown until it resolves) asks — fail-open', () => {
 		set_reads_page(false);
-		void render(region, { props: { of: new Promise(() => {}), placeholder: undefined } }).body;
+		rendered({ of: new Promise(() => {}), placeholder: undefined });
 		expect(seeds()).toEqual(['all']);
 	});
 });
@@ -127,46 +128,46 @@ describe('callable-remotes recording', () => {
 
 	it('an island records the build’s list for its entry', () => {
 		set_island_remotes(['bjveep', '1rczqrp']);
-		void render(region, { props: island() }).body;
+		rendered(island());
 		expect(remotes()).toEqual([['bjveep', '1rczqrp']]);
 	});
 
 	it('an island whose closure imports no remote records [] — not null', () => {
 		set_island_remotes([]);
-		void render(region, { props: island() }).body;
+		rendered(island());
 		expect(remotes()).toEqual([[]]);
 	});
 
 	it('an entry the build does not know (foreign fragment, dev) records null — fail-open', () => {
 		set_island_remotes(null);
-		void render(region, { props: island() }).body;
+		rendered(island());
 		expect(remotes()).toEqual([null]);
 	});
 
 	it('a lake, a static hole and a plain inline held region record [] (no client at all)', () => {
 		set_island_remotes(['bjveep']); // whatever the build would say — these have no entry to ask for
-		void render(region, { props: region_props({ __mode: 'lake', __entry: '/lake.js' }) }).body;
-		void render(region, { props: hole() }).body;
-		void render(region, { props: { of: make_region(Tiny as never, {}) } }).body;
+		rendered(region_props({ __mode: 'lake', __entry: '/lake.js' }));
+		rendered(hole());
+		rendered({ of: make_region(Tiny as never, {}) });
 		expect(remotes()).toEqual([[], [], []]);
 	});
 
 	it('a server island that hydrates follows its client module', () => {
 		set_island_remotes(['bjveep']);
-		void render(region, { props: hole({ __hydrate: 'load', __module: '/islands/hole.js' }) }).body;
+		rendered(hole({ __hydrate: 'load', __module: '/islands/hole.js' }));
 		expect(remotes()).toEqual([['bjveep']]);
 	});
 
 	it('a promise `of` (module unknown until it resolves) records null — fail-open', () => {
 		set_island_remotes([]);
-		void render(region, { props: { of: new Promise(() => {}), placeholder: undefined } }).body;
+		rendered({ of: new Promise(() => {}), placeholder: undefined });
 		expect(remotes()).toEqual([null]);
 	});
 
 	it('the wake does not matter (visible / interaction record the same list)', () => {
 		set_island_remotes(['bjveep']);
-		void render(region, { props: island({ load: undefined, visible: true }) }).body;
-		void render(region, { props: island({ load: undefined, interaction: true }) }).body;
+		rendered(island({ load: undefined, visible: true }));
+		rendered(island({ load: undefined, interaction: true }));
 		expect(remotes()).toEqual([['bjveep'], ['bjveep']]);
 	});
 });
