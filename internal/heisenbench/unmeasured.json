@@ -11705,6 +11705,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_hmr_debounce_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_hmr_debounce_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_invalid > details",
 			"reason": "a message table entry: wording only"
 		},

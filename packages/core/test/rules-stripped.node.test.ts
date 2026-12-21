@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
 import { rolldown } from 'rolldown';
 import { dedent } from '../src/contract/dedent.ts';
@@ -162,5 +162,70 @@ describe('buggify points never ship in a production build', () => {
 		// (nor the platform hooks they ask)
 		expect(off).not.toContain('buggify');
 		expect(off).not.toContain('noted');
+	}, 60_000);
+});
+
+const MACHINE = `${SRC}../../machine/src/`;
+const MACHINE_CHECKS: Record<string, RegExp> = {
+	onRaise: /["'`]onRaise["'`]/,
+	priority: /a number \(higher is sooner\)/,
+	'cache set() keep': /a time in ms of 0 or more["'`]/,
+	'cache set() stamp': /given only to a cache made with a world/,
+	'slot name': /a name that starts with/,
+	'slot name version': /a name with no version in it/,
+	'slot version': /["'`]slot version["'`]/,
+	'outbox send': /["'`]send["'`]/
+};
+const MACHINE_ENTRY = `${dedent`
+	export { Flight, priority_of } from ${JSON.stringify(`${MACHINE}flight.ts`)};
+	export { trusted_cache } from ${JSON.stringify(`${MACHINE}cache.ts`)};
+	export { scope } from ${JSON.stringify(`${MACHINE}scope.ts`)};
+	export { slot } from ${JSON.stringify(`${MACHINE}slot.ts`)};
+	export { outbox } from ${JSON.stringify(`${MACHINE}outbox.ts`)};
+`}\n`;
+
+describe("machine's argument checks never ship in a production build", () => {
+	it('a flight, a cache, a scope, a slot and an outbox: none of them off, every one on', async () => {
+		const off = await build(MACHINE_ENTRY, false);
+		const on = await build(MACHINE_ENTRY, true);
+		for (const [check, words] of Object.entries(MACHINE_CHECKS)) {
+			expect(off, check).not.toMatch(words);
+			expect(on, check).toMatch(words);
+		}
+	}, 60_000);
+});
+
+/** `code` with its `esm-env` import made the production constants, so it runs from a temporary
+ *  folder (where a bare name does not resolve). */
+function runnable(code: string): string {
+	return code.replace(
+		/import\s*\{([^}]*)\}\s*from\s*["']esm-env["'];?/,
+		(_, names: string) =>
+			`const {${names.replaceAll(' as ', ': ')}} = { BROWSER: false, DEV: false, NODE: true };`
+	);
+}
+
+describe('a time a timer cannot hold is refused in every build', () => {
+	it('a production build of scope() still throws machine_bad_time for every() and timeout()', async () => {
+		const off = await build(
+			`export { scope } from ${JSON.stringify(`${MACHINE}scope.ts`)};\n`,
+			false
+		);
+		const file = join(mkdtempSync(join(tmpdir(), 'og-times-')), 'scope.mjs');
+		writeFileSync(file, runnable(off));
+		const { scope } = (await import(pathToFileURL(file).href)) as typeof import('@ogygia/machine');
+		const s = scope();
+		try {
+			for (const bad of [Number.NaN, Infinity, 2 ** 31, -1]) {
+				expect(() => s.timeout(() => {}, bad), `timeout ${bad}`).toThrow(
+					expect.objectContaining({ code: 'machine_bad_time' })
+				);
+				expect(() => s.every(() => {}, bad), `every ${bad}`).toThrow(
+					expect.objectContaining({ code: 'machine_bad_time' })
+				);
+			}
+		} finally {
+			s.close();
+		}
 	}, 60_000);
 });
