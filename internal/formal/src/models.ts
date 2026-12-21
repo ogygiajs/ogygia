@@ -2306,7 +2306,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'HydrateDrain',
 		code: ['packages/core/src/runtime/schedule.ts'],
-		states: 2620,
+		states: 2041,
 		constants: { N: '2' },
 		invariants: ['LeftHoldsNoTurn'],
 		properties: ['OnePerTask', 'ViewportFirst'],
