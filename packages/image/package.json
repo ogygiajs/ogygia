@@ -28,21 +28,21 @@
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
-			"svelte": "./src/index.ts",
-			"default": "./src/index.ts"
+			"svelte": "./dist/index.js",
+			"default": "./dist/index.js"
 		},
 		"./Img.svelte": {
 			"types": "./dist/Img.svelte.d.ts",
-			"svelte": "./src/Img.svelte",
-			"default": "./src/Img.svelte"
+			"svelte": "./dist/Img.svelte",
+			"default": "./dist/Img.svelte"
 		},
 		"./vite": {
 			"types": "./dist/vite/index.d.ts",
-			"default": "./src/vite/index.ts"
+			"default": "./dist/vite/index.js"
 		},
 		"./internal/messages": {
 			"types": "./dist/messages.d.ts",
-			"default": "./src/messages.ts"
+			"default": "./dist/messages.js"
 		},
 		"./types": {
 			"types": "./ambient.d.ts"
@@ -98,6 +98,7 @@
 		"fast-check": "catalog:",
 		"mdsvex": "catalog:",
 		"ogygia": "workspace:*",
+		"ogygia-internal-macros": "workspace:*",
 		"satori": "catalog:",
 		"satori-html": "catalog:",
 		"sharp": "catalog:",

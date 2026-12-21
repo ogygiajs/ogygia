@@ -4,7 +4,6 @@ import { clock, type InFlight, type Place, type Queue, type Stale } from '@ogygi
 import { plainFlights } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { createRun } from '@ogygia/machine';
 import { passQueue } from '@ogygia/machine';
 import { emit as dt_emit } from '../events/bus.ts';
 import { class_at, PRIORITY, type LoadClass } from './load-class.ts';
@@ -67,7 +66,7 @@ function waits_for_critical(kind: LoadKind, cls: LoadClass): boolean {
 }
 
 class LoadScheduler {
-	gate = createRun(gate_definition);
+	gate = $machine.$run(gate_definition);
 	readonly critical = plainFlights({
 		name: 'critical resources',
 		run: () => this.#until_critical()
@@ -153,7 +152,7 @@ class LoadScheduler {
 		this.line = this.#open_line();
 		this.critical.drop(() => true);
 		this.gate.stop();
-		this.gate = createRun(gate_definition);
+		this.gate = $machine.$run(gate_definition);
 	}
 }
 

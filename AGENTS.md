@@ -39,7 +39,7 @@ first. A good fix usually deletes more than it adds.
 pairs, generation counters or "is it still the same one" checks by hand. Pick by need (what each
 rules out: `packages/machine/README.md`):
 
-- named states and legal moves: `machine()`; async that must not land late: `scope().task()`
+- named states and legal moves: `$machine`; async that must not land late: `scope().task()`
   (returns `STALE`); cleanups, listeners, timers: `scope()`;
 - one job per key: `flights()`; retries: `policy()`; ordered sends that survive failure: `outbox()`;
   all-or-nothing changes: `stage()`; "is this answer still current?": `world()`;

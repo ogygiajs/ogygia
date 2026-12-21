@@ -4,7 +4,7 @@
  * runtime keeps its names.
  */
 import { describe, expect, test } from 'vitest';
-import { graph, paths } from '../src/machine.ts';
+import { graph } from '../src/run.ts';
 import { STALE } from '../src/stale.ts';
 import * as rt from '../src/run.ts';
 
@@ -47,9 +47,8 @@ describe('a compiled machine', () => {
 		expect(await gone.$wait(0 as never)).toBe(STALE);
 	});
 
-	test('has no graph or paths to draw: it has no names, as in a production build', () => {
+	test('has no graph to draw: it has no names, as in a production build', () => {
 		expect(() => graph(DEF())).toThrow(/machine_graph_off/);
-		expect(() => paths(DEF())).toThrow(/machine_graph_off/);
 	});
 
 	test('in dev, a state given by name (a site the build did not compile) is refused', () => {

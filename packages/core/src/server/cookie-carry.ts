@@ -1,5 +1,4 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
-import { createRun } from '@ogygia/machine';
 import { OgygiaError, warn } from '../messages/server.ts';
 import { request_scope } from '../plugin/request-scope.ts';
 
@@ -167,7 +166,7 @@ export class CookieCarry {
 	readonly #cookies: Cookies;
 	readonly #request: Request;
 	readonly #written: readonly Written[];
-	readonly #m = createRun(CARRY);
+	readonly #m = $machine.$run(CARRY);
 
 	private constructor(event: RequestEvent, written: readonly Written[]) {
 		this.#cookies = event.cookies;

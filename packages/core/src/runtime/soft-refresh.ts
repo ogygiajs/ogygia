@@ -12,7 +12,6 @@
  * `boot_link()`, as a `router: false` page refreshes too and never loads the router.
  */
 import type { Run } from '@ogygia/machine';
-import { createRun } from '@ogygia/machine';
 
 type States = { idle: {}; refreshing: { href: string }; held: { href: string } };
 const steps = {
@@ -28,5 +27,5 @@ export type SoftRefresh = Run<States, typeof steps>;
 
 /** A soft refresh machine, idle. */
 export function create_soft_refresh(): SoftRefresh {
-	return createRun(definition);
+	return $machine.$run(definition);
 }

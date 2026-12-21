@@ -17,7 +17,7 @@
  * observer disconnects, a disposable is disposed, and a listener or a timer is never set. So code
  * that runs late, after its owner ended, cannot leave anything behind.
  *
- * Each visit of a machine to a state is one (`m.scope`): leaving the state closes it.
+ * Each visit of a machine to a state is one (`m.visit()`): leaving the state closes it.
  *
  * A `Scope` is a view of a `Life`, the plain record ogygia's own runtime works on through the free
  * functions below (`./internal.ts`), which hold a listener, a timer or a cleanup with no handle and
@@ -524,7 +524,7 @@ export function root(label: string | null = null): Life {
 	return new Life(label);
 }
 
-/** `heldBy`: what `l` still holds: live listeners, timers and cleanups, and open children. */
+/** `held`: what `l` still holds: live listeners, timers and cleanups, and open children. */
 export function held(l: Life): number {
 	if (l._closed) return 0;
 	let n = 0;
@@ -607,13 +607,7 @@ class Scoped extends Life implements Scope {
 	}
 }
 
-/** @internal What a public scope is made as: a life that is a `Scope` (a machine's visits, `scope()`). */
-export const SCOPED: new (label?: string | null, parent?: Life | null) => Life = Scoped;
-
-/** The scope of an owner that has already ended: everything given to it is released at once. */
-export const CLOSED: Scope = /* @__PURE__ */ closed_scope();
-
-const CLOSED_SCOPE = CLOSED as Scoped;
+const CLOSED_SCOPE: Scoped = /* @__PURE__ */ closed_scope();
 
 function closed_scope(): Scoped {
 	const s = new Scoped();

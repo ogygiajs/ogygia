@@ -1,8 +1,7 @@
 import { defineConfig } from 'vitest/config';
+import { package_sources_macros } from '@ogygia/config/vitest';
 
 export default defineConfig({
-	test: {
-		include: ['test/**/*.test.ts'],
-		testTimeout: 120_000
-	}
+	plugins: package_sources_macros(),
+	test: { include: ['test/**/*.test.ts'], testTimeout: 120_000 }
 });

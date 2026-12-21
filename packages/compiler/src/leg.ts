@@ -1,17 +1,17 @@
-import { machine, type Machine } from '@ogygia/machine';
+import type { Run } from '@ogygia/machine';
 import { BuildWaits } from './build-waits.ts';
 import type { KitModules, PageReadAnswers } from './link/page-read-answers.ts';
 
 type LegStates = { open: {}; closed: {} };
 const LEG_STEPS = { open: ['closed'], closed: [] } as const;
-const LEG = machine<LegStates>()({ name: 'build leg', initial: 'open', steps: LEG_STEPS });
+const LEG = $machine<LegStates>()({ name: 'build leg', initial: 'open', steps: LEG_STEPS });
 
 export interface BuildLeg {
 	/** The bundler environment's name (`ssr`, `client`, or the app's own). */
 	readonly name: string;
 	/** A server environment (its output runs in Node, not the browser). */
 	readonly server: boolean;
-	readonly life: Machine<LegStates, typeof LEG_STEPS>;
+	readonly life: Run<LegStates, typeof LEG_STEPS>;
 	/** Each emitted island entry's ref, by island id (one emit per island per leg). */
 	readonly island_entry_refs: Map<string, string>;
 	runtime_entry_ref: string | null;
@@ -46,7 +46,7 @@ export function new_leg(
 	return {
 		name,
 		server,
-		life: LEG.create(),
+		life: $machine.$run(LEG),
 		island_entry_refs: new Map(),
 		runtime_entry_ref: null,
 		location_map_url: null,

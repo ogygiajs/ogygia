@@ -7,16 +7,7 @@
  * handle owns all of it, so a `federate()` in hooks.server.ts is the whole wiring.
  */
 import { version } from '$app/env';
-import {
-	backoffAfter,
-	clock,
-	flights,
-	machine,
-	policy,
-	random,
-	say,
-	type Policy
-} from '@ogygia/machine';
+import { backoffAfter, clock, flights, policy, random, say, type Policy } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { ServerApp } from '@ogygia/core/plugin';
 import { EMPTY_REGION_STYLE_TAG, OG_MOVED } from '@ogygia/core/internal/server';
@@ -94,7 +85,7 @@ export function install_federation(app: ServerApp): void {
 /** A thaw found due: its notice id, the peers that have not taken it, and the rounds sent so far. */
 type Owed = { id: string; peers: ReadonlySet<string>; rounds: number };
 
-const deploy_thaw = machine<{
+const deploy_thaw = $machine<{
 	unchecked: { after: number; owed: Owed | null };
 	checking: { run: Promise<void> };
 	done: {};
@@ -119,11 +110,11 @@ const DEPLOY_RETRY_MS = backoffAfter(DEPLOY_THAW_POLICY, 1);
 /** How many rounds an owed thaw is sent to the peers that missed it before it is given up. */
 export const DEPLOY_THAW_ROUNDS: number = DEPLOY_THAW_POLICY.attempts;
 
-let deploy = deploy_thaw.create({ after: 0, owed: null });
+let deploy = $machine.$run(deploy_thaw, { after: 0, owed: null });
 
 /** Tests: forget the deploy thaw's state (a fresh boot). */
 export function reset_deploy_thaw_for_tests(): void {
-	deploy = deploy_thaw.create({ after: 0, owed: null });
+	deploy = $machine.$run(deploy_thaw, { after: 0, owed: null });
 }
 
 /** The deploy check for this request: start it, join the one running, or nothing (done, or one to
@@ -134,7 +125,7 @@ export function deploy_thaw_check(fed: Federation): Promise<void> {
 	if (s.kind === 'checking') return s.run;
 	if (s.kind === 'done' || clock.mono() < s.after) return Promise.resolve();
 	const run = check_deploy(fed, s.owed).then(checked);
-	deploy.move('unchecked', 'checking', { run });
+	deploy.$move('unchecked', 'checking', { run });
 	return run;
 }
 
@@ -143,9 +134,9 @@ type Checked = { done: true } | { done: false; owed: Owed | null };
 
 /** A check ended: done, or tried again by a request after DEPLOY_RETRY_MS. */
 function checked(c: Checked): void {
-	if (c.done) deploy.move('checking', 'done');
+	if (c.done) deploy.$move('checking', 'done');
 	else
-		deploy.move('checking', 'unchecked', { after: clock.mono() + DEPLOY_RETRY_MS, owed: c.owed });
+		deploy.$move('checking', 'unchecked', { after: clock.mono() + DEPLOY_RETRY_MS, owed: c.owed });
 }
 
 /** One check (it never throws). `owed`: the thaw an earlier check found due, still owed. */

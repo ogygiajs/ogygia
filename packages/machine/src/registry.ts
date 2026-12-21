@@ -4,7 +4,7 @@
  * entry leaves when its owner ends, or when the removal `add` returned runs.
  *
  *   const watchers = registry<Watcher>();
- *   const stop = watchers.add(watcher, visit.scope); // gone with the visit, or at `stop()`
+ *   const stop = watchers.add(watcher, visit); // gone with the visit, or at `stop()`
  *   for (const w of watchers) w(event); // in add order
  *
  * - `add(entry, owner)`: the entry is held for as long as `owner` is open. Adding with an owner that

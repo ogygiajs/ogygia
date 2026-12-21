@@ -1,6 +1,6 @@
 /**
  * THE MACHINES, GENERATED. One TLA+ module per machine definition in every package
- * (`machine<S>()({ … })`, `$machine`, the runtime's `runDefinition`), in `machines/`. Each
+ * (`$machine<S>()({ … })`, and the runtime's `definition` inside the machine package), in `machines/`. Each
  * definition is read as data by the simulator's reader (`read_definitions`,
  * internal/sim/src/coverage.ts), made a definition by the runtime itself (`runDef`) and drawn by
  * its own `graph()`, so a module says what the runtime would run. A design that needs a machine's

@@ -272,7 +272,6 @@ import {
 	flights,
 	clock,
 	lock,
-	machine,
 	noop,
 	outbox,
 	policy,
@@ -282,6 +281,7 @@ import {
 	type Flights,
 	type LockToken,
 	type Outbox,
+	type RunOf,
 	type Scope
 } from '@ogygia/machine';
 import { register_profiler_file } from './frames.ts';
@@ -939,7 +939,7 @@ const PER_RENDER_TIMEOUT_MS = 15_000;
  * hard cap is `cut`: it keeps the inspector until it ends, but the site stops paying for its
  * attribution context.
  */
-const recorder_machine = machine<{
+const recorder_machine = $machine<{
 	free: {};
 	background: { token: LockToken; since: number };
 	recording: { token: LockToken; since: number };
@@ -970,7 +970,7 @@ type WindowAnswer = { status: number; body: unknown };
  * leaving it, however, ends the capture's work. `stopping` makes the report, and holds the
  * recorder until it is made.
  */
-const window_machine = machine<{
+const window_machine = $machine<{
 	idle: {};
 	recording: { id: string; token: LockToken; done: Promise<WindowCapture> };
 	stopping: { id: string; token: LockToken; answer: Promise<WindowAnswer> };
@@ -987,7 +987,7 @@ const window_machine = machine<{
  * the sampler keeps none). It ends `done` (the trap kept all it was asked to), `refused` (a window
  * failed: the inspector refused it), or `retired` (a newer profiler took the process over).
  */
-const loop_machine = machine<{
+const loop_machine = $machine<{
 	idle: {};
 	scheduled: { caught: number };
 	capturing: { caught: number };
@@ -1006,7 +1006,7 @@ const loop_machine = machine<{
 		retired: []
 	}
 });
-type Loop = ReturnType<typeof loop_machine.create>;
+type Loop = RunOf<typeof loop_machine>;
 
 const caught_of = (loop: Loop): number => {
 	const s = loop.now;
@@ -1253,11 +1253,11 @@ class Profiler {
 	});
 	#sink_last: { at: number; ok: boolean; rows: number; error?: string } | null = null;
 	/** the trap's loop (see `loop_machine`) */
-	readonly #trap_loop: Loop = loop_machine.create();
+	readonly #trap_loop: Loop = $machine.$run(loop_machine);
 	readonly #sample: ProfilerOptions['sample'] | null;
 	readonly #sampled: SampledWindow[] = [];
 	/** the always-on sampler's loop */
-	readonly #sample_loop: Loop = loop_machine.create();
+	readonly #sample_loop: Loop = $machine.$run(loop_machine);
 	/** why the background loops are off on this host (serverless), when they are */
 	#background_note: string | null = null;
 	/** bytes per asset URL, measured once per process */
@@ -1278,9 +1278,9 @@ class Profiler {
 	// reset took it from frees, and switches off, nothing of the next one's.
 	readonly #recorder = lock();
 	/** what the owner records, and since when (see `recorder_machine`) */
-	readonly #holder = recorder_machine.create();
+	readonly #holder = $machine.$run(recorder_machine);
 	/** the window you start and stop (see `window_machine`) */
-	readonly #win = window_machine.create();
+	readonly #win = $machine.$run(window_machine);
 	/** page profiles waiting for a background window to give the recorder back */
 	#page_waiting = 0;
 	/** the durable report store (SQLite/Redis/Postgres/custom), when configured — else null and the
@@ -1391,7 +1391,7 @@ class Profiler {
 		const sinking = this.#sink_timer !== null;
 		this.#sink_timer = null;
 		for (const loop of [this.#trap_loop, this.#sample_loop])
-			if (loop.now.kind !== 'retired') loop.go('retired', { caught: caught_of(loop) });
+			if (loop.now.kind !== 'retired') loop.$go('retired', { caught: caught_of(loop) });
 		this.#background.close();
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a flush never rejects (its failure is kept for the site view)
 		if (sinking) void this.#sink_flush();
@@ -1430,14 +1430,14 @@ class Profiler {
 	#schedule(loop: Loop, cycle: () => Promise<void>, delay_ms: number): void {
 		const s = loop.now;
 		if (s.kind !== 'idle' && s.kind !== 'scheduled' && s.kind !== 'capturing') return;
-		loop.go('scheduled', { caught: caught_of(loop) });
+		loop.$go('scheduled', { caught: caught_of(loop) });
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a cycle catches its own failure
-		loop.scope.timeout(() => void cycle(), delay_ms);
+		loop.visit().later(() => void cycle(), delay_ms);
 	}
 
 	/** A window failed: the loop stops, and says why (on the dashboard, and once as a message). */
 	#refused(loop: Loop, name: string, caught: number, error: unknown): void {
-		if (!loop.move('capturing', 'refused', { caught, error: error_text(error) })) return;
+		if (!loop.$move('capturing', 'refused', { caught, error: error_text(error) })) return;
 		warn('devtools_profiler_background_stopped', { loop: name }, error);
 	}
 
@@ -1466,7 +1466,7 @@ class Profiler {
 		if (this.#page_waiting) return again(1000);
 		const token = this.#take('background');
 		if (token === null) return again(2000); // a recording is on — later
-		loop.go('capturing', { caught: s.caught });
+		loop.$go('capturing', { caught: s.caught });
 		let caught = s.caught;
 		try {
 			const window_ms = t.window ?? 5000;
@@ -1519,7 +1519,7 @@ class Profiler {
 		} finally {
 			this.#free(token);
 		}
-		if (caught >= keep) loop.move('capturing', 'done', { caught });
+		if (caught >= keep) loop.$move('capturing', 'done', { caught });
 		else again(1000);
 	}
 
@@ -1535,7 +1535,7 @@ class Profiler {
 		// (a background window too: no per-request context)
 		const token = this.#take('background');
 		if (token === null) return again(Math.min(every_ms, 5000));
-		loop.go('capturing', { caught: 0 });
+		loop.$go('capturing', { caught: 0 });
 		try {
 			const window_ms = s.window ?? 2000;
 			const cap = await this.#capture_window(
@@ -1690,10 +1690,25 @@ class Profiler {
 		const token = this.#recorder.take();
 		if (token === null) return null;
 		// oxlint-disable-next-line ogygia/ports -- read across a freeze (above)
-		this.#holder.go(kind, { token, since: Date.now() });
+		this.#holder.$go(kind === 'background' ? 'background' : 'recording', {
+			token,
+			since: Date.now()
+		});
 		// (leaving it, to `cut` or `free`, detaches the attribution context)
-		this.#holder.scope.defer(() => this.#release_als());
+		this.#holder.visit().defer(() => this.#release_als());
 		return token;
+	}
+
+	#holder_kind(): 'window' | 'background' | 'recording' | 'cut' {
+		if (this.#win.now.kind !== 'idle') return 'window';
+		switch (this.#holder.now.kind) {
+			case 'background':
+				return 'background';
+			case 'recording':
+				return 'recording';
+			default:
+				return 'cut';
+		}
 	}
 
 	/**
@@ -1709,7 +1724,7 @@ class Profiler {
 			s.kind === 'free'
 				? null
 				: {
-						kind: this.#win.now.kind !== 'idle' ? 'window' : s.kind,
+						kind: this.#holder_kind(),
 						// oxlint-disable-next-line ogygia/ports -- `since` is a wall time (a freeze counts)
 						age_ms: Date.now() - s.since,
 						stale: s.kind === 'cut' || (s.kind === 'recording' && !this.#recording_active())
@@ -1734,7 +1749,7 @@ class Profiler {
 	 *  only when the recording is truly finished (its inspector session closed). */
 	#free(token: LockToken): boolean {
 		if (!this.#recorder.free(token)) return false;
-		this.#holder.go('free');
+		this.#holder.$go('free');
 		return true;
 	}
 
@@ -4881,15 +4896,15 @@ class Profiler {
 		const done = this.#capture_window(Math.min(this.sample_interval, 1000), () => stopped, {
 			light: true
 		});
-		this.#win.go('recording', { id, token, done });
+		this.#win.$go('recording', { id, token, done });
 		const mine = this.#win.now;
 		// leaving `recording` any way (a stop, the cap, a reset) ends the capture's work
-		this.#win.scope.defer(stop);
+		this.#win.visit().defer(stop);
 		// the capture settled: a failed one ends the window; once one the cap (a stop that never came
 		// here: a forgotten one, or one another instance answered) or a reset ended is done, the recorder
 		// is free. A stop frees it itself, once its report is made.
 		const settled = () => {
-			if (this.#win.now === mine) this.#win.go('idle');
+			if (this.#win.now === mine) this.#win.$go('idle');
 			const now = this.#win.now;
 			if (now.kind !== 'stopping' || now.token !== token) this.#free(token);
 		};
@@ -4915,7 +4930,7 @@ class Profiler {
 		try {
 			// the recorder leaving `background` (the holder's next move), or the deadline: no poll
 			wait.timeout(() => wait.close(), PAGE_WAITS_FOR_BACKGROUND_MS);
-			$await(wait.task(() => this.#holder.wait('free')));
+			$await(wait.task(() => this.#holder.$wait('free')));
 		} finally {
 			wait.close();
 			this.#page_waiting--;
@@ -4962,7 +4977,7 @@ class Profiler {
 		}
 		// (leaving `recording` ends the capture's work: the answer waits for the capture to finish)
 		const answer = this.#window_answer(w);
-		this.#win.move('recording', 'stopping', { id: w.id, token: w.token, answer });
+		this.#win.$move('recording', 'stopping', { id: w.id, token: w.token, answer });
 		const a = await answer;
 		return ctx.json(a.body, { status: a.status });
 	}
@@ -4982,7 +4997,7 @@ class Profiler {
 			};
 		} finally {
 			const now = this.#win.now;
-			if (now.kind === 'stopping' && now.token === w.token) this.#win.go('idle');
+			if (now.kind === 'stopping' && now.token === w.token) this.#win.$go('idle');
 			this.#free(w.token);
 		}
 	}
@@ -5052,9 +5067,9 @@ class Profiler {
 	#reset(ctx: RouteCtx): Response {
 		if (this.#holder.now.kind !== 'free') {
 			this.#recorder.free(this.#recorder.seize());
-			this.#holder.go('free');
+			this.#holder.$go('free');
 		}
-		if (this.#win.now.kind !== 'idle') this.#win.go('idle');
+		if (this.#win.now.kind !== 'idle') this.#win.$go('idle');
 		this.#release_als();
 		return ctx.redirect(this.base);
 	}

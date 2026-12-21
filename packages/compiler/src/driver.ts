@@ -377,7 +377,7 @@ export class Compiler implements CoreApp {
 		const open = [...legs.values()].filter((l) => l.life.now.kind === 'open');
 		let leg = env !== null ? legs.get(env) : undefined;
 		if (env === null && open.length === 1) leg = open[0];
-		if (leg?.life.now.kind === 'open') leg.life.go('closed');
+		if (leg?.life.now.kind === 'open') leg.life.$go('closed');
 	}
 
 	/**

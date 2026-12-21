@@ -10,7 +10,7 @@ import {
 } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import { DISPOSE, rootLife } from '@ogygia/machine';
-import { createRun, type RunOf } from '@ogygia/machine';
+import type { RunOf } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { older_by, stands_at, type DropWhy, type Frame } from '../frame.ts';
 import type { VerifiedHtml } from './html-sink.ts';
@@ -188,7 +188,7 @@ function entry(a: string, s: Store = store()): Entry {
 	if (!e)
 		s.entries.set(
 			a,
-			(e = { answer: createRun(s.answers), part: null, renewed: null, refused: null })
+			(e = { answer: $machine.$run(s.answers), part: null, renewed: null, refused: null })
 		);
 	return e;
 }
@@ -265,7 +265,7 @@ export function reserve(a: string): void {
 	const e = entry(a);
 	if (shown_of(e) !== null || flying(a)) return;
 	const s = store();
-	const part = (e.part = createRun(s.parts));
+	const part = (e.part = $machine.$run(s.parts));
 	const landed = part.$wait('landed').then((p) => {
 		if (p !== STALE) return p.html;
 		const now = part.now;
