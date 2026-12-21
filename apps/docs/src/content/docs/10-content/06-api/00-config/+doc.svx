@@ -48,7 +48,7 @@ This page is for looking things up: what each `@ogygia/content` import path hold
 | `markdown` | off | The [markdown settings](#markdown) for every `.svx` and `.md` file. Setting it, even to `{}`, turns markdown on. |
 | `presets` | none | Named markdown variants a [loader](/docs/content/macros/loaders#preset) can compile a whole collection with. See [Presets](#presets). |
 | `watchDirs` | `[]` | Extra folders the dev server watches for content, besides `src/content`, resolved against the working directory. Vite already follows `import.meta.glob`, so you rarely need it. |
-| `hmrDebounceMs` | `50` | How long, in milliseconds, the dev server waits for more changes before it reloads the page. |
+| `hmrDebounceMs` | `50` | How long, in milliseconds, the dev server waits for more changes before it reloads the page. A finite number up to 2147483647 (what a timer holds); any other value fails with `content_hmr_debounce_invalid`. |
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
