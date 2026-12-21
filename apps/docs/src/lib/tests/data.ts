@@ -126,6 +126,26 @@ export type RegionCount = {
 	branches: { covered: number; total: number } | null;
 };
 
+/**
+ * The formal models (internal/formal, internal/notes/FORMAL.md), counted at the report's commit.
+ * A model is a design written as the states it can be in and the steps between them.
+ */
+export type Formal = {
+	models: number;
+	/** Distinct states the models reach at their small sizes with no bug planted. */
+	states: number;
+	/** Bugs planted in the models, one at a time, each of which the checker must catch. */
+	bugs: number;
+	/** Planted bugs the code at the report's commit still has, each with its issue. */
+	today: number;
+	/** Rigs: tests that walk the real code along a model, step by step. `pairs` are the pairs of
+	 *  steps one right after the other that the walks take. */
+	rigs: { count: number; states: number; steps: number; pairs: number; walks: number };
+	/** Decision tables (every combination of a choice's inputs, run through the real code); null
+	 *  when the commit lists none. */
+	decisions: { tables: number; rows: number } | null;
+};
+
 export type Summary = {
 	version: string;
 	commit: string;
@@ -151,6 +171,8 @@ export type Summary = {
 	packages: Record<string, PackageSummary>;
 	/** Absent from reports made before it was counted. */
 	robustness?: Robustness;
+	/** Absent from reports made before it was counted. */
+	formal?: Formal;
 };
 
 /**
@@ -558,5 +580,39 @@ export function robustness_view(r: Robustness | undefined, commit: string): Robu
 			runs: engines.map((e) => b.engines.includes(e.id))
 		})),
 		browsersHref: at('.github/scripts/ci-plan.ts').href
+	};
+}
+
+/** What the tests page shows of a report's `formal`: a headline number, and the card in "How the
+ *  testing works" with its link to the method at the report's commit. */
+export type FormalView = {
+	headline: { n: string; what: string };
+	card: string;
+	href: string;
+};
+
+/** The formal models on the tests page, from a report's `formal` (none: a report made before it). */
+export function formal_view(f: Formal | undefined, commit: string): FormalView | null {
+	if (!f) return null;
+	const r = f.rigs;
+	const d = f.decisions;
+	const sentences = [
+		'A model is a design written as the states it can be in and the steps between them.',
+		`A checker visits every state each of the ${count(f.models)} models can reach, ${count(f.states)} in all, and finds no bug.`,
+		`Then it plants ${count(f.bugs)} bugs, one at a time, and must catch each one.`,
+		`${count(r.count)} rigs walk the real code along a model, ${count(r.steps)} steps in ${count(r.walks)} walks, and compare the code with the model after each step.`
+	];
+	if (d)
+		sentences.push(
+			`A choice of a few inputs is a table of every combination: ${count(d.tables)} tables, ${count(d.rows)} rows, each run through the real code.`
+		);
+	if (f.today)
+		sentences.push(
+			`The code still has ${count(f.today)} of the planted bugs, each named in an issue.`
+		);
+	return {
+		headline: { n: count(f.states), what: `states checked across ${count(f.models)} models` },
+		card: sentences.join(' '),
+		href: `https://github.com/ogygiajs/ogygia/blob/${commit}/internal/notes/FORMAL.md`
 	};
 }
