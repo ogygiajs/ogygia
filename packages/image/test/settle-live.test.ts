@@ -63,13 +63,14 @@ beforeAll(async () => {
 
 test('a signed URL asked with a query string is sent to the bare URL, and nothing is made', async () => {
 	const url = url_at(40);
+	const before = io.reads;
 	for (const q of ['?1', '?v=2&x=y']) {
 		const res = await get(`${url}${q}`);
 		expect(res.status).toBe(308);
 		expect(res.headers.get('location')).toBe(url);
 		expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
 	}
-	expect(io.reads).toBe(0);
+	expect(io.reads - before).toBe(0);
 });
 
 test('an unsigned URL with a query string is still refused', async () => {

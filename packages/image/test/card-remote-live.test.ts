@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { clock } from '@ogygia/machine';
-import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import type { CardProps, CardSpec } from '../src/card.ts';
 
@@ -46,6 +46,10 @@ const specs = vi.hoisted(() => {
 		loaded: of(
 			'LoadedMarkCard00',
 			'<img src="http://cms.example.test/loaded.png" style="width: 300px; height: 300px">'
+		),
+		outage: of(
+			'OutageMarkCard00',
+			'<img src="http://cms.example.test/outage.png" style="width: 300px; height: 300px">'
 		),
 		broken: of(
 			'BrokenMarkCard00',
@@ -143,10 +147,13 @@ beforeAll(async () => {
 	io.port = (upstream.address() as AddressInfo).port;
 });
 
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
 afterAll(() => {
 	upstream.closeAllConnections();
 	upstream.close();
-	vi.restoreAllMocks();
 });
 
 async function get(url: string): Promise<Response> {
@@ -263,7 +270,7 @@ test('a live card that shows a remote image, past its window while the host is d
 	try {
 		const now = Math.floor(clock.wall() / 1000) * 1000;
 		const wall = vi.spyOn(clock, 'wall').mockImplementation(() => now);
-		const src = card(specs.remote)({ outage: 1 }).src;
+		const src = card(specs.outage)({}).src;
 		const first = await get(src);
 		expect(first.status).toBe(200);
 		const left = Number(/max-age=(\d+)/.exec(first.headers.get('cache-control')!)![1]);

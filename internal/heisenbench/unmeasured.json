@@ -4582,11 +4582,11 @@
 		},
 		{
 			"id": "packages/core/src/server/rules.ts > install_server_rules > add:1~4c0f57",
-			"reason": "dev and e2e builds only: the region-answer rule joins its module list (hidden state), linear in the unsafe answers seen; proven in packages/core/test/server-rules-region.test.ts"
+			"reason": "dev and e2e builds only: the region-answer rule joins its module list (hidden state), linear in the unsafe answers seen; proven in packages/core/test/server-rules-region-broken.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/rules.ts > install_server_rules > add:1~cc39f4",
-			"reason": "dev and e2e builds only: the minted-capability rule joins its module list (hidden state), linear in the unsafe mints seen; proven in packages/core/test/server-rules-region.test.ts"
+			"reason": "dev and e2e builds only: the minted-capability rule joins its module list (hidden state), linear in the unsafe mints seen; proven in packages/core/test/server-rules-region-broken.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/rules.ts > region_answer_unsafe",
@@ -4594,19 +4594,19 @@
 		},
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_region_answer_shared > text",
-			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules-region.test.ts"
+			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules-region-broken.test.ts"
 		},
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_region_answer_shared > details",
-			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules-region.test.ts"
+			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules-region-broken.test.ts"
 		},
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_capability_not_path > text",
-			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules-region.test.ts"
+			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules-region-broken.test.ts"
 		},
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_capability_not_path > details",
-			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules-region.test.ts"
+			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules-region-broken.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > head_candidates",

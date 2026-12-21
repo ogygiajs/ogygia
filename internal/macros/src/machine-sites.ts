@@ -67,7 +67,7 @@ export function compile_sites(c: Compiler): void {
 	const path = c.options.path;
 	if (types === undefined || path === undefined) return;
 	const e = c.emitter;
-	const rules = GATES.get('rules')!.check(e);
+	const rules = () => GATES.get('rules')!.check(e);
 	const gated = (n: N) => c.gated.some((g) => g.start <= n.start && n.end <= g.end);
 	const kept = new Map<string, Kept[]>();
 	const refs: Array<{ node: N; parent: N; owner: Scope | null }> = [];
@@ -111,7 +111,7 @@ export function compile_sites(c: Compiler): void {
 		const k = m.names.indexOf(name);
 		if (k === -1)
 			c.report.fail(n, `"${name}" is not a state of machine ${m.name} (${m.names.join(', ')}).`);
-		e.s.overwrite(n.start, n.end, `(${rules} ? ${JSON.stringify(name)} : ${k})`);
+		e.s.overwrite(n.start, n.end, `(${rules()} ? ${JSON.stringify(name)} : ${k})`);
 	};
 
 	/** Whether a state's read `value` (of machine `m`) is compared with a state written out, or
@@ -197,7 +197,7 @@ export function compile_sites(c: Compiler): void {
 						e.s.overwrite(
 							n.object.end,
 							n.end,
-							`${n.optional ? '?.' : ''}[${rules} ? "$kind" : "_k"]`
+							`${n.optional ? '?.' : ''}[${rules()} ? "$kind" : "_k"]`
 						);
 				}
 			}

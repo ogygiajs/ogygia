@@ -17,7 +17,9 @@ import type { Emitter } from './emitter.ts';
 export interface Gate {
 	/** The name a compiler picks it by (`dev`, `rules`). */
 	readonly name: string;
-	/** The condition in `emitter`'s file: an expression that binds tighter than `&&` and `?:`. */
+	/** The condition in `emitter`'s file: an expression that binds tighter than `&&` and `?:`. The
+	 *  file imports or hoists what it reads on the first call, so a compiler asks only where it
+	 *  writes the condition. */
 	check(emitter: Emitter): string;
 }
 
