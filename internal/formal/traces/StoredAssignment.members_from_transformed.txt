@@ -1,0 +1,28 @@
+StoredAssignment, with the planted bug members_from_transformed: the members list is the modules transformed so far (dev), so a request before a route's first visit drops that route's entries
+It breaks CleanupIndependentOfLoadOrder.
+
+1. It starts.
+     ld = "idle"
+     mods = [A |-> "unrun", B |-> "unrun"]
+     ck = [sig |-> 0, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     now = 0
+     mlist = {}
+     settled = {}
+     rv = [a |-> 1, b |-> 1]
+     last = [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+     waits = FALSE
+     gen = 1
+     wt = "none"
+2. Load.
+     ld: "idle"
+       -> "loading"
+3. Owed by.
+     ld: "loading"
+       -> "complete"
+4. Request.
+     mods: [A |-> "unrun", B |-> "unrun"]
+       -> [A |-> "done", B |-> "unrun"]
+     ck: [sig |-> 0, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+       -> [sig |-> 1, es |-> [x |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     last: [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+       -> [v |-> "control", kind |-> "request", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {"a"}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]

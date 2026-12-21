@@ -1,0 +1,24 @@
+PageFresh, with the planted bug swr_unmarked_granted: an edge whose background refreshes are not marked (CloudFront, Akamai) is granted stale-while-revalidate, so origin counts a visitor twice
+It breaks SwrOnlyMarked.
+
+1. It starts.
+     leaf = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     purge2 = 0
+     mode = "ok"
+     now = 0
+     gone = FALSE
+     fill = [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]]
+     copy = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     swr = 1
+     lease = "free"
+     ver = 0
+     ans = [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+     refresh = [p1 |-> [r |-> 0, ver |-> 0, n |-> 0], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+     aging = "put"
+2. Req.
+     leaf: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 2, eu |-> 3]
+     copy: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 2, eu |-> 3]
+     ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]

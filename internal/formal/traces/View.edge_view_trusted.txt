@@ -1,0 +1,26 @@
+View, with the planted bug edge_view_trusted: the ingest exposes the value the record's `og-key` names without recomputing it, so a forged or stale record exposes an arm the visitor's identity does not have
+It breaks EdgeHitExposed.
+
+1. It starts.
+     made = {}
+     rids = "none"
+     reqs = <<>>
+     said = 0
+     log = {}
+     exp = {}
+     losses = 0
+     got = {}
+2. Edge.
+     made: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"]}
+     reqs: <<>>
+       -> <<[cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok", via |-> "edge"]>>
+     log: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"]}
+3. Deliver.
+     log: {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"]}
+       -> {}
+     exp: {}
+       -> {[r |-> 1, part |-> "hole", via |-> "log", id |-> <<"l", 1, "hole">>, right |-> FALSE], [r |-> 1, part |-> "page", via |-> "log", id |-> <<"l", 1, "page">>, right |-> FALSE]}
+     got: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "wrong", bot |-> FALSE, hole |-> "ok"]}

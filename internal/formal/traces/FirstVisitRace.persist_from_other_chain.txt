@@ -1,0 +1,31 @@
+FirstVisitRace, with the planted bug persist_from_other_chain: an answer persists the memo of whichever chain read last (one session for a browser with no id yet), so its cookies name another response's arms
+It breaks ResponseConsistent.
+
+1. It starts.
+     jar = [vid |-> 0, s |-> "none"]
+     req = <<[ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+     last = [vid |-> 0, s |-> "none"]
+     mints = 0
+2. Send.
+     req: <<[ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+       -> <<[ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+3. Send.
+     req: <<[ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+       -> <<[ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+4. Read.
+     req: <<[ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+       -> <<[ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 1, s |-> "a", after |-> FALSE, p |-> "a", n |-> 1, seen |-> {[s |-> "a", p |-> "a"]}, lv |-> 0, ls |-> "none"], [ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+     last: [vid |-> 0, s |-> "none"]
+       -> [vid |-> 1, s |-> "a"]
+     mints: 0
+       -> 1
+5. Read.
+     req: <<[ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 1, s |-> "a", after |-> FALSE, p |-> "a", n |-> 1, seen |-> {[s |-> "a", p |-> "a"]}, lv |-> 0, ls |-> "none"], [ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+       -> <<[ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 1, s |-> "a", after |-> FALSE, p |-> "a", n |-> 1, seen |-> {[s |-> "a", p |-> "a"]}, lv |-> 0, ls |-> "none"], [ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 2, s |-> "a", after |-> FALSE, p |-> "b", n |-> 1, seen |-> {[s |-> "a", p |-> "b"]}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+     last: [vid |-> 1, s |-> "a"]
+       -> [vid |-> 2, s |-> "a"]
+     mints: 1
+       -> 2
+6. Answer.
+     req: <<[ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 1, s |-> "a", after |-> FALSE, p |-> "a", n |-> 1, seen |-> {[s |-> "a", p |-> "a"]}, lv |-> 0, ls |-> "none"], [ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 2, s |-> "a", after |-> FALSE, p |-> "b", n |-> 1, seen |-> {[s |-> "a", p |-> "b"]}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>
+       -> <<[ph |-> "answered", ck |-> [vid |-> 0, s |-> "none"], vid |-> 1, s |-> "a", after |-> FALSE, p |-> "a", n |-> 1, seen |-> {[s |-> "a", p |-> "a"]}, lv |-> 2, ls |-> "a"], [ph |-> "sent", ck |-> [vid |-> 0, s |-> "none"], vid |-> 2, s |-> "a", after |-> FALSE, p |-> "b", n |-> 1, seen |-> {[s |-> "a", p |-> "b"]}, lv |-> 0, ls |-> "none"], [ph |-> "new", ck |-> [vid |-> 0, s |-> "none"], vid |-> 0, s |-> "none", after |-> FALSE, p |-> "none", n |-> 0, seen |-> {}, lv |-> 0, ls |-> "none"]>>

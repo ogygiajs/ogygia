@@ -6,7 +6,7 @@ It breaks LeftAtRest.
      current = 0
      answer = "none"
      dom = "out"
-     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
      addr = "a1"
      shown = [visit |-> 0, addr |-> "none"]
      told = FALSE
@@ -25,15 +25,15 @@ It breaks LeftAtRest.
 3. Fires.
      current: 0
        -> 1
-     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-       -> <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
      hole: "armed"
        -> "fetching"
 4. Owed by.
      current: 1
        -> 0
-     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
      tries: 0
        -> 1
      hole: "fetching"

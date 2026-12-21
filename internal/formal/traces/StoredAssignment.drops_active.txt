@@ -1,0 +1,36 @@
+StoredAssignment, with the planted bug drops_active: the bound drops by name alone, so the entry decided in this request can be the one dropped and the visitor is assigned again next time
+It breaks ActiveKept.
+
+1. It starts.
+     ld = "idle"
+     mods = [A |-> "unrun", B |-> "unrun"]
+     ck = [sig |-> 1, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     now = 0
+     mlist = {}
+     settled = {}
+     rv = [a |-> 1, b |-> 1]
+     last = [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+     waits = TRUE
+     gen = 1
+     wt = "none"
+2. Route first.
+     ld: "idle"
+       -> "loading"
+     mods: [A |-> "unrun", B |-> "unrun"]
+       -> [A |-> "unrun", B |-> "evaluating"]
+     mlist: {}
+       -> {"A", "B"}
+     wt: "none"
+       -> "route"
+3. Owed by.
+     ld: "loading"
+       -> "incomplete"
+     mods: [A |-> "unrun", B |-> "evaluating"]
+       -> [A |-> "unrun", B |-> "threw"]
+     wt: "route"
+       -> "threw"
+4. Request.
+     mods: [A |-> "unrun", B |-> "threw"]
+       -> [A |-> "done", B |-> "threw"]
+     last: [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+       -> [v |-> "control", kind |-> "request", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> TRUE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]

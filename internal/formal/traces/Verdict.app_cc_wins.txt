@@ -1,0 +1,21 @@
+Verdict, with the planted bug app_cc_wins: the app's `public` wins over the verdict on a keyed answer no edge proved, so a cache shares one visitor's render by URL
+It breaks KeyedPrivateByDefault.
+
+1. It starts.
+     done = FALSE
+     final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     i = [key |-> "cookie", query |-> "unproved", edge |-> "none", grant |-> "grant", app |-> "public", targeted |-> FALSE, resp |-> "immutable", soon |-> FALSE]
+     rebuilt = FALSE
+     writers = {}
+     verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+2. Answer.
+     done: FALSE
+       -> TRUE
+     final: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "public", ma |-> 60, sma |-> -1, sie |-> -1], vary |-> {"Cookie"}, tgt |-> -1]
+     rebuilt: FALSE
+       -> TRUE
+     writers: {}
+       -> {"core"}
+     verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "public", ma |-> 60, sma |-> -1, sie |-> -1], vary |-> {"Cookie"}, tgt |-> -1]

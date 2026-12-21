@@ -8,6 +8,7 @@ It breaks TailLast.
      src = <<"lr", "lr">>
      ys = 0
      lag = "none"
+     counted = [taken |-> FALSE, names |-> {}]
      pg = "running"
      asked = FALSE
      open = TRUE
@@ -20,6 +21,8 @@ It breaks TailLast.
      pg: "running"
        -> "done"
 3. Owed by.
+     counted: [taken |-> FALSE, names |-> {}]
+       -> [taken |-> TRUE, names |-> {<<"region", 1>>}]
      open: TRUE
        -> FALSE
      reg: <<"pending", "none">>

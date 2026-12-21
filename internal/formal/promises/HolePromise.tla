@@ -32,6 +32,15 @@ FailureTold(failed, told) == failed => told
 \* no retry, no message". A message is only ever for the hole's own failure.
 ToldOnlyItsOwn(tells, failed) == tells => failed
 
+\* Views: "No view id is in a hole's capability: the browser sends its own, so two visitors served
+\* one stored page never share one." A view id a hole's fetch sends is never one the page's HTML
+\* holds.
+ViewPerVisitor(from_page) == ~from_page
+
+\* Views: "A hole counts only the varies its document did not: a name the document read is not
+\* counted again by its hole." What a hole's view counts holds none of the document's reads.
+SeenDedupes(counted, document_read) == counted \cap document_read = {}
+
 \* AGENTS.md: "A wait never hangs." holes.md, the fetch: a hole's own fetch ends answered, failed
 \* or idle.
 Settles(waiting) == ~waiting

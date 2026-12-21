@@ -1,0 +1,37 @@
+EdgeWalk, with the planted bug proof_ignores_source: origin compares the key's values and not its source hashes, so a key an edge made with the node before a deploy is granted, and other visitors are put under it by the old split
+It breaks StaleShapeCostsOnly.
+
+1. It starts.
+     bad = {}
+     node = "none"
+     persisted = FALSE
+     honoured = FALSE
+     h = 1
+     purged = 0
+     fill = [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     ev = "none"
+     edge = ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+     cookied = FALSE
+     trips = 0
+     urlkeyed = FALSE
+     seeker = "a"
+     seek = "idle"
+2. Node is.
+     node: "none"
+       -> "forged"
+3. Ask.
+     fill: [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+       -> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> TRUE, store |-> FALSE, at |-> "none", teach |-> 1, mint |-> FALSE]
+4. Deploy.
+     h: 1
+       -> 2
+5. Owed by.
+     node: "forged"
+       -> "x1"
+     fill: [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> TRUE, store |-> FALSE, at |-> "none", teach |-> 1, mint |-> FALSE]
+       -> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+6. Ask.
+     bad: {}
+       -> {"hash"}
+     fill: [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+       -> [x |-> 2, v |-> "A", kv |-> "A", kx |-> 1, ver |-> 0, on |-> TRUE, store |-> TRUE, at |-> "pre", teach |-> 2, mint |-> FALSE]

@@ -434,7 +434,9 @@ changelog's 5 s differs. A hole asks with the version its page render wrote into
 render wrote yet is forged), never one the rig works out the way the code does. After each step it
 asks the code's store for every visitor's facts at every version (`KeptFacts.at`, which drops
 facts out of date as the design's next ask would) and, after an ask, compares what the hole
-rendered and how many lookups it made. Its sizes hold one visitor, so every pull request's `check`
+rendered and how many lookups it made. `OwnVisitor` and `ItsVersion` hold with flags in loads: a
+page-facts lookup re-runs the loads in a `lookup` chain of the same visitor (same identity, same
+sticky values), and `lookup` is never a view. Its sizes hold one visitor, so every pull request's `check`
 walks it in about a second. Two visitors (one writes: `Writers`, as two writers make a graph too
 large to walk) are the `bug_sizes` of `by_version_alone` and `write_moves_all`, so the walks from
 where those fork see code that drops the visitor from the address or moves every browser. Those

@@ -1,0 +1,31 @@
+RegionHole, with the planted bug seen_dropped: the hole's capability carries no `seen`, so its view counts again every vary its document already counted
+It breaks SeenDedupes.
+
+1. It starts.
+     landed = FALSE
+     current = 0
+     answer = "none"
+     dom = "out"
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
+     addr = "a1"
+     shown = [visit |-> 0, addr |-> "none"]
+     told = FALSE
+     arrived = 0
+     visit = 0
+     refused = {}
+     tries = 0
+     hole = "idle"
+2. Connects.
+     dom: "out"
+       -> "in"
+     visit: 0
+       -> 1
+     hole: "idle"
+       -> "armed"
+3. Fires.
+     current: 0
+       -> 1
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", view |-> "browser", seen |-> {}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
+     hole: "armed"
+       -> "fetching"

@@ -1,42 +1,35 @@
 ---- MODULE FlagDecide ----
-\* A feature flag decided per request (packages/flags/src/index.ts: flag(), prime_flags and the
-\* source's health in source-health.ts), with a decision source set (`decide({ source })`) and an
-\* override gate of the app's. One flag, weighted over two variants (control first). Requests come one
-\* after another: the next starts once the one before it is primed and its source and its second
-\* prime are done, and only what the docs carry from one request to the next is kept of it (its
-\* visitor and answer when its native rule decided it, the failing streak, `flags_source_unprimed`).
+\* A member decided per request chain (packages/flags/src/session.ts: the session, its memo and its
+\* reads; packages/flags/src/decide.ts: `decide(q, s)`, the order of §5.3; packages/flags/src/
+\* floor.ts; packages/flags/src/stored.ts; packages/flags/src/persist.ts and view.ts: `persist` and
+\* `viewed`).
 \*
-\* A request is primed once by the plugin (the source asked over the flag, with a deadline), may be
-\* primed a second time (that prime waits on the first), and is read: before priming (a handle ahead
-\* of ogygia.handle()) or once a prime of it returned. Its first read fixes what it reads with: the
-\* visitor (one in each bucket, or nobody), an override in its URL (a variant, an undeclared one, or
-\* one the gate refuses) and a carried claim (the control, or none); a later request reads with
-\* neither, as the first already reads with each. A later read of a request reads alike.
+\* One sticky experiment of two variants (control first), in a layer beside another member, under
+\* an instance holdout, with a schedule. Its adapters, in order: `overrides()` and `carried()`
+\* (local, always first), a vendor (remote, handles the experiment, so it is impure and kept by
+\* record) and `stored()` (local). Chains come one after another (the next starts once the one
+\* before it answered and its vendor call ended), each a visitor's: `k1` (in the member's lanes, held
+\* once the holdout is on), `k2` (outside its lanes), or nobody; both split into the treatment. A chain
+\* may start with its budget already spent (by reads before this member). Between chains the world may
+\* change (the app's steps): the holdout is turned on, the schedule ends, the process loads the
+\* other member's module, the browsers' stored entries are dropped. Only the first chain reads with an override in its URL (a variant, an
+\* undeclared one, one the gate refuses) or under a hop that carries the control (a `forward`
+\* chain).
 \*
-\* The source is app code: it answers a variant, an undeclared one (it stands for a source that
-\* decides nothing: both leave the flag to its rule), throws, or hangs. The deadline's timer is owed:
-\* it fires while the source is out, and the request falls to the native rule. A source that answers
-\* after the deadline is not cancelled; what it says is dropped. Each failure is said
-\* (`flags_source_failed`) once per failing streak, and a request served ends the streak. A first read
-\* before priming says `flags_source_unprimed`, once for the process (`unprimed` counts what is
-\* said: at most one per request, since only a request's first read says it).
+\* A chain's first read decides: an override, a carried value, the schedule, then each adapter that
+\* handles the member (the vendor, asked once with its timeout unless the budget is spent; the
+\* stored entry the browser carries, unless the visitor is held), then the floor (nobody, holdout,
+\* layer, split). While the vendor is out the read waits: the vendor (app code) answers a variant,
+\* an undeclared one, nothing, throws, or hangs; its timeout's timer is owed and fires while it is
+\* out, and an answer after it is dropped. Every read returns the memo and notes the member's vary,
+\* with its value unless an override decided. The answer (the app's step) persists the entry when
+\* `RECORD` says so, and, when it is a view, sends one exposure of what was read (a forward chain's
+\* carried value is the root's to count).
 \*
-\* Each visitor's native bucket is the hash of the flag and its id: one visitor lands in each bucket,
-\* and nobody gets the control. Each first read marks, records and sends one exposure; every read
-\* marks.
-\*
-\* Not modelled: layers and targeting functions (the native rule stands for both), `.value(c)` (it
-\* reads the source's payload, not the decision), more than one flag (a source answers each alike),
-\* a read while the source is being asked (the plugin awaits it above every read), `decide()` called
-\* again (a new source starts with no streak), primes of two requests at once (each request keeps its
-\* own; the failing streak across them is not checked: the code keeps each request's own failures,
-\* tested in packages/flags/test/source-failed.test.ts), the exposure queue's batches and retries
-\* (Outbox), the render cache that a read's mark keeps per visitor (RenderCache), a browser bundle (no request, no source, no exposure: the
-\* BROWSER branches fold), the visitor's id from carried claims or the `og-vid` cookie (the read's
-\* visitor stands for each), the source answering for a name no flag has (the docs say it is
-\* ignored: the code asks only for registered flags and keeps only those), and the source running
-\* "whenever at least one flag is registered" (the design has one flag always, so the
-\* `_registry.size === 0` branch of `prime_flags`, which primes with nothing asked, is not walked).
+\* Not modelled: traits and `eligible` (the split stands for every floor step after the layer),
+\* traffic and its salt (ExperimentFloor's), more than one member (a batch of several is BatchAsk's),
+\* the persist's stamp and bounds (StoredAssignment's), a stranger chain (it decides with nobody and
+\* persists nothing), `explain`, and the exposures' batches and retries (Outbox's).
 EXTENDS Prelude, Planted
 
 CONSTANTS Visitors, MaxReqs, MaxReads
@@ -46,286 +39,332 @@ Who == Visitors \cup {NoOne}
 Variants == P!Variants
 Overrides == {"none", "treat", "typo", "blocked"}
 Carries == {"none", "control"}
-Outcomes == {"control", "treat", "typo", "throws"}
-Nothing == <<"none", "none">>
+Outcomes == {"control", "treat", "typo", "nothing", "throws"}
+None == [v |-> "none", by |-> "none"]
+NoPrior == [who |-> "none", v |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
 
-\* started: how many requests started; the rest is the one started last. phase: the request as the
-\* app sees it ("idle" before any, "new" before priming, "priming", "primed" once the plugin's prime
-\* returned). who, ovr, car: what its reads read with. map: its prime record ("unset", "priming", or
-\* what it keeps of the source: "empty", a variant). call: its source call ("none", "out", "late"
-\* once the deadline passed it, "hung", "ended"). timer: its deadline ("none", "set", "fired",
-\* "cleared"). second: a second prime ("none", "waiting", "returned"). asks: its source calls. memo:
-\* what it decided; early: its first read came before priming. reads: its reads; got: what the last
-\* one answered. sent, sentv: its exposures, and the last one's variant. marks: its reads marked per
-\* visitor. recorded: the decision it records. gates: the gate's calls. prior: the visitor and answer
-\* of a request before it that its native rule decided. held: a failure said and its streak not
-\* ended. open, streaks: the streak as the docs count it (a ghost). said: each failure said, by
-\* request and kind. unprimed: `flags_source_unprimed` said. anyearly: some request read early.
-VARIABLES started, phase, who, ovr, car, map, call, timer, second, asks, memo, early, reads, got,
-          sent, sentv, marks, recorded, gates, prior, held, open, streaks, said, unprimed, anyearly
+\* started: chains so far. phase: the chain ("idle" before any, "open", "answered"). jar: each
+\* browser's stored entry. hold, past, loaded: the holdout is on, the schedule ended, the process
+\* loaded the other member. who, ovr, car, spent: what the chain reads with, and whether its budget
+\* is spent. ent: the entry the chain carried. call: its vendor call ("none", "out", "late" once its
+\* timeout fired, "hung", "ended"). timer: the call's timeout. asks: its vendor calls. kept: the
+\* vendor's answer it keeps. waiting: its first read waits on the vendor. memo: what it decided and
+\* by what. reads, got: its reads, and what the last answered. noted, valued: its notes of the vary,
+\* and those with a value. outside: the entry changed outside the persist. wrote: what its persist
+\* wrote. viewed: its answer was a view. sent, sentv: its exposures, and the last one's variant.
+\* prior: the visitor, variant and world of the last chain the split decided, as it answered.
+VARIABLES started, phase, jar, hold, past, loaded, who, ovr, car, spent, ent, call, timer, asks,
+          kept, waiting, memo, reads, got, noted, valued, outside, wrote, viewed, sent, sentv, prior
 
-vars == <<started, phase, who, ovr, car, map, call, timer, second, asks, memo, early, reads, got,
-          sent, sentv, marks, recorded, gates, prior, held, open, streaks, said, unprimed, anyearly>>
+vars == <<started, phase, jar, hold, past, loaded, who, ovr, car, spent, ent, call, timer, asks,
+          kept, waiting, memo, reads, got, noted, valued, outside, wrote, viewed, sent, sentv, prior>>
 
 P == INSTANCE FlagDecidePromise
-
-\* A request's own state as it starts.
-Fresh ==
-    /\ who' = "none"
-    /\ ovr' = "none"
-    /\ car' = "none"
-    /\ map' = "unset"
-    /\ call' = "none"
-    /\ timer' = "none"
-    /\ second' = "none"
-    /\ asks' = 0
-    /\ memo' = "none"
-    /\ early' = FALSE
-    /\ reads' = 0
-    /\ got' = "none"
-    /\ sent' = 0
-    /\ sentv' = "none"
-    /\ marks' = 0
-    /\ recorded' = "none"
-    /\ gates' = 0
 
 Init ==
     /\ started = 0
     /\ phase = "idle"
+    /\ jar = [w \in Who |-> "none"]
+    /\ hold = FALSE
+    /\ past = FALSE
+    /\ loaded = FALSE
     /\ who = "none"
     /\ ovr = "none"
     /\ car = "none"
-    /\ map = "unset"
+    /\ spent = FALSE
+    /\ ent = "none"
     /\ call = "none"
     /\ timer = "none"
-    /\ second = "none"
     /\ asks = 0
-    /\ memo = "none"
-    /\ early = FALSE
+    /\ kept = "none"
+    /\ waiting = FALSE
+    /\ memo = None
     /\ reads = 0
     /\ got = "none"
+    /\ noted = 0
+    /\ valued = 0
+    /\ outside = FALSE
+    /\ wrote = "none"
+    /\ viewed = FALSE
     /\ sent = 0
     /\ sentv = "none"
-    /\ marks = 0
-    /\ recorded = "none"
-    /\ gates = 0
-    /\ prior = Nothing
-    /\ held = FALSE
-    /\ open = FALSE
-    /\ streaks = 0
-    /\ said = <<>>
-    /\ unprimed = 0
-    /\ anyearly = FALSE
+    /\ prior = NoPrior
 
 Other(v) == IF v = "control" THEN "treat" ELSE "control"
+\* k1 is in the member's lanes and is held once the holdout is on; k2 is outside its lanes.
+Held(w) == w = "k1"
+InLanes(w) == w # "k2"
+World == <<hold, past, loaded>>
 
-\* Each visitor's bucket: "vt" lands in the treatment, "vc" in the control; nobody gets the control.
-Bucket(v) == IF v = "vt" THEN "treat" ELSE "control"
-NativeOf(v) == IF v = NoOne THEN "control" ELSE Bucket(v)
+Nobody(w) == w = NoOne
 
-\* The native rule for visitor v (with nobody_split, nobody is hashed too; with not_sticky, a later
-\* request lands elsewhere).
-Native(v) ==
-    IF v = NoOne /\ Bug("nobody_split") THEN "treat"
-    ELSE IF v # NoOne /\ Bug("not_sticky") /\ started > 1 THEN Other(NativeOf(v))
-    ELSE NativeOf(v)
+\* The floor, as the declaration says it (no mechanism of the code's): which step decides, and its
+\* value.
+FloorBy(w) ==
+    IF Nobody(w) THEN "no-identity"
+    ELSE IF hold /\ Held(w) THEN "holdout"
+    ELSE IF ~InLanes(w) THEN "layer"
+    ELSE "weights"
+FloorOf(w) == IF FloorBy(w) = "weights" THEN "treat" ELSE "control"
+
+\* The floor the code runs (with nobody_split, nobody is hashed; with lanes_from_registry, the lanes
+\* are drawn over the members the process loaded, so with the other one not loaded the member owns
+\* every lane; with not_sticky, a later chain lands elsewhere).
+Floor(w) ==
+    IF Nobody(w) /\ Bug("nobody_split") THEN [v |-> "treat", by |-> "weights"]
+    ELSE IF FloorBy(w) = "weights" \/ (FloorBy(w) = "layer" /\ Bug("lanes_from_registry") /\ ~loaded)
+    THEN [v |-> IF Bug("not_sticky") /\ started > 1 THEN "control" ELSE "treat", by |-> "weights"]
+    ELSE [v |-> FloorOf(w), by |-> FloorBy(w)]
 
 \* The override a read honors, of o (with ungated, one the gate refuses too; with typo_invents, one
-\* the flag does not declare).
+\* the member does not declare; with override_ignored, none).
 Honored(o) ==
-    IF o = "treat" \/ (o = "blocked" /\ Bug("ungated")) THEN "treat"
+    IF Bug("override_ignored") THEN "none"
+    ELSE IF o = "treat" \/ (o = "blocked" /\ Bug("ungated")) THEN "treat"
     ELSE IF o = "typo" /\ Bug("typo_invents") THEN "typo"
     ELSE "none"
 
-\* What a read decides now, reading with v, o and c.
-Decide(v, o, c) ==
-    LET ov == IF Bug("override_ignored") THEN "none" ELSE Honored(o)
-        src == IF map \in Variants \cup {"typo"} THEN map ELSE "none"
-    IN IF ov # "none" THEN ov
-       ELSE IF c = "control" /\ ~Bug("source_over_carried") THEN "control"
-       ELSE IF src # "none" THEN src
-       ELSE IF c = "control" THEN "control"
-       ELSE Native(v)
-
-\* What the source's answer a leaves on the request (with typo_invents, an undeclared variant too).
+\* What the vendor's answer a leaves (with typo_invents, an undeclared variant too).
 Kept(a) ==
     IF a \in Variants THEN a
     ELSE IF a = "typo" /\ Bug("typo_invents") THEN "typo"
-    ELSE "empty"
+    ELSE "none"
 
-\* The request's source failed (kind "threw" or "timeout"): said unless its streak was (with
-\* said_each_failure, always; with timeout_unsaid, a deadline never is).
-Fail(kind) ==
-    LET says == (~held \/ Bug("said_each_failure")) /\ ~(kind = "timeout" /\ Bug("timeout_unsaid"))
-    IN
-    /\ held' = (held \/ says)
-    /\ said' = IF says THEN Append(said, <<started, kind>>) ELSE said
-    /\ open' = TRUE
-    /\ streaks' = IF open THEN streaks ELSE streaks + 1
+\* The steps above the adapters: an override, a carried value, the schedule (with
+\* vendor_over_carried, the carried value waits below the vendor; with stored_past_end, the schedule
+\* waits below the stored entry).
+Above(o, c) ==
+    IF Honored(o) # "none" THEN [v |-> Honored(o), by |-> "override"]
+    ELSE IF c = "control" /\ ~Bug("vendor_over_carried") THEN [v |-> "control", by |-> "carried"]
+    ELSE IF past /\ ~Bug("stored_past_end") THEN [v |-> "control", by |-> "schedule"]
+    ELSE None
 
-\* The request was served: its streak ends.
-Served ==
-    /\ held' = FALSE
-    /\ open' = FALSE
-    /\ UNCHANGED <<streaks, said>>
+\* The steps after the vendor answered a (kept): the vendor, the stored entry e of visitor w (never
+\* for a held visitor, with stored_before_holdout even then; with stored_skipped_when_spent, not with
+\* the budget spent), then the floor.
+Below(a, w, c, e, s) ==
+    IF a # "none" THEN [v |-> a, by |-> "adapter"]
+    ELSE IF c = "control" THEN [v |-> "control", by |-> "carried"]
+    ELSE IF e \in Variants /\ ~(hold /\ Held(w) /\ ~Bug("stored_before_holdout"))
+            /\ ~(s /\ Bug("stored_skipped_when_spent"))
+    THEN [v |-> e, by |-> "stored"]
+    ELSE IF past THEN [v |-> "control", by |-> "schedule"]
+    ELSE Floor(w)
 
-\* The request was decided by the native rule: nothing above it answered.
-ByNative == memo # "none" /\ ovr # "treat" /\ car = "none" /\ (early \/ map \notin Variants)
+\* An override decision is not recomputable (with override_keyed, it is noted with its value).
+Recomputable(d) == d.by # "override" \/ Bug("override_keyed")
 
-\* The next request starts, once the one before it is done.
-Starts ==
+\* Whether `RECORD` writes the entry for decision d of a self chain: a sticky impure assignment, or
+\* a vendor's or a stored answer, that differs from the entry carried.
+Records(d, c, e) == c = "none" /\ d.by \in {"adapter", "stored", "weights"} /\ d.v # e
+
+\* The chain's first read is decided d: it is noted, and (with recorded_at_read) written at once.
+Decides(d) ==
+    /\ memo' = d
+    /\ waiting' = FALSE
+    /\ reads' = reads + 1
+    /\ got' = d.v
+    /\ noted' = noted + 1
+    /\ valued' = valued + (IF Recomputable(d) THEN 1 ELSE 0)
+    /\ sent' = IF Bug("sends_each_read") THEN sent + 1 ELSE sent
+    /\ sentv' = IF Bug("sends_each_read") THEN d.v ELSE sentv
+    /\ IF Bug("recorded_at_read") /\ Records(d, car, ent)
+       THEN jar' = [jar EXCEPT ![who] = d.v] /\ outside' = TRUE
+       ELSE UNCHANGED <<jar, outside>>
+
+\* The next chain starts, its budget spent or not, once the one before it answered and its vendor
+\* call ended.
+Starts(s) ==
     /\ started < MaxReqs
-    /\ started = 0 \/ (phase = "primed" /\ call \notin {"out", "late"} /\ second # "waiting")
+    /\ phase # "open"
+    /\ call \notin {"out", "late"}
     /\ started' = started + 1
-    /\ phase' = "new"
-    /\ Fresh
-    /\ prior' = IF started > 0 /\ ByNative THEN <<who, memo>> ELSE prior
-    /\ UNCHANGED <<held, open, streaks, said, unprimed, anyearly>>
+    /\ phase' = "open"
+    /\ spent' = s
+    /\ who' = "none"
+    /\ ovr' = "none"
+    /\ car' = "none"
+    /\ ent' = "none"
+    /\ call' = "none"
+    /\ timer' = "none"
+    /\ asks' = 0
+    /\ kept' = "none"
+    /\ waiting' = FALSE
+    /\ memo' = None
+    /\ reads' = 0
+    /\ got' = "none"
+    /\ noted' = 0
+    /\ valued' = 0
+    /\ outside' = FALSE
+    /\ wrote' = "none"
+    /\ viewed' = FALSE
+    /\ sent' = 0
+    /\ sentv' = "none"
+    /\ UNCHANGED <<jar, hold, past, loaded, prior>>
 
-\* The plugin primes the request: its source is asked, with the deadline's timer.
-Primes ==
-    /\ phase = "new"
-    /\ phase' = "priming"
-    /\ map' = "priming"
-    /\ call' = "out"
-    /\ timer' = "set"
-    /\ asks' = asks + 1
-    /\ UNCHANGED <<started, who, ovr, car, second, memo, early, reads, got, sent, sentv, marks,
-                   recorded, gates, prior, held, open, streaks, said, unprimed, anyearly>>
+\* The world changes between chains: the holdout turns on, the schedule ends, the process loads the
+\* other member, or the stored entries are dropped (by `og-a`'s bound or age-out, StoredAssignment's).
+\* What the chain before decided was decided in the old world: it is over.
+Changes(what) ==
+    /\ phase # "open"
+    /\ phase' = "idle"
+    /\ CASE what = "hold" -> ~hold /\ hold' = TRUE /\ UNCHANGED <<past, loaded, jar>>
+         [] what = "past" -> ~past /\ past' = TRUE /\ UNCHANGED <<hold, loaded, jar>>
+         [] what = "loaded" -> ~loaded /\ loaded' = TRUE /\ UNCHANGED <<hold, past, jar>>
+         [] OTHER -> /\ \E w \in Who : jar[w] # "none"
+                     /\ jar' = [w \in Who |-> "none"]
+                     /\ UNCHANGED <<hold, past, loaded>>
+    /\ UNCHANGED <<started, who, ovr, car, spent, ent, call, timer, asks, kept, waiting,
+                   memo, reads, got, noted, valued, outside, wrote, viewed, sent, sentv, prior>>
 
-\* The request is primed a second time: it waits on the first (with second_returns_early, it
-\* returns at once; with second_asks_again, it asks the source again).
-PrimesAgain ==
-    /\ phase \in {"priming", "primed"}
-    /\ second = "none"
-    /\ second' = IF map = "priming" /\ ~Bug("second_returns_early") THEN "waiting" ELSE "returned"
-    /\ asks' = IF Bug("second_asks_again") THEN asks + 1 ELSE asks
-    /\ UNCHANGED <<started, phase, who, ovr, car, map, call, timer, memo, early, reads, got, sent,
-                   sentv, marks, recorded, gates, prior, held, open, streaks, said, unprimed,
-                   anyearly>>
-
-\* The request is read, with visitor v, override o and carried claim c.
-Reads(v, o, c) ==
-    LET first == reads = 0
-        d == Decide(v, o, c)
-        tier == Honored(o) # "none" \/ c = "control"
-    IN
-    /\ phase \in {"new", "primed"} \/ second = "returned"
-    /\ first \/ (who = v /\ ovr = o /\ car = c)
+\* The chain's first read, by visitor w, with override o and carried value c: it decides at once,
+\* or asks the vendor and waits.
+FirstRead(w, o, c) ==
+    /\ phase = "open"
+    /\ reads = 0
+    /\ ~waiting
     /\ started = 1 \/ (o = "none" /\ c = "none")
+    /\ who' = w
+    /\ ovr' = o
+    /\ car' = c
+    /\ ent' = jar[w]
+    /\ LET a == Above(o, c) IN
+       IF a # None
+       THEN /\ Decides(a)
+            /\ UNCHANGED <<call, timer, asks>>
+       ELSE IF ~spent
+       THEN /\ call' = "out"
+            /\ timer' = "set"
+            /\ asks' = 1
+            /\ waiting' = TRUE
+            /\ UNCHANGED <<jar, memo, reads, got, noted, valued, outside, sent, sentv>>
+       ELSE /\ Decides(Below("none", w, c, jar[w], spent))
+            /\ UNCHANGED <<call, timer, asks>>
+    /\ UNCHANGED <<started, phase, hold, past, loaded, spent, kept, wrote, viewed, prior>>
+
+\* A later read returns the memo and notes the vary again (with decides_again, it decides anew from
+\* what is kept; with notes_first_only, it notes nothing; with second_asks_again, it asks the vendor
+\* again).
+ReadsAgain ==
+    LET d == IF Bug("decides_again") THEN Below("none", who, car, jar[who], spent) ELSE memo IN
+    /\ phase = "open"
+    /\ reads > 0
     /\ reads < MaxReads
     /\ reads' = reads + 1
-    /\ marks' = IF first \/ ~Bug("marks_first_only") THEN marks + 1 ELSE marks
-    /\ IF first
-       THEN /\ who' = v
-            /\ ovr' = o
-            /\ car' = c
-            /\ memo' = d
-            /\ got' = d
-            /\ early' = (phase = "new")
-            /\ anyearly' = (anyearly \/ phase = "new")
-            /\ sent' = IF Honored(o) # "none" /\ Bug("override_unsent") THEN 0 ELSE 1
-            /\ sentv' = d
-            /\ recorded' = IF Bug("records_native") THEN Native(v) ELSE d
-            /\ gates' = 1
-            /\ unprimed' = IF phase = "new" /\ ~(tier /\ Bug("unprimed_only_at_source"))
-                           THEN (IF unprimed = 0 \/ Bug("said_each_early")
-                                 THEN unprimed + 1 ELSE unprimed)
-                           ELSE unprimed
-       ELSE /\ got' = IF Bug("decides_again") THEN d ELSE memo
-            /\ sent' = IF Bug("sends_each_read") THEN sent + 1 ELSE sent
-            /\ gates' = IF Bug("gate_each_read") THEN gates + 1 ELSE gates
-            /\ UNCHANGED <<who, ovr, car, memo, early, anyearly, sentv, recorded, unprimed>>
-    /\ UNCHANGED <<started, phase, map, call, timer, second, asks, prior, held, open, streaks,
-                   said>>
+    /\ got' = IF memo.by \in {"override", "carried"} THEN memo.v ELSE d.v
+    /\ noted' = IF Bug("notes_first_only") THEN noted ELSE noted + 1
+    /\ valued' = IF Bug("notes_first_only") \/ ~Recomputable(memo) THEN valued ELSE valued + 1
+    /\ asks' = IF Bug("second_asks_again") /\ ~spent THEN asks + 1 ELSE asks
+    /\ sent' = IF Bug("sends_each_read") THEN sent + 1 ELSE sent
+    /\ UNCHANGED <<started, phase, jar, hold, past, loaded, who, ovr, car, spent, ent, call, timer,
+                   kept, waiting, memo, outside, wrote, viewed, sentv, prior>>
+
+\* The chain answers, a view or not: its persist writes the entry `RECORD` keeps (with
+\* records_kept_out, a holdout's or a layer's control too), and a view sends one exposure of what
+\* was read (with override_unsent, none for an override; a forward chain's carried value is the
+\* root's).
+Answers(view) ==
+    LET rec == Records(memo, car, ent) \/ (Bug("records_kept_out") /\ memo.by \in {"holdout", "layer"} /\ memo.v # ent)
+        counts == view /\ reads > 0 /\ ~(car = "control" /\ memo.by = "carried")
+                  /\ ~(memo.by = "override" /\ Bug("override_unsent")) IN
+    /\ phase = "open"
+    /\ ~waiting
+    /\ phase' = "answered"
+    /\ wrote' = IF rec /\ ~outside THEN memo.v ELSE "none"
+    /\ jar' = IF rec /\ ~outside THEN [jar EXCEPT ![who] = memo.v] ELSE jar
+    /\ viewed' = view
+    /\ sent' = sent + (IF counts THEN 1 ELSE 0)
+    /\ sentv' = IF counts THEN memo.v ELSE sentv
+    /\ prior' = IF memo.by = "weights" THEN [who |-> who, v |-> memo.v, world |-> World] ELSE prior
+    /\ UNCHANGED <<started, hold, past, loaded, who, ovr, car, spent, ent, call, timer, asks, kept,
+                   waiting, memo, reads, got, noted, valued, outside>>
 
 App ==
-    \/ Starts
-    \/ Primes
-    \/ PrimesAgain
-    \/ \E v \in Who, o \in Overrides, c \in Carries : Reads(v, o, c)
+    \/ \E s \in BOOLEAN : Starts(s)
+    \/ \E what \in {"hold", "past", "loaded", "dropped"} : Changes(what)
+    \/ \E w \in Who, o \in Overrides, c \in Carries : FirstRead(w, o, c)
+    \/ ReadsAgain
+    \/ \E view \in BOOLEAN : Answers(view)
 
-\* The source answers a (app code returns or throws). In time, the request keeps what it decided and
-\* is primed (with failure_hangs, a throw leaves it priming for ever); past the deadline, it is
-\* dropped (with late_applies, an answer is kept over the fallback).
-Answers(a) ==
+\* The vendor answers a (app code returns or throws). In time, the read is decided from what it
+\* keeps (with failure_hangs, a throw leaves the read waiting for ever); past the timeout, it is
+\* dropped (with late_applies, kept).
+VendorAnswers(a) ==
     /\ call \in {"out", "late"}
     /\ call' = "ended"
     /\ IF call = "out"
        THEN /\ timer' = "cleared"
+            /\ kept' = Kept(a)
             /\ IF a = "throws" /\ Bug("failure_hangs")
-               THEN UNCHANGED <<phase, map>>
-               ELSE /\ phase' = "primed"
-                    /\ map' = Kept(a)
-            /\ IF a = "throws" THEN Fail("threw") ELSE Served
-       ELSE /\ map' = IF Bug("late_applies") /\ a # "throws" THEN Kept(a) ELSE map
-            /\ UNCHANGED <<phase, timer, held, open, streaks, said>>
-    /\ UNCHANGED <<started, who, ovr, car, second, asks, memo, early, reads, got, sent, sentv,
-                   marks, recorded, gates, prior, unprimed, anyearly>>
+               THEN UNCHANGED <<jar, waiting, memo, reads, got, noted, valued, outside, sent, sentv>>
+               ELSE Decides(Below(Kept(a), who, car, ent, spent))
+       ELSE /\ kept' = IF Bug("late_applies") THEN Kept(a) ELSE kept
+            /\ UNCHANGED <<timer, jar, waiting, memo, reads, got, noted, valued, outside, sent, sentv>>
+    /\ UNCHANGED <<started, phase, hold, past, loaded, who, ovr, car, spent, ent, asks, wrote,
+                   viewed, prior>>
 
-\* The source never answers.
-Hangs ==
+\* The vendor never answers.
+VendorHangs ==
     /\ call \in {"out", "late"}
     /\ call' = "hung"
-    /\ UNCHANGED <<started, phase, who, ovr, car, map, timer, second, asks, memo, early, reads, got,
-                   sent, sentv, marks, recorded, gates, prior, held, open, streaks, said, unprimed,
-                   anyearly>>
+    /\ UNCHANGED <<started, phase, jar, hold, past, loaded, who, ovr, car, spent, ent, timer, asks,
+                   kept, waiting, memo, reads, got, noted, valued, outside, wrote, viewed, sent,
+                   sentv, prior>>
 
-\* The deadline passes: the source still out is let run, and the request falls to the native rule,
-\* primed, and its failure is said (with deadline_never_fires, the timer never fires).
-Fires ==
+\* The vendor's timeout fires while it is out: the call is let run, and the read goes on down the
+\* order with no answer (with deadline_never_fires, the timer never fires).
+TimesOut ==
     /\ timer = "set"
     /\ ~Bug("deadline_never_fires")
     /\ timer' = "fired"
     /\ call' = IF call = "out" THEN "late" ELSE call
-    /\ phase' = "primed"
-    /\ map' = "empty"
-    /\ Fail("timeout")
-    /\ UNCHANGED <<started, who, ovr, car, second, asks, memo, early, reads, got, sent, sentv, marks,
-                   recorded, gates, prior, unprimed, anyearly>>
+    /\ IF waiting THEN Decides(Below("none", who, car, ent, spent))
+       ELSE UNCHANGED <<jar, waiting, memo, reads, got, noted, valued, outside, sent, sentv>>
+    /\ UNCHANGED <<started, phase, hold, past, loaded, who, ovr, car, spent, ent, asks, kept, wrote,
+                   viewed, prior>>
 
-\* The second prime returns, once the first is done.
-Returns ==
-    /\ second = "waiting"
-    /\ map # "priming"
-    /\ second' = "returned"
-    /\ UNCHANGED <<started, phase, who, ovr, car, map, call, timer, asks, memo, early, reads, got,
-                   sent, sentv, marks, recorded, gates, prior, held, open, streaks, said, unprimed,
-                   anyearly>>
-
-\* What is owed: the source call ends (answers or hangs), the deadline's timer fires while set, and
-\* the prime returns.
-Owers == {"source", "timer", "prime"}
+\* What is owed: the vendor's call ends (it answers or hangs) and the read waiting on it is decided;
+\* the timeout's timer fires while set.
+Owers == {"vendor", "timer"}
 Timers == {"timer"}
 Busy(o) ==
-    IF o = "source" THEN call \in {"out", "late"}
-    ELSE IF o = "timer" THEN timer = "set"
-    ELSE P!Priming(map) \/ second = "waiting"
+    IF o = "vendor" THEN call \in {"out", "late"} \/ waiting
+    ELSE timer = "set"
 OwedBy(o) ==
-    \/ o = "source" /\ \E a \in Outcomes : Answers(a)
-    \/ o = "source" /\ Hangs
-    \/ o = "timer" /\ Fires
-    \/ o = "prime" /\ Returns
+    \/ o = "vendor" /\ \E a \in Outcomes : VendorAnswers(a)
+    \/ o = "vendor" /\ VendorHangs
+    \/ o = "timer" /\ TimesOut
 
-Read == reads > 0
-\* The source's answer the request's read is owed: none before priming, else what it kept.
-SourceFor == IF early THEN "none" ELSE map
+\* The chain read the member, and its world has not changed since.
+Read == reads > 0 /\ phase # "idle"
+\* Whether something above the holdout and the schedule decided: an override or a carried value.
+Overridden == memo.by \in {"override", "carried"}
 
 FirstAnswerWins ==
-    P!FirstAnswerWins(Read /\ (early \/ P!Primed(map)), memo,
-                      P!Chain(IF ovr = "treat" THEN "treat" ELSE "none", car, SourceFor,
-                              NativeOf(who)))
-DeclaredOnly == P!DeclaredOnly(Read, memo)
-Sticky == P!Sticky(prior # Nothing /\ ByNative, prior[1] = who, prior[2], memo)
-NoIdNoSplit == P!NoIdNoSplit(ByNative /\ who = NoOne, memo)
-DecidesOnce == P!DecidesOnce(Read, got, memo)
-AskedOnce == P!AskedOnce(asks)
-FallsBack == P!FallsBack(timer = "fired", map)
-OncePerStreak == P!OncePerStreak(Len(said), streaks)
-UnprimedSaid == P!UnprimedSaid(anyearly, unprimed)
-Marked == P!Marked(reads, marks)
-Recorded == P!Recorded(Read, recorded, memo)
-SentOnce == P!SentOnce(Read, sent, sentv, memo)
-GatedOnce == P!GatedOnce(Read, gates)
-PrimeReturns == P!Priming(map) ~> P!Primed(map)
+    P!FirstAnswerWins(Read, memo.v,
+                      P!Chain(IF ovr = "treat" THEN "treat" ELSE "none", car, ~past, kept, ent,
+                              hold /\ Held(who), FloorOf(who)))
+DeclaredOnly == P!DeclaredOnly(Read, memo.v)
+Sticky ==
+    P!Sticky(prior.who # "none" /\ memo.by = "weights",
+             prior.who = who /\ prior.world = World, prior.v, memo.v)
+NoIdNoSplit == P!NoIdNoSplit(Read /\ Nobody(who) /\ ~Overridden /\ kept = "none" /\ ent = "none", memo.v)
+DecidesOnce == P!DecidesOnce(Read, got, memo.v)
+AskedOnce == P!AskedOnce(asks, spent)
+LocalNeverSkipped ==
+    P!LocalNeverSkipped(Read /\ spent /\ ~Overridden /\ ~past /\ ent \in P!Variants /\ ~(hold /\ Held(who)),
+                        memo.v, ent)
+FallsBack == P!FallsBack(timer = "fired", kept)
+NotedWithValue == P!NotedWithValue(reads, noted, valued, memo.by # "override")
+PersistedAtAnswer ==
+    P!PersistedAtAnswer(outside, wrote, phase # "open" /\ Records(memo, car, ent), memo.v)
+SentOnce ==
+    P!SentOnce(viewed /\ reads > 0 /\ ~(car = "control" /\ memo.by = "carried"), sent, sentv, memo.v)
+LaneIndependentOfLoadOrder ==
+    P!LaneIndependentOfLoadOrder(Read /\ ~InLanes(who),
+                                 memo.by \notin {"override", "carried", "adapter", "stored"}, memo.v)
+HoldoutWins ==
+    P!HoldoutWins(Read /\ hold /\ Held(who), memo.by \in {"override", "carried", "adapter"}, memo.v)
+ScheduleWins == P!ScheduleWins(Read /\ past, Overridden, memo.v)
+DecisionComes == ~P!Decided(waiting) ~> P!Decided(waiting)
 ====

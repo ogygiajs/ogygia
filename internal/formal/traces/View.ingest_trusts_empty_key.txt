@@ -1,0 +1,24 @@
+View, with the planted bug ingest_trusts_empty_key: a record with no `og-key` is read as a page that read no vary, so a hit whose key was dropped to fit is a silent zero instead of a walk
+It breaks EdgeHitExposed.
+
+1. It starts.
+     made = {}
+     rids = "none"
+     reqs = <<>>
+     said = 0
+     log = {}
+     exp = {}
+     losses = 0
+     got = {}
+2. Edge.
+     made: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"]}
+     reqs: <<>>
+       -> <<[cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok", via |-> "edge"]>>
+     log: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"]}
+3. Deliver.
+     log: {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"]}
+       -> {}
+     got: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"]}

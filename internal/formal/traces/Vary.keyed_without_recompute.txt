@@ -1,0 +1,21 @@
+Vary, with the planted bug keyed_without_recompute: a vary noted with a value is keyed although its owner cannot recompute it, so a cache shares a render among visitors whose values it never checked
+It breaks NotedWithValue.
+
+1. It starts.
+     reqs = <<>>
+     listed = {}
+     reg = [at |-> "none", owners |-> 0]
+     fc = "none"
+     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, asked |-> "a", got |-> "a"]
+     listq = FALSE
+2. Wire.
+     reg: [at |-> "none", owners |-> 0]
+       -> [at |-> "made", owners |-> 1]
+     fc: "none"
+       -> "entry"
+3. Arrive.
+     reqs: <<>>
+       -> <<[hero |-> "a", other |-> "a", lq |-> FALSE, resq |-> FALSE, ek |-> <<"a">>]>>
+4. Read.
+     last: [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, asked |-> "a", got |-> "a"]
+       -> [listed |-> TRUE, kind |-> "read", noted |-> TRUE, valued |-> TRUE, keyed |-> TRUE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, asked |-> "a", got |-> "a"]

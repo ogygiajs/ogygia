@@ -16,11 +16,23 @@
 \* hole hands back are PageRetry.tla's. A refusal stays at its address: whoever asks there later
 \* is refused at once, with no fetch. A hole's failure, once final, is told (a coded message); a
 \* fetch that lands STALE tells nothing.
+\*
+\* Views (packages/core/src/server/view.ts, the runtime's view id): the page is a stored copy,
+\* rendered for another visitor, so whatever its HTML holds every visitor it is served to holds
+\* alike. Its hole's capability carries `seen`, the varies the page had read by its mint
+\* (`DocReads`), and no view id. Each fetch sends the browser's own view id (`x-ogygia-view`, minted
+\* by the runtime at boot) and the capability; a fetch the server answered (an answer or a kept
+\* fallback) is a view, and it counts the varies the hole's render read (`HoleReads`) less `seen`.
 EXTENDS Prelude, Planted
 
 CONSTANTS Addresses, MaxVisits, MaxFetches, MaxTries, MaxArrivals
 
 Fetches == 1..MaxFetches
+
+\* The varies the page read before its hole's capability was minted, and those the hole's render
+\* reads.
+DocReads == {"page"}
+HoleReads == {"page", "hole"}
 
 \* `current` while the hole asks an address that refused, with no fetch of its own.
 AskedTheAddress == MaxFetches + 1
@@ -39,7 +51,9 @@ P == INSTANCE HolePromise
 HoleMay(to) == to \in Hole!Steps[hole]
 AnswerMay(to) == to \in Answer!Steps[answer]
 
-Unborn == [state |-> "unborn", addr |-> "none", visit |-> 0]
+\* A fetch: its state, the address and lifetime it is for, the view id it sends (`browser`: the
+\* browser's own; `page`: one the stored page carries), and the `seen` its capability carries.
+Unborn == [state |-> "unborn", addr |-> "none", visit |-> 0, view |-> "browser", seen |-> DocReads]
 Started == {f \in Fetches : fetch[f].state # "unborn"}
 First == CHOOSE a \in Addresses : TRUE
 
@@ -108,7 +122,10 @@ Fires ==
             /\ UNCHANGED fetch
        ELSE /\ Cardinality(Started) < MaxFetches
             /\ LET f == Cardinality(Started) + 1 IN
-               /\ fetch' = [fetch EXCEPT ![f] = [state |-> "out", addr |-> addr, visit |-> visit]]
+               /\ fetch' = [fetch EXCEPT ![f] =
+                               [state |-> "out", addr |-> addr, visit |-> visit,
+                                view |-> IF Bug("view_in_capability") THEN "page" ELSE "browser",
+                                seen |-> IF Bug("seen_dropped") THEN {} ELSE DocReads]]
                /\ current' = f
     /\ hole' = "fetching"
     /\ told' = FALSE
@@ -239,6 +256,11 @@ RefusalStays == [][\A f \in Fetches :
                      P!RefusalStays(fetch'[f].addr \in refused)]_vars
 FailureTold == P!FailureTold(hole = "failed", told)
 ToldOnlyItsOwn == [][P!ToldOnlyItsOwn(~told /\ told', hole' = "failed")]_vars
+\* What the server counts of a fetch it answered as a view: the view id it sent, and the hole's
+\* reads less the `seen` its capability carried.
+ViewPerVisitor == \A f \in Fetches : fetch[f].state # "unborn" => P!ViewPerVisitor(fetch[f].view = "page")
+SeenDedupes ==
+    \A f \in Fetches : fetch[f].state # "unborn" => P!SeenDedupes(HoleReads \ fetch[f].seen, DocReads)
 Settles == ~P!Settles(dom = "in" /\ hole \in {"fetching", "retrying"})
                ~> P!Settles(dom = "in" /\ hole \in {"fetching", "retrying"})
 ====

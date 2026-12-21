@@ -1,0 +1,21 @@
+Verdict, with the planted bug app_max_age_on_public_keyed: a proved public answer keeps the app's `max-age`, so a browser keeps one visitor's keyed copy fresh after its values change
+It breaks PublicKeyedNotBrowserFresh.
+
+1. It starts.
+     done = FALSE
+     final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     i = [key |-> "cookie", query |-> "none", edge |-> "equal", grant |-> "grant", app |-> "maxage", targeted |-> FALSE, resp |-> "immutable", soon |-> FALSE]
+     rebuilt = FALSE
+     writers = {}
+     verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+2. Answer.
+     done: FALSE
+       -> TRUE
+     final: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "public", ma |-> 60, sma |-> 300, sie |-> 600], vary |-> {"og-key"}, tgt |-> -1]
+     rebuilt: FALSE
+       -> TRUE
+     writers: {}
+       -> {"core"}
+     verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "public", ma |-> 60, sma |-> 300, sie |-> 600], vary |-> {"og-key"}, tgt |-> -1]

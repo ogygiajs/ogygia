@@ -1,0 +1,21 @@
+Vary, with the planted bug query_as_vary_private: a read of a listed query parameter notes a vary, so every page with one in its URL needs an edge proof and is private without one
+It breaks ResourceIncludesListedQuery.
+
+1. It starts.
+     reqs = <<>>
+     listed = {}
+     reg = [at |-> "none", owners |-> 0]
+     fc = "none"
+     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, asked |-> "a", got |-> "a"]
+     listq = TRUE
+2. Wire.
+     reg: [at |-> "none", owners |-> 0]
+       -> [at |-> "made", owners |-> 1]
+     fc: "none"
+       -> "entry"
+3. Arrive.
+     reqs: <<>>
+       -> <<[hero |-> "a", other |-> "a", lq |-> TRUE, resq |-> TRUE, ek |-> <<"a">>]>>
+4. Read.
+     last: [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, asked |-> "a", got |-> "a"]
+       -> [listed |-> TRUE, kind |-> "read", noted |-> TRUE, valued |-> TRUE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> TRUE, asked |-> "a", got |-> "a"]

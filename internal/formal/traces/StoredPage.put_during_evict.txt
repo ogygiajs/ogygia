@@ -1,20 +1,25 @@
-StoredPage, with the planted bug put_during_evict: a new render's put goes while an evict of its page is out (a clear's, or a stale render's take-back), so that evict lands after it and takes the new page out, or the stale write lands over it (#2921)
+StoredPage, with the planted bug put_during_evict: a ticket made while an evict of its page is out (a clear's, or a commit's evict again, or one a retracting ticket will send) counts as fresh, so it puts, and that evict lands after it and takes the new page out (#2921)
 It breaks Stored.
 
 1. It starts.
      epoch = 0
+     wrote = <<FALSE, FALSE>>
+     node = FALSE
+     leaf = [a |-> -1, b |-> -1]
+     fence = 0
      snap = <<-1, -1>>
      on = <<0, 0>>
+     w = <<"root", "root">>
      ph = <<"idle", "idle">>
      cleared = 0
      ep = <<0, 0>>
-     fl = 0
-     kept = -1
-     stale = <<FALSE, FALSE>>
+     vec = <<"a", "a">>
+     fl = [a |-> 0, b |-> 0, root |-> 0]
+     kept = [a |-> -1, b |-> -1]
+     st = <<0, 0>>
+     gv = <<TRUE, TRUE>>
      got = <<-1, -1>>
      cph = "idle"
-     via = <<"none", "none">>
-     held = -1
      tainted = <<FALSE, FALSE>>
      since = <<0, 0>>
      call = <<"none", "none">>
@@ -26,6 +31,8 @@ It breaks Stored.
 3. Clear.
      epoch: 0
        -> 1
+     fence: 0
+       -> 1
      cph: "idle"
        -> "sent"
 4. Owed by.
@@ -36,8 +43,10 @@ It breaks Stored.
        -> <<"render", "idle">>
      ep: <<0, 0>>
        -> <<1, 0>>
-     fl: 0
-       -> 1
+     fl: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 0, b |-> 0, root |-> 1]
+     st: <<0, 0>>
+       -> <<1, 0>>
      call: <<"landed", "none">>
        -> <<"none", "none">>
 6. Owed by.
@@ -46,15 +55,21 @@ It breaks Stored.
      call: <<"none", "none">>
        -> <<"sent", "none">>
 7. Owed by.
-     held: -1
-       -> 1
+     wrote: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     node: FALSE
+       -> TRUE
+     leaf: [a |-> -1, b |-> -1]
+       -> [a |-> 1, b |-> -1]
      call: <<"sent", "none">>
        -> <<"landed", "none">>
 8. Owed by.
+     node: TRUE
+       -> FALSE
+     leaf: [a |-> 1, b |-> -1]
+       -> [a |-> -1, b |-> -1]
      cph: "sent"
        -> "landed"
-     held: 1
-       -> -1
 9. Owed by.
      cleared: 0
        -> 1
@@ -63,13 +78,11 @@ It breaks Stored.
 10. Owed by.
      ph: <<"put", "idle">>
        -> <<"done", "idle">>
-     fl: 1
-       -> 0
-     kept: -1
-       -> 1
+     fl: [a |-> 0, b |-> 0, root |-> 1]
+       -> [a |-> 0, b |-> 0, root |-> 0]
+     kept: [a |-> -1, b |-> -1]
+       -> [a |-> 1, b |-> -1]
      got: <<-1, -1>>
        -> <<1, -1>>
-     via: <<"none", "none">>
-       -> <<"stored", "none">>
      call: <<"landed", "none">>
        -> <<"none", "none">>

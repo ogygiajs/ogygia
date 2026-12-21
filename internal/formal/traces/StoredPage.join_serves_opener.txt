@@ -1,0 +1,84 @@
+StoredPage, with the planted bug join_serves_opener: a joiner is served the opener's stored copy whatever its value, so a visitor of another value is served the opener's variant (server.ts:651-662)
+It breaks JoinOwnVariant.
+
+1. It starts.
+     epoch = 0
+     wrote = <<FALSE, FALSE>>
+     node = FALSE
+     leaf = [a |-> -1, b |-> -1]
+     fence = 0
+     snap = <<-1, -1>>
+     on = <<0, 0>>
+     w = <<"root", "root">>
+     ph = <<"idle", "idle">>
+     cleared = 0
+     ep = <<0, 0>>
+     vec = <<"a", "a">>
+     fl = [a |-> 0, b |-> 0, root |-> 0]
+     kept = [a |-> -1, b |-> -1]
+     st = <<0, 0>>
+     gv = <<TRUE, TRUE>>
+     got = <<-1, -1>>
+     cph = "idle"
+     tainted = <<FALSE, FALSE>>
+     since = <<0, 0>>
+     call = <<"none", "none">>
+2. Get.
+     ph: <<"idle", "idle">>
+       -> <<"get", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+3. Get.
+     ph: <<"get", "idle">>
+       -> <<"get", "get">>
+     vec: <<"a", "a">>
+       -> <<"a", "b">>
+     call: <<"sent", "none">>
+       -> <<"sent", "sent">>
+4. Owed by.
+     call: <<"sent", "sent">>
+       -> <<"landed", "sent">>
+5. Owed by.
+     ph: <<"get", "get">>
+       -> <<"render", "get">>
+     fl: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 0, b |-> 0, root |-> 1]
+     call: <<"landed", "sent">>
+       -> <<"none", "sent">>
+6. Owed by.
+     ph: <<"render", "get">>
+       -> <<"put", "get">>
+     call: <<"none", "sent">>
+       -> <<"sent", "sent">>
+7. Owed by.
+     call: <<"sent", "sent">>
+       -> <<"sent", "landed">>
+8. Owed by.
+     wrote: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     node: FALSE
+       -> TRUE
+     leaf: [a |-> -1, b |-> -1]
+       -> [a |-> 0, b |-> -1]
+     call: <<"sent", "landed">>
+       -> <<"landed", "landed">>
+9. Owed by.
+     on: <<0, 0>>
+       -> <<0, 1>>
+     ph: <<"put", "get">>
+       -> <<"put", "wait">>
+     call: <<"landed", "landed">>
+       -> <<"landed", "none">>
+10. Owed by.
+     ph: <<"put", "wait">>
+       -> <<"done", "done">>
+     fl: [a |-> 0, b |-> 0, root |-> 1]
+       -> [a |-> 0, b |-> 0, root |-> 0]
+     kept: [a |-> -1, b |-> -1]
+       -> [a |-> 0, b |-> -1]
+     gv: <<TRUE, TRUE>>
+       -> <<TRUE, FALSE>>
+     got: <<-1, -1>>
+       -> <<0, 0>>
+     call: <<"landed", "none">>
+       -> <<"none", "none">>

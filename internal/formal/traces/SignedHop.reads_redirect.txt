@@ -11,4 +11,4 @@ It breaks RedirectFails.
      mem = {}
 2. Hop.
      last: [kind |-> "none"]
-       -> [kind |-> "hop", answer |-> "redirect", elsewhere |-> FALSE, failed |-> FALSE]
+       -> [kind |-> "hop", before |-> {}, answer |-> "redirect", elsewhere |-> FALSE, failed |-> FALSE, who |-> "va", claims |-> {<<"hop", "control">>}, after |-> {}]
