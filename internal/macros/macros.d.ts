@@ -5,7 +5,7 @@ export {}
 
 import type { Stale } from '@ogygia/machine';
 
-import type { Config, Kind, RunDef, Shape, Steps } from '@ogygia/machine';
+import type { Config, DataArgs, Kind, Run, RunDef, Shape, Steps } from '@ogygia/machine';
 
 declare global {
   /** Marks a function, where it is defined, as development only:
@@ -35,10 +35,17 @@ declare global {
    *  calls it fails. Compiles to the function. */
   function $layout<F extends (...args: never[]) => unknown>(fn: F): F;
 
-  /** A machine definition, read and checked at build: as `machine<S>()({ … })` takes it,
-   *  for `@ogygia/machine`'s runtime (`createRun(def)`). A production build carries it
-   *  as data (`compiledRunDef`); dev and rules builds run `runDef` on it, with its checks. */
-  function $machine<S extends Shape<S>>(): <const T extends Steps<S>, const I extends Kind<S>>(
+  /** A machine definition, read and checked at build, for `@ogygia/machine`'s runtime. A
+   *  production build carries it as data (`compiledRunDef`); dev and rules builds run
+   *  `runDef` on it, with its checks. Its machines are made by `$machine.$run(def)`. */
+  const $machine: (<S extends Shape<S>>() => <const T extends Steps<S>, const I extends Kind<S>>(
   	config: Config<S, T, I>
-  ) => RunDef<S, T, I>;
+  ) => RunDef<S, T, I>) & {
+  	/** A new machine of `def`, in its initial state (with its data, when that state has
+  	 *  data). Compiles to the runtime's `createRun(def, data?)`. */
+  	$run<S extends Shape<S>, T extends Steps<S>, I extends Kind<S>>(
+  		def: RunDef<S, T, I>,
+  		...data: DataArgs<S[I]>
+  	): Run<S, T>;
+  };
 }

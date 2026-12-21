@@ -1,4 +1,4 @@
-import { backoffAfter, createRun, graph, random, retryBudget } from '@ogygia/machine';
+import { backoffAfter, graph, random, retryBudget } from '@ogygia/machine';
 import type { Life, MachineGraph, Policy, RetryBudget, Spent } from '@ogygia/machine';
 import { stream } from '../policies.ts';
 
@@ -57,7 +57,7 @@ export class HoleRetries implements PageRetries {
 	readonly #rule: Policy;
 	readonly #life: Life;
 	readonly #budget: RetryBudget;
-	readonly #phase = createRun(page_retry);
+	readonly #phase = $machine.$run(page_retry);
 	#waiting: Waiter[] = [];
 
 	constructor(rule: Policy, life: Life) {

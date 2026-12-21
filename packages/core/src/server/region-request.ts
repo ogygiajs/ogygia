@@ -15,7 +15,6 @@
  * illegal move (a thrown `machine_illegal_move` in dev and tests; refused in production), not a
  * convention (`packages/core/test/region-request-order.test.ts`).
  */
-import { createRun } from '@ogygia/machine';
 import type { RunDef, Run } from '@ogygia/machine';
 
 type States = {
@@ -50,5 +49,5 @@ export type RegionRequest = Run<States, typeof STEPS>;
 
 /** A new request's machine, received. */
 export function create_region_request(): RegionRequest {
-	return createRun(region_request);
+	return $machine.$run(region_request);
 }

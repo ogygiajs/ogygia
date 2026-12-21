@@ -12,7 +12,7 @@ Java, nothing to install past `pnpm install`.
 pnpm formal          # every model at its small sizes, and every planted bug (about 80 s on an
                      # M-series Mac, 100 to 120 s on a CI runner; a turbo task, replayed when
                      # internal/formal is unchanged)
-pnpm formal:write    # make the generated machine modules again, after a machine() changes
+pnpm formal:write    # make the generated machine modules again, after a $machine definition changes
 pnpm lint            # includes the check that the generated modules match the code
 ```
 
@@ -25,7 +25,7 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `internal/formal/promises/`       | What a user is owed, as TLA+ operators, written from the docs (each quotes the line it comes from, and `pnpm lint:test` checks the docs still say it). No mechanism. Never written from the code. |
 | `internal/formal/designs/`        | How the code keeps the promise: one module per primitive, with every call into app code as its own step, what it owes and when each one owed is busy. Each checks the promise's operators.        |
-| `internal/formal/machines/`       | Generated. One module per `machine()` definition in every package, from the definition's own `graph()`. Do not edit.                                                                              |
+| `internal/formal/machines/`       | Generated. One module per `$machine` definition in every package, from the definition's own `graph()`. Do not edit.                                                                               |
 | `internal/formal/traces/`         | Each planted bug's counterexample, step by step, written by `pnpm formal`.                                                                                                                        |
 | `internal/formal/src/models.ts`   | The list of models: the code each stands for, its sizes, its properties, its planted bugs, and `today` (planted bugs the code on main still has).                                                 |
 | `internal/formal/src/machines.ts` | The generator and the match check.                                                                                                                                                                |

@@ -28,7 +28,6 @@ import { plainFlights } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { createRun } from '@ogygia/machine';
 import { code_url_or_refuse, import_code, type CodeUrl } from './code-origins.ts';
 
 // dev and rules builds (a buggify point); folded out of any other
@@ -252,7 +251,7 @@ export function import_again<T>(
 	base?: string
 ): () => Promise<T> {
 	hear_responses();
-	const state = createRun(file_definition);
+	const state = $machine.$run(file_definition);
 	const next = (): Promise<T> => {
 		const s = state.now;
 		if (s.kind === 'loaded') return s.run as Promise<T>;

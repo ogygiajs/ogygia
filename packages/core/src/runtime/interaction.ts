@@ -1,7 +1,6 @@
 import { noop, registry, STALE, type Stale } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
-import { createRun } from '@ogygia/machine';
 import { LoadSlot } from './load-scheduler.ts';
 import { import_again } from './import-again.ts';
 import { linked } from './boot-link.ts';
@@ -268,7 +267,7 @@ export function arm_interaction(
 		warm,
 		fire,
 		owner,
-		arming: createRun(arming_definition),
+		arming: $machine.$run(arming_definition),
 		warmed: false,
 		queued: [],
 		forget: noop

@@ -26,27 +26,27 @@
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
-			"default": "./src/index.ts"
+			"default": "./dist/index.js"
 		},
 		"./vite": {
 			"types": "./dist/vite.d.ts",
-			"default": "./src/vite.ts"
+			"default": "./dist/vite.js"
 		},
 		"./shared": {
 			"types": "./dist/shared-state.d.ts",
-			"default": "./src/shared-state.ts"
+			"default": "./dist/shared-state.js"
 		},
 		"./tools": {
 			"types": "./dist/tools.d.ts",
-			"default": "./src/tools.ts"
+			"default": "./dist/tools.js"
 		},
 		"./internal/messages": {
 			"types": "./dist/messages.d.ts",
-			"default": "./src/messages.ts"
+			"default": "./dist/messages.js"
 		},
 		"./internal/tools": {
 			"types": "./dist/peer-probe.d.ts",
-			"default": "./src/peer-probe.ts"
+			"default": "./dist/peer-probe.js"
 		}
 	},
 	"publishConfig": {
