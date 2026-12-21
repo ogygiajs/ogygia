@@ -24,33 +24,50 @@ import { dedent } from '../../packages/core/src/contract/dedent.ts';
  * The rule, by what a command imports:
  *
  * - A **built package** is a workspace package whose `exports` send the imported subpath into its
- *   `dist/`. Importing it by name at run time (not `import type`) reads `dist/`, which only a
- *   build makes. Importing a package's `src/` (as `internal/checks` lint tests do) needs nothing.
- * - `node <file>` and `node --test <globs>` run those files and what they import by relative path.
- *   A file that starts a shell or a package manager (`sh`, `bash`, `pnpm`, `npx`, or `exec` from
- *   `node:child_process`) runs its project's tasks, so it needs what its project's code imports.
- *   Starting `git`, `gh` or one other file (`process.execPath`) does not count.
+ *   `dist/`. Importing it by name at run time (not `import type`), or importing a path inside a
+ *   member's `dist/`, reads what only a build makes. A package that exports its `src/` (`ogygia`,
+ *   `@ogygia/router`, ...) is read on from that source, so what it imports counts too; a `src/`
+ *   that imports no built package (as `internal/checks` lint tests do) needs nothing.
+ * - `node <file>` and `node --test <globs>` run those files and what they import, and so do the
+ *   values of `--import`, `--require`, `-r` and `--loader`, and `-e` code. A file that starts a
+ *   shell or a package manager (`sh`, `bash`, `pnpm`, `npx`, or `exec` from `node:child_process`)
+ *   runs its project's tasks, so it needs what its project's code imports. Starting `git`, `gh`
+ *   or one other file (`process.execPath`) does not count.
  * - A tool that runs a project's code (`vitest`, `vite`, `playwright test`, a file under
  *   `node_modules`) needs what any source file of that project imports. A project is a directory
  *   with a `package.json`.
  * - `pnpm [run] <script>`, `pnpm -C <dir> <script>`, `pnpm --filter <name> <script>`,
- *   `pnpm test` and `pnpm exec` run the script's own commands in its project, read the same way.
+ *   `pnpm test`, `pnpm exec`, `npm test` and `npm run` run the script's own commands in its
+ *   project, read the same way, as do `bash -c`, `sh -c`, `env`, `nohup` and `timeout`.
  * - `turbo run <task>` builds what it selects (`build`) or what that depends on (a task with
  *   `^build`: `check`, `test`, `e2e`), so it needs nothing itself. Through the root scripts,
  *   `pnpm build:lib`, `pnpm build` and `pnpm run check` build every package; a partial build
  *   (`--filter=x...`) builds only its selection, and `--affected` or `--dry` builds nothing known.
- * - Shell comments are not commands, and a build earlier in the same `run` block counts.
+ * - Shell comments are not commands, a build earlier in the same `run` block counts, a `cd`
+ *   inside `( )` ends at the `)`, and a step runs in its own, its job's or the workflow's
+ *   `defaults.run.working-directory`.
  *
- * Known limit: a file that starts a runner elsewhere (`spawnSync('pnpm', ..., { cwd })`) is read
- * as its own project's code.
+ * Known limits:
+ *
+ * - A file that starts a runner elsewhere is read as its own project's code:
+ *   `.github/scripts/test-report.ts` starts `pnpm exec vitest` in each package (`cwd`), so a
+ *   missing build before it (coverage.yml, tests-report.yml) is not found.
+ * - The lint job needs the build in ways no import shows: `svelte-kit sync` (through
+ *   `kit-sync.ts`) loads a Kit app's vite config, which imports `ogygia/vite`'s `dist/`, and
+ *   oxlint loads its JS plugins from its config.
+ * - Built packages are known by name, not by checkout: e2e.yml's size job builds the base in
+ *   `.size-base`, and that build counts as building this checkout's packages too.
+ * - A step's `if:` is not read, so a build that may be skipped counts. A build inside a heredoc
+ *   is not seen.
  */
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const WORKFLOWS = path.join(ROOT, '.github/workflows');
 
 type Step = { name?: string; run?: string; 'working-directory'?: string };
-type Job = { steps?: Step[]; defaults?: { run?: { 'working-directory'?: string } } };
-type Workflow = { jobs?: Record<string, Job> };
+type Job = { steps?: Step[]; defaults?: Defaults };
+type Defaults = { run?: { 'working-directory'?: string } };
+type Workflow = { defaults?: Defaults; jobs?: Record<string, Job> };
 type Manifest = {
 	name?: string;
 	scripts?: Record<string, string>;
@@ -136,25 +153,49 @@ function targets(exports: unknown, subpath: string): string[] {
 	if (subpath in map) return all(map[subpath]);
 	return Object.entries(map).flatMap(([k, v]) => {
 		const star = k.indexOf('*');
-		return star !== -1 &&
-			subpath.startsWith(k.slice(0, star)) &&
-			subpath.endsWith(k.slice(star + 1))
-			? all(v)
+		const [head, tail] = [k.slice(0, star), k.slice(star + 1)];
+		return star !== -1 && subpath.startsWith(head) && subpath.endsWith(tail)
+			? all(v).map((t) => t.replace('*', subpath.slice(head.length, subpath.length - tail.length)))
 			: [];
 	});
 }
 
-/** The workspace package whose built `dist/` importing `specifier` reads, if any. */
-function built_by(specifier: string): string | undefined {
+/** A file whose imports the check reads. */
+const SOURCE = /\.(m?[jt]s|svelte)$/;
+
+/** What importing a specifier reads: built packages by name, and source files to read on. */
+type Reach = { built: string[]; files: string[] };
+
+/** The workspace member whose `dist/` an absolute path is in, if any. */
+const dist_of = (file: string): string | undefined => {
+	const rel = path.relative(ROOT, file);
+	return MEMBERS.find((p) => rel.startsWith(`${p.dir}/dist/`))?.manifest.name;
+};
+
+/**
+ * What importing `specifier` from the file `from` reads. A workspace package that exports its
+ * `src/` is read on from there, so what its source imports counts too.
+ */
+function reach(from: string, specifier: string): Reach {
+	if (specifier.startsWith('.') || path.isAbsolute(specifier)) {
+		const name = dist_of(path.resolve(path.dirname(from), specifier));
+		if (name !== undefined) return { built: [name], files: [] };
+		const file = resolve_relative(from, specifier);
+		return { built: [], files: file === undefined ? [] : [file] };
+	}
 	const parts = specifier.split('/');
 	const name = specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
 	const project = by_name.get(name);
-	if (project === undefined) return undefined;
+	if (project === undefined) return { built: [], files: [] };
 	const { exports, main } = project.manifest;
 	const rest = specifier.slice(name.length);
 	const found =
 		exports === undefined ? (rest === '' && main ? [main] : []) : targets(exports, `.${rest}`);
-	return found.some((t) => /^(\.\/)?dist\//.test(t)) ? name : undefined;
+	if (found.some((t) => /^(\.\/)?dist\//.test(t))) return { built: [name], files: [] };
+	const files = found
+		.map((t) => path.join(ROOT, project.dir, t))
+		.filter((f) => SOURCE.test(f) && existsSync(f) && statSync(f).isFile());
+	return { built: [], files };
 }
 
 /** Programs that run a project's tasks when a file starts them. */
@@ -263,22 +304,19 @@ function resolve_relative(from: string, specifier: string): string | undefined {
 const project_cache = new Map<string, Set<string>>();
 /** The built packages any source file of a project imports. */
 function project_needs(project: Project): Set<string> {
-	let needs = project_cache.get(project.dir);
-	if (needs !== undefined) return needs;
+	const cached = project_cache.get(project.dir);
+	if (cached !== undefined) return cached;
+	const needs = new Set<string>();
+	project_cache.set(project.dir, needs);
 	const inner = PROJECTS.filter(
 		(p) => p !== project && (project.dir === '.' || p.dir.startsWith(`${project.dir}/`))
 	);
-	needs = new Set(
-		tracked('--', project.dir)
-			.filter(
-				(f) =>
-					/\.(m?[jt]s|svelte)$/.test(f) &&
-					!f.endsWith('.d.ts') &&
-					!inner.some((p) => f.startsWith(`${p.dir}/`))
-			)
-			.flatMap((f) => read_file(path.join(ROOT, f)).bare.flatMap((s) => built_by(s) ?? []))
-	);
-	project_cache.set(project.dir, needs);
+	const files = tracked('--', project.dir)
+		.filter(
+			(f) => SOURCE.test(f) && !f.endsWith('.d.ts') && !inner.some((p) => f.startsWith(`${p.dir}/`))
+		)
+		.map((f) => path.join(ROOT, f));
+	for (const name of files_need(files)) needs.add(name);
 	return needs;
 }
 
@@ -291,16 +329,13 @@ function files_need(files: string[]): Set<string> {
 		if (seen.has(file)) continue;
 		seen.add(file);
 		const read = read_file(file);
-		for (const s of read.bare) {
-			const name = built_by(s);
-			if (name !== undefined) needs.add(name);
+		for (const s of [...read.bare, ...read.relative]) {
+			const { built, files: next } = reach(file, s);
+			for (const name of built) needs.add(name);
+			queue.push(...next);
 		}
 		if (read.starts) {
 			for (const name of project_needs(project_of(path.relative(ROOT, file)))) needs.add(name);
-		}
-		for (const r of read.relative) {
-			const next = resolve_relative(file, r);
-			if (next !== undefined) queue.push(next);
 		}
 	}
 	return needs;
@@ -375,8 +410,11 @@ function commands(text: string): string[][] {
 			if (/\d/.test(src[i + 1] ?? '')) while (/\d/.test(src[i + 1] ?? '')) i++;
 			else drop_next = true;
 		} else if (c === ' ' || c === '\t') end_word();
-		else if ('\n;&|()'.includes(c)) end_command();
-		else word = (word ?? '') + c;
+		else if ('\n;&|'.includes(c)) end_command();
+		else if (c === '(' || c === ')') {
+			end_command();
+			out.push([c]);
+		} else word = (word ?? '') + c;
 	}
 	end_command();
 	return out;
@@ -443,6 +481,13 @@ function effect(words: string[], cwd: string): Effect[] {
 			args.filter((a) => !a.startsWith('-')),
 			cwd
 		);
+	if (cmd === 'nohup') return effect(args, cwd);
+	if (cmd === 'env') return effect(args.slice(args.findIndex((a) => !a.startsWith('-'))), cwd);
+	if (cmd === 'sh' || cmd === 'bash') {
+		const at = args.findIndex((a) => /^-\w*c\w*$/.test(a));
+		return at === -1 ? [] : read_commands(commands(args[at + 1] ?? ''), cwd);
+	}
+	if (cmd === 'npm') return npm(args, cwd);
 	if (cmd === 'pnpm') return pnpm(args, cwd);
 	if (cmd === 'turbo') return turbo(args, cwd);
 	if (cmd === 'node') return node(args, cwd);
@@ -515,55 +560,84 @@ function turbo(args: string[], cwd: string): Effect[] {
 	});
 }
 
+/** `node` flags whose value is a module node loads before the entry. */
+const ENTRY_FLAGS = new Set(['--import', '--require', '-r', '--loader', '--experimental-loader']);
+
 /** `node` flags that take the next word as their value. */
-const NODE_VALUE_FLAGS = new Set([
-	'--import',
-	'--require',
-	'-r',
-	'--loader',
-	'--experimental-loader',
-	'--conditions',
-	'-C',
-	'--env-file'
-]);
+const NODE_VALUE_FLAGS = new Set(['--conditions', '-C', '--env-file', '--input-type']);
+
+/** Reads an `npm` command: `npm test`, `npm run <script>` and `npm exec` as pnpm's. */
+function npm(args: string[], cwd: string): Effect[] {
+	const at = args.findIndex((a) => !a.startsWith('-'));
+	const prefix = args
+		.slice(0, Math.max(at, 0))
+		.flatMap((a, i, all) =>
+			a === '--prefix' || a === '-C'
+				? ['-C', all[i + 1]]
+				: a.startsWith('--prefix=')
+					? ['-C', a.slice(9)]
+					: []
+		);
+	const [sub, ...rest] = at === -1 ? [] : args.slice(at);
+	if (sub === 'test' || sub === 't') return pnpm([...prefix, 'run', 'test', ...rest], cwd);
+	if (sub === 'run' || sub === 'run-script' || sub === 'exec')
+		return pnpm([...prefix, sub === 'exec' ? 'exec' : 'run', ...rest], cwd);
+	return [];
+}
 
 /** Reads a `node` command. */
 function node(args: string[], cwd: string): Effect[] {
+	const from = path.join(ROOT, cwd, '[node].ts');
 	const files: string[] = [];
+	const specs: string[] = [];
 	let test = false;
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
-		if (a === '-e' || a === '--eval' || a === '-p' || a === '--print') {
-			const at = path.join(ROOT, cwd, '[eval].ts');
-			const read = read_source(at, args[i + 1] ?? '');
-			const needs = files_need(read.relative.flatMap((r) => resolve_relative(at, r) ?? []));
-			for (const name of read.bare.flatMap((s) => built_by(s) ?? [])) needs.add(name);
-			return [{ needs }];
+		const [flag, inline] = args[i].split(/=(.*)/s);
+		if (flag === '-e' || flag === '--eval' || flag === '-p' || flag === '--print') {
+			const read = read_source(from, inline ?? args[++i] ?? '');
+			specs.push(...read.bare, ...read.relative);
+			break;
 		}
-		if (a === '--test') test = true;
-		else if (NODE_VALUE_FLAGS.has(a)) i++;
-		else if (!a.startsWith('-')) {
-			const tool = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(a);
+		if (flag === '--test') test = true;
+		else if (ENTRY_FLAGS.has(flag)) {
+			const value = inline ?? args[++i];
+			if (value !== undefined) specs.push(value);
+		} else if (NODE_VALUE_FLAGS.has(flag) && inline === undefined) i++;
+		else if (!flag.startsWith('-')) {
+			const tool = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(args[i]);
 			if (tool !== null) return effect([tool[1], ...args.slice(i + 1)], cwd);
-			files.push(a);
+			files.push(args[i]);
 			if (!test) break;
 		}
 	}
-	const found = files.flatMap((f) =>
-		globSync(f, { cwd: path.join(ROOT, cwd) }).map((g) => path.join(ROOT, cwd, g))
+	const seeds = files.flatMap((f) =>
+		globSync(f, { cwd: path.join(ROOT, cwd) }).map((g) => path.resolve(ROOT, cwd, g))
 	);
-	return [{ needs: files_need(found) }];
+	const needs = new Set<string>();
+	for (const s of specs) {
+		const { built, files: more } = reach(from, s);
+		for (const name of built) needs.add(name);
+		seeds.push(...more);
+	}
+	for (const name of files_need(seeds)) needs.add(name);
+	return [{ needs }];
 }
 
 /** Reads commands in order: a `cd` moves the ones after it. */
 function read_commands(list: string[][], start: string): Effect[] {
+	const outer: string[] = [];
 	let cwd = start;
-	return list.flatMap((words) =>
-		effect(words, cwd).filter((e) => {
-			if (e.cd !== undefined) cwd = e.cd;
-			return e.cd === undefined;
-		})
-	);
+	return list.flatMap((words) => {
+		if (words.length === 1 && words[0] === '(') outer.push(cwd);
+		else if (words.length === 1 && words[0] === ')') cwd = outer.pop() ?? cwd;
+		else {
+			return effect(words, cwd).filter((e) => {
+				if (e.cd !== undefined) cwd = e.cd;
+				return e.cd === undefined;
+			});
+		}
+		return [];
+	});
 }
 
 /** Each step of a workflow that runs code needing a package no earlier command of its job built. */
@@ -572,7 +646,11 @@ function unbuilt(file: string, doc: Workflow): string[] {
 		const built = new Set<string>();
 		return (job.steps ?? []).flatMap((step) => {
 			if (step.run === undefined) return [];
-			const cwd = step['working-directory'] ?? job.defaults?.run?.['working-directory'] ?? '.';
+			const cwd =
+				step['working-directory'] ??
+				job.defaults?.run?.['working-directory'] ??
+				doc.defaults?.run?.['working-directory'] ??
+				'.';
 			let missing = false;
 			for (const e of read_commands(commands(step.run), cwd)) {
 				for (const n of e.build ?? []) built.add(n);
@@ -703,13 +781,18 @@ test('pnpm build and pnpm run check are builds; a commented-out build and a part
 test('a partial build covers a step that needs only what it built', () => {
 	const doc = parse(dedent`
 		jobs:
-		  app:
+		  apps:
 		    steps:
-		      - run: pnpm turbo run build --filter=palaestra^...
-		      - working-directory: apps/palaestra
-		        run: node node_modules/vite/bin/vite.js build
+		      - run: pnpm turbo run build --filter=mfe-shell^... --filter=mfe-cms^... --filter=mfe-dash^...
+		      - run: pnpm --filter @ogygia/federation run e2e:built
+		  too-little:
+		    steps:
+		      - run: pnpm turbo run build --filter=@ogygia/machine...
+		      - run: pnpm --filter @ogygia/federation run e2e:built
 	`) as Workflow;
-	assert.deepEqual(unbuilt('w.yml', doc), []);
+	assert.deepEqual(unbuilt('w.yml', doc), [
+		'w.yml › too-little › pnpm --filter @ogygia/federation run e2e:built'
+	]);
 });
 
 test('a step whose code reads only source is not found: lint and check tests, git scripts', () => {
@@ -739,7 +822,7 @@ function scratch(files: Record<string, string>): string {
 
 test('an import is followed into a package that exports its src, through --import, and into a dist path', () => {
 	const dir = scratch({
-		'router.ts': "import { route } from '@ogygia/router';\nconsole.log(route);\n",
+		'router.ts': "import '@ogygia/router';\n",
 		'plain.ts': 'console.log(1);\n',
 		'dist.ts': "import '../../../packages/core/dist/index.js';\n"
 	});
