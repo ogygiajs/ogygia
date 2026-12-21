@@ -5,7 +5,11 @@
 import { afterEach, expect, inject, test } from 'vitest';
 import { from_b64 } from './b64.ts';
 import { bootDev } from '../../src/runtime/full.ts';
-import { _reset } from '../../src/runtime/frame-store.ts';
+import { _reset, stamp } from '../../src/runtime/frame-store.ts';
+import { write } from '../_frames.ts';
+import { frameAddress } from '../../src/frame.ts';
+import { KEEP_FALLBACK_HTML } from '../../src/keep-fallback-marker.ts';
+import { lake_state } from '../../src/runtime/lakes.ts';
 
 const real_fetch = window.fetch;
 afterEach(() => {
@@ -86,3 +90,29 @@ test.each([
 		);
 	}
 );
+
+test('a remounted swr lake whose refresh fails after its address answered keepFallback() settles', async () => {
+	const out: ((r: Response) => void)[] = [];
+	window.fetch = () => new Promise<Response>((resolve) => out.push(resolve));
+	const kept_lake = (inner: string) =>
+		`<ogygia-region wake="none" remount="swr" when="load" entry="lake-swr-kept" endpoint="${ENDPOINT}">${inner}</ogygia-region>`;
+	document.body.innerHTML = kept_lake('<p>server</p>');
+	bootDev();
+	await new Promise((r) => setTimeout(r, 50));
+	document.body.innerHTML = '';
+	await new Promise((r) => setTimeout(r, 50));
+	const box = document.createElement('div');
+	box.innerHTML = kept_lake('');
+	document.body.append(box);
+	const remounted = box.querySelector('ogygia-region')!;
+	await expect.poll(() => out.length, { timeout: 5_000 }).toBe(1);
+	write({ a: frameAddress(ENDPOINT), v: stamp(), html: KEEP_FALLBACK_HTML });
+	await expect.poll(() => remounted.hasAttribute('data-og-kept'), { timeout: 5_000 }).toBe(true);
+	out[0](new Response('', { status: 500 }));
+	await expect
+		.poll(() => lake_state.lake_settled(remounted), {
+			timeout: 5_000,
+			message: 'no retry follows, so the lake settles on what it shows'
+		})
+		.toBe(true);
+});

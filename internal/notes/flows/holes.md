@@ -90,8 +90,8 @@ answer is not kept any more, and its island wakes`.
 
 ### 5.3 A refetch that fails
 
-Test: `packages/core/test/browser/hole-lifecycle.test.ts` › `a refetch that fails with an answer on
-screen leaves the answer up, tells no holeFailed, and goes back to rest`.
+Test: `packages/core/test/browser/hole-lifecycle.test.ts` › `a hole whose own fetch fails (%i) after
+an answer for its address landed keeps that answer, tells no holeFailed, and rests`.
 
 1. `answered` is on screen; a refetch starts (`fetching`) and fails, or is refused.
 2. With an answer up, `fetching → idle`: no retry loop, the answer on screen is untouched, and the

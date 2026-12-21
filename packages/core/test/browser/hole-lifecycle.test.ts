@@ -166,61 +166,125 @@ test('a refetch that failed does not mark the hole’s first answer a refresh', 
 	expect(hole.hasAttribute('data-hydrated'), 'marked answered').toBe(true);
 });
 
-test('a refetch that fails with an answer on screen leaves the answer up, tells no holeFailed, and goes back to rest', async () => {
-	const E1 = ep('life00000009', 'cHJvcHMx');
-	const refused = ep('life00000009', 'cHJvcHMy');
-	const erred = ep('life00000009', 'cHJvcHMz');
-	window.fetch = async (input) => {
-		const url = String(input);
-		if (url.includes('cHJvcHMy')) return new Response('', { status: 403 });
-		if (url.includes('cHJvcHMz')) return new Response('', { status: 500 });
-		return html('<p data-testid="first">first</p>');
+/** A live region whose ticks render a hole at the address of `endpoint`. */
+function live_host(name: string) {
+	const live = document.createElement('ogygia-region');
+	live.setAttribute('live', '');
+	document.body.append(live);
+	type Live = { applyLive(desc: Record<string, unknown>): Promise<void> };
+	return {
+		hole: () => live.querySelector('ogygia-region')!,
+		tick: (endpoint: string) =>
+			(live as unknown as Live).applyLive({
+				id: `${name}-live`,
+				module: '',
+				props: {},
+				html: plain_hole(endpoint),
+				url: ep(`${name}live`)
+			})
 	};
-	const failed: unknown[] = [];
-	hear({ holeFailed: (e) => void failed.push(e) });
+}
+
+/** Every move of a hole's two machines, as `name: from -> to`, until `off()`. */
+function hole_moves() {
 	const moves: string[] = [];
 	const off = observe((name, from, to) => {
 		if ((name === 'hole' || name === 'hole-answer') && to)
 			moves.push(`${name}: ${from.kind} -> ${to.kind}`);
 	});
-	vi.spyOn(console, 'warn').mockImplementation(() => {});
-	try {
-		const live = document.createElement('ogygia-region');
-		live.setAttribute('live', '');
-		document.body.append(live);
-		bootDev();
-		type Live = { applyLive(desc: Record<string, unknown>): Promise<void> };
-		const tick_with = (endpoint: string) =>
-			(live as unknown as Live).applyLive({
-				id: 'life-live',
-				module: '',
-				props: {},
-				html: plain_hole(endpoint),
-				url: ep('life0002live')
-			});
-		await tick_with(E1);
-		const hole = () => live.querySelector('ogygia-region')!;
-		await expect
-			.poll(() => hole().querySelector('[data-testid="first"]') !== null, { timeout: 5_000 })
-			.toBe(true);
-		for (const endpoint of [refused, erred]) {
-			moves.length = 0;
-			await tick_with(endpoint);
+	return { moves, off };
+}
+
+test.each([403, 500])(
+	'a hole whose own fetch fails (%i) after an answer for its address landed keeps that answer, tells no holeFailed, and rests',
+	async (status) => {
+		const E = ep(`life0000001${status === 403 ? 0 : 1}`);
+		const out: ((r: Response) => void)[] = [];
+		window.fetch = () => new Promise<Response>((resolve) => out.push(resolve));
+		const failed: unknown[] = [];
+		const { moves, off } = hole_moves();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const [el] = insert(plain_hole(E));
+			bootDev();
+			hear({ holeFailed: (e) => void failed.push(e) });
+			await expect.poll(() => out.length, { timeout: 5_000 }).toBe(1);
+			write({ a: frameAddress(E), v: stamp(), html: '<p data-testid="twin">twin</p>' });
 			await expect
-				.poll(() => moves.at(-1), { timeout: 5_000, message: `${endpoint} is asked, and fails` })
+				.poll(() => el.querySelector('[data-testid="twin"]') !== null, { timeout: 5_000 })
+				.toBe(true);
+			out[0](new Response('', { status }));
+			await expect
+				.poll(() => moves.at(-1), { timeout: 5_000, message: 'its own fetch failed' })
 				.toBe('hole: fetching -> idle');
 			await tick(100);
-			expect(moves, 'no retry, and the answer on screen does not move').toEqual([
-				'hole: idle -> fetching',
-				'hole: fetching -> idle'
-			]);
-			expect(hole().querySelector('[data-testid="first"]'), 'the answer stays up').not.toBeNull();
+			expect(out, 'no retry over its answer').toHaveLength(1);
+			expect(el.querySelector('[data-testid="twin"]'), 'the answer stays up').not.toBeNull();
+			expect(failed, 'an answer for its address came, so the hole did not fail').toEqual([]);
+		} finally {
+			off();
+			hear_none();
 		}
-		expect(failed, 'an answer came, so the hole did not fail').toEqual([]);
+	}
+);
+
+test('a hole re-minted at an address that refuses fails and tells holeFailed, though its old address’s answer is still up', async () => {
+	const E1 = ep('life00000012', 'cHJvcHMx');
+	const E2 = ep('life00000012', 'cHJvcHMy');
+	window.fetch = async (input) =>
+		String(input).includes('cHJvcHMy')
+			? new Response('', { status: 403 })
+			: html('<p data-testid="old">old props</p>');
+	const failed: { id: string; reason: string }[] = [];
+	const { moves, off } = hole_moves();
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const host = live_host('life0012');
+		bootDev();
+		hear({ holeFailed: (e) => void failed.push({ id: e.id, reason: e.reason }) });
+		await host.tick(E1);
+		await expect
+			.poll(() => host.hole().querySelector('[data-testid="old"]') !== null, { timeout: 5_000 })
+			.toBe(true);
+		moves.length = 0;
+		await host.tick(E2);
+		await expect
+			.poll(() => moves.at(-1), { timeout: 5_000, message: 'the new address refused' })
+			.toBe('hole: fetching -> failed');
+		expect(failed, 'its answer at the new address never came').toEqual([
+			{ id: 'life00000012', reason: 'forbidden' }
+		]);
 	} finally {
 		off();
 		hear_none();
 	}
+});
+
+test('a hole re-minted at an address whose fetch errs retries it, though its old address’s answer is still up', async () => {
+	const E1 = ep('life00000013', 'cHJvcHMx');
+	const E2 = ep('life00000013', 'cHJvcHMy');
+	let new_asks = 0;
+	window.fetch = async (input) => {
+		if (!String(input).includes('cHJvcHMy')) return html('<p data-testid="old">old props</p>');
+		return ++new_asks === 1
+			? new Response('', { status: 500 })
+			: html('<p data-testid="new">new props</p>');
+	};
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const host = live_host('life0013');
+	bootDev();
+	await host.tick(E1);
+	await expect
+		.poll(() => host.hole().querySelector('[data-testid="old"]') !== null, { timeout: 5_000 })
+		.toBe(true);
+	await host.tick(E2);
+	await expect
+		.poll(() => host.hole().querySelector('[data-testid="new"]') !== null, {
+			timeout: 10_000,
+			message: 'the new address is asked again, and its answer paints'
+		})
+		.toBe(true);
+	expect(new_asks).toBe(2);
 });
 
 test('a refresh that re-mints a hole while its first fetch is out shows the new address’s answer, not the old one', async () => {
