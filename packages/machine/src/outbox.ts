@@ -6,7 +6,8 @@ import { machine_error, report } from './messages.ts';
 import { policy, under_policy, type Policy } from './policy.ts';
 import { buggify } from './ports.ts';
 
-/** Dev and rules builds (buggify points); folded out of any other (../rules-env.d.ts). */
+/** Dev and rules builds (buggify points, argument checks); folded out of any other
+ *  (../rules-env.d.ts). */
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
@@ -61,7 +62,7 @@ class Box<T> implements Outbox<T> {
 	_box: Mailbox | null;
 
 	constructor(o: OutboxOptions<T>) {
-		if (typeof o.send !== 'function')
+		if (RULES && typeof o.send !== 'function')
 			throw machine_error('machine_bad_option', {
 				option: 'send',
 				value: typeof o.send,

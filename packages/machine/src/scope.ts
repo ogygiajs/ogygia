@@ -30,6 +30,10 @@ import { noop } from './noop.ts';
 import { tasks, timers, type TimerHandle } from './ports.ts';
 import { STALE, whole, type Fresh, type Stale } from './stale.ts';
 
+/** Dev and rules builds (argument checks); folded out of any other (../rules-env.d.ts). */
+const RULES =
+	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
+
 // (a runtime without the explicit-resource-management symbols gets the registered ones, as the
 // TypeScript and esbuild `using` helpers do)
 export const DISPOSE: typeof Symbol.dispose =
@@ -233,7 +237,8 @@ export class Life {
 	/** Runs `fn` every `ms` until it closes, with the function that stops sooner (see
 	 *  `Scope.every`). */
 	every(fn: () => void, ms: number): () => void {
-		if (!is_time(ms)) throw machine_error('machine_bad_time', { where: 'every()', ms: String(ms) });
+		if (RULES && !is_time(ms))
+			throw machine_error('machine_bad_time', { where: 'every()', ms: String(ms) });
 		return this._closed ? noop : early(this, put(this, TIMER, timers.every(fn, ms), null, null));
 	}
 
@@ -501,7 +506,7 @@ function hear(
 }
 
 function arm<A>(l: Life, fn: (a?: A) => void, when: When, a?: A): number {
-	if (when !== 'frame' && when !== 'idle' && !is_time(when))
+	if (RULES && when !== 'frame' && when !== 'idle' && !is_time(when))
 		throw machine_error('machine_bad_time', { where: 'timeout()', ms: String(when) });
 	if (l._closed) return -1;
 	let i = -1;
