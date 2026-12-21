@@ -605,6 +605,14 @@
 			"reason": "the matcher that matches nothing, for chunks read only to keep the scan's state: answers false, constant work; rewrite.test.ts's 'matches only in the last chunk' path runs it"
 		},
 		{
+			"id": "packages/content/src/site/components/palette-load.ts > trustedFlights:0~53007e > import_again:0~19981d",
+			"reason": "browser only: the search palette's dynamic import, once per page"
+		},
+		{
+			"id": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe",
+			"reason": "browser only: makes the Record tab's one probe flights, constant work"
+		},
+		{
 			"id": "packages/devtools/src/devtools/profile-store.ts > set_profile > map:0~39039e",
 			"reason": "one profile out of each kept entry (64 at most) while the newest 8 are saved, constant work per entry; devtools-profile-store.test.ts runs it"
 		},
