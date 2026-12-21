@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const OXLINT = path.join(ROOT, 'node_modules/.bin/oxlint');
@@ -81,20 +82,13 @@ const MAKER_CALLS = `<script lang="ts" module>
 </script>
 `;
 
+const SAY = dedent`
+	import { say } from '@ogygia/machine';
+	export const s = say();
+`;
+
 test('a maker whose options the build checks is refused in a Svelte file (it would keep its runtime checks)', () => {
 	assert.deepEqual(reported('packages/demo/src/A.svelte', MAKER_CALLS), [3, 4, 5]);
-	assert.deepEqual(
-		reported(
-			'packages/demo/src/state.svelte.ts',
-			"import { say } from '@ogygia/machine';\nexport const s = say();\n"
-		),
-		[2]
-	);
-	assert.deepEqual(
-		reported(
-			'packages/demo/src/state.ts',
-			"import { say } from '@ogygia/machine';\nexport const s = say();\n"
-		),
-		[]
-	);
+	assert.deepEqual(reported('packages/demo/src/state.svelte.ts', SAY), [2]);
+	assert.deepEqual(reported('packages/demo/src/state.ts', SAY), []);
 });
