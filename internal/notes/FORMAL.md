@@ -1403,10 +1403,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the page's try (#2394) or is given up with the page's other waiting holes (`retrying -> failed`);
   `MaxTries` stands for the policy's tries as one hole sees them, and the page's shared budget, its
   batch of waiting holes and the try a hole hands back are PageRetry's. An answer is painted with
-  the address its fetch asked, and a hole put back with an answer for an address it was re-minted
-  away from arms its schedule (`Connects`, 5.10); since `Fires` also stands for a refresh and may
-  fire from `idle`, no property tells the two apart, and the code's asking is the test's
-  (hole-lifecycle › a re-minted hole taken off and put back…). A frame its old address handed before a re-mint
+  the address its fetch asked. A frame its old address handed before a re-mint
   and still queued paints in the code, where the design calls it STALE and paints nothing (5.8):
   the code records it for its old address, so `FailsOnlyUnanswered` holds; the paint is #3055.
 - **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's
