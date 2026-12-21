@@ -10,8 +10,8 @@
 \* answer stays). With no answer up it is armed; with one, it binds to its address at once and is
 \* handed what the store holds there. Its schedule fires: it binds to its address and is handed the
 \* answer the store holds there, or else fetches it. A refresh re-mints it at a new address: a hole
-\* bound to its address binds to the new one and fetches it at once (a revalidate), leaving the
-\* fetch out at the old one; a hole not bound yet only takes the new address. An answer at its
+\* bound to its address binds to the new one and fetches it at once (a revalidate), and the fetch
+\* out at the old one is called off; a hole not bound yet only takes the new address. An answer at its
 \* address lands from elsewhere (a twin's fetch, a batch, a write): the store keeps it, and a hole
 \* bound there paints it. Each fetch it started lands (the network's step) with an answer, a kept
 \* fallback, a failure or a refusal. A fetch the hole no longer waits on (it left, or was re-minted)
@@ -21,9 +21,12 @@
 \* its schedule again (a revalidate fetches again at once); or the page gives it up (`retrying ->
 \* failed`). A failure with an answer up rests, unless it was its last try. `MaxTries` is the
 \* policy's tries as one hole sees them; the page's shared budget, its batch of waiting holes and the
-\* try a hole hands back are PageRetry.tla's. A refusal fails the hole, and is not held at the
+\* try a hole hands back are PageRetry.tla's. A refusal here is a final one (a whole document, a
+\* redirect, a 403 for anything but another build): it fails the hole, and is not held at the
 \* address once the hole heard it (frame-store.ts `ensure`, #1752): the next ask there fetches. A
-\* hole's failure, once final, is told (a coded message); a fetch called off tells nothing.
+\* 403 that names another build (`sig`, `shape`, `foreign-key`) is asked once more
+\* (`region_other_build`, #1752), which this design leaves out. A hole's failure, once final, is
+\* told (a coded message); a fetch called off tells nothing.
 EXTENDS Prelude, Planted
 
 CONSTANTS Addresses, MaxVisits, MaxFetches, MaxTries, MaxArrivals

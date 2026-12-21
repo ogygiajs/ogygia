@@ -395,7 +395,7 @@ state graph, and after each step compares what the code shows with the design's 
 | PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 1128   | 541   |
 | DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 2006   | 594   |
 | ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 901   | 2336   | 1152  |
-| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 2 fetches, 3 tries, 1 arrival   | 3285   | 5887  | 9269   | 3810  |
+| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival   | 15817  | 35407 | 67007  | 28929 |
 | RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 12571  | 5305  |
 | SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424   | 1485  |
 | PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 24946  | 11931 |
@@ -765,8 +765,10 @@ retrying), its hole-answer machine, what it shows (its fallback or an address's 
 addresses asked for in order, the requests still out (only the hole's own), whether it waits for
 the page's try, and how many times `holeFailed` told its failure, against each time the design's
 `told` turns true. A page whose try never comes (`retry_timer_lost`) is not one it sees: it gives
-the page's try by hand. Its walks take a few seconds to two minutes an engine; its forks and walks
-told apart run in `formal-rig`.
+the page's try by hand. Its sizes are the code's tries (`region_fetch`'s three) and a fetch for
+each, so a hole's last try fails it, told, against the code: there a failure and a refusal reach
+the same state, and the rig lands a failure. Its walks take half a minute to two minutes an
+engine; its forks and walks told apart run in `formal-rig`.
 
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
@@ -1334,9 +1336,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   is older and dropped. Its steps are the code's, as its rig walks them: the schedule fires only
   while armed; a refresh fetches the new address at once (a revalidate) when the hole is bound to
   one, and only moves it when not; a fetch the hole no longer waits on was called off, so it lands
-  as nothing. A refusal is not held at the address once the hole heard it (#1752), so it says
-  nothing of 5.4's twin that asks later: that refusal is the page's early start's, which nobody
-  heard (`early-holes.test.ts`). It does not say yet: twins as holes of their own (5.5, a twin that
+  as nothing. Its refusal is a final one, and is not held at the address once the hole heard it
+  (5.4, #1752): the next ask there fetches; a refusal held for a later ask is the page's early
+  start's, which nobody heard (`early-holes.test.ts`), and a 403 naming another build, asked once
+  more, is left out. It does not say yet: twins as holes of their own (5.5, a twin that
   leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding
   5.5 needs the design over several holes sharing a flight per address), `offline` (a fetch that
   fails while the browser is offline waits for `online`), batches (one fetch for many holes) and

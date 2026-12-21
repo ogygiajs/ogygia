@@ -219,6 +219,10 @@ function seen(el: Element) {
 	};
 }
 
+/** The design's `MaxTries` at the plan's sizes, never the code's: a failure at the last try is
+ *  landed as a failure (a refusal reaches the same state), so the tries are held to the code. */
+let max_tries = 0;
+
 /** How fetch `f` lands, in the step from `s` to `t`: the outcome that leads there. */
 function outcome_of(s: State, t: State, f: number): string {
 	if (t.landed as boolean) return t.answer as string;
@@ -226,7 +230,8 @@ function outcome_of(s: State, t: State, f: number): string {
 		return !(s.told as boolean) && (t.told as boolean) ? 'failed' : 'answered';
 	const hole = t.hole as string;
 	if (hole === 'fetching') return 'refused';
-	if (hole === 'failed') return (t.told as boolean) ? 'refused' : 'failed';
+	if (hole === 'failed')
+		return (t.told as boolean) && (s.tries as number) + 1 < max_tries ? 'refused' : 'failed';
 	if (hole === 'idle' && fetches_of(s)[f - 1]!.beaten && s.answer === t.answer) return 'answered';
 	return 'failed';
 }
@@ -366,6 +371,8 @@ let walked = 0;
 
 /** Walks every one of `plan`'s walks; what differed, each with its walk. */
 export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[]> {
+	max_tries = Number((plan as Plan & { sizes?: Record<string, string> }).sizes?.MaxTries);
+	if (!(max_tries > 0)) throw new Error('formal rig: the plan names no MaxTries');
 	const out: string[] = [];
 	const from = walked;
 	walked += plan.walks.length;

@@ -2264,7 +2264,7 @@ export const MODELS: readonly Model[] = [
 			sizes: {
 				Addresses: '{"a1", "a2"}',
 				MaxVisits: '2',
-				MaxFetches: '2',
+				MaxFetches: '3',
 				MaxTries: '3',
 				MaxArrivals: '1'
 			},

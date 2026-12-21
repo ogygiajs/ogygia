@@ -6,7 +6,7 @@ import { NAME, rig_setup, rig_teardown, walks } from './formal-region-hole-rig.t
 beforeAll(rig_setup);
 afterAll(rig_teardown);
 
-// @why each planted bug's walk waits up to five seconds for the code to show the step it differs at, and drawing each plan takes seconds more (test: test/browser/formal-region-hole-apart.test.ts › each planted bug of RegionHole not in today, walked along, the hole is told apart from)
+// @why each planted bug's walk waits up to five seconds for the code to show the step it differs at, and drawing each plan takes seconds more, minutes on a loaded runner (test: test/browser/formal-region-hole-apart.test.ts › each planted bug of RegionHole not in today, walked along, the hole is told apart from)
 test('each planted bug of RegionHole not in today, walked along, the hole is told apart from', async () => {
 	const missed: string[] = [];
 	for (const bug of await told_here(NAME)) {
@@ -14,4 +14,4 @@ test('each planted bug of RegionHole not in today, walked along, the hole is tol
 		if ((await walks(plan, true)).length === 0) missed.push(bug);
 	}
 	expect(missed, 'planted bugs the code walked along without differing').toEqual([]);
-}, 600_000);
+}, 1_800_000);
