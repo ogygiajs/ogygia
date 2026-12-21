@@ -2,9 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ModuleNode, Plugin, ViteDevServer } from 'vite';
 import { scope, type Scope } from '@ogygia/machine';
+import { OgygiaError } from '../messages/build.ts';
 
 const BACKSLASH = /\\/g;
 const REMOTE_FILE = /\.remote\.(ts|js|mts|mjs)$/;
+/** The longest delay a timer holds. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export type ContentHmrOptions = {
 	/**
@@ -48,7 +51,10 @@ function is_remote_module(id: string) {
  * catalogs refresh. Inert in a build.
  */
 export function content_hmr(options: ContentHmrOptions = {}): Plugin {
-	const debounceMs = Math.max(0, options.hmrDebounceMs ?? 50);
+	const asked = options.hmrDebounceMs ?? 50;
+	if (typeof asked !== 'number' || !Number.isFinite(asked) || asked > MAX_TIMER_MS)
+		throw new OgygiaError('content_hmr_debounce_invalid', { value: String(asked) });
+	const debounceMs = Math.max(0, asked);
 	let root = '';
 	/**
 	 * Each dev server's run of the plugin (its watcher listeners, its debounce), by the server's
