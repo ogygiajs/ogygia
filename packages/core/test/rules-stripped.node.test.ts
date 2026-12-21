@@ -164,3 +164,38 @@ describe('buggify points never ship in a production build', () => {
 		expect(off).not.toContain('noted');
 	}, 60_000);
 });
+
+// @ogygia/machine's argument checks: what ogygia's own code passes them is right by construction,
+// so only dev and rules builds check it. Each is named by its own words (the option or the place,
+// quoted as a string, so a method of the same name or the message table's prose does not count).
+const MACHINE = `${SRC}../../machine/src/`;
+const MACHINE_CHECKS: Record<string, RegExp> = {
+	onRaise: /["'`]onRaise["'`]/,
+	priority: /a number \(higher is sooner\)/,
+	'cache set() keep': /a time in ms of 0 or more["'`]/,
+	'cache set() stamp': /given only to a cache made with a world/,
+	'every()': /where:\s*["'`]every\(\)["'`]/,
+	'timeout()': /where:\s*["'`]timeout\(\)["'`]/,
+	'slot name': /a name that starts with/,
+	'slot name version': /a name with no version in it/,
+	'slot version': /["'`]slot version["'`]/,
+	'outbox send': /["'`]send["'`]/
+};
+const MACHINE_ENTRY = `${dedent`
+	export { Flight, priority_of } from ${JSON.stringify(`${MACHINE}flight.ts`)};
+	export { trusted_cache } from ${JSON.stringify(`${MACHINE}cache.ts`)};
+	export { scope } from ${JSON.stringify(`${MACHINE}scope.ts`)};
+	export { slot } from ${JSON.stringify(`${MACHINE}slot.ts`)};
+	export { outbox } from ${JSON.stringify(`${MACHINE}outbox.ts`)};
+`}\n`;
+
+describe("machine's argument checks never ship in a production build", () => {
+	it('a flight, a cache, a scope, a slot and an outbox: none of them off, every one on', async () => {
+		const off = await build(MACHINE_ENTRY, false);
+		const on = await build(MACHINE_ENTRY, true);
+		for (const [check, words] of Object.entries(MACHINE_CHECKS)) {
+			expect(off, check).not.toMatch(words);
+			expect(on, check).toMatch(words);
+		}
+	}, 60_000);
+});
