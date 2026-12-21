@@ -603,6 +603,69 @@ export const SERVER_WARNINGS = {
 			please report it.
 		`
 	},
+	render_outlived_ttl: {
+		text: (a: { store: string }): string =>
+			`a render of the vary store "${a.store}" took longer than its own freshness, so it was served and not stored.`,
+		details: (): string => prose`
+			A stored copy ages from when its render read its data, so a render slower than the
+			store's \`ttl\` (or one that outlived the \`changesAt\` of a vary it read) is out of date
+			before it could be stored. It was served to its visitor and nothing was written or
+			evicted. Said once until a render of the store is stored again. Make the render faster,
+			or give the store a longer \`ttl\`.
+		`
+	},
+	vary_settle_after_end: {
+		text: (a: { store: string }): string =>
+			`a ticket of the vary store "${a.store}" was settled after it ended, so nothing was stored.`,
+		details: (): string => prose`
+			A ticket's render is its request's: once the request ended (its visitor left, its
+			stream was cut) or the ticket was settled once, the ticket has ended and \`settle\`
+			writes nothing. Call \`settle\` synchronously in the step that sees the render's last
+			chunk, and pass async work (an etag still being hashed) as a promise.
+		`
+	},
+	vary_commit_unproved: {
+		text: (a: { store: string; why: 'timeout' | 'failed'; mayHaveWritten: boolean }): string =>
+			`a commit of the vary store "${a.store}" ended without proving it stored a fresh page (${a.why}${a.mayHaveWritten ? ', and a write may have landed: evicted again' : ''}).`,
+		details: (): string => prose`
+			A ticket's commit writes the page only behind its fence, and records it only once its
+			puts answered and the fence held. This one ended without that proof: \`timeout\` (past
+			\`COMMIT_TIMEOUT_MS\`), or \`failed\` (the entry promise rejected, a mark, fence or node
+			read failed, or a put threw). When \`mayHaveWritten\` is true a write may have landed, so
+			the page was evicted again, at once and after its puts settled. The page renders again
+			on the next miss. See the vary backend's latency and errors.
+		`
+	},
+	vary_evicted_failed: {
+		text: (a: { store: string }): string =>
+			`the \`evicted\` hook of the vary store "${a.store}" rejected: the origin evict stands.`,
+		details: (): string => prose`
+			Every evict of a vary store calls its \`evicted\` hook after the backend evict (the
+			page store fans out to its edges there). It rejected, so the edges may keep their copies
+			until purged or expired; the origin evict stands and \`evict\` still returns what it
+			reached. See the hook's own error.
+		`
+	},
+	postrender_vary_conflict: {
+		text: (a: { store: string }): string =>
+			`a leaf of the vary store "${a.store}" was rendered under other varies than its tree's node says, so it was not served.`,
+		details: (): string => prose`
+			A stored leaf's varies must be the walk's: the varies its nodes name, with the
+			request's values. This one's differ, which a render whose read order changes from one
+			request to the next does (a nondeterministic read order). The request renders without a
+			flight.
+		`
+	},
+	vary_commit_moved_streak: {
+		text: (a: { store: string; streak: number }): string =>
+			`${a.streak} commits of the vary store "${a.store}" in a row were refused because an evict moved their fence: nothing is being stored.`,
+		details: (): string => prose`
+			A commit writes nothing when an evict reached its resource since its render began (a
+			bulk evict, by tags, prefix or vary, reaches every ticket of the store). When bulk
+			evicts arrive faster than renders finish, no render is ever stored. Said once per streak
+			(a stored commit ends it). Batch the evicts, or evict by resource.
+		`
+	},
 	rule_region_answer_shared: {
 		text: (a: { detail: string }): string =>
 			`rule broken, a region answer left without its privacy headers: ${a.detail}`,

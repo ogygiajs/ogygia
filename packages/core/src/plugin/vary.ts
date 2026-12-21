@@ -1,0 +1,210 @@
+/**
+ * THE VARY STORE'S TYPES (internal plugin API): what a cache that keeps renders per vary values
+ * gives core (its backend) and gets from it (a store: `get`, `walk`, `evict`, and the ticket a miss
+ * renders under). Core's own code is `server/vary-store.ts`; the region render cache, the page store
+ * and the peer-doc cache are its instances.
+ *
+ * Times are epoch milliseconds, and so is every entry's `ttl`; only `MetaStore.put`'s `ttl` is in
+ * seconds, as a lease's is.
+ */
+import type { Stale } from '@ogygia/machine';
+
+export type { Stale };
+
+/** What a vary store needs of a vary's owner: its value for a request, and when that value may
+ *  change on its own. The rest of an owner (its carriers, what it persists, its views) is the
+ *  request model's. */
+export interface VaryOwner {
+	/** 'flag@main:', 'cookie:', 'header:', 'visitor:' … the varies it owns start with it. */
+	readonly prefix: string;
+	/** The vary's value for `request`, before any render. undefined: cannot know (the lookup is a
+	 *  miss, the render is per-visitor for it). Absent: the owner's varies are never keyed. */
+	recompute?(request: Request, name: string): string | undefined | Promise<string | undefined>;
+	/** The next instant (epoch ms) at which `recompute(name)` may stop returning `value` without any
+	 *  input changing: a scheduled start or end. Every vary store caps its lifetimes at it. */
+	changesAt?(name: string, value: string): number | undefined;
+}
+
+/** Every open store. */
+export interface VaryStores {
+	/** One per cache: the page store, the region render cache, the peer-doc cache.
+	 *  `evicted`: called by every evict of this store, whoever started it (the app, `varyChanged`, or
+	 *  `settle`'s own re-evict), after the backend evict, with the selector and the resources it
+	 *  reached. `evict` awaits it, and it resolves once the fan-out is queued, never once it is sent.
+	 *  A rejection is said (`vary_evicted_failed`) and undoes nothing: the origin evict stands and
+	 *  `evict` still returns its resources. */
+	open<E>(o: {
+		name: string;
+		backend: VaryBackend<E>;
+		ttl: (e: E) => number;
+		evicted?: (sel: EvictSel, resources: readonly Resource[]) => Promise<void>;
+	}): VaryStore<E>;
+	/** Every open store, by its tag index: a kill switch reaches the region render cache and the
+	 *  peer-doc cache as well as the page store. */
+	evict(
+		sel: { tags: readonly string[] } | { varies: readonly string[] }
+	): Promise<readonly Resource[]>;
+}
+
+export interface VaryStore<E> {
+	/** Walk resource's varies for request (recomputing through owners), then hit, join or open.
+	 *  STALE once `signal` aborts while it waits (the cap, a join): the visitor left. */
+	get(resource: Resource, request: Request, signal: AbortSignal): Promise<Got<E> | Stale>;
+	/** The same walk as `get`, read-only: the varies and values down to the deepest node that
+	 *  exists, opening no flight and writing nothing; null when the resource has no node. */
+	walk(
+		resource: Resource,
+		request: Request
+	): Promise<{ readonly names: readonly string[]; get(name: string): string | undefined } | null>;
+	evict(sel: EvictSel): Promise<readonly Resource[]>;
+}
+
+/** Handed to `evicted` exactly as `evict` was given it (one object, never rebuilt). `inbound` is
+ *  the page store's own mark on an evict that a received thaw started, so its hook does not send
+ *  the thaw back out; core never reads or sets it. */
+export type EvictSel =
+	| { resource: Resource }
+	| { prefix: string }
+	| { tags: readonly string[]; inbound?: true }
+	| { varies: readonly string[] };
+
+/** No `build`: a resource is the same across builds (an evict reaches every build's leaves);
+ *  entries carry their build, and `valid` checks it. `hole`: an edge-stitched hole, walked like a
+ *  page. */
+export type Resource = {
+	kind: 'page' | 'hole' | 'region' | 'peer' | 'remote';
+	id: string;
+	host: string;
+};
+
+export type Got<E> =
+	/** A stored leaf of the request's own values. */
+	| { hit: E; walk: Walk }
+	/** This request renders; it settles the ticket. */
+	| { open: Ticket<E>; walk: Walk }
+	/** Render without a flight: a final miss or a released joiner may still write (a ticket); null
+	 *  when the opener's render was not storable. */
+	| { alone: Ticket<E> | null; walk: Walk };
+
+export interface Ticket<E> {
+	/** Writes the nodes and the leaf, then (after the puts resolve) records them as the flight's
+	 *  answer, which the ticket's one end gives. Writes nothing when an evict reached its resource
+	 *  since the ticket was made (the fence). The render before it is the request's; the commit is
+	 *  the store's, and reaches the backend only through a guard that refuses once its task has
+	 *  ended.
+	 *
+	 *  Called synchronously in the step that sees the render's last chunk; `entry` may be a
+	 *  promise (an etag still being hashed), awaited inside the commit. On a ticket that has ended
+	 *  it writes nothing and says `vary_settle_after_end`. */
+	settle(
+		entry: E | null | PromiseLike<E | null>,
+		reads: VaryReads,
+		tags: readonly string[]
+	): Promise<void>;
+}
+
+/** A walk: the varies of a resource's tree in order, each with the request's value. */
+export type Walk = readonly (readonly [name: string, value: string])[];
+
+/** The read set as the store consumes it: the first per-visitor read, and every vary read in
+ *  first-read order (value, or null for per-visitor). */
+export interface VaryReads {
+	readonly perVisitor: string | null;
+	readonly varies?: ReadonlyMap<string, string | null>;
+}
+
+/** The backend: opaque keys, an index by resource id, and tags. In-memory ships in core; the page
+ *  store's backends ship with `@ogygia/postrender`. */
+export interface VaryBackend<E> {
+	get(key: string): Promise<VaryEntry<E> | null>;
+	readonly caps: BackendCaps;
+	/** `ifOlderThan`: write only if no entry is there, or it is of another build or host, or its
+	 *  `written` is below the number (an entry kept past its TTL for a stale window counts like any
+	 *  other); returns whether it wrote. A leaf's `written` is the writer's time at the put, never
+	 *  the render's start; its put passes `ifOlderThan: started` (the ticket's), so a render
+	 *  replaces only a leaf written before it began, and of renders that began before a leaf was
+	 *  written none replaces it (`Once`). Atomic iff `caps.atomicCompare`; otherwise get-then-put.
+	 *
+	 *  What a put's outcome says, one rule for every backend:
+	 *  - `true`: written.
+	 *  - `false`: not written, the backend knows it, and the key holds another writer's write:
+	 *    `ifOlderThan` failed, or the key's own write rate was exceeded because a write to it just
+	 *    landed. An expected race, never said.
+	 *  - a rejection with `written: false` ({@link NotWritten}): not written, the backend knows it,
+	 *    and it is a fault (throttled, out of memory, refused as invalid). Said; no re-evict.
+	 *  - any other rejection: the outcome is unknown (a timeout, a lost connection). Said, and
+	 *    re-evicted, since it may have landed. */
+	put(key: string, entry: VaryEntry<E>, o: PutOptions): Promise<boolean>;
+	/** Evicts by the resource-id index or by tags; returns the evicted resource ids. */
+	evict(
+		sel: { ids: readonly string[] } | { idPrefix: string } | { tags: readonly string[] }
+	): Promise<readonly string[]>;
+	/** The keys indexed under a resource id (explain, tests). Optional: a backend that cannot list
+	 *  omits it. */
+	keys?(id: string): AsyncIterable<string>;
+	size?(): Promise<{ entries: number; bytes: number }>;
+	/** Small records beside the entries (build marker, leases, evict marks): never indexed by id or
+	 *  tag. */
+	readonly meta: MetaStore;
+}
+
+export interface MetaStore {
+	get(key: string): Promise<string | null>;
+	/** `ttl` in seconds. false: `ifAbsent` and the key exists. Atomic iff the backend's
+	 *  `caps.atomicCompare`; otherwise get-then-put. Never indexed by id or tag. */
+	put(key: string, value: string, o: { ttl: number; ifAbsent?: boolean }): Promise<boolean>;
+	/** ifValue: compare-and-delete, a fenced release (deletes only when the value is still
+	 *  `ifValue`); atomic under the same cap. */
+	delete(key: string, ifValue?: string): Promise<boolean>;
+}
+
+export interface BackendCaps {
+	/** `'native'`: the backend also drops expired entries itself; `'on-read'`: only on read. Either
+	 *  way the store checks every entry's `expires` on every read: a native TTL is only for space. */
+	readonly ttl: 'native' | 'on-read';
+	/** `VaryBackend.put`'s `ifOlderThan` and `MetaStore`'s `ifAbsent`/`ifValue` are atomic. */
+	readonly atomicCompare: boolean;
+	readonly consistency: 'strong' | 'eventual';
+	/** How long a write may stay unseen by another reader: 0 for strong. */
+	readonly lagMs: number;
+	readonly maxValueBytes: number;
+	/** Shared by processes (a write in one is seen by the others). */
+	readonly shared: boolean;
+	/** The longest key the backend takes. The store bounds every entry and `meta` key past it by
+	 *  its SHA-256, so no key is refused for its length. */
+	readonly maxKeyBytes?: number;
+	/** Writes per second one key takes. The store spaces its evict marks to it. */
+	readonly keyWritesPerSec?: number;
+}
+
+export type VaryEntry<E> =
+	/** `expires`: `written + ttl`, the put's own cap (a `changesAt` included); valid checks now <
+	 *  expires on every read, on every backend. */
+	| { kind: 'node'; name: string; build: string; host: string; written: number; expires: number }
+	/** `read`: the ticket's `started`, when the render read its data; every freshness age counts
+	 *  from it. `written`: the put time; only `ifOlderThan` compares it (`Once`). Named `written`,
+	 *  not `created`, so nothing ages from it. */
+	| {
+			kind: 'leaf';
+			varies: Walk;
+			value: E;
+			build: string;
+			host: string;
+			read: number;
+			written: number;
+			expires: number;
+	  };
+
+export interface PutOptions {
+	/** Milliseconds. */
+	readonly ttl: number;
+	readonly id: string;
+	readonly tags: readonly string[];
+	/** See `VaryBackend.put`. */
+	readonly ifOlderThan?: number;
+}
+
+/** A put rejection whose backend knows nothing was written. */
+export interface NotWritten extends Error {
+	readonly written: false;
+}
