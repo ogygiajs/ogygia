@@ -16,7 +16,6 @@
 import { DEV } from 'esm-env';
 import { machine_error, warn_once } from './messages.ts';
 
-/** Dev and rules builds (argument checks); folded out of any other (../rules-env.d.ts). */
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 

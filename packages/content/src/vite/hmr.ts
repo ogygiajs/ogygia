@@ -6,7 +6,6 @@ import { OgygiaError } from '../messages/build.ts';
 
 const BACKSLASH = /\\/g;
 const REMOTE_FILE = /\.remote\.(ts|js|mts|mjs)$/;
-/** The longest delay a timer holds. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export type ContentHmrOptions = {

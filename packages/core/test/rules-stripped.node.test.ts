@@ -165,9 +165,6 @@ describe('buggify points never ship in a production build', () => {
 	}, 60_000);
 });
 
-// @ogygia/machine's argument checks: what ogygia's own code passes them is right by construction,
-// so only dev and rules builds check it. Each is named by its own words (the option or the place,
-// quoted as a string, so a method of the same name or the message table's prose does not count).
 const MACHINE = `${SRC}../../machine/src/`;
 const MACHINE_CHECKS: Record<string, RegExp> = {
 	onRaise: /["'`]onRaise["'`]/,

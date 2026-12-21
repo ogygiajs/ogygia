@@ -30,7 +30,6 @@ import { noop } from './noop.ts';
 import { tasks, timers, type TimerHandle } from './ports.ts';
 import { STALE, whole, type Fresh, type Stale } from './stale.ts';
 
-/** Dev and rules builds (argument checks); folded out of any other (../rules-env.d.ts). */
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 

@@ -6,8 +6,7 @@ import { machine_error, report } from './messages.ts';
 import { policy, under_policy, type Policy } from './policy.ts';
 import { buggify } from './ports.ts';
 
-/** Dev and rules builds (buggify points, argument checks); folded out of any other
- *  (../rules-env.d.ts). */
+/** Dev and rules builds (buggify points); folded out of any other (../rules-env.d.ts). */
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 

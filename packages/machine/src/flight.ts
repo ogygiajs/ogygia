@@ -8,7 +8,6 @@ import { bad_option, report_thrown } from './messages.ts';
 import { under_policy, type Policy } from './policy.ts';
 import { STALE, type Stale } from './stale.ts';
 
-/** Dev and rules builds (argument checks); folded out of any other (../rules-env.d.ts). */
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
