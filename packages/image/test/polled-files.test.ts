@@ -62,8 +62,7 @@ const REBUILD = `
 	fs.writeFileSync('build/index.html', '<h1>one</h1>');
 	process.stdout.write('ready\\n');
 	for (;;) {
-		fs.rmSync('build', { recursive: true });
-		fs.mkdirSync('build');
+		fs.unlinkSync('build/index.html');
 		fs.writeFileSync('build/index.html', '<h1>one</h1>');
 	}
 `;
