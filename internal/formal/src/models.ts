@@ -2267,7 +2267,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'PageRetry',
 		code: ['packages/core/src/runtime/hole-retries.ts'],
-		states: 28905,
+		states: 30095,
 		constants: { N: '3', Attempts: '3', Budget: '2' },
 		invariants: ['BudgetOnlyForFailed', 'CountsOnlyWhatWasSent', 'LetGoTogether'],
 		properties: [],
