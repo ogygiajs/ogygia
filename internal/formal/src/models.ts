@@ -2197,7 +2197,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'RegionHole',
 		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
-		states: 3177,
+		states: 3261,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',
@@ -2205,7 +2205,7 @@ export const MODELS: readonly Model[] = [
 			MaxTries: '2',
 			MaxArrivals: '1'
 		},
-		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold'],
+		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold', 'FailsOnlyUnanswered'],
 		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'ToldOnlyItsOwn'],
 		liveness: ['Settles'],
 		bugs: [
@@ -2250,12 +2250,22 @@ export const MODELS: readonly Model[] = [
 				what: 'a fetch that fails after the hole left, or was re-minted, still says its failure'
 			},
 			{
+				name: 'refusal_fails_answer',
+				breaks: 'FailsOnlyUnanswered',
+				what: 'a refetch refused with an answer on screen fails the hole and tells holeFailed, though its answer came (#3044)'
+			},
+			{
 				name: 'refused_keeps_fetching',
 				breaks: DEADLOCK,
 				what: 'a refused answer leaves the hole fetching with no fetch out, so it never fails or retries'
+			},
+			{
+				name: 'put_back_retry_lost',
+				breaks: 'Settles',
+				what: "a hole put back with an old address's answer, whose fetch failed, is not tried again when the page's try comes: it stays retrying (#3066)"
 			}
 		],
-		today: [],
+		today: [{ bug: 'put_back_retry_lost', issue: 3066 }],
 		unread: {
 			'HolePromise!RefusalStays':
 				"a refusal stays at its address only until a caller hears it (frame-store.ts `ensure`, #1752): every fetch here is the hole's own, heard by it or called off with it, so none stays; the page's early start, which nobody heard yet, is test/browser/early-holes.test.ts's"

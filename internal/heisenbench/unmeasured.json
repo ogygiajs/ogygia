@@ -1778,11 +1778,11 @@
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #put_back",
-			"reason": "browser only: a hole put back with its answer binds again, or paints its own last answer (#336), constant work; proven in packages/core/test/browser/region-orderings.test.ts"
+			"reason": "browser only: a hole put back with its answer binds again, or paints its own last answer (#336), and asks its address when that answer is another's, constant work; proven in packages/core/test/browser/region-orderings.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #put_back > post:0~10e6ee",
-			"reason": "browser only: hands that last answer to the apply in its turn, constant work; proven in packages/core/test/browser/region-orderings.test.ts"
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #answered_here",
+			"reason": "a constant one-liner: whether the answer up is for the hole's address now; proven in packages/core/test/browser/hole-lifecycle.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~e5193e",
@@ -12363,6 +12363,14 @@
 		{
 			"id": "packages/testing/src/index.ts > undo > adopt:0~01319c > [computed]",
 			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
+		},
+		{
+			"id": "packages/content/src/site/components/palette-load.ts > trustedFlights:0~53007e > import_again:0~19981d",
+			"reason": "browser only: the search palette's dynamic import, once per page"
+		},
+		{
+			"id": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe",
+			"reason": "browser only: makes the Record tab's one probe flights, constant work"
 		}
 	]
 }

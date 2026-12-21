@@ -103,7 +103,7 @@ describe('pnpm formal', () => {
 		assert.deepEqual(
 			out.failures.map((f) => f.split(/ \(never_taken\)|: what a model checks/)[0]),
 			[
-				'RegionHole: with no bug planted, the design has 2627 states at its sizes, and its model says 3177',
+				'RegionHole: with no bug planted, the design has 2679 states at its sizes, and its model says 3261',
 				'RegionHole: with no bug planted, Lands(o[2], outcome) at <<1, "kept">> never changes the state',
 				'RegionHole: with no bug planted, Lands(o[2], outcome) at <<2, "kept">> never changes the state'
 			]

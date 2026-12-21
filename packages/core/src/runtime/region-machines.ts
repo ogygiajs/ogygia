@@ -105,8 +105,8 @@ export function create_hole(): Hole {
 
 type AnswerStates = {
 	none: {};
-	answered: {};
-	kept: {};
+	answered: { address: string | null };
+	kept: { address: string | null };
 };
 
 // @why each answer is a visit of its own, a second one too, so the trace sees every answer on screen (test: test/browser/hole-lifecycle.test.ts › a hole answered twice moves once per answer, and the second answer is the one on screen)
@@ -123,7 +123,9 @@ const answer_definition = $machine<AnswerStates>()({
 });
 
 /** What is on screen from a hole's answers. `none`: its fallback. `answered`: an answer is swapped
- *  in. `kept`: it answered `keepFallback()`, so the fallback stands as its answer. */
+ *  in. `kept`: it answered `keepFallback()`, so the fallback stands as its answer. Either is for
+ *  `address`, the frame address the hole was bound to as it painted: once the hole is re-minted at
+ *  another, the answer up is an older call's, not one for where it is now (holes.md 5.8). */
 export type Answer = Run<AnswerStates, typeof answer_steps>;
 
 /** The hole's answer machine as data (internal/notes/flows/holes.md draws it). */

@@ -384,7 +384,7 @@ bench(
 				continue;
 			}
 			hole.$go('idle');
-			answer.$go(i % 5 === 0 ? 'kept' : 'answered');
+			answer.$go(i % 5 === 0 ? 'kept' : 'answered', { address: null });
 			if (answer.$kind === 'kept') continue;
 			wake.$go('armed', { tries: 0 });
 			wake.visit().defer(leave); // (the capture, handed on to `waking`)
