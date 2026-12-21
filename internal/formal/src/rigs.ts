@@ -31,12 +31,14 @@ export function rig_of(name: string): {
 	};
 }
 
-/** What a rig walks: the graph of its design at its sizes with the model's `today` planted, and
- *  the walks that take every pair of its steps one right after the other. */
-export function rig_plan(name: string): Plan {
+/** What a rig walks: the graph of its design at its sizes (or `sizes`, for a rig that walks a
+ *  second shape too) with the model's `today` planted, and the walks that take every pair of its
+ *  steps one right after the other. */
+export function rig_plan(name: string, sizes?: Readonly<Record<string, string>>): Plan {
 	const { rig, today } = rig_of(name);
-	const g = DRAWN.graph(name, rig.sizes, today);
-	return { ...g, walks: walks(g, rig.rests), bugs: today, sizes: rig.sizes };
+	const at = sizes ?? rig.sizes;
+	const g = DRAWN.graph(name, at, today);
+	return { ...g, walks: walks(g, rig.rests), bugs: today, sizes: at };
 }
 
 /** The design without the bug (`today` planted) at some sizes: its graph, each state's key, and

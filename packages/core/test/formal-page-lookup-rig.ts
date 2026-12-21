@@ -30,6 +30,11 @@
  * rig walks every walk twice, giving up by the request at even steps and the deadline at odd ones,
  * then the other way round. A load that ends after its lookup gave up is answered with Kit data.
  *
+ * Every load's data request is answered by ogygia's handle (`answering_lookup`): a load whose handle
+ * never answers frees its place once Kit's fetch settles (`lookup_fetched`), which an abort settles
+ * at once, so its give-up and its end are one step, not the design's two. That branch is
+ * test/render-page-bounded.test.ts's.
+ *
  * What it leaves out: the clock goes back after a deadline (to the last ask's time, before every
  * other deadline), and the 60 s write-off is fired by the step alone, so the lengths of the waits
  * are not held here. test/render-page-bounded.test.ts holds them.
@@ -72,6 +77,10 @@ export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 	await import('../../../internal/formal/src/rigs.ts');
 
 export const NAME = 'PageLookup';
+/** The rig's second sizes, beside its own (3 lookups, 1 place, where a load freed but still counted
+ *  given up shows): 2 places, so a load ends while another of the design's holds its place. At 1
+ *  place the rig's own loads hold every other, and they never end. */
+export const TWO_PLACES = { N: '2', Max: '2' } as const;
 /** A lookup's deadline, from its ask. */
 const DEADLINE_MS = page_facts_policy.deadline;
 /** The rig's clock between two lookups' asks: far shorter than the deadline, so no ask comes

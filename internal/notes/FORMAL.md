@@ -386,7 +386,7 @@ state graph, and after each step compares what the code shows with the design's 
 | StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423   | 1113  |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
-| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place, each walk twice                    | 632    | 1422  | 2958   | 1161  |
+| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice         | 632    | 1422  | 2958   | 1161  |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
@@ -1170,8 +1170,14 @@ step it compares each lookup (idle, waiting, loading, answered, or the miss it s
 stuck miss, a failed load, a request that ended, a deadline in line and a deadline while loading
 apart), its load (started, running, given up holding its place, written off, ended), whether its
 data request was aborted, its deadline and write-off timers, the write-off said, the places held
-and the line's timer. Its sizes are 3 lookups and 1 place: at 2 places a load freed but still
-counted as given up never shows, since a fourth lookup would have to ask. Its walks (about 10 s)
+and the line's timer. It walks two sizes. At 3 lookups and 1 place (the
+model's `rig`), a load freed but still counted as given up shows; at 2 places it never does, since
+a fourth lookup would have to ask. At 1 place the rig's own loads hold every other place and never
+end, so no load ends while another of the design's holds its place; the test walks 2 lookups and 2
+places too (49 states, 98 steps, 182 pairs, 74 walks, under a second), where one does. Every load's
+data request is answered by ogygia's handle: a load whose handle never answers frees its place once
+Kit's fetch settles, which an abort settles at once, so its give-up and its end are one step, and
+that branch is `render-page-bounded.test.ts`'s. Its walks (about 10 s)
 run in core's `node` project on every pull request; its forks and its walks told apart
 (`formal-page-lookup-forks.test.ts`, `formal-page-lookup-apart.test.ts`) run in the `formal-rig`
 job's first part with HydrateDrain's. `no_deadline` and `no_write_off` are `unseen`: each only takes
@@ -1185,7 +1191,9 @@ released; a load freed but still counted given up; no write-off timer; a write-o
 nothing; no deadline while loading; a deadline counted from the load's start; a request that ends
 and does not settle its loading lookup or leaves its lookup in line; a lookup gone from the line
 saying the wrong miss; an answer that frees no place; a settled fetch that frees the place while the
-handle still answers, or a handle answering not marked; and a give-up that frees its place at once.
+handle still answers, or a handle answering not marked; an answer that closes the newest open
+place, not its own, while its own is open (only at 2 places); and a give-up that frees its place at
+once.
 Each was caught. A lookup that ignores the line when it looks for a free place was not: a lookup
 waits in line only while every place is held, so it is the same code.
 
