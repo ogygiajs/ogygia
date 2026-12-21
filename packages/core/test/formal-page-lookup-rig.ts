@@ -231,6 +231,7 @@ class Walk {
 	constructor(n: number, max: number, ask_at: number[]) {
 		reset_page_lookups();
 		holds.clear();
+		timers.clear();
 		said.length = 0;
 		unowned = [];
 		time.now = 0;

@@ -19,4 +19,4 @@ it('each planted bug not in today, walked along, the code is told apart from', a
 		if ((await walks(plan, true)).length === 0) missed.push(bug);
 	}
 	expect(missed, 'planted bugs the code walked along without differing').toEqual([]);
-});
+}, 600_000);

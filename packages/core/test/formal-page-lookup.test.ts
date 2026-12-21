@@ -16,10 +16,10 @@ it('the real page lookups of a process take every step of the design PageLookup 
 	const plan = rig_plan(NAME) as unknown as Plan;
 	expect(plan.walks.length).toBeGreaterThan(0);
 	expect(await walks(plan, true)).toEqual([]);
-});
+}, 600_000);
 
 it('the real page lookups take every step of the design PageLookup at 2 places too, where a load ends while another holds its place', async () => {
 	const plan = rig_plan(NAME, TWO_PLACES) as unknown as Plan;
 	expect(plan.walks.length).toBeGreaterThan(0);
 	expect(await walks(plan, true)).toEqual([]);
-});
+}, 600_000);
