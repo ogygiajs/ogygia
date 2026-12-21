@@ -906,7 +906,7 @@ as the app's code heard it, the places held and the jobs waiting, each put's ans
 answer and the late wait's, the order jobs, sends and handlers started, and each message the code
 said (`machine_queue_start_failed` and `machine_mailbox_handler_failed` by the job or handler
 that threw; any other is a difference). Their walks, forks and walks told apart are about
-100,000 steps and take about 35 s in all (most of it drawing the graphs at three jobs, items or
+310,000 steps and take about 180 s in all (most of it drawing the graphs at three jobs, items or
 handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
 `resume_cuts_line` and `late_wait_ends_turn` are walked). MailboxWaits adds about 610,000 steps
 to the main walks (every pair of its steps) and about 600,000 to its forks and walks told apart,
