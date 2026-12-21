@@ -28,6 +28,10 @@ RefusalStays(at_refused) == ~at_refused
 \* hole that failed (out of tries, or refused) has said so.
 FailureTold(failed, told) == failed => told
 
+\* holes.md 5.3: with an answer up, a refetch that fails goes `fetching -> idle`. The `holeFailed`
+\* hook's docs: "A server island's answer never came". A hole that failed has nothing on screen.
+FailsOnlyUnanswered(failed, answered) == failed => ~answered
+
 \* holes.md 5.7: a failure that lands after the hole left "finds the visit gone and does nothing:
 \* no retry, no message". A message is only ever for the hole's own failure.
 ToldOnlyItsOwn(tells, failed) == tells => failed

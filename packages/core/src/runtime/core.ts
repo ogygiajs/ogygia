@@ -1229,19 +1229,16 @@ class OgygiaRegion extends HTMLElement {
 		const next = ends
 			? GIVE_UP
 			: next_try(!refused && no_response(err), other_build ? denied : attempts, rule);
+		const answered = this.#answer.$kind !== 'none';
 		const offline = next === WAIT_ONLINE;
-		const final = next === GIVE_UP;
+		const final = next === GIVE_UP && !answered;
 		const retries = retries_of(runtime_session.visit);
-		const shared = next >= 0 && !other_build && this.#answer.$kind === 'none';
+		const shared = next >= 0 && !other_build && !answered;
 		this.#region.$move('scheduled', 'connected', this.#region.data);
 		if (!shared) {
 			retries.failed(this);
 			this.#said_failed(err, endpoint, attempts, final, deny, other_build);
-			if (final) return this.#gave_up(revalidate);
-			if (this.#answer.$kind !== 'none') {
-				this.#hole.$go('idle');
-				return;
-			}
+			if (final || answered) return this.#gave_up(revalidate);
 		}
 		let go = true;
 		if (offline) {
@@ -1276,7 +1273,7 @@ class OgygiaRegion extends HTMLElement {
 	}
 
 	#gave_up(revalidate: boolean): void {
-		this.#hole.$go('failed');
+		this.#hole.$go(this.#answer.$kind === 'none' ? 'failed' : 'idle');
 		if (HAS & F_LAKES)
 			lakes.after_fetch_exhausted(this, { revalidate }, () => this.#wake_waiting_regions());
 	}

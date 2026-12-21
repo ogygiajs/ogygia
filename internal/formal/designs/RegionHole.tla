@@ -14,8 +14,9 @@
 \* it up (`retrying -> failed`: the page's tries or its budget are spent). `MaxTries` is the policy's
 \* tries as one hole sees them; the page's shared budget, its batch of waiting holes and the try a
 \* hole hands back are PageRetry.tla's. A refusal stays at its address: whoever asks there later
-\* is refused at once, with no fetch. A hole's failure, once final, is told (a coded message); a
-\* fetch that lands STALE tells nothing.
+\* is refused at once, with no fetch. A failure or a refusal with an answer up rests, untold: the
+\* answer came, so the hole has not failed. A hole's failure, once final, is told (a coded message
+\* and `holeFailed`); a fetch that lands STALE tells nothing.
 EXTENDS Prelude, Planted
 
 CONSTANTS Addresses, MaxVisits, MaxFetches, MaxTries, MaxArrivals
@@ -147,8 +148,9 @@ App ==
 
 \* Fetch f lands. For the hole's own fetch (its lifetime, its address): an answer paints; a failure
 \* retries while nothing is on screen and it has tries left, rests with an answer up, and fails once
-\* out of tries, told; a refusal fails, told. For any other: nothing, told nothing, unless a bug
-\* paints it or tells it. A refusal stays at its address, whoever's fetch it was.
+\* out of tries, told; a refusal rests with an answer up, else fails, told. For any other: nothing,
+\* told nothing, unless a bug paints it or tells it. A refusal stays at its address, whoever's fetch
+\* it was.
 Lands(f, outcome) ==
     /\ fetch[f].state = "out"
     /\ fetch' = [fetch EXCEPT ![f].state = "landed"]
@@ -176,7 +178,8 @@ Lands(f, outcome) ==
                       /\ told' = (hole' = "failed" /\ ~Bug("fail_untold"))
                       /\ UNCHANGED shown
                  [] outcome = "refused" ->
-                      /\ hole' = IF Bug("refused_keeps_fetching") THEN hole ELSE "failed"
+                      /\ hole' = IF answer # "none" /\ ~Bug("refusal_fails_answer") THEN "idle"
+                                 ELSE IF Bug("refused_keeps_fetching") THEN hole ELSE "failed"
                       /\ landed' = FALSE
                       /\ told' = (hole' = "failed")
                       /\ UNCHANGED <<tries, answer, shown>>
@@ -187,14 +190,15 @@ Lands(f, outcome) ==
     /\ UNCHANGED <<dom, visit, addr, arrived>>
     /\ Arrows
 
-\* A hole that asked an address that refused is refused at once (the code's step): failed, told.
+\* A hole that asked an address that refused is refused at once (the code's step): with an answer
+\* up it rests, else it fails, told.
 RefusedAtOnce ==
     /\ hole = "fetching"
     /\ current = AskedTheAddress
     /\ dom = "in"
-    /\ HoleMay("failed")
-    /\ hole' = "failed"
-    /\ told' = TRUE
+    /\ hole' = IF answer # "none" /\ ~Bug("refusal_fails_answer") THEN "idle" ELSE "failed"
+    /\ HoleMay(hole')
+    /\ told' = (hole' = "failed")
     /\ current' = 0
     /\ landed' = FALSE
     /\ UNCHANGED <<dom, visit, addr, tries, answer, shown, fetch, arrived, refused>>
@@ -238,6 +242,7 @@ RefusalStays == [][\A f \in Fetches :
                      fetch[f].state = "unborn" /\ fetch'[f].state = "out" =>
                      P!RefusalStays(fetch'[f].addr \in refused)]_vars
 FailureTold == P!FailureTold(hole = "failed", told)
+FailsOnlyUnanswered == P!FailsOnlyUnanswered(hole = "failed", answer # "none")
 ToldOnlyItsOwn == [][P!ToldOnlyItsOwn(~told /\ told', hole' = "failed")]_vars
 Settles == ~P!Settles(dom = "in" /\ hole \in {"fetching", "retrying"})
                ~> P!Settles(dom = "in" /\ hole \in {"fetching", "retrying"})

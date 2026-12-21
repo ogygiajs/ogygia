@@ -1329,7 +1329,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   answer painted is for the hole's address now (`ForIt`), only an answer changes what it shows
   (`OnlyAnAnswerChangesIt`), no retry runs over an answer (`NoRetryOverAnswer`), a hole off the
   page is at rest (`LeftAtRest`), no fetch goes to an address that refused (`RefusalStays`, 5.4),
-  a hole that failed has said so (`FailureTold`) and a STALE failure says nothing
+  a hole that failed has said so (`FailureTold`), only a hole with nothing on screen fails
+  (`FailsOnlyUnanswered`, 5.3), a STALE failure says nothing
   (`ToldOnlyItsOwn`, 5.7), and a fetch settles (`Settles`). An answer from anywhere may land while
   the hole's own fetch is out. It does not say yet: twins as holes of their own (5.5, a twin that
   leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding

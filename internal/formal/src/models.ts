@@ -2197,7 +2197,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'RegionHole',
 		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
-		states: 11183,
+		states: 9895,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',
@@ -2205,7 +2205,7 @@ export const MODELS: readonly Model[] = [
 			MaxTries: '2',
 			MaxArrivals: '1'
 		},
-		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold'],
+		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold', 'FailsOnlyUnanswered'],
 		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'RefusalStays', 'ToldOnlyItsOwn'],
 		liveness: ['Settles'],
 		bugs: [
@@ -2253,6 +2253,11 @@ export const MODELS: readonly Model[] = [
 				name: 'stale_told',
 				breaks: 'ToldOnlyItsOwn',
 				what: 'a fetch that fails after the hole left, or was re-minted, still says its failure'
+			},
+			{
+				name: 'refusal_fails_answer',
+				breaks: 'FailsOnlyUnanswered',
+				what: 'a refetch refused with an answer on screen fails the hole and tells holeFailed, though its answer came (#3044)'
 			},
 			{
 				name: 'refused_keeps_fetching',
