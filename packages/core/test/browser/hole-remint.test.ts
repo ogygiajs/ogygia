@@ -64,7 +64,7 @@ test('a refresh that re-mints a hole that never fetched leaves it to its own sch
 	expect(calls).toEqual([]);
 });
 
-test('a re-minted hole that has an answer does not retry a failed refresh', async () => {
+test('a re-minted hole whose old address’s answer is up retries a failed refresh at its new address', async () => {
 	const calls: string[] = [];
 	window.fetch = async (input) => {
 		calls.push(String(input));
@@ -79,6 +79,15 @@ test('a re-minted hole that has an answer does not retry a failed refresh', asyn
 		.toBe(true);
 	await tick_with(hole(ep('remint000003', 'cHJvcHMy')));
 	await expect.poll(() => calls.length, { timeout: 5_000 }).toBe(2);
-	await tick(1_500);
-	expect(calls).toHaveLength(2);
+	await expect
+		.poll(() => calls.length, {
+			timeout: 5_000,
+			message: 'the answer up is the old address’s: the new one still owes its own'
+		})
+		.toBe(3);
+	expect(calls[2]).toContain('cHJvcHMy');
+	expect(
+		document.querySelector('[data-answer]'),
+		'the old answer stays up meanwhile'
+	).not.toBeNull();
 });

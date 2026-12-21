@@ -50,19 +50,4 @@ It breaks Settles.
        -> 1
      hole: "fetching"
        -> "retrying"
-7. Remints.
-     addr: "a1"
-       -> "a2"
-8. Remints.
-     addr: "a2"
-       -> "a1"
-9. Remints.
-     addr: "a1"
-       -> "a2"
-10. Remints.
-     addr: "a2"
-       -> "a1"
-11. Remints.
-     addr: "a1"
-       -> "a2"
-Then it goes back to step 6, and round again for ever.
+Then nothing more happens, for ever.
