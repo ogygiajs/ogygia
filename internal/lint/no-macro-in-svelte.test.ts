@@ -71,3 +71,30 @@ test('a plain .ts file and a file outside package source are not linted', () => 
 	assert.deepEqual(reported('packages/demo/src/state.ts', MODULE), []);
 	assert.deepEqual(reported('apps/demo/src/state.svelte.ts', MODULE), []);
 });
+
+const MAKER_CALLS = `<script lang="ts" module>
+	import { flights, plainQueue as slots, STALE, type Flights } from '@ogygia/machine';
+	const a = flights({ name: 'a', run: () => 1 });
+	const b = flights.keyed<string>()({ name: 'b', run: (k: string) => k });
+	const c = slots({ name: 'c', max: 2 });
+	const d: Flights<number> | typeof STALE = a;
+</script>
+`;
+
+test('a maker whose options the build checks is refused in a Svelte file (it would keep its runtime checks)', () => {
+	assert.deepEqual(reported('packages/demo/src/A.svelte', MAKER_CALLS), [3, 4, 5]);
+	assert.deepEqual(
+		reported(
+			'packages/demo/src/state.svelte.ts',
+			"import { say } from '@ogygia/machine';\nexport const s = say();\n"
+		),
+		[2]
+	);
+	assert.deepEqual(
+		reported(
+			'packages/demo/src/state.ts',
+			"import { say } from '@ogygia/machine';\nexport const s = say();\n"
+		),
+		[]
+	);
+});
