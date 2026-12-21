@@ -371,7 +371,7 @@ let walked = 0;
 
 /** Walks every one of `plan`'s walks; what differed, each with its walk. */
 export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[]> {
-	max_tries = Number((plan as Plan & { sizes?: Record<string, string> }).sizes?.MaxTries);
+	max_tries = Number(plan.sizes?.MaxTries);
 	if (!(max_tries > 0)) throw new Error('formal rig: the plan names no MaxTries');
 	const out: string[] = [];
 	const from = walked;
