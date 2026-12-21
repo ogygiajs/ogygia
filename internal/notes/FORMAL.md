@@ -369,7 +369,7 @@ state graph, and after each step compares what the code shows with the design's 
   drain is let go and must have no turn left to give.
 - Of HydrateDrain, the rig covers what giving a turn does (the drain's own `retire`, `stop_loading`
   and `stop_snapshot`, and a teardown dropping a region's turns), never the drain's order: which
-  turn it gives first, one per task, and its timers are HydrateDrain's alone.
+  turn it gives first, one per task, and its timers are HydrateDrain's rig's alone.
 - A step the code cannot take as the design does fails the test, with the walk, the step and both
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
@@ -385,6 +385,7 @@ state graph, and after each step compares what the code shows with the design's 
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 898    | 1888  | 3365   | 1184  |
 | StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423   | 1113  |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
+| HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
@@ -1127,6 +1128,26 @@ rig's own body's), and the rig compares the count with the design's `closed` and
 its plant can break it, and the rig compares `closed` through that spy and `late` through what the
 network holds and what each address shows, where `late_written` writes its parcel.
 
+The hydrate drain's rig, HydrateDrain, runs in Node beside BatchStream's and walks the real hydrate
+turn queue (`packages/core/src/runtime/schedule.ts`). Each walk registers two fresh regions in their
+order; the rig is the browser around the queue: it sends each region's viewport report
+(`watch_viewport`) at the design's step, runs the drain's task (`scheduler.yield`) at the design's
+step, and fires the drain's timer only at the design's, where the delay the code set must have run
+out on the rig's clock. Time is the rig's (`clock.mono`): the design ages each turn on its own,
+which one clock cannot do for turns asked in another order, so each walk's turns are asked at times
+set apart in the order that walk ages them, and the clock reads the end of the hold of the last turn
+aged. A turn not aged so reads as asked after now, as no turn of a page is (a turn asked within
+48 ms of another cannot be past its 1 s hold while the other still waits for its snapshot), and the
+waits' lengths are held by `test/schedule-turns.test.ts`, not by the rig. After each step it
+compares each region's turn (none, waiting, given, or handed back as it left), whether its code
+loads, whether its viewport snapshot is watched, whether a drain task is queued, whether a timer is
+set, and `turns_counted`. Each walk ends with every region leaving and the drain run to rest. Its
+walks (a few seconds) run in core's `node` project on every pull request; its forks and its walks
+told apart (`formal-hydrate-drain-forks.test.ts`, `formal-hydrate-drain-apart.test.ts`) run in the
+`formal-rig` job's first part with BatchStream's. The rig showed the design wrong in two places,
+fixed there: a region given its turn stops loading its code (the drain's `stop_loading`) and its
+snapshot stops (`stop_snapshot`), so it reports no scroll and holds no turn below the fold.
+
 The late stream's rig, LateStream, runs in Node in the router's own tests and walks the real
 `stream_document`, `until_drained`, `merge_chunks`, `page_slot_chunks` and `late_region_chunks`
 (`packages/router/src/stream.ts`), composed as router.ts composes them. The page generator is the
@@ -1181,10 +1202,10 @@ by construction and hears nothing from another plugin's failed `writeBundle`, so
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
-LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+HydrateDrain, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
-CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry, HydrateDrain and PageLookup
+CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry and PageLookup
 are unrigged.
 
 ## Read a trace
