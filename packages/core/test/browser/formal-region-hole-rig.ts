@@ -222,7 +222,7 @@ function wanted(t: State, shows: string, times_told: number) {
 		face: shows,
 		asked: out.filter((f) => f.state !== 'unborn').map((f) => f.addr),
 		out: (t.current as number) === 0 ? [] : [out[(t.current as number) - 1]!.addr],
-		waits: t.dom === 'in' && hole === 'retrying' ? 1 : 0,
+		waits: t.dom === 'in' && hole === 'retrying' && !(t.stuck as boolean) ? 1 : 0,
 		told: times_told
 	};
 }

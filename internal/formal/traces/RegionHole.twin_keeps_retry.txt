@@ -3,6 +3,7 @@ It breaks NoRetryOverAnswer.
 
 1. It starts.
      landed = FALSE
+     stuck = FALSE
      current = 0
      answer = "none"
      dom = "out"
