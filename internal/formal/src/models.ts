@@ -89,6 +89,18 @@ function wake_pending(s: Readonly<Record<string, unknown>>): boolean {
 	);
 }
 
+/** VaryTree: no evict out, and every request answered or gone with its ticket ended (a commit
+ *  half done is still to be compared where its puts land). */
+function vary_tree_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const q = s.q as { ph: string; tk: string }[];
+	return (
+		s.ev === 'idle' &&
+		q.every(
+			(x) => ['idle', 'done', 'gone'].includes(x.ph) && !['rendering', 'committing'].includes(x.tk)
+		)
+	);
+}
+
 /** ImageBuildEnd: no end out, and every app build's hooks over (or its first round failed, or it
  *  rebuilt since): an app build whose last hook is still to come is half done. */
 function image_build_rests(s: Readonly<Record<string, unknown>>): boolean {
@@ -3311,7 +3323,7 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/server/vary-commit.ts',
 			'packages/core/src/server/vary-plan.ts'
 		],
-		states: 70639,
+		states: 59951,
 		constants: { MaxReqs: '3', Cap: '2', Ttl: '2', MaxTime: '2' },
 		invariants: [
 			'NeverWrongLeaf',
@@ -3519,8 +3531,22 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			'the code this design stands for (vary-store.ts, vary-commit.ts) lands in this pull request after it; its real-code rig, packages/core/test/formal-vary-tree-rig.ts, lands with vary-store.ts'
+		rig: {
+			sizes: { MaxReqs: '2', Cap: '2', Ttl: '2', MaxTime: '2' },
+			rests: vary_tree_rests,
+			test: 'packages/core/test/formal-vary-tree.test.ts',
+			apart: 'packages/core/test/formal-vary-tree-apart.test.ts',
+			bug_sizes: {
+				// at a cap of 2, two requests never meet it
+				opener_skips_cap: { Cap: '1' }
+			},
+			unseen: {
+				joiners_unbounded:
+					"a released joiner meets the cap only as the third render of a key (at a cap of one no request joins), and the design's graph at three requests overflows the checker's stack as it is dumped; vary-store.test.ts's 'visitors arriving one by one after each streamed opener's headers leave never run more than STREAM_RENDERS_PER_KEY renders of the key' holds it",
+				remote_id_collides:
+					"the rig's backend holds one resource, so no other resource's leaf sits at a key this one reads: the design's colliding leaf is one no step of the rig can put there. vary-store.test.ts's 'two remote payloads that share a backend key never serve each other's answer' holds it"
+			}
+		}
 	},
 	{
 		name: 'StreamedStore',

@@ -386,6 +386,7 @@ state graph, and after each step compares what the code shows with the design's 
 | StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423   | 1113  |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
+| VaryTree          | `packages/core/test/formal-vary-tree.test.ts`                     | 2 requests, a cap of 2 renders, a ttl of 2 ticks       | 27650  | 52753 | 94737  | 27930 |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
@@ -1149,6 +1150,35 @@ told apart (`formal-hydrate-drain-forks.test.ts`, `formal-hydrate-drain-apart.te
 `formal-rig` job's first part with BatchStream's. The rig showed the design wrong in two places,
 fixed there: a region given its turn stops loading its code (the drain's `stop_loading`) and its
 snapshot stops (`stop_snapshot`), so it reports no scroll and holds no turn below the fold.
+
+The vary tree's rig, VaryTree, runs in Node and walks the real vary store
+(`packages/core/src/server/vary-store.ts`, its commit's body in `vary-commit.ts` and its plan in
+`vary-plan.ts`). Two stores share the rig's backend and its `meta`, each on its own clock (the
+first a tick ahead): the first takes the requests and evicts, the second evicts only. The backend
+answers each call at the design's step: a root read (and every `meta` read) as it is sent, missing a
+stored entry on a lagging backend when the design's walk did; a leaf read held until the design
+lands it and answers it; each put held until the design lands it, fails it (`NotWritten`, an
+unknown outcome) or loses it; the app's evict's mark, backend evict and `evicted` hook held for the
+design's evict steps, while a commit's evicts again run whole in their step. Requests are the rig's,
+each with a scope that owns its render; the commit's task timeout and its ticket's twice bound are
+the rig's timers, fired at the design's step; the store's rules-tier holds (`StepHold`) keep a
+joiner from hearing its flight, a visitor at the cap from walking again, and a commit from going on
+past its puts, its end or its wait for its puts until the design's step. After each step it compares
+the backend's entries (and the tags and ttl each was put with), the edge's copy, the evicts running
+(the first store's, and the second's by its mark), each key's flight and count, each request's
+ticket state, its wait, its answer and whether `vary_commit_unproved` was said for it, and the puts
+each commit has out. Its walks (about a minute) run in core's `node` project on every pull request;
+its forks and its walks told apart (`formal-vary-tree-forks.test.ts`,
+`formal-vary-tree-apart.test.ts`) run in the `formal-rig` job's first part. It found two bugs in the
+code, fixed before it landed: a commit planned only the nodes past its walk, so a walk whose node an
+evict took out since stored a leaf no walk reaches; and an evict's "done" mark overwrote the
+"running" mark of an evict still running (now it puts that mark back). It showed the design too fine
+in one place, fixed there: the first process's evict answers its mark, bumps the fence and drops
+the flights in one step, with no await between them, and an unshared one bumps and drops as it
+starts. Two planted bugs are unseen, each held by `vary-store.test.ts`: `remote_id_collides` (the
+rig's backend holds one resource) and `joiners_unbounded` (a released joiner meets the cap only as a
+key's third render, and the design's graph at three requests overflows the checker's stack as it is
+dumped).
 
 The late stream's rig, LateStream, runs in Node in the router's own tests and walks the real
 `stream_document`, `until_drained`, `merge_chunks`, `page_slot_chunks` and `late_region_chunks`

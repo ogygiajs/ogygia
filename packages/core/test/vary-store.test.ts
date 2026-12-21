@@ -1,0 +1,739 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { scope, STALE, type Scope } from '@ogygia/machine';
+import { vary_key, vary_tag } from '../src/server/vary-key.ts';
+import { memory_backend } from '../src/server/vary-memory.ts';
+import {
+	COMMIT_TIMEOUT_MS,
+	STREAM_RENDERS_PER_KEY,
+	VARY_MOVED_STREAK,
+	ticket_headers_left,
+	ticket_stored,
+	vary_stores,
+	type CoreVaryStore,
+	type StoresOptions
+} from '../src/server/vary-store.ts';
+import type {
+	EvictSel,
+	Got,
+	PutOptions,
+	Resource,
+	Ticket,
+	VaryBackend,
+	VaryEntry,
+	VaryReads
+} from '../src/plugin/vary.ts';
+
+const RES: Resource = { kind: 'page', id: '/p', host: 'h' };
+const TTL = 60_000;
+
+const flush = async (): Promise<void> => {
+	for (let i = 0; i < 12; i++) await new Promise<void>((r) => setImmediate(r));
+};
+
+/** A visit: its value of `f` (none: the owner cannot recompute it). */
+const visit = (f?: string): Request =>
+	new Request('http://h/p', f === undefined ? {} : { headers: { 'x-f': f } });
+
+/** What a render read: `f` with its value, or no keyed vary. */
+const reads = (f?: string): VaryReads => ({
+	perVisitor: null,
+	varies: new Map<string, string | null>(f === undefined ? [] : [['f', f]])
+});
+
+let warned: string[] = [];
+beforeEach(() => {
+	warned = [];
+	vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+		warned.push(args.map(String).join(' '));
+	});
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+const said = (code: string): number => warned.filter((w) => w.includes(code)).length;
+
+type Setup = {
+	backend?: VaryBackend<string>;
+	now?: () => number;
+	ttl?: number;
+	evicted?: (sel: EvictSel, resources: readonly Resource[]) => Promise<void>;
+	o?: Partial<StoresOptions>;
+};
+
+function store(s: Setup = {}): {
+	store: CoreVaryStore<string>;
+	stores: ReturnType<typeof vary_stores>;
+	get(request: Request, owner?: Scope, signal?: AbortSignal): Promise<Got<string> | typeof STALE>;
+} {
+	const stores = vary_stores({
+		owner: (name) =>
+			name === 'f'
+				? { prefix: 'f', recompute: (request: Request) => request.headers.get('x-f') ?? undefined }
+				: undefined,
+		build: () => 'b1',
+		now: s.now,
+		wait_until: () => null,
+		...s.o
+	});
+	const st = stores.open<string>({
+		name: 'test',
+		backend: s.backend ?? memory_backend(),
+		ttl: () => s.ttl ?? TTL,
+		evicted: s.evicted
+	});
+	return {
+		store: st,
+		stores,
+		get: (request, owner = scope(), signal = new AbortController().signal) =>
+			st.get_in(RES, request, signal, owner)
+	};
+}
+
+function ticket(got: Got<string> | typeof STALE): Ticket<string> {
+	if (got === STALE || 'hit' in got) throw new Error(`no ticket: ${JSON.stringify(got)}`);
+	const t = 'open' in got ? got.open : got.alone;
+	if (t === null) throw new Error('a ticketless render');
+	return t;
+}
+
+/** A backend whose puts (or reads, or marks) wait for the test to let them go. */
+function gated(inner: VaryBackend<string>, shared = false) {
+	const puts: {
+		key: string;
+		entry: VaryEntry<string>;
+		o: PutOptions;
+		go(): void;
+		fail(e: unknown): void;
+	}[] = [];
+	const backend: VaryBackend<string> = {
+		...inner,
+		caps: { ...inner.caps, shared },
+		put: (key, entry, o) =>
+			new Promise<boolean>((resolve, reject) =>
+				puts.push({
+					key,
+					entry,
+					o,
+					go: () => void inner.put(key, entry, o).then(resolve, reject),
+					fail: reject
+				})
+			)
+	};
+	return { backend, puts };
+}
+
+/** Stores the page of value `f` (a leaf under the root's node), and returns its ticket's walk. */
+async function stored(t: ReturnType<typeof store>, f: string, value = `page ${f}`): Promise<void> {
+	const tk = ticket(await t.get(visit(f)));
+	await tk.settle(value, reads(f), []);
+}
+
+describe('the walk, the flight and the store', () => {
+	it('a request that misses, renders and stores is followed by hits', async () => {
+		const t = store();
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle('A', reads('a'), []);
+		expect(ticket_stored(tk)).toBe(true);
+		expect(await t.get(visit('a'))).toEqual({ hit: 'A', walk: [['f', 'a']] });
+	});
+
+	it('a leaf is keyed by every value of its walk', async () => {
+		const t = store();
+		await stored(t, 'a', 'A');
+		await stored(t, 'b', 'B');
+		expect(await t.get(visit('a'))).toEqual({ hit: 'A', walk: [['f', 'a']] });
+		expect(await t.get(visit('b'))).toEqual({ hit: 'B', walk: [['f', 'b']] });
+	});
+
+	it('a page that read no keyed vary is one leaf at the root, served to every value', async () => {
+		const t = store();
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle('ALL', reads(), []);
+		expect(await t.get(visit('b'))).toEqual({ hit: 'ALL', walk: [] });
+	});
+
+	it('with a store whose reads lag its writes, concurrent first visits of one variant render once', async () => {
+		const mem = memory_backend<string>();
+		// a read never sees a write: the joiner must be served from the flight's own entries
+		const t = store({ backend: { ...mem, get: async () => null } });
+		const opener = ticket(await t.get(visit('a')));
+		const joiner = t.get(visit('a'));
+		await flush();
+		await opener.settle('A', reads('a'), []);
+		expect(await joiner).toEqual({ hit: 'A', walk: [['f', 'a']] });
+		expect(t.store.running(RES, [])).toBe(0);
+	});
+
+	it('the joiners of an opener whose visitor left render for themselves', async () => {
+		const t = store();
+		const owner = scope();
+		const opener = ticket(await t.get(visit('a'), owner));
+		const joiner = t.get(visit('a'));
+		await flush();
+		owner.close();
+		expect(await joiner).toEqual({ alone: null, walk: [] });
+		expect(opener).toBeDefined();
+	});
+
+	it('a joiner of a streamed opener renders for itself when the headers leave', async () => {
+		const t = store();
+		const opener = ticket(await t.get(visit('a')));
+		const joiner = t.get(visit('a'));
+		await flush();
+		ticket_headers_left(opener);
+		const got = await joiner;
+		expect(got !== STALE && 'alone' in got && got.alone !== null).toBe(true);
+		expect(t.store.running(RES, [])).toBe(2);
+	});
+
+	it('a left stream is a cut render and is never stored', async () => {
+		const backend = memory_backend<string>();
+		const t = store({ backend });
+		const owner = scope();
+		const tk = ticket(await t.get(visit('a'), owner));
+		owner.close();
+		await tk.settle('A', reads('a'), []);
+		expect(said('vary_settle_after_end')).toBe(1);
+		expect(backend.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+		expect(t.store.running(RES, [])).toBe(0);
+	});
+
+	it('a released joiner of a streamed opener stores the page when the opener\u2019s visitor left', async () => {
+		const backend = memory_backend<string>();
+		const t = store({ backend });
+		const owner = scope();
+		const opener = ticket(await t.get(visit('a'), owner));
+		const joiner = t.get(visit('a'));
+		await flush();
+		ticket_headers_left(opener);
+		const mine = ticket(await joiner);
+		owner.close();
+		await mine.settle('A', reads('a'), []);
+		expect(backend.peek(vary_key(RES, [['f', 'a']]))?.kind).toBe('leaf');
+	});
+
+	it('a visitor who leaves while waiting at the cap gets STALE and holds nothing', async () => {
+		const t = store({ o: { cap: 1 } });
+		const opener = ticket(await t.get(visit('a')));
+		ticket_headers_left(opener);
+		const ac = new AbortController();
+		const waiting = t.get(visit('a'), scope(), ac.signal);
+		await flush();
+		ac.abort();
+		expect(await waiting).toBe(STALE);
+		expect(t.store.running(RES, [])).toBe(1);
+	});
+
+	it('visitors arriving one by one after each streamed opener\u2019s headers leave never run more than STREAM_RENDERS_PER_KEY renders of the key', async () => {
+		const t = store();
+		const opener = ticket(await t.get(visit('a')));
+		const joiners = Array.from({ length: STREAM_RENDERS_PER_KEY }, () => t.get(visit('a')));
+		await flush();
+		ticket_headers_left(opener);
+		await flush();
+		expect(t.store.running(RES, [])).toBe(STREAM_RENDERS_PER_KEY);
+		let waiting = 0;
+		for (const j of joiners) {
+			const out = await Promise.race([j, flush().then(() => 'waits' as const)]);
+			if (out === 'waits') waiting++;
+		}
+		expect(waiting).toBe(1);
+		await opener.settle(null, reads('a'), []);
+		await flush();
+		expect(t.store.running(RES, [])).toBe(STREAM_RENDERS_PER_KEY);
+	});
+
+	it(`a fifth concurrent final miss of one value vector waits for a render to end`, async () => {
+		const t = store();
+		await stored(t, 'a');
+		const tickets: Ticket<string>[] = [];
+		// no value of f its owner can recompute: each is a final miss under the root's node
+		for (let i = 0; i < STREAM_RENDERS_PER_KEY; i++) tickets.push(ticket(await t.get(visit())));
+		const fifth = t.get(visit());
+		await flush();
+		let heard = false;
+		void fifth.then(() => (heard = true));
+		await flush();
+		expect(heard).toBe(false);
+		await tickets[0]!.settle('U', reads('a'), []);
+		const got = await fifth;
+		expect(got !== STALE && 'alone' in got && got.alone !== null).toBe(true);
+		for (const tk of tickets.slice(1)) await tk.settle(null, reads('a'), []);
+		await ticket(got).settle(null, reads('a'), []);
+		expect(t.store.running(RES, [])).toBe(0);
+	});
+
+	it('the render count returns to 0 when a render throws, its visitor cancels, or its commit hangs', async () => {
+		const thrown = store();
+		const tk = ticket(await thrown.get(visit('a')));
+		await tk.settle(Promise.reject(new Error('the render threw')), reads('a'), []);
+		expect(thrown.store.running(RES, [])).toBe(0);
+
+		const cancelled = store();
+		const owner = scope();
+		ticket(await cancelled.get(visit('a'), owner));
+		expect(cancelled.store.running(RES, [])).toBe(1);
+		owner.close();
+		expect(cancelled.store.running(RES, [])).toBe(0);
+
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const g = gated(memory_backend());
+		const hangs = store({ backend: g.backend });
+		const kept = ticket(await hangs.get(visit('a'))).settle('A', reads('a'), []);
+		await flush();
+		expect(g.puts.length).toBeGreaterThan(0);
+		expect(hangs.store.running(RES, [])).toBe(1);
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		await kept;
+		expect(hangs.store.running(RES, [])).toBe(0);
+	});
+
+	it('a commit against a backend that never answers ends its ticket within twice the commit timeout, and its joiners render', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const g = gated(memory_backend());
+		const t = store({ backend: g.backend });
+		const opener = ticket(await t.get(visit('a')));
+		const joiner = t.get(visit('a'));
+		await flush();
+		void opener.settle('A', reads('a'), []);
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		// the commit's evict again let the joiner go: it walks again, and renders with a flight of its own
+		const got = await joiner;
+		expect(got !== STALE && 'open' in got).toBe(true);
+		expect(said('vary_commit_unproved')).toBe(1);
+	});
+});
+
+describe('the fence and the evict', () => {
+	it('a render begun before an evict stores nothing after it, for every walk of the resource', async () => {
+		const backend = memory_backend<string>();
+		const t = store({ backend });
+		await stored(t, 'a');
+		const root = ticket(await t.get(visit('b')));
+		await t.store.evict({ resource: RES });
+		await root.settle('B', reads('b'), []);
+		expect(ticket_stored(root)).toBe(false);
+		expect(backend.peek(vary_key(RES, []))).toBeNull();
+		expect(backend.peek(vary_key(RES, [['f', 'b']]))).toBeNull();
+		expect(t.store.moved).toBe(1);
+	});
+
+	it('an evict reaches every leaf of the resource, and a tag purge every edge copy', async () => {
+		const backend = memory_backend<string>();
+		const purged: EvictSel[] = [];
+		const t = store({
+			backend,
+			evicted: async (sel) => {
+				purged.push(sel);
+			}
+		});
+		await stored(t, 'a');
+		await stored(t, 'b');
+		const sel = { resource: RES };
+		expect(await t.store.evict(sel)).toEqual([RES]);
+		expect(backend.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+		expect(backend.peek(vary_key(RES, [['f', 'b']]))).toBeNull();
+		expect(purged).toEqual([sel]);
+		// handed exactly as evict was given it
+		expect(purged[0]).toBe(sel);
+	});
+
+	it('evicted receives the selector evict was given, inbound mark included', async () => {
+		const got: EvictSel[] = [];
+		const t = store({ evicted: async (sel) => void got.push(sel) });
+		const sel = { tags: ['t1'], inbound: true as const };
+		await t.store.evict(sel);
+		expect(got[0]).toBe(sel);
+	});
+
+	it('an evicted hook that throws is said and the origin evict stands', async () => {
+		const backend = memory_backend<string>();
+		const t = store({
+			backend,
+			evicted: async () => {
+				throw new Error('the purge failed');
+			}
+		});
+		await stored(t, 'a');
+		await t.store.evict({ resource: RES });
+		expect(said('vary_evicted_failed')).toBe(1);
+		expect(backend.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+	});
+
+	it('a kill switch evicts a stored leaf at origin by its og.v tag', async () => {
+		const backend = memory_backend<string>();
+		const t = store({ backend });
+		await stored(t, 'a');
+		await t.stores.evict({ tags: [vary_tag('f')] });
+		expect(backend.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+	});
+
+	it('a leaf put after a concurrent evict is purged from the edge as well', async () => {
+		const g = gated(memory_backend());
+		const purged: EvictSel[] = [];
+		const t = store({ backend: g.backend, evicted: async (sel) => void purged.push(sel) });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('A', reads('a'), []);
+		await flush();
+		void t.store.evict({ resource: RES });
+		await flush();
+		for (const p of g.puts) p.go();
+		await kept;
+		// the app's evict, and the commit's own two: each purges the edges
+		expect(purged.length).toBe(3);
+	});
+
+	it('a commit whose walk\u2019s node was evicted since its walk writes the node again', async () => {
+		const mem = memory_backend<string>();
+		const held: (() => void)[] = [];
+		let hold = false;
+		const backend: VaryBackend<string> = {
+			...mem,
+			get: (k) =>
+				hold && k === vary_key(RES, [['f', 'b']])
+					? new Promise((r) => held.push(() => void mem.get(k).then(r)))
+					: mem.get(k)
+		};
+		const t = store({ backend });
+		await stored(t, 'a');
+		hold = true;
+		// walked through the root's node, its leaf read still out
+		const late = t.get(visit('b'));
+		await flush();
+		await t.store.evict({ resource: RES });
+		for (const go of held) go();
+		hold = false;
+		const tk = ticket(await late);
+		await tk.settle('B', reads('b'), []);
+		expect(mem.peek(vary_key(RES, []))?.kind).toBe('node');
+		expect(await t.get(visit('b'))).toEqual({ hit: 'B', walk: [['f', 'b']] });
+	});
+
+	it('an evict in another process during a render leaves nothing stored', async () => {
+		const mem = memory_backend<string>();
+		const backend = { ...mem, caps: { ...mem.caps, shared: true } };
+		const one = store({ backend });
+		const two = store({ backend });
+		const tk = ticket(await one.get(visit('a')));
+		await two.store.evict({ resource: RES });
+		await tk.settle('A', reads('a'), []);
+		expect(ticket_stored(tk)).toBe(false);
+		expect(mem.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+	});
+
+	it('an evict in a process whose clock runs behind still fences a render in one whose clock runs ahead', async () => {
+		const mem = memory_backend<string>();
+		const backend = { ...mem, caps: { ...mem.caps, shared: true } };
+		const ahead = store({ backend, now: () => Date.now() + 3_600_000 });
+		const behind = store({ backend, now: () => Date.now() - 3_600_000 });
+		const tk = ticket(await ahead.get(visit('a')));
+		await behind.store.evict({ resource: RES });
+		await tk.settle('A', reads('a'), []);
+		expect(ticket_stored(tk)).toBe(false);
+	});
+
+	it('a re-evict\u2019s done mark does not end another evict\u2019s running mark', async () => {
+		const mem = memory_backend<string>();
+		let held: (() => void) | null = null;
+		const backend: VaryBackend<string> = {
+			...mem,
+			caps: { ...mem.caps, shared: true },
+			// the app's evict's backend step waits: its mark says running meanwhile
+			evict: (sel) =>
+				held === null && 'ids' in sel
+					? new Promise((r) => (held = () => void mem.evict(sel).then(r)))
+					: mem.evict(sel)
+		};
+		const t = store({ backend });
+		const tk = ticket(await t.get(visit('a')));
+		const app = t.store.evict({ resource: RES });
+		await flush();
+		const marks = async () => {
+			const out: string[] = [];
+			for (const k of ['og.ev.page\0h\0/p', 'og.ev.*']) {
+				const v = await mem.meta.get(k);
+				if (v !== null) out.push(v[0]!);
+			}
+			return out;
+		};
+		expect(await marks()).toEqual(['r']);
+		// another evict of the resource runs and ends inside the app's
+		await t.store.evict({ resource: RES });
+		expect(await marks()).toEqual(['r']);
+		held!();
+		await app;
+		expect(await marks()).toEqual(['d']);
+		await tk.settle(null, reads('a'), []);
+	});
+
+	it('an evict whose mark write fails rejects after evicting', async () => {
+		const mem = memory_backend<string>();
+		const t = store({ backend: mem });
+		await stored(t, 'a');
+		const backend: VaryBackend<string> = {
+			...mem,
+			caps: { ...mem.caps, shared: true },
+			meta: { ...mem.meta, put: async () => false }
+		};
+		const shared = store({ backend });
+		await expect(shared.store.evict({ resource: RES })).rejects.toThrow(/evict mark/);
+		expect(mem.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+	});
+
+	it('a ticket whose mark read fails stores nothing and says vary_commit_unproved', async () => {
+		const mem = memory_backend<string>();
+		let fail = false;
+		const backend: VaryBackend<string> = {
+			...mem,
+			caps: { ...mem.caps, shared: true },
+			meta: {
+				...mem.meta,
+				get: async (k) => {
+					if (fail) throw new Error('the meta store is down');
+					return mem.meta.get(k);
+				}
+			}
+		};
+		const t = store({ backend });
+		const tk = ticket(await t.get(visit('a')));
+		fail = true;
+		await tk.settle('A', reads('a'), []);
+		expect(ticket_stored(tk)).toBe(false);
+		expect(said('vary_commit_unproved')).toBe(1);
+		expect(mem.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+	});
+
+	it('a store under continuous tag evicts reports its moved streak', async () => {
+		const t = store();
+		for (let i = 0; i < VARY_MOVED_STREAK + 2; i++) {
+			const tk = ticket(await t.get(visit('a')));
+			await t.store.evict({ tags: ['t'] });
+			await tk.settle('A', reads('a'), []);
+		}
+		expect(t.store.moved).toBe(VARY_MOVED_STREAK + 2);
+		expect(said('vary_commit_moved_streak')).toBe(1);
+	});
+});
+
+describe('the commit', () => {
+	it('a commit timed out during its fence read sends no put', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const mem = memory_backend<string>();
+		const hung: (() => void)[] = [];
+		let hang = false;
+		let puts = 0;
+		const backend: VaryBackend<string> = {
+			...mem,
+			caps: { ...mem.caps, shared: true },
+			put: (k, e, o) => {
+				puts++;
+				return mem.put(k, e, o);
+			},
+			meta: {
+				...mem.meta,
+				get: (k) =>
+					hang ? new Promise((r) => hung.push(() => void mem.meta.get(k).then(r))) : mem.meta.get(k)
+			}
+		};
+		const t = store({ backend });
+		const tk = ticket(await t.get(visit('a')));
+		await flush();
+		hang = true;
+		const kept = tk.settle('A', reads('a'), []);
+		await flush();
+		expect(hung.length).toBeGreaterThan(0);
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS);
+		hang = false;
+		for (const go of hung) go();
+		await kept;
+		await flush();
+		expect(puts).toBe(0);
+		expect(said('vary_commit_unproved')).toBe(1);
+	});
+
+	it('a commit whose put rejected evicts again and says vary_commit_unproved', async () => {
+		const g = gated(memory_backend());
+		const purged: EvictSel[] = [];
+		const t = store({ backend: g.backend, evicted: async (sel) => void purged.push(sel) });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('A', reads('a'), []);
+		await flush();
+		for (const p of g.puts) p.fail(new Error('the backend answered 500'));
+		await kept;
+		expect(said('vary_commit_unproved')).toBe(1);
+		expect(purged.length).toBe(2);
+	});
+
+	it('a NotWritten put is said and takes no re-evict', async () => {
+		const g = gated(memory_backend());
+		const purged: EvictSel[] = [];
+		const t = store({ backend: g.backend, evicted: async (sel) => void purged.push(sel) });
+		const tk = ticket(await t.get(visit()));
+		const kept = tk.settle('ALL', reads(), []);
+		await flush();
+		for (const p of g.puts)
+			p.fail(Object.assign(new Error('too big'), { written: false as const }));
+		await kept;
+		expect(said('vary_commit_unproved')).toBe(1);
+		expect(purged.length).toBe(0);
+	});
+
+	it('a render that outlived its ttl stores nothing, evicts nothing, and says render_outlived_ttl', async () => {
+		let now = 1_000_000;
+		const backend = memory_backend<string>();
+		const purged: EvictSel[] = [];
+		const t = store({
+			backend,
+			now: () => now,
+			ttl: 1000,
+			evicted: async (sel) => void purged.push(sel)
+		});
+		const tk = ticket(await t.get(visit('a')));
+		now += 1000;
+		await tk.settle('A', reads('a'), []);
+		expect(ticket_stored(tk)).toBe(false);
+		expect(purged.length).toBe(0);
+		expect(said('render_outlived_ttl')).toBe(1);
+	});
+
+	it('a page whose render took 40 s is stale 40 s earlier than one that rendered instantly', async () => {
+		let now = 1_000_000;
+		const backend = memory_backend<string>({ now: () => now });
+		const t = store({ backend, now: () => now, ttl: 60_000 });
+		const tk = ticket(await t.get(visit('a')));
+		now += 40_000;
+		await tk.settle('A', reads('a'), []);
+		const leaf = backend.peek(vary_key(RES, [['f', 'a']]))!;
+		if (leaf.kind !== 'leaf') throw new Error('no leaf');
+		expect(leaf.expires).toBe(1_000_000 + 60_000);
+		expect(leaf.read).toBe(1_000_000);
+		expect(leaf.written).toBe(1_040_000);
+	});
+
+	it('a leaf whose changesAt is 10 s away is never served past it, on memory', async () => {
+		let now = 1_000_000;
+		const backend = memory_backend<string>({ now: () => now });
+		const t = store({
+			backend,
+			now: () => now,
+			o: {
+				owner: (name) =>
+					name === 'f'
+						? {
+								prefix: 'f',
+								recompute: (r: Request) => r.headers.get('x-f') ?? undefined,
+								changesAt: () => now + 10_000
+							}
+						: undefined
+			}
+		});
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle('A', reads('a'), []);
+		expect(backend.peek(vary_key(RES, [['f', 'a']]))!.expires).toBe(1_010_000);
+		now += 10_000;
+		const got = await t.get(visit('a'));
+		expect(got !== STALE && 'hit' in got).toBe(false);
+	});
+
+	it('a streamed page whose leaf expired is stored again by the next whole stream', async () => {
+		let now = 1_000_000;
+		const backend = memory_backend<string>({ now: () => now });
+		const t = store({ backend, now: () => now, ttl: 1000 });
+		await stored(t, 'a', 'old');
+		now += 1000;
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle('new', reads('a'), []);
+		expect(ticket_stored(tk)).toBe(true);
+		expect(await t.get(visit('a'))).toEqual({ hit: 'new', walk: [['f', 'a']] });
+	});
+
+	it('a leaf whose ifOlderThan put was refused is not in the flight\u2019s stored entries', async () => {
+		const mem = memory_backend<string>();
+		const t = store({ backend: mem });
+		const first = ticket(await t.get(visit('a')));
+		const joiner = t.get(visit('a'));
+		await flush();
+		// another process's render that began later stores first
+		await new Promise((r) => setTimeout(r, 2));
+		await stored(store({ backend: mem }), 'a', 'later');
+		await first.settle('earlier', reads('a'), []);
+		expect(await joiner).toEqual({ hit: 'later', walk: [['f', 'a']] });
+	});
+
+	it('a streamed page whose etag promise rejects stores nothing and says vary_commit_unproved', async () => {
+		const backend = memory_backend<string>();
+		const t = store({ backend });
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle(Promise.reject(new Error('the hash failed')), reads('a'), []);
+		expect(backend.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+		expect(said('vary_commit_unproved')).toBe(1);
+	});
+});
+
+describe('keys', () => {
+	it('two remote payloads that share a backend key never serve each other\u2019s answer', async () => {
+		const mem = memory_backend<string>();
+		const keys: string[] = [];
+		const backend: VaryBackend<string> = {
+			...mem,
+			caps: { ...mem.caps, maxKeyBytes: 64 },
+			put: (k, e, o) => {
+				keys.push(k);
+				return mem.put(k, e, o);
+			}
+		};
+		const t = store({ backend });
+		const long = 'x'.repeat(200);
+		const one: Resource = { kind: 'remote', id: `${long}1`, host: 'h' };
+		const two: Resource = { kind: 'remote', id: `${long}2`, host: 'h' };
+		for (const [res, value] of [
+			[one, 'one'],
+			[two, 'two']
+		] as const) {
+			const tk = ticket(await t.store.get_in(res, visit(), new AbortController().signal, scope()));
+			await tk.settle(value, reads(), []);
+		}
+		expect(new Set(keys).size).toBe(2);
+		for (const k of keys) expect(Buffer.byteLength(k)).toBeLessThanOrEqual(64);
+		const signal = new AbortController().signal;
+		expect(await t.store.get_in(one, visit(), signal, scope())).toEqual({ hit: 'one', walk: [] });
+		expect(await t.store.get_in(two, visit(), signal, scope())).toEqual({ hit: 'two', walk: [] });
+	});
+});
+
+describe('the read-only walk and the memory backend', () => {
+	it('walk reads the varies down to the deepest node and writes nothing', async () => {
+		const backend = memory_backend<string>();
+		const t = store({ backend });
+		expect(await t.store.walk(RES, visit('a'))).toBeNull();
+		await stored(t, 'a');
+		const before = await backend.size!();
+		const w = await t.store.walk(RES, visit('b'));
+		expect(w?.names).toEqual(['f']);
+		expect(w?.get('f')).toBe('b');
+		expect(await backend.size!()).toEqual(before);
+		expect(t.store.flying(RES, [['f', 'b']])).toBe(false);
+	});
+
+	it('the memory backend lists a resource\u2019s keys, weighs what it holds and clears', async () => {
+		const backend = memory_backend<string>();
+		const t = store({ backend });
+		await stored(t, 'a');
+		const keys: string[] = [];
+		for await (const k of backend.keys!(RES.id)) keys.push(k);
+		expect(keys.sort()).toEqual([vary_key(RES, []), vary_key(RES, [['f', 'a']])].sort());
+		expect((await backend.size!()).entries).toBe(2);
+		backend.clear();
+		expect((await backend.size!()).entries).toBe(0);
+	});
+
+	it('a put heavier than the memory backend can hold is NotWritten', async () => {
+		const backend = memory_backend<string>({ max: 1, weigh: () => 2 });
+		const t = store({ backend });
+		const tk = ticket(await t.get(visit()));
+		await tk.settle('ALL', reads(), []);
+		expect(ticket_stored(tk)).toBe(false);
+		expect(said('vary_commit_unproved')).toBe(1);
+	});
+});

@@ -30,6 +30,23 @@ import type { DevtoolsEventInput } from '../contract/events.ts';
 export type { Handle, ResolveOptions } from '../kit-handle.ts';
 export type { RequestFacts } from './facts.ts';
 export type { Reads } from './reads.ts';
+export type {
+	BackendCaps,
+	EvictSel,
+	Got,
+	MetaStore,
+	NotWritten,
+	PutOptions,
+	Resource,
+	Ticket,
+	VaryBackend,
+	VaryEntry,
+	VaryOwner,
+	VaryReads,
+	VaryStore,
+	VaryStores,
+	Walk
+} from './vary.ts';
 export type { ServerHooks } from './hooks.ts';
 export type { DevtoolsEventInput } from '../contract/events.ts';
 

@@ -39,8 +39,10 @@
 \* An evict marks the resource in `meta`, bumps the local fence, drops the resource's flights,
 \* evicts at the backend and calls `evicted` (the edges' purge), in that order; one from the
 \* second process marks and evicts the backend only. The mark says the evict runs until its
-\* backend evict answered. A commit's evict again takes the same path, in one step. An edge may
-\* fill from any valid leaf.
+\* backend evict answered. The bump and the drop come in the same step as the mark's write
+\* answering, as the code takes them (no await between them); on a backend that is not shared
+\* there is no mark, and they come as the evict starts. A commit's evict again takes the same
+\* path, in one step. An edge may fill from any valid leaf.
 \*
 \* The run starts in one of eight modes, each a backend and the app's moves it shows: "join" (a
 \* strong, atomic, unshared backend; the page may stream, the visitor may leave, a visit may be a
@@ -167,17 +169,27 @@ RootNow == IF Bug("remote_id_collides") /\ be["root"].k = "none" THEN Other ELSE
 \* What a read of e may answer: a backend whose reads lag may miss a completed put.
 LagRead(e) == IF mode = "lag" /\ e.k # "none" THEN {e, NoEntry} ELSE {e}
 
-\* The evict's steps, in order: process 1 marks, bumps, drops, evicts the backend and calls
-\* `evicted`; process 2 marks, evicts the backend and calls `evicted` (with
-\* flights_dropped_before_mark, process 1 drops first; with mark_after_backend_evict, the backend
-\* first).
+\* The evict's steps, in order: process 1 marks, then bumps and drops in the same step ("mbd"),
+\* evicts the backend and calls `evicted` (on a backend that is not shared, the bump and the drop
+\* are taken as it starts, `Fused`); process 2 marks, evicts the backend and calls `evicted` (with
+\* flights_dropped_before_mark, process 1 drops first, then marks and bumps, "mb"; with
+\* mark_after_backend_evict, the backend first).
 Order(p) ==
     IF p = 2
     THEN IF Bug("mark_after_backend_evict") THEN <<"back", "mark", "hook">>
          ELSE <<"mark", "back", "hook">>
-    ELSE IF Bug("flights_dropped_before_mark") THEN <<"drop", "mark", "bump", "back", "hook">>
-    ELSE IF Bug("mark_after_backend_evict") THEN <<"back", "mark", "bump", "drop", "hook">>
-    ELSE <<"mark", "bump", "drop", "back", "hook">>
+    ELSE IF Bug("flights_dropped_before_mark") THEN <<"drop", "mb", "back", "hook">>
+    ELSE IF Bug("mark_after_backend_evict") THEN <<"back", "mbd", "hook">>
+    ELSE IF Shared THEN <<"mbd", "back", "hook">>
+    ELSE <<"back", "hook">>
+
+\* Process 1's evict on a backend that is not shared bumps and drops as it starts.
+Fused(p) ==
+    p = 1 /\ ~Shared /\ ~Bug("flights_dropped_before_mark") /\ ~Bug("mark_after_backend_evict")
+
+\* What an evict step s of process p does: s itself, or the steps it takes together.
+Does(s, t) ==
+    s = t \/ (s = "mb" /\ t \in {"mark", "bump"}) \/ (s = "mbd" /\ t \in {"mark", "bump", "drop"})
 
 \* The stamp of o's ticket moved: its local stamp, or the mark as it read it (with
 \* mark_compared_by_clock, the mark moved only when written at a later clock time than its start).
@@ -244,7 +256,8 @@ Open(r, x, f) ==
     /\ q' = [q EXCEPT ![r] =
                [x EXCEPT !.ph = "render", !.tk = "rendering", !.op = f, !.fly = f, !.fo = "none",
                          !.hl = FALSE, !.st = Clock1, !.tep = evs, !.bmp = FALSE, !.mvd = FALSE,
-                         !.cut = FALSE, !.early = x.lge /\ ev \in {"mark", "bump"}, !.lge = FALSE,
+                         !.cut = FALSE, !.early = x.lge /\ ev \in {"mark", "bump", "mb", "mbd"},
+                         !.lge = FALSE,
                          !.task = TRUE, !.said = FALSE, !.dis = FALSE]]
     /\ cnt' = [cnt EXCEPT ![x.w] = @ + 1]
 
@@ -326,14 +339,18 @@ EvictStarts(p, k) ==
     /\ mode = "shared" \/ (mode \in {"evict", "fail"} /\ p = 1 /\ k = "res")
     /\ ev = "idle"
     /\ evs = 0
-    /\ ev' = IF p = 1 /\ Bug("flights_dropped_before_mark") THEN "drop"
-             ELSE IF Bug("mark_after_backend_evict") THEN "back"
-             ELSE "mark"
+    /\ ev' = Order(p)[1]
     /\ evp' = p
     /\ evr' = (p = 1)
     /\ evk' = k
     /\ evs' = 1
-    /\ q' = [o \in Reqs |-> [q[o] EXCEPT !.dis = TRUE, !.js = FALSE]]
+    /\ q' = [o \in Reqs |->
+               LET x == q[o]
+                   open == x.tk \in {"rendering", "committing"}
+               IN IF Fused(p)
+                  THEN [x EXCEPT !.dis = TRUE, !.js = FALSE, !.bmp = x.bmp \/ open, !.fly = FALSE,
+                                 !.fo = IF x.fly THEN "stale" ELSE x.fo]
+                  ELSE [x EXCEPT !.dis = TRUE, !.js = FALSE]]
     /\ UNCHANGED <<mode, streamed, now, build, be, markT, cnt, eva, edge, h>>
 
 \* The edge fills from the leaf at key k.
@@ -678,26 +695,27 @@ EvStep ==
     LET o == Order(evp)
         i == Pos(o, ev)
         later == IF i = Len(o) THEN "idle" ELSE o[i + 1]
-        bumpLater == evp = 1 /\ Pos(o, "bump") > i
+        bumpLater == evp = 1 /\ \E j \in (i + 1)..Len(o) : Does(o[j], "bump")
         open(x) == x.tk \in {"rendering", "committing"}
         reached(e) == e.k # "none" /\ (evk = "res" \/ (e.k = "leaf" /\ e.tag))
     IN
     /\ ev # "idle"
     /\ ev' = later
-    /\ markT' = IF ev = "mark" THEN (IF evp = 1 THEN Clock1 ELSE Clock2) ELSE markT
+    /\ markT' = IF Does(ev, "mark") THEN (IF evp = 1 THEN Clock1 ELSE Clock2) ELSE markT
     /\ evr' = IF ev = "back" THEN FALSE
              ELSE IF ev = "mark" /\ evp = 2 THEN Pos(o, "back") > i
              ELSE evr
     /\ q' = [r \in Reqs |->
-               LET x == q[r] IN
-               CASE ev = "mark" -> [x EXCEPT !.mvd = x.mvd \/ open(x)]
-                 [] ev = "bump" -> [x EXCEPT !.bmp = x.bmp \/ open(x)]
-                 [] ev = "drop" ->
-                      [x EXCEPT !.fly = FALSE,
-                                !.fo = IF x.fly THEN "stale" ELSE x.fo,
-                                !.lge = IF x.ph = "wait" /\ q[x.on].fly THEN bumpLater ELSE x.lge]
-                 [] ev = "back" -> [x EXCEPT !.dis = TRUE, !.js = FALSE]
-                 [] OTHER -> x]
+               LET x == q[r]
+                   x1 == IF Does(ev, "mark") THEN [x EXCEPT !.mvd = x.mvd \/ open(x)] ELSE x
+                   x2 == IF Does(ev, "bump") THEN [x1 EXCEPT !.bmp = x1.bmp \/ open(x1)] ELSE x1
+                   x3 == IF Does(ev, "drop")
+                         THEN [x2 EXCEPT !.fly = FALSE,
+                                         !.fo = IF x2.fly THEN "stale" ELSE x2.fo,
+                                         !.lge = IF x2.ph = "wait" /\ q[x2.on].fly
+                                                 THEN bumpLater ELSE x2.lge]
+                         ELSE x2
+               IN IF ev = "back" THEN [x3 EXCEPT !.dis = TRUE, !.js = FALSE] ELSE x3]
     /\ be' = IF ev = "back" THEN [k \in Keys |-> IF reached(be[k]) THEN NoEntry ELSE be[k]] ELSE be
     /\ edge' = IF ev = "hook" /\ reached(edge) THEN NoEntry ELSE edge
     /\ eva' = IF ev = "hook" THEN eva + 1 ELSE eva

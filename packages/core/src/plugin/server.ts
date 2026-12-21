@@ -197,7 +197,7 @@ function keep_alive(work: Promise<unknown>): void {
 }
 
 /** The platform's way to keep a request alive past its response, or null. */
-function wait_until_of(platform: unknown): ((work: Promise<unknown>) => void) | null {
+export function wait_until_of(platform: unknown): ((work: Promise<unknown>) => void) | null {
 	if (typeof platform !== 'object' || platform === null) return null;
 	for (const at of ['context', 'ctx'] as const) {
 		const host = (platform as Record<string, unknown>)[at] as
