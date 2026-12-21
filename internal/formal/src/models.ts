@@ -2267,7 +2267,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'PageRetry',
 		code: ['packages/core/src/runtime/hole-retries.ts'],
-		states: 28905,
+		states: 30095,
 		constants: { N: '3', Attempts: '3', Budget: '2' },
 		invariants: ['BudgetOnlyForFailed', 'CountsOnlyWhatWasSent', 'LetGoTogether'],
 		properties: [],
@@ -2300,8 +2300,16 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"no rig drives the page's retries along this design yet: its `today` is read from hole-retries.ts by hand (#2462)"
+		rig: {
+			sizes: { N: '2', Attempts: '3', Budget: '3' },
+			rests: () => true,
+			test: 'packages/core/test/formal-page-retry.test.ts',
+			apart: 'packages/core/test/formal-page-retry-apart.test.ts',
+			unseen: {
+				try_timer_lost:
+					"it only takes the page's try away, so the design with it takes no step the design without it does not: the rig compares the page's timer at every step (one while it waits), so code that set none differs on the rig's own walks"
+			}
+		}
 	},
 	{
 		name: 'HydrateDrain',
