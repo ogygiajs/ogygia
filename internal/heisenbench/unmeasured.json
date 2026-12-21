@@ -12363,6 +12363,14 @@
 		{
 			"id": "packages/testing/src/index.ts > undo > adopt:0~01319c > [computed]",
 			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
+		},
+		{
+			"id": "packages/content/src/site/components/palette-load.ts > trustedFlights:0~53007e > import_again:0~19981d",
+			"reason": "browser only: the search palette's dynamic import, once per page"
+		},
+		{
+			"id": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe",
+			"reason": "browser only: makes the Record tab's one probe flights, constant work"
 		}
 	]
 }
