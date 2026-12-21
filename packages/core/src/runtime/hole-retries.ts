@@ -45,9 +45,9 @@ export interface PageRetries {
  *
  * `calm`: no try is due. `waiting`: the page's next try is due after its backoff (spread at random,
  * and at least what a 429 asked for). `trying`: the try is out, with every waiting hole that rides a
- * batch (one request), else the hole that failed first; the rest wait for its answer, however long
- * it takes, up to the time the server may take for one region (`stream`), after which it counts as
- * failed. Its answer lets every waiting hole ask, each after a short random delay; its failure sets
+ * batch (one request), else the hole that began to wait first; the rest wait for its answer,
+ * however long it takes, up to the time the server may take for one region (`stream`), after which
+ * it counts as failed. Its answer lets every waiting hole ask, each after a short random delay; its failure sets
  * the next wait. A try whose holes send nothing for it (they wait to be seen or clicked, they left
  * the page) is handed back, not spent, and the next waiting hole is tried at once. A try the policy's tries or the page's budget (the policy's `budget`) refuse gives
  * every waiting hole up. So ten holes in a blip all fill, however slow the server is to come back,

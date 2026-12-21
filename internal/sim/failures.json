@@ -314,6 +314,12 @@
 			"name": "a twoslash object that is neither { svelte } nor a map of highlighters fails with a code, naming the key as highlight() was given it"
 		},
 		{
+			"site": "packages/content/src/vite/hmr.ts > content_hmr > throw:0",
+			"reason": "an hmrDebounceMs a timer cannot hold fails with content_hmr_debounce_invalid when the plugin is made, before any file change arms the debounce",
+			"test": "packages/content/test/hmr-debounce.test.ts",
+			"name": "an hmrDebounceMs a timer cannot hold fails when the plugin is made, with content_hmr_debounce_invalid"
+		},
+		{
 			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > catch:0",
 			"reason": "mdsvex's refusal of an explicit heading id another heading has is caught where the id is asked for",
 			"test": "packages/content/test/heading-id-taken.test.ts",
