@@ -386,7 +386,7 @@ state graph, and after each step compares what the code shows with the design's 
 | StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423   | 1113  |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
-| PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 2                        | 1629   | 5870  | 17162  | 7439  |
+| PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                        | 2573   | 9434  | 28126  | 11974 |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
@@ -1151,8 +1151,10 @@ snapshot stops (`stop_snapshot`), so it reports no scroll and holds no turn belo
 
 The page retry rig, PageRetry, runs in Node beside HydrateDrain's and walks the real retries of a
 page's holes (`HoleRetries`, `packages/core/src/runtime/hole-retries.ts`) under the page's own
-policy (`region_fetch`: 3 tries, a budget floor of 2, the design's `Attempts` and `Budget`). The rig
-is the page's holes, calling it as core.ts's do: a first ask is `tried()`, an answer `answered`, a
+policy (`region_fetch`: 3 tries, the design's `Attempts`), its budget's floor the design's
+`Budget`: 3, not the policy's 2. The clock stands still, so a give-up at 2 would leave the budget
+spent for good and every later try would give up too; at 3 a try still goes out after a give-up, so
+what a give-up leaves behind (no hole still in the page's list) is walked. The rig is the page's holes, calling it as core.ts's do: a first ask is `tried()`, an answer `answered`, a
 failure `wait`, a hole of the try that sends nothing `left`, and a hole that leaves aborts its wait
 and is then `left` (core.ts's teardown). The page's timer (its try, or the try's deadline) fires
 only at the design's step, and the short random delays before the holes an answer lets go ask run
@@ -1172,7 +1174,8 @@ design's own words said), not the hole with the lowest number. It was proved by 
 code by hand: the tries run out one late, the budget's refusal ignored, a try with no hole waiting,
 a lone try to the last waiter, a handed-back try with a failed hole handed back anyway, a handed-back
 try keeping its spend or counting as a try, a failed hole of the try not counted, an answer letting
-only the lone holes go or keeping its spend, a give-up letting only the first hole go, no deadline,
+only the lone holes go or keeping its spend, a give-up letting only the first hole go, a give-up
+that keeps its holes in the page's list, no deadline,
 and a calm page that starts no wait for a failure; each was caught.
 
 The late stream's rig, LateStream, runs in Node in the router's own tests and walks the real
@@ -1369,7 +1372,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 - **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's
   failed holes waiting for its one try (`runtime/hole-retries.ts`, the `page-retry` machine), over
   three holes that ask alone or ride a batch, the policy's tries and the page's budget. The try
-  goes to every waiting hole that rides a batch, else the first that failed; a hole the try went to
+  goes to every waiting hole that rides a batch, else the one that began to wait first; a hole the try went to
   sends its ask or hands the try back (it waits to be seen or clicked, or it left the page); a try
   out past the server's deadline counts as failed. It says the budget the page holds spent is the
   tries that failed and the one out, so a try handed back costs nothing (`BudgetOnlyForFailed`),

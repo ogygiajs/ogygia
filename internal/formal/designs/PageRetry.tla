@@ -6,9 +6,9 @@
 \* A hole on the page asks (the app's step), riding a batch or alone. An ask out lands (the
 \* network's step): answered, or failed, and a hole whose ask failed waits with the page's other
 \* failed holes. The page's timer fires (its step): the try goes to every waiting hole that rides a
-\* batch, else to the one that failed first, and spends one of the page's budget; with no hole
-\* waiting, or the budget spent, or the policy's tries spent, the page gives every waiting hole up
-\* together. A hole the try went to sends its ask (its step), or hands the try back (the app's step:
+\* batch, else to the one that began to wait first, and spends one of the page's budget; with no
+\* hole waiting, or the budget spent, or the policy's tries spent, the page gives every waiting hole
+\* up together. A hole the try went to sends its ask (its step), or hands the try back (the app's step:
 \* it waits to be seen or clicked, so it sends nothing for it): when no hole of the try sent one,
 \* the try is handed back, its spend given back and not counted, and the next waiting hole is tried.
 \* An answer to a hole the try went to lets every waiting hole ask (the code spreads them over a
@@ -52,11 +52,12 @@ Init ==
     /\ line = <<>>
 
 \* Every step keeps `line` the waiting holes in the order they began to wait: a hole that stops
-\* waiting leaves it, and the one that begins to wait (a step makes at most one) joins its end.
+\* waiting leaves it, and the one that begins to wait joins its end. A step makes at most one.
 Lined ==
     LET kept == SelectSeq(line, LAMBDA x : hole'[x] = "waiting")
         new == {x \in Holes : hole'[x] = "waiting" /\ hole[x] # "waiting"} IN
-    line' = IF new = {} THEN kept ELSE Append(kept, CHOOSE x \in new : TRUE)
+    /\ Cardinality(new) <= 1
+    /\ line' = IF new = {} THEN kept ELSE Append(kept, CHOOSE x \in new : TRUE)
 
 \* Every move of the page is along an arrow of its machine.
 Arrows == phase' # phase => phase' \in Phase!Steps[phase]
@@ -183,8 +184,8 @@ Sends(h) ==
     /\ Lined
 
 \* The page's timer fires: the try goes to every waiting hole that rides a batch, else to the one
-\* that failed first, and spends one of the budget; or, with none waiting or the budget spent, the
-\* page gives them up.
+\* that began to wait first, and spends one of the budget; or, with none waiting or the budget
+\* spent, the page gives them up.
 Fires ==
     /\ phase = "waiting"
     /\ ~Bug("try_timer_lost")

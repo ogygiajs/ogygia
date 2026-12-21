@@ -16,8 +16,10 @@
  * asked of its `retryBudget` and gave back.
  *
  * What it leaves out: the clock stands still (`clock.mono`), so the budget's window never forgets
- * a first ask or a retry, and its budget is the policy's floor for the rig's few holes, as the
- * design's constant `Budget` is. No hole asks to wait longer (a 429's `Retry-After`): its spread is
+ * a first ask or a retry, and its budget is a floor (the design's constant `Budget`) for the rig's
+ * few holes. The rig's `Budget` is 3, not the policy's 2: with the clock still, a give-up at 2 would
+ * leave the budget spent for good, so no try would follow it and what a give-up leaves behind would
+ * go unwalked. No hole asks to wait longer (a 429's `Retry-After`): its spread is
  * time, which the design does not count. A hole that fails and does not wait (out of its own
  * tries, refused) is RegionHole's: here every failed ask waits.
  */

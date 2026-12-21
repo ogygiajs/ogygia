@@ -2301,7 +2301,7 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { N: '2', Attempts: '3', Budget: '2' },
+			sizes: { N: '2', Attempts: '3', Budget: '3' },
 			rests: () => true,
 			test: 'packages/core/test/formal-page-retry.test.ts',
 			apart: 'packages/core/test/formal-page-retry-apart.test.ts',
