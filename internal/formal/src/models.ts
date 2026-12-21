@@ -2197,7 +2197,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'RegionHole',
 		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
-		states: 11183,
+		states: 3177,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',
@@ -2206,7 +2206,7 @@ export const MODELS: readonly Model[] = [
 			MaxArrivals: '1'
 		},
 		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold'],
-		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'RefusalStays', 'ToldOnlyItsOwn'],
+		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'ToldOnlyItsOwn'],
 		liveness: ['Settles'],
 		bugs: [
 			{
@@ -2240,11 +2240,6 @@ export const MODELS: readonly Model[] = [
 				what: "a failed fetch waits for the page's try, but the page's wait never ends (no try, no give-up), so the hole waits for ever"
 			},
 			{
-				name: 'refusal_forgotten',
-				breaks: 'RefusalStays',
-				what: 'an address that refused is asked again: a hole there later fetches it instead of being refused at once'
-			},
-			{
 				name: 'fail_untold',
 				breaks: 'FailureTold',
 				what: 'a hole out of tries fails without a word'
@@ -2261,8 +2256,29 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			'no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand (#2462)'
+		unread: {
+			'HolePromise!RefusalStays':
+				"a refusal stays at its address only until a caller hears it (frame-store.ts `ensure`, #1752): every fetch here is the hole's own, heard by it or called off with it, so none stays; the page's early start, which nobody heard yet, is test/browser/early-holes.test.ts's"
+		},
+		rig: {
+			sizes: {
+				Addresses: '{"a1", "a2"}',
+				MaxVisits: '2',
+				MaxFetches: '2',
+				MaxTries: '3',
+				MaxArrivals: '1'
+			},
+			rests: (s) =>
+				s.current === 0 &&
+				s.hole !== 'retrying' &&
+				Object.values(s.fetch as Record<string, { state: string }>).every((f) => f.state !== 'out'),
+			test: 'packages/core/test/browser/formal-region-hole.test.ts',
+			apart: 'packages/core/test/browser/formal-region-hole-apart.test.ts',
+			unseen: {
+				retry_timer_lost:
+					"the rig gives the page's try by hand, so a page whose try never comes is not one it sees (the model holds it, by Settles)"
+			}
+		}
 	},
 	{
 		name: 'PageRetry',

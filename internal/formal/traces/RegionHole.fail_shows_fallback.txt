@@ -6,13 +6,15 @@ It breaks OnlyAnAnswerChangesIt.
      current = 0
      answer = "none"
      dom = "out"
-     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     again = FALSE
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
      addr = "a1"
+     bound = FALSE
      shown = [visit |-> 0, addr |-> "none"]
      told = FALSE
+     stored = [a1 |-> "none", a2 |-> "none"]
      arrived = 0
      visit = 0
-     refused = {}
      tries = 0
      hole = "idle"
 2. Connects.
@@ -25,8 +27,10 @@ It breaks OnlyAnAnswerChangesIt.
 3. Fires.
      current: 0
        -> 1
-     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-       -> <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     bound: FALSE
+       -> TRUE
      hole: "armed"
        -> "fetching"
 4. Arrives.
@@ -34,8 +38,12 @@ It breaks OnlyAnAnswerChangesIt.
        -> TRUE
      answer: "none"
        -> "answered"
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> TRUE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
      shown: [visit |-> 0, addr |-> "none"]
        -> [visit |-> 1, addr |-> "a1"]
+     stored: [a1 |-> "none", a2 |-> "none"]
+       -> [a1 |-> "answered", a2 |-> "none"]
      arrived: 0
        -> 1
 5. Owed by.
@@ -45,7 +53,7 @@ It breaks OnlyAnAnswerChangesIt.
        -> 0
      answer: "answered"
        -> "kept"
-     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> TRUE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1", beaten |-> TRUE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
      hole: "fetching"
        -> "idle"

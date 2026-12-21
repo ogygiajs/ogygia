@@ -1,0 +1,17 @@
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { commands } from 'vitest/browser';
+import { told_here } from './formal-rig-plans.ts';
+import { NAME, rig_setup, rig_teardown, walks } from './formal-region-hole-rig.ts';
+
+beforeAll(rig_setup);
+afterAll(rig_teardown);
+
+// @why each planted bug's walk waits up to five seconds for the code to show the step it differs at, and drawing each plan takes seconds more (test: test/browser/formal-region-hole-apart.test.ts › each planted bug of RegionHole not in today, walked along, the hole is told apart from)
+test('each planted bug of RegionHole not in today, walked along, the hole is told apart from', async () => {
+	const missed: string[] = [];
+	for (const bug of await told_here(NAME)) {
+		const plan = await commands.formal_rig(NAME, bug);
+		if ((await walks(plan, true)).length === 0) missed.push(bug);
+	}
+	expect(missed, 'planted bugs the code walked along without differing').toEqual([]);
+}, 600_000);
