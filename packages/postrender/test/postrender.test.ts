@@ -546,6 +546,27 @@ describe('postrender/registry', () => {
 		expect(puts).toEqual(['/other/', '/promo/']);
 	});
 
+	it('a put that lands and then loses its reply, for a render a publish made stale, leaves no page stored (#3083)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const landing = Promise.withResolvers<void>();
+		const put = store.put.bind(store);
+		store.put = async (key, entry, options) => {
+			await landing.promise;
+			await put(key, entry, options);
+			throw new Error('connection dropped before the reply');
+		};
+		const runtime = install({ store });
+		const flight = open('/p/');
+		const write = store_render(runtime, '/p/', page_entry(), { ttl: 10, tags: ['s:t'] }, flight);
+		await invalidate_tags(['s:t'], runtime);
+		landing.resolve();
+		expect(await write).toBe('not-kept');
+		flight.settle({ stored: null });
+		expect(await store_get(runtime, '/p/')).toBeNull();
+		warn.mockRestore();
+	});
+
 	it('store failures never throw through store_get/put', async () => {
 		const runtime = install({
 			store: {
