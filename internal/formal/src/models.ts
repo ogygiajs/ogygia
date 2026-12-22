@@ -3416,9 +3416,10 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/postrender/src/registry.ts',
 			'packages/postrender/src/server.ts',
-			'packages/postrender/src/adapters/tag-index.ts'
+			'packages/postrender/src/adapters/tag-index.ts',
+			'packages/postrender/src/adapters/cloudflare-kv.ts'
 		],
-		states: 7261,
+		states: 8967,
 		constants: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
 		invariants: ['NotBefore', 'NotKept', 'Filed', 'OnlyItsPages'],
 		properties: [],
@@ -3433,6 +3434,11 @@ export const MODELS: readonly Model[] = [
 				name: 'old_tags_kept',
 				breaks: 'OnlyItsPages',
 				what: 'a put files the page under the sources its render read and leaves it in the tag sets of the sources an earlier render read, so a clear of a source the stored page no longer reads clears it'
+			},
+			{
+				name: 'page_before_tags',
+				breaks: 'Filed',
+				what: "a put writes the page before it files it under its source's tag, so a put that fails between the two leaves a page no clear of that source reaches, served after the clear answered"
 			},
 			{
 				name: 'unfiled',
@@ -3466,8 +3472,13 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [
-			{ bug: 'failed_put_kept', issue: 3082 },
-			{ bug: 'old_tags_kept', issue: 3082 }
+			{ bug: 'failed_put_kept', issue: 3083 },
+			{ bug: 'old_tags_kept', issue: 3086 },
+			{
+				bug: 'page_before_tags',
+				issue: 3084,
+				note: "the Workers KV store's put (cloudflare-kv.ts): the rig's store puts through a real CloudflareKvStore over a namespace of the rig's own, and gets, takes and takes back through the ValkeyStore over the same keys, so the Valkey store's one-script put is not walked"
+			}
 		],
 		rig: {
 			sizes: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },

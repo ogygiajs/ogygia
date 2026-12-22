@@ -1,5 +1,5 @@
 TagIndex, with the planted bug failed_put_kept: a render a clear by source ended while its put was out keeps its page stored when the put fails after it landed (the connection drops after the script ran): nothing takes it back out, and a GET after the clear answered is served the page from before it
-It breaks NotKept. Main still has this bug: #0.
+It breaks NotKept. Main still has this bug: #3083.
 
 1. It starts.
      rcall = "none"
@@ -47,12 +47,15 @@ It breaks NotKept. Main still has this bug: #0.
        -> <<"landed", "idle">>
 6. Owed by.
      rcall: "sent"
-       -> "landed"
-     page: [tag |-> "none", v |-> 0]
-       -> [tag |-> "t1", v |-> 0]
+       -> "half"
      idx: [t1 |-> FALSE, t2 |-> FALSE]
        -> [t1 |-> TRUE, t2 |-> FALSE]
 7. Owed by.
+     rcall: "half"
+       -> "landed"
+     page: [tag |-> "none", v |-> 0]
+       -> [tag |-> "t1", v |-> 0]
+8. Owed by.
      rcall: "landed"
        -> "none"
      rstale: TRUE
@@ -63,6 +66,6 @@ It breaks NotKept. Main still has this bug: #0.
        -> "none"
      ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
        -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
-8. Owed by.
+9. Owed by.
      pph: <<"landed", "idle">>
        -> <<"done", "idle">>

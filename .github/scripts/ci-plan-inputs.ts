@@ -240,9 +240,10 @@ const CONTENT_RIG_CODE: ReadonlySet<string> = new Set([
 ]);
 
 /** The code the stored page's and the tag index's rigs (StoredPage, TagIndex) drive: postrender's
- *  server half and every module of the package it loads, the Valkey store and its tag index, and
- *  the fake server that runs the store's scripts. Their walks from where each planted bug forks and
- *  their walks told apart run only in `formal-rig`, so a change to it runs that job too. */
+ *  server half and every module of the package it loads, the Valkey and Workers KV stores, the tag
+ *  index, and the fake server that stands in for the store's scripts. Their walks from where each
+ *  planted bug forks and their walks told apart run only in `formal-rig`, so a change to it runs
+ *  that job too. */
 const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/postrender/src/server.ts',
 	'packages/postrender/src/registry.ts',
@@ -256,6 +257,7 @@ const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/postrender/src/memory-store.ts',
 	'packages/postrender/src/adapters/valkey.ts',
 	'packages/postrender/src/adapters/tag-index.ts',
+	'packages/postrender/src/adapters/cloudflare-kv.ts',
 	'packages/postrender/test/lua-fake.ts'
 ]);
 

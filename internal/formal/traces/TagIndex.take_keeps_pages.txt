@@ -31,12 +31,15 @@ It breaks NotBefore.
        -> "put"
 4. Owed by.
      rcall: "sent"
-       -> "landed"
-     page: [tag |-> "none", v |-> 0]
-       -> [tag |-> "t1", v |-> 0]
+       -> "half"
      idx: [t1 |-> FALSE, t2 |-> FALSE]
        -> [t1 |-> TRUE, t2 |-> FALSE]
 5. Owed by.
+     rcall: "half"
+       -> "landed"
+     page: [tag |-> "none", v |-> 0]
+       -> [tag |-> "t1", v |-> 0]
+6. Owed by.
      rcall: "landed"
        -> "none"
      rph: "put"
@@ -45,7 +48,7 @@ It breaks NotBefore.
        -> "none"
      ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
        -> [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
-6. Publish.
+7. Publish.
      pph: <<"idle", "idle">>
        -> <<"sent", "idle">>
      pv: <<0, 0>>
@@ -56,15 +59,15 @@ It breaks NotBefore.
        -> [t1 |-> 1, t2 |-> 0]
      ptag: <<"none", "none">>
        -> <<"t1", "none">>
-7. Owed by.
+8. Owed by.
      pph: <<"sent", "idle">>
        -> <<"landed", "idle">>
      idx: [t1 |-> TRUE, t2 |-> FALSE]
        -> [t1 |-> FALSE, t2 |-> FALSE]
-8. Owed by.
+9. Owed by.
      pph: <<"landed", "idle">>
        -> <<"done", "idle">>
-9. Hit.
+10. Hit.
      ans: [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
        -> [tag |-> "t1", v |-> 0, via |-> "hit", came |-> 1]
      gets: 1

@@ -174,6 +174,7 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/postrender/test/formal-stored-page-apart.test.ts',
 		'packages/postrender/src/adapters/valkey.ts',
 		'packages/postrender/src/adapters/tag-index.ts',
+		'packages/postrender/src/adapters/cloudflare-kv.ts',
 		'packages/postrender/test/lua-fake.ts',
 		'packages/postrender/test/formal-tag-index-rig.ts',
 		'packages/postrender/test/formal-tag-index-apart.test.ts',

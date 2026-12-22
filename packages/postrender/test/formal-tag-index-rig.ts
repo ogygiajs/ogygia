@@ -2,16 +2,23 @@
  * THE TAG INDEX RIG (internal/notes/FORMAL.md, "Rigs"): postrender's real server half
  * (packages/postrender/src/server.ts `page`, `response` and `done`) and its clears by source
  * (registry.ts `invalidate_tags`, over `store_render`, `store_hit` and the self-evict outbox), over
- * the real `ValkeyStore` and its tag index (adapters/tag-index.ts: one script per put and per
- * take), driven along every step of the design TagIndex (internal/formal/designs/TagIndex.tla),
- * comparing the store calls out, how each GET stands and is answered, the clears answered, what the
- * store keeps and what each source's tag set holds with the design's state after each step.
+ * a store whose put is a real `CloudflareKvStore`'s (adapters/cloudflare-kv.ts: the page, then one
+ * key per tag) and whose get, take and take-back are a real `ValkeyStore`'s (adapters/tag-index.ts),
+ * both over one keyspace of the rig's own (a KV tag key `og:t:<tag>:<path>` is the member `<path>`
+ * of the set `og:t:<tag>`), driven along every step of the design TagIndex
+ * (internal/formal/designs/TagIndex.tla), comparing the store calls out, how each GET stands and is
+ * answered, the clears answered, what the store keeps and what each source's tag set holds with the
+ * design's state after each step. The design's `today` plants `page_before_tags`, the KV put's
+ * order, so the Valkey store's one-script put is not walked.
  *
- * Each walk installs a fresh `ValkeyStore` over a server of the rig's own (`lua-fake.ts` runs the
- * scripts). A put of the page, a take of a source's tag and a take-back of the page are held: the
- * rig lands each (it runs on the server) and later answers it, or fails it before or after it
- * landed, each at the design's own step. A get of the page, and every call for any other key (the
- * deploy check's build marker), runs and answers at once. A GET's render waits on a gate the rig
+ * Each walk installs a fresh store. The put's writes of the page, its source's key and its build's
+ * key, a take of a source's tag and a take-back of the page are held: the rig lands each and
+ * answers it, or fails it, at the design's own step (the page's write is the put's first part, the
+ * source's key its second, the build's key its answer). A get of the page, and every call for any
+ * other key (the deploy check's build marker), runs and answers at once. A take runs through
+ * `lua-fake.ts`, which knows the take script by identity and runs its own copy of what the script
+ * does, never the script's text: a change to the exported script's text passes the rig (known limit,
+ * #3088; the real-server lane in postrender.test.ts runs the text). A GET's render waits on a gate the rig
  * opens when the design's render ends; it reads the source the design picks, at the version the
  * clears of it started so far make, and notes its receipt as a source's wrapper does.
  */
@@ -19,6 +26,8 @@ import { startPlugin } from '@ogygia/core/plugin/testing';
 import server, { type PostrenderServerOptions } from '../src/server.ts';
 import { install, invalidate_tags, mark_handled, reset_for_tests } from '../src/registry.ts';
 import { ValkeyStore, type ValkeyLike } from '../src/adapters/valkey.ts';
+import { CloudflareKvStore, type KvNamespaceLike } from '../src/adapters/cloudflare-kv.ts';
+import type { PostrenderStore } from '../src/types.ts';
 import { eval_args, run_script } from './lua-fake.ts';
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
@@ -55,7 +64,7 @@ const jar = { get: () => undefined, getAll: () => [], set: () => {}, delete: () 
 
 /** The step from `s` to `t`, by what it changed. */
 type Step =
-	| { kind: 'hit' | 'respond' | 'lands' | 'answers' | 'fails' | 'refused' }
+	| { kind: 'hit' | 'respond' | 'half' | 'lands' | 'answers' | 'fails' | 'refused' }
 	| { kind: 'miss' | 'publish'; tag: string }
 	| { kind: 'take-lands' | 'take-answers'; p: number };
 
@@ -68,8 +77,9 @@ function step_of(s: State, t: State): Step {
 		if (s.pph[p] === 'landed' && t.pph[p] === 'done') return { kind: 'take-answers', p };
 	}
 	if (s.rph === 'render') return { kind: 'respond' };
-	if (s.rcall === 'sent' && t.rcall === 'landed') return { kind: 'lands' };
-	if (s.rcall === 'sent') return { kind: 'refused' };
+	if (s.rcall === 'sent' && t.rcall === 'half') return { kind: 'half' };
+	if ((s.rcall === 'sent' || s.rcall === 'half') && t.rcall === 'landed') return { kind: 'lands' };
+	if (s.rcall === 'sent' || s.rcall === 'half') return { kind: 'refused' };
 	if (s.rcall === 'landed') {
 		if (s.rph === 'back' || t.rph === 'back') return { kind: 'answers' };
 		return t.ans.via === 'stored' ? { kind: 'answers' } : { kind: 'fails' };
@@ -164,13 +174,34 @@ class World {
 			eval: (script: string, ...rest: unknown[]) => {
 				const { keys, args } = eval_args(rest);
 				const run = () => run_script((c, ...a) => command(c, a), script, keys, args);
-				if (keys[0] === PAGE_KEY) return held('put', run);
 				if (keys.length === 1 && keys[0]!.startsWith('og:t:s:')) return held('take', run);
 				return Promise.resolve(run());
 			}
 		};
+		const write = (k: string, v: string): void => {
+			if (k.startsWith('og:t:')) command('SADD', [k.slice(0, -PATH.length - 1), PATH]);
+			else command('SET', [k, v]);
+		};
+		const kv: KvNamespaceLike = {
+			get: async (k) => this.pages.get(k) ?? null,
+			put: (k, v) =>
+				k === PAGE_KEY || (k.startsWith('og:t:') && k.endsWith(`:${PATH}`))
+					? (held('put', () => write(k, v)) as Promise<void>)
+					: Promise.resolve(write(k, v)),
+			delete: async (k) => void command('DEL', [k]),
+			list: async () => ({ keys: [], list_complete: true })
+		};
+		const valkey = new ValkeyStore(client as unknown as ValkeyLike);
+		const kv_store = new CloudflareKvStore(kv);
+		const store: PostrenderStore = {
+			get: (key) => valkey.get(key),
+			put: (key, entry, options) => kv_store.put(key, entry, options),
+			evict: (key) => valkey.evict(key),
+			evictWhere: (filter) => valkey.evictWhere(filter),
+			evictByTag: (tag) => valkey.evictByTag(tag)
+		};
 		reset_for_tests();
-		this.runtime = install({ store: new ValkeyStore(client as unknown as ValkeyLike) });
+		this.runtime = install({ store });
 	}
 
 	async request(tag: () => string): Promise<void> {
@@ -220,9 +251,11 @@ const quiet = async (): Promise<void> => {
 /** The call `step` sends in the design, and to whom: the GET (-1) or a clear. */
 function sent(s: State, t: State, step: Step): { what: Call['what']; to: number } | null {
 	if (step.kind === 'publish') return { what: 'take', to: t.npubs - 1 };
-	const fresh = t.rcall === 'sent' && (s.rcall !== 'sent' || s.rph !== t.rph);
-	if (!fresh) return null;
-	return { what: t.rph === 'put' ? 'put' : 'back', to: -1 };
+	if (step.kind === 'respond' && t.rph === 'put') return { what: 'put', to: -1 };
+	if (step.kind === 'half' || (step.kind === 'lands' && s.rph === 'put'))
+		return { what: 'put', to: -1 };
+	if (s.rph === 'put' && t.rph === 'back') return { what: 'back', to: -1 };
+	return null;
 }
 
 /** Takes `step` on the code; what differs from the design's `t` after it, or null. */
@@ -244,10 +277,17 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 			if (!w.gate) return 'the GET is not rendering';
 			w.gate.resolve();
 			break;
+		case 'half':
 		case 'lands':
 		case 'take-lands': {
-			const call = step.kind === 'lands' ? w.call : w.takes[step.p];
+			const call = step.kind === 'take-lands' ? w.takes[step.p] : w.call;
 			if (!call || call.landed) return 'the code has no call out to land';
+			if (call.what === 'put') {
+				call.run();
+				w.call = null;
+				call.resolve(undefined);
+				break;
+			}
 			call.landed = true;
 			call.reply = call.run();
 			break;
@@ -262,6 +302,7 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 				return `the code's call has ${call.landed ? '' : 'not '}landed`;
 			if (step.kind === 'take-answers') w.takes[step.p] = null;
 			else w.call = null;
+			if (step.kind === 'answers' && call.what === 'put') call.run();
 			if (step.kind === 'answers' || step.kind === 'take-answers') call.resolve(call.reply);
 			else call.reject(new Error('ERR connection reset'));
 			break;
@@ -277,6 +318,7 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 	if (want) {
 		if (fresh[0]!.what !== want.what)
 			return `the code sent a ${fresh[0]!.what}, the design a ${want.what}`;
+		if (step.kind === 'lands') fresh[0]!.landed = true;
 		if (want.to === -1) w.call = fresh[0]!;
 		else w.takes[want.to] = fresh[0]!;
 	}
@@ -294,7 +336,7 @@ function want_status(rph: string): World['status'][] {
 function world_differs(w: World, t: State): string | null {
 	const want = want_status(t.rph);
 	if (!want.includes(w.status)) return `the GET is at ${w.status}, the design ${t.rph}`;
-	const wants_call = t.rcall === 'sent' || t.rcall === 'landed';
+	const wants_call = t.rcall !== 'none';
 	if (wants_call !== (w.call !== null))
 		return `the GET has ${w.call ? `a ${w.call.what}` : 'no call'} out, the design ${t.rcall}`;
 	if (w.call && w.call.landed !== (t.rcall === 'landed'))

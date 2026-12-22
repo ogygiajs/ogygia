@@ -48,12 +48,15 @@ It breaks NotBefore.
        -> "put"
 7. Owed by.
      rcall: "sent"
-       -> "landed"
-     page: [tag |-> "none", v |-> 0]
-       -> [tag |-> "t1", v |-> 0]
+       -> "half"
      idx: [t1 |-> FALSE, t2 |-> FALSE]
        -> [t1 |-> TRUE, t2 |-> FALSE]
 8. Owed by.
+     rcall: "half"
+       -> "landed"
+     page: [tag |-> "none", v |-> 0]
+       -> [tag |-> "t1", v |-> 0]
+9. Owed by.
      rcall: "landed"
        -> "none"
      rph: "put"
@@ -62,7 +65,7 @@ It breaks NotBefore.
        -> "none"
      ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
        -> [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
-9. Hit.
+10. Hit.
      ans: [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
        -> [tag |-> "t1", v |-> 0, via |-> "hit", came |-> 1]
      gets: 1
