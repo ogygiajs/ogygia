@@ -1132,7 +1132,8 @@ minted; each was caught.
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
-checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
+checkpoint is walked, and no render again (with the downloads slot's step, its graph at 2 leaves and
+1 render runs the checker out of stack as it is drawn whole, and the bug needs no render). The rig also walks the design without the bugs, at each bug's sizes, through
 every step it takes from each state where a bug adds one (`rig_clean_plans`: a step out of a fork
 is walked once however many bugs fork there), and the code must take those as the design does: so
 a bug the code has is seen, not only told apart from the planted one (a code that tears down twice

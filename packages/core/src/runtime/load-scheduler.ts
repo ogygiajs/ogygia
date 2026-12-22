@@ -162,8 +162,6 @@ class LoadScheduler {
 
 const scheduler = new LoadScheduler();
 
-/** Rules builds: the slots the line holds (`hold_slots`, by label) and the label of the one of them
- *  it may start next; the slots waiting, and the places started and not yet given back, by label. */
 class HeldSlots {
 	holds: (label: string | undefined) => boolean = () => false;
 	pick: string | undefined = undefined;
@@ -197,7 +195,6 @@ export function slots_of(label: string): { waiting: number; out: number } {
 	return { waiting, out: SH.out.get(label) ?? 0 };
 }
 
-/** Rules builds: a started slot's release, its place counted out by its label until given back. */
 function lent(slot: LoadSlot, place: Place): () => void {
 	SH.waiting.delete(slot);
 	if (SH.pick === slot.label) SH.pick = undefined;

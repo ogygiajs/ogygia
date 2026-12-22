@@ -2217,7 +2217,7 @@ export const MODELS: readonly Model[] = [
 				Object.values(s.run as ByRegion<string>).every((r) => r !== 'slot'),
 			test: 'packages/core/test/browser/formal-region-wake.test.ts',
 			apart: 'packages/core/test/browser/formal-region-wake-apart.test.ts',
-			bug_sizes: { no_detached_check: { MaxLeaves: '2' } },
+			bug_sizes: { no_detached_check: { MaxLeaves: '2', MaxRenders: '0' } },
 			unseen: {
 				throw_keeps_stack:
 					'the rig gives each turn by hand, so a drain that would give no later turn is not one it sees (the model holds it, by DEADLOCK)'
