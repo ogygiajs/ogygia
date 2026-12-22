@@ -1,9 +1,10 @@
 TagIndex, with the planted bug page_before_tags: a put writes the page before it files it under its source's tag, so a put that fails between the two leaves a page no clear of that source reaches, served after the clear answered
-It breaks Filed. Main still has this bug: #3084.
+It breaks Filed.
 
 1. It starts.
      rcall = "none"
      rcame = 0
+     bph = "none"
      rstale = FALSE
      pph = <<"idle", "idle">>
      pv = <<0, 0>>
