@@ -2557,12 +2557,40 @@
 			"reason": "a test seam: drops the critical wait, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~14e533 > stale",
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~d6a45b > stale",
 			"reason": "a test seam: a slot still queued when a test resets the document leaves unwatched, constant work per slot"
 		},
 		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadSlot > leave",
 			"reason": "a test seam: a slot still queued when a test resets the document stops watching its element, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > HeldSlots > holds",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > hold_slots",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > hold_slots > holds",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > give_slot",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > slots_of",
+			"reason": "a test seam, dev and rules builds only: the formal rig reads a lifetime's slots waiting and places held (packages/core/test/browser/formal-rig.ts), linear in the slots waiting"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > lent",
+			"reason": "a test seam, dev and rules builds only: counts a started slot's place out by its label for the formal rig, constant work per slot"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > lent > <anonymous>~db5511",
+			"reason": "a test seam, dev and rules builds only: counts a slot's place back in as it is released, constant work per slot"
 		},
 		{
 			"id": "packages/core/src/runtime/schedule.ts > until_painted",

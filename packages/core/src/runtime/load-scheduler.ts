@@ -18,6 +18,8 @@ export { fetch_priority_of, type LoadClass } from './load-class.ts';
 
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
+const RULES =
+	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
 /** `code`: an island's modules. `content`: HTML (a hole's answer, a prefetched page). */
 export type LoadKind = 'code' | 'content';
@@ -79,7 +81,9 @@ class LoadScheduler {
 			name: 'downloads',
 			owner: this.#owner,
 			priority: (s) => PRIORITY[s.cls()],
-			ready: (s) => this.critical_done() || !waits_for_critical(s.kind, s.cls()),
+			ready: (s) =>
+				!(RULES && SH.holds(s.label) && SH.pick !== s.label) &&
+				(this.critical_done() || !waits_for_critical(s.kind, s.cls())),
 			windows: [
 				{ max: BACKGROUND_WINDOW, holds: (s) => is_background(s.cls()) },
 				{ max: HOLE_WINDOW, holds: (s) => s.window === 'holes' }
@@ -157,6 +161,54 @@ class LoadScheduler {
 }
 
 const scheduler = new LoadScheduler();
+
+/** Rules builds: the slots the line holds (`hold_slots`, by label) and the label of the one of them
+ *  it may start next; the slots waiting, and the places started and not yet given back, by label. */
+class HeldSlots {
+	holds: (label: string | undefined) => boolean = () => false;
+	pick: string | undefined = undefined;
+	readonly waiting = new Set<LoadSlot>();
+	readonly out = new Map<string | undefined, number>();
+}
+const SH = /* @__PURE__ */ new HeldSlots();
+
+/** Rules builds: from now on the downloads line starts none of the slots whose label `holds` (all
+ *  others as ever) but the one `give_slot` names; or, given `null`, it starts them as ever. */
+export const hold_slots: (holds: ((label: string | undefined) => boolean) | null) => void = $rules(
+	function hold_slots(holds: ((label: string | undefined) => boolean) | null): void {
+		SH.holds = holds ?? (() => false);
+		SH.pick = undefined;
+		scheduler.line.recheck();
+	}
+);
+
+/** Rules builds, the line held: it starts the slot labelled `label` next, in a task of its own, as
+ *  it starts any slot. */
+export const give_slot: (label: string) => void = $rules(function give_slot(label: string): void {
+	SH.pick = label;
+	scheduler.line.recheck();
+});
+
+/** Rules builds: how many slots labelled `label` wait in the line, and how many hold a place their
+ *  holder has not given back. */
+export function slots_of(label: string): { waiting: number; out: number } {
+	let waiting = 0;
+	for (const s of SH.waiting) if (s.label === label) waiting++;
+	return { waiting, out: SH.out.get(label) ?? 0 };
+}
+
+/** Rules builds: a started slot's release, its place counted out by its label until given back. */
+function lent(slot: LoadSlot, place: Place): () => void {
+	SH.waiting.delete(slot);
+	if (SH.pick === slot.label) SH.pick = undefined;
+	SH.out.set(slot.label, (SH.out.get(slot.label) ?? 0) + 1);
+	return () => {
+		const out = (SH.out.get(slot.label) ?? 1) - 1;
+		if (out > 0) SH.out.set(slot.label, out);
+		else SH.out.delete(slot.label);
+		place.release();
+	};
+}
 
 if (typeof document !== 'undefined') {
 	hear_responses();
@@ -269,6 +321,7 @@ export class LoadSlot {
 		if (!scheduler.critical_done() && waits_for_critical(this.kind, this.cls()))
 			// oxlint-disable-next-line ogygia/no-silent-failures -- the critical wait only waits on timers and resources' events; it never rejects
 			void critical_settled();
+		if (RULES) SH.waiting.add(this);
 		line.push(this);
 	}
 
@@ -300,13 +353,14 @@ export class LoadSlot {
 				...(this.label !== undefined ? { label: this.label } : {}),
 				waitedMs: Math.round(now() - this.queued_at)
 			});
-		this.#resolve(() => place.release());
+		this.#resolve(RULES ? lent(this, place) : () => place.release());
 	}
 
 	/** Out of the queue without a start (a fresh document): it stops watching, and never starts. */
 	leave(): void {
 		this.queued = false;
 		this.unwatch();
+		if (RULES) SH.waiting.delete(this);
 	}
 }
 
