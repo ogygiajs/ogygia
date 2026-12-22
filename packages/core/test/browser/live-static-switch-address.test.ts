@@ -101,3 +101,47 @@ test('an old address refresh queued before the switch does not paint over the ne
 	await settle();
 	expect(text(el)).toBe('b0');
 });
+
+/** A held value as transport decodes it: written to the store once, its order kept with it. */
+function value(url: string, html: string, d?: number) {
+	const written = { v: stamp(), d };
+	write({ a: frameAddress(url), ...written, html });
+	return { id: url, module: '', props: {}, html, url, written };
+}
+
+test('a held region switched to another address and back shows the first address again', async () => {
+	const el = region();
+	const a = value(URL_A, '<p data-tick>a0</p>');
+	const b = value(URL_B, '<p data-tick>b0</p>');
+	await el.applyLive({ ...a });
+	await el.applyLive({ ...b });
+	expect(text(el)).toBe('b0');
+	await el.applyLive({ ...a });
+	await settle();
+	expect(text(el)).toBe('a0');
+});
+
+test('a held region switched to an address with a lower data version shows it and its updates', async () => {
+	const el = region();
+	const a = value(URL_A, '<p data-tick>a0</p>', 10);
+	const b = value(URL_B, '<p data-tick>b0</p>', 3);
+	await el.applyLive({ ...a });
+	await el.applyLive({ ...b });
+	await settle();
+	expect(text(el)).toBe('b0');
+	write({ a: frameAddress(URL_B), v: stamp(), d: 4, html: '<p data-tick>b1</p>' });
+	await settle();
+	expect(text(el)).toBe('b1');
+});
+
+test('two held regions at one address: switching one away keeps the other updating', async () => {
+	const one = region();
+	const two = region();
+	await one.applyLive({ id: 'a', module: '', props: {}, html: '<p data-tick>a0</p>', url: URL_A });
+	await two.applyLive({ id: 'a', module: '', props: {}, html: '<p data-tick>a0</p>', url: URL_A });
+	await one.applyLive({ id: 'b', module: '', props: {}, html: '<p data-tick>b0</p>', url: URL_B });
+	write({ a: frameAddress(URL_A), v: stamp(), html: '<p data-tick>a1</p>' });
+	await expect.poll(() => text(two), { timeout: 2_000 }).toBe('a1');
+	await settle();
+	expect(text(one)).toBe('b0');
+});
