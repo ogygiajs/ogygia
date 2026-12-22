@@ -15,6 +15,7 @@ import {
 	type RuntimeHookName
 } from '@ogygia/core/contract';
 import { OgygiaError } from '../messages.ts';
+import { declared_route_config } from './package-files.ts';
 import type { Definers } from './definers.ts';
 import { parse_module, type AstNode } from '../parse/oxc.ts';
 import type { MacroContext, MacroResult } from '../macros/pipeline.ts';
@@ -215,8 +216,10 @@ export interface BuildContext {
 	/** A key this plugin reads inside Kit's own `config` page option (`export const config = { <key>:
 	 *  false }` in a `+page` / `+layout` module, `.server` included). Read at build time, merged the
 	 *  way Kit merges `config` (layouts, then the page; later wins), and answered on the server by
-	 *  `ctx.routeConfig(key)`. Literal values only (a boolean, number, string or null); nothing is
-	 *  stripped, because Kit accepts any key inside `config`. */
+	 *  `ctx.routeConfig(key)`. Literal values only (a boolean, number, string or null, or an object
+	 *  or array of those); nothing is stripped, because Kit accepts any key inside `config`. A
+	 *  package with no Vite plugin claims its keys in its manifest instead:
+	 *  `"ogygia": { "routeConfig": ["<key>"] }`. */
 	routeConfig(key: string): void;
 	/** Keep the foreign-hydrate exports on this app's island entries: another app's page may host
 	 *  them and wake them through its own runtime (fragment federation). Off by default — they cost
@@ -645,6 +648,17 @@ export function resolve_plugins(
 	};
 	let page_reads_owner: string | null = null;
 	const config_owner = new Map<string, string>();
+	const claim_route_config = (name: string, key: string) => {
+		if (!ROUTE_CONFIG_KEY_RE.test(key))
+			throw new OgygiaError('route_config_key_invalid', { plugin: name, key });
+		const owner = config_owner.get(key);
+		if (owner && owner !== name)
+			throw new OgygiaError('route_config_key_claimed', { key, owner, plugin: name });
+		if (!owner) {
+			config_owner.set(key, name);
+			out.route_config.push(key);
+		}
+	};
 	const macro_owner = new Map<string, string>();
 	const last_macros: ResolvedPlugins['macros'] = [];
 	for (const plugin of ordered) {
@@ -682,15 +696,7 @@ export function resolve_plugins(
 				out.stayed.push(answer);
 			},
 			routeConfig(key) {
-				if (!ROUTE_CONFIG_KEY_RE.test(key))
-					throw new OgygiaError('route_config_key_invalid', { plugin: plugin.name, key });
-				const owner = config_owner.get(key);
-				if (owner && owner !== plugin.name)
-					throw new OgygiaError('route_config_key_claimed', { key, owner, plugin: plugin.name });
-				if (!owner) {
-					config_owner.set(key, plugin.name);
-					out.route_config.push(key);
-				}
+				claim_route_config(plugin.name, key);
 			},
 			foreignHydrate() {
 				out.foreign_hydrate = true;
@@ -754,6 +760,8 @@ export function resolve_plugins(
 			}
 		});
 	}
+	for (const { name, keys } of declared_route_config(root))
+		for (const key of keys) claim_route_config(name, key);
 	out.macros.push(...last_macros);
 	return out;
 }

@@ -68,7 +68,7 @@ export const router = routes({
         return { saved: true };
       }
     },
-    config: { postrender: false }
+    config: { postrender: { keep: false } }
   })
 });
 ```
@@ -262,7 +262,7 @@ import Pricing from '$lib/views/Pricing.svelte';
 import Account from '$lib/views/Account.svelte';
 
 const marketing = layout('marketing', Shell, {
-  +++config: { postrender: true }+++
+  +++config: { postrender: { keep: true } }+++
 });
 
 export const router = routes(
@@ -272,9 +272,9 @@ export const router = routes(
       '/pricing': page(Pricing)
     }),
     '/account': page(Account, {
-      +++config: { postrender: false }+++
+      +++config: { postrender: { keep: false } }+++
     })
   },
-  { +++config: { postrender: false }+++ }
+  { +++config: { postrender: { keep: false } }+++ }
 );
 ```

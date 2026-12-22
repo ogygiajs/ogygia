@@ -608,6 +608,21 @@ export const SERVER_WARNINGS = {
 			is a bug in ogygia: please report it with the build output.
 		`
 	},
+	route_config_key_unclaimed: {
+		text: (a: { key: string; route: string }): string => prose`
+			route ${a.route}: a plugin read \`config.${a.key}\`, but nothing claims that key, so
+			ogygia never read it from the route's files and the plugin gets \`undefined\` on every
+			Kit page.
+		`,
+		details: (): string => prose`
+			ogygia reads a key of a route's \`export const config\` while it builds only when a
+			plugin claims it: \`b.routeConfig(key)\` in the plugin's \`build\`, or
+			\`"ogygia": { "routeConfig": ["<key>"] }\` in the \`package.json\` of a package with no
+			Vite plugin. Install the package that owns the key as a dependency of the app, list its
+			Vite plugin beside \`ogygia()\`, or, writing the plugin yourself, claim the key. Said once
+			per key.
+		`
+	},
 	router_css_inactive: {
 		text: (): string => prose`
 			a page rendered outside Kit's routes, but no plugin declared page modules, so its

@@ -613,6 +613,25 @@ describe('route config', () => {
 		set_page_route_config({ '/bare': { postrender: true } });
 		expect(route_config('postrender', '/bare', '/bare')).toBeUndefined();
 	});
+	it('a key nobody claimed, read on a Kit page, is said once by its code and answers undefined', () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			set_page_route_config({ '/docs': { stamp: 1 } }, ['stamp']);
+			expect(route_config('stamp', '/docs', '/docs')).toBe(1);
+			expect(said).not.toHaveBeenCalled();
+			expect(route_config('postrender', '/docs', '/docs')).toBeUndefined();
+			expect(route_config('postrender', '/other', '/other')).toBeUndefined();
+			expect(said).toHaveBeenCalledTimes(1);
+			expect(String(said.mock.calls[0][0])).toMatch(/route_config_key_unclaimed/);
+			// (a router table answers its own paths with any key; an endpoint has no route)
+			register_route_config('t', (pathname) => (pathname === '/app' ? { other: 2 } : undefined));
+			expect(route_config('other', null, '/app')).toBe(2);
+			expect(route_config('other', null, '/endpoint')).toBeUndefined();
+			expect(said).toHaveBeenCalledTimes(1);
+		} finally {
+			said.mockRestore();
+		}
+	});
 	it('the virtual module is server-only and empty without claimed keys', () => {
 		expect(route_config_module(false, R, '/r', ['postrender'])).toBe(
 			'export const route_config = {};'
