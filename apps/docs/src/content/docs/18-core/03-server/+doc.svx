@@ -81,7 +81,7 @@ export default defineServer({
 
 ### `request`
 
-`request(ctx)` runs on every request that reaches ogygia's handle: pages, endpoints, data requests, remote function calls, and the region endpoint that server islands and live regions fetch from. It runs before ogygia decides which of those it is, so whatever it sets up is there for all of them. `@ogygia/flags` decides a request's flags here. The first plugin to return a `Response` answers the request.
+`request(ctx)` runs on every request that reaches ogygia's handle: pages, endpoints, data requests, remote function calls, and the region endpoint that server islands and live regions fetch from. It runs before ogygia decides which of those it is, so whatever it sets up is there for all of them. The first plugin to return a `Response` answers the request.
 
 ### `page`
 

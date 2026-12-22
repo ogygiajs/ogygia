@@ -1,0 +1,99 @@
+---
+title: Caching
+summary: 'How a page that reads flags is stored: once per variant in the page store, at an edge when the flag can be decided there, and per visitor only when the read can''t be made again. og-a, pure flags, payloads, schedules and kill switches.'
+related:
+  - core/caching
+  - core/vary-store
+  - postrender/overview
+---
+
+Every flag read is noted as a vary in the request's read set. What happens to the page then is core's [caching verdict](/docs/core/caching): flags only says, for each read, whether it can be made again before a render, and how an edge could make it.
+
+## Keyed, or per visitor
+
+A read the instance can make again from the request alone is *keyed*: it's noted with its value (`flag@main:hero` = `bold`), so the page store keeps one copy per value and serves it to every visitor whose request decides the same. Before it serves a stored page, the page store asks the instance to decide each of the page's flags for this request, and serves the copy filed under those values.
+
+| Read | Keyed |
+| --- | --- |
+| A declared flag, decided by any step but an override | yes: the instance decides it again from the request |
+| A sticky assignment | yes: by its `og-a` entry |
+| A non-sticky assignment | no: its spec exists only in the render |
+| A forced variant (`og-exp`, a QA link), and every read on an `og-as` request | no |
+
+A per-visitor read makes the page private: it's sent with `private, no-store` and never stored. A keyed read is decided again for each request, so when it comes out differently (an adapter timed out this time and the floor answered), the page store serves the copy for that value, or renders one.
+
+Adapters cost time on a page store lookup too. A flag decided by a remote adapter calls it before the stored copy is served; a pure flag, a stored entry and a rule over traits read from the request cost microseconds.
+
+## og-a, stored assignments {#og-a}
+
+`stored()` keeps the arm of a sticky flag whose arm a hash can't keep: one an adapter or a rule decided, or any sticky assignment. Each is an entry in one signed cookie, `og-a`:
+
+```
+og-a=3.<payload>.<signature>
+payload = name~variant~revision~week, …
+```
+
+`og-a` is written once, at the answer, from what the answer read: an assignment is recorded, a visitor kept out is not. A visitor held out, outside a layer's lanes or the traffic, outside the schedule or not eligible is kept out; a forced read records nothing. An entry already there is written again only when its week stamp is old and the page isn't shared, or when it nears its idle limit, so a stored page's answer rarely carries a `Set-Cookie`.
+
+A pure decision is never recorded: its stickiness comes from `og-vid`.
+
+How an entry is read:
+
+- A cookie whose signature no listed secret verifies is ignored whole. The server says [`flags_cookie_forged`](/e/flags_cookie_forged) at most once a minute.
+- Every listed secret verifies, so a cookie signed before a rotation still reads. Add the new secret first in the list, and drop the old one after `maxAge`.
+- A stored entry decides only at its flag's revision; a new revision decides again.
+- A stored entry never answers for a held visitor.
+
+How it's bounded:
+
+| Option | Default | What it bounds |
+| --- | --- | --- |
+| `maxEntries` | 48 | `og-a` holds at most `maxEntries` entries; past it, the oldest stamp drops first. |
+| `maxBytes` | 3072 | The cookie's size, with the same order. |
+| `idleWeeks` | 8 | An entry not stamped in this many weeks drops. |
+| `maxAge` | 180 | The cookie's lifetime, in days. |
+
+An entry decided in this request is never dropped by the bound. When the bound drops one, the server says [`flags_cookie_full`](/e/flags_cookie_full) once.
+
+Cleanup drops an entry only when its name is not in the app's complete catalog, never because its route has not loaded yet. The instance loads every declaring module before its first decision, so it knows the whole catalog from the first request. `catalog()` awaited inside a declaring module's own evaluation throws `flags_catalog_in_declaration`. `catalog()` never hangs: a load that cannot finish settles at its bound and names the modules still evaluating.
+
+## Pure flags: decided at an edge {#pure-flags}
+
+A flag is *pure* when its decision is a function of `og-vid` and the clock alone: it has no `rule`, `target` or `eligible`, it buckets by the browser, and no adapter could answer it (no non-built-in adapter whose `handles` covers it). A pure flag's whole decision (variants, weights, revision, traffic, schedule, holdouts, lanes) fits in a small *program*, at most 512 bytes. `member.keep` is `'hash'` for a sticky pure flag.
+
+An edge serving a stored page reads the program from the page's `og-vary` header, hashes the visitor's `og-vid` with it, and serves the copy for that variant, with no trip to origin. Origin and the edge share one implementation: the floor calls the same `decidePure` for pure flags. It's exported from `@ogygia/flags/pure`, with no dependencies, for an edge that imports modules; `decidePureSource` is the same function as source text, for one that can't. `decidePureSource` and `readEntrySource` are built from the same code as the functions and agree with them on every input.
+
+A sticky assignment is decided at an edge too: the edge reads its entry from `og-a` with `readEntry`. `readEntry` returns the variant origin reads from the same entry, and nothing else: never its stamp. It doesn't check the signature; origin does, so a forged entry gets a page origin renders, never someone else's copy.
+
+What an edge can do with each read:
+
+| Read | At an edge |
+| --- | --- |
+| A pure flag | hashed from `og-vid`, served from the edge's cache |
+| A sticky assignment | read from its `og-a` entry, served from the edge's cache |
+| Any other flag | private: the page is stored at origin, per value, and every request reaches origin |
+
+`flags.edgeManifest()` returns every member's program, or why it isn't pure, for a devtools panel or a CI check. An edge never reads it: it reads programs from `og-vary`.
+
+## Payloads
+
+A flag declared with `value` notes a second vary, `flag@main:<name>~v`, the hash of its payload, when the payload isn't its `fallback`. A copy stored for `bold` with one payload is never served when the vendor changes the payload.
+
+## Schedules and kill switches
+
+A member with a `schedule` tells core when its answer next changes. A stored page that read it is kept no longer than that, at the page store and at an edge, so a start or an end takes effect on time without an eviction.
+
+A flag whose answer changed for everyone (a kill switch flipped at a vendor, a rollout raised) is evicted by name: an adapter's [`changes`](/docs/flags/adapters#changes) stream does it on its own, and so does an eviction you make yourself:
+
+```ts
+import { maintenance } from '$lib/server/flags';
+import { store } from '$lib/server/postrender'; // your postrender() instance
+
+await store.evict({ varies: [maintenance.vary] });
+```
+
+Core evicts every stored page and fragment that read the flag, in every store, and purges their edge copies. The next request renders again with the new answer.
+
+## After the answer
+
+`og-a` is written with the answer's headers. A sticky read made after they left, in a late region or a later part of a streamed page, can't record its arm: core says [`state_after_answer`](/e/state_after_answer) once per route, and the visitor's next request decides again. A keyed read made after a public answer's headers left is said with [`keyed_after_public_headers`](/e/keyed_after_public_headers). Read flags in loads, before the stream starts.

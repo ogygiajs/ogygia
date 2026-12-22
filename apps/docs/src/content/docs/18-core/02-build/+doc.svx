@@ -137,9 +137,9 @@ Three members serve a transform that rewrites imports, as [`@ogygia/barrels`](/d
 
 ## Inventories
 
-`b.prescan({ imports, module, written })` reads the modules the build's prescan reads (the app's source, and the files packages declare, used or not) that import one of `imports`. `module({ file, rel, code })` gets each, and `written()` is called after a `vite build` wrote its client output. `@ogygia/flags` builds its flag inventory this way.
+`b.prescan({ imports, module, written })` reads the modules the build's prescan reads (the app's source, and the files packages declare, used or not) that import one of `imports`. `module({ file, rel, code })` gets each, and `written()` is called after a `vite build` wrote its client output.
 
-`b.definers(module, names)` names calls that define something for the life of the module making them, such as `content()` or `flag()`. In dev each such call in a server module is marked with its module's run, so a definition deleted from the code goes away when the module reloads.
+`b.definers(module, names)` names calls that define something for the life of the module making them, such as `content()` or `defineFlags()`. In dev each such call in a server module is marked with its module's run, so a definition deleted from the code goes away when the module reloads.
 
 ## Events, measurements and views {#events-and-measurements}
 

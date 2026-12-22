@@ -55,7 +55,7 @@ During the render, postrender notes any read of something that belongs to the vi
 - *A `locals` value* that isn't empty, including a function such as a session getter, an `in` check or a listing of its keys (`locals.<key>`).
 - *`getClientAddress()`* (`client-address`), and any `platform` value except `platform.env`, `platform.caches` and the platform's `waitUntil` (`platform.<key>`).
 - *A `fetch`* to your own origin or a subdomain from a request that carries a cookie or `authorization`, since Kit forwards them (`fetch:credentials`).
-- *A [feature flag](/docs/flags/overview)* (`flag:<name>`), so a page under an A/B test never stores one variant. The `flags()` plugin has to be listed.
+- *A [feature flag](/docs/flags/overview)* (`flag@<id>:<name>`) that can't be decided again before a render, such as a forced variant. A flag that can is a keyed read: the page is stored once per variant ([Caching](/docs/flags/caching)).
 - *Writing a cookie* with `cookies.set()` or `cookies.delete()` (`a cookie write`).
 - *Load promises streamed* after the document. The refusal is `streamed load (promise in page data)` when the promise is in the page's data or form, and `streamed load promises` otherwise.
 

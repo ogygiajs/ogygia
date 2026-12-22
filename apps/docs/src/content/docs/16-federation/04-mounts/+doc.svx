@@ -3,7 +3,7 @@ title: Mounting apps
 summary: mount(peer) is one route-table entry that serves a whole peer app under your layouts, with its status, head, redirects and form posts carried through. Stream it, choose the peer per request with a Readable such as a flag's pick(), or mount it from a plain SvelteKit route with mount.kit().
 related:
   - router/routes
-  - flags/routing
+  - flags/federation
   - federation/exposing
 ---
 
@@ -72,7 +72,7 @@ Streaming changes what can arrive late. The status and headers are sent before t
 
 ## Canaries and rollouts
 
-In place of a peer, `mount()` takes a `Readable` of one, read per request and awaited. A [flag](/docs/flags/routing#federation)'s `pick()` is one: choosing between two peers is a canary or blue-green deploy of another team's app, sticky per visitor:
+In place of a peer, `mount()` takes a `Readable` of one, read per request and awaited. A [flag](/docs/flags/federation#choosing-a-peer-with-a-flag)'s `pick()` is one: choosing between two peers is a canary or blue-green deploy of another team's app, sticky per visitor:
 
 ```ts title=src/lib/server/router.ts
 import { routes, when } from '@ogygia/router';

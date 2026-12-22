@@ -1,0 +1,116 @@
+---
+title: Getting started
+summary: 'The smallest working flags setup: the Vite plugin, one instance with one experiment, the owner in your handle, a read in a load, and a test that runs the read the way production does.'
+related:
+  - flags/declaring
+  - flags/reading
+  - flags/testing
+---
+
+This page sets up one experiment on a home page, from install to test. It needs no vendor and no secret: the experiment is decided by a hash of the browser id, so origin and any edge in front agree on it without storing anything.
+
+## Install the plugin
+
+```bash
+pnpm add @ogygia/flags
+```
+
+List `flags()` beside `ogygia()`, before `sveltekit()`:
+
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { flags } from '@ogygia/flags/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [ogygia(), flags(), sveltekit()]
+});
+```
+
+## Declare an instance
+
+An instance is made with `defineFlags` in a server-only module. Its `id` names its varies (`flag@main:<name>`), so it's required: lowercase letters, digits and `-`, up to 32 characters. Declare members at the module's top level, so the plugin finds them.
+
+```ts title=src/lib/server/flags.ts
+import { defineFlags } from '@ogygia/flags';
+
+export const flags = defineFlags({ id: 'main', adapters: [] });
+
+export const hero = flags.experiment('hero', {
+  variants: { control: 50, bold: 50 }
+});
+```
+
+`hero` is an `Experiment<'control' | 'bold', never, 'main'>`. The first variant is the control.
+
+## Wire the owner
+
+Core asks the instance for a flag's value before a render, writes its cookie at the answer and tells it which answers were views. It finds the instance through its owner, listed in `vary.owners`:
+
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+import { flags } from '$lib/server/flags';
+
+export const handle = ogygia.handle({
+  vary: { owners: [flags.owner] }
+});
+```
+
+An instance that's read without being listed says [`flags_not_wired`](/e/flags_not_wired): the dev server throws at the read, and production says it once and answers every member's control.
+
+## Read in a load
+
+Read the members you need in one call and return the values. They're plain, frozen data.
+
+```ts title=src/routes/+page.server.ts
+import { flags, hero } from '$lib/server/flags';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+  const { hero: variant } = await flags.read(event, { hero });
+  return { variant };
+};
+```
+
+```svelte title=src/routes/+page.svelte
+<script lang="ts">
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+</script>
+
+{#if data.variant === 'bold'}
+  <h1 class="bold">Everything you need, today</h1>
+{:else}
+  <h1>Everything you need</h1>
+{/if}
+```
+
+The first time a browser asks, core mints its id, `og-vid`, and sends it with the answer. Every later request from that browser lands in the same arm. To see the other arm on the dev server, open the page with `?og-exp=hero:bold`: overrides are allowed in dev once you add [`overrides()`](/docs/flags/overrides).
+
+## Test it
+
+`testRequest` from `@ogygia/flags/testing` runs a read through core's own handle, so the read set, the browser id, the cookies and the cache headers are the ones production makes. It needs no Kit server.
+
+```ts title=src/lib/server/flags.test.ts
+import { expect, test } from 'vitest';
+import { testRequest } from '@ogygia/flags/testing';
+import { flags, hero } from './flags';
+
+test('a browser keeps its arm', async () => {
+  const one = testRequest(flags, { browser: 'browser-one' });
+  const again = testRequest(flags, { browser: 'browser-one' });
+  const first = await flags.read(one.event, { hero });
+  const second = await flags.read(again.event, { hero });
+  expect(second.hero).toBe(first.hero);
+  expect(one.varies().get('flag@main:hero')).toBe(first.hero);
+});
+```
+
+## Next steps
+
+- [Add a stored assignment and QA overrides](/docs/flags/adapters#built-in-adapters): `stored()` and `overrides()` each take a secret from your environment.
+- [Put the page in the page store](/docs/flags/recipes/ab-test), stored once per arm.
+- [Count exposures](/docs/flags/exposures) by adding an adapter with `track`.
+- [Run a real experiment](/docs/flags/experiments) with traffic, a schedule, a layer and a holdout.

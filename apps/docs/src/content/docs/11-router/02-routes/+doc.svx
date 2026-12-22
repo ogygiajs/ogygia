@@ -122,7 +122,7 @@ Values are encoded the way Kit's `resolve()` writes them. A rest value keeps its
 
 ## Conditional routes {#when}
 
-Wrap any entry in `when(gate, entry)` and it exists only for requests the gate allows. The gate is a `Readable<boolean>`, such as a boolean [flag](/docs/flags/routing#route-gates), or a function `(c) => boolean` that may return a promise. The router waits for it. A staged rollout of a page, a beta route or an endpoint kill switch is one wrapper. It works on pages, endpoints and a federation [`mount()`](/docs/federation/mounts#canaries-and-rollouts).
+Wrap any entry in `when(gate, entry)` and it exists only for requests the gate allows. The gate is a `Readable<boolean>`, such as a boolean [flag](/docs/flags/reading#in-the-router), or a function `(c) => boolean` that may return a promise. The router waits for it. A staged rollout of a page, a beta route or an endpoint kill switch is one wrapper. It works on pages, endpoints and a federation [`mount()`](/docs/federation/mounts#canaries-and-rollouts).
 
 When the gate says no, the route doesn't exist for that request. With no [`base`](/docs/router/serve#base), the request goes on to the rest of your app, so during a migration a gated-off route can be served by a Kit route at the same path. Under a `base`, the table answers as for any [unmatched path](/docs/router/errors#unmatched).
 

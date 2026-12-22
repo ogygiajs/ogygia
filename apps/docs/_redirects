@@ -50,5 +50,15 @@
 /docs/testing/guide.md /docs/testing/overview.md 308
 /docs/flags/guide /docs/flags/overview 308
 /docs/flags/guide.md /docs/flags/overview.md 308
+/docs/flags/visitor /docs/flags/identity 308
+/docs/flags/visitor.md /docs/flags/identity.md 308
+/docs/flags/rollouts /docs/flags/recipes/rollout 308
+/docs/flags/rollouts.md /docs/flags/recipes/rollout.md 308
+/docs/flags/sources /docs/flags/adapters 308
+/docs/flags/sources.md /docs/flags/adapters.md 308
+/docs/flags/routing /docs/flags/reading 308
+/docs/flags/routing.md /docs/flags/reading.md 308
+/docs/flags/manifest /docs/flags/testing 308
+/docs/flags/manifest.md /docs/flags/testing.md 308
 /docs/federation/guide /docs/federation/overview 308
 /docs/federation/guide.md /docs/federation/overview.md 308

@@ -1,20 +1,43 @@
 ---
 title: Feature flags
-summary: '@ogygia/flags gives kill switches, rollouts, targeting rules and A/B tests one primitive, flag(), decided per visitor on the server during SSR. The chosen variant is what renders, so there is no flicker, no client SDK and no JavaScript for the decision.'
+summary: '@ogygia/flags decides kill switches, rollouts, experiments and personalization on the server, once per request. Each read is noted as a vary, so a page under a test is stored and served once per variant, never once per visitor, and the browser gets plain values and no JavaScript.'
 related:
-  - flags/declaring
-  - flags/reading
-  - router/routes
+  - flags/how-it-works
+  - flags/getting-started
+  - core/request-model
 ---
 
-A kill switch, a staged rollout, a targeting rule and an A/B/n test all come down to the same thing: a name with variants, decided per visitor. `@ogygia/flags` gives that decision one primitive, `flag()`. The decision happens on the server while the page renders, so the chosen variant is simply what the browser gets. There's no flicker while a client SDK loads, nothing to hydrate for the decision, and a `csr = false` page can run an A/B test without shipping any JavaScript for it.
+A kill switch, a staged rollout, an A/B test and a banner for one audience all come down to the same question: which variant does this request get? `@ogygia/flags` answers it on the server, while the page renders, so the browser gets the chosen variant as ordinary HTML. There's no flicker while a client SDK loads, nothing to hydrate for the decision, and a `csr = false` page runs an experiment with no JavaScript for it at all.
 
-```ts title=src/lib/flags.ts
-import { flag } from '@ogygia/flags';
+Every decision is also a cache key. When a load reads `hero`, the request notes the vary `flag@main:hero` with the variant it got, so the [page store](/docs/postrender/overview) keeps one copy per variant and an edge can serve it to everyone in that variant. A page under a test stays cacheable.
 
-export const checkout = flag('new-checkout'); // kill switch, off until decided on
-export const promo = flag('summer-promo', 10); // sticky rollout to 10%
-export const hero = flag('hero', { control: 80, bold: 20 }); // weighted variants
+```ts title=src/lib/server/flags.ts
+import { defineFlags, overrides, stored } from '@ogygia/flags';
+import { env } from '$env/dynamic/private';
+
+export const flags = defineFlags({
+  id: 'main',
+  adapters: [
+    overrides({ secret: [env.FLAGS_SECRET] }),
+    stored({ secret: [env.FLAGS_SECRET] })
+  ]
+});
+
+export const maintenance = flags.flag('maintenance'); // a kill switch, off
+export const newSearch = flags.flag('new-search', 10); // 10% of browsers
+export const hero = flags.experiment('hero', {
+  variants: { control: 50, bold: 50 }
+});
+```
+
+```ts title=src/routes/+page.server.ts
+import { flags, hero, newSearch } from '$lib/server/flags';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+  const { hero: variant, newSearch: search } = +++await flags.read(event, { hero, newSearch })+++;
+  return { variant, search }; // 'control' | 'bold', boolean
+};
 ```
 
 ## Installation {#install}
@@ -36,120 +59,56 @@ export default defineConfig({
 });
 ```
 
-A flag decides from its own rule even without the plugin, but keep it listed in every app that reads flags. It does four things:
+The plugin has no options and calls no vendor. It finds every module that declares members, so each instance knows the app's whole catalog from the first request, writes the [inventory](/docs/flags/testing#inventory) of which modules read which members, and fails a build that reads a flag in prerendered code ([`flags_read_while_prerendering`](/e/flags_read_while_prerendering)).
 
-- *Marks each read.* Calling a flag (or its `pick` or `stamp`) tells the request that its render belongs to one visitor, so [postrender](/docs/flags/caching) never stores one variant of an A/B test for everyone, and a cached server island is never shared across variants. `.value(c)` doesn't mark the render yet ([Vendor values](/docs/flags/reading#vendor-values)).
-- *Records each decision.* The request's decisions are what a [federation mount](/docs/flags/routing#federation) carries to other teams.
-- *Runs the source and the sink.* It asks a [decision source](/docs/flags/sources) once at the start of each request and sends queued [exposures](/docs/flags/experiments#exposures) at its end.
-- *Writes the manifest.* A build writes every flag in the app to the [flag manifest](/docs/flags/manifest).
+Then list the instance's owner in your handle. That's what lets core ask it for a flag's value before a render, write its cookie at the answer and tell it which pages were seen:
 
-Without the plugin, the server says [`flags_plugin_not_running`](/e/flags_plugin_not_running) the first time it sees a flag read, [`flags_source_unprimed`](/e/flags_source_unprimed) when a source is set but never runs, and the build says [`plugin_not_listed`](/e/plugin_not_listed) once for a module that imports `@ogygia/flags`.
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+import { flags } from '$lib/server/flags';
 
-## First flag {#a-first-flag}
-
-You read a flag by calling it with the request. A SvelteKit `RequestEvent` is such a request context, so you pass the event straight to the flag in a server load, then render what the page data says:
-
-```ts title=src/routes/+page.server.ts
-import { hero } from '$lib/flags';
-import type { PageServerLoad } from './$types';
-
-export const load: PageServerLoad = (event) => ({
-  variant: hero(event) // 'control' | 'bold', sticky per visitor
+export const handle = ogygia.handle({
+  vary: { owners: [+++flags.owner+++] }
 });
 ```
 
-```svelte title=src/routes/+page.svelte
-<script lang="ts">
-  import type { PageProps } from './$types';
+[Getting started](/docs/flags/getting-started) walks through the whole setup.
 
-  let { data }: PageProps = $props();
-</script>
+## How it works {#how}
 
-{#if data.variant === 'bold'}
-  <h1 class="bold">Everything you need, today</h1>
-{:else}
-  <h1>Everything you need</h1>
-{/if}
-```
+A flags instance is a set of declarations and one read. `flags.read(event, members)` decides each member for the request, notes its vary, and returns plain frozen data you return from a load. Everything else happens around the read:
 
-Stickiness needs to know who the visitor is. Until you give flags an identity, every rollout and every split answers its control for everyone. [Visitor identity](/docs/flags/visitor) shows how, on the server router or on plain SvelteKit.
+- *Decisions* run in a fixed order: a QA override, a value a federation hop carried, the member's schedule, your adapters in order, then the floor, which hashes the browser id ([Decision order](/docs/flags/how-it-works#decision-order)).
+- *Sticky assignments* that can't be recomputed from the browser id are recorded once, at the answer, in one signed cookie, `og-a` ([Caching](/docs/flags/caching#og-a)).
+- *Exposures* are sent when core decides the answer was a view, one per member the view read ([Views and exposures](/docs/flags/exposures)).
 
-## Decision order {#the-precedence-chain}
+[How flags work](/docs/flags/how-it-works) covers the request flow from browser to edge to origin, what is cached and why, and what the package promises.
 
-Each read resolves in this order, and the first answer wins:
-
-1. *Override*: `?og-exp=name:variant` in the URL, on the dev server unless you set your own gate, or where that gate allows it ([QA overrides](/docs/flags/overrides)).
-2. *Carried claims*: a decision an upstream shell already made and [signed into a federation hop](/docs/flags/routing#federation).
-3. *Source*: a vendor or your own function, set with `decide({ source })` ([Decision sources](/docs/flags/sources)).
-4. *Layer*: for a flag in a [layer](/docs/flags/experiments#layers), the control unless this flag owns the visitor's lane.
-5. *Native rule*: the flag's targeting function, its weights or its rollout ([Declaring flags](/docs/flags/declaring)).
-6. *Control*: the first variant, or `off`.
-
-A flag decides once per request: the first read computes the answer, and every later read in the same request returns it.
-
-## Regions {#with-ogygias-regions}
-
-A component's schedule rides on its import attribute, so two imports of one file are two different things to test. This experiment asks whether an interactive version of a section is worth its JavaScript:
-
-```svelte title=src/routes/pricing/+page.svelte
-<script lang="ts">
-  import type { PageProps } from './$types';
-  import Pricing from '$lib/Pricing.svelte'; // server HTML, no JS
-  import PricingLive from '$lib/Pricing.svelte' with {
-    wake: 'visible'
-  }; // the same file, as an island
-
-  let { data }: PageProps = $props();
-</script>
-
-{#if data.variant === 'live'}<PricingLive />{:else}<Pricing
-  />{/if}
-```
-
-The flag, `flag('pricing-live', { static: 50, live: 50 })`, is read in the page's server load as in [First flag](#a-first-flag). Islands get the decision as a prop, never by reading the flag in the browser ([Islands](/docs/flags/reading#islands)).
-
-## Package contents {#where-to-go-next}
+## Package contents {#map}
 
 | Page | What it covers |
 | --- | --- |
-| [Declaring flags](/docs/flags/declaring) | `flag()`, the four shapes, names and variants, the options, and registration. |
-| [Reading flags](/docs/flags/reading) | Calling a flag, `pick`, `value()`, `stamp()`, where flags can be read, islands, and unit tests. |
-| [Visitor identity](/docs/flags/visitor) | Sticky bucketing, `c.visitor`, the `og-vid` cookie, anonymous visitors, and identity on plain SvelteKit. |
-| [Rollouts](/docs/flags/rollouts) | Kill switches, percentage rollouts, targeting, raising a rollout safely, and gating whole routes. |
-| [Experiments](/docs/flags/experiments) | Weighted variants, layers for mutual exclusion, exposures, batching and `data-og-exp` stamps. |
-| [Decision sources](/docs/flags/sources) | `decide()`, the source contract, priming, the deadline, failures, and a custom source. |
-| [OpenFeature](/docs/flags/openfeature) | `openfeature()` and `ofrep()`, their options, and how each treats a flag the vendor doesn't know. |
-| [QA overrides](/docs/flags/overrides) | `?og-exp`, its syntax, and allowing it outside dev. |
-| [Routing and federation](/docs/flags/routing) | `when()` gates, `pick` as a page, the router's `flags` option, and decisions carried across teams. |
-| [Caching](/docs/flags/caching) | Postrender, server island caches, prerendered pages and CDNs. |
-| [Flag manifest](/docs/flags/manifest) | The build's inventory of every `flag()` call, and catching flags that outlive their purpose. |
-| [API](/docs/flags/api/flags) | The generated reference for `@ogygia/flags`, [`/openfeature`](/docs/flags/api/openfeature) and [`/vite`](/docs/flags/api/vite). |
+| [How flags work](/docs/flags/how-it-works) | The request flow, the decision order, what is cached, the guarantees and the limits. |
+| [Getting started](/docs/flags/getting-started) | The smallest working setup, with a test. |
+| [Declaring flags](/docs/flags/declaring) | `defineFlags`, the four flag shapes, options, payloads, picks and namespaces. |
+| [Reading flags](/docs/flags/reading) | `flags.read` in loads, server islands, held regions, streamed pages, remote functions and the router. |
+| [Experiments](/docs/flags/experiments) | `experiment`, traffic, eligibility, layers, holdouts, schedules, ramps and the sample-ratio check. |
+| [Identity and consent](/docs/flags/identity) | The browser id, `identity: 'user'`, consent, bots and sign-in. |
+| [Traits and assignments](/docs/flags/traits) | Traits from adapters or the request, rules over them, and `flags.assignment` for tests that live in a CMS. |
+| [Adapters](/docs/flags/adapters) | The built-ins, the six capabilities, writing your own and the conformance kit. |
+| [OpenFeature](/docs/flags/openfeature) | `openfeature()` and `ofrep()`. |
+| [QA overrides](/docs/flags/overrides) | `?og-exp`, `?og-as`, QA links and `explain`. |
+| [Views and exposures](/docs/flags/exposures) | When an exposure is sent, its id, conversions with `track`, and what isn't counted. |
+| [Caching](/docs/flags/caching) | Keyed and per-visitor reads, `og-a`, edge decisions and kill switches. |
+| [Federation](/docs/flags/federation) | Shared declarations and flags carried across a hop. |
+| [Testing](/docs/flags/testing) | `@ogygia/flags/testing`, `checkCatalogs`, `checkSplit` and the inventory. |
+| [Reference](/docs/flags/reference/formats) | [Cookies and headers](/docs/flags/reference/formats), [defaults and rules](/docs/flags/reference/defaults), [messages](/docs/flags/reference/messages). |
+| Recipes | [A/B test on a cached page](/docs/flags/recipes/ab-test), [percentage rollout](/docs/flags/recipes/rollout), [personalization from an audience](/docs/flags/recipes/audience), [kill switch](/docs/flags/recipes/kill-switch). |
+| [API](/docs/flags/api/flags) | The generated reference for every entry: [`/openfeature`](/docs/flags/api/openfeature), [`/ofrep`](/docs/flags/api/ofrep), [`/pure`](/docs/flags/api/pure), [`/testing`](/docs/flags/api/testing), [`/vite`](/docs/flags/api/vite), [`/inventory`](/docs/flags/api/inventory), [`/devtools`](/docs/flags/api/devtools). |
 
-## Integrations {#with-other-packages}
+## Integrations {#with-others}
 
-- *[@ogygia/router](/docs/router/overview)* gives every flag the visitor declared once on the table, picks a page per variant with `hero.pick({ control: Hero, bold: HeroBold })`, and gates a whole route with [`when(checkout, page(NewCheckout))`](/docs/router/routes#when).
-- *[@ogygia/postrender](/docs/postrender/overview)* never stores a page whose render read a flag, so one visitor's variant is never served to everyone.
-- *[@ogygia/federation](/docs/federation/overview)* carries every decision across a mount, so a visitor sees the same variant in each team's part of the page.
-
-## Moved sections {#moved}
-
-These sections used to be on the single Flags & experiments page. Each now lives on its own page:
-
-- <a id="installing" href="/docs/flags/overview#install">Installation</a>, in Feature flags
-- <a id="declare-the-second-argument-is-the-shape" href="/docs/flags/declaring#shapes">Declaring flags</a>, in Declaring flags
-- <a id="read-by-calling-the-flag" href="/docs/flags/reading#calling-a-flag">Reading flags</a>, in Reading flags
-- <a id="branch-pick-one-verb-two-forms" href="/docs/flags/reading#pick">Branching with pick</a>, in Reading flags
-- <a id="who-is-the-visitor" href="/docs/flags/visitor">Visitor identity</a>, in Visitor identity
-- <a id="plain-sveltekit" href="/docs/flags/visitor#plain-sveltekit">Plain SvelteKit</a>, in Visitor identity
-- <a id="vendor-values-value" href="/docs/flags/reading#vendor-values">Vendor values</a>, in Reading flags
-- <a id="openfeature-decide-source" href="/docs/flags/openfeature">OpenFeature</a>, in OpenFeature
-- <a id="sources-reference" href="/docs/flags/sources">Sources reference</a>, in Decision sources
-- <a id="sources-reference-openfeatureclient-options" href="/docs/flags/openfeature#openfeature">openfeature(client, options?)</a>, in OpenFeature
-- <a id="sources-reference-ofrepoptions" href="/docs/flags/openfeature#ofrep">ofrep(options)</a>, in OpenFeature
-- <a id="sources-reference-a-custom-source" href="/docs/flags/sources#custom-sources">A custom source</a>, in Decision sources
-- <a id="sources-reference-prime-flags-and-flush-exposures" href="/docs/flags/sources#outside-a-request">prime\_flags() and flush\_exposures()</a>, in Decision sources
-- <a id="qa-override" href="/docs/flags/overrides">QA override</a>, in QA overrides
-- <a id="mutual-exclusion-the-layer-option" href="/docs/flags/experiments#layers">Mutual exclusion</a>, in Experiments
-- <a id="measurement-decide-exposure" href="/docs/flags/experiments#exposures">Measurement</a>, in Experiments
-- <a id="one-world-across-teams" href="/docs/flags/routing#federation">Cross-team flags</a>, in Routing and federation
-- <a id="the-flag-manifest" href="/docs/flags/manifest">Flag manifest</a>, in Flag manifest
+- *[Request model](/docs/core/request-model)*: an instance is a vary owner. Core keeps the read set, the browser id and the answer's cookies, and writes the cache headers ([Caching](/docs/core/caching)).
+- *[@ogygia/postrender](/docs/postrender/overview)* stores a page once per value of the flags it read, and a flag's `changes` evict exactly the copies that read it.
+- *[@ogygia/router](/docs/router/overview)*: every member is a `Readable`, so a boolean flag gates a route with `when(newNav, page(Nav))` and a pick chooses a page with `page(hero.pick({ control: Home, bold: HomeBold }))`.
+- *[@ogygia/federation](/docs/federation/overview)* signs the values of the flags a peer declares into each hop, so every team's part of the page shows the visitor the same variant.

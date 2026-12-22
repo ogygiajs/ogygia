@@ -1,0 +1,135 @@
+---
+title: Traits and assignments
+summary: 'Personalization in flags: traits about the visitor, from an adapter or read straight from a request header or cookie; flags whose rules choose a variant from them; and assignments, members made per request from data such as a CMS entry''s test.'
+related:
+  - flags/adapters
+  - flags/caching
+  - flags/recipes/audience
+---
+
+Personalization is choosing content by who the visitor is. In flags it takes three shapes, and each costs the cache something different:
+
+| Shape | The rule lives in | Kept per | At an edge |
+| --- | --- | --- | --- |
+| A flag with a `rule` or `target` over traits | your code | value of the flag | private |
+| The same, over traits read from the request | your code | value of the flag, cheap to recompute | private |
+| A non-sticky assignment from CMS data | the entry | nothing: rendered per visit | private |
+
+The cheapest way to personalize a hot page is still a server island holding the personal part, so the page around it is stored once.
+
+## Traits
+
+A trait is a value about the visitor that rules read, such as their segments, country or plan. You declare each one on the instance as a [Standard Schema](https://standardschema.dev), so the types of `c.traits` follow:
+
+```ts title=src/lib/server/flags.ts
+import * as v from 'valibot';
+import { defineFlags } from '@ogygia/flags';
+import { audiences } from './flags/audiences';
+
+export const flags = defineFlags({
+  id: 'main',
+  traits: {
+    segments: v.array(v.string()),
+    country: { schema: v.pipe(v.string(), v.length(2)), from: { header: 'x-country' } },
+    device: { schema: v.picklist(['mobile', 'desktop']), from: { header: 'x-device' } }
+  },
+  adapters: [audiences]
+});
+```
+
+A trait comes from one of two places:
+
+- *An adapter with `context`*, such as a call to an audience service ([Personalization from an audience](/docs/flags/recipes/audience)). It returns the keys it lists in `provides`; any other key is dropped and the dev server says [`flags_trait_unprovided`](/e/flags_trait_unprovided).
+- *The request itself*, with `from: { header }` or `from: { cookie }`: a header your load balancer or edge sets, or a cookie a client script keeps. It costs no adapter call, so recomputing a flag whose rule reads only such traits before a page store lookup costs microseconds.
+
+Traits are resolved once per request, and only when something needs them: a rule, a target, an `eligible` function, or an adapter whose `decide.needs` is `'traits'`. A trait that fails its schema is left out and said with [`flags_trait_invalid`](/e/flags_trait_invalid). A context adapter that fails or times out adds no keys.
+
+Traits are read unobserved. What a page varies on is the flag's value (`flag@main:banner` = `'de'`), never the header, so a header that only selects among three variants keeps at most three copies.
+
+## The evaluation context
+
+Rules, targets, `eligible` and adapters get one context, `c`:
+
+| Field | What it is |
+| --- | --- |
+| `identity` | Who the request is: `sub`, `vid`, `bot` and the bucketing keys ([Identity](/docs/flags/identity)). |
+| `traits` | The traits, typed by your schemas. Empty unless the step asked for them. |
+| `url` | The request's URL. |
+| `now` | The request's clock, read once per chain. |
+| `event` | The `RequestEvent`. What a rule reads of it notes no vary. |
+
+A rule's answer is noted as the flag's vary, with its value, so what the rule read doesn't make the page per-visitor. That's only correct if the instance can make the same decision again before a render, so a rule should read only `c`: identity, traits, the URL and the clock. It shouldn't read the clock to act as a schedule: declare a [`schedule`](/docs/flags/experiments#schedules) instead.
+
+## Personalized flags
+
+A variant flag with every weight at 0 and a `rule` is a personalized flag: the rule chooses, and the control answers when it returns `undefined`.
+
+```ts
+export const banner = flags.flag(
+  'banner',
+  { none: 0, de: 0, vip: 0 },
+  {
+    sticky: false,
+    rule: (c) =>
+      c.traits.segments?.includes('vip') ? 'vip' : c.traits.country === 'DE' ? 'de' : 'none'
+  }
+);
+```
+
+`sticky: false` makes the variant follow the traits: nothing is written to `og-a`, and a visitor who joins the segment sees the new banner on their next request. The page is keyed on `flag@main:banner` with three values at most, stored once per value, never once per visitor.
+
+## Assignments
+
+A CMS test's variants are rows of the entry the page just fetched: they don't exist when the module loads, so you can't declare them. `flags.assignment(spec)` is the same kind of declaration, made per request from data, and read in the same `flags.read` call as any member:
+
+```ts title=src/lib/server/cms.ts
+import type { RequestEvent } from '@sveltejs/kit';
+import { flags } from '$lib/server/flags';
+
+interface Entry {
+  id: string;
+  blocks: unknown[];
+  testRatio?: number;
+  variations?: Record<string, { id: string; testRatio: number; blocks: unknown[] }>;
+}
+
+export async function blocksFor(event: RequestEvent, entry: Entry): Promise<unknown[]> {
+  const variations = Object.values(entry.variations ?? {});
+  const rest = Math.max(0, 1 - variations.reduce((a, x) => a + x.testRatio, 0));
+  const test = variations.length
+    ? flags.assignment({
+        name: `cms:${entry.id}`,
+        variants: [
+          { id: entry.id, weight: entry.testRatio ?? rest },
+          ...variations.map((x) => ({ id: x.id, weight: x.testRatio }))
+        ],
+        meta: { contentId: entry.id }
+      })
+    : undefined;
+  const { test: picked } = await flags.read(event, { test }); // undefined is not read
+  const hit = variations.find((x) => x.id === picked);
+  return hit ? hit.blocks : entry.blocks;
+}
+```
+
+The spec:
+
+| Field | What it is |
+| --- | --- |
+| `name` | One vary per name. Namespace it (`cms:<id>`): letters, digits and `_.:@/-`, up to 96 characters. |
+| `variants` | `{ id, weight }` in order, the first the control. At least one, distinct ids, no negative weight, else [`flags_assign_invalid`](/e/flags_assign_invalid). |
+| `rule` | Optional, as on a variant flag. |
+| `sticky` | Default `true`: the arm is recorded in `og-a`. `false` for personalization that follows the traits. |
+| `revision` | Default 0. |
+| `meta` | Free data passed to adapters as `Query.meta` and `Decision.queryMeta`, such as the CMS's content id. |
+
+Two assignments with one name read in one request are one assignment when their variants (ids and weights, in order), `sticky` and `revision` are equal; the first decides and the second gets its decision. `rule` and `meta` don't count, since a block rendered twice makes two closures. Unequal specs, or a name a declared flag has, are [`flags_assign_conflict`](/e/flags_assign_conflict).
+
+An assignment is never pure: an edge can't know its weights. How it caches:
+
+| Assignment | First visit | Returning visitor |
+| --- | --- | --- |
+| A sticky test (`cms:<id>`) | renders and records an `og-a` entry; an answer that writes a cookie is private | served from the page store by its `og-a` entry, and edge-keyed by that one entry |
+| A non-sticky personalization (`cms:<id>:p`) | renders per visit, never stored | the same |
+
+A vendor's own cookie can decide an assignment too: an adapter that `handles` the `cms:` names reads it with `decide`, and writes it back with `record` ([Adapters](/docs/flags/adapters#record)).

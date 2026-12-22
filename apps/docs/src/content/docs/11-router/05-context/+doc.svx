@@ -3,7 +3,7 @@ title: Request context
 summary: Every load, action, handler and gate gets c, the router's view of the request. It holds the typed params and query, Kit's request event, response helpers, a per-request scratch object and c.visitor, the one identity flags and federation read.
 related:
   - router/loads
-  - flags/visitor
+  - flags/identity
   - federation/identity
 ---
 
@@ -109,7 +109,7 @@ export const router = routes({
 
 ## c.visitor {#visitor}
 
-`c.visitor` is core's [visitor](/docs/core/request-model#the-visitor) of the request: what the `visitor` option of `ogygia.handle()` returns, worked out once per request chain. [Flags](/docs/flags/visitor) stick to it, [federation mounts](/docs/federation/identity) sign it onward to other teams, and loads can personalize with it. Without a `visitor` option it's `undefined`.
+`c.visitor` is core's [visitor](/docs/core/request-model#the-visitor) of the request: what the `visitor` option of `ogygia.handle()` returns, worked out once per request chain. [Flags](/docs/flags/identity) stick to it, [federation mounts](/docs/federation/identity) sign it onward to other teams, and loads can personalize with it. Without a `visitor` option it's `undefined`.
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';

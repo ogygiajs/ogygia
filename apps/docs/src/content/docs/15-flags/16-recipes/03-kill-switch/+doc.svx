@@ -1,0 +1,80 @@
+---
+title: Kill switch
+summary: 'Turn a feature off for everyone in seconds, with no deploy: a flag decided by a local adapter that a changes stream keeps current, and every stored page that read it evicted when it flips.'
+related:
+  - flags/adapters
+  - flags/caching
+  - flags/recipes/rollout
+---
+
+A payment provider is down and the checkout must switch to a fallback now, on every server and in every stored page. A boolean flag declared with no shape is a kill switch: it reads `off` unless something answers it.
+
+```ts title=src/lib/server/flags.ts
+export const payFallback = flags.flag('pay-fallback', undefined, {
+  description: 'Use the fallback payment provider'
+});
+```
+
+## An adapter that answers from memory
+
+Keep the switches in memory and refresh them from a stream, so a read never waits on the network. A local adapter has no timeout and is never skipped by the budget:
+
+```ts title=src/lib/server/flags/switches.ts
+import { defineAdapter } from '@ogygia/flags';
+
+const state = new Map<string, boolean>();
+
+export const switches = defineAdapter({
+  name: 'switches',
+  decide: {
+    local: true,
+    handles: ['pay-fallback'],
+    run(queries) {
+      const out: Record<string, boolean> = {};
+      for (const q of queries) {
+        const on = state.get(q.name);
+        if (on !== undefined) out[q.name] = on;
+      }
+      return out;
+    }
+  },
+  changes: {
+    async *watch(owner) {
+      while (!owner.closed) {
+        const res = await fetch('https://switches.example.com/v1/wait', { signal: owner.signal });
+        const changed = (await res.json()) as Record<string, boolean>;
+        for (const [name, on] of Object.entries(changed)) state.set(name, on);
+        yield Object.keys(changed);
+      }
+    }
+  }
+});
+```
+
+List it in the instance's `adapters`. Its `handles` names only the switch, so every other flag stays pure.
+
+## What happens when it flips
+
+1. The stream yields `['pay-fallback']`, after updating the map.
+2. Core evicts every stored page and fragment that read `flag@main:pay-fallback`, in every store, and purges their edge copies.
+3. The next request for each renders again, reads `on`, and is stored under the new value.
+
+A stream that throws is reopened, backing off; a name your app doesn't declare is ignored and said in dev.
+
+## Without an adapter
+
+If the switch lives in your own database, evict after you change it:
+
+```ts title=src/routes/admin/switches/+page.server.ts
+import { payFallback } from '$lib/server/flags';
+import { store } from '$lib/server/postrender';
+
+export const actions = {
+  default: async (event) => {
+    await saveSwitch('pay-fallback', true); // your own write
+    await store.evict({ varies: [payFallback.vary] });
+  }
+};
+```
+
+The adapter still has to answer the new value on every server: evicting only makes the stored pages render again.

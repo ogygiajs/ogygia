@@ -1,0 +1,90 @@
+---
+title: Defaults and rules
+summary: 'Every default flags uses, with the option that changes it, and the tables that decide whether a read is keyed, whether an arm is recorded in og-a, and how a vendor''s answer maps.'
+related:
+  - flags/reference/formats
+  - flags/caching
+  - flags/adapters
+---
+
+## Defaults
+
+| What | Default | Changed with |
+| --- | --- | --- |
+| Remote adapter time for a whole chain | 400 ms | `defineFlags({ budget })` |
+| One remote `decide` call | 200 ms | `decide.timeout` |
+| One `context` call | 150 ms | `context.timeout` |
+| Queries per `decide` call | 100 | `decide.batch.max` |
+| `track` batch | 25 events or 2000 ms | `track.batch` |
+| `track` retries | 3 attempts, 250 ms then 1 s apart (±20%), within 10 s | fixed |
+| Decisions kept per request | 4096 | fixed ([`flags_memo_full`](/e/flags_memo_full)) |
+| Loading every declaring module | 10 s | fixed |
+| A pure flag's program | at most 512 bytes | fixed: past it, the flag is impure |
+| Layer lanes | 100 | `layer(name, { lanes })` |
+| Sample-ratio check | on in production, from 2000 exposures, at p < 0.001 | `checks.sampleRatio` |
+| `og-a` cookie | `og-a`, 180 days, 48 entries, 3072 bytes, idle after 8 weeks | `stored({ cookie, maxAge, maxEntries, maxBytes, idleWeeks })` |
+| Override parameter and cookie | `og-exp`, the cookie 1 hour | `overrides({ param, cookie })` |
+| Who may override | the dev server only | `overrides({ allow })` |
+| QA link lifetime | 24 hours, at most 7 days | `qaLink(event, { ttl })` |
+| Response header | off | `defineFlags({ header })` |
+| A boolean flag's `sticky` | `false` | `sticky` |
+| A variant flag's and an experiment's `sticky` | `true` | `sticky` (experiments are always sticky) |
+| An assignment's `sticky` | `true` | `sticky` |
+| `identity` | `'browser'` | `identity: 'user'` |
+| `revision` | 0 | `revision` |
+| `traffic` | 100 | `traffic` |
+
+A forged `og-a` and a bad QA link are each said at most once a minute; a sample-ratio failure once per flag and revision.
+
+## Is a read keyed?
+
+Whether a decision can be made again before a render, so the page is stored per value (`RECOMPUTE`):
+
+| The decision | Keyed |
+| --- | --- |
+| `by: 'override'`, or any read on an `og-as` request | no |
+| An assignment | only when sticky |
+| Any other declared member | yes |
+
+## Is an arm recorded?
+
+Whether the answer writes a decision's `og-a` entry (`RECORD`). It's written when all of these hold:
+
+- the member is sticky and not pure;
+- the decision isn't one that keeps the visitor out: `override`, `schedule`, `holdout`, `layer`, `traffic`, `eligibility`, `no-identity`;
+- the request is the visitor's own, not a federation forward or a public server island;
+- and the entry is new or changed, or its week stamp is old while the answer isn't shared, or it nears its idle limit.
+
+## How a vendor's answer maps
+
+An adapter's answer, by its form (`ANSWER`):
+
+| Answer | For a boolean flag | For any other member |
+| --- | --- | --- |
+| `true` or `false` | `on` or `off` | ignored ([`flags_adapter_unknown_variant`](/e/flags_adapter_unknown_variant)) |
+| A declared variant, or `{ variant }` naming one | taken | taken |
+| An undeclared variant | ignored ([`flags_adapter_unknown_variant`](/e/flags_adapter_unknown_variant)) | ignored |
+| Anything else | ignored ([`flags_adapter_failed`](/e/flags_adapter_failed)) | ignored |
+
+An OpenFeature or OFREP evaluation is mapped first ([How an answer maps](/docs/flags/openfeature#how-an-answer-maps)).
+
+## Decided by
+
+A decision's `by` says which step took it:
+
+| `by` | Step |
+| --- | --- |
+| `override` | `og-exp`, a QA link, or `og-as` |
+| `carried` | A federation hop's carried value |
+| `schedule` | Outside its schedule: control |
+| `adapter` | An adapter answered |
+| `stored` | The visitor's `og-a` entry |
+| `holdout` | Held out: control |
+| `layer` | Outside its lanes: control |
+| `eligibility` | `eligible` said no: control |
+| `rule` | A `rule` or `target` chose |
+| `traffic` | Outside the traffic: control |
+| `weights` | The split |
+| `rollout` | A rollout's hash |
+| `default` | Nothing chose: control, or `off` |
+| `no-identity` | A hashed step with no key: control |

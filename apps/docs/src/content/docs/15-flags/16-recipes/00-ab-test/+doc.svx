@@ -1,0 +1,107 @@
+---
+title: A/B test on a cached page
+summary: 'Run an experiment on a page the page store and a CDN keep: a pure experiment is stored once per arm and decided at the edge, and a server island keeps the rest of the page shared by everyone.'
+related:
+  - flags/caching
+  - flags/experiments
+  - postrender/overview
+---
+
+A home page served from a CDN, with a hero headline under test. The aim: every visitor gets their arm, the page is still served from the edge, and every view is counted.
+
+## Declare a pure experiment
+
+```ts title=src/lib/server/flags.ts
+import { env } from '$env/dynamic/private';
+import { defineFlags, overrides } from '@ogygia/flags';
+import { analytics } from './flags/analytics';
+
+export const flags = defineFlags({
+  id: 'main',
+  adapters: [overrides({ secret: env.FLAGS_SECRET }), analytics]
+});
+
+export const hero = flags.experiment('hero', {
+  variants: { control: 50, bold: 50 },
+  metrics: ['signup']
+});
+```
+
+`hero` has no rule and no `eligible`, buckets by the browser, and no adapter can answer it (`analytics` only tracks), so it's pure: `hero.keep` is `'hash'`. Its arm is a hash of the visitor's `og-vid`, so it needs no `og-a` entry and an edge can decide it.
+
+## Wire the page store
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+
+export const store = postrender({ fresh: { ttl: 600 } });
+```
+
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+import { flags } from '$lib/server/flags';
+import { store } from '$lib/server/postrender';
+
+export const handle = ogygia.handle({
+  vary: { owners: [flags.owner] },
+  postrender: store
+});
+```
+
+## Read it in the load
+
+```ts title=src/routes/+page.server.ts
+import { flags, hero } from '$lib/server/flags';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+  const { hero: variant } = await flags.read(event, { hero });
+  return { variant };
+};
+```
+
+What happens:
+
+1. The first visitor in `bold` gets a render. The page's read set holds `flag@main:hero` = `bold`, and the page store keeps the copy under that value. The answer's `og-vary` header carries `hero`'s program.
+2. A second visitor in `bold` is served the stored copy. The page store decides `hero` for them before the lookup: a hash, no adapter.
+3. With a CDN listed in `postrender({ edges })`, the edge reads the program from `og-vary`, hashes each visitor's `og-vid` itself and serves the right copy without reaching origin. Two copies of the page, one per arm, serve everyone.
+4. Every view, from origin or from the edge's logs, sends one exposure to `analytics`.
+
+## Or keep the page whole
+
+If the test touches one block, leave the page alone and put the block in a server island, so only the island is per arm:
+
+```svelte title=src/routes/+page.svelte
+<script lang="ts">
+  import Hero from '$lib/Hero.svelte' with { render: 'deferred' };
+</script>
+
+<Hero />
+<!-- the rest of the page reads no flag: stored once for everyone -->
+```
+
+```svelte title=src/lib/Hero.svelte
+<script lang="ts">
+  import { requestEvent } from 'ogygia';
+  import { flags, hero } from '$lib/server/flags';
+
+  const { hero: variant } = await flags.read(requestEvent()!, { hero });
+</script>
+
+<h1 class={variant}>{variant === 'bold' ? 'Ship today.' : 'Everything you need'}</h1>
+```
+
+## Count a conversion
+
+```ts title=src/routes/signup/+page.server.ts
+import { flags, hero } from '$lib/server/flags';
+
+export const actions = {
+  default: async (event) => {
+    // … create the account
+    await flags.track(event, 'signup', { assignments: [hero] });
+  }
+};
+```
+
+Ramp it later by raising `bold` and lowering `control` by the same amount: that moves visitors only from control into `bold`. Any other change to the split needs a new `revision` ([Ramps and revisions](/docs/flags/experiments#ramps-and-revisions)).

@@ -121,7 +121,17 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - *Blocks*: a CMS page tree rendered through a registry of components. See [Blocks](/docs/content/blocks).
 - *Site*: collections arranged into navigation, search and pages with `site()`. See [Site](/docs/content/sites/site).
 - *Server router*: `@ogygia/router`, pages and endpoints written as one typed table. See [Server router](/docs/router/overview).
-- *Flag*: a kill switch, rollout or A/B test, declared with `flag()` and decided on the server. See [Feature flags](/docs/flags/overview).
+- *Flag*: a kill switch, rollout, A/B test or personalization, declared on an instance made with `defineFlags()` and decided on the server. Each read is noted as the vary `flag@<id>:<name>`. See [Feature flags](/docs/flags/overview).
+- *Member*: anything an instance declares and `flags.read()` reads: a flag, an experiment, an assignment, a `pick()` or a `withValue`. See [Declaring flags](/docs/flags/declaring).
+- *Experiment*: a sticky variant flag with traffic, eligibility, a schedule and metrics. See [Experiments](/docs/flags/experiments).
+- *Layer*: a set of lanes that makes its experiments mutually exclusive: each visitor has one lane in each layer. See [Layers](/docs/flags/experiments#layers).
+- *Holdout*: a share of visitors kept out of every experiment and weighted flag in its scope, who read the control. See [Holdouts](/docs/flags/experiments#holdouts).
+- *Assignment*: a member made per request from data, such as a CMS entry's test. See [Assignments](/docs/flags/traits#assignments).
+- *Trait*: a value about the visitor that rules read, from a context adapter or a request header or cookie. See [Traits](/docs/flags/traits).
+- *Flags adapter*: what connects a flags instance to a flag service, an audience service or an analytics sink, with capabilities such as `decide`, `context` and `track`. See [Adapters](/docs/flags/adapters).
+- *Pure flag*: a flag whose decision is a hash of `og-vid` and the clock alone, so an edge decides it as origin does. See [Pure flags](/docs/flags/caching#pure-flags).
+- *`og-a`*: the signed cookie that keeps sticky arms a hash can't keep. See [og-a](/docs/flags/caching#og-a).
+- *Exposure*: a flag a visitor saw, sent once per member per view to every `track` adapter. See [Views and exposures](/docs/flags/exposures).
 - *Federation*: another team's app rendered into your pages as signed regions. A *peer* is one of those apps; a *fragment* is a page or widget it serves. See [Federation](/docs/federation/overview).
 - *Dock*: the in-page devtools panel that shows each region, its cost and when it woke. See [Dock](/docs/devtools/dock/overview).
 - *Profiler*: the server-render profiler at `/__profiler`. See [SSR profiler](/docs/devtools/profiler/overview).
