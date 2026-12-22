@@ -109,7 +109,7 @@ export const router = routes({
 
 ## c.visitor {#visitor}
 
-`c.visitor` is core's [visitor](/docs/core/request-model#the-visitor) of the request: what the `visitor` option of `ogygia.handle()` returns, worked out once per request chain. [Flags](/docs/flags/identity) stick to it, [federation mounts](/docs/federation/identity) sign it onward to other teams, and loads can personalize with it. Without a `visitor` option it's `undefined`.
+`c.visitor` tells you who's asking. You write one `visitor` function in `ogygia.handle()`, and every part of the app reads its answer: [flags](/docs/flags/identity) stick to it, [federation mounts](/docs/federation/identity) sign it onward to other teams, and loads can personalize with it. It's core's [visitor](/docs/core/request-model#the-visitor), worked out once per request, and `undefined` when you don't set the option.
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -123,6 +123,6 @@ export const handle = ogygia.handle({
 });
 ```
 
-Reading `c.visitor` is a read of the vary `visitor:`, which is per visitor, so a page that reads it is never kept for anyone else. An endpoint that never asks never pays for it. When the request came through a signed [federation](/docs/federation/identity) hop, the hop's claims are the visitor, and the `visitor` function doesn't run.
+The function runs only when something reads `c.visitor`, so an endpoint that never asks never pays for it. A page that reads it belongs to that visitor alone: core records the read as the per-visitor vary `visitor:`, and no cache keeps the page for anyone else. When the request came through a signed [federation](/docs/federation/identity) hop, the hop's claims are the visitor, and your function doesn't run.
 
-A visitor who never signs in still gets a stable id: core's browser id `og-vid` ([The browser id](/docs/core/request-model#the-browser-id)), which a plugin that buckets visitors asks for itself.
+A visitor who never signs in still has a stable id. That's core's browser id, `og-vid`, which a plugin that buckets visitors, such as flags, asks for on its own ([The browser id](/docs/core/request-model#the-browser-id)).

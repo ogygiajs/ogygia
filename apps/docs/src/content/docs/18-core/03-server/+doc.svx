@@ -95,7 +95,7 @@ The first plugin to return a `Response` answers, and Kit, the loads and Svelte n
 
 `res` is Kit's own response, so its headers can be set in place, as the first example does. A response that came from `fetch()` has headers you can't change: make a new `Response` around its body instead.
 
-When the app opted into the [request model](/docs/core/request-model), core writes the answer's cache headers after the last plugin's `response` stage, on whatever response the plugins left, and asks each vary owner for the cookies its state needs. A plugin then never sets `cache-control`: it says what it allows in `ctx.facts.grant` and core decides ([Caching](/docs/core/caching)). The app's own `cache-control` is recorded before the first plugin's `response` runs.
+When the app opts into the [request model](/docs/core/request-model), core writes the cache headers itself, after the last plugin's `response` stage, on whatever response the plugins left. It also asks each vary owner for the cookies its state needs. So a plugin doesn't set `cache-control`. It puts what it allows in `ctx.facts.grant`, and core decides ([Caching](/docs/core/caching)). Core records the app's own `cache-control` before the first plugin's `response` runs.
 
 ### `done`
 

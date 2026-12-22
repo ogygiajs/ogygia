@@ -1,15 +1,19 @@
 ---
 title: OpenFeature and OFREP
-summary: 'Two adapters for flag services that speak a standard: openfeature() wraps your own OpenFeature server client, and ofrep() calls an OFREP endpoint with one bulk request per chain.'
+summary: 'Two ready-made adapters for flag services that speak a standard. openfeature() wraps your own OpenFeature server client, and ofrep() calls an OFREP endpoint with one bulk request per page request.'
 related:
   - flags/adapters
   - flags/api/openfeature
   - flags/api/ofrep
 ---
 
-If your flag service has an [OpenFeature](https://openfeature.dev) provider or an [OFREP](https://github.com/open-feature/protocol) endpoint, you don't write an adapter. Both adapters only `decide` (plus `track` and `changes` when you ask), so the flags they answer are still declared in your code: the declaration is the type, the control and what the page varies on.
+If your flag service has an [OpenFeature](https://openfeature.dev) provider or an [OFREP](https://github.com/open-feature/protocol) endpoint, you don't need to write an adapter. Use one of these two.
+
+Both only `decide` (plus `track` and `changes` when you turn them on). You still declare the flags they answer in your code, because the declaration is what gives a flag its type, its control and what the page varies on. The service only chooses among the variants you declared.
 
 ## openfeature()
+
+Pass `openfeature()` the client you already set up with your provider:
 
 ```ts title=src/lib/server/flags.ts
 import { OpenFeature } from '@openfeature/server-sdk';
@@ -32,12 +36,12 @@ export const flags = defineFlags({
 });
 ```
 
-ogygia depends on no OpenFeature SDK. The client is typed by the methods it uses (`getBooleanDetails`, `getStringDetails`, and optionally `getObjectDetails`, `track`, `addHandler` and `removeHandler`), so any SDK version fits.
+ogygia doesn't depend on any OpenFeature SDK. It types the client by the methods it calls (`getBooleanDetails`, `getStringDetails`, and optionally `getObjectDetails`, `track`, `addHandler` and `removeHandler`), so any SDK version fits.
 
 | Option | Default | What it does |
 | --- | --- | --- |
 | `name` | `'openfeature'` | The adapter's name in decisions, trails and messages. |
-| `handles` | every flag | Which flags it decides. Set a list or prefix, or every flag of the instance is impure ([handles](/docs/flags/adapters#handles)). |
+| `handles` | every flag | Which flags it decides. Set a list or prefix, or every flag of the instance is impure ([handles](/docs/flags/adapters#deciding-handles)). |
 | `timeout` | 200 | ms per call. |
 | `needs` | `'identity'` | `'traits'` loads the traits first, so the default context carries them. |
 | `context(c, query)` | the traits, plus `targetingKey` | The evaluation context. The default's `targetingKey` is the key the query buckets on: `og-vid` for a browser member, `sub` for an `identity: 'user'` one. |
@@ -45,9 +49,11 @@ ogygia depends on no OpenFeature SDK. The client is typed by the methods it uses
 | `track` | `false` | Sends each `flags.track` conversion to `client.track`, with `targetingKey` set to the person, or the browser when there is none. |
 | `changes` | `false` | Listens for the provider's configuration-changed event and evicts the pages that read the flags it names. Whether a provider sends that event, and with which names, depends on the provider. |
 
-Each query is one evaluation: `getBooleanDetails(name, false)` for an on/off flag, `getStringDetails(name, control)` for a variant flag.
+Each query is one evaluation: `getBooleanDetails(name, false)` for an on/off flag, and `getStringDetails(name, control)` for a variant flag.
 
 ## ofrep()
+
+If your service exposes an OFREP endpoint, `ofrep()` talks to it directly, with no SDK:
 
 ```ts
 import { env } from '$env/dynamic/private';
@@ -61,7 +67,7 @@ const service = ofrep({
 });
 ```
 
-The adapter POSTs `{ context }` to `<url>/ofrep/v1/evaluate/flags` once per chain, and answers every query of the chain from that bulk response.
+A page that reads ten flags makes one call. The adapter POSTs `{ context }` to `<url>/ofrep/v1/evaluate/flags` once per request (requests made on its behalf, like a federation fragment, share it), and answers every flag the request reads from that one bulk response.
 
 | Option | Default | What it does |
 | --- | --- | --- |
@@ -75,7 +81,7 @@ The adapter POSTs `{ context }` to `<url>/ofrep/v1/evaluate/flags` once per chai
 
 ## How an answer maps
 
-Both adapters map an evaluation the same way:
+Both adapters turn an evaluation into an answer the same way:
 
 | The evaluation | The answer |
 | --- | --- |
@@ -85,4 +91,4 @@ Both adapters map an evaluation the same way:
 | a variant flag whose `variant` is a declared variant | that variant (`ofrep` also takes the value as the payload) |
 | anything else | the value, which is not declared, so it's ignored with [`flags_adapter_unknown_variant`](/e/flags_adapter_unknown_variant) |
 
-`reason: 'DEFAULT'` is an answer: the service chose its default on purpose. The evaluation's `reason` becomes the decision's `reason`, and its `variant` the decision's `vendorId`.
+`reason: 'DEFAULT'` counts as an answer, because the service chose its default on purpose. The evaluation's `reason` becomes the decision's `reason`, and its `variant` becomes the decision's `vendorId`.

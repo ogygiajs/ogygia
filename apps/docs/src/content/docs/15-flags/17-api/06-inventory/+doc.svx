@@ -1,6 +1,6 @@
 ---
 title: '@ogygia/flags/inventory'
-summary: flagInventory(), which modules read which members, as the last build or dev session wrote it.
+summary: flagInventory(), which tells you which modules read which flags, as of the last build or dev session.
 ---
 
 This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Testing](/docs/flags/testing#inventory) shows how to use it.

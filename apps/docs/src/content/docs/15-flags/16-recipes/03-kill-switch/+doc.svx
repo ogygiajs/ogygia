@@ -1,13 +1,15 @@
 ---
 title: Kill switch
-summary: 'Turn a feature off for everyone in seconds, with no deploy: a flag decided by a local adapter that a changes stream keeps current, and every stored page that read it evicted when it flips.'
+summary: 'Turn a feature off for everyone in seconds, without a deploy. An adapter answers the flag from memory, a stream keeps it current, and every stored page that read the flag is cleared when it flips.'
 related:
   - flags/adapters
   - flags/caching
   - flags/recipes/rollout
 ---
 
-A payment provider is down and the checkout must switch to a fallback now, on every server and in every stored page. A boolean flag declared with no shape is a kill switch: it reads `off` unless something answers it.
+Your payment provider is down, and checkout has to switch to a fallback right now, on every server and in every page you've stored. That's what a kill switch is for.
+
+A boolean flag declared with no percentage and no variants is a kill switch. It reads `off` until something answers it with `on`:
 
 ```ts title=src/lib/server/flags.ts
 export const payFallback = flags.flag('pay-fallback', undefined, {
@@ -17,7 +19,7 @@ export const payFallback = flags.flag('pay-fallback', undefined, {
 
 ## An adapter that answers from memory
 
-Keep the switches in memory and refresh them from a stream, so a read never waits on the network. A local adapter has no timeout and is never skipped by the budget:
+You don't want every request to wait on a network call just to check a switch. So keep the switches in memory and refresh them from a stream. An adapter marked `local: true` answers from memory, so it has no timeout and the request's `budget` never skips it:
 
 ```ts title=src/lib/server/flags/switches.ts
 import { defineAdapter } from '@ogygia/flags';
@@ -51,19 +53,19 @@ export const switches = defineAdapter({
 });
 ```
 
-List it in the instance's `adapters`. Its `handles` names only the switch, so every other flag stays pure.
+List it in the instance's `adapters`. Its `handles` names only `pay-fallback`, so the adapter can't answer any other flag, and those stay pure.
 
 ## What happens when it flips
 
-1. The stream yields `['pay-fallback']`, after updating the map.
-2. Core evicts every stored page and fragment that read `flag@main:pay-fallback`, in every store, and purges their edge copies.
-3. The next request for each renders again, reads `on`, and is stored under the new value.
+1. The stream updates the map, then yields `['pay-fallback']`.
+2. Core evicts every stored page and fragment that read `flag@main:pay-fallback`, in every store, and purges their copies at the CDN.
+3. The next request for each of those pages renders it again, reads `on`, and stores it under the new value.
 
-A stream that throws is reopened, backing off; a name your app doesn't declare is ignored and said in dev.
+If the stream throws, it's opened again, waiting a little longer each time. A name your app doesn't declare is ignored, and the dev server warns about it ([`flags_change_unknown`](/e/flags_change_unknown)).
 
 ## Without an adapter
 
-If the switch lives in your own database, evict after you change it:
+If the switch lives in your own database, there's no stream to tell flags it changed. Evict the pages yourself right after you write it:
 
 ```ts title=src/routes/admin/switches/+page.server.ts
 import { payFallback } from '$lib/server/flags';
@@ -77,4 +79,4 @@ export const actions = {
 };
 ```
 
-The adapter still has to answer the new value on every server: evicting only makes the stored pages render again.
+Evicting only makes the stored pages render again. Your adapter still has to answer the new value on every server, or they'll render with the old one.

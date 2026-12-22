@@ -72,7 +72,7 @@ Streaming changes what can arrive late. The status and headers are sent before t
 
 ## Canaries and rollouts
 
-In place of a peer, `mount()` takes a `Readable` of one, read per request and awaited. A [flag](/docs/flags/federation#choosing-a-peer-with-a-flag)'s `pick()` is one: choosing between two peers is a canary or blue-green deploy of another team's app, sticky per visitor:
+To roll out a new version of another team's app to some visitors first, give `mount()` a `Readable` that picks the peer, in place of the peer itself. `mount()` reads it on each request and waits for the answer. A [flag](/docs/flags/federation#choosing-a-peer-with-a-flag)'s `pick()` is one, so choosing between two peers with a flag gives you a canary or blue-green deploy, and each visitor keeps getting the same one.
 
 ```ts title=src/lib/server/router.ts
 import { routes, when } from '@ogygia/router';
@@ -92,7 +92,7 @@ export const router = routes({
 
 ## Identity
 
-A mount signs the request's visitor into each call, with its browser id and the varies the peer is carried: [Visitor identity](/docs/federation/identity) has what a hop carries and how the peer reads it.
+Each call a mount makes is signed with the request's visitor, its browser id and the values your app carries to the peer, such as flags. [Visitor identity](/docs/federation/identity) covers what a call carries and how the peer reads it.
 
 ## Response headers
 

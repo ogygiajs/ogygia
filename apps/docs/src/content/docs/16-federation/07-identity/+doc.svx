@@ -1,23 +1,25 @@
 ---
 title: Visitor identity
-summary: A hop is signed on the visitor's behalf. It carries the shell's visitor, its browser id and the values of the varies the peer declares, so the other team's app knows the visitor and decides as the shell did, without a cookie of its own.
+summary: Every call to another team's app is signed with who the visitor is, their browser id and the flag values the peer needs. The peer knows the visitor and shows the same variants as your page, without a cookie of its own.
 related:
   - router/context
   - core/request-model
   - federation/keys
 ---
 
-A signature says which app is *calling*. The claims say who is *browsing*. Every call your app makes to a peer for a visitor's request signs three things into it:
+When your page shows another team's fragment, that team's app needs to know who's looking. It might show their orders, or put them in the same experiment arm your page did. But the request comes from your server, not the visitor's browser, so it has none of the visitor's cookies.
 
-- the visitor: core's [visitor](/docs/core/request-model#the-visitor) of the request, what your `ogygia.handle({ visitor })` returns, such as `{ sub: 'u_42', roles: ['admin'] }`;
+So each call carries *claims*. The signature says which app is *calling*, and the claims say who is *browsing*. Every call your app makes to a peer for a visitor's request signs three things into it:
+
+- the visitor: whatever your `ogygia.handle({ visitor })` returns for the request, such as `{ sub: 'u_42', roles: ['admin'] }` (core's [visitor](/docs/core/request-model#the-visitor));
 - `vid`: the request's [browser id](/docs/core/request-model#the-browser-id), when it has one;
-- `vary`: the value of each vary the peer reads and your app carries to it ([Carried varies](#carried-varies)).
+- `vary`: the values your app carries to the peer for what its pages read, such as flags ([Carried varies](#carried-varies)).
 
 The other team's app gets the visitor without a cookie of its own, and the claims never pass through the browser, so a visitor can't change them.
 
 ## Reading claims
 
-On the receiving app, the claims are the visitor. `c.visitor` in the [exposed table](/docs/federation/exposing), and `visitor(event)` from `ogygia/server` anywhere in its render, return them, and the app's own `visitor` function doesn't run. A widget gets them as `info.user`.
+On the receiving app, the claims are the visitor. `c.visitor` in the [exposed table](/docs/federation/exposing) returns them, and so does `visitor(event)` from `ogygia/server` anywhere in the render. The app's own `visitor` function doesn't run. A widget gets them as `info.user`.
 
 ```ts title=src/lib/server/router.ts
 import { routes, page } from '@ogygia/router';
@@ -41,13 +43,15 @@ export const cmsRouter = routes(
 
 `orders` stands for your own data module.
 
-A hop for a visitor nobody signed in carries `{}`, or `{ vid }` when the request has a browser id: the visitor is then that object, not your `visitor` function's answer. With `open: true` on the receiving app, no claims count, signed or not ([Open endpoints](/docs/federation/keys#open-endpoints)). The claims are attached in process after the signature passed, and the raw `x-og-user` header is removed before your table runs, so no header can pose as a visitor there. A widget's `info.request` is the raw call with the header still in it ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 13), so a widget reads identity only from `info.user`.
+For a visitor who isn't signed in, the call carries `{}`, or `{ vid }` when the request has a browser id. The visitor is then that object, and your `visitor` function still doesn't run. With `open: true` on the receiving app, no claims count, signed or not ([Open endpoints](/docs/federation/keys#open-endpoints)). The claims are attached in process after the signature passed, and the raw `x-og-user` header is removed before your table runs, so no header can pose as a visitor there. A widget's `info.request` is the raw call with the header still in it ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 13), so a widget reads identity only from `info.user`.
 
 ## Carried varies {#carried-varies}
 
-A peer that decides something per visitor, such as a flag, must decide it as the shell did, or one page shows a visitor two variants. A hop is a [carrier](/docs/core/request-model#carriers) for that: the peer says which varies its fragments read, the shell carries their values, and the peer's own owners recompute each one from the hop.
+Say your page reads the flag `hero` and gets `bold`, and the cms fragment inside it reads `hero` too. If the cms decided on its own, the visitor could see `bold` in your part of the page and `control` in the cms part. So the shell sends its value along, and the cms uses it.
 
-The peer declares its varies with `federate({ vary })`. Each entry is a vary's name or anything that names one, such as a flag. The catalog at `/og/fragment/__catalog` lists them under `vary`, so the shell's team can see what to carry:
+That works in three steps. The peer lists which varies (such as flags) its fragments read. The shell carries their values in each call's claims. The peer's own vary owners, such as its flags instance, then work out each value from the claims, and get the same answer the shell did. Core calls a way of moving a value like this a [carrier](/docs/core/request-model#vary-owners-carriers).
+
+The peer lists its varies with `federate({ vary })`. Each entry is a vary's name, or something that has one, such as a flag. The catalog at `/og/fragment/__catalog` lists them under `vary`, so the shell's team can see what to carry.
 
 ```ts title=src/lib/server/federation.ts
 import { federate } from '@ogygia/federation';
@@ -62,7 +66,7 @@ export const fed = federate({
 });
 ```
 
-The shell lists the same varies on the peer, and carries each one whose owner on the shell recomputes a value for the request and whose carrier crosses a hop:
+The shell lists the same varies on the peer. It carries each one it can work out a value for on this request, as long as that vary's owner allows it to cross to another app (a flag's does).
 
 ```ts title=src/lib/server/peers.ts
 export const { cms } = federate({
@@ -78,16 +82,16 @@ export const { cms } = federate({
 });
 ```
 
-The claims are worked out from the request and that list alone, never from what the shell's page read before the call, and working them out isn't a read of the shell's page.
+The claims come from the request and that list alone. It doesn't matter what the shell's page happened to read before the call, and working out the claims doesn't count as a read of the shell's page.
 
-The peer's answer says which varies its render read, with the value it saw. The shell notes them into its own page's reads, so the shell's page varies on exactly what the fragment used:
+The peer's answer lists what its render read, with the value it saw. The shell adds those to what its own page read, so a cache keeps the shell's page by exactly what the fragment used:
 
-- a vary the shell carried, read with the value it carried, is keyed: the shell's page and the peer's [kept document](/docs/federation/caching#document-cache) are kept once per value;
-- any other vary, one the shell didn't carry or one read with another value, is per visitor: nothing that read it is kept for anyone else. In dev, the shell says so once per peer and vary with [`federation_read_undeclared`](/e/federation_read_undeclared).
+- When the peer read a vary the shell carried, with the value the shell carried, a cache can key on it. The shell's page and the peer's [kept document](/docs/federation/caching#document-cache) are kept once per value.
+- Anything else, a vary the shell didn't carry or one read with another value, makes the page per visitor, and nothing that read it is kept for anyone else. In dev, the shell warns once per peer and vary with [`federation_read_undeclared`](/e/federation_read_undeclared).
 
 ## Chains
 
-An app that is itself called can call a third team. Say the shell mounts the cms, and the cms places a dash widget. The cms signs its call to the dash with its *own* key. Its visitor is the claims it got, so its own calls sign them on, and the varies it carries to the dash are recomputed by its owners from the hop. The dash lists the cms's public key, so it trusts the cms for the call and the claims ride inside the cms's signature.
+An app that is itself called can call a third team. Say the shell mounts the cms, and the cms places a dash widget. The cms signs its call to the dash with its *own* key. Its visitor is the claims it got, so its own calls sign them on. The values it carries to the dash are worked out by its own owners from the claims it got. The dash lists the cms's public key, so it trusts the cms for the call and the claims ride inside the cms's signature.
 
 ## Limits
 

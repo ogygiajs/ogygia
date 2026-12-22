@@ -1,6 +1,6 @@
 ---
 title: Caching and failover
-summary: Each peer can keep its page documents in the app's vary store, once per value of the varies they read, fails over across replicas, and bounds every call with a timeout. A peer that fails costs one part of the page, never the page, and each failure is logged with its code.
+summary: Each peer can keep its page documents in the app's vary store, once per value of what they read. Calls fail over across replicas and each one has a timeout. A peer that fails costs one part of the page, never the page, and each failure is logged with its code.
 related:
   - federation/setup
   - federation/thaw
@@ -39,7 +39,7 @@ export const { cms } = federate({
 - *Shared misses.* Requests that miss the same copy at the same time share one call to the peer, and each gets its answer when the page read nothing per visitor. When every request waiting on a call has ended, the call is cancelled. Without `cache`, every read is its own call.
 - *How copies leave.* By age, when the store is full, when a [thaw notice](/docs/federation/thaw) names one of its tags, and when a `POST` through the peer, such as a [mounted form](/docs/federation/mounts#forms), clears the peer's documents, at its start and again at its end.
 
-A read never returns a page from before a change it waited across. When a thaw or a `POST` lands while a fetch is out, the fetch is let go, and the reads waiting on it fetch again. A thaw lets go every fetch the store has out, not only those of the pages it names. When that happens 16 times in a row, the read gives up with a 504 and logs [`federation_peer_read_dropped`](/e/federation_peer_read_dropped): something is clearing the page's sources on every request.
+A read never returns a page from before a change it waited across. When a thaw or a `POST` lands while a fetch is out, the fetch is let go, and the reads waiting on it fetch again. A thaw lets go every fetch the store has out, not only those of the pages it names. When that happens 16 times in a row, the read gives up with a 504 and logs [`federation_peer_read_dropped`](/e/federation_peer_read_dropped). That usually means something is clearing the page's sources on every request.
 
 The memory backend lives in each server process. A thaw or a `POST` reaches only the process that received it, so on several instances a copy can outlive a change by up to its `ttl`.
 

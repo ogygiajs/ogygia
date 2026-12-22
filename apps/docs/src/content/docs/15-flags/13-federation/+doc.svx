@@ -1,17 +1,19 @@
 ---
 title: Federation
-summary: 'When another team''s app renders part of your page, it must show the visitor the variant your app chose. Declare the flag in both apps, list it in federate({ vary }) on each side, and add carried() to the peer''s adapters.'
+summary: 'When another team''s app renders part of your page, it has to show the visitor the same variant your app picked. Declare the flag in both apps, list it in federate({ vary }) on each side, and add carried() to the peer''s adapters.'
 related:
   - federation/identity
   - flags/declaring
   - flags/identity
 ---
 
-A [federated](/docs/federation/overview) page is made by more than one app: the shell renders the page, and a peer renders a fragment of it over a signed hop. If both read `hero` and decide it on their own, one page can show a visitor two variants. So the shell decides, and carries its value to the peer on the hop.
+A [federated](/docs/federation/overview) page is built by more than one app. Your app, the *shell*, renders the page, and another team's app, a *peer*, renders a fragment of it. The shell asks the peer for that fragment over a signed request called a *hop*.
+
+If both apps read `hero` and each decides it on its own, one page can show the same visitor `bold` in the header and `control` in the cart. To avoid that, the shell decides, and sends its answer to the peer with the hop.
 
 ## Declare the flag in both apps
 
-A carried value is matched by its vary, `flag@<instance id>:<name>`, so both apps declare the member with the same instance id and the same name. Put the declarations in a package both apps install, as a function over a `Declarer`:
+The peer matches what the shell sends by the flag's vary name, `flag@<instance id>:<name>`. So both apps have to declare the flag with the same instance id and the same name. The easiest way is a package both apps install, with the declarations written as a function over a `Declarer`:
 
 ```ts title=packages/shared-flags/src/index.ts
 import type { Declarer } from '@ogygia/flags';
@@ -41,11 +43,11 @@ export const flags = defineFlags({
 export const { hero, newCart } = sharedFlags(flags.namespace('shared'));
 ```
 
-`carried()` is needed on the peer; on the shell it does nothing, so the same file can serve both.
+The peer needs `carried()` in its adapters. On the shell it does nothing, so both apps can use the same file.
 
 ## Carry it
 
-The peer lists what its fragments read in `federate({ vary })`, and the shell lists the same on the peer:
+Each side lists the flags the hop carries. The peer lists what its fragments read in `federate({ vary })`, and the shell lists the same flags on its entry for the peer:
 
 ```ts title="src/lib/server/federation.ts, on the peer"
 import { env } from '$env/dynamic/private';
@@ -75,22 +77,22 @@ export const { cart } = federate({
 });
 ```
 
-On each hop, the shell decides every listed flag for the request and signs the values into the hop's claims, with no read of its own page. On the peer, `carried()` answers each flag the hop carries, after an override and before everything else, with `by: 'carried'` ([Carried varies](/docs/federation/identity#carried-varies)).
+On each hop, the shell decides every listed flag for the visitor and signs the values into the hop. Deciding them doesn't count as a read for the shell's own page, so the shell's page doesn't start varying on a flag only the peer uses. On the peer, `carried()` answers each flag the hop carries. It runs right after overrides and before everything else, and its decisions have `by: 'carried'` ([Carried varies](/docs/federation/identity#carried-varies)).
 
 ## What the peer does on a hop
 
-A peer's request under a verified hop is a *forward* chain:
+When a peer gets a request with a verified hop, it acts on the shell's behalf. Core calls this a *forward* request ([Request chains](/docs/core/request-model#request-chains)), and flags treats it differently in four ways:
 
-- Its identity is the hop's: the shell's `sub` and browser id, so a flag the shell didn't carry still hashes the same visitor the same way.
-- Nothing is persisted: the peer writes no `og-a` and no `og-exp`. The shell's answer carries the visitor's cookies.
-- A carried value isn't counted as an exposure by the peer: the shell counted it.
-- Forced variants (`og-exp`) don't apply: the shell's carried value already holds them.
+- The visitor is the shell's visitor. The peer uses the shell's `sub` and browser id from the hop, so even a flag the shell didn't carry hashes the same visitor into the same bucket.
+- The peer writes no cookies, no `og-a` and no `og-exp`. The visitor's cookies come with the shell's response.
+- The peer doesn't send an exposure for a carried value, because the shell already counted it.
+- Forced variants (`og-exp`) don't apply on the peer. If you forced a variant, the shell's carried value already has it.
 
-The peer's answer tells the shell which varies its render read, with their values. A flag the shell carried and the peer read with that value keys the shell's page as usual. A flag the shell didn't carry, or read with another value, makes the shell's page per visitor, and in dev the shell says [`federation_read_undeclared`](/e/federation_read_undeclared) once per peer and vary. Add it to both lists.
+The peer's response tells the shell which flags its render read, and with which values. If the peer read a carried flag with the value the shell sent, the shell's page is cached per variant as usual. If the peer read a flag the shell didn't carry, or got another value, the shell's page becomes that visitor's alone and isn't cached for anyone else. In dev, the shell warns with [`federation_read_undeclared`](/e/federation_read_undeclared) once per peer and flag. The fix is to add the flag to both lists.
 
 ## Choosing a peer with a flag
 
-A member is a `Readable`, so `mount()` takes a flag's `pick()` to choose between two peers, a canary of another team's app that's sticky per visitor ([Canaries and rollouts](/docs/federation/mounts#canaries-and-rollouts)):
+A flag can also decide which peer serves a route. Say another team is rolling out a new version of their app and wants a share of visitors to get it, each visitor staying on the version they first got. Every flag is a `Readable`, so `mount()` takes a flag's `pick()` and mounts the peer for the visitor's variant ([Canaries and rollouts](/docs/federation/mounts#canaries-and-rollouts)):
 
 ```ts title=src/lib/server/router.ts
 import { routes, when } from '@ogygia/router';
@@ -104,4 +106,4 @@ export const router = routes({
 });
 ```
 
-A boolean flag is a gate as it is: with `when()`, the route exists only for the visitors the flag lets through ([Conditional routes](/docs/router/routes#when)).
+A boolean flag works as a gate on its own. With `when()`, the route exists only for the visitors the flag lets through ([Conditional routes](/docs/router/routes#when)).

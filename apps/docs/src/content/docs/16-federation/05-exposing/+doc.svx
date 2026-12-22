@@ -85,7 +85,7 @@ A shell's call arrives at `/og/fragment/page?path=<route>&search=<query>`. Your 
 - with a `traceparent` that continues the shell's trace;
 - linked in process to the call as a forward, so the verified claims are its visitor: `c.visitor` and `visitor(event)` read them.
 
-Your loads, actions, layouts and error boundaries run as for any request. A vary the shell carried is recomputed by your own owners from the claims, so a flag you declared in `federate({ vary })` decides as the shell did ([Carried varies](/docs/federation/identity#carried-varies)).
+Your loads, actions, layouts and error boundaries run as for any request. When the shell carried a value, such as a flag you listed in `federate({ vary })`, your own flags instance works it out from the claims, so the flag gets the same variant it got on the shell ([Carried varies](/docs/federation/identity#carried-varies)).
 
 ## Fragment document
 
@@ -102,7 +102,7 @@ Your app lifts the page's HTML into a JSON document and answers it with a 200, w
 | `runtime` | The absolute URL of your ogygia runtime, which wakes the islands in the body on another app's page. |
 | `path` | Your own path for the page, `base` plus the route, which shells file their stored copies under ([Cross-app thaw](/docs/federation/thaw)). |
 | `sources` | The data-source receipts the render read, with any it took from its own peers. |
-| `reads` | The varies the render read, by name, with the value it saw, or `null` for a per-visitor read. The shell notes them into its own page's reads ([Carried varies](/docs/federation/identity#carried-varies)). |
+| `reads` | The varies the render read, by name, with the value it saw, or `null` for a per-visitor read. The shell adds them to what its own page read ([Carried varies](/docs/federation/identity#carried-varies)). |
 | `build` | Your build id, Kit's `version.name`. |
 | `trace` | The trace and span id of this render. `server_ms` is how long it took, also sent as `Server-Timing: og-fragment;dur=`. |
 

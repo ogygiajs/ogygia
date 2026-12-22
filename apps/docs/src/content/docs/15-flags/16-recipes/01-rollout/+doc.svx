@@ -7,7 +7,7 @@ related:
   - flags/recipes/kill-switch
 ---
 
-A new search page goes out in stages. A rollout is a boolean flag with a percentage:
+You've rewritten the search page and want to ship it carefully: to 5% of browsers first, then more as you gain confidence. A rollout is a boolean flag with a percentage:
 
 ```ts title=src/lib/server/flags.ts
 export const newSearch = flags.flag('new-search', 5, {
@@ -16,7 +16,9 @@ export const newSearch = flags.flag('new-search', 5, {
 });
 ```
 
-5% of browsers read `true`, by a hash of their `og-vid`. The flag has no rule and no adapter can answer it, so it's pure: an edge decides it too, and a page that reads it is stored once for `on` and once for `off`.
+5% of browsers read `true`, picked by a hash of their browser id, `og-vid`. The flag has no rule and no adapter can answer it, so it's *pure*. That means a CDN can decide it too, and a page that reads it is stored twice, once for `on` and once for `off`.
+
+Read it in the load and branch on it:
 
 ```ts title=src/routes/search/+page.server.ts
 import { flags, newSearch } from '$lib/server/flags';
@@ -28,7 +30,7 @@ export const load: PageServerLoad = async (event) => {
 };
 ```
 
-Or choose the page itself in the router, so each version is its own route entry:
+If you use the server router, you can pick the whole page instead, so each version is its own component:
 
 ```ts title=src/lib/server/router.ts
 import { routes, page } from '@ogygia/router';
@@ -43,14 +45,14 @@ export const router = routes({
 
 ## Ramping
 
-Raise the percentage: `5` → `25` → `100`. The browsers already on stay on, since `on` is the bottom of the hash range and raising it only adds visitors. Each deploy keeps a copy per value, so the stored pages stay valid.
+To widen it, raise the percentage, say `5` to `25` to `100`, and deploy each step. Browsers that already have the new page keep it, because `on` is the bottom of the hash range and raising it only adds visitors. The stored pages stay valid across deploys, since they're kept per value.
 
-Lowering it moves visitors back. A rollout isn't sticky by default: a browser lowered out of it reads `off` on its next request. To keep everyone who had it, declare it `sticky: true` and keep it pure: it then keeps its arm by hash, and [`checkSplit`](/docs/flags/testing#catalog-checks) flags a lowered rollout in CI.
+Lowering the percentage does move visitors back. A rollout isn't sticky by default, so a browser that falls out of it reads `off` on its next request. If you'd rather nobody lose the feature once they have it, declare it `sticky: true` and keep it pure. [`checkSplit`](/docs/flags/testing#catalog-checks) then catches a lowered rollout in CI.
 
 ## Rolling back
 
-To turn the feature off for everyone at once, set the percentage to `0` and deploy. For a switch that doesn't need a deploy, decide the flag from a flag service and let its `changes` stream evict the pages that read it ([Kill switch](/docs/flags/recipes/kill-switch)).
+If something breaks, set the percentage to `0` and deploy, and the feature is off for everyone. If you want to switch it off without a deploy, let a flag service decide the flag and its `changes` stream clear the stored pages that read it ([Kill switch](/docs/flags/recipes/kill-switch)).
 
 ## Removing it
 
-Once it's at 100 and stable, delete the flag and the old branch. [`flagInventory()`](/docs/flags/testing#inventory) lists every module that still reads it.
+Once it's at 100 and stable, delete the flag and the old code path. [`flagInventory()`](/docs/flags/testing#inventory) lists every module that still reads it, so you know what to clean up.

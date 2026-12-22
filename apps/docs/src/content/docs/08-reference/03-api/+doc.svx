@@ -377,8 +377,8 @@ A hole's URL names the component it renders, so a page cached across a deploy ke
 | Export | What it is |
 | --- | --- |
 | [`handle()`](/docs/api/server#handle) | The handle. Options: `endpoint` (default `/__ogygia__`, not under `/_app`), `secret` (see [above](#ogygiavite-ogygia-secret)), and the [request model](/docs/core/request-model)'s `visitor`, `vary`, `vid` and `postrender`. |
-| [`visitor()`](/docs/api/server#visitor) | The visitor the `visitor` option names for a request, read in a load or a component ([The visitor](/docs/core/request-model#the-visitor)). |
-| [`readable()`](/docs/api/server#readable), `READ`, `Readable` | The protocol for a value read for a request (a flags member is one): `readable((event) => value)` makes one, and `value[READ](event)` reads it, always as a promise. |
+| [`visitor()`](/docs/api/server#visitor) | Who the request is from, as your `visitor` option works it out. Call it in a load or a component ([The visitor](/docs/core/request-model#the-visitor)). |
+| [`readable()`](/docs/api/server#readable), `READ`, `Readable` | A value that depends on the request, such as a flag. `readable((event) => value)` makes one, and `value[READ](event)` reads it for a request, always as a promise. |
 | [`document()`](/docs/api/server#document) | Renders a held region into a whole HTML `Response`, for a route with no page ([Serve a region as a whole page](/docs/regions/held-regions#document)). |
 | [`transport`](/docs/api/server#ogygiaservertransport) | The server's side of the region codecs. |
 

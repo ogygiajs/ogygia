@@ -298,7 +298,9 @@ export default defineConfig({
 <Pricing />
 ```
 
-The server keeps the render too, for the same `maxAge`, keyed by the island, its props and the visitor's session, so a second request for the same hole doesn't render it again. Concurrent requests for one key share one render. With the [request model](/docs/core/request-model) on, a render that read a listed cookie or header, or another keyed vary, is kept once per value of what it read and handed only to requests with the same values. A render that read something per visitor, for a visitor with no session, is rendered for that request alone and not kept. The cache lives in the server's memory, at most 64 MB of HTML ([Vary store](/docs/core/vary-store#server-islands)).
+Your server keeps the render too, for the same `maxAge`, so a second request for the same hole doesn't render it again. It's kept by the island, its props and the visitor's session, and requests that arrive at the same time for one key share one render.
+
+With the [request model](/docs/core/request-model) on, a render that read a listed cookie or header, or another value a cache can key on, is kept once per value of what it read. It's served only to requests with the same values. A render that read something per visitor, for a visitor with no session, is rendered for that request alone and not kept. The cache lives in the server's memory and holds at most 64 MB of HTML ([Vary store](/docs/core/vary-store#server-islands)).
 
 ## Caching on a CDN {#public}
 

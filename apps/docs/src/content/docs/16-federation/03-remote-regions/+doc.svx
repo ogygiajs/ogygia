@@ -1,6 +1,6 @@
 ---
 title: Remote regions
-summary: peer.page() and peer.widget() turn another app's page or widget into a region you place with <Region>. A static one is baked into your server render; a deferred one is a hole the browser fetches through your own server, signed with the visitor's claims there.
+summary: peer.page() and peer.widget() turn another app's page or widget into a region you place with <Region>. A static one is baked into your server render. A deferred one is a hole the browser fetches through your own server, which signs the call with who the visitor is.
 related:
   - regions/held-regions
   - federation/identity
@@ -57,14 +57,14 @@ A static remote region is one signed call during this render. Its HTML and its C
 
 A page region also carries the peer page's head tags, its `description`, `og:*` metas and canonical link, and they land in your body, in the region's place, not in your `<head>` ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 17). Browsers ignore them there, but a canonical link to the peer inside your page can still confuse a crawler. Use a [mount](/docs/federation/mounts) when you want the peer's head.
 
-A static call is signed with the claims of the request it renders for, like every call ([Visitor identity](/docs/federation/identity)). The fragment says what it read, and your page notes it: a region whose fragment read nothing personal can be part of a page [postrender](/docs/postrender/overview) stores once for everyone, and one whose fragment read the visitor makes your page per visitor. The fragment's data-source receipts join this render's, under tags named after the peer. A page postrender stores is filed under them, so a publish or a deploy on the peer clears it ([Cross-app thaw](/docs/federation/thaw)).
+Like every call, a static one is signed with the claims of the request it renders for ([Visitor identity](/docs/federation/identity)). The fragment's answer lists what it read, and your page counts those reads as its own. So if the fragment read nothing personal, your page can still be one that [postrender](/docs/postrender/overview) stores once for everyone. If it read the visitor, your page becomes per visitor too. The fragment's data-source receipts join this render's, under tags named after the peer. A page postrender stores is filed under them, so a publish or a deploy on the peer clears it ([Cross-app thaw](/docs/federation/thaw)).
 
 ## Deferred regions
 
 `render: 'deferred'` makes a hole, the same as a local [server island](/docs/regions/server-islands). The page renders the `placeholder`, and the browser fetches the HTML when the page loads, from *your* app's `/og/frag` endpoint, never from the peer. Your server then:
 
 1. checks the hole's URL, which your app signed when it rendered the page;
-2. works out the claims for the hole's own request: the visitor your `ogygia.handle({ visitor })` returns for it, and the varies the peer is carried ([Visitor identity](/docs/federation/identity));
+2. works out the claims for the hole's own request: the visitor your `ogygia.handle({ visitor })` returns for it, and the values your app carries to the peer, such as flags ([Visitor identity](/docs/federation/identity));
 3. calls the peer, signed, with those claims, and answers with the fragment's HTML.
 
 So the hole's own fetch goes to your origin, with your cookies, and the claims always come from the visitor's own session at the moment the hole loads. The fragment's island code, CSS and images still load straight from the peer's asset origin, as for a static region ([Asset origin](/docs/federation/islands#asset-origin)).

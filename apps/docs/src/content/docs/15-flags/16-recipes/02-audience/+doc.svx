@@ -1,15 +1,19 @@
 ---
 title: Personalization from an audience
-summary: 'Show a banner by the visitor''s segments from an audience service, and by the country your edge sets in a header: a personalized flag keeps one stored copy per banner, never one per visitor.'
+summary: 'Show a different banner by the visitor''s segments from an audience service and the country your CDN puts in a header. The page is stored once per banner, so personalizing it doesn''t make it uncacheable.'
 related:
   - flags/traits
   - flags/adapters
   - flags/caching
 ---
 
-A home page shows one of three banners: one for VIP customers, one for visitors in Germany, and none for everyone else. Segments come from an audience service; the country comes from a header your edge sets.
+Say your home page shows one of three banners: one for VIP customers, one for visitors in Germany, and none for everyone else. You know who's a VIP from an audience service, and the country from a header your CDN sets.
+
+Personalizing a page usually means it can't be cached. Here, the visitor only picks one of three banners, so the page store keeps three copies at most and serves the right one.
 
 ## Traits
+
+Declare the two facts about the visitor that the banner depends on as *traits*. `segments` will come from the audience service, and `country` from the `x-country` header. Then declare `banner` with a `rule` that picks a variant from them:
 
 ```ts title=src/lib/server/flags.ts
 import * as v from 'valibot';
@@ -37,7 +41,7 @@ export const banner = flags.flag(
 );
 ```
 
-The audience adapter fills `segments`. Give it a short timeout: a slow answer reads `none`, which is a fine banner.
+The audience adapter fills in `segments`. Give it a short timeout. If the service is slow, the rule sees no segments and picks `none`, and showing no banner is a fine thing to fall back to.
 
 ```ts title=src/lib/server/flags/audiences.ts
 import { defineAdapter } from '@ogygia/flags';
@@ -62,6 +66,8 @@ export const audiences = defineAdapter<{ segments?: string[] }>({
 
 ## Read it
 
+The load reads `banner` like any other flag:
+
 ```ts title=src/routes/+page.server.ts
 import { banner, flags } from '$lib/server/flags';
 import type { PageServerLoad } from './$types';
@@ -74,18 +80,18 @@ export const load: PageServerLoad = async (event) => {
 
 ## How it's cached
 
-The page varies on `flag@main:banner`, which has three values, so the page store keeps at most three copies. The rule is the instance's own code, so before a lookup the page store has the instance decide `banner` for the request again: that runs the audience call, then the rule, and serves the copy for the answer.
+The page varies on `flag@main:banner`, which has three values, so the page store keeps three copies at most. Before it looks one up, the page store asks the flags instance to decide `banner` for this request. That runs the audience call, then your rule, and the store serves the copy for whichever banner came out.
 
-The flag has a rule, so it isn't pure, and an edge can't decide it: pages that read it are private at the edge and every request reaches origin. To keep the edge serving most of the page, put the banner in a server island and keep the page around it free of flags.
+Because `banner` has a rule, it isn't pure, so a CDN can't decide it. Pages that read it are private at the CDN, and every request reaches your server. To let the CDN serve most of the page, put the banner in a server island and keep the rest of the page free of flags.
 
-A rule over `country` alone would be much cheaper: a trait read from a header needs no call, so the lookup costs microseconds.
+If the rule only looked at `country`, it would be much cheaper. A trait from a header needs no network call, so deciding the banner before a lookup takes microseconds.
 
 ## Check it
 
-QA a segment without being in it:
+To check the VIP banner without being a VIP, pretend to be one with `og-as`:
 
 ```
 https://example.com/?og-as=traits.segments:["vip"]
 ```
 
-With `allow` passing, the request renders the VIP banner. It's a forced read, so the page isn't stored ([Overrides and QA](/docs/flags/overrides#forcing-who-the-request-is)).
+If your `allow` check lets you in, the request renders the VIP banner. A forced read never reaches a cache, so this page isn't stored ([Overrides and QA](/docs/flags/overrides#forcing-who-the-request-is)).
