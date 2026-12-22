@@ -109,7 +109,8 @@ const _e3 = client.post('/posts', { body: { wrong: true } });
 // THE KEY TYPES A PAGE'S LOAD AND ACTIONS the same way: strict `c.params`, bare or wrapped, top
 // level, under nested layouts, behind `when()`; the load's return still reaches `$infer` as is.
 import { load, action, type Load } from '../src/index.ts';
-const pick = { __ogpick: () => C };
+import { readable } from '@ogygia/core/server';
+const pick = readable(() => C);
 const keyedPages = routes({
 	'/kp/[id]': page(C, {
 		load: (c) => {

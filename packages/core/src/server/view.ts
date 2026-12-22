@@ -23,7 +23,7 @@
  * answer as before.
  */
 import type { RequestEvent } from '@sveltejs/kit';
-import { cache, clock, decisions, say, type Decisions } from '@ogygia/machine';
+import { cache, clock, decisions, say, slot as shared, type Decisions } from '@ogygia/machine';
 import { warn } from '../messages/server.ts';
 import { facts_of } from '../plugin/facts.ts';
 import type { OwnerRegistry } from '../plugin/owners.ts';
@@ -88,12 +88,27 @@ const VIEW_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const header = (request: Request, name: string): string | null =>
 	Headers.prototype.get.call(request.headers, name);
 
-/** The kind of `event`'s request: the islands endpoint's are holes, Kit's remote calls, data and
- *  sub-requests are theirs, a page-facts lookup is a lookup, the router's fetch is an answer, and
- *  every other request a document. */
+/** The requests a federation peer answers with a fragment, each with the path of the page it
+ *  renders. One global slot: the federation package and core may load two copies of this module. */
+const fragments = shared<{ paths: WeakMap<Request, string> }>({
+	name: 'ogygia.view-fragments',
+	version: 1,
+	make: () => ({ paths: new WeakMap() })
+});
+
+/** A federation peer answers `request` with a fragment of its page at `path`: its kind is
+ *  `fragment`, and a view of it names that path. */
+export function note_fragment(request: Request, path: string): void {
+	fragments.paths.set(request, path);
+}
+
+/** The kind of `event`'s request: a peer's fragment answer is a fragment, the islands endpoint's
+ *  are holes, Kit's remote calls, data and sub-requests are theirs, a page-facts lookup is a
+ *  lookup, the router's fetch is an answer, and every other request a document. */
 export function request_kind(
 	event: Pick<RequestEvent, 'url' | 'request'> & Partial<RequestEvent>
 ): RequestKind {
+	if (fragments.paths.has(event.request)) return 'fragment';
 	if (is_islands_endpoint(event.url.pathname)) return 'hole';
 	if (event.isRemoteRequest === true) return 'remote';
 	if (event.isDataRequest === true)
@@ -231,7 +246,7 @@ export function watch_view(
 	const kind = request_kind(event);
 	if (!VIEWED_KINDS.has(kind)) return;
 	const request = event.request;
-	const path = event.url.pathname;
+	const path = fragments.paths.get(request) ?? event.url.pathname;
 	const at = clock.wall();
 	request_scope(request).defer(() => {
 		const facts = facts_of(request);

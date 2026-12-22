@@ -1,5 +1,5 @@
 /**
- * The design PeerMount walked from where each planted bug forks, at that bug's sizes: about 440,000
+ * The design PeerMount walked from where each planted bug forks, at that bug's sizes: about 520,000
  * steps, too many for every pull request, so it runs in the `formal-rig` job (e2e.yml), and
  * `packages/federation/vitest.config.ts` leaves it out of every other run.
  */
@@ -14,4 +14,4 @@ it("the code takes every step of the design at each planted bug's sizes, from wh
 	const differed: string[] = [];
 	for (const plan of plans) differed.push(...(await walks(plan, true)));
 	expect(differed).toEqual([]);
-}, 900_000);
+}, 1_800_000);

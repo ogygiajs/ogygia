@@ -1,7 +1,7 @@
 /**
  * Fragment federation v2 seams that run WITHOUT a browser: the peer transport (SWR cache,
  * coalescing, generation-safe invalidation, failover), Ed25519 signing/verification (audience,
- * replay, rotation), `mount()`'s auto-built claims, the document lifter, remote regions, provenance
+ * replay, rotation), the document lifter, remote regions, provenance
  * adoption, and cross-app thaw. Design: internal/notes/federation.md.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
@@ -22,42 +22,39 @@ import { routes } from '@ogygia/router';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 // (core internals a test drives: the running code's request)
 import { facts_of, set_current_request } from '../../core/src/plugin/facts.ts';
-// federation's flag carry
-import { flag } from '../../flags/src/index.ts';
-import flags_server from '../../flags/src/server.ts';
-
-// both plugins, started: a flag read records its decision as a request fact; federation reads the
-// facts and signs with the app's key through its app
-startPlugin(flags_server, { name: '@ogygia/flags' });
+// the plugin, started: federation signs with the app's key through its app
 startPlugin(fed_server, { name: '@ogygia/federation' });
 
 const doc_json = (extra: Record<string, unknown> = {}, status = 200) =>
 	JSON.stringify({ status, title: 't', css: [], body: 'B', ...extra });
 
-afterEach(() => {
+afterEach(async () => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks(); // a clock a failed test left mocked
+	// (the document cache is the app's: one test's kept pages are not the next's)
+	for (const name of ['cms', 'dash'])
+		await new PeerHandle(name, { origin: 'http://peer.test' }, 'shell').drop('all');
 	set_federation(null);
 	set_current_request(null);
 	set_hole_signer(null);
 });
 
 describe('peer transport — one per remote app', () => {
-	it('coalesces concurrent misses into ONE upstream call', async () => {
+	it('coalesces concurrent misses of a kept page into ONE upstream call', async () => {
 		let calls = 0;
 		vi.stubGlobal('fetch', async () => {
 			calls++;
 			await new Promise((r) => setTimeout(r, 5));
 			return new Response(doc_json({ body: 'one' }));
 		});
-		const cms = new PeerHandle('cms', { origin: 'http://mfe.test' }, 'shell');
-		const [a, b] = await Promise.all([cms.doc('/p', ''), cms.doc('/p', '')]);
+		const cms = new PeerHandle('cms', { origin: 'http://mfe.test', cache: { ttl: 1000 } }, 'shell');
+		const [a, b] = await Promise.all([cms.doc(undefined, '/p', ''), cms.doc(undefined, '/p', '')]);
 		expect(calls).toBe(1);
 		expect(a.body).toBe('one');
 		expect(b.body).toBe('one');
 	});
 
-	it('serves fresh, then STALE + refreshes in background after ttl (SWR)', async () => {
+	it('serves a kept copy until its ttl ends, then asks the peer again', async () => {
 		let calls = 0;
 		vi.stubGlobal('fetch', async () => new Response(doc_json({ body: `v${++calls}` })));
 		const now = vi.spyOn(Date, 'now');
@@ -65,62 +62,36 @@ describe('peer transport — one per remote app', () => {
 		now.mockReturnValue(t0);
 		const cms = new PeerHandle('cms', { origin: 'http://mfe.test', cache: { ttl: 1000 } }, 'shell');
 
-		expect((await cms.doc('/p', '')).body).toBe('v1'); // miss
-		expect((await cms.doc('/p', '')).body).toBe('v1'); // fresh hit
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('v1'); // miss
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('v1'); // kept
 		expect(calls).toBe(1);
 
-		now.mockReturnValue(t0 + 5000); // past ttl
-		expect((await cms.doc('/p', '')).body).toBe('v1'); // stale served INSTANTLY
-		await new Promise((r) => setTimeout(r, 0));
-		expect((await cms.doc('/p', '')).body).toBe('v2'); // refreshed
+		now.mockReturnValue(t0 + 999); // still fresh
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('v1');
+		expect(calls).toBe(1);
+
+		now.mockReturnValue(t0 + 1000); // exactly ttl old: not served
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('v2');
 		expect(calls).toBe(2);
 		now.mockRestore();
 	});
 
-	it('a stale refresh that answers an error document never replaces the good copy', async () => {
+	it('an error document is never kept', async () => {
 		let calls = 0;
 		vi.stubGlobal('fetch', async () =>
 			++calls === 1
-				? new Response(doc_json({ body: 'good' }))
-				: new Response(doc_json({ body: 'oops' }, 500))
+				? new Response(doc_json({ body: 'oops' }, 500))
+				: new Response(doc_json({ body: 'good' }))
 		);
-		const now = vi.spyOn(Date, 'now');
-		const t0 = 1_000_000;
-		now.mockReturnValue(t0);
-		const cms = new PeerHandle('cms', { origin: 'http://mfe.test', cache: { ttl: 1000 } }, 'shell');
-		expect((await cms.doc('/p', '')).body).toBe('good');
-
-		now.mockReturnValue(t0 + 5000); // past ttl: this read starts a refresh, which answers a 500
-		expect((await cms.doc('/p', '')).body).toBe('good');
-		await new Promise((r) => setTimeout(r, 0));
-		expect(calls).toBe(2);
-		// the same rule as the first fill: the error is not kept, the good copy still answers
-		expect((await cms.doc('/p', '')).body).toBe('good');
-		now.mockRestore();
-	});
-
-	it('a pre-mutation in-flight fetch cannot repopulate the cache: its caller reads again', async () => {
-		let release!: () => void;
-		const gate = new Promise<void>((r) => (release = r));
-		let gets = 0;
-		vi.stubGlobal('fetch', async (_u: URL, init?: RequestInit) => {
-			if (init?.method === 'POST') return new Response(doc_json({ body: 'post' }));
-			gets++;
-			if (gets === 1) await gate;
-			return new Response(doc_json({ body: `get${gets}` }));
-		});
 		const cms = new PeerHandle(
 			'cms',
 			{ origin: 'http://mfe.test', cache: { ttl: 60_000 } },
 			'shell'
 		);
-		const before = cms.doc('/p', '');
-		await cms.postDoc('/p', '', new ArrayBuffer(0), 'text/plain');
-		release();
-		// its read again went out while the POST was (get2), so it reads once more after it (#331)
-		expect((await before).body).toBe('get3'); // the page as it is after the mutation
-		expect((await cms.doc('/p', '')).body).toBe('get3'); // kept: no fourth read
-		expect(gets).toBe(3);
+		expect((await cms.doc(undefined, '/p', '')).status).toBe(500);
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('good');
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('good');
+		expect(calls).toBe(2);
 	});
 
 	it('postDoc speaks AS the peer (origin header) and forwards the content-type', async () => {
@@ -130,7 +101,7 @@ describe('peer transport — one per remote app', () => {
 			return new Response(doc_json());
 		});
 		const cms = new PeerHandle('cms', { origin: 'http://mfe.test' }, 'shell');
-		await cms.postDoc('/p', '', new ArrayBuffer(0), 'application/x-www-form-urlencoded');
+		await cms.postDoc(undefined, '/p', '', new ArrayBuffer(0), 'application/x-www-form-urlencoded');
 		expect(captured.origin).toBe('http://mfe.test');
 		expect(captured['content-type']).toBe('application/x-www-form-urlencoded');
 	});
@@ -142,7 +113,7 @@ describe('peer transport — one per remote app', () => {
 			return new Response(JSON.stringify({ html: '<div>kpis</div>' }));
 		});
 		const dash = new PeerHandle('dash', { origin: 'http://dash.test' }, 'shell');
-		const d = await dash.widgetDoc('kpis', { org: 'acme' });
+		const d = await dash.widgetDoc(undefined, 'kpis', { org: 'acme' });
 		expect(seen!.href).toBe('http://dash.test/og/fragment/kpis?org=acme');
 		expect(d.html).toBe('<div>kpis</div>');
 	});
@@ -150,13 +121,13 @@ describe('peer transport — one per remote app', () => {
 	it('widgetDoc throws a plain Error; doc() throws http errors; a network failure is a 504', async () => {
 		vi.stubGlobal('fetch', async () => new Response('nope', { status: 500 }));
 		const dash = new PeerHandle('dash', { origin: 'http://dash.test' }, 'shell');
-		await expect(dash.widgetDoc('kpis')).rejects.toThrow('fragment app answered a 500');
-		await expect(dash.doc('/p', '')).rejects.toMatchObject({ status: 502 });
+		await expect(dash.widgetDoc(undefined, 'kpis')).rejects.toThrow('fragment app answered a 500');
+		await expect(dash.doc(undefined, '/p', '')).rejects.toMatchObject({ status: 502 });
 		vi.stubGlobal('fetch', async () => {
 			throw new TypeError('fetch failed');
 		});
 		const cms = new PeerHandle('cms', { origin: 'http://mfe.test' }, 'shell');
-		await expect(cms.doc('/p', '')).rejects.toMatchObject({ status: 504 });
+		await expect(cms.doc(undefined, '/p', '')).rejects.toMatchObject({ status: 504 });
 	});
 
 	it('failover: an unreachable primary tries the next origin; a 404 does not', async () => {
@@ -167,7 +138,7 @@ describe('peer transport — one per remote app', () => {
 			return new Response(doc_json({ body: 'from-b' }));
 		});
 		const cms = new PeerHandle('cms', { origin: ['http://a.test', 'http://b.test'] }, 'shell');
-		expect((await cms.doc('/p', '')).body).toBe('from-b');
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('from-b');
 		expect(hit).toEqual(['a.test', 'b.test']);
 	});
 });
@@ -572,80 +543,13 @@ describe('lift_document — an app’s full HTML → the wire shape', () => {
 	});
 });
 
-describe('mount() — claims auto-built from the table identity', () => {
-	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-	const pub = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
-	const priv = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
-
-	it('signs c.visitor + EVERY table experiment into the hop — no hand-listing', async () => {
-		let seen: Request | undefined;
-		vi.stubGlobal('fetch', async (u: URL, init?: RequestInit) => {
-			seen = new Request(u, init);
-			return new Response(doc_json());
-		});
-		const exp = flag('hero', { rollout: 100 });
-		const cms = new PeerHandle('cms', { origin: 'http://mfe.test' }, 'shell', priv);
-		const app = routes(
-			{ '/cms/[...rest]': mount(cms) },
-			{ visitor: () => ({ sub: 'u9' }), flags: [exp] }
-		);
-		await app.fetch(new Request('http://shell.test/cms/x'));
-		const v = verify_signed_request(
-			{ publicKeys: [pub], audience: 'mfe.test' },
-			seen!,
-			new URL(seen!.url)
-		);
-		expect(v?.user?.sub).toBe('u9');
-		expect((v?.user?.experiments as Record<string, unknown>)?.hero).toBeDefined();
-	});
-
+describe('mount()', () => {
 	it('STATUS CHANNEL: a mounted 404 answers 404 through the shell', async () => {
 		vi.stubGlobal('fetch', async () => new Response(doc_json({ status: 404, body: 'gone' })));
 		const cms = new PeerHandle('cms', { origin: 'http://mfe.test' }, 'shell');
 		const app = routes({ '/cms/[...rest]': mount(cms) });
 		const res = await app.fetch(new Request('http://shell.test/cms/x'));
 		expect(res!.status).toBe(404);
-	});
-
-	it('anonymous + no experiments = NO claims header at all', async () => {
-		let seen: Request | undefined;
-		vi.stubGlobal('fetch', async (u: URL, init?: RequestInit) => {
-			seen = new Request(u, init);
-			return new Response(doc_json());
-		});
-		const cms = new PeerHandle('cms', { origin: 'http://mfe.test' }, 'shell', priv);
-		const app = routes({ '/cms/[...rest]': mount(cms) });
-		await app.fetch(new Request('http://shell.test/cms/x'));
-		expect(seen!.headers.get('x-og-user')).toBeNull();
-	});
-
-	it('a user override replaces the visitor, the table experiments still ride along, and its own experiment wins', async () => {
-		let seen: Request | undefined;
-		vi.stubGlobal('fetch', async (u: URL, init?: RequestInit) => {
-			seen = new Request(u, init);
-			return new Response(doc_json());
-		});
-		const hero = flag('hero', { rollout: 100 });
-		const promo = flag('promo', { rollout: 100 });
-		const cms = new PeerHandle('cms', { origin: 'http://mfe.test' }, 'shell', priv);
-		const app = routes(
-			{
-				'/cms/[...rest]': mount(cms, {
-					user: () => ({ sub: 'override', experiments: { promo: 'mine' } })
-				})
-			},
-			{ visitor: () => ({ sub: 'u9' }), flags: [hero, promo] }
-		);
-		await app.fetch(new Request('http://shell.test/cms/x'));
-		const v = verify_signed_request(
-			{ publicKeys: [pub], audience: 'mfe.test' },
-			seen!,
-			new URL(seen!.url)
-		);
-		const experiments = v?.user?.experiments as Record<string, unknown>;
-		expect(v?.user?.sub).toBe('override');
-		expect(experiments?.hero).toBeDefined();
-		expect(experiments?.promo).toBe('mine');
 	});
 });
 
@@ -827,11 +731,11 @@ describe('cross-app thaw', () => {
 			{ origin: 'http://cms.test', cache: { ttl: 60_000 } },
 			'shell'
 		);
-		expect((await cms.doc('/p', '')).body).toBe('v1');
-		expect((await cms.doc('/p', '')).body).toBe('v1'); // cached
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('v1');
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('v1'); // cached
 		expect(calls).toBe(1);
-		cms.drop(new Set(['r:cms:s:doc:1'])); // a thaw for that source
-		expect((await cms.doc('/p', '')).body).toBe('v2'); // re-fetched
+		await cms.drop(new Set(['r:cms:s:doc:1'])); // a thaw for that source
+		expect((await cms.doc(undefined, '/p', '')).body).toBe('v2'); // re-fetched
 		expect(calls).toBe(2);
 	});
 });

@@ -1,6 +1,6 @@
 /**
- * A DEFERRED remote region — a hole the browser fetches from the SHELL's own handle, which derives
- * the visitor's claims at hole time and forwards to the peer. The hole URL is a shell-signed
+ * A DEFERRED remote region — a hole the browser fetches from the SHELL's own handle, which builds
+ * the hop's claims at hole time and forwards to the peer. The hole URL is a shell-signed
  * capability (the browser can choose none of its inputs), so the v1 `proxy()` open-endpoint plus
  * its `widgets` allowlist are gone.
  *
@@ -12,7 +12,6 @@
 import type { DeferredRegion } from '@ogygia/core';
 import { slot as shared } from '@ogygia/machine';
 import { deferredRegion } from '@ogygia/core/plugin';
-import type { Claims } from './wire.ts';
 
 /** A hole of this app's that forwards to a peer: a page of its exposed table, a widget of its
  *  catalog, or one of its own region endpoints that its fragment carries (`target`: its path and
@@ -22,7 +21,6 @@ export type HoleSpec = {
 	kind: 'page' | 'widget' | 'endpoint';
 	target: string;
 	search: string;
-	claims?: Claims;
 };
 
 /** What the handle installs: sign a hole and return its fetch URL, or null if it cannot. */
@@ -52,10 +50,9 @@ export function mint_hole(
 	peer: string,
 	kind: 'page' | 'widget',
 	target: string,
-	search: string,
-	claims?: Claims
+	search: string
 ): DeferredRegion {
-	const url = hole_url({ peer, kind, target, search, claims });
+	const url = hole_url({ peer, kind, target, search });
 	// A remote fragment brings its OWN islands (they wake themselves once the HTML swaps in); the hole
 	// itself is HTML-only, so no hydrate module of its own.
 	return deferredRegion(`frag:${peer}:${target}`, url);

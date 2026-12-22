@@ -77,22 +77,6 @@ function first_time(key: string, until: number, now: number): boolean {
  *  browser — the shell attaches them server-side from its own session. */
 export type Claims = Record<string, unknown>;
 
-/** In-process only: verified claims ride the forwarded Request as a Symbol property — an HTTP
- *  caller cannot set a JS symbol, so an app's standalone (unsigned) front door can never smuggle
- *  identity in through a header. */
-const CLAIMS = Symbol.for('ogygia.claims');
-
-/** Read the VERIFIED visitor claims in any load / action / endpoint of an exposed router (and in
- *  a widget's `info.user`). `undefined` on the standalone front door and for anonymous calls. */
-export function user<T extends Claims = Claims>(c: { request: Request }): T | undefined {
-	return (c.request as unknown as Record<symbol, T | undefined>)[CLAIMS];
-}
-
-/** Attach verified claims to a forwarded request (in-process, Symbol-keyed). */
-export function attach_claims(request: Request, claims: Claims | undefined): void {
-	if (claims) (request as unknown as Record<symbol, Claims>)[CLAIMS] = claims;
-}
-
 const body_hash = (body?: ArrayBuffer | Uint8Array | null) =>
 	createHash('sha256')
 		.update(body ? new Uint8Array(body as ArrayBuffer) : new Uint8Array(0))
@@ -390,6 +374,10 @@ export interface FragmentDocument {
 	sources?: string[];
 	/** The answering app's build id — changes per deploy. */
 	build?: string;
+	/** The render's read set: each vary it read, with its value when keyed, null when per visitor.
+	 *  The shell notes each into its own (a vary it carried, with the value it carried: keyed; any
+	 *  other: per visitor), and keeps the document per value vector of the keyed ones. */
+	reads?: Record<string, string | null>;
 	/** OBSERVABILITY: the trace this render belonged to + how long it took. */
 	trace?: { trace_id: string; span_id: string };
 	server_ms?: number;
@@ -416,6 +404,11 @@ const is_trace = (v: unknown): boolean =>
 	TRACE_ID_RE.test((v as { trace_id?: unknown }).trace_id as string) &&
 	SPAN_ID_RE.test((v as { span_id?: unknown }).span_id as string);
 const is_ms = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+const is_reads = (v: unknown): boolean =>
+	typeof v === 'object' &&
+	v !== null &&
+	!Array.isArray(v) &&
+	Object.values(v).every((x) => x === null || is_str(x));
 
 /** The fields a page and a widget document share, each its own type or left out. */
 function common_fields(d: Record<string, unknown>): boolean {
@@ -447,6 +440,7 @@ export function fragment_document(v: unknown): FragmentDocument | null {
 		opt(d.head, is_str) &&
 		opt(d.runtime, is_str) &&
 		opt(d.path, is_str) &&
+		opt(d.reads, is_reads) &&
 		common_fields(d);
 	return ok ? (d as unknown as FragmentDocument) : null;
 }

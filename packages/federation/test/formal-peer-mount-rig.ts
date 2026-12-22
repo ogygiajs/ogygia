@@ -15,8 +15,9 @@
  * answered at once. Every answer closes its connection, so no call is sent on a socket kept from an
  * earlier one. A read is a request through the table, made inside the rig's own request context
  * (`set_current_request`), so the request's end cancels its read as the handle's does; a request
- * whose visitor leaves is aborted. Time is the fake `Date`: a copy's ttl runs out when the rig moves
- * it on by the ttl. A change of the peer is a new version of the page the servers answer with, and a
+ * whose visitor leaves is aborted. Time is the fake `Date`, the store's clock: a copy's ttl runs out
+ * when the rig moves it on by the ttl. The document cache is the app's vary store, one per process,
+ * so each walk starts by evicting every document of the peer (`drop('all')`). A change of the peer is a new version of the page the servers answer with, and a
  * notice signed by the peer's key, delivered when the design takes it (a deploy's names every page,
  * a publish's the page's own path tag, another page's `p:/other`). The router's CSS registry
  * (`ogygia:server/router-css`, which a page render loads before its first byte) is the rig's own,
@@ -27,9 +28,10 @@
  * After each step the rig waits for the code to settle (each wait on a signal: a call arriving, a
  * connection closing, a response or a chunk of one, with a cap on the turns it waits), then
  * compares with the design's state: the calls the servers hold (none, or one at the design's
- * origin, the same call or a new one as the design's step says), the copy the cache keeps (heard
- * through `observe()`: whether there is one, its version, whether it is a good page, and whether its
- * ttl ran out), each read (waiting, its streamed placeholder shown or nothing yet; or answered with
+ * origin, the same call or a new one as the design's step says), the copy the cache keeps (read
+ * from the store's own memory backend, which the rig hands the peer handle wrapped only to learn its
+ * keys: whether there is one, its version, whether it is a good page, and whether its ttl ran out as
+ * the store reads it), each read (waiting, its streamed placeholder shown or nothing yet; or answered with
  * the status and the view the design's step shows, and the version its page carries), the POST out
  * and the origin it went to, and the warnings said (one `federation_peer_unreachable` or `federation_peer_answer_invalid` per
  * call that failed, and nothing else).
@@ -40,7 +42,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import type { RequestEvent } from '@sveltejs/kit';
 import { vi } from 'vitest';
-import { observe } from '@ogygia/machine';
+import type { memory_backend as MemoryBackend } from '@ogygia/core/internal/server';
 import { routes } from '@ogygia/router';
 import { componentCssHead } from '@ogygia/core/plugin/css';
 import { startPlugin } from '@ogygia/core/plugin/testing';
@@ -56,6 +58,27 @@ import type { Peer } from '../src/types.ts';
 startPlugin(fed_server, { name: '@ogygia/federation' });
 vi.useFakeTimers({ toFake: ['Date'] });
 
+/** The peer documents' memory backend, as the peer handle opens it (the store's own, unchanged), and
+ *  every key the store put in it. */
+const docs = vi.hoisted(() => ({
+	backend: null as { peek(key: string): unknown } | null,
+	keys: new Set<string>()
+}));
+vi.mock('@ogygia/core/internal/server', async (original) => {
+	const m = await original<typeof import('@ogygia/core/internal/server')>();
+	const memory_backend: typeof MemoryBackend = (o) => {
+		const b = m.memory_backend(o);
+		const put = b.put.bind(b);
+		docs.backend = b;
+		b.put = (key, entry, p) => {
+			docs.keys.add(key);
+			return put(key, entry, p);
+		};
+		return b;
+	};
+	return { ...m, memory_backend };
+});
+
 vi.mock('ogygia:server/router-css', async () => {
 	const { register_router_css_paths } = await import('@ogygia/core/internal/register');
 	register_router_css_paths({});
@@ -68,8 +91,10 @@ export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 
 export const NAME = 'PeerMount';
 
-/** A copy's ttl, in ms of the fake clock. */
-const TTL = 1000;
+/** A copy's ttl, in ms of the fake clock. (The memory backend's own timer lets a value go on the
+ *  real clock past it: long enough that no walk outlasts it, and short of the 10 minutes a thaw
+ *  notice's id is remembered for.) */
+const TTL = 60_000;
 
 /** The peer's hop timeout: a timer of this many ms is a hop's, held for the design to fire. */
 const HOP_MS = 4321;
@@ -100,15 +125,8 @@ globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
 	return real_fetch(input, { ...init, headers });
 };
 
-type Flight = {
-	out: boolean;
-	kind: string;
-	from: number;
-	moved: boolean;
-	at: number;
-	sent: string;
-};
-type Entry = { has: boolean; ver: number; stale: boolean; got: string };
+type Flight = { out: boolean; from: number; at: number; sent: string };
+type Entry = { has: boolean; ver: number; expired: boolean; got: string };
 type Rd = { st: string; kind: string; shown: string };
 type Note = { what: string; ver: number; st: string };
 type View = { r: number; kind: string; got: string; status: number; shown: string; code: number };
@@ -120,6 +138,7 @@ type State = {
 	flight: Flight;
 	rd: Rd[];
 	notes: Note[];
+	others: number;
 	post: { out: boolean; n: number; at: number };
 	last: Last;
 };
@@ -244,20 +263,6 @@ const PEER_PRIV = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('
 const requests = new AsyncLocalStorage<Request>();
 set_current_request(() => requests.getStore());
 
-/** The copy the cache keeps, as `observe()` heard the peer's documents' entry move. `walk`: the
- *  entries this walk's handle moved; `past`: earlier walks' entries, whose late moves (a refresh a
- *  walk's end let go, failing after the next walk began) are not this walk's. */
-const cache = {
-	entry: null as { now: { kind: string }; held: unknown } | null,
-	walk: [] as object[],
-	past: new WeakSet<object>()
-};
-observe((name, _from, _to, m) => {
-	if (name !== 'federation peer documents' || cache.past.has(m as object)) return;
-	cache.walk.push(m as object);
-	cache.entry = m as never;
-});
-
 /** What the console said, since the step began. */
 const said: string[] = [];
 vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => void said.push(a.join(' ')));
@@ -291,9 +296,10 @@ interface World {
 let walk_base = 1_800_000_000_000;
 let walk_n = 0;
 
-/** A fresh world: a new peer handle (an empty cache), on `origins` of the servers. */
-function world(origins: number): World {
-	walk_base += 100_000;
+/** A fresh world: a new peer handle, on `origins` of the servers, and nothing of its kept. */
+async function world(origins: number): Promise<World> {
+	// (past every ttl the last walk ran its clock by)
+	walk_base += 100 * TTL;
 	walk_n++;
 	vi.setSystemTime(walk_base);
 	const { cms } = federate({
@@ -308,9 +314,7 @@ function world(origins: number): World {
 			}
 		}
 	}) as { cms: Peer };
-	for (const e of cache.walk) cache.past.add(e);
-	cache.walk = [];
-	cache.entry = null;
+	await cms.drop('all');
 	const app = routes({
 		'/cms/[...rest]': mount(cms),
 		'/s/[...rest]': mount(cms, { stream: true })
@@ -450,22 +454,29 @@ function view_of(rd: Reader): { shown: string; code: number; ver: number | null 
 	return { shown, code: rd.status, ver: version_in(b) };
 }
 
-/** The copy the cache keeps, as the design names one. */
-function kept(): Entry {
-	const e = cache.entry;
-	if (e === null || e.now.kind === 'gone' || e.held == null)
-		return { has: false, ver: 0, stale: false, got: 'ok' };
-	const h = e.held as {
-		answer: { doc: { status: number; body: string; location?: string } };
-		at: number;
-	};
-	const doc = h.answer.doc;
-	return {
-		has: true,
-		ver: version_in(doc.body) ?? 0,
-		stale: Date.now() - h.at >= TTL,
-		got: doc.location ? 'moved' : doc.status >= 400 ? 'errpage' : 'ok'
-	};
+/** A document the store keeps: its leaf in the memory backend. */
+type Leaf = {
+	kind: string;
+	expires: number;
+	value: { doc: { status: number; body: string; location?: string } };
+};
+
+/** The copies the cache keeps (one page: at most one), as the design names one. */
+function kept(): Entry[] {
+	const out: Entry[] = [];
+	for (const key of docs.keys) {
+		const e = docs.backend?.peek(key) as Leaf | null | undefined;
+		if (e == null || e.kind !== 'leaf') continue;
+		const doc = e.value.doc;
+		out.push({
+			has: true,
+			ver: version_in(doc.body) ?? 0,
+			// (as the store reads it: an entry is served while now < expires)
+			expired: Date.now() >= e.expires,
+			got: doc.location ? 'moved' : doc.status >= 400 ? 'errpage' : 'ok'
+		});
+	}
+	return out;
 }
 
 type Step =
@@ -531,16 +542,14 @@ const describe_step = (step: Step): string => {
 };
 
 /** Whether the design's step makes a new call for the page (`same`: it goes on as the one out). */
-function new_call(step: Step, s: State, t: State): boolean {
+function new_call(step: Step, t: State): boolean {
 	if (!t.flight.out) return false;
 	switch (step.kind) {
 		case 'read':
 			return t.last.started as boolean;
 		case 'notice':
-			if (step.n === 0) return t.last.dropped as boolean;
-			return step.what === 'deploy' || s.entry.has;
 		case 'copy':
-			return (t.last.dropped as boolean) && (step.what === 'deploy' || s.entry.has);
+			return t.last.let_go as boolean;
 		case 'post':
 		case 'posted':
 			return true;
@@ -619,18 +628,20 @@ function differs(w: World, step: Step, s: State, t: State, fresh: boolean): stri
 		out.push(`the code's POST is at origin ${posts[0]!.origin}, the design's at ${t.post.at}`);
 	if (s.post.out && !t.post.out && !(w.post?.done ?? false))
 		out.push("the POST's request has not ended");
-	const k = kept();
+	const copies = kept();
 	const e = t.entry;
-	if (k.has !== e.has)
+	if (copies.length > 1) out.push(`the code keeps ${copies.length} copies of the page`);
+	else if (copies.length !== (e.has ? 1 : 0))
 		out.push(
-			`the code ${k.has ? 'keeps' : 'keeps no'} copy, the design ${e.has ? 'does' : 'none'}`
+			`the code ${copies.length > 0 ? 'keeps' : 'keeps no'} copy, the design ${e.has ? 'does' : 'none'}`
 		);
 	else if (e.has) {
+		const k = copies[0]!;
 		if (k.ver !== e.ver) out.push(`the copy kept is of version ${k.ver}, the design's of ${e.ver}`);
 		if (k.got !== e.got) out.push(`the copy kept is ${k.got}, the design's ${e.got}`);
-		if (k.stale !== e.stale)
+		if (k.expired !== e.expired)
 			out.push(
-				`the copy kept is ${k.stale ? '' : 'not '}stale, the design's ${e.stale ? 'is' : 'is not'}`
+				`the copy kept is ${k.expired ? '' : 'not '}past its ttl, the design's ${e.expired ? 'is' : 'is not'}`
 			);
 	}
 	const views = new Map<number, View>(
@@ -679,7 +690,7 @@ function differs(w: World, step: Step, s: State, t: State, fresh: boolean): stri
 /** Takes `step` and compares; what differs, or null. */
 async function take(w: World, step: Step, s: State, t: State): Promise<string | null> {
 	said.length = 0;
-	const fresh = new_call(step, s, t);
+	const fresh = new_call(step, t);
 	const refused = await act(w, step, s, t);
 	if (refused !== null) return refused;
 	const d = await settle(() => differs(w, step, s, t, fresh));
@@ -690,7 +701,7 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 
 /** Walks `path` of `plan` in a fresh world; what differed, or null. */
 async function walk(plan: Plan, path: number[]): Promise<string | null> {
-	const w = world(Number(plan.sizes.Origins));
+	const w = await world(Number(plan.sizes.Origins));
 	try {
 		for (let i = 1; i < path.length; i++) {
 			const s = plan.states[path[i - 1]!]!;

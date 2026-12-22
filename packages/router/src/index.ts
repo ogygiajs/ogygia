@@ -56,7 +56,6 @@ export type {
 	Simplify
 } from './view.ts';
 export { compile, match_path, type CompiledPattern } from './match.ts';
-export { anonymousVisitor, type AnonymousVisitorOptions } from './visitor.ts';
 export { api, ApiError, type ApiClient, type ApiClientOptions } from './client-api.ts';
 export { is_http_error as isHttpError, is_redirect as isRedirect } from './respond.ts';
-export type { ComponentPick, AnyComponent } from './define.ts';
+export type { AnyComponent } from './define.ts';
