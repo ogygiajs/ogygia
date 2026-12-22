@@ -24,6 +24,7 @@ export interface Plan {
 	edges: Array<[number, number]>;
 	walks: number[][];
 	bugs: string[];
+	sizes?: Record<string, string>;
 }
 
 declare module 'vitest/browser' {

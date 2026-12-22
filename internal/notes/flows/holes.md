@@ -104,11 +104,17 @@ an answer for its address landed keeps that answer, tells no holeFailed, and res
 
 Tests: `packages/core/test/browser/deferred-endpoint.test.ts` › `a hole answer that was REDIRECTED is
 refused: the fallback stands, no retry`; `packages/core/test/browser/early-holes.test.ts` › `a refused
-answer stays at its address: the hole that wakes later is refused too, and asks nothing`.
+answer stays at its address: the hole that wakes later is refused too, and asks nothing`, and › `a
+refused answer the hole joined while it was out is not handed to it again: its next ask goes to the
+network (#1752)`.
 
 1. `fetching`; the answer is refused.
-2. `fetching → failed`; `hole-answer` stays `none`. A twin that asks later gets the same refusal
-   from the address without a fetch.
+2. `fetching → failed`; `hole-answer` stays `none`. The refusal is held at the address only until a
+   hole hears it (frame-store.ts `ensure`): one the page's early start got before any hole asked
+   waits there, and the hole that asks later is refused too, without a fetch; one a hole heard is
+   not handed out again, so the next ask there (a twin, or the hole put back) goes to the network.
+   A 403 that names another build (`sig`, `shape`, `foreign-key`) is not final: the hole asks once
+   more (`region_other_build`, #1752).
 
 ### 5.5 Twins and leaving
 
