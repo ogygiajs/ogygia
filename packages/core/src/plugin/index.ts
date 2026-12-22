@@ -104,20 +104,22 @@ export interface ServerApp<Options = undefined> {
 	keepAlive(work: Promise<unknown>): void;
 	/** Warn once per message (of the last 1024 said), prefixed with the plugin's name. */
 	warn(message: string): void;
-	/** The visitor of `request`'s chain, unobserved: the app's `visitor` called once at its root;
-	 *  nobody for a stranger. */
+	/** The visitor of `request`'s chain, unobserved: a verified hop's claims under a federation
+	 *  forward; else the app's `visitor` called once at its root; nobody for a stranger. */
 	visitor(request: Request): Visitor | undefined;
 	/** The browser id, `og-vid`, owned by core's `browser:` owner. Read unobserved; minted on first
 	 *  ask and persisted at the answer with `Path=/; Max-Age=400 days; HttpOnly; SameSite=Lax;
-	 *  Secure` (not in dev). Never mints in a forward, stranger or warm chain (undefined there).
+	 *  Secure` (not in dev). Never mints in a forward, stranger or warm chain (a forward under a hop
+	 *  reads the hop's `vid`; undefined otherwise).
 	 *  Nothing mints unless an owner asks, so an app without such a plugin sends no new cookie. */
 	browserId(request: Request): string | undefined;
 	/** The root of `request`'s chain, how it relates to it, and the chain's id (the edge's `og-rid`
 	 *  when the edge proof holds, else core's). */
 	requestOrigin(request: Request): { root: Request; kind: ChainKind; id: string };
 	/** `child` is made on behalf of `parent`: a federation forward, or a public hole's stranger
-	 *  render. */
-	linkRequest(child: Request, parent: Request, kind: 'forward' | 'stranger'): void;
+	 *  render. `hop`: a forward's verified hop claims; under it they are the chain's visitor, and
+	 *  their `vid` its browser id. */
+	linkRequest(child: Request, parent: Request, kind: 'forward' | 'stranger', hop?: Visitor): void;
 	/** Notes a vary into the read set of `request` (and every set around it). */
 	vary(request: Request, name: string, value?: string): void;
 	/** The read set of `request` so far. */

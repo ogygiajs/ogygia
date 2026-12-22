@@ -60,3 +60,13 @@ export * from './wire-markup.ts';
 export { EMPTY_REGION_STYLE_TAG } from './empty-region-style.ts';
 /** Notes an inline style the page writes, so its hash joins the page's CSP. */
 export { note_inline_style } from './server/inline-styles.ts';
+/** A federation peer answers a request with a fragment of its page: its kind is `fragment`. */
+export { note_fragment } from './server/view.ts';
+/** The vary store's in-memory backend (the peer-doc cache's). */
+export { memory_backend } from './server/vary-memory.ts';
+/** A vary's tag (`og.v.<hash>`): what an evict by vary reaches, here and across a federation hop. */
+export { vary_tag } from './server/vary-key.ts';
+/** The Request the running code belongs to, or undefined outside one. */
+export { current_request } from './plugin/facts.ts';
+/** A store as core opens it, with its shared render (`share`), and a shared render's answer. */
+export { ticket_answer, type CoreVaryStore } from './server/vary-store.ts';

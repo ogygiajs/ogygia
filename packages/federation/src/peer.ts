@@ -1,31 +1,32 @@
 /**
- * A peer handle — one transport per remote app (signing, timeout, an SWR document cache whose
- * reads are one flight per key, invalidation by tag), plus the region builders `page()` /
- * `widget()`. The peer is request-agnostic: per-request facts (claims, traceparent) are call
- * arguments, so one instance is shared across requests.
+ * A peer handle: one transport per remote app (signing, timeout, failover), its document cache, and
+ * the region builders `page()` / `widget()`. The peer is request-agnostic: each read takes the
+ * shell's request it is made for, which the hop's claims are built from (carry.ts), and whose read
+ * set the fragment's reads are noted into.
+ *
+ * The document cache is a vary store (`app.stores.open({ name: 'peers' })`): a document is kept per
+ * peer, path and query, once per value vector of the varies the fragment read, recomputed by the
+ * shell's owners. A fragment that read a vary the shell did not carry is per visitor, and is not
+ * kept. A thaw notice, a mutation and an evict by vary (a kill switch) reach it by tag.
  */
-import {
-	buggify,
-	clock,
-	flights,
-	net,
-	noop,
-	STALE,
-	timers,
-	world,
-	type Flights
-} from '@ogygia/machine';
+import { net, noop, STALE, timers, type Scope } from '@ogygia/machine';
 import { error, isHttpError as is_http_error } from '@ogygia/router';
 import type { RegionValue } from '@ogygia/core';
-import { htmlRegion as og_html_region } from '@ogygia/core/plugin';
+import { htmlRegion as og_html_region, type ServerApp, type Ticket } from '@ogygia/core/plugin';
 import {
+	current_request,
 	current_request_scope,
+	memory_backend,
 	next_tag,
 	OG_FRAGMENT_FAILED,
-	value_at
+	ticket_answer,
+	value_at,
+	vary_tag,
+	type CoreVaryStore
 } from '@ogygia/core/internal/server';
 import { decodeText, escapeAttr } from '@ogygia/core/plugin/utils';
 import { fed_app } from './app.ts';
+import { carried_of, hop_claims, note_reads, reads_back, vary_names } from './carry.ts';
 import { warn } from './messages.ts';
 import { drop_answer, moved, peer_fetch, Redirected, type Hop } from './hop.ts';
 import {
@@ -43,13 +44,6 @@ import {
 } from './wire.ts';
 import { hole_url, mint_hole } from './hole.ts';
 import type { Peer, PeerConfig, RemoteDials } from './types.ts';
-
-declare const __OGYGIA_RULES__: boolean | undefined;
-/** Dev and rules builds (a buggify point); folded out of any other. */
-const RULES =
-	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
-
-const DROPPED_READS = 16;
 
 const HOST_UNSAFE_G = /[^a-zA-Z0-9_-]/g;
 /** A region element's tag name, and a cheap test for whether `html` may hold one. */
@@ -88,22 +82,36 @@ const readable = (res: Response, kind: 'page' | 'widget'): boolean =>
  *  successful answer that is not a redirect. */
 const cacheable = (doc: FragmentDocument): boolean => !doc.location && doc.status < 400;
 
-/** What a read of path+search+claims asks for. */
-interface Read {
-	path: string;
-	search: string;
-	/** The claims, spelled (empty: none). */
-	claims_key: string;
-	claims: Claims | undefined;
-	traceparent: string | undefined;
+/** What the document cache keeps: a document, and its peer's ttl (ms). */
+type Kept = { readonly doc: FragmentDocument; readonly ttl: number };
+
+/** The most documents the cache keeps, across every peer (the least recently used go first). */
+export const PEER_DOCS_MAX = 500;
+
+/** The document cache, opened on the app's stores on first use: one per process. */
+let docs_store: { app: ServerApp; store: CoreVaryStore<Kept> } | null = null;
+function peer_docs(app: ServerApp): CoreVaryStore<Kept> {
+	if (docs_store?.app !== app)
+		docs_store = {
+			app,
+			// (the app's stores are core's: a store it opens shares a flight's render)
+			store: app.stores.open<Kept>({
+				name: 'peers',
+				backend: memory_backend<Kept>({ max: PEER_DOCS_MAX }),
+				ttl: (e) => e.ttl
+			}) as CoreVaryStore<Kept>
+		};
+	return docs_store.store;
 }
 
-/** A read's answer: the document, with the fragment's source tags so a thaw notice can drop
- *  exactly the stale ones. */
-interface Fetched {
-	doc: FragmentDocument;
-	tags: Set<string>;
-}
+/** How many fetches one page read opens, each let go by an evict, before it gives up with a 504. */
+const DROPPED_READS = 16;
+
+/** The signal of a read made outside any request: it never aborts. */
+const NEVER: AbortSignal = new AbortController().signal;
+/** The request a read made outside any request walks the cache with: no owner recomputes a vary
+ *  for it, so only a document that read none is kept or found. */
+const NO_REQUEST = new Request('http://peer-docs.invalid/');
 
 type SignedInit = Pick<Hop, 'method' | 'headers' | 'body'>;
 
@@ -115,132 +123,174 @@ export class PeerHandle implements Peer {
 	readonly name: string;
 	readonly origin: string;
 	readonly label: string;
+	/** The varies this app carries to the peer, signed into each hop. */
+	readonly vary: readonly string[];
 	#cfg: PeerConfig;
 	#sign_key: string | undefined;
 	#origins: string[];
 	#timeout: number;
 	#ttl: number;
-	/** The world the peer's documents are made in, one stamp per source tag: a thaw moves the tags it
-	 *  names, a mutation or a thaw of everything moves the whole of it. */
-	#sources = world.keyed<string>();
-	/** The document reads: one flight per key. A successful, non-redirect answer is kept (with a
-	 *  ttl), up to `cache.max` of them; a stale one is served while a fresh flight refreshes it. A
-	 *  move of the sources drops what it touches: a kept document that carries a moved tag, and a
-	 *  fetch out whose answer does once it lands (a thaw cannot tell an answer's tags before then, so
-	 *  a fetch for other tags goes on, #294). A caller of a dropped flight reads again. */
-	#docs: Flights<Read, Fetched, Pick<Read, 'path' | 'search' | 'claims_key'>>;
 
 	constructor(name: string, cfg: PeerConfig, me: string, sign_key?: string) {
 		this.#origins = Array.isArray(cfg.origin) ? cfg.origin : [cfg.origin];
 		this.#cfg = cfg;
 		this.#sign_key = sign_key;
 		this.#timeout = cfg.timeout ?? 5000;
-		const ttl = (this.#ttl = cfg.cache?.ttl ?? 0);
-		this.#docs = flights.keyed<Read>()({
-			name: 'federation peer documents',
-			key: ['path', 'search', 'claims_key'],
-			ignore: {
-				claims: 'claims_key spells them',
-				traceparent: 'the trace of the read that started it: how it is traced, not what is read'
-			},
-			run: (read, signal) => this.#fetch_read(read, signal),
-			world: this.#sources,
-			touches: (answer) => answer.tags,
-			keep: (answer) => (ttl > 0 && cacheable(answer.doc) ? Infinity : 0),
-			max: cfg.cache?.max ?? 500
-		});
+		this.#ttl = cfg.cache?.ttl ?? 0;
+		this.vary = vary_names(cfg.vary);
 		this.name = name;
 		this.origin = this.#origins[0];
 		this.label = cfg.label ?? name ?? new URL(this.origin).host.replace(HOST_UNSAFE_G, '-');
 	}
 
-	/** Transport (used by `mount()`): the page DOCUMENT for a path (cache/SWR/coalescing). */
+	/** The claims a hop made for `request` signs (carry.ts). */
+	claims(request: Request | undefined): Promise<Claims | undefined> {
+		return hop_claims(fed_app(), request, this.vary);
+	}
+
+	/**
+	 * Transport (used by `mount()`): the page DOCUMENT for a path, for the shell's `request` (the
+	 * running request when it is undefined). Kept documents are walked by the varies their fragment
+	 * read, recomputed for `request`. A miss is one fetch per key at a time, the store's shared
+	 * render: every read waiting on it is answered with it when the fragment read nothing per
+	 * visitor, and it is cancelled once every read waiting on it has left. The fragment's reads are
+	 * noted into `request`'s read set.
+	 */
 	async doc(
+		request: Request | undefined,
 		path: string,
 		search: string,
-		claims?: Claims,
 		traceparent?: string
 	): Promise<FragmentDocument> {
-		const claims_key = claims ? JSON.stringify(claims) : '';
-		const read: Read = { path, search, claims_key, claims, traceparent };
-		const key = { path, search, claims_key };
-		const docs = this.#docs;
-		// the request reading it: once it ends it waits no more, and once every request waiting on
-		// a fetch has ended, the fetch is aborted
-		const signal = current_request_scope()?.signal;
-		for (let reads = 1; ; reads++) {
-			const seen = docs.peek(key);
-			// wall: a flights entry's `at` is a wall timestamp
-			if (
-				seen?.kind === 'kept' &&
-				(clock.wall() - seen.at >= this.#ttl ||
-					// (buggify: its ttl just ran out, so it is served stale while a fresh flight runs)
-					(RULES && buggify.fires('federation.doc-stale')))
-			) {
-				// stale: served as it is while one fresh flight refreshes it (an error answer, or a
-				// failure, leaves the good copy kept, and the next stale read tries again)
-				// oxlint-disable-next-line ogygia/no-silent-failures -- the good copy stays served and the next stale read tries again; a read with no copy throws the failure
-				if (!seen.flying) docs.get(read, { fresh: true }).then(undefined, noop);
-				return this.#used(seen.answer.doc);
-			}
-			let answer: Fetched | typeof STALE;
+		const app = fed_app();
+		// (read before any wait: the running request is the caller's only until its first await)
+		const asking = request ?? current_request();
+		// the request reading it: once it ends it waits no more
+		const owner: Scope | null =
+			asking === undefined ? null : (app?.requestScope(asking) ?? current_request_scope());
+		const leave = owner?.signal ?? NEVER;
+		const claims = await this.claims(asking);
+		const carried = carried_of(claims);
+		const fetch_doc = async (signal: AbortSignal): Promise<FragmentDocument> => {
 			try {
-				answer = await docs.get(read, { signal });
+				return await this.#raw_doc(path, search, undefined, claims, traceparent, signal);
 			} catch (e) {
 				if (is_http_error(e)) throw e;
+				if (signal.aborted) throw signal.reason;
 				error(504, 'This section is temporarily unavailable.');
 			}
-			if (answer !== STALE) return this.#used(answer.doc);
-			if (signal?.aborted) throw signal.reason;
-			if (reads === DROPPED_READS) {
-				warn('federation_peer_read_dropped', { peer: this.name, path, reads });
-				error(504, 'This section is temporarily unavailable.');
+		};
+		const answered = (doc: FragmentDocument): FragmentDocument => {
+			note_reads(app, asking, this.name, reads_back(doc.reads, carried), carried);
+			return this.#used(doc);
+		};
+		if (app === null || this.#ttl <= 0) return answered(await fetch_doc(leave));
+		const store = peer_docs(app);
+		const resource = {
+			kind: 'peer' as const,
+			id: JSON.stringify([this.name, path, search]),
+			host: ''
+		};
+		// the fetch of the read that opens the flight, with the flight's signal (it aborts once no
+		// read waits on it): answered to every read it is the same for, then kept or not
+		// (the fetches this read opened: an evict lets a flight go, and the store opens the next)
+		let fetches = 0;
+		const run = (t: Ticket<Kept>, signal: AbortSignal): void => {
+			const work = (async () => {
+				// a page whose sources move during every fetch of it is not fetched forever (#1792)
+				if (++fetches > DROPPED_READS) {
+					warn('federation_peer_read_dropped', { peer: this.name, path, reads: DROPPED_READS });
+					error(504, 'This section is temporarily unavailable.');
+				}
+				const doc = await fetch_doc(signal);
+				if (!ticket_answer(t, { value: { doc, ttl: this.#ttl } })) return;
+				const back = reads_back(doc.reads, carried);
+				let per_visitor: string | null = null;
+				for (const [name, value] of back)
+					if (value === null) {
+						per_visitor = name;
+						break;
+					}
+				await t.settle(
+					cacheable(doc) ? { doc, ttl: this.#ttl } : null,
+					{ perVisitor: per_visitor, varies: back },
+					[...this.#adopt_tags(doc)]
+				);
+			})();
+			// a failure is the fetch's answer: every read it answers fails with it
+			work.then(noop, (e: unknown) => ticket_answer(t, { error: e }));
+		};
+		// (outside a request: a fragment that read no vary is still kept, and one that did never is)
+		const walker = asking ?? NO_REQUEST;
+		// (an evict, a thaw or a mutation, lets the flight a read waits on go: what it fetched may be
+		// the page from before, so the store reads again, with every read let go with it)
+		for (;;) {
+			const got = await store.share(resource, walker, leave, run);
+			if (got === STALE) {
+				if (leave.aborted) throw leave.reason;
+				continue;
 			}
-			// a mutation or a thaw dropped the flight this read joined: what it fetched may be the
-			// page from before, so read again
+			// (a kept copy: the store noted its walk's varies into the request's read set)
+			if ('hit' in got) return this.#used(got.hit.doc);
+			if ('shared' in got && got.shared !== null) return answered(got.shared.doc);
+			// the fetch it waited on read something per visitor: its own
+			return answered(await fetch_doc(leave));
 		}
 	}
 
-	/** Transport: a mutation document — bypasses and invalidates the cache. A mutation is out from
-	 *  its start to its end, and the upstream may answer a read in that span from before it or after
-	 *  it: the sources move at both ends, so a read out at its start reads again, and nothing read
-	 *  while it was out is kept past its end (#331). */
+	/** Transport: a mutation document, for the shell's `request`: it bypasses the cache and
+	 *  evicts this peer's documents. A mutation is out from its start to its end, and the upstream
+	 *  may answer a read in that span from before it or after it: the documents go at both ends, so
+	 *  a read out at its start keeps nothing, and nothing read while it was out is kept past its end
+	 *  (#331). */
 	async postDoc(
+		request: Request | undefined,
 		path: string,
 		search: string,
 		body: ArrayBuffer,
 		content_type: string,
-		claims?: Claims,
 		traceparent?: string
 	): Promise<FragmentDocument> {
-		this.#sources.bump();
+		// (read before any wait: the running request is the caller's only until its first await)
+		const asking = request ?? current_request();
+		const claims = await this.claims(asking);
+		await this.drop('all');
 		try {
-			return this.#used(
-				await this.#raw_doc(
-					path,
-					search,
-					{
-						method: 'POST',
-						headers: { 'content-type': content_type, origin: this.origin },
-						body
-					},
-					claims,
-					traceparent
-				)
+			const doc = await this.#raw_doc(
+				path,
+				search,
+				{
+					method: 'POST',
+					headers: { 'content-type': content_type, origin: this.origin },
+					body
+				},
+				claims,
+				traceparent
 			);
+			const carried = carried_of(claims);
+			note_reads(fed_app(), asking, this.name, reads_back(doc.reads, carried), carried);
+			return this.#used(doc);
 		} finally {
-			this.#sources.bump();
+			await this.drop('all');
 		}
 	}
 
-	/** Transport: a raw widget document. */
+	/** Transport: a raw widget document, for the shell's `request`. */
 	async widgetDoc(
+		request: Request | undefined,
 		widget_name: string,
 		props: Record<string, string> = {},
-		w: { claims?: Claims; traceparent?: string } = {}
+		traceparent?: string
 	): Promise<WidgetDocument> {
+		// (read before any wait: the running request is the caller's only until its first await)
+		const asking = request ?? current_request();
 		// (the request asking: its end aborts the fetch)
-		const signal = current_request_scope()?.signal;
+		const app = fed_app();
+		const signal =
+			asking === undefined
+				? undefined
+				: (app?.requestScope(asking) ?? current_request_scope() ?? undefined)?.signal;
+		const claims = await this.claims(asking);
 		const doc = await this.#hop(
 			'widget',
 			this.#origins,
@@ -250,8 +300,8 @@ export class PeerHandle implements Peer {
 				return u;
 			},
 			undefined,
-			w.claims,
-			w.traceparent,
+			claims,
+			traceparent,
 			signal
 		);
 		return { ...doc, html: this.#own_endpoints(doc.html) };
@@ -357,9 +407,8 @@ export class PeerHandle implements Peer {
 
 	async page(path: string, dials: RemoteDials & { search?: string } = {}): Promise<RegionValue> {
 		const search = dials.search ?? '';
-		if (dials.render === 'deferred')
-			return mint_hole(this.name, 'page', path, search, dials.claims);
-		const doc = await this.doc(path, search, dials.claims, child_traceparent().traceparent);
+		if (dials.render === 'deferred') return mint_hole(this.name, 'page', path, search);
+		const doc = await this.doc(current_request(), path, search, child_traceparent().traceparent);
 		return this.#bake_static(doc);
 	}
 
@@ -369,16 +418,10 @@ export class PeerHandle implements Peer {
 		dials: RemoteDials = {}
 	): Promise<RegionValue> {
 		if (dials.render === 'deferred')
-			return mint_hole(
-				this.name,
-				'widget',
-				widget_name,
-				new URLSearchParams(props).toString(),
-				dials.claims
-			);
+			return mint_hole(this.name, 'widget', widget_name, new URLSearchParams(props).toString());
 		let doc: WidgetDocument;
 		try {
-			doc = await this.widgetDoc(widget_name, props, { claims: dials.claims });
+			doc = await this.widgetDoc(current_request(), widget_name, props);
 		} catch (e) {
 			// (said already: the page renders, the card stands in the widget's place)
 			if (e instanceof HopFailed)
@@ -388,25 +431,12 @@ export class PeerHandle implements Peer {
 		return this.#bake_static({ body: doc.html, sources: doc.sources });
 	}
 
-	/** Thaw: drop cached documents carrying any of these tags (`'all'` = every entry). */
-	drop(tags: ReadonlySet<string> | 'all'): void {
-		// (a kept document, or the one a refresh is out beside, that carries a thawed tag goes; a fetch
-		// with nothing kept yet goes on, and its answer is judged by its own tags when it lands)
-		if (tags === 'all') this.#sources.bump();
-		else this.#sources.bump(tags);
-	}
-
-	/** A read's fetch: the document, with the source tags it carries. */
-	async #fetch_read(read: Read, signal: AbortSignal): Promise<Fetched> {
-		const doc = await this.#raw_doc(
-			read.path,
-			read.search,
-			undefined,
-			read.claims,
-			read.traceparent,
-			signal
-		);
-		return { doc, tags: this.#adopt_tags(doc) };
+	/** Thaw: evict the kept documents carrying any of these tags (`'all'`: every document of this
+	 *  peer). A fetch out when it lands keeps nothing (the store's fence). */
+	async drop(tags: ReadonlySet<string> | 'all'): Promise<void> {
+		const app = fed_app();
+		if (app === null || docs_store?.app !== app) return;
+		await peer_docs(app).evict({ tags: tags === 'all' ? [`a:${this.name}`] : [...tags] });
 	}
 
 	#signed_fetch(
@@ -588,13 +618,21 @@ export class PeerHandle implements Peer {
 
 	/** Prefix a remote fragment's own receipt tags with THIS peer's name, so the consuming page's
 	 *  frozen entry files them and a peer's thaw notice matches. `p:<path>` → `p:<peer>:<path>`;
-	 *  `s:…`/`r:…` → `r:<peer>:…`; a chain arrives already `via`-prefixed. Always add the blanket
-	 *  `a:<peer>` so a deploy thaw (which sends 'all') reaches every page that touched this peer. */
-	#adopt_tags(doc: { sources?: string[]; path?: string }): Set<string> {
+	 *  `s:…`/`r:…` → `r:<peer>:…`; a chain arrives already `via`-prefixed. Every keyed vary the
+	 *  fragment read files `r:<peer>:og.v.<h>`, so the peer's kill switch thaws the shells that
+	 *  embed it. Always add the blanket `a:<peer>` so a deploy thaw (which sends 'all') reaches every
+	 *  page that touched this peer. */
+	#adopt_tags(doc: {
+		sources?: string[];
+		path?: string;
+		reads?: Readonly<Record<string, string | null>>;
+	}): Set<string> {
 		const name = this.name;
 		const tags = new Set<string>([`a:${name}`]);
 		if (doc.path) tags.add(`p:${name}:${doc.path}`);
 		for (const t of doc.sources ?? []) tags.add(`r:${name}:${t}`);
+		for (const [vary, value] of Object.entries(doc.reads ?? {}))
+			if (value !== null) tags.add(`r:${name}:${vary_tag(vary)}`);
 		return tags;
 	}
 
@@ -606,6 +644,7 @@ export class PeerHandle implements Peer {
 		body: string;
 		sources?: string[];
 		path?: string;
+		reads?: Readonly<Record<string, string | null>>;
 	}): RegionValue {
 		// the fragment's data-source receipts join this render's (a store's reverse index, a fragment of
 		// our own reporting what it read), when the request is collecting them

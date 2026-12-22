@@ -6,43 +6,40 @@
 \* shows what came back.
 EXTENDS Prelude
 
-\* Caching and failover: "Requests that ask a peer for the same page document at the same time
-\* share one call" and "the read that finds it starts one refresh in the background". A read that
-\* finds a call out for its page (a read's, or a refresh beside a stale copy) starts no other.
+\* Caching and failover: "Requests that miss the same copy at the same time share one call to the
+\* peer". A read that finds a call out for its page starts no other.
 SharesOneCall(found_out, started) == found_out => ~started
 
 \* Caching and failover: "When every request waiting on a call has ended, the call is cancelled."
 \* A read's call that is out has a request still waiting on it.
 CancelledWhenAllLeft(out, waiting) == out => waiting # {}
 
-\* Caching and failover: "Only answers with a status under 400 and no redirect." The flights the
-\* cache is made of: "its answer kept for as long as you say, and never a failure." What the cache
-\* keeps is the peer's own document, answered with a status under 400 and no redirect.
+\* Caching and failover: "Only answers with a status under 400 and no redirect." What the cache
+\* keeps is the peer's own document, answered with a status under 400 and no redirect: never its
+\* error page, a redirect, or a failure.
 KeptIsGood(kept, answer) == kept => answer = "ok"
 
-\* Caching and failover: "A refresh that fails, or answers an error, keeps the good copy, and the
-\* next stale read tries again." A call that ends any other way than with a good document leaves
-\* the copy kept beside it as it was.
-RefreshKeepsGood(had, answer, before, after) == had /\ answer # "ok" => after = before
-
-\* Caching and failover: "A cached read, fresh or stale, never waits." and "so a slow peer never
-\* delays a cached read". A read that finds a copy kept is answered with it at once.
+\* Timeouts: "A kept copy never waits." A read that finds a copy it may serve (kept, and its ttl
+\* not run out) is answered with it at once.
 CachedNeverWaits(found_kept, answered) == found_kept => answered
 
-\* Caching and failover, how entries leave: "Not by age. An entry leaves when the cache is full,
-\* when a" thaw notice names one of its tags, or when a POST clears the cache. A copy whose ttl ran
-\* out is still kept.
-NotByAge(kept_before, kept_after) == kept_before => kept_after
+\* Caching and failover: "a copy exactly `ttl` old is no longer served", and copies leave "By age".
+\* A read answered from a copy is never answered from one whose ttl ran out: it waits on a call, as
+\* on a miss.
+ByAge(served, expired) == served => ~expired
 
-\* Caching and failover: "A read never returns a page from before a change it waited across." The
-\* peer handle's JSDoc: "nothing read while it was out is kept past its end (#331)". Cross-app
-\* thaw: "drops its cached documents from that peer". A page a read is answered with is no older
-\* than the newest change the app had heard of (a notice taken, a POST ended) as it answered.
+\* Caching and failover: "A read never returns a page from before a change it waited across. When a
+\* thaw or a `POST` lands while a fetch is out, the fetch is let go, and the reads waiting on it
+\* fetch again." The peer handle's JSDoc: "nothing read while it was out is kept past its end
+\* (#331)". Cross-app thaw: "drops its cached documents from that peer". A page a read is answered
+\* with is no older than the newest change the app had heard of (a notice taken, a POST ended) as it
+\* answered.
 NeverFromBefore(version, heard) == version >= heard
 
-\* The peer handle's JSDoc: "Thaw: drop cached documents carrying any of these tags" and "a thaw
-\* cannot tell an answer's tags before then, so a fetch for other tags goes on, #294". A notice that
-\* names none of a page's tags leaves its copy and its call as they were.
+\* The peer handle's JSDoc: "Thaw: evict the kept documents carrying any of these tags". Caching
+\* and failover: "A thaw lets go every fetch the store has out, not only those of the pages it
+\* names." A notice that names none of a page's tags leaves its copy kept (a call out for the page
+\* is let go all the same, and read again: that is no drop of what is kept).
 OtherTagsStay(dropped) == ~dropped
 
 \* Cross-app thaw: "A notice is applied once: a copy with the same id within 10 minutes is answered"

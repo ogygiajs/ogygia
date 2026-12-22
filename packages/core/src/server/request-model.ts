@@ -82,6 +82,8 @@ export interface HandleModel {
 }
 
 type Vid = { value: string | undefined; minted: boolean };
+/** A request made on behalf of another; a forward under a verified hop carries the hop's claims. */
+type Link = { parent: Request; kind: 'forward' | 'stranger'; hop?: Visitor };
 type AnswerStates = { open: {}; answered: {} };
 const answer_steps = { open: ['answered'], answered: [] } as const;
 const ANSWER = $machine<AnswerStates>()({ name: 'answer', initial: 'open', steps: answer_steps });
@@ -89,7 +91,7 @@ type Answer = Run<AnswerStates, typeof answer_steps>;
 
 interface ModelSlot {
 	current: HandleModel | null;
-	links: WeakMap<Request, { parent: Request; kind: 'forward' | 'stranger' }>;
+	links: WeakMap<Request, Link>;
 	events: WeakMap<Request, RequestEvent>;
 	visitors: WeakMap<Request, { v: Visitor | undefined }>;
 	ids: WeakMap<Request, string>;
@@ -127,9 +129,28 @@ export function install_model(model: HandleModel): void {
 
 // ── chains ───────────────────────────────────────────────────────────────────────────────────────
 
-/** `child` is made on behalf of `parent`: a federation forward, or a public hole's stranger render. */
-export function link_request(child: Request, parent: Request, kind: 'forward' | 'stranger'): void {
-	if (child !== parent) slot.links.set(child, { parent, kind });
+/** `child` is made on behalf of `parent`: a federation forward, or a public hole's stranger render.
+ *  `hop`: a forward's verified hop claims, which are the visitor of every request under it. */
+export function link_request(
+	child: Request,
+	parent: Request,
+	kind: 'forward' | 'stranger',
+	hop?: Visitor
+): void {
+	if (child === parent) return;
+	slot.links.set(
+		child,
+		kind === 'forward' && hop !== undefined ? { parent, kind, hop } : { parent, kind }
+	);
+}
+
+/** The claims of the nearest verified hop `request` was forwarded under, or undefined. */
+function hop_of(request: Request): Visitor | undefined {
+	for (let link = slot.links.get(request); link !== undefined; link = slot.links.get(link.parent)) {
+		if (link.kind === 'stranger') return undefined;
+		if (link.hop !== undefined) return link.hop;
+	}
+	return undefined;
 }
 
 /** The root of `request`'s chain and how it relates to it (a stranger anywhere on the way makes it
@@ -198,10 +219,13 @@ function header_cookies_of(root: Request): RequestEvent['cookies'] {
 	} as unknown as RequestEvent['cookies'];
 }
 
-/** The visitor of `request`'s chain, unobserved: the app's `visitor` called once at the chain's
- *  root; nobody for a stranger; undefined without a `visitor` option. A `visitor` that throws is
+/** The visitor of `request`'s chain, unobserved: a verified hop's claims under a federation
+ *  forward; else the app's `visitor` called once at the chain's root; nobody for a stranger;
+ *  undefined without a `visitor` option. A `visitor` that throws is
  *  said (`visitor_failed`) and reads as nobody. */
 export function chain_visitor(request: Request): Visitor | undefined {
+	const hop = hop_of(request);
+	if (hop !== undefined) return hop;
 	const fn = slot.current?.visitor;
 	if (fn === undefined) return undefined;
 	const { root, kind } = request_origin(request);
@@ -230,7 +254,7 @@ export function chain_visitor(request: Request): Visitor | undefined {
 /** `visitor(event)` from `ogygia/server`: the visitor, an observed read (vary `visitor:`, per
  *  visitor). Undefined, and nothing noted, without a `visitor` option. */
 export function app_visitor(event: { request: Request }): Visitor | undefined {
-	if (slot.current?.visitor === undefined) return undefined;
+	if (slot.current?.visitor === undefined && hop_of(event.request) === undefined) return undefined;
 	note_vary(facts_of(event.request).reads, 'visitor:');
 	return chain_visitor(event.request);
 }
@@ -260,6 +284,9 @@ function consented(root: Request, mint: VidMint): boolean {
  *  (`state_after_answer`): the id serves this request but is not sent. */
 export function browser_id(request: Request): string | undefined {
 	const model = slot.current;
+	const hop = hop_of(request);
+	if (hop !== undefined)
+		return typeof hop.vid === 'string' && VID_RE.test(hop.vid) ? hop.vid : undefined;
 	const { root, kind } = request_origin(request);
 	const have = slot.vids.get(root);
 	if (have !== undefined) return have.value;

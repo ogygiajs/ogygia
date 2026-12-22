@@ -4761,11 +4761,10 @@ export const MODELS: readonly Model[] = [
 			'packages/federation/src/peer.ts',
 			'packages/federation/src/mount.ts',
 			'packages/federation/src/serve.ts',
-			'packages/machine/src/flights.ts',
-			'packages/machine/src/flights-full.ts',
-			'packages/machine/src/world.ts'
+			'packages/core/src/server/vary-store.ts',
+			'packages/core/src/server/vary-memory.ts'
 		],
-		states: 53419,
+		states: 92445,
 		constants: {
 			MaxReads: '3',
 			MaxChanges: '1',
@@ -4777,7 +4776,7 @@ export const MODELS: readonly Model[] = [
 			'CancelledWhenAllLeft',
 			'KeptIsGood',
 			'CachedNeverWaits',
-			'NotByAge',
+			'ByAge',
 			'NeverFromBefore',
 			'OtherTagsStay',
 			'CopyAppliedOnce',
@@ -4788,18 +4787,13 @@ export const MODELS: readonly Model[] = [
 			'PlaceholderFirst',
 			'Shows'
 		],
-		properties: ['RefreshKeepsGood'],
+		properties: [],
 		liveness: ['Settles'],
 		bugs: [
 			{
 				name: 'no_join',
 				breaks: 'SharesOneCall',
 				what: 'a read that finds a call out for its page starts its own, so every request asks the peer again'
-			},
-			{
-				name: 'refresh_each',
-				breaks: 'SharesOneCall',
-				what: 'every read that finds a stale copy starts a refresh, even with one out, so a busy page asks the peer once per request'
 			},
 			{
 				name: 'leave_keeps_call',
@@ -4817,19 +4811,14 @@ export const MODELS: readonly Model[] = [
 				what: 'a failed call is kept, so the next reads get the failure without asking the peer'
 			},
 			{
-				name: 'failed_refresh_drops',
-				breaks: 'RefreshKeepsGood',
-				what: 'a refresh that fails or answers an error drops the good copy beside it, so the next read waits on the peer'
-			},
-			{
-				name: 'stale_waits',
+				name: 'kept_unread',
 				breaks: 'CachedNeverWaits',
-				what: 'a read that finds a stale copy waits for its refresh, so a slow peer delays a cached read'
+				what: 'a read that finds a copy within its ttl asks the peer anyway and waits, so a slow peer delays a cached read'
 			},
 			{
-				name: 'ttl_evicts',
-				breaks: 'NotByAge',
-				what: 'a copy whose ttl ran out is dropped, so the next read waits on the peer instead of being served stale'
+				name: 'ttl_ignored',
+				breaks: 'ByAge',
+				what: 'a copy whose ttl ran out is still served, so a read gets a page older than the peer said to keep it'
 			},
 			{
 				name: 'kept_after_notice',
@@ -4837,9 +4826,9 @@ export const MODELS: readonly Model[] = [
 				what: 'a thaw notice for a deploy or a publish leaves the copy kept, so reads after it are served the page from before'
 			},
 			{
-				name: 'land_ignores_move',
+				name: 'notice_keeps_call',
 				breaks: 'NeverFromBefore',
-				what: 'a call out when a notice names its page is kept and answered when it lands, though the peer may have answered from before the change (#294)'
+				what: 'a call out when a notice names its page goes on, and its answer is kept and served when it lands, though the peer may have answered from before the change (#294)'
 			},
 			{
 				name: 'post_end_no_move',
@@ -4849,7 +4838,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'thaw_drops_all',
 				breaks: 'OtherTagsStay',
-				what: "a notice for another page drops this page's copy and its call too"
+				what: "a notice for another page drops this page's copy too"
 			},
 			{
 				name: 'copy_reapplied',
@@ -4924,7 +4913,6 @@ export const MODELS: readonly Model[] = [
 			test: 'packages/federation/test/formal-peer-mount.test.ts',
 			apart: 'packages/federation/test/formal-peer-mount.test.ts',
 			bug_sizes: {
-				refresh_each: { MaxReads: '3' },
 				post_end_no_move: { MaxPosts: '1' },
 				no_failover: { Origins: '2' },
 				post_fails_over: { MaxPosts: '1', Origins: '2' },

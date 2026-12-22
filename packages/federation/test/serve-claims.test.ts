@@ -1,13 +1,15 @@
 /**
- * The visitor claims a signed call carries reach the exposed table and the widget, and nothing
- * else counts as identity: an unsigned `x-og-user` header never does.
+ * The visitor claims a signed call carries reach the exposed table (as core's visitor of the
+ * forwarded request) and the widget, and nothing else counts as identity: an unsigned `x-og-user`
+ * header never does.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateKeyPairSync } from 'node:crypto';
 import { federate } from '../src/federate.ts';
 import { set_federation } from '../src/registry.ts';
 import { reset_deploy_thaw_for_tests, serve_federation } from '../src/serve.ts';
-import { sign_headers, user, type Claims } from '../src/wire.ts';
+import { sign_headers, type Claims } from '../src/wire.ts';
+import { visitor } from '@ogygia/core/server';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import fed_server from '../src/server.ts';
 
@@ -43,7 +45,7 @@ function cms(open = false): {
 		open,
 		expose: {
 			fetch: async (req: Request) => {
-				seen.table.push(user({ request: req }));
+				seen.table.push(visitor({ request: req }));
 				return new Response('<html><head></head><body>ok</body></html>', {
 					headers: { 'content-type': 'text/html' }
 				});
@@ -82,11 +84,11 @@ describe('verified visitor claims reach what the call asked for', () => {
 		expect(seen.widget).toEqual([{ sub: 'u8' }]);
 	});
 
-	it('a signed call with no claims is anonymous', async () => {
+	it('a signed call with no claims is anonymous: a visitor that claims nothing', async () => {
 		const seen = cms();
 		const url = page_url();
 		await call(url, sign_headers(priv, 'GET', url));
-		expect(seen.table).toEqual([undefined]);
+		expect(seen.table).toEqual([{}]);
 	});
 
 	it('an unsigned call is refused before the table or widget runs', async () => {
@@ -105,6 +107,6 @@ describe('verified visitor claims reach what the call asked for', () => {
 		const seen = cms(true);
 		await call(page_url(), { 'x-og-user': forged({ sub: 'admin' }) });
 		await call(widget_url(), { 'x-og-user': forged({ sub: 'admin' }) });
-		expect(seen).toEqual({ table: [undefined], widget: [undefined] });
+		expect(seen).toEqual({ table: [{}], widget: [undefined] });
 	});
 });

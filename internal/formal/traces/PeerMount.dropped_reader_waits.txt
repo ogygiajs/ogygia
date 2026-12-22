@@ -2,34 +2,26 @@ PeerMount, with the planted bug dropped_reader_waits: a read whose call a notice
 It leaves the design stuck.
 
 1. It starts.
-     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     entry = [has |-> FALSE, ver |-> 0, expired |-> FALSE, got |-> "ok"]
      pv = 0
-     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     rd = <<[st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
      notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
-     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     others = 0
+     flight = [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
      last = [kind |-> "none"]
      known = 0
      post = [out |-> FALSE, at |-> 1, n |-> 0]
 2. Starts.
-     rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
-       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
-     flight: [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
-       -> [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     rd: <<[st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
+       -> <<[st |-> "waiting", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
+     flight: [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, from |-> 0, at |-> 1, sent |-> "nothing"]
      last: [kind |-> "none"]
-       -> [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
-3. Change.
-     pv: 0
+       -> [ver |-> 0, expired |-> FALSE, kind |-> "read", r |-> 1, k |-> "load", served |-> FALSE, found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+3. Elsewhere.
+     others: 0
        -> 1
-     notes: <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
-       -> <<[ver |-> 1, st |-> "pending", what |-> "deploy"]>>
-     last: [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
-       -> [kind |-> "change", n |-> 1, c |-> "deploy"]
-4. Notice.
-     notes: <<[ver |-> 1, st |-> "pending", what |-> "deploy"]>>
-       -> <<[ver |-> 1, st |-> "applied", what |-> "deploy"]>>
-     flight: [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
-       -> [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
-     last: [kind |-> "change", n |-> 1, c |-> "deploy"]
-       -> [kind |-> "notice", what |-> "deploy", n |-> 1, said |-> 0, dropped |-> TRUE]
-     known: 0
-       -> 1
+     flight: [out |-> TRUE, from |-> 0, at |-> 1, sent |-> "nothing"]
+       -> [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
+     last: [ver |-> 0, expired |-> FALSE, kind |-> "read", r |-> 1, k |-> "load", served |-> FALSE, found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+       -> [kind |-> "notice", what |-> "other", n |-> 0, said |-> 0, dropped |-> FALSE, let_go |-> TRUE]

@@ -116,7 +116,8 @@ Each entry of `peers` takes these options:
 | `origin` | required | The peer's origin, or a list. Extra entries are replicas of the same build, asked in order for reads; a `POST` goes only to the first ([Replicas](/docs/federation/caching#replicas)). |
 | `key` | none | The peer's public key, base64 SPKI DER, or a list while [rotating](/docs/federation/keys#key-rotation). Checks calls and notices from it. Leave it out for a peer you only call. |
 | `timeout` | `5000` | Milliseconds for each attempt of an uncached call. Each replica is a new attempt with its own timeout. |
-| `cache` | off | `{ ttl, max }`: a stale-while-revalidate cache of the peer's page documents, `ttl` in milliseconds, `max` entries (default 500). See [Document cache](/docs/federation/caching#document-cache). |
+| `cache` | off | `{ ttl }`: keep the peer's page documents for `ttl` milliseconds. See [Document cache](/docs/federation/caching#document-cache). |
+| `vary` | none | The varies a hop to this peer carries, by name or by what names one, such as a flag. See [Carried varies](/docs/federation/identity#carried-varies). |
 | `audience` | the origin's host | The audience signed into calls to this peer. It must equal what the peer checks as its own. Set it when you reach the peer under another host than it answers on, and on a peer with replicas. |
 | `label` | the peer's name | The name in a mount's `Server-Timing` entries ([Tracing](/docs/federation/caching#tracing)). |
 
@@ -129,7 +130,7 @@ Each entry of `peers` takes these options:
 | `name` | required | This app's name. It's sent in this app's thaw notices. Peers file your fragments under the name _they_ gave you in their own `peers`. |
 | `key` | none | This app's private key, base64 PKCS#8 DER. Signs every outbound call and thaw notice. Without it, calls and notices go out unsigned, and peers refuse them. |
 | `peers` | none | Every app this one talks to, by name (above). |
-| `visitor` | none | Works out the visitor's claims for a [deferred remote region](/docs/federation/remote-regions#deferred-regions), from the hole's request. See [Visitor identity](/docs/federation/identity). |
+| `vary` | none | The varies this app's exposed pages and widgets read, listed in the catalog for the apps that call it. See [Carried varies](/docs/federation/identity#carried-varies). |
 | `expose` | none | A route table served as fragments at `/og/fragment/page` ([Exposing routes](/docs/federation/exposing)). |
 | `base` | `''` | The `base` that exposed table renders under, the same as its `routes(table, { base })`. |
 | `widgets` | none | The widget catalog served at `/og/fragment/<name>` ([Widgets and catalog](/docs/federation/widgets)). |
