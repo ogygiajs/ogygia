@@ -145,6 +145,20 @@ function store_contract(name: string, make: () => Promise<PostrenderStore> | Pos
 			expect((await store.evictByTag!('u')).sort()).toEqual(['/a/', '/b/']);
 		});
 
+		it('a page stored again after it expired is cleared by no source only its expired copy read', async () => {
+			await store.put('/a/', page_entry(), { ttl: 1, tags: ['t'] });
+			await store.put('/b/', page_entry(), { ttl: 60, tags: ['t'] });
+			await new Promise((r) => setTimeout(r, 1100));
+			await store.put('/a/', page_entry(), { ttl: 60, tags: ['u'] });
+			await store.put('/c/', page_entry(), { ttl: 1, tags: ['t'] });
+			await store.put('/d/', page_entry(), { ttl: 60, tags: ['t'] });
+			await new Promise((r) => setTimeout(r, 1100));
+			await store.put('/c/', page_entry(), { ttl: 60 });
+			expect((await store.evictByTag!('t')).sort()).toEqual(['/b/', '/d/']);
+			expect(await store.get('/a/')).not.toBeNull();
+			expect(await store.get('/c/')).not.toBeNull();
+		});
+
 		it('evictWhere at the root clears every key (the deploy thaw)', async () => {
 			await store.put('/', page_entry(), { ttl: 60 });
 			await store.put('/a/', page_entry(), { ttl: 60 });
