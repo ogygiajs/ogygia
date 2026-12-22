@@ -185,7 +185,7 @@ async function recover_entry<T>(entry: string, src: string, error: unknown): Pro
 			if (named === undefined) continue;
 			const location = named.location;
 			if (!location) break;
-			if (location !== own) {
+			if (n > 1 || location !== own) {
 				const code = code_url_or_refuse(location, entry);
 				moved = true;
 				try {
