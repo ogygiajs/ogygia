@@ -91,6 +91,8 @@ A plugin is three pieces, each in its own file, so server code never reaches a b
 
 The build finds every plugin in the app's `plugins` list, checks it, and imports its halves statically into the server bundle and the runtime's boot. Nothing is looked up at run time. A plugin that isn't listed adds nothing, and a hook that no plugin uses folds out of ogygia's own code.
 
+Plugins that decide something per visitor, or keep renders for others, share one record of what each render read: the [request model](/docs/core/request-model). With it on, core alone writes each answer's cache headers ([Caching](/docs/core/caching)), and every cache keeps its renders in one [vary store](/docs/core/vary-store).
+
 Plugins work together without importing each other. A plugin calls a *shared hook* that others implement (`app.notify.invalidate(tags)` clears every store that holds those pages), and writes or reads *request facts* that any code on the request can see (a flag read lands in `facts.reads`, which postrender checks before it stores a page). [Contexts and facts](/docs/core/context) covers both.
 
 ## Package contents {#map}
@@ -104,6 +106,10 @@ Plugins work together without importing each other. A plugin calls a *shared hoo
 | [Browser hooks](/docs/core/client) | `defineClient`, `boot`, and every runtime hook with its event and timing. |
 | [Helpers](/docs/core/helpers) | Region values, late regions, route config for a programmatic router, component CSS, and `plugin/utils`. |
 | [Plugin tests](/docs/core/testing) | `startPlugin`, `inRequest` and the route config helpers, for unit tests without a server. |
+| [Request model](/docs/core/request-model) | Varies and their owners, `ogygia.handle({ visitor, vary, vid })`, the browser id `og-vid`, and the state an answer persists. |
+| [Caching](/docs/core/caching) | The verdict: how core writes every answer's cache headers, grants, edge proof and `og-vary`. |
+| [Vary store](/docs/core/vary-store) | The cache of renders kept per vary values: resources, the tree, flights, tickets, evicts and backends. |
+| [Views](/docs/core/views) | Which answers a visitor saw, `b.views()` and `x-ogygia-view`, server islands' `seen`, and edge hits from CDN logs. |
 | [API](/docs/core/api/plugin) | The generated reference for [`/plugin`](/docs/core/api/plugin), [`/plugin/client`](/docs/core/api/plugin-client), [`/plugin/css`](/docs/core/api/plugin-css), [`/plugin/utils`](/docs/core/api/plugin-utils) and [`/plugin/testing`](/docs/core/api/plugin-testing). |
 
 ## Integrations {#with-others}

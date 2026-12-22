@@ -298,6 +298,8 @@ export default defineConfig({
 <Pricing />
 ```
 
+The server keeps the render too, for the same `maxAge`, keyed by the island, its props and the visitor's session, so a second request for the same hole doesn't render it again. Concurrent requests for one key share one render. With the [request model](/docs/core/request-model) on, a render that read a listed cookie or header, or another keyed vary, is kept once per value of what it read and handed only to requests with the same values. A render that read something per visitor, for a visitor with no session, is rendered for that request alone and not kept. The cache lives in the server's memory, at most 64 MB of HTML ([Vary store](/docs/core/vary-store#server-islands)).
+
 ## Caching on a CDN {#public}
 
 A hole that shows every visitor the same thing, such as a price list, can be kept by a CDN (Akamai, Cloudflare, Fastly). Give its preset `sMaxAge`, how long the CDN may keep it, and `public`, your declaration that it's the same for everyone.

@@ -1,0 +1,240 @@
+---
+title: Request model
+summary: 'What a render read, who owns each input, who the visitor is and which cookies an answer sets. ogygia.handle({ visitor, vary, vid, postrender }) turns it on; an app that passes none of these gets every answer as before.'
+related:
+  - core/caching
+  - core/vary-store
+  - core/views
+  - core/context
+---
+
+A cache can only share a render with another request if it knows what the render depended on. A page that read the `locale` cookie can be shared by every visitor with the same `locale`; a page that read the session cookie can't be shared at all. The request model is how ogygia keeps that record. Each input a render reads is a *vary*: a name, the value the render saw, and the *owner* that can say what that value is for any request. Core collects the varies of every render, the page store and the server island cache key their copies on them, and [the verdict](/docs/core/caching) writes the answer's cache headers from them.
+
+You turn it on with options of `ogygia.handle()`. Each one is opt-in, and an app that passes none of `visitor`, `vary`, `vid` and `postrender` gets every answer byte for byte as it did before.
+
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+
+export const handle = ogygia.handle({
+  visitor: ({ cookies }) => {
+    const user = cookies.get('user');
+    return user ? { sub: user } : null;
+  },
+  vary: {
+    cookies: ['locale'],
+    query: ['page'],
+    inert: ['_ga*', 'consent']
+  }
+});
+```
+
+## Varies
+
+A vary's name starts with its owner's prefix. Core owns four prefixes: `cookie:` and `header:` for the cookies and headers the app lists, `visitor:` for the visitor, and `browser:` for the browser id. A plugin owns the rest, such as a flags instance's flags.
+
+A vary is either *keyed* or *per-visitor*. A vary is keyed when it was noted with a value and its owner can recompute it; any other vary is per-visitor. A keyed vary lets a cache keep one copy per value and hand it to every request whose value is the same. A per-visitor vary means the render belongs to the visitor who asked: no store keeps it for anyone else.
+
+Every render has a read set, and so does the request. `reads.varies` holds every vary read, in the order it was first read, with its value when it's keyed and `null` when it's per-visitor. `reads.perVisitor` still names the first per-visitor read, so a plugin that only asks "can this be shared?" reads it as before. A vary read twice in one set with two different values becomes per-visitor, named `<vary> twice`: neither value describes the render.
+
+## Listed cookies and headers
+
+A cookie your renders read is per-visitor unless you list it. `vary.cookies` and `vary.headers` name the ones that are safe to key on: a render that reads one is kept once per value, and a request with the same value gets that copy. A cookie or header that `vary.cookies` or `vary.headers` does not list varies per visitor, as before. A listed cookie that's absent is read too, with the empty value, so the copy for "no `locale` cookie" is its own.
+
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+
+export const handle = ogygia.handle({
+  vary: {
+    cookies: ['locale', 'currency'],
+    headers: ['x-device-class']
+  }
+});
+```
+
+Header names are matched in lower case. Core owns the vary of each name it lists (`cookie:locale`, `header:x-device-class`), recomputes it from the request, and tells an edge to key on the cookie or header itself.
+
+## Query parameters
+
+A request with a query string isn't stored by the page store, since any parameter could change the page. `vary.query` names the parameters that do change it, such as a page number. A listed query parameter is part of the resource, not a vary. The resource a store keeps is the path plus the listed parameters, sorted by name and then by value, so `/list?b=2&page=3` and `/list?page=3&b=2` name one copy when only `page` is listed. A request that also carries a parameter you didn't list is not stored, as before.
+
+## Inert cookies
+
+Analytics and consent cookies are on most requests, and none of your renders read them. `vary.inert` names them, so they don't count as credentials. A trailing `*` matches a prefix, as in `_ga*`. If app code does read one of them, the read still counts as per-visitor, and the server says [`inert_cookie_read`](/e/inert_cookie_read) once per cookie: either take the cookie out of `inert` or stop reading it.
+
+A request is *credentialed* when it carries `authorization`, or any cookie that no owner owns, that `vary.cookies` doesn't list and that `vary.inert` doesn't name. No store keeps or serves the answer to a credentialed request, so a session cookie you forgot to think about makes a page uncached, never shared.
+
+## The visitor
+
+`visitor` tells ogygia who a request is. It gets the request's `url`, `cookies`, `locals` and the `Request` itself, and returns a plain object, or `null` for nobody. Two keys mean something to ogygia: `sub` is a signed-in user's id, and `bot: true` marks a crawler or monitor, which is treated like anyone, except that its views never count ([Views](/docs/core/views)). The browser id is never yours to set: it's core's `og-vid`.
+
+It's called once per request chain, synchronously, and what it reads isn't noted as a read of any render. A function that throws is said once with [`visitor_failed`](/e/visitor_failed), and the chain has no visitor.
+
+App code reads it with `visitor(event)` from `ogygia/server`. That read is noted as the vary `visitor:`, which is per-visitor, so a page that greets the visitor by name is never shared. Without a `visitor` option, `visitor(event)` returns `undefined` and notes nothing.
+
+```ts title=src/routes/account/+page.server.ts
+import { visitor } from 'ogygia/server';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = (event) => ({
+  signedIn: +++visitor(event)+++?.sub !== undefined
+});
+```
+
+## Request chains
+
+Some requests are made on behalf of another. A federation forward renders a peer's fragment for the visitor who asked the shell, and a public server island renders as a stranger with none of the visitor's inputs. A plugin links such a request to the one it serves with `app.linkRequest(child, parent, kind)`, where `kind` is `'forward'` or `'stranger'`. Everything per visitor is decided once per chain, at its root: the visitor, the browser id, and a plugin's own decisions. A stranger's chain has no visitor and mints nothing.
+
+`app.requestOrigin(request)` returns the chain's root, how the request relates to it (`'self'`, `'forward'` or `'stranger'`), and the chain's id. The id is the edge's `og-rid` header when the edge's proof holds for the request ([Edge proof](/docs/core/caching#edge-proof)), and an id core makes otherwise, so a header the visitor forged is never taken as one.
+
+## Vary owners
+
+A plugin that decides something for a visitor owns the varies of that decision. It describes them with a `VaryOwner` and gives the app an opaque handle for it with `ownerHandle(owner)` from `@ogygia/core/plugin`. The app lists the handle in `vary.owners`. An object that `ownerHandle` didn't make is refused with [`vary_owner_unknown`](/e/vary_owner_unknown). Two owners that claim one vary are refused with `vary_owner_twice` when the handle is made: that's two prefixes where one starts with the other, or one cookie in two owners' `cookies` ([`vary_owner_twice`](/e/vary_owner_twice)).
+
+```ts title=src/server.ts
+import {
+  ownerHandle,
+  type ServerApp,
+  type VaryOwner
+} from '@ogygia/core/plugin';
+
+const market = (request: Request): string =>
+  request.headers.get('x-country') === 'US' ? 'us' : 'eu';
+
+let app: ServerApp<unknown> | undefined;
+
+const owner: VaryOwner = {
+  prefix: 'market:',
+  recompute: (request) => market(request),
+  wire(given) {
+    app = given;
+  }
+};
+
+export const marketVary = ownerHandle(owner);
+
+/** Read the visitor's market: the read is noted, keyed by its value. */
+export function readMarket(request: Request): string {
+  const value = app?.unobserved(() => market(request)) ?? 'eu';
+  +++app?.vary(request, 'market:', value);+++
+  return value;
+}
+```
+
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+import { marketVary } from 'ogygia-plugin-market';
+
+export const handle = ogygia.handle({
+  vary: { owners: [marketVary] }
+});
+```
+
+Every member but `prefix` is optional:
+
+| Member | What core asks it |
+| --- | --- |
+| `prefix` | The start of every vary it owns, such as `'market:'`. |
+| `cookies` | The cookies it keeps for itself. Never a credential to a store. A trailing `*` matches a prefix. |
+| `recompute(request, name)` | The vary's value for any request, before a render. `undefined` means it can't know yet: the lookup is a miss and the render is per-visitor for it. An owner without `recompute` has no keyed varies. |
+| `carrier(name)` | How a shared cache finds the value from the request alone (`edge`), and whether it crosses a federation hop (`hop`). |
+| `changesAt(name, value)` | The next time, in epoch ms, that `recompute` may stop answering `value` with no input changed: a scheduled start or end. Every lifetime is capped at it. |
+| `inputs(name, value)` | Request cookies and headers under which `recompute` answers `value`, for a refresh or a warm request the page store makes itself. Never sent to a browser. |
+| `bypass` | Cookies whose presence means "never answer this request from a shared cache", such as a QA override. |
+| `persist(request)` | The `Set-Cookie` lines its state needs at the answer ([below](#state-at-the-answer)). |
+| `viewed(view, varies)` | The answer was a view, and these are the owner's varies it read ([Views](/docs/core/views)). |
+| `wire(app, scope)` | Once, when the handle is first used: the plugin app, and a scope that lives as long as the handle. |
+
+`recompute` runs unobserved, so what it reads isn't a read of the render. `recompute` under the request inputs `inputs(name, value)` gives `value` back: that's what lets the page store render a copy for a value no visitor has asked for yet.
+
+### Carriers
+
+A carrier tells an edge in front of origin how to find a vary's value without asking origin. A carrier is given only for a vary its owner can recompute. Its `edge` list holds the ways to find it, tried in order, and the first that yields a value wins. Each edge source yields that vary's value alone, never a value that holds others too.
+
+| Edge source | The value is |
+| --- | --- |
+| `{ cookie }` | The whole cookie. |
+| `{ header }` | The whole header. |
+| `{ cookie, entry, revision }` | One entry of a cookie that holds several, at that revision only. |
+| `{ pure, key }` | What a small program computes from an identity cookie: `pure` is the program (at most 512 bytes, run by an interpreter the edge registers for its `kind`), `key.cookie` the cookie it hashes, and `key.mint` says the edge may mint that cookie when it's absent. |
+
+A keyed vary with no carrier is kept per value at origin, and is never answered public by an edge.
+
+## The browser id
+
+`og-vid` is a random id for the browser, core's to keep, owned by its `browser:` owner. A plugin asks for it with `app.browserId(request)`, which reads it unobserved. Nothing mints one unless an owner asks, so an app without such a plugin sends no new cookie.
+
+When the request carries a well-formed `og-vid`, that's the id. Otherwise one is minted on the first ask, 32 hex characters, and sent with the answer:
+
+```txt
+og-vid=<id>; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax; Secure
+```
+
+`Secure` is left off on the dev server. No id is minted for a forwarded request, a stranger's, or a refresh or warm request the page store makes itself; `browserId` returns `undefined` there. The `vid` option sets how long the cookie lives (`days`, 400 by default, the most a browser keeps a cookie) and the consent it needs. With `requires`, an id is minted only when that cookie is present, with that `value` when you give one. Without consent nothing is minted, and an owner that buckets by the browser id gets none.
+
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+
+export const handle = ogygia.handle({
+  vid: {
+    days: 180,
+    requires: { cookie: 'consent', value: 'yes' }
+  }
+});
+```
+
+An edge function that mints the id itself writes the same line with `vidLine(value, days)` from `ogygia/edge-cookie`, a module with no imports that fits in an edge bundle. `VID_COOKIE` is the cookie's name.
+
+```ts title=edge/mint.ts
+import { VID_COOKIE, vidLine } from 'ogygia/edge-cookie';
+
+export function mint(cookies: Map<string, string>): string | null {
+  if (cookies.has(VID_COOKIE)) return null;
+  const id = crypto.randomUUID().replaceAll('-', '');
+  return vidLine(id, 400);
+}
+```
+
+## State at the answer
+
+An owner that keeps state in a cookie, such as an assignment it recorded, writes it through `persist`, never with `cookies.set`. Core calls each owner's `persist` once per answer, when it builds the answer's headers, on every answer path, page store hits included. Each line names its cookie, value, `maxAge`, `httpOnly`, `sameSite`, an optional `path` (default `/`), and `why`, a short reason that core lists in `facts.persisted` for a page store's trace. A line whose path ends in `.html` is sent for that page's `__data.json` too. A `persist` that throws is said with [`plugin_hook_failed`](/e/plugin_hook_failed) and adds no line.
+
+An answer that persists anything is `private, no-store` ([Personal answers](/docs/core/caching#personal-answers)).
+
+A state change after the answer left cannot be sent: core says `state_after_answer`, never dropping it silently. That happens when a late region or a later part of a streamed page makes a decision the shell didn't. The owner reports it with `app.lateState(request, owner, what)`, and core says [`state_after_answer`](/e/state_after_answer) once per route. The fix is to read before the stream starts: await the read in the page's load.
+
+## Plugin API
+
+The plugin app has the request model's members. Each one reads the app's current handle:
+
+| Member | What it is |
+| --- | --- |
+| `visitor(request)` | The visitor of the request's chain, unobserved. |
+| `browserId(request)` | The browser id, minted on first ask when the rule holds ([above](#the-browser-id)). |
+| `requestOrigin(request)`, `linkRequest(child, parent, kind)` | The chain ([Request chains](#request-chains)). |
+| `vary(request, name, value?)` | Notes a vary into the read set of `request` and of the work running now. |
+| `reads(request)` | The request's read set so far. |
+| `recompute(request, name)` | The owner of `name` recomputes it, unobserved, with its carrier. `{}` when it can't. |
+| `varyChanged(owner, names)` | These varies' values may have changed: every [vary store](/docs/core/vary-store) evicts the copies that read them. |
+| `unobserved(work)` | Runs `work` with nothing it reads noted anywhere. |
+| `lateState(request, owner, what)` | Says `state_after_answer` ([above](#state-at-the-answer)). |
+| `credentialed(request)`, `listedQuery(url)` | Whether the request is [credentialed](#inert-cookies), and its query split into listed and unlisted parameters. |
+| `eventOf(request)`, `requestScope(request)`, `building()` | The Kit event of the chain's root, the request's [owner scope](/docs/core/context#app), and whether Kit is prerendering. |
+| `stores`, `views` | The app's [vary stores](/docs/core/vary-store) and the [view ingest](/docs/core/views#edge-hits). |
+
+## Upgrading
+
+An app that doesn't pass `visitor`, `vary`, `vid` or `postrender` gets the same output as before: the same HTML, the same headers and the same cookies.
+
+A plugin that marked a per-visitor read through the read set calls `reads.vary(name)` where it called `reads.visitor(input)`. The first per-visitor vary still names the set in `reads.perVisitor`. `ctx.perVisitor(reason)` and `app.perVisitor(request, reason)` are unchanged.
+
+```ts title=src/server.ts
+import { defineServer } from '@ogygia/core/plugin';
+
+export default defineServer({
+  page(ctx) {
+    if (ctx.event.request.headers.has('x-preview'))
+      // was: ctx.facts.reads.visitor('header:x-preview')
+      ctx.facts.reads.vary('header:x-preview');
+  }
+});
+```

@@ -37,6 +37,11 @@ export default defineServer<{ header: string }>({
 | `devtools(event)` | Record a server event into the current request's [devtools](/docs/devtools/dock/events) stream. Nothing happens unless devtools is on for that browser. |
 | `keepAlive(work)` | Keep a promise alive past the response of the running request, through the platform's `waitUntil` when it has one. Outside a request, or without one, it runs on in the process. Never throws. |
 | `warn(message)` | `console.warn` the message once, prefixed with `[<plugin name>]`. It remembers the last 1,024 messages. |
+| `visitor`, `browserId`, `requestOrigin`, `linkRequest` | The request's visitor, its browser id and its chain ([Request model](/docs/core/request-model#plugin-api)). |
+| `vary`, `reads`, `recompute`, `varyChanged`, `unobserved`, `lateState` | Note a vary, read a request's read set, recompute a vary through its owner, evict by vary, read without noting, and say a late state change ([Request model](/docs/core/request-model#plugin-api)). |
+| `credentialed`, `listedQuery` | Whether a request carries a credential, and its query split by `vary.query`. |
+| `eventOf(request)`, `requestScope(request)`, `building()` | The Kit event of a request chain's root, the request's owner scope (closed when its answer ends), and whether Kit is prerendering. |
+| `stores`, `views` | The app's [vary stores](/docs/core/vary-store) and the [view ingest](/docs/core/views#edge-hits). |
 
 ## `ctx`
 
@@ -60,13 +65,20 @@ Facts are what a request has learned so far, shared by every plugin and by core.
 | Fact | Type | Meaning |
 | --- | --- | --- |
 | `storable` | `boolean` | This render may be stored and served to others later. A plugin sets it before the render, in `page`. The holes it mints then get long-lived URLs, and data-source receipts are kept. |
-| `reads` | `Reads` | What the render read that differs per visitor. `reads.perVisitor` names the first such read, or is `null`; `reads.pageData` says it read its page. |
+| `reads` | `Reads` | What the render read. `reads.varies` holds every [vary](/docs/core/request-model#varies) read, keyed (with its value) or per-visitor (`null`); `reads.perVisitor` names the first per-visitor read, or is `null`; `reads.pageData` says it read its page. |
 | `streamed` | `boolean` | The page streams load promises after the document. |
 | `private` | `boolean` | The response belongs to one browser, which turned devtools on. Never store or share it. |
 | `answerForm` | `boolean` | An app's own [HTML pass](/docs/core/server#request-stages-pass) renders this router-fetched page as an answer, a form a store keyed by path doesn't hold. |
 | `sources` | `string[] \| null` | Data-source receipts (`s:<id>:<fp>`) the render filed. Collected only once a plugin sets a list here. |
 | `assignments` | `Record<string, string>` | Every flag decided for this request, name to variant. Federation carries them to other apps as claims. |
 | `codeOrigins` | `string[]`, optional | Origins island code on this page may load from, learned during the render, such as a peer fragment's runtime origin. |
+| `cut` | `string \| null` | What the render left undone, the first named, or `null` when it's whole. A streamed answer is cut as `stream_left` when the visitor left and `stream_card` when an error card went out in it. A cut render goes to its visitor and is never kept for another. |
+| `status` | `number \| null` | The answer's status as the visitor gets it (a `200` whose etag the browser had is a `304`), set as it leaves. |
+| `ended` | `'body' \| 'cancelled' \| 'unread' \| null` | How the answer's body ended: read to its end, cancelled (the visitor left), or never read (a `HEAD`, a `304`). `null` while it streams. |
+| `grant` | `Grant \| 'refused' \| null` | The page store's word for shared caches ([Grants](/docs/core/caching#grants)). Core's verdict reads it. |
+| `appCacheControl` | `string \| null`, optional | The `cache-control` the app set, recorded before any plugin's `response` stage. |
+| `edge`, `edgeProof`, `edgeTarget` | | What the edge in front keyed the request on, whether its connection proved it (mTLS), and whether the page store has an edge in front ([Edge proof](/docs/core/caching#edge-proof)). |
+| `persisted` | `{ owner, name, why }[]` | The state lines core wrote at the answer. Set before `done`; read-only for plugins. |
 
 A plugin adds facts of its own the same way it adds shared hooks, by declaration merging. Make them optional, since every other request has none:
 
@@ -88,9 +100,9 @@ export default defineServer({
 
 ## Per-visitor reads
 
-A render that read a cookie, a flag or a visitor's header can't be stored for everyone, and the plugins that store renders (postrender, the server island cache) need to know. Every render has a read set, and so does the request. `reads.perVisitor` holds the first per-visitor input, such as `flag:<name>`, `cookie:<name>`, `header:<name>`, `locals.<key>` or a plugin's own reason, or `null` when there was none.
+A render that read a cookie, a flag or a visitor's header can't be stored for everyone, and the plugins that store renders (postrender, the server island cache) need to know. Every render has a read set, and so does the request. `reads.perVisitor` holds the first per-visitor input, such as `flag:<name>`, `cookie:<name>`, `header:<name>`, `locals.<key>` or a plugin's own reason, or `null` when there was none. With the [request model](/docs/core/request-model) on, a listed cookie or header is a keyed vary instead, and `reads.varies` holds every vary with its value.
 
-- `ctx.perVisitor(reason)` and `app.perVisitor(request, reason)` add one by hand. Use them when your plugin decides something for the visitor that the render then reads.
+- `ctx.perVisitor(reason)`, `app.perVisitor(request, reason)` and `reads.vary(name)` add one by hand. Use them when your plugin decides something for the visitor that the render then reads.
 - `app.observeReads(event)` makes core watch `event` for the rest of the request. A cookie, a personal header such as `authorization`, `user-agent`, `accept-language` or a forwarded address (or reading the headers whole), a `locals` value that isn't its default, the client address, per-request `platform` data, and a `fetch` that carries the visitor's cookies each count as a per-visitor read.
 
 [What gets stored](/docs/postrender/what-gets-stored) shows how postrender uses them.

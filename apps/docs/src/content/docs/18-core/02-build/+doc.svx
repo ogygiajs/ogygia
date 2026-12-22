@@ -141,9 +141,11 @@ Three members serve a transform that rewrites imports, as [`@ogygia/barrels`](/d
 
 `b.definers(module, names)` names calls that define something for the life of the module making them, such as `content()` or `flag()`. In dev each such call in a server module is marked with its module's run, so a definition deleted from the code goes away when the module reloads.
 
-## Events and measurements
+## Events, measurements and views {#events-and-measurements}
 
 `b.events({ lazy })` compiles core's own events in, in the browser and on the server: island wakes, server renders, navigations. With no plugin asking, every emit folds out of the build. `lazy: true` measures only once someone opens a tool; when several plugins ask, it's lazy only if all of them say so. `b.measure()` keeps the build's measurement data: each island's detail, chunk contents, server source maps and the module map. [`@ogygia/devtools`](/docs/devtools/overview) asks for both.
+
+`b.views()` turns on [views](/docs/core/views#view-ids) from the browser: the runtime mints a view id at boot and on each router navigation, and sends it as `x-ogygia-view` on the server island and router answer fetches it makes. With no plugin asking, the view id code folds out of the runtime.
 
 ## Foreign hydration
 

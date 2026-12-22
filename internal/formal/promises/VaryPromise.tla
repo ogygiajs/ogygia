@@ -1,9 +1,9 @@
 ---- MODULE VaryPromise ----
-\* What a render's reads owe every cache that keys on them, from the flags docs (`15-flags`, its
-\* caching page) and the JSDoc of packages/core/src/plugin/reads.ts and hooks.ts (`ReadSet.vary`,
-\* `VaryOwner`), with no mechanism. A vary is an input a render read: a name, a value or none, and an
-\* owner. Keyed, a cache may share the render among requests whose recomputed values are equal;
-\* otherwise it is per-visitor.
+\* What a render's reads owe every cache that keys on them, from the core docs' request model page
+\* (`18-core`), the flags docs (`15-flags`, its caching page) and the JSDoc of
+\* packages/core/src/plugin/reads.ts and hooks.ts (`ReadSet.vary`, `VaryOwner`), with no mechanism.
+\* A vary is an input a render read: a name, a value or none, and an owner. Keyed, a cache may share
+\* the render among requests whose recomputed values are equal; otherwise it is per-visitor.
 EXTENDS Prelude
 
 \* "A vary is keyed when it was noted with a value and its owner can recompute it; any other vary

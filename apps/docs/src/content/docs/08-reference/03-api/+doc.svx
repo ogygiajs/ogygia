@@ -19,7 +19,8 @@ The `ogygia` package's import paths. `ogygia` re-exports `@ogygia/core` and `@og
 | --- | --- | --- | --- |
 | `ogygia` | Components and functions you use in pages and islands. [The list](#ogygia). | [ogygia](/docs/api/ogygia) | [Regions](/docs/regions/overview) |
 | `ogygia/vite` | `ogygia()`, the Vite plugin, and `definePlugin()`. | [ogygia/vite](/docs/api/vite) | [Options below](#ogygiavite) |
-| `ogygia/server` (also `ogygia/hooks`) | `handle()`, `document()` and the server `transport`. | [ogygia/server](/docs/api/server) | [Install](/docs/start/install) |
+| `ogygia/server` (also `ogygia/hooks`) | `handle()`, `document()`, `visitor()`, `readable()` and the server `transport`. | [ogygia/server](/docs/api/server) | [Install](/docs/start/install) |
+| `ogygia/edge-cookie` | `vidLine()` and `VID_COOKIE`: the browser id's `Set-Cookie` line, for an edge function. No imports. | [ogygia/edge-cookie](/docs/api/edge-cookie) | [The browser id](/docs/core/request-model#the-browser-id) |
 | `ogygia/app` | `goto`, `invalidateAll` and the rest of `$app/navigation`, safe inside islands. | [ogygia/app](/docs/api/app) | [SPA router](/docs/app/spa-router) |
 | `ogygia/events` | The event layer: `add_sink`, `snapshot`, `clear` and the event types. | [ogygia/events](/docs/api/events) | [The event stream](/docs/devtools/dock/events) |
 | `ogygia/types` | Ambient types: the virtual modules and `import.meta.og.wire`, `$`, `source`. | none | [Add the types](/docs/macros/overview#types) |
@@ -375,7 +376,9 @@ A hole's URL names the component it renders, so a page cached across a deploy ke
 
 | Export | What it is |
 | --- | --- |
-| [`handle()`](/docs/api/server#handle) | The handle. Options: `endpoint` (default `/__ogygia__`, not under `/_app`) and `secret` (see [above](#ogygiavite-ogygia-secret)). |
+| [`handle()`](/docs/api/server#handle) | The handle. Options: `endpoint` (default `/__ogygia__`, not under `/_app`), `secret` (see [above](#ogygiavite-ogygia-secret)), and the [request model](/docs/core/request-model)'s `visitor`, `vary`, `vid` and `postrender`. |
+| [`visitor()`](/docs/api/server#visitor) | The visitor the `visitor` option names for a request, read in a load or a component ([The visitor](/docs/core/request-model#the-visitor)). |
+| [`readable()`](/docs/api/server#readable), `READ`, `Readable` | The protocol for a value read for a request (a flags member is one): `readable((event) => value)` makes one, and `value[READ](event)` reads it, always as a promise. |
 | [`document()`](/docs/api/server#document) | Renders a held region into a whole HTML `Response`, for a route with no page ([Serve a region as a whole page](/docs/regions/held-regions#document)). |
 | [`transport`](/docs/api/server#ogygiaservertransport) | The server's side of the region codecs. |
 
