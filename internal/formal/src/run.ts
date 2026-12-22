@@ -292,7 +292,11 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 			is: '2',
 			why: 'two ticks: a render that took one tick is still stored, and its leaf read at its start ends a tick before one aged from its put'
 		},
-		MaxTime: 2
+		MaxTime: 2,
+		Shares: {
+			is: 'TRUE',
+			why: 'a shared render (the region render cache) is checked beside the request-owned one; FALSE drops its mode'
+		}
 	},
 	BatchStream: { MaxSlots: 2 },
 	LateStream: { MaxYields: 1, MaxRegions: 2 },

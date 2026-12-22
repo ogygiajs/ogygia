@@ -89,6 +89,7 @@ export function memory_backend<E>(o: MemoryOptions<E> = {}): VaryBackend<E> & {
 		peek: (key) => entries.peek(key)?.entry ?? null,
 		clear: () => entries.clear(),
 		get: async (key) => entries.get(key)?.entry ?? null,
+		getNow: (key) => entries.get(key)?.entry ?? null,
 		put: async (key, entry, p) => {
 			const old = entries.peek(key)?.entry;
 			if (

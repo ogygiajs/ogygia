@@ -597,9 +597,10 @@ export const SERVER_WARNINGS = {
 			`rule broken, a kept render reads nothing its key leaves out: ${a.detail}`,
 		details: (): string => prose`
 			Dev and e2e builds only (a rule ogygia checks on itself). A cached hole's render is kept
-			for every later caller with the same key. One that read something per visitor (a flag,
-			a cookie, a header, \`locals\`) for an anonymous visitor, or \`page.data\` with no page in
-			its key, was kept anyway, so other visitors get this visitor's answer. An ogygia bug,
+			for every later caller with the same key and the same value of each vary its leaf names.
+			One that read something per visitor (a flag, a cookie, a header, \`locals\`) for an
+			anonymous visitor, \`page.data\` with no page in its key, or a keyed vary its leaf does
+			not name, was kept anyway, so other visitors get this visitor's answer. An ogygia bug,
 			please report it.
 		`
 	},

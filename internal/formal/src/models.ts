@@ -3323,8 +3323,9 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/server/vary-commit.ts',
 			'packages/core/src/server/vary-plan.ts'
 		],
-		states: 59951,
-		constants: { MaxReqs: '3', Cap: '2', Ttl: '2', MaxTime: '2' },
+		// 81302 since the share mode (a render that belongs to its flight, the region render cache).
+		states: 81302,
+		constants: { MaxReqs: '3', Cap: '2', Ttl: '2', MaxTime: '2', Shares: 'TRUE' },
 		invariants: [
 			'NeverWrongLeaf',
 			'LeafOwnsResource',
@@ -3525,6 +3526,11 @@ export const MODELS: readonly Model[] = [
 				what: "an old build's node counts as present, so after a deploy no node is written and the new build's leaves are never reached (#57)"
 			},
 			{
+				name: 'shares_unlike',
+				breaks: 'NeverWrongLeaf',
+				what: "a shared render (the region render cache's) answers the calls waiting on it whatever it read, so a call of another value that joined a render that read a keyed vary past its walk is served that value's copy"
+			},
+			{
 				name: 'cut_opener_flight_unsettled',
 				breaks: DEADLOCK,
 				what: "a ticket cut before its settle ends without answering its flight (the answer given outside the ticket's one end), so its joiners wait for ever (#159)"
@@ -3532,7 +3538,7 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { MaxReqs: '2', Cap: '2', Ttl: '2', MaxTime: '2' },
+			sizes: { MaxReqs: '2', Cap: '2', Ttl: '2', MaxTime: '2', Shares: 'FALSE' },
 			rests: vary_tree_rests,
 			test: 'packages/core/test/formal-vary-tree.test.ts',
 			apart: 'packages/core/test/formal-vary-tree-apart.test.ts',
@@ -3541,6 +3547,8 @@ export const MODELS: readonly Model[] = [
 				opener_skips_cap: { Cap: '1' }
 			},
 			unseen: {
+				shares_unlike:
+					"the rig walks the store's `get` and leaves the design's \"share\" mode out (`Shares: FALSE`): the region render cache's shared renders are driven against the real code by RenderCache's rig (its walks over an opener that leaves, every call leaving, a failure, a render that read the visitor). render-cache-keyed.test.ts's 'a call of another value that joined a keyed render renders its own, never the other value’s' holds it",
 				joiners_unbounded:
 					"a released joiner meets the cap only as the third render of a key (at a cap of one no request joins), and the design's graph at three requests overflows the checker's stack as it is dumped; vary-store.test.ts's 'visitors arriving one by one after each streamed opener's headers leave never run more than STREAM_RENDERS_PER_KEY renders of the key' holds it",
 				remote_id_collides:

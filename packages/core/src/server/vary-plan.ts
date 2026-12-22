@@ -19,7 +19,7 @@ export interface PlannedPut<E> {
 /**
  * Pure and synchronous: the nodes at `absent` (root-down), then the leaf, every one whole. A node
  * carries `tags` (no vary tags) and ends at `at + nodeTtl(i)` (its own vary's end); the leaf carries
- * `tags`, the `og.v.` tag of each of its varies and `ifOlderThan: started`, is read at `started`,
+ * `tags`, the `og.v.` tag of each of its varies and `ifOlderThan: started`, is read at `read`,
  * written at `at`, and ends at `at + t`. `ifOlderThan` compares with when the leaf was written, so
  * a render replaces only a leaf written before it began, and of renders that began before a leaf was
  * written none replaces it; so a stream that closes whole after an expiry replaces the expired leaf.
@@ -33,6 +33,7 @@ export function plan<E>(
 	nodeTtl: (i: number) => number,
 	tags: readonly string[],
 	started: number,
+	read: number,
 	at: number,
 	build: string
 ): readonly PlannedPut<E>[] {
@@ -67,7 +68,7 @@ export function plan<E>(
 				value,
 				build,
 				host,
-				read: started,
+				read,
 				written: at,
 				expires: at + t
 			}),
