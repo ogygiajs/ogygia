@@ -2214,11 +2214,11 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'RegionHole',
 		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
-		states: 3261,
+		states: 15813,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',
-			MaxFetches: '2',
+			MaxFetches: '3',
 			MaxTries: '2',
 			MaxArrivals: '1'
 		},
@@ -2282,7 +2282,7 @@ export const MODELS: readonly Model[] = [
 				what: "a hole put back with an old address's answer, whose fetch failed, is not tried again when the page's try comes: it stays retrying (#3066)"
 			}
 		],
-		today: [{ bug: 'put_back_retry_lost', issue: 3066 }],
+		today: [],
 		unread: {
 			'HolePromise!RefusalStays':
 				"a refusal stays at its address only until a caller hears it (frame-store.ts `ensure`, #1752): every fetch here is the hole's own, heard by it or called off with it, so none stays; the page's early start, which nobody heard yet, is test/browser/early-holes.test.ts's"
