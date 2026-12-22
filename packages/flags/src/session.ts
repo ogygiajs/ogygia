@@ -196,7 +196,7 @@ export class Session {
 			this.inst.metric({
 				kind: 'chain',
 				decisions: this.decided.size,
-				ms: this.#first_at < 0 ? 0 : this.#last_at - this.#first_at,
+				ms: this.ms,
 				budgetSpent: this.budget.$kind === 'spent',
 				lookup: false
 			});
@@ -251,6 +251,11 @@ export class Session {
 		const trail = this.trails.get(d.name);
 		if (had && trail) return { decision: had, trail };
 		return this.#pipeline(d, true, false);
+	}
+
+	/** The chain's decision time so far: from its first read's start to its last decision. */
+	get ms(): number {
+		return this.#first_at < 0 ? 0 : this.#last_at - this.#first_at;
 	}
 
 	/** The memo's decision for `name`, if one landed. */

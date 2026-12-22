@@ -49,6 +49,8 @@ export const NS_RE: RegExp = /^[a-z0-9@._/-]{1,64}$/;
 export const ENTRY_RE: RegExp = /^[A-Za-z0-9_.:@/-]{1,96}$/;
 /** Variants. */
 export const VARIANT_RE: RegExp = /^[A-Za-z0-9_.:@/-]{1,64}$/;
+/** The `header` option: an HTTP field name (RFC 9110 token). */
+export const HEADER_RE: RegExp = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
 
 /** JSON with object keys sorted, so equal values print alike. */
 export function canonical_json(v: unknown): string {

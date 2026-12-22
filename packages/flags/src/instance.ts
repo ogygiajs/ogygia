@@ -77,6 +77,7 @@ import {
 	canonical_json,
 	ENTRY_RE,
 	fail,
+	HEADER_RE,
 	fnv1a64_36,
 	ID_RE,
 	is_dev,
@@ -214,6 +215,8 @@ export class FlagsInstance implements Inst {
 	readonly traits: TraitSchemas;
 	readonly budget: number;
 	readonly dev: boolean;
+	/** The `header` option's field name, lowercase (§15.2); null when off. */
+	readonly header: string | null;
 	readonly health: Say = say();
 	readonly scope: Scope = scope();
 	readonly options: DefineFlagsOptions<TraitSchemas, string>;
@@ -256,6 +259,14 @@ export class FlagsInstance implements Inst {
 		this.id = id;
 		this.prefix = `flag@${id}:`;
 		this.dev = is_dev();
+		const header = options.header as unknown;
+		if (
+			header !== undefined &&
+			header !== false &&
+			(typeof header !== 'string' || !HEADER_RE.test(header))
+		)
+			fail('flags_name_invalid', { what: 'header', value: String(header) });
+		this.header = typeof header === 'string' ? header.toLowerCase() : null;
 		this.traits = options.traits ?? {};
 		this.budget = options.budget ?? BUDGET_MS;
 		const names = new Set<string>();
@@ -549,6 +560,7 @@ export class FlagsInstance implements Inst {
 				return bypass();
 			},
 			persist: (request) => this.#persist(request),
+			headers: (request, varies) => this.#headers(request, varies),
 			viewed: (view, varies) => this.#viewed(view, varies),
 			wire: (app, owner) => this.#wire(app, owner)
 		};
@@ -677,6 +689,35 @@ export class FlagsInstance implements Inst {
 			if (f) lines.push(f);
 		}
 		return lines;
+	}
+
+	/** "An answer that read flags says what it was rendered with: the `header` option lists each
+	 *  member read as `name=variant` (§15.2); a `Server-Timing` entry gives the chain's decision
+	 *  time, with each decision in dev, and in production only with `header` set (§17.1)." */
+	#headers(
+		request: Request,
+		varies: ReadonlyMap<string, string | null>
+	): Record<string, string> | undefined {
+		const app = this.#app;
+		if ((this.header === null && !this.dev) || !app) return undefined;
+		const s = this.#sessions.get(app.requestOrigin(request).root);
+		const listed: string[] = [];
+		const desc: string[] = [];
+		for (const [vary, value] of varies) {
+			const name = this.#own(vary);
+			if (name === undefined || name.endsWith('~v')) continue;
+			const d = s?.peek(name);
+			const variant = value ?? d?.variant;
+			if (variant === undefined) continue;
+			listed.push(`${name}=${variant}`);
+			desc.push(d ? `${name}=${variant} by ${d.by}` : `${name}=${variant}`);
+		}
+		if (listed.length === 0) return undefined;
+		const out: Record<string, string> = {};
+		if (this.header !== null) out[this.header] = listed.join(', ');
+		const dur = `flags;dur=${Math.round((s?.ms ?? 0) * 10) / 10}`;
+		out['server-timing'] = this.dev ? `${dur};desc="${desc.join(', ')}"` : dur;
+		return out;
 	}
 
 	#record_io(s: Session, a: Adapter, lines: PersistLine[]): RecordIO {

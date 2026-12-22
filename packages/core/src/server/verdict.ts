@@ -210,6 +210,23 @@ function add_vary(headers: Headers, add: readonly string[]): void {
 /** RFC 9213 targeted fields (`CDN-Cache-Control`, `<CDN>-CDN-Cache-Control`). */
 const CDN_FIELD = /^(?:[a-z0-9-]+-)?cdn-cache-control$/i;
 
+/** The fields only the answer path writes: the verdict's, the persist lines', the edge contract's. */
+const CORE_FIELDS = new Set([
+	'cache-control',
+	'set-cookie',
+	'vary',
+	'surrogate-control',
+	'og-vary',
+	'og-bypass'
+]);
+
+/** Whether `name` (lowercase) is a field core writes on an answer with `grant`: an owner's header
+ *  may not be one. */
+export function core_writes(name: string, grant: Grant | null): boolean {
+	if (CORE_FIELDS.has(name) || CDN_FIELD.test(name)) return true;
+	return grant !== null && Object.keys(grant.headers).some((k) => k.toLowerCase() === name);
+}
+
 /** Seconds from `now` to `t`, rounded up; Infinity stays. */
 export function seconds_until(t: number, now: number): number {
 	return t === Infinity ? Infinity : Math.max(0, Math.ceil((t - now) / 1000));
