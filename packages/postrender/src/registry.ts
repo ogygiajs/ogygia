@@ -282,7 +282,8 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * flight (it may have read what the invalidation changes), and its evict may run before the write
  * lands: the page is then taken back out, through the same tried-again evict a post waits for.
  * A put that fails may still have landed, in whole or in part (a page without the tags a clear
- * finds it by), so its page is taken back out too, stale or not (#3083, #3084). `'kept'` when it
+ * finds it by), so its page is taken back out too, stale or not (#3083, #3084); a render no
+ * publish made stale does not wait for that take-back (see {@link take_back}). `'kept'` when it
  * stays stored; `'evict-out'` when an evict of the page was out; `'not-kept'` when its flight was
  * stale or the put failed.
  *
@@ -313,10 +314,34 @@ async function write_render(
 	options: PostrenderPutOptions,
 	flight: Flight
 ): Promise<boolean> {
-	if ((await store_put(runtime, key, entry, options)) && !flight.stale) return true;
+	const stored = await store_put(runtime, key, entry, options);
+	if (stored && !flight.stale) return true;
+	if (!flight.stale) {
+		take_back(runtime, key);
+		return false;
+	}
 	const mark = store_health.now;
 	if (await self_evicts.put({ runtime, key })) store_answered(mark, 'writes');
 	return false;
+}
+
+/**
+ * Take a failed put's page back out, for a render no publish made stale: the page is fresh, only
+ * maybe stored without the tags a clear finds it by, so the visitor does not wait for it (#3084).
+ * It evicts the page alone, never its tag keys (a put out at the same time may have just written
+ * them). The outbox owns its tries and keeps it alive past the response. While it is out it counts
+ * as an evict of the page, so no render stores the page under it. Known limit: a page another host
+ * stored, or was storing, when it started is taken out with it: a lost cache entry, never a stale
+ * one.
+ */
+function take_back(runtime: Runtime, key: string): void {
+	const mark = store_health.now;
+	// oxlint-disable-next-line ogygia/no-silent-failures -- the outbox never rejects: a take-back it gives up on is said by store_failed
+	void taking_out({ evicts: { url: key }, flight: null }, self_evicts.put({ runtime, key })).then(
+		(taken) => {
+			if (taken) store_answered(mark, 'writes');
+		}
+	);
 }
 
 /** A stale render's page is being taken back out of the store: a hit for it is a miss. */
