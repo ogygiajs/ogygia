@@ -228,6 +228,31 @@ describe('cloudflare KV store', () => {
 			return f.opened;
 		};
 
+		it('a tag key write that fails, with the store too far down to take the page back out, leaves no page that a clear of its source cannot reach (#3084)', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const kv = fake_kv();
+			let deletes = 0;
+			const store = new CloudflareKvStore({
+				...kv,
+				async put(key, value, opts) {
+					if (key.startsWith('og:t:')) throw new Error('tag write failed');
+					return kv.put(key, value, opts);
+				},
+				async delete() {
+					deletes++;
+					throw new Error('the store is down');
+				}
+			});
+			const runtime = install({ store });
+			const flight = open('/p/');
+			await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t'] }, flight);
+			flight.settle({ stored: null });
+			await vi.waitFor(() => expect(deletes).toBe(3), { timeout: 3000 });
+			await invalidate_tags(['s:t'], runtime);
+			expect(await store.get('/p/')).toBeNull();
+			warn.mockRestore();
+		});
+
 		it('a tag key write that fails leaves no page that a clear of its source cannot reach (#3084)', async () => {
 			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 			const kv = fake_kv();
@@ -263,7 +288,7 @@ describe('cloudflare KV store', () => {
 				await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t'] }, flight)
 			).toBe('not-kept');
 			flight.settle({ stored: null });
-			expect(await store_get(runtime, '/p/')).toBeNull();
+			await vi.waitFor(async () => expect(await store_get(runtime, '/p/')).toBeNull());
 			warn.mockRestore();
 		});
 	});
