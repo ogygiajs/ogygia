@@ -34,7 +34,7 @@ import {
 	type Claims,
 	type VerifyConfig
 } from './wire.ts';
-import type { Federation, Peer } from './types.ts';
+import type { Federation, Peer, Widget } from './types.ts';
 import { hop_failure_status } from './peer.ts';
 
 const HOLE_PATH = '/og/frag';
@@ -324,7 +324,7 @@ async function serve_widget(fed: Federation, event: RequestEvent, name: string):
 
 	const capture = new SourceCapture(request);
 	const sources = capture.sources;
-	let baked: { html: string | null };
+	let baked: Awaited<ReturnType<Widget>>;
 	try {
 		baked = await def.make(props, { user, request, url });
 	} finally {

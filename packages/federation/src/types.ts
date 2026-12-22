@@ -43,7 +43,7 @@ export interface WidgetInfo {
 export type Widget = (
 	props: Record<string, string>,
 	info: WidgetInfo
-) => PromiseLike<{ html: string | null }> | { html: string | null };
+) => PromiseLike<{ readonly html?: string | null }> | { readonly html?: string | null };
 
 export type WidgetDef = Widget | { props: readonly string[]; make: Widget };
 
