@@ -28,7 +28,9 @@ export function memory_backend<E>(o: MemoryOptions<E> = {}): VaryBackend<E> & {
 	peek(key: string): VaryEntry<E> | null;
 	clear(): void;
 } {
-	const now = o.now ?? Date.now;
+	// (read when asked, as the store reads it: a clock a test sets is the one it reads)
+	// oxlint-disable-next-line ogygia/ports -- the vary store's own clock (`StoresOptions.now`'s default): entries' times are on it
+	const now = o.now ?? (() => Date.now());
 	const by_id = new Map<string, Set<string>>();
 	const by_tag = new Map<string, Set<string>>();
 	const index = (m: Map<string, Set<string>>, k: string, key: string, add: boolean) => {
