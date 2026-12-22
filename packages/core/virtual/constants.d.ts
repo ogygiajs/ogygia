@@ -12,3 +12,4 @@ declare const __OGYGIA_KIT_PAGES__: import('../dist/contract/virtual-modules.js'
 declare const __OGYGIA_RULES__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_RULES__'];
 declare const __OGYGIA_SERVER_DELTA__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_SERVER_DELTA__'];
 declare const __OGYGIA_VERSION__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_VERSION__'];
+declare const __OGYGIA_VIEWS__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_VIEWS__'];

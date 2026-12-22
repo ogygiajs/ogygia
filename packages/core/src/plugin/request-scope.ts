@@ -27,6 +27,7 @@ import { noop, scope, slot as shared, type Scope } from '@ogygia/machine';
 import { current_request, facts_of, type RequestFacts } from './facts.ts';
 import { warn } from '../messages/server.ts';
 import { note_response_end, note_scope_closed } from '../server/rules.ts';
+import { cut_render } from '../server/personal-response.ts';
 
 // the server's rules (../server/rules.ts): dev, and a build made with OGYGIA_RULES=1; folds out
 // of any other build
@@ -125,7 +126,10 @@ export function own_response(owner: Scope, response: Response, request: Request)
 	const body = response.body;
 	const ended = (how: NonNullable<RequestFacts['ended']>) => {
 		const facts = facts_of(request);
-		if (facts.ended === null) facts.ended = how;
+		if (facts.ended !== null) return;
+		facts.ended = how;
+		// (a streamed render stops when its body does: what it had not sent is undone)
+		if (how === 'cancelled' && facts.streamed) cut_render(facts, 'stream_left');
 	};
 	if (body === null || owner.closed) {
 		ended(body === null ? 'body' : 'cancelled');

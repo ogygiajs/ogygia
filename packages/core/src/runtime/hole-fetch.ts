@@ -15,6 +15,9 @@ import {
 	retry_after_ms
 } from './region-endpoint-url.ts';
 import { vouch_region_answer, type VerifiedHtml } from './html-sink.ts';
+import { VIEW_HEADER, view_id } from './view-id.ts';
+// views (runtime/view-id.ts): on only when a plugin asked at build time; off, this folds out
+const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
@@ -68,6 +71,14 @@ export function start_hole(
 	endpoint: string,
 	{ revalidate = false, priority = 'auto', signal }: HoleFetch = {}
 ): Promise<Response> {
+	if (VIEWS)
+		return net.fetch(endpoint, {
+			credentials: 'same-origin',
+			cache: revalidate ? 'no-store' : 'default',
+			priority,
+			signal,
+			headers: { [VIEW_HEADER]: view_id() }
+		} as RequestInit);
 	return net.fetch(endpoint, {
 		credentials: 'same-origin',
 		cache: revalidate ? 'no-store' : 'default',

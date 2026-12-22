@@ -12,6 +12,9 @@ import { runtime_session } from './session.ts';
 import { emit as dt_emit } from '../events/bus.ts';
 import { OG_LEN, OGYGIA_SLOT } from '../wire-markup.ts';
 import { holeAnswered, holeBatchMissed } from 'ogygia:boot/hooks';
+import { VIEW_HEADER, view_id } from './view-id.ts';
+// views (runtime/view-id.ts): on only when a plugin asked at build time; off, this folds out
+const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const RULES =
@@ -210,7 +213,9 @@ export async function streamFrames(
 						net.fetch(path, {
 							method: 'POST',
 							credentials: 'same-origin',
-							headers: { 'content-type': 'application/json' },
+							headers: VIEWS
+								? { 'content-type': 'application/json', [VIEW_HEADER]: view_id() }
+								: { 'content-type': 'application/json' },
 							body: JSON.stringify(endpoints),
 							...(page !== undefined ? { referrer: page } : {}),
 							signal: batch_scope.signal

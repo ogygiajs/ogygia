@@ -34,6 +34,9 @@ import { REF_WIRE_KEY, placed, ref_reducer } from '../ref.ts';
 import { ensure_prop_kinds, region_refusal } from './region-props.ts';
 import { OgygiaError, warn } from '../messages/server.ts';
 import { note_minted_capability } from './rules.ts';
+import { current_facts } from '../plugin/facts.ts';
+import { current_registry } from '../plugin/owners.ts';
+import { seen_field } from './view.ts';
 
 /** A hole's own stylesheet hrefs, by region id — the list its endpoint answer links (hooks.ts
  *  `region_css_links`), for a render that inlines the hole in the page instead (Region.svelte). */
@@ -134,6 +137,16 @@ export function reuse_known_region(fp: string): boolean {
 	return true;
 }
 
+/** The varies the page being rendered has read, for its holes' `seen`: only when it read a keyed
+ *  vary and an owner keeps views; '' otherwise, so the capability is as it was. */
+function minted_seen(): string {
+	const registry = current_registry();
+	if (registry === null || !registry.opted || !registry.owners.some((o) => o.viewed !== undefined))
+		return '';
+	const facts = current_facts();
+	return facts === null ? '' : seen_field(registry, facts.reads.varies);
+}
+
 /**
  * Shared minting core for signed region capabilities — the ONE source of truth for the
  * `/__ogygia__?id&props&exp&sig` URL, its MAC message, TTL policy, and session sealing. Both held regions
@@ -180,7 +193,8 @@ export function mint_region_capability(
 		ttl: ttl_field,
 		render,
 		wakes: wakes ? '1' : '',
-		smax: shared ? String(Math.floor(s_max_age)) : ''
+		smax: shared ? String(Math.floor(s_max_age)) : '',
+		seen: minted_seen()
 	};
 	const sig = region_sign(key.secret, islands_endpoint(), exp, claim);
 	if (DEVTOOLS)

@@ -246,6 +246,10 @@ export interface BuildContext {
 	 *  hub mints, navigations) — off, every emit folds away. `lazy`: measure only once a viewer opens a
 	 *  tool (the page carries a launcher; a preview build). */
 	events(options?: { lazy?: boolean }): void;
+	/** Count VIEWS from the browser: the runtime mints a view id at boot and per router navigation
+	 *  and sends it as `x-ogygia-view` on the hole and answer fetches it makes (a vary owner that
+	 *  keeps exposures: flags). Off, all of it folds out. */
+	views(): void;
 	/** Record the build's MEASUREMENT data: per-island detail, chunk contents, server source maps, the
 	 *  module map, the embedded maps, the request stats' detail — what a profiler reads. */
 	measure(): void;
@@ -385,6 +389,8 @@ export interface ResolvedPlugins {
 	definers: Definers[];
 	/** a plugin asked for core's events (`lazy`: measure once a tool opens), or false */
 	events: false | { lazy: boolean };
+	/** a plugin asked for views (the runtime's `x-ogygia-view`) */
+	views: boolean;
 	/** a plugin asked for the build's measurement data */
 	measure: boolean;
 	/** package files compiled as app source, per plugin */
@@ -629,6 +635,7 @@ export function resolve_plugins(
 		markup: [],
 		definers: [],
 		events: false,
+		views: false,
 		measure: false,
 		files: [],
 		page_modules: { importers: [], files: [] },
@@ -712,6 +719,9 @@ export function resolve_plugins(
 			events(options) {
 				const lazy = options?.lazy === true;
 				out.events = out.events ? { lazy: out.events.lazy && lazy } : { lazy };
+			},
+			views() {
+				out.views = true;
 			},
 			measure() {
 				out.measure = true;

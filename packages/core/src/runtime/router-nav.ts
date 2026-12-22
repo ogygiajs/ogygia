@@ -1,4 +1,4 @@
-import { boot_link } from './lazy-link.ts';
+import { boot_link, view_link } from './lazy-link.ts';
 import type { NavLink } from './boot-link.ts';
 import { buggify, clock, flights, net, stage, storage, world } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
@@ -84,6 +84,8 @@ import {
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { navigated as HOOK_NAVIGATED, navStarted as HOOK_NAV_STARTED } from 'ogygia:boot/hook-bits';
 import { drawn_box } from './region-box.ts';
+// views (runtime/view-id.ts): on only when a plugin asked at build time; off, this folds out
+const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
 const reach = () => nav_link()[L_REACH];
 const KitBoot = { document_has: (doc: ParentNode) => nav_link()[L_KIT_BOOT].document_has(doc) };
@@ -176,6 +178,11 @@ function nav_headers(purpose: NavPurpose, known: string): Record<string, string>
 	const headers: Record<string, string> = { accept: DOCUMENT_ACCEPT, 'x-ogygia-spa': '1' };
 	if (purpose !== 'nav') headers['x-ogygia-purpose'] = purpose;
 	if (known !== '') headers['x-ogygia-known'] = known;
+	// (a prefetch is a guess at a view of its own; a navigation's fetch is the view it made)
+	if (VIEWS) {
+		const view = view_link();
+		headers[view.header] = purpose === 'prefetch' ? view.mint() : view.id();
+	}
 	return headers;
 }
 
@@ -673,6 +680,8 @@ export async function navigate(
 
 	const build = async ({ signal, discard }: Staging): Promise<Built | null> => {
 		if (RULES && buggify.fires('router.build-throws')) throw new Error('router.build-throws');
+		// (each router navigation is a view of its own: its answer and its page's holes carry it)
+		if (VIEWS) view_link().next();
 		const page = await fetch_page(url.href, signal, purpose);
 		if (page === null || signal.aborted) return null;
 		const { html } = page;

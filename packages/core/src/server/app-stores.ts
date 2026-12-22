@@ -11,6 +11,7 @@ import { slot as shared } from '@ogygia/machine';
 import { facts_of } from '../plugin/facts.ts';
 import { current_registry } from '../plugin/owners.ts';
 import { note_vary } from '../plugin/reads.ts';
+import { note_served_from_store } from './view.ts';
 import { vary_stores } from './vary-store.ts';
 
 type Stores = ReturnType<typeof vary_stores>;
@@ -31,9 +32,11 @@ export function app_stores(): Stores {
 	return (slot.stores ??= vary_stores({
 		owner: (name) => current_registry()?.owner(name),
 		build: () => slot.build,
-		note: (request, walk) => {
+		note: (request, walk, resource) => {
 			const reads = facts_of(request).reads;
 			for (const [name, value] of walk) note_vary(reads, name, value);
+			// (a region's leaf is a part of the page; a page's, hole's or remote call's is the answer)
+			if (resource.kind !== 'region' && resource.kind !== 'peer') note_served_from_store(request);
 		}
 	}));
 }

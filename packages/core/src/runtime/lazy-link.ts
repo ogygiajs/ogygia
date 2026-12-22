@@ -1,6 +1,11 @@
 import type { BootLink } from './boot-link.ts';
+import type { ViewLink } from './view-id.ts';
 
 let link: BootLink | null = null;
+/** The boot's view (./view-id.ts), handed only when a plugin turned views on. */
+let view: ViewLink | null = null;
+// views (runtime/view-id.ts): on only when a plugin asked at build time; off, this folds out
+const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
 /**
  * Take the boot's link (./boot-link.ts `BootLink`): what a lazy chunk's `init` does as the boot
@@ -8,14 +13,21 @@ let link: BootLink | null = null;
  * chunks share reads it here; the boot never imports this module
  * (test/runtime-boot-svelte-free.test.ts).
  */
-export function init(boot: BootLink): void {
+export function init(boot: BootLink, views?: ViewLink): void {
 	link = boot;
+	if (VIEWS) view = views ?? null;
 }
 
 /** The boot's link, once a lazy chunk was handed it. */
 export function boot_link(): BootLink {
 	if (link === null) throw new Error(code_line('slot_not_linked', { name: 'boot' }));
 	return link;
+}
+
+/** The boot's view, handed with its link when views are on (read only under `__OGYGIA_VIEWS__`). */
+export function view_link(): ViewLink {
+	if (view === null) throw new Error(code_line('slot_not_linked', { name: 'view' }));
+	return view;
 }
 
 /** The boot's link, or `null` where no boot handed one (the server's render, a harness). */

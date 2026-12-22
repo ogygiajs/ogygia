@@ -27,7 +27,7 @@ import type { Ask, Notify, ServerHooks } from './hooks.ts';
 import type { DevtoolsEventInput } from '../contract/events.ts';
 import type { Scope } from '@ogygia/machine';
 import type { Reads } from './reads.ts';
-import type { Carrier, VaryOwner, VaryStores } from './vary.ts';
+import type { Carrier, VaryOwner, VaryStores, ViewsIngest } from './vary.ts';
 import type { ChainKind, Visitor } from '../server/request-model.ts';
 
 // Kit's handle types, the same on SvelteKit 2 and 3 (kit-handle.ts)
@@ -43,6 +43,8 @@ export type {
 	EdgeSource,
 	PersistLine,
 	View,
+	EdgeHit,
+	ViewsIngest,
 	EvictSel,
 	Got,
 	MetaStore,
@@ -134,6 +136,9 @@ export interface ServerApp<Options = undefined> {
 	lateState(request: Request, owner: VaryOwner, what: string): void;
 	/** The app's vary stores: the region render cache and the page store share one. */
 	readonly stores: VaryStores;
+	/** Views from the CDN's logs: the page store's receiver hands each delivery's edge hits to
+	 *  `views.ingest`, in process. */
+	readonly views: ViewsIngest;
 	/** The request's owner: closed when its answer ends. */
 	requestScope(request: Request): Scope;
 	/** Kit's `building`: the process is prerendering. */

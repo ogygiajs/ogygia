@@ -30,6 +30,7 @@ import { read_capped } from './capped-body.ts';
 import { KEEP_FALLBACK_HTML, is_keep_fallback } from '../keep-fallback.ts';
 import { kit_asset } from '../kit-paths.ts';
 import { region_sign, type RegionClaim } from './hmac.ts';
+import { note_seen, SEEN_MAX_BYTES, seen_names } from './view.ts';
 import { is_region_ttl, is_signed_number, region_verify } from './capability-check.ts';
 import { expiry_refusal } from './shared-cache.ts';
 import { app_lifetime } from './region-endpoint.ts';
@@ -144,6 +145,7 @@ interface Capability {
 	ttl: string;
 	wakes: string;
 	smax: string;
+	seen: string;
 	sig: string;
 	k: string | null;
 }
@@ -156,7 +158,8 @@ function claim_of(cap: Capability, session: string): RegionClaim {
 		ttl: cap.ttl,
 		render: cap.render,
 		wakes: cap.wakes,
-		smax: cap.smax
+		smax: cap.smax,
+		seen: cap.seen
 	};
 }
 
@@ -170,6 +173,7 @@ function capability_of(params: URLSearchParams): Capability {
 		ttl: params.get('ttl') ?? '',
 		wakes: params.get('w') ?? '',
 		smax: params.get('smax') ?? '',
+		seen: params.get('seen') ?? '',
 		sig: params.get('sig') ?? '',
 		k: params.get('k')
 	};
@@ -493,7 +497,8 @@ export class IslandsEndpoint {
 			!is_region_ttl(cap.smax) ||
 			!is_signed_number(cap.exp, REGION_EXP_DIGITS) ||
 			cap.v !== REGION_CAPABILITY_VERSION ||
-			(cap.wakes !== '' && cap.wakes !== '1')
+			(cap.wakes !== '' && cap.wakes !== '1') ||
+			cap.seen.length > SEEN_MAX_BYTES
 		)
 			return 'shape';
 		const expiry = expiry_refusal(
@@ -536,7 +541,17 @@ export class IslandsEndpoint {
 	 *  cookie (if any), with its render identity inside when it has one (server/hmac.ts). */
 	#verify_region_mac(cap: Capability, event: RequestEvent): boolean {
 		const claim = claim_of(cap, this.#sealed_session(cap, event));
-		return region_verify(signing_key().secret, islands_endpoint(), cap.v, cap.exp, claim, cap.sig);
+		const ok = region_verify(
+			signing_key().secret,
+			islands_endpoint(),
+			cap.v,
+			cap.exp,
+			claim,
+			cap.sig
+		);
+		// (the varies the hole's document counted: its view leaves them out)
+		if (ok && cap.seen !== '') note_seen(event.request, seen_names(cap.seen));
+		return ok;
 	}
 
 	/** Eval the island module (registers transportable codecs the reviver needs on a cold-start defer),

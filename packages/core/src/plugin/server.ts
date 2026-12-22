@@ -30,7 +30,8 @@ import {
 	late_state,
 	link_request,
 	request_origin,
-	vary_changed
+	vary_changed,
+	view_ingest
 } from '../server/request-model.ts';
 
 /** One plugin's server half as the build lists it (`ogygia:server/server-plugins`). */
@@ -126,6 +127,7 @@ export function make_app(
 		get stores() {
 			return app_stores();
 		},
+		views: { ingest: (records, o) => view_ingest().ingest(records, o) },
 		requestScope: request_scope,
 		building: () => building,
 		credentialed: (request) => current_registry()?.credentialed(request) ?? any_credential(request),

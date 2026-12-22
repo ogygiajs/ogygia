@@ -94,6 +94,10 @@ export interface RegionClaim {
 	/** a public hole's shared-cache lifetime in seconds; `''` `'0'` for a hole inside one (everyone's address, its visitor's answer); absent or `''`
 	 *  for any other hole */
 	smax?: string;
+	/** The names of the varies the page had read by the mint, when it had read a keyed vary and an
+	 *  owner keeps views (server/view.ts `seen_field`): its hole's view leaves them out. Absent or
+	 *  `''` otherwise. */
+	seen?: string;
 }
 
 // A capability per secret and lateness (a renewal checks an expired one): both process constants.
@@ -135,7 +139,9 @@ export const claim_fields = (c: RegionClaim): string[] => [
 	c.ttl,
 	c.render,
 	c.wakes,
-	...(c.smax ? [c.smax] : [])
+	// (`seen` follows a `smax` field, empty or not, so the two never read as each other)
+	...(c.smax || c.seen ? [c.smax ?? ''] : []),
+	...(c.seen ? [c.seen] : [])
 ];
 
 /** Two lowercase-hex strings of one length, compared in constant time. */

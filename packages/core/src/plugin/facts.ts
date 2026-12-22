@@ -25,8 +25,9 @@ export interface RequestFacts {
 	/** The page streams load promises after the document. */
 	streamed: boolean;
 	/** What the render left undone, the first named (the app's pass cut short by a cancelled request,
-	 *  an element it could not render), or null when it is whole. A cut render still goes out to its
-	 *  visitor, but is never kept for another. */
+	 *  an element it could not render; a stream the visitor left, `stream_left`, or one an error card
+	 *  went out in, `stream_card`), or null when it is whole: for a streamed answer, null means it
+	 *  closed whole. A cut render still goes out to its visitor, but is never kept for another. */
 	cut: string | null;
 	/** The response belongs to one browser (devtools switched on for it): never store or share it. */
 	private: boolean;
@@ -53,7 +54,8 @@ export interface RequestFacts {
 	 *  writes it. */
 	grant: Grant | 'refused' | null;
 	/** The `cache-control` the app set, recorded before any plugin's `response` stage (null: none);
-	 *  undefined on an answer Kit did not render (core reads the answer's own then). */
+	 *  undefined on an answer Kit did not render (core reads the answer's own then); `'kit_default'`
+	 *  on a remote call's answer, whose `private, no-store` is Kit's stamp, not the app's word. */
 	appCacheControl?: string | null;
 	/** What the edge that forwarded this request keyed it on (its `og-key`), honoured only when
 	 *  `edgeProof` holds; null otherwise. Set by the page store. */
