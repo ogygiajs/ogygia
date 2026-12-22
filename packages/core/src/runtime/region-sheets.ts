@@ -1,9 +1,13 @@
-import { rootLife, type Life, type Run } from '@ogygia/machine';
+import type { Life, Run } from '@ogygia/machine';
 import { ISLAND_SHEETS_EXPORT } from '../contract/island-sheets.ts';
 import { connected_regions } from './connected.ts';
 import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { runtime_session } from './session.ts';
 import { resolved_urls } from './resolved-url.ts';
+import { warn } from '../messages/core.ts';
+
+const RULES =
+	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
 type SheetStates = {
 	loading: {};
@@ -104,8 +108,10 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
 
 /**
  * The sheets island files' loads bring, by URL: what each module lists, the head link that stands
- * for each URL once claimed, what each region runs, and the URLs listed with no link claimed yet
- * (a dynamic import's CSS comes when the import runs), watched for in the head while there are any.
+ * for each URL once claimed, what each region runs, and the URLs listed with no stylesheet link in
+ * the head yet (a dynamic import's CSS comes when the import runs). Those are watched for while
+ * there are any, by the page on screen: a URL whose link comes, whoever owns it, is no longer
+ * wanted, and the watch for one that never comes ends with the page.
  */
 export class CodeSheets {
 	readonly #brought_by = new WeakMap<object, readonly string[]>();
@@ -122,11 +128,11 @@ export class CodeSheets {
 		this.#brought_by.set(module as object, hrefs);
 		for (const href of hrefs) if (!this.#links.has(href)) this.#wanted.add(href);
 		this.#claim_wanted();
-		if (this.#wanted.size > 0) this.#watch ??= this.#watch_head();
+		this.#watch_head();
 	}
 
-	/** `region` runs `module`: it uses the sheets the module lists, and one a navigation took out
-	 *  goes back. */
+	/** `region` runs `module`: it uses the sheets the module lists, one a navigation took out goes
+	 *  back, and one still to come is watched for on this page too. */
 	use(region: Element, module: object): void {
 		const hrefs = this.#brought_by.get(module);
 		if (hrefs === undefined) return;
@@ -135,6 +141,7 @@ export class CodeSheets {
 			const s = this.#links.get(href);
 			if (s !== undefined && !s.isConnected) this.#links.set(href, place_sheet(s, { href }));
 		}
+		this.#watch_head();
 	}
 
 	/** Add the head links `region` uses to `used`. */
@@ -147,41 +154,43 @@ export class CodeSheets {
 		}
 	}
 
-	#claim(link: HTMLLinkElement): void {
-		if (!STYLESHEET_REL_RE.test(link.getAttribute('rel') ?? '')) return;
-		const session = runtime_session;
-		if (session.page_head.has(link) || session.island_head.has(link)) return;
-		link.setAttribute(OGYGIA_REGION_CSS, '');
-		session.claim_page_head(link);
-		this.#links.set(link.href, link);
-		this.#wanted.delete(link.href);
-	}
-
 	#claim_wanted(): void {
-		for (const n of document.head.children)
-			if (n.localName === 'link' && this.#wanted.has((n as HTMLLinkElement).href))
-				this.#claim(n as HTMLLinkElement);
+		const session = runtime_session;
+		for (const n of document.head.children) {
+			const href = (n as HTMLLinkElement).href;
+			if (n.localName !== 'link' || !this.#wanted.has(href)) continue;
+			if (!STYLESHEET_REL_RE.test(n.getAttribute('rel') ?? '')) continue;
+			this.#wanted.delete(href);
+			if (session.page_head.has(n) || session.island_head.has(n)) continue;
+			n.setAttribute(OGYGIA_REGION_CSS, '');
+			session.claim_page_head(n);
+			this.#links.set(href, n);
+		}
 		if (this.#wanted.size > 0) return;
 		this.#watch?.close();
 		this.#watch = null;
 	}
 
-	#watch_head(): Life {
-		const owner = rootLife('code sheets head watch');
+	#watch_head(): void {
+		if (this.#wanted.size === 0 || (this.#watch !== null && !this.#watch.closed)) return;
+		const owner = runtime_session.visit.scope.child();
 		owner
 			.watch(new MutationObserver(() => this.#claim_wanted()))
 			.observe(document.head, { childList: true });
-		return owner;
+		this.#watch = owner;
 	}
 }
 
 function listed_sheets(module: unknown, file: string): readonly string[] {
 	if (typeof module !== 'object' || module === null) return [];
 	const list = (module as Record<string, unknown>)[ISLAND_SHEETS_EXPORT];
-	if (!Array.isArray(list)) return [];
+	if (list === undefined) return [];
+	if (!Array.isArray(list) || list.some((href) => typeof href !== 'string')) {
+		if (RULES) warn('island_sheets_unread', { file });
+		return [];
+	}
 	const out: string[] = [];
 	for (const href of list) {
-		if (typeof href !== 'string') return [];
 		const url = resolved_urls.resolve(href, file);
 		if (url !== null) out.push(url.href);
 	}
@@ -197,10 +206,11 @@ const code_sheets = new CodeSheets();
  * else owns becomes a page-owned region sheet, now or when the preloader adds it later, for the
  * regions that run the module: in while one of them is on the page, out after a navigation that
  * leaves none (#966). A link with another URL is not this file's, whatever loads at the same time
- * (#3068). A module that lists none, or lists them in a shape other than an array of strings (dev,
- * whose CSS is no link; a peer's build from before the list, or after a change to it), claims no
- * sheet: what its load added stays the page's third party's, as a router keeps any head node it
- * did not place (test/browser/region-sheets-place.test.ts).
+ * (#3068). A module that lists none (dev, whose CSS is no link; a peer's build from before the
+ * list), or lists them in a shape other than an array of strings (a peer's build after a change to
+ * it: `island_sheets_unread` in dev and rules builds), claims no sheet: what its load added stays
+ * the page's third party's, as a router keeps any head node it did not place
+ * (test/browser/region-sheets-place.test.ts, test/browser/region-sheets-watch.test.ts).
  */
 export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T> {
 	if (typeof document === 'undefined') return loading;

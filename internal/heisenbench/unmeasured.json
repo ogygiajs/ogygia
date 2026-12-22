@@ -3577,16 +3577,12 @@
 			"reason": "browser only (a live head, links, a MutationObserver): one map read per URL the region's module lists, inside the navigation's sheets_in_use; packages/core/test/browser/nav-code-sheet-own-load.test.ts runs it in three engines (#3068)"
 		},
 		{
-			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #claim",
-			"reason": "browser only (a live head, links, a MutationObserver): constant work on one live link (not cloneable); packages/core/test/browser/nav-code-sheet-own-load.test.ts runs it in three engines (#3068)"
-		},
-		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #claim_wanted",
-			"reason": "browser only (a live head, links, a MutationObserver): one pass over the head's children per island file loaded, and per head change while a listed URL has no link yet; packages/core/test/browser/nav-code-sheet-late.test.ts runs it in three engines (#3068)"
+			"reason": "browser only (a live head, links, a MutationObserver): one pass over the head's children per island file loaded, and per head change while a listed URL has no stylesheet link yet, claiming the unowned ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-watch.test.ts run it in three engines (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #watch_head",
-			"reason": "browser only (a live head, links, a MutationObserver): makes one root life and one MutationObserver, once while listed URLs wait for their links; packages/core/test/browser/nav-code-sheet-late.test.ts runs it in three engines (#3068)"
+			"reason": "browser only (a live head, links, a MutationObserver): makes one child life of the page's visit and one MutationObserver, once per page while listed URLs wait for their links; packages/core/test/browser/region-sheets-watch.test.ts runs it in three engines (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #watch_head > MutationObserver:0~1b9750",
@@ -12399,6 +12395,26 @@
 		{
 			"id": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe",
 			"reason": "browser only: makes the Record tab's one probe flights, constant work"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > island_sheets_unread > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > island_sheets_unread > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > use",
+			"reason": "browser only (a live head, links, a MutationObserver): one WeakMap read and write, and one map read per URL the module lists, once per region that runs an island file; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#3068)"
+		},
+		{
+			"id": "packages/compiler/src/link/island-sheets.ts > island_sheets",
+			"reason": "build time, once per island file of a client build: walks the chunks the file imports, dynamic imports too, each once; proven in packages/compiler/test/island-sheets.test.ts (#3068)"
+		},
+		{
+			"id": "packages/compiler/src/link/island-sheets.ts > add_island_sheets",
+			"reason": "build time, once per client build: one island_sheets and one line split of the file's code per island file; proven in packages/compiler/test/island-sheets.test.ts and island-sheets-build.test.ts (#3068)"
 		}
 	]
 }

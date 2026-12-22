@@ -43,9 +43,10 @@ export function island_sheets(
 
 /**
  * Give each island file in `islands` (file names in `bundle`) that brings CSS its list as the
- * `__og_css` export (`@ogygia/core/contract` `ISLAND_SHEETS_EXPORT`), added at the end of its code
- * so no line before it moves and its source map stays true. The runtime claims the head links with
- * exactly these URLs for the regions that run the file (#3068).
+ * `__og_css` export (`@ogygia/core/contract` `ISLAND_SHEETS_EXPORT`), added after its last line of
+ * code, before the `//# sourceMappingURL` and `//# debugId` comments the bundler ended it with
+ * (tools read those only at the end), so no mapped line moves and its source map stays true. The
+ * runtime claims the head links with exactly these URLs for the regions that run the file (#3068).
  */
 export function add_island_sheets(
 	bundle: Record<string, SheetChunk>,
@@ -55,11 +56,14 @@ export function add_island_sheets(
 		const chunk = bundle[file];
 		if (chunk?.type !== 'chunk' || typeof chunk.code !== 'string') continue;
 		const list = island_sheets(bundle, file);
-		if (list.length > 0)
-			chunk.code = [
-				chunk.code,
-				`export const ${ISLAND_SHEETS_EXPORT} = ${JSON.stringify(list)};`,
-				''
-			].join('\n');
+		if (list.length === 0) continue;
+		const lines = chunk.code.split('\n');
+		let at = lines.length;
+		while (at > 0 && (lines[at - 1] === '' || TRAILING_COMMENT_RE.test(lines[at - 1]))) at--;
+		lines.splice(at, 0, `export const ${ISLAND_SHEETS_EXPORT} = ${JSON.stringify(list)};`);
+		if (lines.at(-1) !== '') lines.push('');
+		chunk.code = lines.join('\n');
 	}
 }
+
+const TRAILING_COMMENT_RE = /^\/\/# (?:sourceMappingURL|debugId)=/;

@@ -3,4 +3,4 @@
 '@ogygia/compiler': patch
 ---
 
-A stylesheet an island file's load brings is claimed by URL from the list the build gives that file, so two islands loading at once keep only their own sheets, and an island sharing an already-loaded sheet keeps it.
+Island files claim their stylesheets by the URLs their build lists, so islands loading at once keep only their own sheets and a shared, already-loaded sheet stays; a list in another shape warns `island_sheets_unread`.

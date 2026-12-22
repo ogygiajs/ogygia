@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { dedent } from '@ogygia/core/contract';
 import { add_island_sheets, island_sheets, type SheetChunk } from '../src/link/island-sheets.ts';
 
 const chunk = (over: Partial<SheetChunk>): SheetChunk => ({ type: 'chunk', code: 'x;', ...over });
@@ -57,5 +58,26 @@ describe('add_island_sheets', () => {
 		]);
 		expect(bundle['og-region.b.js'].code).toBe('x;');
 		expect(bundle['other.js'].code).toBe('x;');
+	});
+
+	test('the list goes before the source map and debug id comments a built file ends with', () => {
+		const bundle: Record<string, SheetChunk> = {
+			'og-region.a.js': chunk({
+				code: dedent`
+					x;
+					//# debugId=1
+					//# sourceMappingURL=og-region.a.js.map
+				`,
+				viteMetadata: { importedCss: ['assets/a.css'] }
+			})
+		};
+		add_island_sheets(bundle, ['og-region.a.js']);
+		expect(bundle['og-region.a.js'].code?.split('\n')).toEqual([
+			'x;',
+			'export const __og_css = ["./assets/a.css"];',
+			'//# debugId=1',
+			'//# sourceMappingURL=og-region.a.js.map',
+			''
+		]);
 	});
 });

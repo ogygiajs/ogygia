@@ -2,7 +2,8 @@ import { afterEach, expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { build, type Rollup } from 'vite';
+import { build, type Rolldown } from 'vite';
+import { dedent } from '@ogygia/core/contract';
 import { add_island_sheets, type SheetChunk } from '../src/link/island-sheets.ts';
 
 let root = '';
@@ -17,7 +18,10 @@ test('an island file built with source maps keeps its sourceMappingURL comment l
 	fs.writeFileSync(path.join(root, 'src/island.css'), '.note { color: red; }\n');
 	fs.writeFileSync(
 		path.join(root, 'src/island.js'),
-		"import './island.css';\nexport default () => 'island';\n"
+		dedent`
+			import './island.css';
+			export default () => 'island';
+		`
 	);
 	const out = (await build({
 		root,
@@ -42,8 +46,10 @@ test('an island file built with source maps keeps its sourceMappingURL comment l
 				preserveEntrySignatures: 'exports-only'
 			}
 		}
-	})) as Rollup.RollupOutput;
-	const island = out.output.find((o): o is Rollup.OutputChunk => o.type === 'chunk' && o.isEntry)!;
+	})) as Rolldown.RolldownOutput;
+	const island = out.output.find(
+		(o): o is Rolldown.OutputChunk => o.type === 'chunk' && o.isEntry
+	)!;
 	const lines = island.code.trimEnd().split('\n');
 	expect(lines.at(-1)).toMatch(/^\/\/# sourceMappingURL=/);
 	expect(lines.some((l) => l.startsWith('export const __og_css = ['))).toBe(true);
