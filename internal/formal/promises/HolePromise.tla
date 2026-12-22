@@ -12,16 +12,17 @@ ForIt(painted, for_addr, for_visit, addr, visit) == painted => (for_addr = addr 
 \* on screen": what is on screen changes only when an answer lands.
 OnlyAnAnswerChangesIt(changed, landed) == changed => landed
 
-\* holes.md: "an answer that lands from anywhere ends the hole's own waiting (a retry it waited for is
-\* called off)" and "a failed fetch only retries while nothing for its address is on screen".
+\* holes.md: "an answer for its address that lands from anywhere ends the hole's own waiting (a retry
+\* it waited for is called off)" and "a failed fetch only retries while nothing for its address is on
+\* screen".
 NoRetryOverAnswer(retrying, answered) == retrying => ~answered
 
 \* holes.md: "a hole that leaves the page drops its schedules, its retry, and its place in a shared
 \* fetch"; 5.5: "its teardown moves it to `idle`".
 LeftAtRest(left, idle) == left => idle
 
-\* holes.md 5.4: "A twin that asks later gets the same refusal from the address without a fetch":
-\* no fetch goes to an address that refused.
+\* holes.md 5.4: a refusal nobody heard yet "waits there, and the hole that asks later is refused
+\* too, without a fetch": no fetch goes to an address whose refusal waits there.
 RefusalStays(at_refused) == ~at_refused
 
 \* AGENTS.md: "Every failure is handled with a reason or reported with a message code." A

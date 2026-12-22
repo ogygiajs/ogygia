@@ -387,6 +387,7 @@ state graph, and after each step compares what the code shows with the design's 
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
 | PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                        | 2573   | 9434  | 28126  | 11974 |
+| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice         | 632    | 1422  | 2958   | 1161  |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
@@ -397,6 +398,7 @@ state graph, and after each step compares what the code shows with the design's 
 | PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 1128   | 541   |
 | DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 2006   | 594   |
 | ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 901   | 2336   | 1152  |
+| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival   | 17289  | 36115 | 65747  | 27876 |
 | RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 12571  | 5305  |
 | SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424   | 1485  |
 | PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 24946  | 11931 |
@@ -750,6 +752,30 @@ sent by hand when the design hears it (the browser's own are stopped, so the ord
 design's). After each step it compares where the page is, the anchoring, the timers set, the
 frames asked for, whether the observer watches, and the listeners the hold keeps. Its walks take
 under a second; its forks and walks told apart run in `formal-rig`.
+
+The hole's rig, RegionHole, runs in all three engines, in core's browser project: the code it walks
+is the real region element (`core.ts`: its `hole` and `hole-answer` machines, its binding to an
+address, its fetch and its failures) over the real frame store. Each walk has a store and a hole of
+its own, `when="interaction"` so its schedule fires only at the design's step (a `pointerdown` in
+it), in a static held region whose tick re-mints it as a refresh does (the live program moves its
+`endpoint` and renews it). The app's steps are real: the hole put in the region and taken out, the
+press, the tick, an answer written at its address (`write`, as a twin, a batch or a command
+writes). Every request is held until the design lands it (an answer, a 204, a 500, or a whole
+document, which the hole refuses), and one called off rejects as the browser rejects it. The
+page's retries are the rig's (`runtime_session.visit.retries`, PageRetry's to design): a hole that
+waits for the page's try waits until the design tries or gives it up. After each step it compares
+whether the hole is in the page, its hole machine (and its tries while armed, fetching or
+retrying), its hole-answer machine, what it shows (its fallback or an address's answer), the
+addresses asked for in order, the requests still out (only the hole's own), whether it waits for
+the page's try, and how many times `holeFailed` told its failure, against each time the design's
+`told` turns true. A page whose try never comes (`retry_timer_lost`) is not one it sees: it gives
+the page's try by hand. Its sizes are the code's tries (`region_fetch`'s three) and a fetch for
+each, so a hole's last try with nothing for its address up fails it, told, against the code:
+there a failure and a refusal reach the same state, and the rig lands a failure (so too where
+either rests under an answer for its address). It walks the code as it is today: a hole put back
+with an old address's answer, whose fetch failed, stays retrying when the page's try comes
+(`put_back_retry_lost`, #3066), planted. Its walks take half a minute to two minutes an engine;
+its forks and walks told apart run in `formal-rig`.
 
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
@@ -1210,6 +1236,54 @@ only the lone holes go or keeping its spend, a give-up letting only the first ho
 that keeps its holes in the page's list, no deadline,
 and a calm page that starts no wait for a failure; each was caught.
 
+The page lookup rig, PageLookup, runs in Node beside HydrateDrain's and walks the real page lookups
+of a process (`Lookups.look_up`, its waiter, `settle` and the write-off in
+`packages/core/src/server/render-page.ts`, with `lookup_opened`, `answering_lookup` and
+`lookup_fetched` in `page-facts.ts`). Each lookup is a hole request of its own for a page of its own,
+asked through `prepare_render_page` as the islands endpoint asks. Kit's fetch is the rig's, as Kit
+runs its own data request: ogygia's handle answers it (`answering_lookup`) with the upstream's
+answer, which waits on a gate the rig opens at the design's step (Kit data, or a 503 for a failed
+load), and an abort rejects the fetch at once while the answer runs on. The code's cap is
+`PAGE_LOOKUPS_AT_ONCE` (8), not the design's `Max`, so each walk starts with the other places held
+by loads of the rig's own lookups that gave up and never end or get written off: the places free and
+the places held by given-up loads are then the design's. Every timer is held and named by what set
+it (the line's deadline in the queue, a lookup's deadline or its load's write-off in `look_up`), and
+fired only at the design's step. The design gives up lookups in any order, which one clock and one
+5 s deadline cannot, so each walk's lookups ask at times set apart in the order its deadlines come;
+a lookup's deadline timer must be due exactly at its deadline, and the line's by then. The design
+takes a request that ends and a deadline as one step, so every walk is walked twice, giving up by
+the request at even steps and by the deadline at odd ones, then the other way round. After each
+step it compares each lookup (idle, waiting, loading, answered, or the miss it said, which tells a
+stuck miss, a failed load, a request that ended, a deadline in line and a deadline while loading
+apart), its load (started, running, given up holding its place, written off, ended), whether its
+data request was aborted, its deadline and write-off timers, the write-off said, the places held
+and the line's timer. It walks two sizes. At 3 lookups and 1 place (the
+model's `rig`), a load freed but still counted as given up shows; at 2 places it never does, since
+a fourth lookup would have to ask. At 1 place the rig's own loads hold every other place and never
+end, so no load ends while another of the design's holds its place; the test walks 2 lookups and 2
+places too (49 states, 98 steps, 182 pairs, 74 walks, under a second), where one does. Every load's
+data request is answered by ogygia's handle: a load whose handle never answers frees its place once
+Kit's fetch settles, which an abort settles at once, so its give-up and its end are one step, and
+that branch is `render-page-bounded.test.ts`'s. Its walks (about 10 s)
+run in core's `node` project on every pull request; its forks and its walks told apart
+(`formal-page-lookup-forks.test.ts`, `formal-page-lookup-apart.test.ts`) run in the `formal-rig`
+job's first part with HydrateDrain's. `no_deadline` and `no_write_off` are `unseen`: each only takes
+a step away (and a request that ends takes the deadline's steps), and the rig's own walks compare
+both timers at every step. The 60 s write-off fires by the step alone and the clock goes back between
+steps, so the waits' lengths are `render-page-bounded.test.ts`'s. The rig found the design and the
+code the same. It was proved by breaking the real code by hand: a stuck process seen one load late,
+or with one given-up load too few, or never; a lookup in line with no deadline; a given-up load not
+counted given up; a give-up that does not abort; an answered lookup counted given up; a place never
+released; a load freed but still counted given up; no write-off timer; a write-off that frees
+nothing; no deadline while loading; a deadline counted from the load's start; a request that ends
+and does not settle its loading lookup or leaves its lookup in line; a lookup gone from the line
+saying the wrong miss; an answer that frees no place; a settled fetch that frees the place while the
+handle still answers, or a handle answering not marked; an answer that closes the newest open
+place, not its own, while its own is open (only at 2 places); and a give-up that frees its place at
+once.
+Each was caught. A lookup that ignores the line when it looks for a free place was not: a lookup
+waits in line only while every place is held, so it is the same code.
+
 The late stream's rig, LateStream, runs in Node in the router's own tests and walks the real
 `stream_document`, `until_drained`, `merge_chunks`, `page_slot_chunks` and `late_region_chunks`
 (`packages/router/src/stream.ts`), composed as router.ts composes them. The page generator is the
@@ -1264,10 +1338,10 @@ by construction and hears nothing from another plugin's failed `writeBundle`, so
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
-HydrateDrain, PageRetry, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
-ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
+HydrateDrain, PageRetry, PageLookup, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+ScrollHold, RegionHole, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
-CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole and PageLookup
+CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models
 are unrigged.
 
 ## Read a trace
@@ -1387,14 +1461,22 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   its hydrate in `live-program.ts`; `region-rerender-said.test.ts` holds it, no design does), a
   region nested in another's island, or a lake around the region.
 - **RegionHole** (`designs/RegionHole.tla`, from `flows/holes.md`): a hole's fetches, a twin's
-  answer, a write at its address, a refresh, a retry and a fresh mint of its address. It says an
-  answer painted is for the hole's address now (`ForIt`), only an answer changes what it shows
-  (`OnlyAnAnswerChangesIt`), no retry runs over an answer (`NoRetryOverAnswer`), a hole off the
-  page is at rest (`LeftAtRest`), no fetch goes to an address that refused (`RefusalStays`, 5.4),
-  a hole that failed has said so (`FailureTold`), only a hole with no answer for its address on
-  screen fails (`FailsOnlyUnanswered`, 5.3, 5.10), a STALE failure says nothing
-  (`ToldOnlyItsOwn`, 5.7), and a fetch settles (`Settles`). An answer from anywhere may land while
-  the hole's own fetch is out. It does not say yet: twins as holes of their own (5.5, a twin that
+  answer, a write at its address, a retry and a refresh that re-mints its address, over the frame
+  store's newest answer at each address. It says an answer painted is for the hole's address now
+  (`ForIt`), only an answer changes what it shows (`OnlyAnAnswerChangesIt`), no retry runs over an
+  answer for its address (`NoRetryOverAnswer`), a hole off the page is at rest (`LeftAtRest`), a
+  hole that failed has said so (`FailureTold`), only a hole with no answer for its address on
+  screen fails (`FailsOnlyUnanswered`, 5.3, 5.10), a STALE failure says nothing (`ToldOnlyItsOwn`,
+  5.7), and a fetch settles (`Settles`). An answer from anywhere may land while the hole's own fetch
+  is out; the store keeps it, a hole bound to the address paints it, and the hole's own answer that
+  lands later is older and dropped. Its steps are the code's, as its rig walks them: the schedule
+  fires only while armed; a refresh fetches the new address at once (a revalidate) when the hole is
+  bound to one, and only moves it when not; a hole put back with nothing for its address asks it at
+  once; a fetch the hole no longer waits on was called off, so it lands as nothing. Its refusal is
+  a final one, and is not held at the address once the hole heard it (5.4, #1752): the next ask
+  there fetches; a refusal held for a later ask is the page's early start's, which nobody heard
+  (`early-holes.test.ts`), and a 403 naming another build, asked once more, is left out. It does
+  not say yet: twins as holes of their own (5.5, a twin that
   leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding
   5.5 needs the design over several holes sharing a flight per address), `offline` (a fetch that
   fails while the browser is offline waits for `online`), batches (one fetch for many holes) and
@@ -1402,12 +1484,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the page's try (#2394) or is given up with the page's other waiting holes (`retrying -> failed`);
   `MaxTries` stands for the policy's tries as one hole sees them, and the page's shared budget, its
   batch of waiting holes and the try a hole hands back are PageRetry's. An answer is painted with
-  the address its fetch asked, and a hole put back with an answer for an address it was re-minted
-  away from arms its schedule (`Connects`, 5.10); since `Fires` also stands for a refresh and may
-  fire from `idle`, no property tells the two apart, and the code's asking is the test's
-  (hole-lifecycle › a re-minted hole taken off and put back…). A frame its old address handed before a re-mint
-  and still queued paints in the code, where the design calls it STALE and paints nothing (5.8):
-  the code records it for its old address, so `FailsOnlyUnanswered` holds; the paint is #3055.
+  the address its fetch asked. A frame its old address handed before a re-mint and still queued,
+  or still waiting for its sheets or `answerParsed`, is STALE in the code as in the design: it
+  paints nothing (`ForIt`, 5.8; hole-lifecycle › an answer from its old address that lands after a
+  re-mint paints nothing…).
 - **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's
   failed holes waiting for its one try (`runtime/hole-retries.ts`, the `page-retry` machine), over
   three holes that ask alone or ride a batch, the policy's tries and the page's budget. The try
@@ -1559,9 +1639,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`Settles`, `PlaceComesBack`). It does not count time (the 5 s deadline and the 60 s write-off
   are one step each, the write-off taken only once its lookup gave up), the answer's data, the
   miss lines' window, or a data request ogygia's handle never answers (its place goes back once
-  Kit's fetch settles: one that ends). No rig walks it: each lookup's deadline and each load's
-  write-off are timers on one clock, so a test cannot fire one without the others in an order the
-  design picks (`render-page-bounded.test.ts` holds the orders time allows).
+  Kit's fetch settles: one that ends). Its rig asks each lookup at a time set apart in the order its
+  walk's deadlines come, so one clock fires them in any order the design picks (above).
 
 ## The compiler's designs
 

@@ -2214,7 +2214,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'RegionHole',
 		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
-		states: 11423,
+		states: 3261,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',
@@ -2223,7 +2223,7 @@ export const MODELS: readonly Model[] = [
 			MaxArrivals: '1'
 		},
 		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold', 'FailsOnlyUnanswered'],
-		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'RefusalStays', 'ToldOnlyItsOwn'],
+		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'ToldOnlyItsOwn'],
 		liveness: ['Settles'],
 		bugs: [
 			{
@@ -2257,11 +2257,6 @@ export const MODELS: readonly Model[] = [
 				what: "a failed fetch waits for the page's try, but the page's wait never ends (no try, no give-up), so the hole waits for ever"
 			},
 			{
-				name: 'refusal_forgotten',
-				breaks: 'RefusalStays',
-				what: 'an address that refused is asked again: a hole there later fetches it instead of being refused at once'
-			},
-			{
 				name: 'fail_untold',
 				breaks: 'FailureTold',
 				what: 'a hole out of tries fails without a word'
@@ -2280,11 +2275,37 @@ export const MODELS: readonly Model[] = [
 				name: 'refused_keeps_fetching',
 				breaks: DEADLOCK,
 				what: 'a refused answer leaves the hole fetching with no fetch out, so it never fails or retries'
+			},
+			{
+				name: 'put_back_retry_lost',
+				breaks: 'Settles',
+				what: "a hole put back with an old address's answer, whose fetch failed, is not tried again when the page's try comes: it stays retrying (#3066)"
 			}
 		],
-		today: [],
-		unrigged:
-			'no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand (#2462)'
+		today: [{ bug: 'put_back_retry_lost', issue: 3066 }],
+		unread: {
+			'HolePromise!RefusalStays':
+				"a refusal stays at its address only until a caller hears it (frame-store.ts `ensure`, #1752): every fetch here is the hole's own, heard by it or called off with it, so none stays; the page's early start, which nobody heard yet, is test/browser/early-holes.test.ts's"
+		},
+		rig: {
+			sizes: {
+				Addresses: '{"a1", "a2"}',
+				MaxVisits: '2',
+				MaxFetches: '3',
+				MaxTries: '3',
+				MaxArrivals: '1'
+			},
+			rests: (s) =>
+				s.current === 0 &&
+				s.hole !== 'retrying' &&
+				Object.values(s.fetch as Record<string, { state: string }>).every((f) => f.state !== 'out'),
+			test: 'packages/core/test/browser/formal-region-hole.test.ts',
+			apart: 'packages/core/test/browser/formal-region-hole-apart.test.ts',
+			unseen: {
+				retry_timer_lost:
+					"the rig gives the page's try by hand, so a page whose try never comes is not one it sees (the model holds it, by Settles)"
+			}
+		}
 	},
 	{
 		name: 'PageRetry',
@@ -2824,8 +2845,18 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"no rig drives the page lookups yet: each lookup's deadline and each load's write-off are timers on one clock, so a test cannot fire one without the others in the order the design picks; render-page-bounded.test.ts holds the orders time allows, and `today` is read from render-page.ts by hand"
+		rig: {
+			sizes: { N: '3', Max: '1' },
+			rests: () => true,
+			test: 'packages/core/test/formal-page-lookup.test.ts',
+			apart: 'packages/core/test/formal-page-lookup-apart.test.ts',
+			unseen: {
+				no_deadline:
+					"it only takes the deadline's step away, and a request that ends takes the same steps, so the design with it takes no step the design without it does not: the rig compares each lookup's deadline timer at every step (one while it loads, the line's while it waits), so code that set none differs on the rig's own walks",
+				no_write_off:
+					"it only takes the write-off's step away, so the design with it takes no step the design without it does not: the rig compares each load's write-off timer at every step (one while it runs or holds its place given up), so code that set none differs on the rig's own walks"
+			}
+		}
 	},
 	{
 		name: 'DevServers',
