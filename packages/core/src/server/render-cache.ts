@@ -1,11 +1,12 @@
 import { noop, STALE } from '@ogygia/machine';
 import { UNNAMED_FACTS, type Reads } from '../plugin/reads.ts';
-import type { Resource, Ticket, VaryReads } from '../plugin/vary.ts';
+import type { Resource, Ticket } from '../plugin/vary.ts';
 import { KitRequestStore } from './kit-request-store.ts';
 import { trace_reads } from './read-trace.ts';
 import { vary_key } from './vary-key.ts';
 import { memory_backend } from './vary-memory.ts';
-import { ticket_answer, vary_stores, type CoreVaryStore } from './vary-store.ts';
+import { app_stores } from './app-stores.ts';
+import { ticket_answer, type vary_stores, type CoreVaryStore } from './vary-store.ts';
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ENTRIES = 500;
@@ -77,9 +78,6 @@ function request_of(): Request {
  *  process has one then. */
 const NO_REQUEST = new Request('http://region.invalid/');
 
-/** The keyed varies a render's read set holds, when it holds them. */
-const varies_of = (reads: Reads): VaryReads['varies'] => (reads as Partial<VaryReads>).varies;
-
 export class RegionCache {
 	readonly store: CoreVaryStore<RegionRender>;
 	readonly #backend: ReturnType<typeof memory_backend<RegionRender>>;
@@ -127,7 +125,7 @@ export class RegionCache {
 				// (a render too heavy to keep is answered and not kept)
 				const kept = answer !== null && weigh(answer.html) <= MAX_BYTES ? answer : null;
 				const unkeyed = unkeyed_read(reads, key);
-				await t.settle(kept, { perVisitor: unkeyed, varies: varies_of(reads) }, []);
+				await t.settle(kept, { perVisitor: unkeyed, varies: reads.varies }, []);
 			})();
 			// a failure is the render's answer: every call it answers rejects with it
 			work.then(noop, (error: unknown) => ticket_answer(t, { error }));
@@ -160,7 +158,7 @@ export class RegionCache {
 	}
 }
 
-const regions = region_cache(vary_stores({ owner: () => undefined, build: () => '' }));
+const regions = region_cache(app_stores());
 
 /** Cache key for a region render — id + props payload + session seal (+ the page and the tag of its
  *  looked-up facts, for a tree that reads `page.data`). `exp`/`sig` (which rotate per mint) and `ttl`

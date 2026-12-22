@@ -1,5 +1,6 @@
 /**
- * THE VARY STORE'S TYPES (internal plugin API): what a cache that keeps renders per vary values
+ * THE REQUEST MODEL'S TYPES (internal plugin API): a vary's owner and what it gives core (its
+ * carriers, the state it persists), and the vary store's: what a cache that keeps renders per vary values
  * gives core (its backend) and gets from it (a store: `get`, `walk`, `evict`, and the ticket a miss
  * renders under). Core's own code is `server/vary-store.ts`; the region render cache, the page store
  * and the peer-doc cache are its instances.
@@ -7,22 +8,112 @@
  * Times are epoch milliseconds, and so is every entry's `ttl`; only `MetaStore.put`'s `ttl` is in
  * seconds, as a lease's is.
  */
-import type { Stale } from '@ogygia/machine';
+import type { Scope, Stale } from '@ogygia/machine';
+import type { ServerApp } from './index.ts';
 
 export type { Stale };
 
-/** What a vary store needs of a vary's owner: its value for a request, and when that value may
- *  change on its own. The rest of an owner (its carriers, what it persists, its views) is the
- *  request model's. */
+/** A vary's owner: the whole authority for its family of varies (one per prefix, given to
+ *  `ogygia.handle({ vary: { owners } })` through its plugin's `ownerHandle`). A vary store asks it
+ *  for a vary's value and when that value may change on its own; the answer path asks it for the
+ *  state it persists; a view tells it which of its varies were read. */
 export interface VaryOwner {
-	/** 'flag@main:', 'cookie:', 'header:', 'visitor:' … the varies it owns start with it. */
+	/** 'flag@main:', 'cookie:', 'header:', 'visitor:' … the varies it owns start with it. Two
+	 *  owners claiming overlapping prefixes, or one cookie in two owners' `cookies`, are refused
+	 *  with `vary_owner_twice` when the handle is made. */
 	readonly prefix: string;
+	/** Cookies this owner reads only unobserved: its state and carriers. Never a credential to a
+	 *  store; an app `cookies.get` of one is still an observed per-visitor read. Trailing `*` =
+	 *  prefix. */
+	readonly cookies?: readonly string[];
 	/** The vary's value for `request`, before any render. undefined: cannot know (the lookup is a
 	 *  miss, the render is per-visitor for it). Absent: the owner's varies are never keyed. */
 	recompute?(request: Request, name: string): string | undefined | Promise<string | undefined>;
+	/** What carries the vary, whatever its value: how a shared cache derives this vary's value
+	 *  alone from the request (`edge`), and whether it crosses a federation hop (`hop`). A carrier
+	 *  is given only for a vary its owner can recompute. */
+	carrier?(name: string): Carrier | undefined;
 	/** The next instant (epoch ms) at which `recompute(name)` may stop returning `value` without any
-	 *  input changing: a scheduled start or end. Every vary store caps its lifetimes at it. */
+	 *  input changing: a scheduled start or end. The verdict and every vary store cap their
+	 *  lifetimes at it. */
 	changesAt?(name: string, value: string): number | undefined;
+	/** Request inputs under which `recompute(name)` returns `value`, for a refresh or a warm request
+	 *  the page store makes itself; `undefined` = not producible. Never sent to a browser.
+	 *  `recompute` under the request inputs `inputs(name, value)` gives `value` back. */
+	inputs?(
+		name: string,
+		value: string
+	):
+		| {
+				cookies?: Readonly<Record<string, string>>;
+				headers?: Readonly<Record<string, string>>;
+		  }
+		| undefined;
+	/** Cookies whose presence means "never answer this request from a shared cache" (QA
+	 *  overrides). Listed in `og-bypass` for the edge. */
+	readonly bypass?: readonly string[];
+	/** The Set-Cookie lines its state needs: called once per answer, when core builds its headers,
+	 *  on every answer path. */
+	persist?(request: Request): readonly PersistLine[];
+	/** The answer was a view: the varies of this owner it read, with values. */
+	viewed?(view: View, varies: ReadonlyMap<string, string | null>): void;
+	/** Once, when the handle that lists this owner is first used: the plugin app and a scope that
+	 *  lives as long as the handle (closed on a dev reload, when the handle is made again). */
+	wire?(app: ServerApp<unknown>, owner: Scope): void;
+}
+
+/** What carries a vary, whatever its value. */
+export interface Carrier {
+	/** The value travels signed in a federation hop's claims, and the peer's owner recomputes it. */
+	readonly hop?: true;
+	/** Ways a shared cache derives the vary's value from the request alone, tried in order; the
+	 *  first that yields a value wins. Each edge source yields that vary's value alone. */
+	readonly edge?: readonly EdgeSource[];
+}
+
+/** One way a shared cache derives a vary's value from the request alone. */
+export type EdgeSource =
+	/** the whole cookie value */
+	| { readonly cookie: string }
+	/** the whole header value */
+	| { readonly header: string }
+	/** one entry of a stored cookie, only at this revision */
+	| { readonly cookie: string; readonly entry: string; readonly revision: number }
+	| {
+			/** A self-contained program run by an interpreter the edge entry registers by `kind`.
+			 *  ≤ 512 bytes serialized. */
+			readonly pure: { readonly kind: string } & Readonly<Record<string, unknown>>;
+			/** The identity cookie it hashes; `mint`: the edge mints it when absent, by the app's
+			 *  `VidMint` (`m` in `og-vary` is its `days`). */
+			readonly key: { readonly cookie: string; readonly mint?: { readonly days: number } };
+	  };
+
+/** One Set-Cookie line an owner's state needs at the answer. */
+export interface PersistLine {
+	name: string;
+	/** `''` with `maxAge` 0 deletes. */
+	value: string;
+	maxAge: number;
+	httpOnly: boolean;
+	sameSite: 'lax' | 'strict' | 'none';
+	/** Default `/`. */
+	path?: string;
+	/** Why this line was written (`first_visit_record`, `stamp_rewrite`, `cleanup`, `mint`): core
+	 *  reports it in `facts.persisted`. */
+	why: string;
+}
+
+/** An answer that was a view, as core hands it to an owner's `viewed`. */
+export interface View {
+	readonly kind: 'document' | 'answer' | 'hole' | 'fragment';
+	readonly prefetch: boolean;
+	readonly status: number;
+	readonly path: string;
+	/** `'edge'`: an edge hit from a CDN log. */
+	readonly served: 'render' | 'store' | 'edge';
+	/** The browser runtime's view id (`x-ogygia-view`) on fetches it made, when views are on. */
+	readonly id?: string;
+	readonly at: number;
 }
 
 /** Every open store. */

@@ -10,6 +10,7 @@
  */
 import { clock } from '@ogygia/machine';
 import { current_facts } from '../plugin/facts.ts';
+import { current_registry } from '../plugin/owners.ts';
 import { capability_expiry } from './endpoint.ts';
 import { document_shared_lifetime, mint_ttl_sec } from './shared-cache.ts';
 
@@ -42,6 +43,16 @@ export interface CapabilityLifetime {
 	readonly renew_window: number;
 }
 
+/** The render running now read a keyed vary (a value its owner recomputes). */
+function read_keyed(): boolean {
+	const registry = current_registry();
+	if (registry === null || !registry.opted) return false;
+	const varies = current_facts()?.reads.varies;
+	if (varies === undefined) return false;
+	for (const [name, value] of varies) if (value !== null && registry.keyed(name)) return true;
+	return false;
+}
+
 export function capability_lifetime(app: LifetimeSettings): CapabilityLifetime {
 	const now_sec = () => Math.floor(clock.wall() / 1000); // wall: epoch expiries signed into URLs
 	return {
@@ -53,7 +64,8 @@ export function capability_lifetime(app: LifetimeSettings): CapabilityLifetime {
 					stored,
 					session,
 					shared: stored || session !== '' ? 0 : document_shared_lifetime(app.request()),
-					region_ttl: app.region_ttl
+					region_ttl: app.region_ttl,
+					keyed: read_keyed()
 				})
 			);
 		},

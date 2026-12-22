@@ -17,6 +17,11 @@
  *   holes read that the whole page has (the build's answer for each load's keys held).
  * - `rule_asset_not_prefixed`: Kit's `asset()` answers a plain path, within one request, as one
  *   prefix and the path (../kit-paths.ts asks it once per request on that rule).
+ * - `rule_keyed_public_narrowed`: the app set `public` on a keyed answer that no edge proved; the
+ *   verdict narrowed it to `private` (./verdict.ts).
+ * - `rule_answer_not_owned`: every answer passes the answer path (hooks.ts `owned()`): a request
+ *   that read a keyed vary and whose scope ended without an answer, a failure or a visitor who
+ *   left, answered outside it.
  *
  * Each area tells this module what it holds (`note_response_end`) only when rules are on: every call
  * site folds out of a build without them.
@@ -24,6 +29,8 @@
 import { cache, observe, timers, trace, type AnyMachine, type Scope } from '@ogygia/machine';
 import { Rules } from '../rules.ts';
 import { warn } from '../messages/server.ts';
+import { facts_of } from '../plugin/facts.ts';
+import { current_registry } from '../plugin/owners.ts';
 
 /** What the rules track at once, at most (a server in dev, a simulated run): far past one
  *  process's requests in flight. One past it is not checked, never held. */
@@ -37,7 +44,9 @@ type ServerRule =
 	| 'rule_capability_not_path'
 	| 'rule_hole_page_read_unpredicted'
 	| 'rule_page_lookup_key_skipped'
-	| 'rule_asset_not_prefixed';
+	| 'rule_asset_not_prefixed'
+	| 'rule_keyed_public_narrowed'
+	| 'rule_answer_not_owned';
 
 /** The few breaks found so far (10 each, at most). */
 class Breaks {
@@ -50,6 +59,10 @@ class Breaks {
 	readonly assets: string[] = [];
 	/** The first vary store leaves kept that read what they do not name. */
 	readonly leaves: string[] = [];
+	/** The first keyed answers whose `public` the verdict narrowed. */
+	readonly narrowed: string[] = [];
+	/** The first requests that read a keyed vary and answered outside the answer path. */
+	readonly unowned: string[] = [];
 }
 const B = new Breaks();
 
@@ -120,6 +133,36 @@ export function note_kit_asset(path: string, ours: string, kits: string): void {
 	if (!installed || ours === kits) return;
 	if (B.assets.length < 10) B.assets.push(`${path}: ${ours}, Kit's ${kits}`);
 	check_soon();
+}
+
+/** The verdict narrowed an unproved keyed answer's `public` to `private`. */
+export function note_keyed_public_narrowed(detail: string): void {
+	if (!installed) return;
+	if (B.narrowed.length < 10 && !B.narrowed.includes(detail)) B.narrowed.push(detail);
+	check_soon();
+}
+
+/** Requests that passed the answer path, or failed before any answer. */
+const answered = new WeakSet<Request>();
+
+/** `request` passed the answer path (or its handle threw: no answer left). */
+export function note_answer(request: Request): void {
+	if (installed) answered.add(request);
+}
+
+/** `request`'s scope ended: one that read a keyed vary, was not answered through the answer path,
+ *  and whose visitor did not leave, answered outside it. */
+export function note_scope_closed(request: Request): void {
+	if (!installed || answered.has(request) || request.signal.aborted) return;
+	const registry = current_registry();
+	if (registry === null) return;
+	for (const [name, value] of facts_of(request).reads.varies) {
+		if (value === null || !registry.keyed(name)) continue;
+		const said = `${new URL(request.url).pathname} read ${name}`;
+		if (B.unowned.length < 10 && !B.unowned.includes(said)) B.unowned.push(said);
+		check_soon();
+		return;
+	}
 }
 
 /** The server's rules. */
@@ -238,6 +281,10 @@ export const install_server_rules: () => void = $rules(function install_server_r
 		B.skipped_keys.length ? B.skipped_keys.join('; ') : null
 	);
 	server_rules.add('rule_asset_not_prefixed', () => (B.assets.length ? B.assets.join('; ') : null));
+	server_rules.add('rule_keyed_public_narrowed', () =>
+		B.narrowed.length ? B.narrowed.join('; ') : null
+	);
+	server_rules.add('rule_answer_not_owned', () => (B.unowned.length ? B.unowned.join('; ') : null));
 	// a flight's entry moving to `kept` with an error, or a render that read what its key does not
 	// cover, for its answer (flights' machine, @ogygia/machine), and out of it again
 	observe((name, _from, to, machine) => {

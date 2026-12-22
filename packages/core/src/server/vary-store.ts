@@ -126,6 +126,9 @@ export interface StoresOptions {
 	readonly wait_until?: () => ((work: Promise<unknown>) => void) | null;
 	/** A rig's hold on the stores' steps (rules tier only). */
 	readonly hold?: StepHold;
+	/** A hit is a read: the walk's varies, with the request's values, noted into the request's
+	 *  read set, so what persists and what a view counts see what the copy was rendered with. */
+	readonly note?: (request: Request, walk: Walk) => void;
 }
 
 /** What a shared render answered: its value (null: none), or its failure. */
@@ -620,7 +623,10 @@ class Store<E> implements VaryStore<E> {
 			let r = this.#walk_now(resource, [], null) ?? (await this.#walk(resource, request, [], null));
 			let released = false;
 			for (;;) {
-				if (r.hit !== undefined) return { hit: r.hit.value, walk: r.walk };
+				if (r.hit !== undefined) {
+					this.#o.note?.(request, r.walk);
+					return { hit: r.hit.value, walk: r.walk };
+				}
 				// ONE cap, before ANY ticket; from this check to the ticket's add there is no await
 				const run = this.#running.get(vary_key(resource, r.walk));
 				if (run !== undefined && run.size >= this.#cap) {
@@ -691,8 +697,10 @@ class Store<E> implements VaryStore<E> {
 					continue;
 				}
 				if (mine !== null) return this.#own(mine, out, r.walk);
-				if (out.answer?.same === true)
+				if (out.answer?.same === true) {
+					this.#o.note?.(request, r.walk);
 					return { shared: out.answer.value, own: false, kept: false, walk: r.walk };
+				}
 				if (out.entry === null) return { alone: null, walk: r.walk };
 				r = await this.#walk(resource, request, r.walk, out.entries);
 			}

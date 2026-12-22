@@ -391,7 +391,9 @@ state graph, and after each step compares what the code shows with the design's 
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
 | VaryTree          | `packages/core/test/formal-vary-tree.test.ts`                     | 2 requests, a cap of 2 renders, a ttl of 2 ticks       | 27650  | 52753 | 94737  | 27930 |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
-| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
+| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 names, 2 domains, 2 writes, 2 answers, 1 state       | 7917   | 15188 | 23340  | 13728 |
+| Vary              | `packages/core/test/formal-vary.test.ts`                          | 2 requests, 5 kinds of read, 1 or 2 owners             | 2524   | 14588 | 82140  | 21903 |
+| Verdict           | `packages/core/test/formal-verdict.test.ts`                       | every answer the design sets up, one step each         | 13608  | 6804  | 0      | 6804  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 11372 | 15946  | 13052 |
 | HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 10936  | 20057 | 36456  | 20733 |
@@ -575,10 +577,27 @@ started as `ogygia.handle()` starts it. Each step is a call: a write is `cookies
 with `CookieCarry.served` when the app gave it, and an answer is `CookieCarry.send`. Each write's
 value is its place among the walk's writes, so each line an answer's `set-cookie` headers carry
 names the write it came from; the rig compares those lines (name, domain, path, value) with the design's,
-and whether a write was refused with `cookie_after_answer` with the design's `last`. A walk ends
-only after an answer (`rests`), so what a write recorded is always read. Its walks, its walks from
-where each bug forks and its walks told apart are about 25,000 steps, under a second in all, so
-the one test file runs them all in core's `check`, on every pull request.
+and whether a write was refused with `cookie_after_answer` with the design's `last`. The owner's
+state is a vary owner of the walk's own, in a registry the request model installs: an answer leaves
+through core's answer path (`answer`, as `owned()` calls it) and then the carry, and the rig
+compares how many times core asked the owner to persist and the state lines the answer carried; a
+change of its state after the answer is the owner's `app.lateState`, and the rig compares whether
+core said `state_after_answer`. A walk ends only after an answer (`rests`), so what a write
+recorded is always read. Its walks, its walks from where each bug forks and its walks told apart
+are about 150,000 steps, about a second in all, so the one test file runs them all in core's
+`check`, on every pull request.
+
+The request model's rigs, Vary and Verdict, run in core's `node` project too. Vary's walks the real
+owner registry (`packages/core/src/plugin/owners.ts`) and read set (`ReadSet.vary`,
+`observe_reads`): the handle made with one flags owner or two of one prefix, requests, a render's
+reads (a listed or unlisted cookie and header, the flag, a value no owner recomputes, the URL) and
+a warm request; the flags owner is the rig's stand-in, so its carrier and inputs bugs
+(`whole_cookie_key`, `inputs_drift`) are unseen here. Verdict's walks core's answer path
+(`answer`, `packages/core/src/server/request-model.ts`, and `VERDICT`): each answer the design sets
+up is set up as the app, an owner and the page store would (the facts, the response) and the rig
+compares the headers that left. Their walks run in core's `check`; their forks and walks told
+apart (`formal-vary-forks.test.ts`, `formal-vary-apart.test.ts`, `formal-verdict-forks.test.ts`,
+`formal-verdict-apart.test.ts`) run in the `formal-rig` job's first part.
 
 The router's rig, Navigation, runs in the browser, in core's browser project: its walks in
 Chromium alone (WebKit and Firefox refuse a page that writes history thousands of times in seconds),
@@ -1259,7 +1278,7 @@ by construction and hears nothing from another plugin's failed `writeBundle`, so
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, BatchAsk, ExperimentFloor, StoredAssignment, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
-HydrateDrain, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+HydrateDrain, LateStream, CookieCarry, Vary, Verdict, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole, PageRetry and PageLookup

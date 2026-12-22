@@ -138,6 +138,16 @@ describe('the walk, the flight and the store', () => {
 		expect(await t.get(visit('a'))).toEqual({ hit: 'A', walk: [['f', 'a']] });
 	});
 
+	it("a hit notes its walk's varies into the request's read set", async () => {
+		const noted: [Request, unknown][] = [];
+		const t = store({ o: { note: (request, walk) => noted.push([request, walk]) } });
+		await stored(t, 'a');
+		expect(noted).toEqual([]);
+		const hit = visit('a');
+		await t.get(hit);
+		expect(noted).toEqual([[hit, [['f', 'a']]]]);
+	});
+
 	it('a leaf is keyed by every value of its walk', async () => {
 		const t = store();
 		await stored(t, 'a', 'A');

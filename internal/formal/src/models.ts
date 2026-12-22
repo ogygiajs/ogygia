@@ -3870,18 +3870,11 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { Names: '{"a", "b"}', MaxWrites: '2', MaxStates: '0' },
+			sizes: { Names: '{"a", "b"}', MaxWrites: '2', MaxStates: '1' },
 			rests: (s) => (s.answers as number) > 0,
 			test: 'packages/core/test/formal-cookie-carry.test.ts',
 			apart: 'packages/core/test/formal-cookie-carry.test.ts',
-			unseen: {
-				persist_twice:
-					'the rig walks at no owner state (`MaxStates` 0) until the persist path in `owned()` lands in this PR: with nothing to persist, an answer that asks twice carries what one that asks once does',
-				hit_skips_persist:
-					'the rig walks at no owner state (`MaxStates` 0) until the persist path in `owned()` lands in this PR, and answers through the carry alone: a hit that skips persist carries the same lines there',
-				state_dropped_silently:
-					'the rig walks at no owner state (`MaxStates` 0) until the persist path in `owned()` lands in this PR, so no state changes after an answer on its walks'
-			}
+			unseen: {}
 		}
 	},
 	{
@@ -3940,8 +3933,18 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			'the code (`ReadSet.vary`, the owner registry) lands in this PR; its rig follows, driving the real registry and read set along this design'
+		rig: {
+			sizes: { MaxReqs: '2' },
+			rests: () => true,
+			test: 'packages/core/test/formal-vary.test.ts',
+			apart: 'packages/core/test/formal-vary-apart.test.ts',
+			unseen: {
+				whole_cookie_key:
+					"the flags owner's carrier is @ogygia/flags' code: core's rig drives a stand-in owner through the real registry, so a whole-cookie carrier would be the stand-in's (the flags rigs walk the real one)",
+				inputs_drift:
+					"the flags owner's `inputs` and `recompute` are @ogygia/flags' code: core's rig drives a stand-in owner through the real registry, so a drift would be the stand-in's (the flags rigs walk the real one)"
+			}
+		}
 	},
 	{
 		name: 'Verdict',
@@ -4087,8 +4090,13 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			'the code (`VERDICT` and the answer path in `owned()`) lands in this PR; its rig follows, a two-tier emulator profile with a URL-keyed cache in front of origin driving the real answer path along this design'
+		rig: {
+			sizes: {},
+			rests: (s) => s.done === true,
+			test: 'packages/core/test/formal-verdict.test.ts',
+			apart: 'packages/core/test/formal-verdict-apart.test.ts',
+			unseen: {}
+		}
 	},
 	{
 		name: 'View',

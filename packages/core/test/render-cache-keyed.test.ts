@@ -1,11 +1,10 @@
 /**
  * The region render cache over the vary store (postrender spec §29.7): a render that read a keyed
- * vary is kept once per value of it, and a call is served only the render of its own value. Until
- * the request model notes varies in a read set, a render here notes its read on its own read set,
- * as the read set's `vary` will.
+ * vary is kept once per value of it, and a call is served only the render of its own value. A
+ * render notes its read on its own read set (`vary`), keyed as the app's owner registry says.
  */
-import { afterEach, describe, expect, it } from 'vitest';
-import { open_reads, type Reads } from '../src/plugin/reads.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { open_reads, set_vary_keyed } from '../src/plugin/reads.ts';
 import { inRequest } from '../src/plugin/testing.ts';
 import { region_cache, render_cache_key } from '../src/server/render-cache.ts';
 import { vary_stores } from '../src/server/vary-store.ts';
@@ -26,16 +25,19 @@ function keyed() {
 	return { stores, cache: region_cache(stores) };
 }
 let open: ReturnType<typeof keyed>[] = [];
+// (the owner registry of an app whose `hero` owner recomputes it)
+beforeEach(() => set_vary_keyed((name) => name === 'hero'));
 afterEach(() => {
 	for (const { stores } of open) stores.scope.close();
 	open = [];
+	set_vary_keyed(null);
 });
 
-/** The render's read of the keyed vary `name`, as the request model's read set notes it. */
+/** The render's read of the keyed vary `name`, noted in its own read set. */
 function read_vary(name: string, value: string): void {
-	const reads = open_reads() as (Reads & { varies?: Map<string, string | null> }) | undefined;
+	const reads = open_reads();
 	if (reads === undefined) throw new Error('a render runs in a read set of its own');
-	(reads.varies ??= new Map()).set(name, value);
+	reads.vary(name, value);
 }
 
 const visit = (hero: string): Request =>
@@ -93,7 +95,7 @@ describe('the region render cache keyed by a vary', () => {
 		const body = () => {
 			renders++;
 			read_vary('hero', 'a');
-			open_reads()?.visitor('flag:hero');
+			open_reads()?.vary('flag:hero');
 			return '<p>mine</p>';
 		};
 		const told: string[] = [];
