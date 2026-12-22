@@ -16,6 +16,22 @@ import { plugin_capabilities, plugin_signer, type CapabilitySigner } from './cap
 import { record_server_event } from '../events/server-registry.ts';
 import { warn } from '../messages/server.ts';
 import { say, slot as shared } from '@ogygia/machine';
+import { request_scope } from './request-scope.ts';
+import { current_registry } from './owners.ts';
+import { app_stores } from '../server/app-stores.ts';
+import { unobserved } from '../server/read-trace.ts';
+import {
+	app_reads,
+	app_recompute,
+	app_vary,
+	browser_id,
+	chain_visitor,
+	event_of,
+	late_state,
+	link_request,
+	request_origin,
+	vary_changed
+} from '../server/request-model.ts';
 
 /** One plugin's server half as the build lists it (`ogygia:server/server-plugins`). */
 export interface ServerPluginEntry {
@@ -40,41 +56,85 @@ export class LivePlugins {
 	readonly plugins: LivePlugin[];
 	readonly #leaves: Array<() => void> = [];
 
-	constructor(entries: readonly ServerPluginEntry[], signer: AppSigner) {
-		this.plugins = entries.map((entry) => this.#start(entry, signer));
+	constructor(entries: readonly ServerPluginEntry[], signer: AppSigner, building = false) {
+		this.plugins = entries.map((entry) => this.#start(entry, signer, building));
 	}
 
 	leave(): void {
 		for (const leave of this.#leaves) leave();
 	}
 
-	#start({ name, options, server }: ServerPluginEntry, signer: AppSigner): LivePlugin {
-		// (once per message, of the last 1024 said: a message with a URL in it never grows the server)
-		const warned = say();
-		const own = plugin_signer(name, signer);
-		const app: ServerApp<unknown> = {
-			name,
-			options,
-			notify,
-			ask,
-			facts: facts_of,
-			current: current_facts,
-			perVisitor: note_per_visitor,
-			observeReads: (event) => observe_reads(event, facts_of(event.request).reads),
-			sign: own.plain.sign,
-			verify: own.plain.verify,
-			deny: (why) => own.plain.deny(why),
-			capability: plugin_capabilities(own.capabilities),
-			devtools: record_server_event,
-			keepAlive: keep_alive,
-			warn(message) {
-				warned.once(message, () => console.warn(`[${name}] ${message}`));
-			}
-		};
+	#start(
+		{ name, options, server }: ServerPluginEntry,
+		signer: AppSigner,
+		building: boolean
+	): LivePlugin {
+		const app = make_app(name, options, signer, building);
 		this.#leaves.push(register_hooks(server));
 		server.setup?.(app);
 		return { def: server, app };
 	}
+}
+
+/** Without a handle's registry, any cookie or `authorization` is a credential. */
+function any_credential(request: Request): boolean {
+	return (
+		Headers.prototype.has.call(request.headers, 'authorization') ||
+		Headers.prototype.has.call(request.headers, 'cookie')
+	);
+}
+
+/** The plugin app `name` gets (a plugin's, or a vary owner's in its `wire`). */
+export function make_app(
+	name: string,
+	options: unknown,
+	signer: AppSigner,
+	building: boolean
+): ServerApp<unknown> {
+	// (once per message, of the last 1024 said: a message with a URL in it never grows the server)
+	const warned = say();
+	const own = plugin_signer(name, signer);
+	return {
+		name,
+		options,
+		notify,
+		ask,
+		facts: facts_of,
+		current: current_facts,
+		perVisitor: note_per_visitor,
+		observeReads: (event) => observe_reads(event, facts_of(event.request).reads),
+		sign: own.plain.sign,
+		verify: own.plain.verify,
+		deny: (why) => own.plain.deny(why),
+		capability: plugin_capabilities(own.capabilities),
+		devtools: record_server_event,
+		keepAlive: keep_alive,
+		warn(message) {
+			warned.once(message, () => console.warn(`[${name}] ${message}`));
+		},
+		visitor: chain_visitor,
+		browserId: browser_id,
+		requestOrigin: request_origin,
+		linkRequest: link_request,
+		vary: app_vary,
+		reads: app_reads,
+		recompute: app_recompute,
+		varyChanged: vary_changed,
+		eventOf: event_of,
+		unobserved,
+		lateState: late_state,
+		get stores() {
+			return app_stores();
+		},
+		requestScope: request_scope,
+		building: () => building,
+		credentialed: (request) => current_registry()?.credentialed(request) ?? any_credential(request),
+		listedQuery: (url) =>
+			current_registry()?.listedQuery(url) ?? {
+				listed: [],
+				unlisted: [...url.searchParams.keys()]
+			}
+	};
 }
 
 /** The leave of the app's plugins as the handle module last started them. One global slot, like the
@@ -90,10 +150,11 @@ const app_plugins = shared<{ leave: (() => void) | null }>({
  *  before leave first, so only this run's answer `ask` and hear `notify`. */
 export function start_app_plugins(
 	entries: readonly ServerPluginEntry[],
-	signer: AppSigner
+	signer: AppSigner,
+	building = false
 ): LivePlugin[] {
 	app_plugins.leave?.();
-	const started = new LivePlugins(entries, signer);
+	const started = new LivePlugins(entries, signer, building);
 	app_plugins.leave = () => started.leave();
 	return started.plugins;
 }

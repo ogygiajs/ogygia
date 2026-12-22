@@ -36,7 +36,8 @@ const NEEDS: Readonly<Record<string, Needs>> = {
 	'./plugin/css': 'vite',
 	'./plugin/testing': 'plain',
 	'./plugin/client': 'plain',
-	'./events': 'plain'
+	'./events': 'plain',
+	'./edge-cookie': 'plain'
 };
 
 /** The snippet codec's modules, which every wire format imports. */

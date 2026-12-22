@@ -15,6 +15,28 @@ const SECRET_FIX =
 
 /** The errors: `throw new OgygiaError(code, args)`, or `console.error(new OgygiaError(…))`. */
 export const SERVER_ERRORS = {
+	vary_owner_twice: {
+		text: (a: { prefix: string; other: string; what: 'prefix' | 'cookie' }): string =>
+			a.what === 'prefix'
+				? `two vary owners claim overlapping prefixes, \`${a.prefix}\` and \`${a.other}\`.`
+				: `two vary owners both own the cookie \`${a.prefix}\` (\`${a.other}\`).`,
+		details: (): string => prose`
+			Every vary has one owner, found by its name's prefix, and every cookie an owner keeps is
+			that owner's alone: \`ogygia.handle({ vary: { owners } })\` refuses two owners whose
+			prefixes overlap (one starts with the other), or two that both list one cookie. Two
+			flags instances with one \`id\` do this: give one instance another \`id\`. Core's own
+			owners are \`cookie:\`, \`header:\`, \`visitor:\` and \`browser:\`.
+		`
+	},
+	vary_owner_unknown: {
+		text: (a: { prefix: string }): string =>
+			`\`vary.owners\` lists \`${a.prefix}\`, which is not a vary owner handle.`,
+		details: (): string => prose`
+			\`ogygia.handle({ vary: { owners } })\` takes the handles plugins make with
+			\`ownerHandle(owner)\` (a flags instance's \`flags.owner\`). An object written by hand,
+			or one copied, names no owner: pass the plugin's own value.
+		`
+	},
 	plugin_capability_message: {
 		text: (a: { name: string }): string =>
 			`the \`${a.name}\` plugin signed or checked a capability message with its plain \`sign\` / \`verify\`.`,
@@ -211,6 +233,65 @@ export const SERVER_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const SERVER_WARNINGS = {
+	state_after_answer: {
+		text: (a: { owner: string; what: string; route: string }): string =>
+			`the vary owner \`${a.owner}\` changed its state (${a.what}) on ${a.route} after the answer left, so the change was not sent.`,
+		details: (): string => prose`
+			Core asks each vary owner for the state it keeps (its \`persist\` lines) once, when it
+			builds the answer's headers. A change after that (a read in a late region, a later part of
+			a streamed page) cannot reach the browser, so the visitor's next request does not see it.
+			Read before the stream starts: await the read in the page's load. Said once per route.
+		`
+	},
+	keyed_after_public_headers: {
+		text: (a: { vary: string; cacheControl: string; route: string }): string =>
+			`${a.route} read the keyed vary \`${a.vary}\` after its answer left with \`cache-control: ${a.cacheControl}\`.`,
+		details: (): string => prose`
+			A keyed answer is private unless an edge proved its key, but this vary was read after the
+			headers had gone out (a late region, a later part of a streamed page), so they could not be
+			made private: a shared cache may keep this visitor's render for others. Read the vary
+			before the stream starts, or drop the \`setHeaders\` that made the answer public. Said once
+			per route.
+		`
+	},
+	visitor_failed: {
+		text: (): string => "the app's `visitor` function threw, so the request has no visitor —",
+		details: (): string => prose`
+			\`ogygia.handle({ visitor })\` names who a request is, once per request chain. It threw,
+			so the chain is read as having no visitor (anonymous). The error follows the message. Said
+			once per run of failures.
+		`
+	},
+	inert_cookie_read: {
+		text: (a: { cookie: string }): string =>
+			`app code read the cookie \`${a.cookie}\`, which \`vary.inert\` says no render depends on.`,
+		details: (): string => prose`
+			A cookie listed in \`ogygia.handle({ vary: { inert } })\` is neither a credential nor a
+			vary: the app says its renders never read it. This one was read, so the render varies per
+			visitor, as with any cookie read. Remove the cookie from \`inert\`, or stop reading it.
+			Said once per cookie.
+		`
+	},
+	rule_keyed_public_narrowed: {
+		text: (a: { detail: string }): string =>
+			`rule broken, the app made a keyed answer no edge proved public: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only. The answer read a keyed vary, and no edge in front proved the key it
+			was stored under, so core made it private whatever \`cache-control\` the app set. The app
+			had set it public. Remove that \`public\`, or put an edge function in front that proves the
+			key (the page store's edges).
+		`
+	},
+	rule_answer_not_owned: {
+		text: (a: { detail: string }): string =>
+			`rule broken, an answer that read a keyed vary left without core's answer path: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only (a rule ogygia checks on itself). Every answer core serves passes
+			one path that asks the vary owners to persist and writes the cache verdict. This request
+			read a keyed vary, and its answer left without that path: a plugin answered outside
+			\`ogygia.handle\`. A bug in that plugin: please report it.
+		`
+	},
 	region_render_failed: {
 		text: (): string => 'region render failed:',
 		details: (): string => prose`

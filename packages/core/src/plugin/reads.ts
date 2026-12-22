@@ -24,8 +24,12 @@ import { merge_seed_ask, type SeedAsk, type SeedKeys } from '../server/seed-shap
  * module) must agree on it. {@link ReadSet} is the one that keeps the state.
  */
 export interface Reads {
-	/** The first per-visitor input read (`flag:<name>`, `cookie:<name>`, `header:<name>`,
-	 *  `locals.<key>`, a plugin's reason), or null. */
+	/** Every vary read, in first-read order: its value when it is keyed, or null when it is per
+	 *  visitor. A vary is keyed when it was noted with a value and its owner can recompute it; any
+	 *  other vary is per-visitor. */
+	readonly varies: ReadonlyMap<string, string | null>;
+	/** The first per-visitor vary read (`flag:<name>`, `cookie:<name>`, `header:<name>`,
+	 *  `locals.<key>`, a plugin's reason, `<vary> twice`), or null. */
 	readonly perVisitor: string | null;
 	/** The render read its page (`page.data`, or the url of the page it renders for): its output
 	 *  is one page's. */
@@ -36,8 +40,10 @@ export interface Reads {
 	/** The `page.data` keys the render's islands asked for (`'all'`, or the key set), or null when
 	 *  none asked. */
 	readonly pageKeys: SeedKeys | null;
-	/** A per-visitor input was read (the first one names the set). */
-	visitor(input: string): void;
+	/** A vary the render depended on (`ReadSet.vary`). With a value it is keyed iff its owner can
+	 *  recompute it; with none, or a second, different value for one vary in one set, it is
+	 *  per-visitor (the first per-visitor vary names the set, a second value as `<vary> twice`). */
+	vary(name: string, value?: string): void;
 	/** The render's page was read; `facts`: the looked-up facts it read them from. */
 	page(facts?: FactsRead): void;
 	/** An island in the render asked for these `page.data` keys. */
@@ -64,6 +70,7 @@ export const UNNAMED_READ: FactsRead = Object.freeze({ tag: UNNAMED_FACTS });
 export class ReadSet implements Reads {
 	readonly #parent: Reads | null;
 	#per_visitor: string | null = null;
+	#varies: Map<string, string | null> | null = null;
 	#page_data = false;
 	#page_facts: FactsRead | null = null;
 	#page_keys: SeedKeys | null = null;
@@ -75,6 +82,10 @@ export class ReadSet implements Reads {
 
 	get perVisitor(): string | null {
 		return this.#per_visitor;
+	}
+
+	get varies(): ReadonlyMap<string, string | null> {
+		return this.#varies ?? NO_VARIES;
 	}
 
 	get pageData(): boolean {
@@ -89,9 +100,19 @@ export class ReadSet implements Reads {
 		return this.#page_keys;
 	}
 
-	visitor(input: string): void {
-		if (this.#per_visitor === null) this.#per_visitor = input;
-		this.#parent?.visitor(input);
+	vary(name: string, value?: string): void {
+		const varies = (this.#varies ??= new Map());
+		const was = varies.get(name);
+		const keyed = value !== undefined && (slot.keyed?.(name) ?? false);
+		if (was === undefined && !varies.has(name)) {
+			varies.set(name, keyed ? value : null);
+			if (!keyed && this.#per_visitor === null) this.#per_visitor = name;
+		} else if (was !== null && was !== undefined && (!keyed || was !== value)) {
+			// a second, different value for one vary: neither value names the render
+			varies.set(name, null);
+			if (this.#per_visitor === null) this.#per_visitor = `${name} twice`;
+		}
+		this.#parent?.vary(name, value);
 	}
 
 	page(facts?: FactsRead): void {
@@ -108,10 +129,50 @@ export class ReadSet implements Reads {
 	}
 }
 
+const NO_VARIES: ReadonlyMap<string, string | null> = new Map();
+
 interface ReadsSlot {
 	open: (() => Reads | undefined) | null;
+	/** True while the running work is unobserved (`app.unobserved`): nothing it reads is noted. */
+	quiet: (() => boolean) | null;
+	/** Whether the owner of a vary can recompute it (the app's owner registry); none: no vary is
+	 *  keyed. */
+	keyed: ((name: string) => boolean) | null;
+	/** How a request's own reads are noted past the default rule: a cookie or header the app's
+	 *  `vary` lists (noted with its value), or one it lists as inert. */
+	listed: Listed | null;
 }
-const slot = shared<ReadsSlot>({ name: 'ogygia.reads', version: 1, make: () => ({ open: null }) });
+/** What the app's `vary` option lists, as {@link observe_reads} asks it. */
+export interface Listed {
+	/** `vary.cookies` lists `name`: a read of it is noted with its value (`''` when absent). */
+	cookie(name: string): boolean;
+	/** `vary.headers` lists `name` (lower-case): the same. */
+	header(name: string): boolean;
+	/** `vary.inert` lists `name`: an app read of it is said (`inert_cookie_read`). */
+	inert(name: string): boolean;
+	/** Says an app read of the inert cookie `name`. */
+	inert_read(name: string): void;
+}
+const slot = shared<ReadsSlot>({
+	name: 'ogygia.reads',
+	version: 2,
+	make: () => ({ open: null, quiet: null, keyed: null, listed: null })
+});
+
+/** Core only: how keyed varies are told from per-visitor ones (the app's owner registry). */
+export function set_vary_keyed(fn: ((name: string) => boolean) | null): void {
+	slot.keyed = fn;
+}
+
+/** Core only: what the app's `vary` option lists, for {@link observe_reads}. */
+export function set_listed_reads(listed: Listed | null): void {
+	slot.listed = listed;
+}
+
+/** Core only (server/read-trace.ts): how unobserved work is told. */
+export function set_quiet_reads(fn: (() => boolean) | null): void {
+	slot.quiet = fn;
+}
 
 /** Core only (server/read-trace.ts): how the read set of the running work is found. One slot for
  *  the process, so a plugin package and core that load two copies of this module share it. */
@@ -124,11 +185,13 @@ export function open_reads(): Reads | undefined {
 	return slot.open?.();
 }
 
-/** A per-visitor read by `request`'s code: into the running work's set and the request's. */
-export function note_visitor_read(request_reads: Reads, input: string): void {
+/** A vary read by `request`'s code: into the running work's set and the request's. Unobserved
+ *  work notes nothing. */
+export function note_vary(request_reads: Reads, name: string, value?: string): void {
+	if (slot.quiet?.()) return;
 	const open = open_reads();
-	open?.visitor(input);
-	request_reads.visitor(input);
+	open?.vary(name, value);
+	request_reads.vary(name, value);
 }
 
 const PERSONAL_HEADERS: ReadonlySet<string> = new Set([
@@ -225,14 +288,20 @@ export function unwatched_address(event: RequestEvent): string | null {
 export function observe_reads(event: RequestEvent, request_reads: Reads): void {
 	if (observed.has(event.request)) return;
 	observed.add(event.request);
-	const note = (input: string) => note_visitor_read(request_reads, input);
+	const note = (input: string) => note_vary(request_reads, input);
+	const listed = slot.listed;
 
 	const cookies = event.cookies;
 	const get = cookies.get.bind(cookies);
 	const get_all = cookies.getAll.bind(cookies);
 	cookies.get = ((name: string, opts?: never) => {
 		const value = get(name, opts);
-		if (!is_default_value(value)) note(`cookie:${name}`);
+		// a cookie the app lists is a vary keyed by its value: an absent one is read too
+		if (listed?.cookie(name)) note_vary(request_reads, `cookie:${name}`, value ?? '');
+		else if (!is_default_value(value)) {
+			if (listed?.inert(name) && !slot.quiet?.()) listed.inert_read(name);
+			note(`cookie:${name}`);
+		}
 		return value;
 	}) as typeof cookies.get;
 	cookies.getAll = ((opts?: never) => {
@@ -241,7 +310,17 @@ export function observe_reads(event: RequestEvent, request_reads: Reads): void {
 		return all;
 	}) as typeof cookies.getAll;
 
-	watch_request(event.request, note);
+	watch_request(
+		event.request,
+		note,
+		listed
+			? (name, value) => {
+					if (!listed.header(name)) return false;
+					note_vary(request_reads, `header:${name}`, value ?? '');
+					return true;
+				}
+			: null
+	);
 
 	(event as { locals: App.Locals }).locals = new Proxy(event.locals, {
 		get(target, prop, receiver) {
@@ -321,18 +400,25 @@ function carries_cookies(page: URL, input: RequestInfo | URL): boolean {
 	return target.protocol === page.protocol && target.hostname.endsWith(`.${page.hostname}`);
 }
 
-/** Watch `request`'s headers, and those of every clone of it. */
-function watch_request(request: Request, note: (input: string) => void): void {
+/** Watch `request`'s headers, and those of every clone of it. `vary`: notes a header the app
+ *  lists with its value, and answers whether it did. */
+function watch_request(
+	request: Request,
+	note: (input: string) => void,
+	vary: ((name: string, value: string | null) => boolean) | null
+): void {
 	const headers = request.headers;
 	const get = headers.get.bind(headers);
 	const has = headers.has.bind(headers);
 	headers.get = ((name: string) => {
 		const value = get(name);
+		if (vary?.(name.toLowerCase(), value)) return value;
 		if (value !== null && is_personal_header(name)) note(`header:${name.toLowerCase()}`);
 		return value;
 	}) as typeof headers.get;
 	headers.has = ((name: string) => {
 		const there = has(name);
+		if (vary?.(name.toLowerCase(), get(name))) return there;
 		if (there && is_personal_header(name)) note(`header:${name.toLowerCase()}`);
 		return there;
 	}) as typeof headers.has;
@@ -352,7 +438,7 @@ function watch_request(request: Request, note: (input: string) => void): void {
 	const clone = request.clone.bind(request);
 	request.clone = () => {
 		const copy = clone();
-		watch_request(copy, note);
+		watch_request(copy, note, vary);
 		return copy;
 	};
 }

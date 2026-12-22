@@ -25,13 +25,24 @@ import type { CapabilityDeny } from './capability.ts';
 import type { RequestFacts } from './facts.ts';
 import type { Ask, Notify, ServerHooks } from './hooks.ts';
 import type { DevtoolsEventInput } from '../contract/events.ts';
+import type { Scope } from '@ogygia/machine';
+import type { Reads } from './reads.ts';
+import type { Carrier, VaryOwner, VaryStores } from './vary.ts';
+import type { ChainKind, Visitor } from '../server/request-model.ts';
 
 // Kit's handle types, the same on SvelteKit 2 and 3 (kit-handle.ts)
 export type { Handle, ResolveOptions } from '../kit-handle.ts';
-export type { RequestFacts } from './facts.ts';
+export type { EdgeKey, Grant, RequestFacts } from './facts.ts';
 export type { Reads } from './reads.ts';
+export { ownerHandle } from './owners.ts';
+export type { VaryOwnerHandle, VidMint } from './owners.ts';
+export type { ChainKind, Visitor } from '../server/request-model.ts';
 export type {
 	BackendCaps,
+	Carrier,
+	EdgeSource,
+	PersistLine,
+	View,
 	EvictSel,
 	Got,
 	MetaStore,
@@ -91,6 +102,56 @@ export interface ServerApp<Options = undefined> {
 	keepAlive(work: Promise<unknown>): void;
 	/** Warn once per message (of the last 1024 said), prefixed with the plugin's name. */
 	warn(message: string): void;
+	/** The visitor of `request`'s chain, unobserved: the app's `visitor` called once at its root;
+	 *  nobody for a stranger. */
+	visitor(request: Request): Visitor | undefined;
+	/** The browser id, `og-vid`, owned by core's `browser:` owner. Read unobserved; minted on first
+	 *  ask and persisted at the answer with `Path=/; Max-Age=400 days; HttpOnly; SameSite=Lax;
+	 *  Secure` (not in dev). Never mints in a forward, stranger or warm chain (undefined there).
+	 *  Nothing mints unless an owner asks, so an app without such a plugin sends no new cookie. */
+	browserId(request: Request): string | undefined;
+	/** The root of `request`'s chain, how it relates to it, and the chain's id (the edge's `og-rid`
+	 *  when the edge proof holds, else core's). */
+	requestOrigin(request: Request): { root: Request; kind: ChainKind; id: string };
+	/** `child` is made on behalf of `parent`: a federation forward, or a public hole's stranger
+	 *  render. */
+	linkRequest(child: Request, parent: Request, kind: 'forward' | 'stranger'): void;
+	/** Notes a vary into the read set of `request` (and every set around it). */
+	vary(request: Request, name: string, value?: string): void;
+	/** The read set of `request` so far. */
+	reads(request: Request): Reads;
+	/** The owner of `name` recomputes it for `request`, unobserved; with its carrier. */
+	recompute(request: Request, name: string): Promise<{ value?: string; carrier?: Carrier }>;
+	/** An owner learned that these varies' values may have changed: every vary store evicts the
+	 *  leaves tagged with them. */
+	varyChanged(owner: VaryOwner, names: readonly string[]): Promise<void>;
+	/** The Kit event of a request's root. */
+	eventOf(request: Request): RequestEvent | undefined;
+	/** `work` with no read noted anywhere. */
+	unobserved<T>(work: () => T): T;
+	/** An owner's state changed after `persist` ran for this answer: said once per route,
+	 *  production too (`state_after_answer`). */
+	lateState(request: Request, owner: VaryOwner, what: string): void;
+	/** The app's vary stores: the region render cache and the page store share one. */
+	readonly stores: VaryStores;
+	/** The request's owner: closed when its answer ends. */
+	requestScope(request: Request): Scope;
+	/** Kit's `building`: the process is prerendering. */
+	building(): boolean;
+	/** The request carries `authorization`, or a cookie no owner owns that `vary.cookies` does not
+	 *  list and `vary.inert` does not name: no store keeps or serves its answer. */
+	credentialed(request: Request): boolean;
+	/** The URL's query split by `vary.query`: the listed parameters, sorted (part of the resource),
+	 *  and the names of the rest. */
+	listedQuery(url: URL): { listed: [string, string][]; unlisted: string[] };
+}
+
+/** The page store, as `ogygia.handle({ postrender })` takes it: a server plugin with the vary
+ *  owners it brings. Core imports nothing from the package that makes it. */
+export interface PostrenderPlugin extends ServerPlugin<unknown, unknown> {
+	/** The plugin's name, for its messages. */
+	readonly name?: string;
+	readonly owners?: readonly VaryOwner[];
 }
 
 /**
