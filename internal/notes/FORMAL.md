@@ -2247,7 +2247,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   out the store keeps no page that read a source a clear has since replaced (`NotKept`), a stored
   page is filed under the source it read (`Filed`), a page is filed only under the source its
   stored render read (`OnlyItsPages`), every GET is answered (`Answered`) and every clear answers
-  (`Settles`). 7261 states, eight planted bugs. Two are main's, in `today` (#PR): a render a clear
+  (`Settles`). 7261 states, eight planted bugs. Two are main's, in `today` (#3082): a render a clear
   ended while its put was out keeps the page from before the clear when the put fails after it
   landed, since `write_render` takes a page back only after a put that answered
   (`failed_put_kept`); and a put files the page under its sources and leaves it in the sets of the

@@ -3466,8 +3466,8 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [
-			{ bug: 'failed_put_kept', issue: 0 },
-			{ bug: 'old_tags_kept', issue: 0 }
+			{ bug: 'failed_put_kept', issue: 3082 },
+			{ bug: 'old_tags_kept', issue: 3082 }
 		],
 		rig: {
 			sizes: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
