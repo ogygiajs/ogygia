@@ -104,7 +104,9 @@ export async function rig_setup(): Promise<void> {
 	rig_on_call((code) => {
 		if (code !== 'mount') return undefined;
 		mounted++;
-		return () => void mounted--;
+		return () => {
+			mounted--;
+		};
 	});
 	setup.defer(() => rig_on_call(null));
 	bootDev();
