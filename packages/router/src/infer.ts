@@ -85,8 +85,12 @@ type SlotEntry<H> = { out: SlotOut<H>; in: SlotIn<H> };
 type EndpointVerbs<V> = {
 	[M in keyof V & string as V[M] extends undefined ? never : Lowercase<M>]: SlotEntry<V[M]>;
 };
+// (a table typed only as `RouteTable` has no route of its own: its string index is no endpoint, so
+// every router is assignable to the plain `Router`)
 type EndpointEntries<T> = {
-	[K in keyof T & string as T[K] extends AnyPageDef ? never : K]: T[K] extends AnyPageDef
+	[
+		K in keyof T & string as string extends K ? never : T[K] extends AnyPageDef ? never : K
+	]: T[K] extends AnyPageDef
 		? never
 		: Simplify<EndpointVerbs<T[K]> & { params: Simplify<Params<K>> }>;
 };
