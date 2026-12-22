@@ -63,7 +63,7 @@ export interface Rig {
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
- *  Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
+ *  Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
  *  KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
@@ -1798,7 +1798,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Lock',
 		code: ['packages/machine/src/lock.ts'],
-		states: 7084,
+		states: 10846,
 		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
 		invariants: [
 			'Exclusive',
@@ -1847,7 +1847,24 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged: MACHINE_UNRIGGED
+		rig: {
+			sizes: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '3', MaxAsks: '3' },
+			bug_sizes: {
+				take_while_held: { MaxTokens: '4' },
+				abort_keeps_ask: { MaxTokens: '4' },
+				token_reused: { MaxTokens: '4' },
+				free_any: { MaxTokens: '4' },
+				free_no_handoff: { MaxTokens: '4' },
+				lifo: { MaxTokens: '4' }
+			},
+			rests: () => true,
+			test: 'packages/machine/test/formal-lock.node.test.ts',
+			apart: 'packages/machine/test/formal-lock-apart.node.test.ts',
+			unseen: {
+				free_refused_while_waited:
+					"it only takes a step away (the holder's free while others wait), so the design with it takes no step the design without it does not: the rig walks every step of the design, so code that refuses that free differs on the rig's own walks, where the holder frees with waiters"
+			}
+		}
 	},
 	{
 		name: 'Mailbox',
