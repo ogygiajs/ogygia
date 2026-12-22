@@ -1,0 +1,84 @@
+TagIndex, with the planted bug publish_unanswered: a clear by source never answers once its take answered
+It breaks Settles.
+
+1. It starts.
+     rcall = "none"
+     rcame = 0
+     rstale = FALSE
+     pph = <<"idle", "idle">>
+     pv = <<0, 0>>
+     rph = "idle"
+     rtag = "none"
+     rv = 0
+     npubs = 0
+     ver = [t1 |-> 0, t2 |-> 0]
+     ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+     page = [tag |-> "none", v |-> 0]
+     gets = 0
+     idx = [t1 |-> FALSE, t2 |-> FALSE]
+     ptag = <<"none", "none">>
+2. Miss.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     gets: 0
+       -> 1
+3. Publish.
+     rstale: FALSE
+       -> TRUE
+     pph: <<"idle", "idle">>
+       -> <<"sent", "idle">>
+     pv: <<0, 0>>
+       -> <<1, 0>>
+     npubs: 0
+       -> 1
+     ver: [t1 |-> 0, t2 |-> 0]
+       -> [t1 |-> 1, t2 |-> 0]
+     ptag: <<"none", "none">>
+       -> <<"t1", "none">>
+4. Publish.
+     pph: <<"sent", "idle">>
+       -> <<"sent", "sent">>
+     pv: <<1, 0>>
+       -> <<1, 2>>
+     npubs: 1
+       -> 2
+     ver: [t1 |-> 1, t2 |-> 0]
+       -> [t1 |-> 2, t2 |-> 0]
+     ptag: <<"t1", "none">>
+       -> <<"t1", "t1">>
+5. Owed by.
+     rstale: TRUE
+       -> FALSE
+     rph: "render"
+       -> "idle"
+     rtag: "t1"
+       -> "none"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
+6. Miss.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     rv: 0
+       -> 2
+     gets: 1
+       -> 2
+7. Owed by.
+     rph: "render"
+       -> "idle"
+     rtag: "t1"
+       -> "none"
+     rv: 2
+       -> 0
+     ans: [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
+       -> [tag |-> "t1", v |-> 2, via |-> "fresh", came |-> 0]
+8. Owed by.
+     pph: <<"sent", "sent">>
+       -> <<"landed", "sent">>
+9. Owed by.
+     pph: <<"landed", "sent">>
+       -> <<"landed", "landed">>
+Then nothing more happens, for ever.

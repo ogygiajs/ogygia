@@ -139,18 +139,25 @@ function current_map_file(identity: string): string | null {
 	return dir === -1 ? null : `${identity.slice(0, dir)}/ogygia.json`;
 }
 
-async function current_location(entry: string): Promise<string | null | undefined> {
+type Named = {
+	location: string | null;
+	let_go: () => void;
+};
+
+async function current_location(entry: string): Promise<Named | undefined> {
 	const identity = absolute(entry);
 	const file = current_map_file(identity);
-	if (!file) return null;
+	if (!file) return undefined;
 	const pairs = await current_maps.get(file);
 	if (!pairs || pairs === STALE) return undefined;
+	const let_go = () =>
+		current_maps.drop((_, kept) => kept.kind === 'kept' && kept.answer === pairs);
 	for (const name in pairs)
 		if (absolute(name, file) === identity) {
 			const location = absolute(pairs[name], file);
-			return is_location_of(identity, location) ? location : null;
+			return { location: is_location_of(identity, location) ? location : null, let_go };
 		}
-	return null;
+	return { location: null, let_go };
 }
 
 function is_gone(url: string): Promise<boolean> {
@@ -161,8 +168,9 @@ function is_gone(url: string): Promise<boolean> {
 	);
 }
 
-async function recover_location(entry: string, failed: string): Promise<string | null> {
-	let current: string | null | undefined;
+async function recover_entry<T>(entry: string, src: string, error: unknown): Promise<T> {
+	const own = absolute(src);
+	let moved = false;
 	const waits = rootLife();
 	try {
 		for (let n = 1; n <= rollover.attempts; n++) {
@@ -170,18 +178,33 @@ async function recover_location(entry: string, failed: string): Promise<string |
 				const wait = backoffAfter(rollover, n - 1);
 				$await(
 					waits.task(() => new Promise<void>((resolve) => waits.later(resolve, wait))),
-					current ?? null
+					Promise.reject(error)
 				);
 			}
-			current = await current_location(entry);
-			if (current === undefined) continue;
-			if (current !== failed || !(await is_gone(failed))) break;
-			current_maps.drop(current_map_file(absolute(entry))!);
+			const named = await current_location(entry);
+			if (named === undefined) continue;
+			const location = named.location;
+			if (!location) break;
+			if (n > 1 || location !== own) {
+				const code = code_url_or_refuse(location, entry);
+				moved = true;
+				try {
+					const module = await import_file<T>(code);
+					fallback_reporter?.({ entry, src, recovered: true });
+					return module;
+				} catch (next: unknown) {
+					error = next;
+					if (browser_offline()) break;
+				}
+			}
+			if (!(await is_gone(location))) break;
+			named.let_go();
 		}
 	} finally {
 		waits.close();
 	}
-	return current ?? null;
+	if (moved) fallback_reporter?.({ entry, src, recovered: false });
+	throw error;
 }
 
 /**
@@ -203,7 +226,7 @@ export function import_entry<T>(
 	return (map ?? Promise.resolve()).then(async () => {
 		const located = entry_location(entry);
 		if (located) return load_entry<T>(entry, located);
-		return load_entry<T>(entry, (await current_location(entry)) || url);
+		return load_entry<T>(entry, (await current_location(entry))?.location || url);
 	});
 }
 
@@ -214,14 +237,12 @@ function load_entry<T>(entry: string, url: string): Promise<T> {
 	} catch (refused) {
 		return Promise.reject(refused);
 	}
-	return loaded.catch(async (error: unknown) => {
+	return loaded.catch((error: unknown) => {
 		if (browser_offline()) throw error;
-		const failed = absolute(url);
-		const current = is_build_identity(entry)
-			? await recover_location(entry, failed)
-			: absolute(entry);
-		if (!current || current === failed) throw error;
-		const retry = import_file<T>(code_url_or_refuse(current, entry));
+		if (is_build_identity(entry)) return recover_entry<T>(entry, url, error);
+		const identity = absolute(entry);
+		if (identity === absolute(url)) throw error;
+		const retry = import_file<T>(code_url_or_refuse(identity, entry));
 		const report = (recovered: boolean) => fallback_reporter?.({ entry, src: url, recovered });
 		retry.then(
 			() => report(true),

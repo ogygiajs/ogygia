@@ -93,6 +93,7 @@ describe('upstash store (REST command shapes)', () => {
 				if (cmd === 'DEL') results.delete(k);
 				if (cmd === 'SMEMBERS') return ['/fr/fr/a'];
 				if (cmd === 'TTL') return ttls.get(k) ?? -1;
+				if (cmd === 'PTTL') return -1;
 				if (cmd === 'EXPIRE') ttls.set(k, Number(a[0]));
 				return 1;
 			};
@@ -112,8 +113,9 @@ describe('upstash store (REST command shapes)', () => {
 			[
 				'EVAL',
 				PUT_SCRIPT,
-				'2',
+				'3',
 				'og:a:/fr/fr/a',
+				'og:g:/fr/fr/a',
 				'og:t:s:x#f:1',
 				'/fr/fr/a',
 				'120',
@@ -124,7 +126,7 @@ describe('upstash store (REST command shapes)', () => {
 		calls.length = 0;
 		const keys = await store.evictByTag!('s:x#f:1');
 		expect(keys).toEqual(['/fr/fr/a']);
-		expect(calls).toEqual([['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1', 'og:a:']]);
+		expect(calls).toEqual([['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1', 'og:a:', 'og:g:']]);
 		expect(await store.get('/fr/fr/a')).toBeNull();
 	});
 
@@ -291,6 +293,14 @@ describe('cloudflare KV store', () => {
 			await vi.waitFor(async () => expect(await store_get(runtime, '/p/')).toBeNull());
 			warn.mockRestore();
 		});
+	});
+
+	it('a publish of a source still clears a page whose earlier copy read it, as KV keeps tag keys until they expire', async () => {
+		const store = new CloudflareKvStore(fake_kv());
+		await store.put('/a', page_entry(), { ttl: 60, tags: ['t'] });
+		await store.put('/a', page_entry(), { ttl: 60, tags: ['u'] });
+		expect(await store.evictByTag!('t')).toEqual(['/a']);
+		expect(await store.get('/a')).toBeNull();
 	});
 
 	it('round-trips, prefix-evicts, and runs the sentinel-key tag index', async () => {
