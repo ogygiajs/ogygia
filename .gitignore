@@ -66,6 +66,7 @@ coverage/
 /examples/mfe/keys.env
 /examples/mfe/*/build/
 /examples/mfe/*/.svelte-kit/
+/examples/flags/*/build/
 
 # Slidev talk nested installs / builds
 /talks/*/node_modules

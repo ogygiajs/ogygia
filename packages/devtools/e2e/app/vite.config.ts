@@ -4,6 +4,7 @@ import { devtools } from '@ogygia/devtools/vite';
 import { rewrite } from '@ogygia/rewrite/vite';
 import { barrels } from '@ogygia/barrels/vite';
 import { testing } from '@ogygia/testing/vite';
+import { flags } from '@ogygia/flags/vite';
 import { defineConfig } from 'vite';
 
 // THE DEVTOOLS LAB: @ogygia/devtools' e2e fixture app. Its pages plant known problems (the dt-* labs,
@@ -19,7 +20,7 @@ export default defineConfig({
 	// (adapter-vercel writes `.vercel/output`, a copy of the server's whole dependency tree; the dev
 	// servers the specs start in this folder must not watch it)
 	server: { watch: { ignored: ['**/.vercel/**'] } },
-	// (LAB_FLAGS_EXTERNAL=1: flags loaded by Node as an installed package is, with no flags() plugin:
+	// (LAB_FLAGS_EXTERNAL=1: flags loaded by Node as an installed package is, not through Vite:
 	// profiler-dev-open.spec.ts)
 	...(process.env.LAB_FLAGS_EXTERNAL ? { ssr: { external: ['@ogygia/flags'] } } : {}),
 	plugins: [
@@ -51,6 +52,8 @@ export default defineConfig({
 		// @ogygia/testing's suite (OGYGIA_TESTING=1, the dock off): the runtime's hooks reach the testing
 		// engine the test injects, with no devtools in the page
 		...(process.env.OGYGIA_TESTING ? testing() : []),
+		// the lab's flags (/dev-flag): the members module its instance loads
+		flags(),
 		// as the palaestra lists it
 		barrels(),
 		sveltekit()
