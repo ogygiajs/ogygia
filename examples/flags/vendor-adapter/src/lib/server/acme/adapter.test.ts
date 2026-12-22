@@ -1,18 +1,12 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { defineFlags, type Query } from '@ogygia/flags';
 import { adapterContract, checkCatalogs } from '@ogygia/flags/testing';
-import { acmeFlags } from './adapter';
+import { acmeFlags, type AcmeOptions } from './adapter';
 import { acmeVendor } from './vendor';
 import { flags } from '../flags';
 
 const vendor = acmeVendor();
 vendor.setProfile('v1', 'pro');
-
-// Acme's API, for every call the adapter makes through the global `fetch` (the kit's `track` test
-// puts its own sink there for its run)
-beforeEach(() => {
-	vi.stubGlobal('fetch', vendor.fetch);
-});
 
 const query = (name: string, variants: string[]): Query => ({
 	name,
@@ -24,11 +18,15 @@ const query = (name: string, variants: string[]): Query => ({
 	identity: 'browser'
 });
 
-const acme = acmeFlags({
-	url: 'https://flags.acme.example',
-	key: 'test-key',
-	handles: ['checkout-cta', 'maintenance']
-});
+// the adapter as the app makes it, with Acme's API as its `fetch`
+const made = (fetch: AcmeOptions['fetch']) =>
+	acmeFlags({
+		url: 'https://flags.acme.example',
+		key: 'test-key',
+		handles: ['checkout-cta', 'maintenance'],
+		fetch
+	});
+const acme = made(vendor.fetch);
 
 // the contract every adapter keeps, for each capability it has
 adapterContract(acme, {
@@ -37,7 +35,9 @@ adapterContract(acme, {
 		'checkout-cta': { variant: 'buy', reason: 'rule', vendorId: 'acme:checkout-cta' },
 		maintenance: { variant: 'off', reason: 'rule', vendorId: 'acme:maintenance' }
 	},
-	sink: (req) => new Response(null, { status: req.headers.has('idempotency-key') ? 202 : 400 })
+	sink: (req) => new Response(null, { status: req.headers.has('idempotency-key') ? 202 : 400 }),
+	// (the kit's `track` test makes it again with a `fetch` its sink answers)
+	withFetch: made
 });
 
 test('a held-out query is left to the floor', async () => {
@@ -57,7 +57,8 @@ test('a flag declared in code that Acme does not have is a drift', async () => {
 			acmeFlags({
 				url: 'https://flags.acme.example',
 				key: 'k',
-				handles: ['checkout-cta', 'wishlist']
+				handles: ['checkout-cta', 'wishlist'],
+				fetch: vendor.fetch
 			})
 		]
 	});

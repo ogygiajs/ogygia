@@ -247,6 +247,10 @@ export class Session {
 		if (!had) this.decls.set(d.name, d);
 		const r = await this.#memo.get({ name: d.name, decl: d });
 		if (r === STALE) return this.floor_only(d);
+		// (the view's exposure names the chain's identity: read it with the decision, as the page
+		// renders, so an `og-vid` minted for it leaves with the answer; a forced or scheduled
+		// decision never reads it itself)
+		this.identity();
 		return r as Decision;
 	}
 

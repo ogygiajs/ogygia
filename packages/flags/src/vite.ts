@@ -12,9 +12,12 @@ import path from 'node:path';
 import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
 import { declaring_modules, facts_of, inventory_of, members_code } from './analysis.ts';
 import { line } from './messages.ts';
-import { INVENTORY_FILE, MEMBERS_MODULE } from './members-id.ts';
+import { INVENTORY_FILE, MEMBERS_KEY, MEMBERS_MODULE } from './members-id.ts';
 
 const RESOLVED = `\0${MEMBERS_MODULE}`;
+/** What a module that defines an instance gains: the members module's import, where the instance
+ *  finds it (`MEMBERS_KEY`). Appended, so the module's lines and its map stay as they were. */
+const REGISTER = `globalThis[Symbol.for(${JSON.stringify(MEMBERS_KEY)})] = () => import(${JSON.stringify(MEMBERS_MODULE)});`;
 /** The committed catalog snapshot (`checkSplit`'s), under the app's root: dev checks the split
  *  against it once per dev-server start (§17.4). */
 const SNAPSHOT_FILE = 'flags.catalog.json';
@@ -55,16 +58,20 @@ export function flags(): OgygiaPlugin {
 				dev ? read_snapshot(root) : undefined
 			);
 		},
-		transform(code: string, id: string) {
+		transform(code: string, id: string, opts?: { ssr?: boolean }) {
 			const file = id.split('?')[0]!;
-			if (!file.startsWith(routes) || !/\+(?:page|layout)(?:\.server)?\.[tj]s$/.test(file))
-				return null;
+			const route = file.startsWith(routes) && /\+(?:page|layout)(?:\.server)?\.[tj]s$/.test(file);
+			const defining = opts?.ssr === true && code.includes('defineFlags');
+			if (!route && !defining) return null;
 			const f = facts_of(code);
-			if (f.prerendered && f.reads.length)
+			if (route && f.prerendered && f.reads.length)
 				throw new Error(
 					line('flags_read_while_prerendering', { where: path.relative(root, file) })
 				);
-			return null;
+			// The members module's import goes in the app's code, which Vite compiles: the package
+			// never imports a virtual module, so Node can load it outside Vite (`ssr.external`).
+			if (!defining || !f.defines) return null;
+			return { code: `${code}\n${REGISTER}\n`, map: null };
 		},
 		configureServer(server: {
 			watcher: { on(ev: string, fn: (file: string) => void): void };

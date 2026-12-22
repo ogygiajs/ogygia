@@ -5,21 +5,17 @@
  */
 import { OpenFeature } from '@openfeature/server-sdk';
 import { defineFlags } from '@ogygia/flags';
-import { openfeature, type OpenFeatureClientLike } from '@ogygia/flags/openfeature';
+import { openfeature } from '@ogygia/flags/openfeature';
 import { ofrep } from '@ogygia/flags/ofrep';
 import { provider } from './provider';
 import { ofrepService } from './ofrep-service';
 
 await OpenFeature.setProviderAndWait(provider);
 
-// (a cast: the SDK's `Client` passes its event handlers a wider details type than
-// `OpenFeatureClientLike` names, so it does not fit it as written)
-const client = OpenFeature.getClient() as unknown as OpenFeatureClientLike;
-
 export const flags = defineFlags({
 	id: 'site',
 	adapters: [
-		openfeature(client, {
+		openfeature(OpenFeature.getClient(), {
 			handles: ['maintenance', 'banner-copy', 'checkout-v2'],
 			timeout: 150,
 			// the provider's configuration-changed event names the flags that changed
