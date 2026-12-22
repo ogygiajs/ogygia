@@ -1,0 +1,53 @@
+IslandCodeLoad, with the planted bug gone_reads_stuck: a retry the server answered 404 for reads as a file that came and still failed: the page says it needs a reload though no file it imports failed
+It breaks ReloadOnlyWhenBroken.
+
+1. It starts.
+     ld = <<"fresh", "fresh">>
+     att = <<0, 0>>
+     mk = "none"
+     mp = "none"
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none">>
+     dep = "none"
+     ev = <<0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     fl = <<"none", "none">>
+     hurt = <<FALSE, FALSE>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE>>
+     seen = <<"none", "none">>
+2. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"own", "idle">>
+     asks: 0
+       -> 1
+     fl: <<"none", "none">>
+       -> <<"first", "none">>
+3. Deploys.
+     dep: "none"
+       -> "gone"
+4. Owed by.
+     ld: <<"fresh", "fresh">>
+       -> <<"failed", "fresh">>
+     att: <<0, 0>>
+       -> <<1, 0>>
+     pl: <<"none", "none">>
+       -> <<"drop", "none">>
+     fl: <<"first", "none">>
+       -> <<"again", "none">>
+     hurt: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+5. Owed by.
+     ld: <<"failed", "fresh">>
+       -> <<"stuck", "fresh">>
+     mp: "none"
+       -> "out"
+     said: 0
+       -> 1
+     ph: <<"own", "idle">>
+       -> <<"map", "idle">>
+     fl: <<"again", "none">>
+       -> <<"none", "none">>

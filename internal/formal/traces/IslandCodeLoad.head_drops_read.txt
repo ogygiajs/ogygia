@@ -1,0 +1,79 @@
+IslandCodeLoad, with the planted bug head_drops_read: an island that finds its old file gone lets the map go, and with it the read another island has out: that island's round reads as an unreadable map, so it waits a round more, and in its last round fails
+It breaks RoundsHearTheirRead. Main still has this bug: #0.
+
+1. It starts.
+     ld = <<"fresh", "fresh">>
+     att = <<0, 0>>
+     mk = "none"
+     mp = "none"
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none">>
+     dep = "none"
+     ev = <<0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     fl = <<"none", "none">>
+     hurt = <<FALSE, FALSE>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE>>
+     seen = <<"none", "none">>
+2. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"own", "idle">>
+     asks: 0
+       -> 1
+     fl: <<"none", "none">>
+       -> <<"first", "none">>
+3. Asks.
+     ph: <<"own", "idle">>
+       -> <<"own", "own">>
+     asks: 1
+       -> 2
+4. Deploys.
+     dep: "none"
+       -> "gone"
+5. Owed by.
+     ld: <<"fresh", "fresh">>
+       -> <<"failed", "fresh">>
+     mp: "none"
+       -> "out"
+     ph: <<"own", "own">>
+       -> <<"map", "map">>
+     pl: <<"none", "none">>
+       -> <<"gone", "none">>
+     fl: <<"first", "none">>
+       -> <<"none", "none">>
+6. Owed by.
+     mk: "none"
+       -> "old"
+     mp: "out"
+       -> "none"
+     ph: <<"map", "map">>
+       -> <<"head", "head">>
+     hurt: <<FALSE, FALSE>>
+       -> <<TRUE, TRUE>>
+     seen: <<"none", "none">>
+       -> <<"old", "old">>
+7. Head lands.
+     mk: "old"
+       -> "none"
+     ph: <<"head", "head">>
+       -> <<"pause", "head">>
+8. Pause ends.
+     mp: "none"
+       -> "out"
+     ph: <<"pause", "head">>
+       -> <<"map", "head">>
+     rd: <<1, 1>>
+       -> <<2, 1>>
+9. Head lands.
+     mp: "out"
+       -> "none"
+     ph: <<"map", "head">>
+       -> <<"failed", "pause">>
+     lost: FALSE
+       -> TRUE
+     seen: <<"old", "old">>
+       -> <<"none", "old">>

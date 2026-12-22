@@ -1,0 +1,89 @@
+IslandCodeLoad, with the planted bug reload_said_each: each file that gets stuck says the page needs a reload again, where one reload loads them all
+It breaks ReloadSaidOnce.
+
+1. It starts.
+     ld = <<"fresh", "fresh">>
+     att = <<0, 0>>
+     mk = "none"
+     mp = "none"
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none">>
+     dep = "none"
+     ev = <<0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     fl = <<"none", "none">>
+     hurt = <<FALSE, FALSE>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE>>
+     seen = <<"none", "none">>
+2. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"own", "idle">>
+     asks: 0
+       -> 1
+     fl: <<"none", "none">>
+       -> <<"first", "none">>
+3. Owed by.
+     ld: <<"fresh", "fresh">>
+       -> <<"failed", "fresh">>
+     att: <<0, 0>>
+       -> <<1, 0>>
+     pl: <<"none", "none">>
+       -> <<"drop", "none">>
+     fl: <<"first", "none">>
+       -> <<"again", "none">>
+     hurt: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+4. Owed by.
+     ld: <<"failed", "fresh">>
+       -> <<"stuck", "fresh">>
+     mp: "none"
+       -> "out"
+     said: 0
+       -> 1
+     ph: <<"own", "idle">>
+       -> <<"map", "idle">>
+     fl: <<"again", "none">>
+       -> <<"none", "none">>
+     broken: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+5. Deploys.
+     dep: "none"
+       -> "gone"
+6. Owed by.
+     mk: "none"
+       -> "new"
+     mp: "out"
+       -> "none"
+     ph: <<"map", "idle">>
+       -> <<"head", "idle">>
+     seen: <<"none", "none">>
+       -> <<"new", "none">>
+7. Head lands.
+     ph: <<"head", "idle">>
+       -> <<"cur", "idle">>
+     fl: <<"none", "none">>
+       -> <<"none", "first">>
+8. Owed by.
+     ld: <<"stuck", "fresh">>
+       -> <<"stuck", "failed">>
+     att: <<1, 0>>
+       -> <<1, 1>>
+     pl: <<"drop", "none">>
+       -> <<"drop", "drop">>
+     fl: <<"none", "first">>
+       -> <<"none", "again">>
+9. Owed by.
+     ld: <<"stuck", "failed">>
+       -> <<"stuck", "stuck">>
+     said: 1
+       -> 2
+     ph: <<"cur", "idle">>
+       -> <<"failed", "idle">>
+     fl: <<"none", "again">>
+       -> <<"none", "none">>
+     broken: <<TRUE, FALSE>>
+       -> <<TRUE, TRUE>>

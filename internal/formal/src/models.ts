@@ -133,6 +133,13 @@ function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
 	return s.cph === 'idle' && ph.every((p) => p === 'idle' || p === 'done');
 }
 
+/** IslandCodeLoad: no island waiting (on a load, the map, its HEAD or its wait between rounds), so
+ *  a walk goes on until what a step started shows in each island's answer. */
+function island_code_load_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const waiting = ['own', 'map', 'head', 'pause', 'cur'];
+	return (s.ph as string[]).every((p) => !waiting.includes(p));
+}
+
 /** QueueRules: every job pushed, no start running and no resume due at once: nothing of the
  *  queue's is half done, and a drain a planted bug left running is seen at a push. */
 function queue_rules_rests(s: Readonly<Record<string, unknown>>): boolean {
@@ -2331,6 +2338,81 @@ export const MODELS: readonly Model[] = [
 				try_timer_lost:
 					"it only takes the page's try away, so the design with it takes no step the design without it does not: the rig compares the page's timer at every step (one while it waits), so code that set none differs on the rig's own walks"
 			}
+		}
+	},
+	{
+		name: 'IslandCodeLoad',
+		code: [
+			'packages/core/src/runtime/entry-locations.ts',
+			'packages/core/src/runtime/import-again.ts'
+		],
+		states: 37631,
+		constants: { N: '2', MaxAsks: '3', Rounds: '2' },
+		invariants: [
+			'OwnBuildWhileThere',
+			'FailsOnlyWhenHurt',
+			'ReloadOnlyWhenBroken',
+			'ReloadSaidOnce',
+			'FreshUrl',
+			'RoundsHearTheirRead'
+		],
+		properties: [],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'jumps_without_gone',
+				breaks: 'OwnBuildWhileThere',
+				what: "after a deploy, an island whose own file failed while it is still there (a dropped download, a file it imports that failed) loads the current build's file without asking whether its own is gone: it runs the new build's code on the old build's page"
+			},
+			{
+				name: 'gone_not_recovered',
+				breaks: 'FailsOnlyWhenHurt',
+				what: "a file the server answered 404 for fails the island at once: it never reads the current build's map, and an island whose page outlived its build stays as its server HTML"
+			},
+			{
+				name: 'gone_reads_stuck',
+				breaks: 'ReloadOnlyWhenBroken',
+				what: 'a retry the server answered 404 for reads as a file that came and still failed: the page says it needs a reload though no file it imports failed'
+			},
+			{
+				name: 'reload_said_each',
+				breaks: 'ReloadSaidOnce',
+				what: 'each file that gets stuck says the page needs a reload again, where one reload loads them all'
+			},
+			{
+				name: 'attempt_reused',
+				breaks: 'FreshUrl',
+				what: "each retry asks under the first retry's URL, which the browser keeps failed once it failed: a file is never asked for again"
+			},
+			{
+				name: 'head_drops_read',
+				breaks: 'RoundsHearTheirRead',
+				what: "an island that finds its old file gone lets the map go, and with it the read another island has out: that island's round reads as an unreadable map, so it waits a round more, and in its last round fails"
+			},
+			{
+				name: 'last_round_waits',
+				breaks: 'Settles',
+				what: "an island whose map could not be read in the rollover's last round waits for another round instead of failing: while the map stays unreadable it never wakes or fails"
+			}
+		],
+		today: [
+			{
+				bug: 'jumps_without_gone',
+				issue: 0,
+				note: 'no issue filed yet: the pull request that added this model gives the ordering'
+			},
+			{
+				bug: 'head_drops_read',
+				issue: 0,
+				note: 'no issue filed yet: the pull request that added this model gives the ordering'
+			}
+		],
+		rig: {
+			sizes: { N: '2', MaxAsks: '2', Rounds: '2' },
+			rests: island_code_load_rests,
+			test: 'packages/core/test/formal-island-code-load.test.ts',
+			apart: 'packages/core/test/formal-island-code-load-apart.test.ts',
+			unseen: {}
 		}
 	},
 	{

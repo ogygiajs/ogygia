@@ -1,0 +1,40 @@
+IslandCodeLoad, with the planted bug gone_not_recovered: a file the server answered 404 for fails the island at once: it never reads the current build's map, and an island whose page outlived its build stays as its server HTML
+It breaks FailsOnlyWhenHurt.
+
+1. It starts.
+     ld = <<"fresh", "fresh">>
+     att = <<0, 0>>
+     mk = "none"
+     mp = "none"
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none">>
+     dep = "none"
+     ev = <<0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     fl = <<"none", "none">>
+     hurt = <<FALSE, FALSE>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE>>
+     seen = <<"none", "none">>
+2. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"own", "idle">>
+     asks: 0
+       -> 1
+     fl: <<"none", "none">>
+       -> <<"first", "none">>
+3. Deploys.
+     dep: "none"
+       -> "gone"
+4. Owed by.
+     ld: <<"fresh", "fresh">>
+       -> <<"failed", "fresh">>
+     ph: <<"own", "idle">>
+       -> <<"failed", "idle">>
+     pl: <<"none", "none">>
+       -> <<"gone", "none">>
+     fl: <<"first", "none">>
+       -> <<"none", "none">>

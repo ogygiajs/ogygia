@@ -387,6 +387,7 @@ state graph, and after each step compares what the code shows with the design's 
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
 | PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                        | 2573   | 9434  | 28126  | 11974 |
+| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds of the rollover            | 8003   | 14023 | 24233  | 10073 |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
@@ -1210,6 +1211,35 @@ only the lone holes go or keeping its spend, a give-up letting only the first ho
 that keeps its holes in the page's list, no deadline,
 and a calm page that starts no wait for a failure; each was caught.
 
+The island code load rig, IslandCodeLoad, runs in Node beside PageRetry's and walks the real
+loading of an island's code (`import_entry`, `packages/core/src/runtime/entry-locations.ts`, over
+`import_file` and `import_again`, `import-again.ts`) at 2 islands, 2 asks and 2 rounds of the
+rollover (the policy's own waits, its rounds the design's). Each walk is a page of its own: its
+entry, its files and its map sit under a folder of the walk's, so nothing the runtime keeps of one
+walk's files is another's, and each walk's `say` is a sink of its own (the build's macros make
+`say` the trusted maker, so the rig wraps both), so the reload said once per page is said once per
+walk. An island asks as core.ts's wake does, inside a context of its own (`AsyncLocalStorage`), so
+its HEAD and its wait between rounds are told apart from another island's. The network is the
+rig's: an `import()` (code-origins.ts `import_code`) waits for the design's step and keeps its
+answer for that URL, as a browser's module map does, and its timing entry is heard as it lands, as
+Chromium gives it; a map read and a HEAD wait the same way, and the page's timers inside an
+island's context are fired only at the design's step. After each step it compares the downloads
+out (one per file at most, under the URL the design names: the file's own, or its retry mark),
+how often each file's module ran, the map read out, each island's HEAD, its timer and its wait
+(the rollover's backoff for its round), each island's answer (waiting, woke on build 1 or 2, or
+failed) and the reloads said. A rest is no island waiting, so a walk goes on until what a step
+started shows in each island's answer. Its walks (a few seconds) run in core's `node` project on
+every pull request; its forks and its walks told apart (`formal-island-code-load-forks.test.ts`,
+`formal-island-code-load-apart.test.ts`) run in the `formal-rig` job's first part with
+PageRetry's. The rig found two bugs the code has, now in `today`. `jumps_without_gone`: after a
+deploy that kept build 1's files, an island whose own file failed while it is still there (a
+download dropped twice, or a file it imports failed) reads the map, which names build 2's file,
+and loads that without asking whether its own is gone (`recover_location` asks only when the map
+names the file that failed): it runs build 2's code on build 1's page. `head_drops_read`: an
+island whose HEAD finds its old file gone lets the map go (`current_maps.drop`), and with it a read
+another island has out: that island's read comes back `STALE`, reads as an unreadable map, and
+spends its round, so in its last round it fails.
+
 The late stream's rig, LateStream, runs in Node in the router's own tests and walks the real
 `stream_document`, `until_drained`, `merge_chunks`, `page_slot_chunks` and `late_region_chunks`
 (`packages/router/src/stream.ts`), composed as router.ts composes them. The page generator is the
@@ -1264,7 +1294,7 @@ by construction and hears nothing from another plugin's failed `writeBundle`, so
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
-HydrateDrain, PageRetry, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+HydrateDrain, PageRetry, IslandCodeLoad, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole and PageLookup
@@ -1426,6 +1456,30 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   a page whose later first asks let it retry more than `Budget` times, nor one whose budget shrank
   as first asks left the window. A hole let go to ask, or one that handed the try back, is done here (what it asks
   next is RegionHole's).
+- **IslandCodeLoad** (`designs/IslandCodeLoad.tla`, from the client islands and SPA router docs,
+  the words of `island_load_failed` and `chunk_reload_needed`, and the JSDoc of `import_again`,
+  `retry_url` and the `rollover` policy): how the page loads an island's code
+  (`runtime/entry-locations.ts`, `runtime/import-again.ts`, the `import-again` machine), the one
+  step of the network's RegionWake takes for a load. Two islands of one entry whose page came from
+  build 1, a deploy that makes build 2 current and keeps build 1's files or not, and the network's
+  answers: a download that lands, drops, is gone (404), or comes and fails for a file it imports;
+  a map read that names either build or cannot be read; a HEAD that says the old file is there,
+  gone, or gets no answer. Each file has one load out, joined by every island asking for it and
+  kept once it lands; a retry asks under a fresh URL; a load whose own URL got no response asks
+  once more at once; a retry whose own file came and still failed is stuck, said once per page. An
+  island whose file failed reads the map (one read out, shared, kept), asks whether its file is
+  gone, and loads the current build's only then; a map that names the old file while that file is
+  gone is a cache's, let go and read again after the rollover's wait. It says that while build 1's
+  files are there no island runs build 2's code (`OwnBuildWhileThere`), that an island fails only
+  when a download, a dependency or the map failed it, never for a file gone after a deploy alone
+  (`FailsOnlyWhenHurt`), that a reload is said only for a file whose dependency failed
+  (`ReloadOnlyWhenBroken`) and once per page (`ReloadSaidOnce`), that a retry never asks under a
+  URL asked before (`FreshUrl`), that a round goes by its own read of the map
+  (`RoundsHearTheirRead`), and that every island waiting wakes or fails (`Settles`). DeployThaw is
+  a producer telling its peers of its own deploy; here the page outlived its build. Not modelled: the
+  browser offline, an entry with no known file (the page's build map), a timing entry that lands
+  after its import failed or never, a module that throws as it runs (RegionWake's), the wake's own
+  tries after a failed load (here the app asks again), and a second deploy.
 - **HydrateDrain** (`designs/HydrateDrain.tla`, from `flows/region-wake.md`'s turn): regions that ask for their turn, scroll into or out of view, load
   code, and leave. It says one turn is given per task (`OnePerTask`), the view first
   (`ViewportFirst`), a region that left holds no turn (`LeftHoldsNoTurn`) and every turn asked for

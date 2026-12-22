@@ -1,0 +1,55 @@
+IslandCodeLoad, with the planted bug attempt_reused: each retry asks under the first retry's URL, which the browser keeps failed once it failed: a file is never asked for again
+It breaks FreshUrl.
+
+1. It starts.
+     ld = <<"fresh", "fresh">>
+     att = <<0, 0>>
+     mk = "none"
+     mp = "none"
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none">>
+     dep = "none"
+     ev = <<0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     fl = <<"none", "none">>
+     hurt = <<FALSE, FALSE>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE>>
+     seen = <<"none", "none">>
+2. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"own", "idle">>
+     asks: 0
+       -> 1
+     fl: <<"none", "none">>
+       -> <<"first", "none">>
+3. Owed by.
+     ld: <<"fresh", "fresh">>
+       -> <<"failed", "fresh">>
+     att: <<0, 0>>
+       -> <<1, 0>>
+     pl: <<"none", "none">>
+       -> <<"drop", "none">>
+     fl: <<"first", "none">>
+       -> <<"again", "none">>
+     hurt: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+4. Owed by.
+     mp: "none"
+       -> "out"
+     ph: <<"own", "idle">>
+       -> <<"map", "idle">>
+     fl: <<"again", "none">>
+       -> <<"none", "none">>
+5. Asks.
+     ph: <<"map", "idle">>
+       -> <<"map", "own">>
+     asks: 1
+       -> 2
+     fl: <<"none", "none">>
+       -> <<"first", "none">>
+     reused: FALSE
+       -> TRUE

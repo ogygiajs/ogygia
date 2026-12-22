@@ -1,0 +1,89 @@
+IslandCodeLoad, with the planted bug last_round_waits: an island whose map could not be read in the rollover's last round waits for another round instead of failing: while the map stays unreadable it never wakes or fails
+It breaks Settles.
+
+1. It starts.
+     ld = <<"fresh", "fresh">>
+     att = <<0, 0>>
+     mk = "none"
+     mp = "none"
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none">>
+     dep = "none"
+     ev = <<0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     fl = <<"none", "none">>
+     hurt = <<FALSE, FALSE>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE>>
+     seen = <<"none", "none">>
+2. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"own", "idle">>
+     asks: 0
+       -> 1
+     fl: <<"none", "none">>
+       -> <<"first", "none">>
+3. Asks.
+     ph: <<"own", "idle">>
+       -> <<"own", "own">>
+     asks: 1
+       -> 2
+4. Deploys.
+     dep: "none"
+       -> "kept"
+5. Owed by.
+     ld: <<"fresh", "fresh">>
+       -> <<"failed", "fresh">>
+     mp: "none"
+       -> "out"
+     ph: <<"own", "own">>
+       -> <<"map", "map">>
+     pl: <<"none", "none">>
+       -> <<"came", "none">>
+     fl: <<"first", "none">>
+       -> <<"none", "none">>
+     hurt: <<FALSE, FALSE>>
+       -> <<TRUE, TRUE>>
+     broken: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+6. Owed by.
+     mp: "out"
+       -> "none"
+     ph: <<"map", "map">>
+       -> <<"pause", "pause">>
+7. Pause ends.
+     mp: "none"
+       -> "out"
+     ph: <<"pause", "pause">>
+       -> <<"map", "pause">>
+     rd: <<1, 1>>
+       -> <<2, 1>>
+8. Pause ends.
+     ph: <<"map", "pause">>
+       -> <<"map", "map">>
+     rd: <<2, 1>>
+       -> <<2, 2>>
+9. Owed by.
+     mp: "out"
+       -> "none"
+     ph: <<"map", "map">>
+       -> <<"pause", "pause">>
+10. Pause ends.
+     mp: "none"
+       -> "out"
+     ph: <<"pause", "pause">>
+       -> <<"map", "pause">>
+11. Owed by.
+     mp: "out"
+       -> "none"
+     ph: <<"map", "pause">>
+       -> <<"pause", "pause">>
+12. Pause ends.
+     mp: "none"
+       -> "out"
+     ph: <<"pause", "pause">>
+       -> <<"map", "pause">>
+Then it goes back to step 8, and round again for ever.
