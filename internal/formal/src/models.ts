@@ -2845,8 +2845,18 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"no rig drives the page lookups yet: each lookup's deadline and each load's write-off are timers on one clock, so a test cannot fire one without the others in the order the design picks; render-page-bounded.test.ts holds the orders time allows, and `today` is read from render-page.ts by hand"
+		rig: {
+			sizes: { N: '3', Max: '1' },
+			rests: () => true,
+			test: 'packages/core/test/formal-page-lookup.test.ts',
+			apart: 'packages/core/test/formal-page-lookup-apart.test.ts',
+			unseen: {
+				no_deadline:
+					"it only takes the deadline's step away, and a request that ends takes the same steps, so the design with it takes no step the design without it does not: the rig compares each lookup's deadline timer at every step (one while it loads, the line's while it waits), so code that set none differs on the rig's own walks",
+				no_write_off:
+					"it only takes the write-off's step away, so the design with it takes no step the design without it does not: the rig compares each load's write-off timer at every step (one while it runs or holds its place given up), so code that set none differs on the rig's own walks"
+			}
+		}
 	},
 	{
 		name: 'DevServers',
