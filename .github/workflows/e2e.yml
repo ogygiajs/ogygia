@@ -571,7 +571,7 @@ jobs:
       - name: The server rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/core
-        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-page-retry-forks.test.ts formal-page-retry-apart.test.ts formal-island-code-load-forks.test.ts formal-island-code-load-apart.test.ts
+        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-page-retry-forks.test.ts formal-page-retry-apart.test.ts formal-page-lookup-forks.test.ts formal-page-lookup-apart.test.ts formal-island-code-load-forks.test.ts formal-island-code-load-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 
