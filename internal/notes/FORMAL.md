@@ -387,6 +387,7 @@ state graph, and after each step compares what the code shows with the design's 
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
 | PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                        | 2573   | 9434  | 28126  | 11974 |
+| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice         | 632    | 1422  | 2958   | 1161  |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
@@ -1210,6 +1211,54 @@ only the lone holes go or keeping its spend, a give-up letting only the first ho
 that keeps its holes in the page's list, no deadline,
 and a calm page that starts no wait for a failure; each was caught.
 
+The page lookup rig, PageLookup, runs in Node beside HydrateDrain's and walks the real page lookups
+of a process (`Lookups.look_up`, its waiter, `settle` and the write-off in
+`packages/core/src/server/render-page.ts`, with `lookup_opened`, `answering_lookup` and
+`lookup_fetched` in `page-facts.ts`). Each lookup is a hole request of its own for a page of its own,
+asked through `prepare_render_page` as the islands endpoint asks. Kit's fetch is the rig's, as Kit
+runs its own data request: ogygia's handle answers it (`answering_lookup`) with the upstream's
+answer, which waits on a gate the rig opens at the design's step (Kit data, or a 503 for a failed
+load), and an abort rejects the fetch at once while the answer runs on. The code's cap is
+`PAGE_LOOKUPS_AT_ONCE` (8), not the design's `Max`, so each walk starts with the other places held
+by loads of the rig's own lookups that gave up and never end or get written off: the places free and
+the places held by given-up loads are then the design's. Every timer is held and named by what set
+it (the line's deadline in the queue, a lookup's deadline or its load's write-off in `look_up`), and
+fired only at the design's step. The design gives up lookups in any order, which one clock and one
+5 s deadline cannot, so each walk's lookups ask at times set apart in the order its deadlines come;
+a lookup's deadline timer must be due exactly at its deadline, and the line's by then. The design
+takes a request that ends and a deadline as one step, so every walk is walked twice, giving up by
+the request at even steps and by the deadline at odd ones, then the other way round. After each
+step it compares each lookup (idle, waiting, loading, answered, or the miss it said, which tells a
+stuck miss, a failed load, a request that ended, a deadline in line and a deadline while loading
+apart), its load (started, running, given up holding its place, written off, ended), whether its
+data request was aborted, its deadline and write-off timers, the write-off said, the places held
+and the line's timer. It walks two sizes. At 3 lookups and 1 place (the
+model's `rig`), a load freed but still counted as given up shows; at 2 places it never does, since
+a fourth lookup would have to ask. At 1 place the rig's own loads hold every other place and never
+end, so no load ends while another of the design's holds its place; the test walks 2 lookups and 2
+places too (49 states, 98 steps, 182 pairs, 74 walks, under a second), where one does. Every load's
+data request is answered by ogygia's handle: a load whose handle never answers frees its place once
+Kit's fetch settles, which an abort settles at once, so its give-up and its end are one step, and
+that branch is `render-page-bounded.test.ts`'s. Its walks (about 10 s)
+run in core's `node` project on every pull request; its forks and its walks told apart
+(`formal-page-lookup-forks.test.ts`, `formal-page-lookup-apart.test.ts`) run in the `formal-rig`
+job's first part with HydrateDrain's. `no_deadline` and `no_write_off` are `unseen`: each only takes
+a step away (and a request that ends takes the deadline's steps), and the rig's own walks compare
+both timers at every step. The 60 s write-off fires by the step alone and the clock goes back between
+steps, so the waits' lengths are `render-page-bounded.test.ts`'s. The rig found the design and the
+code the same. It was proved by breaking the real code by hand: a stuck process seen one load late,
+or with one given-up load too few, or never; a lookup in line with no deadline; a given-up load not
+counted given up; a give-up that does not abort; an answered lookup counted given up; a place never
+released; a load freed but still counted given up; no write-off timer; a write-off that frees
+nothing; no deadline while loading; a deadline counted from the load's start; a request that ends
+and does not settle its loading lookup or leaves its lookup in line; a lookup gone from the line
+saying the wrong miss; an answer that frees no place; a settled fetch that frees the place while the
+handle still answers, or a handle answering not marked; an answer that closes the newest open
+place, not its own, while its own is open (only at 2 places); and a give-up that frees its place at
+once.
+Each was caught. A lookup that ignores the line when it looks for a free place was not: a lookup
+waits in line only while every place is held, so it is the same code.
+
 The late stream's rig, LateStream, runs in Node in the router's own tests and walks the real
 `stream_document`, `until_drained`, `merge_chunks`, `page_slot_chunks` and `late_region_chunks`
 (`packages/router/src/stream.ts`), composed as router.ts composes them. The page generator is the
@@ -1264,10 +1313,10 @@ by construction and hears nothing from another plugin's failed `writeBundle`, so
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
-HydrateDrain, PageRetry, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+HydrateDrain, PageRetry, PageLookup, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
-CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models, RegionHole and PageLookup
+CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models and RegionHole
 are unrigged.
 
 ## Read a trace
@@ -1560,9 +1609,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`Settles`, `PlaceComesBack`). It does not count time (the 5 s deadline and the 60 s write-off
   are one step each, the write-off taken only once its lookup gave up), the answer's data, the
   miss lines' window, or a data request ogygia's handle never answers (its place goes back once
-  Kit's fetch settles: one that ends). No rig walks it: each lookup's deadline and each load's
-  write-off are timers on one clock, so a test cannot fire one without the others in an order the
-  design picks (`render-page-bounded.test.ts` holds the orders time allows).
+  Kit's fetch settles: one that ends). Its rig asks each lookup at a time set apart in the order its
+  walk's deadlines come, so one clock fires them in any order the design picks (above).
 
 ## The compiler's designs
 
