@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import {
 	Blobs,
@@ -233,4 +234,17 @@ test("a package's own built code and the server chunks that bundle it are librar
 	assert.equal(library_code({ kind: 'file', key: 'prerendered/pages/index.html' }), false);
 	assert.equal(library_code({ kind: 'route', key: '/' }), false);
 	assert.equal(library_code({ kind: 'app', key: 'apps/one-island' }), false);
+});
+
+test('the check runs when started: an unknown app is refused before anything is built', () => {
+	// a check whose entry runs nothing exits 0 and proves nothing (it once lost its main block)
+	const run = spawnSync(
+		process.execPath,
+		[join(import.meta.dirname, 'old-new.ts'), '--apps', 'no-such-app'],
+		{
+			encoding: 'utf8'
+		}
+	);
+	assert.notEqual(run.status, 0);
+	assert.match(run.stderr, /--apps: known apps are apps\/palaestra/);
 });

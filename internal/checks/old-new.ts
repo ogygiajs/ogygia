@@ -500,3 +500,68 @@ function report(
 	);
 	return output.length === 0;
 }
+
+const t0 = performance.now();
+const wanted = option('apps')?.split(',');
+const apps = wanted
+	? APPS.filter((a) => wanted.some((w) => a.dir === w || a.dir.endsWith(`/${w}`)))
+	: APPS.filter((a) => !a.only_by_name);
+for (const a of APPS)
+	if (a.only_by_name && !apps.includes(a))
+		console.log(`▸ ${a.dir} left out (--apps ${a.dir} takes it): ${a.only_by_name}`);
+if (wanted && apps.length !== wanted.length)
+	throw new Error(`--apps: known apps are ${APPS.map((a) => a.dir).join(', ')}`);
+const head = git('rev-parse', 'HEAD');
+const dirty = git('status', '--porcelain') !== '';
+
+let base_shot: Shot;
+let base_blobs: Blobs;
+if (flag('noise')) {
+	prepare_tree(head, true);
+	base_shot = await capture('this checkout, first build', head, apps, join(OUT, 'snapshots/noise'));
+	base_blobs = new Blobs(join(OUT, 'snapshots/noise/blobs'));
+} else {
+	const sha = git('rev-parse', option('base') ?? git('merge-base', 'HEAD', 'origin/main'));
+	// keyed by the platform and the check's own files too: a capture made on another OS, or by another
+	// version of the check, is not reused
+	const tool = createHash('sha256').update(`${process.platform}-${process.arch}`);
+	for (const f of [
+		'old-new.ts',
+		'old-new-snapshot.ts',
+		'old-new-preload.ts',
+		'old-new-vite.config.ts'
+	])
+		tool.update(readFileSync(join(REPO, 'internal/checks', f)));
+	const dir = join(OUT, 'snapshots', `${sha}-${tool.digest('hex').slice(0, 12)}`);
+	const kept = join(dir, 'shot.json');
+	const reuse =
+		!flag('rebase') &&
+		existsSync(kept) &&
+		apps.every((a) => a.dir in (JSON.parse(readFileSync(kept, 'utf8')) as Shot).apps);
+	if (reuse) {
+		console.log(`▸ base ${sha}: the capture from ${statSync(kept).mtime.toISOString()}`);
+		base_shot = JSON.parse(readFileSync(kept, 'utf8')) as Shot;
+		base_shot.apps = Object.fromEntries(
+			Object.entries(base_shot.apps).filter(([k]) => apps.some((a) => a.dir === k))
+		);
+	} else {
+		prepare_tree(sha, false);
+		base_shot = await capture('base', sha, apps, dir);
+	}
+	base_blobs = new Blobs(join(dir, 'blobs'));
+}
+const next_dir = join(OUT, 'snapshots/new');
+const next_ref = option('new');
+const next_sha = next_ref ? git('rev-parse', next_ref) : head;
+prepare_tree(next_sha, !next_ref);
+const next_shot = await capture(next_ref ? 'new' : 'this checkout', next_sha, apps, next_dir);
+next_shot.tree.dirty = !next_ref && dirty;
+writeFileSync(join(next_dir, 'shot.json'), JSON.stringify(next_shot));
+const same = report(
+	base_shot,
+	next_shot,
+	base_blobs,
+	new Blobs(join(next_dir, 'blobs')),
+	(performance.now() - t0) / 1000
+);
+process.exit(same ? 0 : 1);
