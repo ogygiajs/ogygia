@@ -5,3 +5,5 @@ preload_sheet('b');
 await gate;
 
 export { default } from './Counter.svelte';
+/** The sheets this file's load preloads, as the compiler lists them for an island file. */
+export const __og_css = ['./region-sheet.css?b'];
