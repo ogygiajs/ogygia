@@ -82,7 +82,7 @@ class LoadScheduler {
 			owner: this.#owner,
 			priority: (s) => PRIORITY[s.cls()],
 			ready: (s) =>
-				!(RULES && SH.holds(s.label) && SH.pick !== s.label) &&
+				!(RULES && SH.waiting.has(s) && SH.holds(s.label) && SH.pick !== s.label) &&
 				(this.critical_done() || !waits_for_critical(s.kind, s.cls())),
 			windows: [
 				{ max: BACKGROUND_WINDOW, holds: (s) => is_background(s.cls()) },
@@ -170,8 +170,9 @@ class HeldSlots {
 }
 const SH = /* @__PURE__ */ new HeldSlots();
 
-/** Rules builds: from now on the downloads line starts none of the slots whose label `holds` (all
- *  others as ever) but the one `give_slot` names; or, given `null`, it starts them as ever. */
+/** Rules builds: from now on the downloads line starts none of the slots that follow an element (a
+ *  region's wake) whose label `holds` (all others as ever, an island's warm too) but the one
+ *  `give_slot` names; or, given `null`, it starts them as ever. */
 export const hold_slots: (holds: ((label: string | undefined) => boolean) | null) => void = $rules(
 	function hold_slots(holds: ((label: string | undefined) => boolean) | null): void {
 		SH.holds = holds ?? (() => false);
@@ -187,8 +188,8 @@ export const give_slot: (label: string) => void = $rules(function give_slot(labe
 	scheduler.line.recheck();
 });
 
-/** Rules builds: how many slots labelled `label` wait in the line, and how many hold a place their
- *  holder has not given back. */
+/** Rules builds: how many slots labelled `label` that follow an element (a region's wake) wait in
+ *  the line, and how many hold a place their holder has not given back. */
 export function slots_of(label: string): { waiting: number; out: number } {
 	let waiting = 0;
 	for (const s of SH.waiting) if (s.label === label) waiting++;
@@ -196,7 +197,7 @@ export function slots_of(label: string): { waiting: number; out: number } {
 }
 
 function lent(slot: LoadSlot, place: Place): () => void {
-	SH.waiting.delete(slot);
+	if (!SH.waiting.delete(slot)) return () => place.release();
 	if (SH.pick === slot.label) SH.pick = undefined;
 	SH.out.set(slot.label, (SH.out.get(slot.label) ?? 0) + 1);
 	return () => {
@@ -318,7 +319,7 @@ export class LoadSlot {
 		if (!scheduler.critical_done() && waits_for_critical(this.kind, this.cls()))
 			// oxlint-disable-next-line ogygia/no-silent-failures -- the critical wait only waits on timers and resources' events; it never rejects
 			void critical_settled();
-		if (RULES) SH.waiting.add(this);
+		if (RULES && o.el) SH.waiting.add(this);
 		line.push(this);
 	}
 
