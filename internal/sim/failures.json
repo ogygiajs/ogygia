@@ -1466,7 +1466,7 @@
 			"name": "a map read dropped at the network twice: the recovery waits, asks again, and wakes"
 		},
 		{
-			"site": "packages/core/src/runtime/entry-locations.ts > recover_location > timer:0",
+			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > timer:0",
 			"reason": "the rollover's wait between reads of a map that could not be read: as above; proved: the wait removed, and the retry made a stop, each turns the test red",
 			"test": "packages/core/test/browser/entry-location-map-dropped.test.ts",
 			"name": "a map read dropped at the network twice: the recovery waits, asks again, and wakes"
@@ -1485,9 +1485,21 @@
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > throw:1",
+			"reason": "not a build's identity, and its own file is what failed: there is no other file to try; proved: a retry of the very file that failed turns this test red",
+			"test": "packages/core/test/browser/entry-locations.test.ts",
+			"name": "not a build’s identity (the dev server’s module): itself, and its failure stands"
+		},
+		{
+			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > throw:0",
 			"reason": "a recovery that finds no other file: proved: no recovery at all turns entry-location-fallback.test.ts red, and a retry of the very file that failed turns this test red",
 			"test": "packages/core/test/browser/entry-location-head-dropped.test.ts",
 			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once, with the clock stopped and no timer left waiting"
+		},
+		{
+			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > catch:0",
+			"reason": "a file the map named fails too, a later deploy having taken it: it is asked whether it is gone, and the map read again; proved: the failure let through (no re-read) turns the test red (#3078's failing-test commit)",
+			"test": "packages/core/test/browser/entry-location-second-deploy.test.ts",
+			"name": "after a second deploy, an island whose kept map names a file that deploy took reads the map again and wakes on the build current now"
 		},
 		{
 			"site": "packages/core/src/runtime/import-again.ts > run > throw:0",
@@ -1896,12 +1908,6 @@
 			"reason": "a streamed load promise that rejects: proved: dropping the rejection's handler turns the test red",
 			"test": "packages/core/test/page-stream-out.test.ts",
 			"name": "a promise that rejects streams as a failure, with its error, never as a value"
-		},
-		{
-			"site": "packages/core/src/runtime/entry-locations.ts > current_location > stale:0",
-			"reason": "two islands' recoveries in a rollover, one dropping the map while the other's read of it is out: a timing no sweep seed is known to hit: proved: that STALE read as a map turns the test red",
-			"test": "packages/core/test/browser/entry-location-map-race.test.ts",
-			"name": "a read of the map that another recovery drops while it is out is read again, and both islands wake"
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > catch:0",
@@ -7450,6 +7456,12 @@
 	],
 	"impossible": [
 		{
+			"site": "packages/core/src/runtime/entry-locations.ts > current_location > stale:0",
+			"why": "a get of `current_maps` settles STALE only when its flight is dropped or the flights disposed: they are never disposed, and their one drop (`let_go`) takes only the kept answer its island saw, never a flight out (#3077). The check stays because `get` is typed to give STALE.",
+			"by": "packages/core/src/runtime/entry-locations.ts",
+			"name": "current_location"
+		},
+		{
 			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > throw:0",
 			"why": "mdsvex's ctx.id(id, { fixed: true }) throws only a HeadingIdError, for an id another heading already has, so the catch never holds another error to pass on; the test asks for every taken id there is: a slug's, and another explicit one's.",
 			"by": "packages/content/test/heading-id-taken.test.ts",
@@ -7516,10 +7528,10 @@
 			"name": "kit_boot_failed"
 		},
 		{
-			"site": "packages/core/src/runtime/entry-locations.ts > recover_location > stale:0",
+			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > stale:0",
 			"why": "the wait between reads is a task of `waits`, this call's own root life: nothing else holds it, and it closes only in the call's finally, after the loop. So while the loop awaits it, the task cannot settle STALE; it is a task so the timer has an owner that ends with the call.",
 			"by": "packages/core/src/runtime/entry-locations.ts",
-			"name": "recover_location"
+			"name": "recover_entry"
 		},
 		{
 			"site": "packages/devtools/src/devtools/testing-engine.ts > settle_poll > stale:0",
