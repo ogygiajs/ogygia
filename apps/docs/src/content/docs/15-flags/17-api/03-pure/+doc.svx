@@ -1,6 +1,6 @@
 ---
 title: '@ogygia/flags/pure'
-summary: decidePure() and readEntry(), the decisions an edge makes exactly as origin does, their source-text forms, and the program and manifest types.
+summary: decidePure() and readEntry(), the code a CDN runs to decide a flag exactly as your server does, as functions and as source text, plus the program and manifest types.
 ---
 
 This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Caching](/docs/flags/caching#pure-flags) explains what an edge decides.

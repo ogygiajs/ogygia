@@ -1,13 +1,13 @@
 ---
 title: Adapters
-summary: 'An adapter connects an instance to anything outside your code: a flag service, an audience service, an analytics sink. The built-ins keep sticky arms and QA overrides; defineAdapter writes your own from six capabilities.'
+summary: 'An adapter connects your flags to something outside your code: a flag service, an audience service, an analytics sink. The built-in ones keep sticky variants and QA overrides, and defineAdapter lets you write your own from six capabilities.'
 related:
   - flags/how-it-works
   - flags/openfeature
   - flags/testing
 ---
 
-An instance decides alone from what you declare. Everything else comes through its `adapters`, in the order you list them: a flag service that answers flags, an audience service that fills traits, a sink that counts exposures.
+On its own, a flags instance decides from what you declared in code. Most apps also need outside services: a flag service your product team toggles, an audience service that knows which segments a visitor is in, an analytics tool that counts who saw what. Each of those plugs in as an adapter, in the instance's `adapters` list. The order of the list is the order they're asked.
 
 ```ts title=src/lib/server/flags.ts
 import { env } from '$env/dynamic/private';
@@ -30,38 +30,42 @@ export const flags = defineFlags({
 
 ## Built-in adapters
 
+Three adapters ship with the package:
+
 | Adapter | What it does |
 | --- | --- |
 | `stored({ secret, cookie?, maxAge?, maxEntries?, maxBytes?, idleWeeks? })` | Keeps sticky arms that a hash can't keep, in one signed cookie, `og-a` ([Caching](/docs/flags/caching#og-a)). |
 | `overrides({ secret, allow?, param?, cookie?, as? })` | Forces variants with `?og-exp=` and QA links, and carries them in a signed cookie ([Overrides and QA](/docs/flags/overrides)). |
 | `carried()` | On a hop from a peer, answers with the varies the peer carried ([Federation](/docs/flags/federation)). |
 
-`overrides()` and `carried()` run first wherever you list them. All three are local. A `secret` takes one string, or a list for rotation: the first signs, and every listed secret verifies. An empty or missing secret throws [`flags_secret_missing`](/e/flags_secret_missing) when the instance is defined. `overrides({ cookie: false })` sets no cookie and needs no secret.
+`overrides()` and `carried()` run first, wherever you put them in the list. All three are local, so they make no network calls. A `secret` takes one string, or a list when you rotate secrets: the first one signs, and every one in the list verifies. An empty or missing secret throws [`flags_secret_missing`](/e/flags_secret_missing) when the instance is defined. `overrides({ cookie: false })` sets no cookie, so it needs no secret.
 
 ## Capabilities
 
-`defineAdapter` takes a name and at least one capability. The type rejects an adapter with none.
+To write your own, call `defineAdapter` with a name and at least one capability. The type rejects an adapter with none.
 
 | Capability | What it does | Defaults |
 | --- | --- | --- |
 | `decide` | Answers flags: `run(queries, ctx, io)` returns `{ [name]: answer }`. | remote: timeout 200 ms, batches of 100. `needs: 'identity'` |
 | `context` | Fills traits: `run(identity, io)` returns the keys listed in `provides`. | timeout 150 ms |
-| `record` | Runs at the answer for each decision the answer keeps, to write a vendor's own cookie. | none |
+| `record` | Runs when the response headers are built, once for each decision the response keeps, to write a vendor's own cookie. | none |
 | `track` | Sends exposures and conversions: `send(events, { signal, idempotencyKey })`. | batches of 25 or every 2000 ms |
 | `catalog` | Lists the vendor's flags, for [`checkCatalogs`](/docs/flags/testing#catalog-checks). | none |
 | `changes` | Streams the names of flags whose answers changed, so stored pages that read them are evicted. | none |
 
-Beside its capabilities, an adapter may have:
+Besides its capabilities, an adapter can have:
 
-- `cookies`: the cookies only it reads (a trailing `*` is a prefix). The instance owns them, so core keeps them out of what a page varies on and lets `record` set them.
-- `when(event)`: a gate for every capability on this request. It runs unobserved, so reading a header in it varies nothing.
-- `open(owner)`: runs once when the instance is wired, with a scope that closes with it. Put a connection or a timer on it.
+- `cookies`: the cookies only this adapter reads (a trailing `*` makes it a prefix). The instance owns them, so core keeps them out of what a page varies on and lets `record` set them.
+- `when(event)`: a gate for every capability on this request. Reading a header in it doesn't make the page vary on that header.
+- `open(owner)`: runs once when the instance is wired up, with a scope that closes when the instance does. Hang a connection or a timer on it.
 
-Names are unique in an instance ([`flags_adapter_name_taken`](/e/flags_adapter_name_taken)).
+Adapter names must be unique in an instance ([`flags_adapter_name_taken`](/e/flags_adapter_name_taken)).
 
 ## Deciding
 
-A `decide` capability gets the queries for the flags it handles. Each `Query` says the flag's `name`, `kind`, `variants` (the first is control), `revision`, `sticky`, whether the visitor is held out (`holdout`, a vendor should answer control or nothing), which key the floor would hash (`identity`) and an assignment's `meta`. An answer is a variant, a boolean for an on/off flag, or `{ variant, value?, reason?, vendorId?, meta? }`; `undefined` means no answer, and the read goes on down the order.
+A `decide` capability gets one query for each flag it handles. Each `Query` has the flag's `name`, `kind`, `variants` (the first is the control), `revision` and `sticky`. It also says whether the visitor is held out (`holdout`, in which case a vendor should answer control or nothing), which key the flag's own split would hash (`identity`), and an assignment's `meta`.
+
+An answer is a variant name, a boolean for an on/off flag, or `{ variant, value?, reason?, vendorId?, meta? }`. Returning `undefined` for a flag means no answer, and the read moves on to the next step.
 
 ```ts title=src/lib/server/flags/flag-service.ts
 import { defineAdapter } from '@ogygia/flags';
@@ -83,35 +87,37 @@ export const flagService = defineAdapter({
 });
 ```
 
-An answer the flag doesn't declare is ignored, said once with [`flags_adapter_unknown_variant`](/e/flags_adapter_unknown_variant), and the read goes on. A `value` is checked with the flag's `value` schema; one that fails it reads the `fallback` ([`flags_value_invalid`](/e/flags_value_invalid)).
+If the service answers `hero: 'bolder'` and `hero` only declares `control` and `bold`, that answer is ignored with one [`flags_adapter_unknown_variant`](/e/flags_adapter_unknown_variant) warning, and the read moves on. A `value` is checked against the flag's `value` schema. One that fails it reads the `fallback` instead ([`flags_value_invalid`](/e/flags_value_invalid)).
 
 ### handles
 
-`handles` says which flags an adapter decides: a list of names, `{ prefix }`, or a function of the query. An adapter whose `handles` excludes a flag is skipped before anything is resolved for it: no traits are loaded and no call is queued for that flag.
+`handles` says which flags an adapter decides: a list of names, `{ prefix }`, or a function of the query. An adapter whose `handles` excludes a flag is skipped before anything is resolved for it. No traits are loaded and no call is queued for that flag.
 
-`handles` also decides purity. A flag is pure, and so decidable at an edge, only when no adapter could answer it. An adapter with no `handles`, or with a function, could answer any flag, so it makes every flag of the instance impure. Give a remote adapter a static list or prefix when you can ([Caching](/docs/flags/caching#pure-flags)).
+`handles` also decides which flags an edge can decide. A flag is *pure*, so an edge can decide it the same way origin does, only when no adapter could answer it. An adapter with no `handles`, or with a function, could answer any flag, so it makes every flag on the instance impure. Give a remote adapter a static list or prefix when you can ([Caching](/docs/flags/caching#pure-flags)).
 
 ### needs
 
-`needs` says what the context must hold before the call: `'none'`, `'identity'` (the default) or `'traits'`, which first runs every `context` adapter.
+`needs` says what the context must hold before the call: `'none'`, `'identity'` (the default) or `'traits'`. With `'traits'`, every `context` adapter runs first.
 
 ### Batching and the budget
 
-A remote `decide` is batched per chain. Reads in one tick share one call per adapter. A query that arrives while a call is out goes into the next call, never lost. More queries than `batch.max` are split into several calls in the same tick.
+A page can read a dozen flags from different loads, and you don't want a dozen calls to the flag service. So a remote `decide` is batched for the whole request, including any requests made on its behalf, like a federation fragment ([Request chains](/docs/core/request-model#request-chains)). Reads in one tick share one call per adapter. A query that arrives while a call is out waits for the next call, so it's never lost. When there are more queries than `batch.max`, they're split into several calls in the same tick.
 
-The instance's `budget` (400 ms by default) bounds all remote calls of a chain together. It starts at the chain's first remote call. Reads in one tick share one call per adapter, and once the budget is spent, no remote adapter is asked again in that chain. A skipped adapter is said once with [`flags_budget_spent`](/e/flags_budget_spent), and its reads go on to the next step.
+A slow flag service shouldn't make the page slow. The instance's `budget` (400 ms by default) limits how long all the remote calls of one request can take together. The clock starts at the request's first remote call. Once the budget is spent, no remote adapter is asked again in that request. Each skipped adapter logs one [`flags_budget_spent`](/e/flags_budget_spent) warning, and its reads move on to the next step.
 
-An adapter that times out or throws gives no answer, and the read goes on down the order; an answer that lands after its timeout is dropped. A call still out when the request ends is aborted, and its answer decides nothing. Each call's `io.signal` aborts at its timeout and at the request's end, so a wait never hangs. Failures are said with [`flags_adapter_timeout`](/e/flags_adapter_timeout) and [`flags_adapter_failed`](/e/flags_adapter_failed), once until the adapter recovers.
+An adapter that times out or throws gives no answer, and the read goes on down the order; an answer that lands after its timeout is dropped. A call still out when the request ends is aborted, and its answer decides nothing. Each call's `io.signal` aborts at its timeout and when the request ends, so a wait never hangs. Failures log [`flags_adapter_timeout`](/e/flags_adapter_timeout) and [`flags_adapter_failed`](/e/flags_adapter_failed) warnings, once until the adapter recovers.
 
 ### Local adapters
 
-`decide: { local: true, run }` is for an adapter that answers from memory, such as rules a `changes` stream keeps up to date. A local adapter has no I/O: it is never skipped by the budget, has no timeout and waits for no tick. Its `run` must return synchronously; a promise is [`flags_adapter_failed`](/e/flags_adapter_failed), and the dev server throws.
+Some adapters answer from memory, such as rules that a `changes` stream keeps up to date. Declare those with `decide: { local: true, run }`. A local adapter has no I/O: it is never skipped by the budget, has no timeout and waits for no tick. Its `run` must return synchronously. A returned promise is [`flags_adapter_failed`](/e/flags_adapter_failed), and on the dev server it throws.
 
 ### io
 
-Every capability gets `io`: the `event`, an abort `signal`, `cookie(name)` to read a request cookie, and `once(key, work)`, which runs `work` once per chain for a key, so a `context` and a `decide` of one adapter can share one fetch.
+Every capability gets `io`: the `event`, an abort `signal`, `cookie(name)` to read a request cookie, and `once(key, work)`. `once` runs `work` once per request for a key, so an adapter's `context` and `decide` can share one fetch.
 
 ## Context
+
+A `context` capability fills in traits about the visitor, for example from an audience service:
 
 ```ts title=src/lib/server/flags/audiences.ts
 import { defineAdapter } from '@ogygia/flags';
@@ -135,15 +141,17 @@ export const audiences = defineAdapter<Traits>({
 });
 ```
 
-Context runs only when a step needs traits ([Traits](/docs/flags/traits)). A key outside `provides` is dropped.
+It runs only when a step needs traits ([Traits](/docs/flags/traits)). A key outside `provides` is dropped.
 
 ## Record
 
-`record.run(decision, io)` runs at the answer, once for each decision the answer keeps, before the response is sent. `io.setCookie(name, value, { maxAge, httpOnly?, sameSite?, path? })` adds a `Set-Cookie` line; the name must be in the adapter's `cookies`, or it's [`flags_record_cookie_unowned`](/e/flags_record_cookie_unowned) and the dev server throws. Cookies default to `HttpOnly`, `SameSite=Lax`, `path=/`, and `Secure` outside dev.
+Some vendors keep their own cookie to remember a visitor's variant. `record.run(decision, io)` lets an adapter write it. It runs when the response headers are built, once for each decision the response keeps, before anything is sent. `io.setCookie(name, value, { maxAge, httpOnly?, sameSite?, path? })` adds a `Set-Cookie` line. The name must be in the adapter's `cookies`; otherwise it's [`flags_record_cookie_unowned`](/e/flags_record_cookie_unowned), and the dev server throws. Cookies default to `HttpOnly`, `SameSite=Lax`, `path=/`, and `Secure` outside dev.
 
 ## Track
 
-A `track` adapter gets every exposure and every `flags.track` conversion ([Views and exposures](/docs/flags/exposures)), in batches. Each batch has an `idempotencyKey` that stays the same when it's sent again, and each event an `id`, so a sink that sees either twice can drop the second. A `send` that rejects is retried: three attempts, backing off 250 ms then 1 s, within 10 s. After the last, the batch is dropped and said with [`flags_exposure_failed`](/e/flags_exposure_failed). Batches go out in order, and the platform is asked to keep the process alive until they're sent.
+A `track` adapter gets every exposure and every `flags.track` conversion ([Views and exposures](/docs/flags/exposures)), in batches. Networks fail, so a batch can arrive twice. Each batch has an `idempotencyKey` that stays the same when it's sent again, and each event an `id`, so a sink that sees either twice can drop the second.
+
+A `send` that rejects is retried: three attempts, backing off 250 ms and then 1 s, all within 10 s. After the last attempt, the batch is dropped with a [`flags_exposure_failed`](/e/flags_exposure_failed) warning. Batches go out in order, and the platform is asked to keep the process alive until they're sent.
 
 ```ts title=src/lib/server/flags/analytics.ts
 import { defineAdapter } from '@ogygia/flags';
@@ -166,7 +174,9 @@ export const analytics = defineAdapter({
 
 ## Changes
 
-`changes.watch(owner)` returns an async iterable of flag names. For each batch, core evicts every stored page and fragment that read those flags, in every store, and purges their edge copies. A name the app doesn't declare is ignored and said in dev ([`flags_change_unknown`](/e/flags_change_unknown)). A stream that throws is said with `flags_adapter_failed` and opened again, backing off; one that ends is not reopened. It stops when `owner` closes, when the instance goes.
+When someone flips a flag in your flag service, cached pages that read it should stop being served. `changes.watch(owner)` returns an async iterable of flag names. For each batch of names, core evicts every stored page and fragment that read those flags, in every store, and purges their copies at the edge.
+
+A name the app doesn't declare is ignored, with a [`flags_change_unknown`](/e/flags_change_unknown) warning in dev. A stream that throws logs `flags_adapter_failed` and is opened again after a backoff. A stream that ends isn't reopened. It stops when `owner` closes, which happens when the instance goes away.
 
 ```ts
 changes: {
@@ -181,8 +191,17 @@ changes: {
 
 ## Catalog
 
-`catalog.run({ signal })` returns `{ name, variants? }` for every flag the vendor has. Nothing calls it on a request: [`checkCatalogs`](/docs/flags/testing#catalog-checks) compares it to your declarations from a test.
+`catalog.run({ signal })` returns `{ name, variants? }` for every flag the vendor has. Nothing calls it during a request. [`checkCatalogs`](/docs/flags/testing#catalog-checks) compares it with your declarations, from a test.
 
 ## Check an adapter
 
-`adapterContract(adapter, cases)` from `@ogygia/flags/testing` registers a Vitest test for each capability the adapter has: the signal is honoured, timeouts hold, only queried names are answered, `record` sets only owned cookies, `context` returns only `provides`, `track` sends the same idempotency key and event ids on a retry, and `changes` ends when its owner closes ([Testing](/docs/flags/testing#adapter-contract)).
+`adapterContract(adapter, cases)` from `@ogygia/flags/testing` registers a Vitest test for each capability the adapter has. The tests check that:
+
+- the signal is honoured, and timeouts hold;
+- only the names that were queried are answered;
+- `record` sets only cookies the adapter owns;
+- `context` returns only `provides`;
+- `track` sends the same idempotency key and event ids on a retry;
+- `changes` ends when its owner closes.
+
+See [Testing](/docs/flags/testing#adapter-contract).

@@ -8,12 +8,12 @@ EXTENDS Prelude
 \* "Reads in one tick share one call per adapter." A batch of queries is asked in one call at most.
 OneCallPerTick(calls) == calls <= 1
 
-\* "A query that arrives while a call is out goes into the next call, never lost." A read answered by
-\* a remote adapter was in a call that adapter was asked.
+\* "A query that arrives while a call is out waits for the next call, so it's never lost." A read
+\* answered by a remote adapter was in a call that adapter was asked.
 NoLostQuery(answered_by_adapter, asked) == answered_by_adapter => asked
 
-\* "Once the budget is spent, no remote adapter is asked again in that chain." No call goes out after
-\* the budget is spent.
+\* "Once the budget is spent, no remote adapter is asked again in that request." No call goes out
+\* after the budget is spent.
 BudgetStops(called_after_spent) == ~called_after_spent
 
 \* "A call still out when the request ends is aborted, and its answer decides nothing." Nothing is

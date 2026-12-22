@@ -18,8 +18,8 @@ LayerExclusive(in_one, in_other) == ~(in_one /\ in_other)
 RampMonotone(before, after, into, said) ==
     said \/ before = after \/ (before = Control /\ after \in into)
 
-\* "Origin and the edge share one implementation: the floor calls the same `decidePure` for pure
-\* flags." For a pure member, `decidePure` answers what the floor does, for every visitor.
+\* "Origin and the edge run the same code for pure flags, so they can't disagree: origin's own split
+\* calls the same `decidePure` the edge does." For a pure member, `decidePure` answers what the floor does, for every visitor.
 PureIsFloor(pure, floor) == pure = floor
 
 \* "Outside `[start, end)` a member reads its control", for every visitor.
@@ -39,13 +39,15 @@ UserAcrossBrowsers(person, got, without_browser) ==
 \* `og-vid`.
 KeyIsEdgeKey(origin, edge) == origin = edge
 
-\* "The edge and origin mint `og-vid` only under the one rule `og-vary` carries."
+\* "The edge and origin mint `og-vid` only under the one consent rule the page's `og-vary` header
+\* carries."
 MintOnlyWithConsent(minted, rule_holds) == minted => rule_holds
 
-\* "An edge record names `og-vid` only under that same rule."
+\* "An edge log record names `og-vid` only under that same rule."
 LogOnlyWithConsent(logged, rule_holds) == logged => rule_holds
 
-\* "A holdout change with an experiment in its scope running is said with `flags_split_moved`."
+\* "A holdout change also warns with `flags_split_moved` while an experiment in its scope is
+\* running."
 HoldoutChangeWarned(running, said) == running => said
 
 \* "Split and traffic use independent salts, so ... their arm is drawn independently of the decision

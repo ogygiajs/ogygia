@@ -1,6 +1,6 @@
 ---
 title: Defaults and rules
-summary: 'Every default flags uses, with the option that changes it, and the tables that decide whether a read is keyed, whether an arm is recorded in og-a, and how a vendor''s answer maps.'
+summary: 'Every default flags uses and the option that changes it, plus the rules for when a page is cached per variant, when a variant is saved in og-a, and how an adapter''s answer is read.'
 related:
   - flags/reference/formats
   - flags/caching
@@ -9,18 +9,20 @@ related:
 
 ## Defaults
 
+Each default below is what you get without setting anything. The last column names the option that changes it, or says it's fixed.
+
 | What | Default | Changed with |
 | --- | --- | --- |
-| Remote adapter time for a whole chain | 400 ms | `defineFlags({ budget })` |
+| Time all remote adapters together may add to a request | 400 ms | `defineFlags({ budget })` |
 | One remote `decide` call | 200 ms | `decide.timeout` |
 | One `context` call | 150 ms | `context.timeout` |
 | Queries per `decide` call | 100 | `decide.batch.max` |
 | `track` batch | 25 events or 2000 ms | `track.batch` |
 | `track` retries | 3 attempts, 250 ms then 1 s apart (±20%), within 10 s | fixed |
 | Decisions kept per request | 4096 | fixed ([`flags_memo_full`](/e/flags_memo_full)) |
-| Loading every declaring module | 10 s | fixed |
-| A pure flag's program | at most 512 bytes | fixed: past it, the flag is impure |
-| Layer lanes | 100 | `layer(name, { lanes })` |
+| Loading every module that declares flags | 10 s | fixed |
+| The program an edge runs for a pure flag | at most 512 bytes | fixed; a bigger one makes the flag impure, so only origin decides it |
+| Lanes in a layer (its slices of traffic) | 100 | `layer(name, { lanes })` |
 | Sample-ratio check | on in production, from 2000 exposures, at p < 0.001 | `checks.sampleRatio` |
 | `og-a` cookie | `og-a`, 180 days, 48 entries, 3072 bytes, idle after 8 weeks | `stored({ cookie, maxAge, maxEntries, maxBytes, idleWeeks })` |
 | Override parameter and cookie | `og-exp`, the cookie 1 hour | `overrides({ param, cookie })` |
@@ -34,11 +36,11 @@ related:
 | `revision` | 0 | `revision` |
 | `traffic` | 100 | `traffic` |
 
-A forged `og-a` and a bad QA link are each said at most once a minute; a sample-ratio failure once per flag and revision.
+To keep logs readable, a forged `og-a` cookie and a bad QA link each warn at most once a minute. A sample-ratio failure warns once per flag and revision.
 
 ## Is a read keyed?
 
-Whether a decision can be made again before a render, so the page is stored per value (`RECOMPUTE`):
+A cache can only keep one copy per variant if flags can work out the variant again for the next request, before anything renders. When it can, the read is *keyed* and the page is stored once per value. When it can't, the render belongs to that visitor alone.
 
 | The decision | Keyed |
 | --- | --- |
@@ -48,16 +50,16 @@ Whether a decision can be made again before a render, so the page is stored per 
 
 ## Is an arm recorded?
 
-Whether the answer writes a decision's `og-a` entry (`RECORD`). It's written when all of these hold:
+A pure flag needs no cookie, because the visitor's browser id gives the same arm every time. Other sticky flags save their arm in `og-a` so the visitor keeps it. The response writes an entry only when all of these hold:
 
-- the member is sticky and not pure;
-- the decision isn't one that keeps the visitor out: `override`, `schedule`, `holdout`, `layer`, `traffic`, `eligibility`, `no-identity`;
-- the request is the visitor's own, not a federation forward or a public server island;
-- and the entry is new or changed, or its week stamp is old while the answer isn't shared, or it nears its idle limit.
+- The flag is sticky and isn't pure.
+- The decision put the visitor in an arm. A decision that keeps them out isn't saved (see the table below: `override`, `schedule`, `holdout`, `layer`, `traffic`, `eligibility` and `no-identity`).
+- The request is the visitor's own. A federation forward or a public server island never writes it.
+- The entry is new or changed, or its week stamp is old. An old stamp is refreshed only when the response isn't shared, or when the entry is close to its idle limit.
 
 ## How a vendor's answer maps
 
-An adapter's answer, by its form (`ANSWER`):
+An adapter can answer in a few forms. Here's what flags does with each. Anything it ignores falls through to the next step of the decision.
 
 | Answer | For a boolean flag | For any other member |
 | --- | --- | --- |
@@ -66,11 +68,11 @@ An adapter's answer, by its form (`ANSWER`):
 | An undeclared variant | ignored ([`flags_adapter_unknown_variant`](/e/flags_adapter_unknown_variant)) | ignored |
 | Anything else | ignored ([`flags_adapter_failed`](/e/flags_adapter_failed)) | ignored |
 
-An OpenFeature or OFREP evaluation is mapped first ([How an answer maps](/docs/flags/openfeature#how-an-answer-maps)).
+An OpenFeature or OFREP evaluation is turned into one of these forms first ([How an answer maps](/docs/flags/openfeature#how-an-answer-maps)).
 
 ## Decided by
 
-A decision's `by` says which step took it:
+Every decision has a `by` field that tells you which step made it. It's what you see in `explain` and the devtools panel, and it's the first thing to look at when a visitor got a variant you didn't expect.
 
 | `by` | Step |
 | --- | --- |

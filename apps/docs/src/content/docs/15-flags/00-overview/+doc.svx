@@ -1,15 +1,15 @@
 ---
 title: Feature flags
-summary: '@ogygia/flags decides kill switches, rollouts, experiments and personalization on the server, once per request. Each read is noted as a vary, so a page under a test is stored and served once per variant, never once per visitor, and the browser gets plain values and no JavaScript.'
+summary: '@ogygia/flags decides kill switches, rollouts, experiments and personalization on the server, once per request. A page under a test can still be cached, one copy per variant, and the browser gets plain HTML with no JavaScript for the decision.'
 related:
   - flags/how-it-works
   - flags/getting-started
   - core/request-model
 ---
 
-A kill switch, a staged rollout, an A/B test and a banner for one audience all come down to the same question: which variant does this request get? `@ogygia/flags` answers it on the server, while the page renders, so the browser gets the chosen variant as ordinary HTML. There's no flicker while a client SDK loads, nothing to hydrate for the decision, and a `csr = false` page runs an experiment with no JavaScript for it at all.
+A kill switch, a staged rollout, an A/B test and a banner for one audience all ask the same question: which variant does this visitor get? `@ogygia/flags` answers it on the server, while the page renders, so the browser gets the chosen variant as ordinary HTML. Nothing flickers while a client SDK loads, nothing hydrates for the decision, and a `csr = false` page can run an experiment with no JavaScript at all.
 
-Every decision is also a cache key. When a load reads `hero`, the request notes the vary `flag@main:hero` with the variant it got, so the [page store](/docs/postrender/overview) keeps one copy per variant and an edge can serve it to everyone in that variant. A page under a test stays cacheable.
+Testing a page usually means you can't cache it. Flags fixes that by recording each decision in a way a cache can use. When a load reads `hero` and gets `bold`, the request records `flag@main:hero` as `bold`. The [page store](/docs/postrender/overview) then keeps one copy per variant, and a CDN can serve the `bold` copy to everyone who gets `bold`.
 
 ```ts title=src/lib/server/flags.ts
 import { defineFlags, overrides, stored } from '@ogygia/flags';
@@ -59,9 +59,14 @@ export default defineConfig({
 });
 ```
 
-The plugin has no options and calls no vendor. It finds every module that declares members, so each instance knows the app's whole catalog from the first request, writes the [inventory](/docs/flags/testing#inventory) of which modules read which members, and fails a build that reads a flag in prerendered code ([`flags_read_while_prerendering`](/e/flags_read_while_prerendering)). It turns on [view ids](/docs/core/views#view-ids), so an exposure from a server island or a router answer names the page view it belongs to. On the dev server it hands the instance your committed [catalog snapshot](/docs/flags/testing#catalog-checks), so a split change that moves visitors is said when the server starts.
+The plugin has no options and calls no vendor. It does four things at build time and on the dev server:
 
-Then list the instance's owner in your handle. That's what lets core ask it for a flag's value before a render, write its cookie at the answer and tell it which pages were seen:
+- It finds every module that declares flags, so each instance knows the app's whole catalog from the first request.
+- It writes the [inventory](/docs/flags/testing#inventory) of which modules read which flags, and fails a build that reads a flag in prerendered code ([`flags_read_while_prerendering`](/e/flags_read_while_prerendering)).
+- It turns on [view ids](/docs/core/views#view-ids), so an exposure from a server island or a router answer names the page view it belongs to.
+- On the dev server, it hands the instance your committed [catalog snapshot](/docs/flags/testing#catalog-checks). If you change a split in a way that moves visitors, you hear about it when the server starts.
+
+Then list the instance's owner in your handle. Through it, core asks the instance for a flag's value before a render, lets it write its cookie when the response headers are built, and tells it which pages were seen:
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -76,13 +81,13 @@ export const handle = ogygia.handle({
 
 ## How it works {#how}
 
-A flags instance is a set of declarations and one read. `flags.read(event, members)` decides each member for the request, notes its vary, and returns plain frozen data you return from a load. Everything else happens around the read:
+You declare flags on an instance, and read them with one call. `flags.read(event, members)` picks a variant for each flag, records what it picked so caches can see it, and returns plain frozen data you can return from a load. The rest happens around that read:
 
-- *Decisions* run in a fixed order: a QA override, a value a federation hop carried, the member's schedule, your adapters in order, then the floor, which hashes the browser id ([Decision order](/docs/flags/how-it-works#decision-order)).
-- *Sticky assignments* that can't be recomputed from the browser id are recorded once, at the answer, in one signed cookie, `og-a` ([Caching](/docs/flags/caching#og-a)).
-- *Exposures* are sent when core decides the answer was a view, one per member the view read ([Views and exposures](/docs/flags/exposures)).
+- *Choosing a variant* follows a fixed order: a QA override, a value carried in from a federation shell, the flag's schedule, your adapters in order, then the flag's own split, which hashes the browser id ([Decision order](/docs/flags/how-it-works#decision-order)).
+- *Sticky variants* that can't be worked out again from the browser id are written once, when the response headers are built, into one signed cookie, `og-a` ([Caching](/docs/flags/caching#og-a)).
+- *Exposures* are sent once core decides the response was a view, one for each flag the view read ([Views and exposures](/docs/flags/exposures)).
 
-[How flags work](/docs/flags/how-it-works) covers the request flow from browser to edge to origin, what is cached and why, and what the package promises.
+[How flags work](/docs/flags/how-it-works) follows one request from the browser through a CDN to your server, and covers what gets cached and what the package promises.
 
 ## Package contents {#map}
 
@@ -108,7 +113,7 @@ A flags instance is a set of declarations and one read. `flags.read(event, membe
 
 ## Integrations {#with-others}
 
-- *[Request model](/docs/core/request-model)*: an instance is a vary owner. Core keeps the read set, the browser id and the answer's cookies, and writes the cache headers ([Caching](/docs/core/caching)).
-- *[@ogygia/postrender](/docs/postrender/overview)* stores a page once per value of the flags it read, and a flag's `changes` evict exactly the copies that read it.
+- *[Request model](/docs/core/request-model)*: an instance plugs into core as a vary owner. Core keeps track of what each request read, the browser id and the response's cookies, and writes the cache headers ([Caching](/docs/core/caching)).
+- *[@ogygia/postrender](/docs/postrender/overview)* stores a page once per value of the flags it read. When a flag `changes`, only the copies that read it are evicted.
 - *[@ogygia/router](/docs/router/overview)*: every member is a `Readable`, so a boolean flag gates a route with `when(newNav, page(Nav))` and a pick chooses a page with `page(hero.pick({ control: Home, bold: HomeBold }))`.
-- *[@ogygia/federation](/docs/federation/overview)* signs the values of the flags a peer declares into each hop, so every team's part of the page shows the visitor the same variant.
+- *[@ogygia/federation](/docs/federation/overview)* signs the values of the flags a peer declares into each request it makes to that peer, so every team's part of the page shows the visitor the same variant.
