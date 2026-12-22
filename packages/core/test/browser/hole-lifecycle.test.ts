@@ -425,6 +425,46 @@ test('a re-minted hole taken off and put back with its old address’s answer as
 	}
 });
 
+test('a re-minted hole put back, whose new address errs, tries again and settles', async () => {
+	const E1 = ep('life00000018', 'cHJvcHMx');
+	const E2 = ep('life00000018', 'cHJvcHMy');
+	let new_asks = 0;
+	window.fetch = async (input) => {
+		if (!String(input).includes('cHJvcHMy')) return html('<p data-testid="old">old props</p>');
+		return ++new_asks < 3
+			? new Response('', { status: 500 })
+			: html('<p data-testid="new">new props</p>');
+	};
+	const { moves, off } = hole_moves();
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const host = live_host('life0018');
+		bootDev();
+		await host.tick(E1);
+		await expect
+			.poll(() => host.hole().querySelector('[data-testid="old"]') !== null, { timeout: 5_000 })
+			.toBe(true);
+		await host.tick(E2);
+		await expect.poll(() => new_asks, { timeout: 5_000 }).toBe(1);
+		const hole = host.hole();
+		const parent = hole.parentElement!;
+		hole.remove();
+		await tick();
+		parent.append(hole);
+		await expect.poll(() => new_asks, { timeout: 5_000 }).toBe(2);
+		await expect
+			.poll(() => hole.querySelector('[data-testid="new"]') !== null, {
+				timeout: 10_000,
+				message: 'the page’s try asks the new address again, and its answer paints'
+			})
+			.toBe(true);
+		expect(new_asks).toBe(3);
+		expect(moves.filter((m) => m.startsWith('hole:')).at(-1)).toBe('hole: fetching -> idle');
+	} finally {
+		off();
+	}
+});
+
 test('a refresh that re-mints a hole while its first fetch is out shows the new address’s answer, not the old one', async () => {
 	// The live region's first render mints the hole at E1; its fetch is out when the next render
 	// re-mints it at E2 (new props). The old answer lands last: the hole must end on E2's answer.
