@@ -25,6 +25,10 @@
  *   in this process, and no other ticket of its resource is taking a stale write back. The walk's
  *   `valid` refuses a leaf of a resource while a ticket of it takes a stale write back, checked
  *   when the read is sent and when it answers.
+ * - Whose a render is: the opener's request's (`get`: the page store), or its flight's (`share`:
+ *   the region render cache). A shared render starts inside its flight and ends when the last call
+ *   waiting on it leaves; each call still waiting is answered with what it rendered (a failure
+ *   included) when the render is the same for it, and its opener always is.
  * - `evict`, in this order, whoever starts it: it is held in the store's evicts from its start
  *   until the backend answers; the mark ("running", short-lived) on a shared backend; the local
  *   fence; the flights; the backend; the mark again ("done", 24 h, or the "running" mark of an
@@ -49,6 +53,7 @@ import {
 import { warn } from '../messages/server.ts';
 import { render, vary_mark } from '../policies.ts';
 import { request_scope } from '../plugin/request-scope.ts';
+import { note_kept_leaf } from './rules.ts';
 import { wait_until_of } from '../plugin/server.ts';
 import { KitRequestStore } from './kit-request-store.ts';
 import {
@@ -123,14 +128,27 @@ export interface StoresOptions {
 	readonly hold?: StepHold;
 }
 
-/** What a flight answers its joiners. */
+/** What a shared render answered: its value (null: none), or its failure. */
+export type RenderAnswer<E> = { readonly value: E | null } | { readonly error: unknown };
+
+/** What a flight answers its joiners. `answer`: a shared render's, and whether it is the same for
+ *  every call of the walk (it read nothing per visitor, and no keyed vary past the walk). */
 type Outcome<E> =
 	| { readonly headersLeft: true }
 	| {
 			readonly headersLeft?: undefined;
 			readonly entry: E | null;
 			readonly entries: ReadonlyMap<string, VaryEntry<E>> | null;
+			readonly answer?: { readonly value: E | null; readonly same: boolean };
 	  };
+
+/** A shared render: started with its ticket and the render's signal (aborted once nobody waits
+ *  on it); it answers the ticket (`ticket_answer`), then settles it. */
+export type ShareRender<E> = (t: Ticket<E>, signal: AbortSignal) => void;
+
+/** A shared render's answer to one call: `own` when it was this call's render, `kept` when the
+ *  store kept it. */
+export type Shared<E> = { shared: E | null; own: boolean; kept: boolean; walk: Walk };
 
 type WalkInput<E> = {
 	kind: string;
@@ -138,6 +156,8 @@ type WalkInput<E> = {
 	id: string;
 	walk: string;
 	answer: Promise<Outcome<E>>;
+	/** A shared render's start, run by the flight with its signal; null: the opener's answer. */
+	start: ((signal: AbortSignal) => Promise<Outcome<E>>) | null;
 };
 
 type Walked<E> = { hit?: { value: E }; walk: Walk; final?: boolean };
@@ -160,17 +180,26 @@ class VaryTicket<E> implements Ticket<E> {
 	readonly resource: Resource;
 	readonly rk: string;
 	readonly walk: Walk;
-	/** When the render read its data: every age counts from it. */
+	/** When the render began: a leaf it writes replaces only one written before it (`Once`). */
 	readonly started: number;
+	/** When the render read its data: every age counts from it. As it began, or (a store whose
+	 *  renders read at `settle`) as it settled. */
+	read: number;
 	/** The fence's stamp: the keyed world's, and the marks read as the ticket was made. */
 	readonly world: number;
 	readonly marks: Promise<Marks | Stale>;
 	/** A mark read since showed another evict: the ticket's stamp moved. */
 	mark_moved = false;
 	/** What its flight gets at its end, unless its commit stored. */
-	outcome: Outcome<E> = { entry: null, entries: null };
+	outcome: Exclude<Outcome<E>, { headersLeft: true }> = { entry: null, entries: null };
 	/** Its commit stored the page. */
 	stored = false;
+	/** A shared render's answer, and whether it is the same for every call of the walk. */
+	#answer: RenderAnswer<E> | null = null;
+	#same = false;
+	/** What its render read, as it settled: its keyed varies, and its first per-visitor read. */
+	keys: Walk = [];
+	per_visitor: string | null = null;
 	readonly #flight: PromiseWithResolvers<Outcome<E>> | null;
 	readonly #ended = Promise.withResolvers<void>();
 	readonly #store: Store<E>;
@@ -195,6 +224,7 @@ class VaryTicket<E> implements Ticket<E> {
 		store.running_of(this).add(this, s);
 		store.tickets.add(this, s);
 		this.started = store.now();
+		this.read = this.started;
 		this.world = store.fence.stamp();
 		this.marks = store.shared
 			? s.task(() => store.read_marks(this.rk, null))
@@ -215,8 +245,24 @@ class VaryTicket<E> implements Ticket<E> {
 	#end(): void {
 		if (this.life.$kind !== 'ended') this.life.$go('ended');
 		// a flight already landed (its headers left) is left as it is
-		this.#flight?.resolve(this.outcome);
+		const a = this.#answer;
+		if (a !== null && 'error' in a) this.#flight?.reject(a.error);
+		else
+			this.#flight?.resolve(
+				a === null
+					? this.outcome
+					: { ...this.outcome, answer: { value: a.value, same: this.#same } }
+			);
 		this.#ended.resolve();
+	}
+
+	/** A shared render's answer; a failure ends the ticket. False once the ticket has ended (nobody
+	 *  waits on it, or an evict let its flight go): then it is not settled. */
+	answer(a: RenderAnswer<E>): boolean {
+		if (this.life.$kind !== 'rendering') return false;
+		this.#answer = a;
+		if ('error' in a) this.scope.close();
+		return 'value' in a;
 	}
 
 	/** A streamed opener's headers left: its joiners are let go to render for themselves. Not an
@@ -235,7 +281,11 @@ class VaryTicket<E> implements Ticket<E> {
 			return Promise.resolve();
 		}
 		this.life.$go('committing');
+		if (this.#store.read_at === 'settle') this.read = this.#store.now();
 		const keys = this.#store.keyed(reads);
+		this.keys = keys;
+		this.per_visitor = reads.perVisitor;
+		this.#same = reads.perVisitor === null && within(keys, this.walk);
 		if (reads.perVisitor !== null || !within(this.walk, keys)) {
 			this.scope.close();
 			return Promise.resolve();
@@ -280,6 +330,8 @@ class Store<E> implements VaryStore<E> {
 	readonly #evicted: ((sel: EvictSel, resources: readonly Resource[]) => Promise<void>) | undefined;
 	readonly #o: StoresOptions;
 	readonly #cap: number;
+	/** When its renders read their data, which every age counts from. */
+	readonly read_at: 'start' | 'settle';
 	readonly #said = say();
 	/** Commits refused by a move, in all; and in a row. */
 	moved = 0;
@@ -289,21 +341,15 @@ class Store<E> implements VaryStore<E> {
 	readonly #walks = flights.keyed<WalkInput<E>>()({
 		name: 'vary walks',
 		key: ['kind', 'host', 'id', 'walk'],
-		ignore: { answer: "the opener's own render of the same walk" },
-		run: (input) => input.answer,
+		ignore: {
+			answer: "the opener's own render of the same walk",
+			start: 'the shared render of the same walk, started by the call that opens the flight'
+		},
+		run: (input, signal) => (input.start === null ? input.answer : input.start(signal)),
 		keep: 0
 	});
 
-	constructor(
-		o: StoresOptions,
-		parent: Scope,
-		open: {
-			name: string;
-			backend: VaryBackend<E>;
-			ttl: (e: E) => number;
-			evicted?: (sel: EvictSel, resources: readonly Resource[]) => Promise<void>;
-		}
-	) {
+	constructor(o: StoresOptions, parent: Scope, open: OpenStore<E>) {
 		this.#o = o;
 		this.name = open.name;
 		this.#backend = open.backend;
@@ -312,6 +358,7 @@ class Store<E> implements VaryStore<E> {
 		this.#ttl = open.ttl;
 		this.#evicted = open.evicted;
 		this.#cap = o.cap ?? STREAM_RENDERS_PER_KEY;
+		this.read_at = open.readAt ?? 'start';
 		this.scope = parent.child();
 		this.scope.adopt(this.#walks);
 	}
@@ -457,6 +504,38 @@ class Store<E> implements VaryStore<E> {
 		return e;
 	}
 
+	/** The walk from `from` at once, when the backend answers at once (one in this process) and
+	 *  the walk meets no node (a node's owner may answer later); else null, and the walk is `#walk`'s.
+	 *  So a call to a store in memory opens or joins its flight in the same step it was made. */
+	#walk_now(
+		resource: Resource,
+		from: Walk,
+		entries: ReadonlyMap<string, VaryEntry<E>> | null
+	): Walked<E> | null {
+		const key = vary_key(resource, from);
+		let e = entries?.get(key) ?? null;
+		if (e !== null && e.kind === 'leaf' && !this.valid(resource, e)) e = null;
+		if (e === null) {
+			if (this.#backend.getNow === undefined) return null;
+			const now = this.#backend.getNow(this.#key(key));
+			const rk = resource_key(resource);
+			e = this.valid(resource, now) && !(now.kind === 'leaf' && this.retracting(rk)) ? now : null;
+		}
+		if (e === null) return { walk: from };
+		if (e.kind === 'node') return null;
+		return this.#leaf(resource, e, from);
+	}
+
+	/** A leaf the walk reached: a hit when its varies are the walk's. */
+	#leaf(resource: Resource, e: VaryEntry<E> & { kind: 'leaf' }, walk: Walk): Walked<E> {
+		if (!same_varies(e.varies, walk)) {
+			warn('postrender_vary_conflict', { store: this.name });
+			return { walk, final: true };
+		}
+		this.#known.set(resource.id, resource);
+		return { hit: { value: e.value }, walk };
+	}
+
 	/** The walk from `from`, over the joined flight's own writes first (`entries`), then the store. */
 	async #walk(
 		resource: Resource,
@@ -477,12 +556,7 @@ class Store<E> implements VaryStore<E> {
 				walk = [...walk, [e.name, v]];
 				continue;
 			}
-			if (!same_varies(e.varies, walk)) {
-				warn('postrender_vary_conflict', { store: this.name });
-				return { walk, final: true };
-			}
-			this.#known.set(resource.id, resource);
-			return { hit: { value: e.value }, walk };
+			return this.#leaf(resource, e, walk);
 		}
 	}
 
@@ -492,17 +566,58 @@ class Store<E> implements VaryStore<E> {
 
 	/** `get`, with the render owned by `owner` (a request's scope): its end before `settle` cuts the
 	 *  ticket. */
-	async get_in(
+	get_in(
 		resource: Resource,
 		request: Request,
 		signal: AbortSignal,
 		owner: Scope
 	): Promise<Got<E> | Stale> {
+		return this.#get(resource, request, signal, owner, null) as Promise<Got<E> | Stale>;
+	}
+
+	/** `get` for a render that is its flight's: `render` runs inside the flight the call opens (or
+	 *  alone, for a final miss), and every call is answered with it when it is the same for that
+	 *  call; any other call renders alone, ticketless. A failed render fails the calls it answers. */
+	share(
+		resource: Resource,
+		request: Request,
+		signal: AbortSignal,
+		render: ShareRender<E>
+	): Promise<{ hit: E; walk: Walk } | Shared<E> | { alone: null; walk: Walk } | Stale> {
+		return this.#get(resource, request, signal, this.scope, render) as Promise<
+			{ hit: E; walk: Walk } | Shared<E> | { alone: null; walk: Walk } | Stale
+		>;
+	}
+
+	/** A shared render's ticket, owned by a scope that ends as `signal` aborts (its flight's: the
+	 *  last call waiting on it left, or an evict let it go), its render started. */
+	#start(
+		resource: Resource,
+		walk: Walk,
+		signal: AbortSignal,
+		render: ShareRender<E>
+	): { ticket: VaryTicket<E>; answer: Promise<Outcome<E>> } {
+		const own = this.scope.child();
+		own.on(signal, 'abort', () => own.close());
+		const answer = Promise.withResolvers<Outcome<E>>();
+		const ticket = new VaryTicket(this, resource, walk, answer, own);
+		ticket.scope.defer(() => own.close());
+		render(ticket, ticket.scope.signal);
+		return { ticket, answer: answer.promise };
+	}
+
+	async #get(
+		resource: Resource,
+		request: Request,
+		signal: AbortSignal,
+		owner: Scope,
+		render: ShareRender<E> | null
+	): Promise<Got<E> | Shared<E> | Stale> {
 		if (signal.aborted) return STALE;
 		const waits = owner.child();
 		waits.on(signal, 'abort', () => waits.close());
 		try {
-			let r = await this.#walk(resource, request, [], null);
+			let r = this.#walk_now(resource, [], null) ?? (await this.#walk(resource, request, [], null));
 			let released = false;
 			for (;;) {
 				if (r.hit !== undefined) return { hit: r.hit.value, walk: r.walk };
@@ -519,25 +634,52 @@ class Store<E> implements VaryStore<E> {
 					released = false;
 					continue;
 				}
-				if (r.final === true || released)
-					return { alone: new VaryTicket(this, resource, r.walk, null, owner), walk: r.walk };
+				if (r.final === true || released) {
+					if (render === null)
+						return { alone: new VaryTicket(this, resource, r.walk, null, owner), walk: r.walk };
+					// a shared render of its own: answered to this call alone
+					const { ticket, answer } = this.#start(resource, r.walk, signal, render);
+					const out = $await(
+						waits.task(() => answer),
+						STALE
+					);
+					return this.#own(ticket, out, r.walk);
+				}
 				const input = {
 					kind: resource.kind,
 					host: resource.host,
 					id: resource.id,
 					walk: canon(r.walk)
 				};
-				if (this.#walks.peek(input)?.kind !== 'flying') {
-					const answer = Promise.withResolvers<Outcome<E>>();
-					// the opener does not wait on its own flight: its ticket answers it
-					// oxlint-disable-next-line ogygia/no-silent-failures -- the flight's answer is the ticket's own outcome; joiners hear it
-					this.#walks.get({ ...input, answer: answer.promise }).then(noop, noop);
-					return { open: new VaryTicket(this, resource, r.walk, answer, owner), walk: r.walk };
+				let mine: VaryTicket<E> | null = null;
+				let out: Outcome<E> | Stale;
+				if (render !== null) {
+					const walk = r.walk;
+					out = await this.#walks.get(
+						{
+							...input,
+							answer: NEVER as Promise<Outcome<E>>,
+							start: (flight) => {
+								const started = this.#start(resource, walk, flight, render);
+								mine = started.ticket;
+								return started.answer;
+							}
+						},
+						{ signal }
+					);
+				} else {
+					if (this.#walks.peek(input)?.kind !== 'flying') {
+						const answer = Promise.withResolvers<Outcome<E>>();
+						// the opener does not wait on its own flight: its ticket answers it
+						// oxlint-disable-next-line ogygia/no-silent-failures -- the flight's answer is the ticket's own outcome; joiners hear it
+						this.#walks.get({ ...input, answer: answer.promise, start: null }).then(noop, noop);
+						return { open: new VaryTicket(this, resource, r.walk, answer, owner), walk: r.walk };
+					}
+					out = await this.#walks.get(
+						{ ...input, answer: NEVER as Promise<Outcome<E>>, start: null },
+						{ signal }
+					);
 				}
-				const out = await this.#walks.get(
-					{ ...input, answer: NEVER as Promise<Outcome<E>> },
-					{ signal }
-				);
 				if (signal.aborted) return STALE;
 				await this.#hold('hear', request);
 				if (out === STALE) {
@@ -548,12 +690,26 @@ class Store<E> implements VaryStore<E> {
 					released = true;
 					continue;
 				}
+				if (mine !== null) return this.#own(mine, out, r.walk);
+				if (out.answer?.same === true)
+					return { shared: out.answer.value, own: false, kept: false, walk: r.walk };
 				if (out.entry === null) return { alone: null, walk: r.walk };
 				r = await this.#walk(resource, request, r.walk, out.entries);
 			}
 		} finally {
 			waits.close();
 		}
+	}
+
+	/** A call's own shared render, as its ticket answered it. */
+	#own(
+		t: VaryTicket<E>,
+		out: Outcome<E> | Stale,
+		walk: Walk
+	): Shared<E> | Stale | { alone: null; walk: Walk } {
+		if (out === STALE || out.headersLeft) return STALE;
+		if (out.answer === undefined) return { alone: null, walk };
+		return { shared: out.answer.value, own: true, kept: t.stored, walk };
 	}
 
 	async walk(
@@ -663,11 +819,12 @@ class Store<E> implements VaryStore<E> {
 			entry: e,
 			tags,
 			started: t.started,
+			read: t.read,
 			build: this.#o.build(),
 			now: () => this.now(),
 			ttl: () => {
 				const now = this.now();
-				let t_left = store_ttl - (now - t.started);
+				let t_left = store_ttl - (now - t.read);
 				for (const [name, value] of all)
 					t_left = Math.min(t_left, this.#changes(name, value) - now);
 				return t_left;
@@ -693,6 +850,9 @@ class Store<E> implements VaryStore<E> {
 			if (out.kind === 'stored') {
 				t.outcome = { entry: out.entry, entries: out.stored };
 				t.stored = true;
+				if (RULES)
+					for (const e of out.stored.values())
+						if (e.kind === 'leaf') note_kept_leaf(this.name, e.varies, t.keys, t.per_visitor);
 				this.#known.set(t.resource.id, t.resource);
 				this.#streak = 0;
 				this.#said.ok(`${this.name} moved`);
@@ -839,6 +999,11 @@ export function ticket_headers_left(t: Ticket<unknown>): void {
 	if (t instanceof VaryTicket) t.headers_left();
 }
 
+/** A shared render's answer to its ticket: false once the ticket has ended (do not settle it). */
+export function ticket_answer<E>(t: Ticket<E>, a: RenderAnswer<E>): boolean {
+	return t instanceof VaryTicket && (t as VaryTicket<E>).answer(a);
+}
+
 /** Whether a ticket's commit stored its page (once `settle`'s promise resolved). */
 export function ticket_stored(t: Ticket<unknown>): boolean {
 	return t instanceof VaryTicket && t.stored;
@@ -853,6 +1018,12 @@ export type CoreVaryStore<E> = VaryStore<E> & {
 		signal: AbortSignal,
 		owner: Scope
 	): Promise<Got<E> | Stale>;
+	share(
+		resource: Resource,
+		request: Request,
+		signal: AbortSignal,
+		render: ShareRender<E>
+	): Promise<{ hit: E; walk: Walk } | Shared<E> | { alone: null; walk: Walk } | Stale>;
 	running(resource: Resource, walk: Walk): number;
 	flying(resource: Resource, walk: Walk): boolean;
 	evicts_running(): number;
@@ -860,17 +1031,27 @@ export type CoreVaryStore<E> = VaryStore<E> & {
 };
 
 /** The stores of one app: `open` one per cache; `evict` reaches every one by tags or varies. */
+/** What a store is opened with (`VaryStores.open`'s). */
+export type OpenStore<E> = {
+	name: string;
+	backend: VaryBackend<E>;
+	ttl: (e: E) => number;
+	evicted?: (sel: EvictSel, resources: readonly Resource[]) => Promise<void>;
+	/** When a render read its data, which every age counts from: as its ticket was made (the
+	 *  default: a page reads its data first, in its loads), or as it settled (the region render
+	 *  cache: a region's age counts from its landing, as it always has). */
+	readAt?: 'start' | 'settle';
+};
+
 export function vary_stores(o: StoresOptions): Omit<VaryStores, 'open'> & {
-	open<E>(open: Parameters<VaryStores['open']>[0] & { backend: VaryBackend<E> }): CoreVaryStore<E>;
+	open<E>(open: OpenStore<E>): CoreVaryStore<E>;
 	readonly scope: Scope;
 } {
 	const own = o.owner_scope ?? scope();
 	const open: Store<unknown>[] = [];
 	return {
 		scope: own,
-		open<E>(
-			opts: Parameters<VaryStores['open']>[0] & { backend: VaryBackend<E> }
-		): CoreVaryStore<E> {
+		open<E>(opts: OpenStore<E>): CoreVaryStore<E> {
 			const store = new Store<E>(o, own, opts as never);
 			open.push(store as Store<unknown>);
 			store.scope.defer(() => open.splice(open.indexOf(store as Store<unknown>), 1));

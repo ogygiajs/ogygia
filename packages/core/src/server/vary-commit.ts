@@ -44,6 +44,8 @@ export interface Commit<E> {
 	readonly entry: E;
 	readonly tags: readonly string[];
 	readonly started: number;
+	/** When the render read its data: every age counts from it. */
+	readonly read: number;
 	readonly build: string;
 	now(): number;
 	/** What is left of the render's freshness: the store's ttl from its read, capped by the
@@ -99,6 +101,7 @@ export async function commit_body<E>(io: CommitIO<E>, c: Commit<E>): Promise<Bod
 		(i) => c.node_ttl(varies[i]![0], varies[i]![1], at),
 		c.tags,
 		c.started,
+		c.read,
 		at,
 		c.build
 	);

@@ -6,7 +6,7 @@
  *   response has ended.
  * - `rule_flight_kept_failure`: no flight keeps a failure: an answer kept is never an error.
  * - `rule_kept_unkeyed_read`: a kept render read nothing its key does not cover (a per-visitor read
- *   in an anonymous render, #434).
+ *   in an anonymous render, #434): a vary store's kept leaf names every keyed vary it read.
  * - `rule_region_answer_shared`: every region endpoint answer says `Referrer-Policy: no-referrer`
  *   and a `Cache-Control` no shared cache keeps (`no-store` or `private`), unless its capability
  *   is a public one; a shared answer sets no cookie.
@@ -48,6 +48,8 @@ class Breaks {
 	readonly hole_reads: string[] = [];
 	readonly skipped_keys: string[] = [];
 	readonly assets: string[] = [];
+	/** The first vary store leaves kept that read what they do not name. */
+	readonly leaves: string[] = [];
 }
 const B = new Breaks();
 
@@ -168,12 +170,33 @@ const kept_unkeyed = cache<AnyMachine, string>({
 });
 
 function no_kept_unkeyed_read(): string | null {
-	if (kept_unkeyed.size === 0) return null;
-	return kept_unkeyed
-		.entries()
-		.slice(0, 10)
-		.map(([, said]) => said)
-		.join('; ');
+	if (kept_unkeyed.size === 0 && B.leaves.length === 0) return null;
+	return [
+		...kept_unkeyed
+			.entries()
+			.slice(0, 10)
+			.map(([, said]) => said),
+		...B.leaves
+	].join('; ');
+}
+
+/** A vary store kept a leaf under `varies` whose render read the keyed varies `keys` and, when not
+ *  null, `per_visitor`: each keyed vary it read must be one it names, and nothing per visitor. */
+export function note_kept_leaf(
+	store: string,
+	varies: readonly (readonly [string, string])[],
+	keys: readonly (readonly [string, string])[],
+	per_visitor: string | null
+): void {
+	if (!installed) return;
+	const unnamed =
+		per_visitor ??
+		keys.find(([name, value]) => !varies.some(([n, v]) => n === name && v === value))?.[0] ??
+		null;
+	if (unnamed === null) return;
+	const said = `"${store}" kept a leaf that read ${unnamed}`;
+	if (B.leaves.length < 10 && !B.leaves.includes(said)) B.leaves.push(said);
+	check_soon();
 }
 
 /** The read a kept answer made that its key does not cover, or null. */

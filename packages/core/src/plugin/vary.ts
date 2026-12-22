@@ -117,6 +117,9 @@ export interface VaryReads {
  *  store's backends ship with `@ogygia/postrender`. */
 export interface VaryBackend<E> {
 	get(key: string): Promise<VaryEntry<E> | null>;
+	/** `get` answered at once, by a backend in this process (in memory): the store then answers a
+	 *  call in the same step it was made, as a cache in memory always has. */
+	getNow?(key: string): VaryEntry<E> | null;
 	readonly caps: BackendCaps;
 	/** `ifOlderThan`: write only if no entry is there, or it is of another build or host, or its
 	 *  `written` is below the number (an entry kept past its TTL for a stale window counts like any

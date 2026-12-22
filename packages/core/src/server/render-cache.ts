@@ -1,6 +1,11 @@
-import { flights, STALE } from '@ogygia/machine';
+import { noop, STALE } from '@ogygia/machine';
 import { UNNAMED_FACTS, type Reads } from '../plugin/reads.ts';
+import type { Resource, Ticket, VaryReads } from '../plugin/vary.ts';
+import { KitRequestStore } from './kit-request-store.ts';
 import { trace_reads } from './read-trace.ts';
+import { vary_key } from './vary-key.ts';
+import { memory_backend } from './vary-memory.ts';
+import { ticket_answer, vary_stores, type CoreVaryStore } from './vary-store.ts';
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ENTRIES = 500;
@@ -19,15 +24,6 @@ export type RenderKey = {
 	nested: boolean;
 };
 
-type Ask = RenderKey & {
-	render_body: (signal: AbortSignal) => string | null | Promise<string | null>;
-	ttl: number;
-};
-
-/** A render, and the first thing it read that its key does not cover (null: it is the same render
- *  for every call of its key). */
-export type TracedRender = { html: string | null; unkeyed_read: string | null };
-
 /** What `reads` holds that `key` does not cover: a per-visitor read in an anonymous render (a session
  *  in the key names the visitor, so the render is that visitor's alone), `page.data` in a render
  *  keyed without its page, or looked-up page facts the key does not name (they were made with the
@@ -44,24 +40,127 @@ export function unkeyed_read(reads: Reads, key: RenderKey): string | null {
 	return null;
 }
 
-const renders = flights.keyed<Ask>()({
-	name: 'render cache',
-	key: ['id', 'payload', 'session', 'page', 'facts', 'nested'],
-	ignore: {
-		render_body: 'the render of the key: the same region, props, visitor, page and nesting',
-		ttl: 'how long the HTML stays, not what is rendered'
-	},
-	run: async (ask, signal): Promise<TracedRender> => {
-		const { reads, value } = trace_reads(() => ask.render_body(signal));
-		const html = await value;
-		return { html, unkeyed_read: unkeyed_read(reads, ask) };
-	},
-	// (a null render, a failure folded to null, is shared while it flies and never kept; nor is one
-	// that read what its key does not cover: rule_kept_unkeyed_read)
-	keep: (r, ask) => (r.html === null || r.unkeyed_read !== null ? 0 : ask.ttl * 1000),
-	max: MAX_BYTES,
-	weigh: (r) => Math.max(r.html?.length ?? 0, ENTRY_SHARE)
-});
+/** What the store keeps of a region render: its HTML, and the ttl (s) of the call that rendered it. */
+export type RegionRender = { readonly html: string; readonly ttl: number };
+
+/** An entry's weight against `MAX_BYTES`: its HTML, and never less than its share. */
+const weigh = (html: string): number => Math.max(html.length, ENTRY_SHARE);
+
+/** A region render cache over `stores`: its `regions` store, in memory, bounded by `MAX_BYTES` of
+ *  HTML (least recently used first out), each render kept for its call's `ttl`. */
+export function region_cache(stores: Pick<ReturnType<typeof vary_stores>, 'open'>): RegionCache {
+	const backend = memory_backend<RegionRender>({
+		max: MAX_BYTES,
+		weigh: (e) => (e.kind === 'leaf' ? weigh(e.value.html) : ENTRY_SHARE)
+	});
+	const store = stores.open<RegionRender>({
+		name: 'regions',
+		backend,
+		ttl: (e: RegionRender) => e.ttl * 1000,
+		readAt: 'settle'
+	});
+	return new RegionCache(store, backend);
+}
+
+/** A region render's resource: the render key's fields, each whole. */
+function resource_of(key: RenderKey): Resource {
+	const id = JSON.stringify([key.id, key.payload, key.session, key.page, key.facts, key.nested]);
+	return { kind: 'region', id, host: '' };
+}
+
+/** The request a region renders for (its varies' owners recompute from it). */
+function request_of(): Request {
+	const event = KitRequestStore.event() as { request?: unknown } | null;
+	return event?.request instanceof Request ? event.request : NO_REQUEST;
+}
+/** Outside a request (a test, a bench): no owner is asked of it, as no region store of this
+ *  process has one then. */
+const NO_REQUEST = new Request('http://region.invalid/');
+
+/** The keyed varies a render's read set holds, when it holds them. */
+const varies_of = (reads: Reads): VaryReads['varies'] => (reads as Partial<VaryReads>).varies;
+
+export class RegionCache {
+	readonly store: CoreVaryStore<RegionRender>;
+	readonly #backend: ReturnType<typeof memory_backend<RegionRender>>;
+
+	constructor(
+		store: CoreVaryStore<RegionRender>,
+		backend: ReturnType<typeof memory_backend<RegionRender>>
+	) {
+		this.store = store;
+		this.#backend = backend;
+	}
+
+	/** The HTML kept for `key` now (a render that read no keyed vary), or null. */
+	get(key: RenderKey): string | null {
+		const e = this.#backend.peek(vary_key(resource_of(key), []));
+		// oxlint-disable-next-line ogygia/ports -- the store's own clock: its entries' `expires` are on it
+		return e?.kind === 'leaf' && Date.now() < e.expires ? e.value.html : null;
+	}
+
+	/** Drops everything, the renders in progress too: what they render is not kept, and the calls
+	 *  waiting on them render afresh. */
+	clear(): void {
+		// (its steps up to the backend run now; an evict rejects only when its mark's write failed,
+		// and a store in memory writes no mark)
+		// oxlint-disable-next-line ogygia/no-silent-failures -- an unshared store's evict never rejects: it writes no mark
+		this.store.evict({ prefix: '' }).then(noop, noop);
+	}
+
+	/** {@link cached_render}, over this cache. */
+	async render(
+		render_body: (signal?: AbortSignal) => string | null | Promise<string | null>,
+		cache: { key: RenderKey; ttl: number } | undefined,
+		report?: (outcome: 'hit' | 'miss' | 'none') => void,
+		signal?: AbortSignal
+	): Promise<string | null> {
+		if (cache === undefined || cache.ttl <= 0) return render_alone(render_body, signal, report);
+		const { key, ttl } = cache;
+		// the render of the call that opens the flight: answered to every call it is the same for
+		const run = (t: Ticket<RegionRender>, render_signal: AbortSignal): void => {
+			const work = (async () => {
+				const { reads, value } = trace_reads(() => render_body(render_signal));
+				const html = await value;
+				const answer = html === null ? null : { html, ttl };
+				if (!ticket_answer(t, { value: answer })) return;
+				// (a render too heavy to keep is answered and not kept)
+				const kept = answer !== null && weigh(answer.html) <= MAX_BYTES ? answer : null;
+				const unkeyed = unkeyed_read(reads, key);
+				await t.settle(kept, { perVisitor: unkeyed, varies: varies_of(reads) }, []);
+			})();
+			// a failure is the render's answer: every call it answers rejects with it
+			work.then(noop, (error: unknown) => ticket_answer(t, { error }));
+		};
+		const leave = signal ?? new AbortController().signal;
+		const request = request_of();
+		for (;;) {
+			let got: Awaited<ReturnType<CoreVaryStore<RegionRender>['share']>>;
+			try {
+				got = await this.store.share(resource_of(key), request, leave, run);
+			} catch (error) {
+				report?.('none');
+				throw error;
+			}
+			if (got === STALE) {
+				if (leave.aborted) throw leave.reason;
+				continue;
+			}
+			if ('hit' in got) {
+				report?.('hit');
+				return got.hit.html;
+			}
+			// another visitor's render (it read what the key does not cover, a flag say): this call
+			// renders its own, kept by nobody
+			if ('alone' in got) return render_alone(render_body, signal, report);
+			if (got.own) report?.(got.kept ? 'miss' : 'none');
+			else report?.(got.shared === null ? 'none' : 'hit');
+			return got.shared?.html ?? null;
+		}
+	}
+}
+
+const regions = region_cache(vary_stores({ owner: () => undefined, build: () => '' }));
 
 /** Cache key for a region render — id + props payload + session seal (+ the page and the tag of its
  *  looked-up facts, for a tree that reads `page.data`). `exp`/`sig` (which rotate per mint) and `ttl`
@@ -81,14 +180,13 @@ export function render_cache_key(
 
 /** Test/ops hook: the HTML kept for `key` now, or null. */
 export function render_cache_get(key: RenderKey): string | null {
-	const seen = renders.peek(key);
-	return seen?.kind === 'kept' ? seen.answer.html : null;
+	return regions.get(key);
 }
 
 /** Test/ops hook: drop everything, the flights in progress too (what they render is not kept, and
  *  the calls waiting on them render afresh). */
 export function render_cache_clear(): void {
-	renders.drop(() => true);
+	regions.clear();
 }
 
 async function render_alone(
@@ -112,8 +210,11 @@ async function render_alone(
  * shared or kept.
  *
  * The key holds the visitor's session seal, so a render is never served to another visitor. The
- * cache is bounded: 64 MB of HTML and 500 entries (each weighs at least its share of the bytes),
- * least recently used first out. A null render is shared while it flies and never kept.
+ * renders are kept in the vary store's `regions` store (server/vary-store.ts): a render that read
+ * no vary is one entry, kept for `ttl` seconds from its landing; one that read a keyed vary is kept
+ * once per value of the varies it read, and served only to a call with those values. The cache is
+ * bounded: 64 MB of HTML and 500 entries (each weighs at least its share of the bytes), least
+ * recently used first out. A null render is shared while it flies and never kept.
  *
  * One render per key in flight (#244): a call for a key that is rendering joins that render. A
  * render that fails fails every call that joined it, and is not kept. Each call joins with its own
@@ -132,42 +233,11 @@ async function render_alone(
  * @param signal aborts when this call's request has gone: it leaves the render, and gives up with
  *   the signal's reason.
  */
-export async function cached_render(
+export function cached_render(
 	render_body: (signal?: AbortSignal) => string | null | Promise<string | null>,
 	cache: { key: RenderKey; ttl: number } | undefined,
 	report?: (outcome: 'hit' | 'miss' | 'none') => void,
 	signal?: AbortSignal
 ): Promise<string | null> {
-	if (cache === undefined || cache.ttl <= 0) return render_alone(render_body, signal, report);
-	// (the flight runs the render of the call that opened it: this one, when its own render ran)
-	let outcome: 'miss' | 'hit' = 'hit';
-	const ask: Ask = {
-		...cache.key,
-		render_body: (render_signal) => {
-			outcome = 'miss';
-			return render_body(render_signal);
-		},
-		ttl: cache.ttl
-	};
-	for (;;) {
-		outcome = 'hit';
-		let r: TracedRender | typeof STALE;
-		try {
-			r = await renders.get(ask, { signal });
-		} catch (error) {
-			report?.('none');
-			throw error;
-		}
-		if (r !== STALE) {
-			// Another visitor's render (it read what the key does not cover, a flag say): this call
-			// renders its own, kept by nobody
-			if (r.unkeyed_read !== null && outcome === 'hit')
-				return render_alone(render_body, signal, report);
-			const seen = renders.peek(ask);
-			const stored = outcome === 'hit' || (seen?.kind === 'kept' && seen.answer === r);
-			report?.(r.html === null || r.unkeyed_read !== null || !stored ? 'none' : outcome);
-			return r.html;
-		}
-		if (signal?.aborted) throw signal.reason;
-	}
+	return regions.render(render_body, cache, report, signal);
 }

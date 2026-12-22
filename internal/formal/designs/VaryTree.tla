@@ -44,7 +44,7 @@
 \* there is no mark, and they come as the evict starts. A commit's evict again takes the same
 \* path, in one step. An edge may fill from any valid leaf.
 \*
-\* The run starts in one of eight modes, each a backend and the app's moves it shows: "join" (a
+\* The run starts in one of nine modes, each a backend and the app's moves it shows: "join" (a
 \* strong, atomic, unshared backend; the page may stream, the visitor may leave, a visit may be a
 \* final miss), "fail" (puts may fail or never answer, the commit's task may time out, the app may
 \* evict by resource), "timeout" (the commit's task may time out; every visit has value "a"), "lag"
@@ -52,8 +52,13 @@
 \* key within its rate gives false; the page streams), "evict" (evicted by resource in this process; every visit
 \* has value "a"), "shared"
 \* (a backend shared through the evict marks, evicted from either process, by resource or by
-\* vary, with an edge; the page may stream) and "time" (time passes, a deploy). In "fail" and
-\* "shared" one request runs at a time. Process 1's clock runs one tick ahead of process 2's.
+\* vary, with an edge; the page may stream), "time" (time passes, a deploy) and "share" (with
+\* `Shares`: the region render cache's shared renders, `share`: a render is its flight's, so its
+\* opener leaving while a call waits on it does not cut it, a call that waits may leave, and the
+\* render is cut once its opener and every call waiting on it left; each call waiting is answered
+\* with what it rendered when that is the same for it (it read no keyed vary past its walk); the
+\* render's age counts from its settle; time passes). In "fail" and "shared" one request runs at a
+\* time. Process 1's clock runs one tick ahead of process 2's.
 \*
 \* Not modelled: more than one vary or resource (another resource's leaf sits at the key a
 \* colliding id would read), owners' `changesAt` and a node's own ttl, `stale-while-revalidate`,
@@ -63,11 +68,12 @@
 \* enough to check every order of its own moves).
 EXTENDS Prelude, Planted, Integers
 
-CONSTANTS MaxReqs, Cap, Ttl, MaxTime
+CONSTANTS MaxReqs, Cap, Ttl, MaxTime, Shares
 
 Reqs == 1..MaxReqs
 Keys == {"root", "a", "b"}
 Modes == {"join", "fail", "lag", "nocas", "evict", "shared", "time", "timeout"}
+             \cup (IF Shares THEN {"share"} ELSE {})
 
 \* An entry at a key ("none", "node", "leaf"): the value vector a leaf was rendered for (v: "a",
 \* "b", or "*" for a leaf at the root), its resource, build, read (its ticket's start), written,
@@ -82,6 +88,9 @@ NoEntry == [k |-> "none", v |-> "-", res |-> "self", b |-> 0, rd |-> 0, wr |-> 0
 
 \* The other resource's leaf, at the key an id that collides with this one would read.
 Other == [NoEntry EXCEPT !.k = "leaf", !.v = "*", !.res = "other", !.b = 1, !.ex = MaxTime + Ttl + 2]
+
+\* f with g's fields beside its own.
+Merge(f, g) == [k \in DOMAIN f \cup DOMAIN g |-> IF k \in DOMAIN f THEN f[k] ELSE g[k]]
 
 \* A request: ph ("idle", "lsent": its leaf read out, "lland": landed, "cap": waiting at the cap,
 \* "wait": joined a flight, "render": rendering with a ticket, "alone": rendering with none,
@@ -105,16 +114,28 @@ Other == [NoEntry EXCEPT !.k = "leaf", !.v = "*", !.res = "other", !.b = 1, !.ex
 \* vary_commit_unproved said; pnode, plf, plk: the plan (a node, the leaf and its key); rend: its
 \* render settled whole and storable; dis: something took entries out since; wl: the leaf its put
 \* wrote; wx: a later put wrote that leaf's key, or its commit was stored while an evict of the
-\* second process had started and not yet marked (which nothing in this process can see).
-Idle == [ph |-> "idle", vec |-> "-", w |-> "root", snap |-> NoEntry, taint |-> FALSE, on |-> 0,
-         rel |-> FALSE, fin |-> FALSE, lge |-> FALSE, early |-> FALSE, arr |-> FALSE,
-         via |-> "-", gok |-> TRUE, gown |-> TRUE, gold |-> FALSE, gearly |-> FALSE, sv |-> 0,
-         grd |-> 0, js |-> FALSE,
-         tk |-> "none", op |-> FALSE, fly |-> FALSE, fo |-> "none", oe |-> FALSE, onode |-> FALSE,
-         hl |-> FALSE, st |-> 0, tep |-> 0, bmp |-> FALSE, mvd |-> FALSE, cut |-> FALSE,
-         rds |-> "-", kf |-> FALSE, bp |-> "-", res |-> "-", cp |-> "-", oc |-> "-", task |-> TRUE,
-         pn |-> "-", pl |-> "-", said |-> FALSE, pnode |-> FALSE, plf |-> NoEntry, plk |-> "-",
-         rend |-> FALSE, dis |-> FALSE, wl |-> NoEntry, wx |-> FALSE]
+\* second process had started and not yet marked (which nothing in this process can see); rt: when
+\* its render read its data (its start, or in "share" its settle); sa: what its ended shared render
+\* answers the calls waiting on it ("-": none, "no": not the same for them, else the value of the
+\* copy, "*" for one that read no keyed vary). A request holds rt and sa only with Shares.
+Fields == [ph |-> "idle", vec |-> "-", w |-> "root", snap |-> NoEntry, taint |-> FALSE, on |-> 0,
+           rel |-> FALSE, fin |-> FALSE, lge |-> FALSE, early |-> FALSE, arr |-> FALSE,
+           via |-> "-", gok |-> TRUE, gown |-> TRUE, gold |-> FALSE, gearly |-> FALSE, sv |-> 0,
+           grd |-> 0, js |-> FALSE,
+           tk |-> "none", op |-> FALSE, fly |-> FALSE, fo |-> "none", oe |-> FALSE, onode |-> FALSE,
+           hl |-> FALSE, st |-> 0, tep |-> 0, bmp |-> FALSE, mvd |-> FALSE, cut |-> FALSE,
+           rds |-> "-", kf |-> FALSE, bp |-> "-", res |-> "-", cp |-> "-", oc |-> "-", task |-> TRUE,
+           pn |-> "-", pl |-> "-", said |-> FALSE, pnode |-> FALSE, plf |-> NoEntry, plk |-> "-",
+           rend |-> FALSE, dis |-> FALSE, wl |-> NoEntry, wx |-> FALSE]
+Idle == IF Shares THEN Merge(Fields, [rt |-> 0, sa |-> "-"]) ELSE Fields
+
+\* y with its rt and sa set (a request holds them only with Shares, so a run without it draws the
+\* states it drew before).
+WithShare(y, rt, sa) == IF Shares THEN [y EXCEPT !.rt = rt, !.sa = sa] ELSE y
+
+\* When x's render read its data, and what its ended shared render answers ("-" without Shares).
+Read(x) == IF mode = "share" THEN x.rt ELSE x.st
+Answers(y) == IF Shares THEN y.sa ELSE "-"
 
 \* mode, streamed (the page streams), now (process 2's clock; process 1's is one ahead), build;
 \* be: the backend by key; markT: the clock time the last mark was written at; cnt: each key's
@@ -237,28 +258,43 @@ Served(x, e, how) ==
               !.sv = IF how = "own" THEN 0 ELSE Clock1, !.grd = IF how = "own" THEN 0 ELSE e.rd,
               !.snap = NoEntry, !.taint = FALSE, !.arr = FALSE, !.on = 0]
 
+\* What x's shared render answers the calls waiting on it: its copy when it read no keyed vary
+\* past its walk (with shares_unlike, whatever it read), else nothing ("no").
+Same(x) ==
+    IF x.rds = "none" THEN "*"
+    ELSE IF x.rds = "f" /\ (x.w # "root" \/ Bug("shares_unlike")) THEN Own(x)
+    ELSE "no"
+
+\* The calls waiting on o's flight.
+Waiters(o) == {p \in Reqs : q[p].ph = "wait" /\ q[p].on = o}
+
 \* x ends its ticket with outcome oc: its flight answered if still out (with
 \* cut_opener_flight_unsettled, a cut one's left out), its count given back. What only the
 \* ticket's commit read is forgotten; its flight's answer is kept for its joiners.
 Ended(x, oc, cut) ==
     LET answer == x.fly /\ ~(cut /\ Bug("cut_opener_flight_unsettled"))
-    IN [x EXCEPT !.tk = "ended", !.oc = oc, !.cp = "-", !.bp = "-", !.st = 0, !.tep = 0,
+    IN WithShare(
+       [x EXCEPT !.tk = "ended", !.oc = oc, !.cp = "-", !.bp = "-", !.st = 0, !.tep = 0,
                  !.bmp = FALSE, !.mvd = FALSE, !.rds = "-", !.kf = FALSE, !.res = "-",
                  !.pn = "-", !.pl = "-", !.pnode = FALSE, !.op = FALSE, !.hl = FALSE,
                  !.task = TRUE, !.cut = FALSE, !.fin = FALSE,
                  !.fly = IF answer THEN FALSE ELSE x.fly,
                  !.fo = IF answer THEN (IF oc = "stored" THEN "entry" ELSE "null") ELSE x.fo,
                  !.oe = IF answer THEN oc = "stored" /\ x.pl = "true" ELSE x.oe,
-                 !.onode = IF answer THEN oc = "stored" /\ x.pn = "true" ELSE x.onode]
+                 !.onode = IF answer THEN oc = "stored" /\ x.pn = "true" ELSE x.onode],
+       0, IF mode = "share" /\ ~cut THEN Same(x) ELSE "-")
 
 \* r, as x, takes a ticket under key k (opening its flight when f).
 Open(r, x, f) ==
     /\ q' = [q EXCEPT ![r] =
+               WithShare(
                [x EXCEPT !.ph = "render", !.tk = "rendering", !.op = f, !.fly = f, !.fo = "none",
-                         !.hl = FALSE, !.st = Clock1, !.tep = evs, !.bmp = FALSE, !.mvd = FALSE,
+                         !.hl = FALSE, !.st = Clock1, !.tep = evs,
+                         !.bmp = FALSE, !.mvd = FALSE,
                          !.cut = FALSE, !.early = x.lge /\ ev \in {"mark", "bump", "mb", "mbd"},
                          !.lge = FALSE,
-                         !.task = TRUE, !.said = FALSE, !.dis = FALSE]]
+                         !.task = TRUE, !.said = FALSE, !.dis = FALSE],
+               Clock1, "-")]
     /\ cnt' = [cnt EXCEPT ![x.w] = @ + 1]
 
 \* r, as x, missed at key k: the one cap first (with opener_skips_cap, only for a released joiner;
@@ -304,6 +340,7 @@ Rewalk(r, x) ==
 
 \* How many requests come in a mode.
 Room == CASE mode \in {"fail", "shared"} -> 1
+          [] mode = "share" -> 2
           [] mode = "nocas" -> 3
           [] OTHER -> 2
 
@@ -322,16 +359,35 @@ Get(r, v) ==
     /\ UNCHANGED Globals
 
 \* r's visitor leaves while it renders: the request scope closes its ticket (with left_kept, the
-\* render goes on as if whole).
+\* render goes on as if whole). A shared render goes on while a call waits on it.
 Leave(r) ==
-    /\ mode = "join"
+    /\ mode \in {"join", "share"}
     /\ q[r].tk = "rendering"
     /\ q[r].ph = "render"
-    /\ IF Bug("left_kept")
+    /\ IF mode = "share" /\ Waiters(r) # {}
+       THEN /\ q' = [q EXCEPT ![r].ph = "gone"]
+            /\ UNCHANGED cnt
+       ELSE IF Bug("left_kept")
        THEN /\ q' = [q EXCEPT ![r].ph = "gone", ![r].cut = TRUE]
             /\ UNCHANGED cnt
        ELSE /\ q' = [q EXCEPT ![r] = Ended([q[r] EXCEPT !.ph = "gone", !.cut = TRUE], "-", TRUE)]
             /\ cnt' = [cnt EXCEPT ![q[r].w] = @ - 1]
+    /\ UNCHANGED Globals
+
+\* r, waiting on a shared render, leaves: the render is cut once its opener left too and no other
+\* call waits on it.
+WaitLeaves(r) ==
+    LET o == q[r].on
+        last == q[o].ph = "gone" /\ q[o].tk = "rendering" /\ Waiters(o) = {r}
+    IN
+    /\ mode = "share"
+    /\ q[r].ph = "wait"
+    /\ IF last
+       THEN /\ q' = [q EXCEPT ![r].ph = "gone", ![r].on = 0,
+                              ![o] = Ended([q[o] EXCEPT !.cut = TRUE], "-", TRUE)]
+            /\ cnt' = [cnt EXCEPT ![q[o].w] = @ - 1]
+       ELSE /\ q' = [q EXCEPT ![r].ph = "gone", ![r].on = 0]
+            /\ UNCHANGED cnt
     /\ UNCHANGED Globals
 
 \* The app evicts the resource (or every leaf that read f), from process p.
@@ -364,7 +420,7 @@ EdgeFill(k) ==
 
 \* A tick passes.
 Tick ==
-    /\ mode = "time"
+    /\ mode \in {"time", "share"}
     /\ now < MaxTime
     /\ now' = now + 1
     /\ q' = [o \in Reqs |-> [q[o] EXCEPT !.dis = TRUE, !.js = FALSE]]
@@ -381,6 +437,7 @@ Deploy ==
 App ==
     \/ \E r \in Reqs, v \in {"a", "b", "u"} : Get(r, v)
     \/ \E r \in Reqs : Leave(r)
+    \/ \E r \in Reqs : WaitLeaves(r)
     \/ \E p \in {1, 2}, k \in {"res", "vary"} : EvictStarts(p, k)
     \/ \E k \in Keys : EdgeFill(k)
     \/ Tick
@@ -417,6 +474,10 @@ CapFrees(r) ==
     /\ Rewalk(r, [q[r] EXCEPT !.rel = FALSE])
     /\ UNCHANGED Globals
 
+\* A shared render's answer, as a call waiting on it is served it: rendered since the last evict
+\* began (an evict drops the flights it finds), its data read now.
+ShareOf(y) == [NoEntry EXCEPT !.k = "leaf", !.v = Answers(y), !.rd = Clock1, !.ep = evs, !.b = build]
+
 \* r hears the flight it joined.
 Hears(r) ==
     LET x == q[r]
@@ -428,9 +489,10 @@ Hears(r) ==
     /\ y.fo # "none"
     /\ CASE y.fo = "stale" -> Rewalk(r, x)
          [] y.fo = "hl" -> Miss(r, [x EXCEPT !.rel = TRUE], x.w, FALSE)
-         [] y.fo = "null" -> /\ q' = [q EXCEPT ![r].ph = "alone"]
-                             /\ UNCHANGED cnt
-         [] OTHER ->
+         [] y.fo \in {"null", "entry"} /\ Answers(y) \notin {"-", "no"} -> Hit(r, x, ShareOf(y), "join")
+         [] y.fo = "null" /\ Answers(y) \in {"-", "no"} -> /\ q' = [q EXCEPT ![r].ph = "alone"]
+                                                  /\ UNCHANGED cnt
+         [] y.fo = "entry" /\ Answers(y) \in {"-", "no"} ->
               LET z == [x EXCEPT !.js = own] IN
               IF Bug("join_serves_opener") THEN Hit(r, z, y.plf, "join")
               ELSE IF Bug("rewalk_reads_store") THEN Rewalk(r, z)
@@ -472,13 +534,14 @@ Settle(r, rd) ==
         kf == rd = "f" /\ ~(streamed /\ Bug("streamed_leaf_head_reads"))
         storable == kf \/ x.w = "root"
         commit == storable /\ ~(x.fin /\ Bug("final_miss_unstored"))
-        y == [IF x.ph = "render" THEN Served(x, OwnRender(x), "own") ELSE x
-                EXCEPT !.rds = rd, !.kf = kf, !.rend = storable]
+        y0 == [IF x.ph = "render" THEN Served(x, OwnRender(x), "own") ELSE x
+                 EXCEPT !.rds = rd, !.kf = kf, !.rend = storable]
+        y == IF mode = "share" THEN [y0 EXCEPT !.rt = Clock1] ELSE y0
         leak == IF Bug("stream_count_leaks") THEN 1 ELSE 0
     IN
     /\ x.tk = "rendering"
     /\ ~streamed \/ x.hl
-    /\ rd = "none" => mode \in {"join", "shared"} /\ x.vec # "u"
+    /\ rd = "none" => mode \in {"join", "shared", "share"} /\ x.vec # "u"
     /\ IF commit
        THEN /\ q' = [q EXCEPT ![r] = [y EXCEPT !.tk = "committing", !.bp = "body", !.cp = "run",
                                                !.res = "-", !.oc = "-", !.pn = "-", !.pl = "-"]]
@@ -503,8 +566,8 @@ Body(r, out) ==
         absent == IF Bug("stale_blocks_graft") THEN be["root"].k = "none" ELSE ~Valid(be["root"])
         pnode == plk # "root" /\ absent
         plf == [k |-> "leaf", v |-> IF plk = "root" THEN "*" ELSE v, res |-> "self", b |-> build,
-                rd |-> x.st, wr |-> IF Bug("written_from_read") THEN x.st ELSE Clock1,
-                ex |-> IF Bug("aged_from_put") THEN Clock1 + Ttl ELSE x.st + Ttl, ep |-> x.tep,
+                rd |-> Read(x), wr |-> IF Bug("written_from_read") THEN x.st ELSE Clock1,
+                ex |-> IF Bug("aged_from_put") THEN Clock1 + Ttl ELSE Read(x) + Ttl, ep |-> x.tep,
                 fv |-> plk # "root", rf |-> x.rds = "f",
                 tag |-> plk # "root" /\ ~Bug("tags_after_put"), cut |-> x.cut, ck |-> x.w, w |-> r,
                 n |-> [c \in Keys |-> 0], pt |-> Clock1]
@@ -518,7 +581,7 @@ Body(r, out) ==
        THEN q' = [q EXCEPT ![r].bp = "done", ![r].res = "failed"]
        ELSE IF ~Fresh(r)
        THEN q' = [q EXCEPT ![r].bp = "done", ![r].res = "moved"]
-       ELSE IF Clock1 - x.st >= Ttl
+       ELSE IF Clock1 - Read(x) >= Ttl
        THEN q' = [q EXCEPT ![r].bp = "done", ![r].res = "expired"]
        ELSE q' = [q EXCEPT ![r] =
                     [x EXCEPT !.bp = "puts", !.plk = plk, !.pnode = pnode, !.plf = plf,
@@ -533,7 +596,7 @@ Body(r, out) ==
                /\ Bug("commit_unguarded")
                /\ out = "ok"
                /\ Fresh(r)
-               /\ Clock1 - x.st < Ttl
+               /\ Clock1 - Read(x) < Ttl
             THEN [h EXCEPT !.late = TRUE] ELSE h
     /\ UNCHANGED cnt
     /\ UNCHANGED <<mode, streamed, now, build, be, markT, ev, evp, evk, evr, evs, eva, edge>>
