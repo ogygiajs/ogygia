@@ -220,6 +220,40 @@ describe('cloudflare KV store', () => {
 		expect(ttls).toEqual([60, 60]);
 	});
 
+	it('a clear of a source reaches its page until the page expires, though its tag keys were written a second earlier', async () => {
+		let now = 0;
+		const kept = new Map<string, { value: string; until: number }>();
+		const live = (key: string) => {
+			const k = kept.get(key);
+			return k !== undefined && now < k.until ? k.value : null;
+		};
+		const store = new CloudflareKvStore({
+			async get(key) {
+				return live(key);
+			},
+			async put(key, value, opts) {
+				if (key.startsWith('og:a:')) now += 1000;
+				kept.set(key, { value, until: now + (opts?.expirationTtl ?? 0) * 1000 });
+			},
+			async delete(key) {
+				kept.delete(key);
+			},
+			async list({ prefix }) {
+				return {
+					keys: [...kept.keys()]
+						.filter((k) => k.startsWith(prefix) && live(k) !== null)
+						.map((name) => ({ name })),
+					list_complete: true
+				};
+			}
+		});
+		await store.put('/a', page_entry(), { ttl: 120, tags: ['t'] });
+		now += 119_500;
+		expect(await store.get('/a')).not.toBeNull();
+		expect(await store.evictByTag!('t')).toEqual(['/a']);
+		expect(await store.get('/a')).toBeNull();
+	});
+
 	describe('a put that fails part way', () => {
 		beforeEach(() => reset_for_tests());
 		afterEach(() => reset_for_tests());
