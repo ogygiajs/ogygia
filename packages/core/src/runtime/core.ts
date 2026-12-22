@@ -761,8 +761,9 @@ class OgygiaRegion extends HTMLElement {
 		if (!endpoint || this.#bound()) return;
 		const replayed = this.#bind(endpoint);
 		const shown = this.#shown;
+		const at = this.#frame_address;
 		if (!replayed && shown !== null && this.#answer.$kind === 'answered')
-			this.#box.post((turn) => this.#apply(shown.html, turn, shown.address));
+			this.#box.post((turn) => this.#apply(shown.html, turn, shown.address, at));
 		if (!replayed && !this.#answered_here()) this.#box.post((turn) => this.#fetch_html(turn));
 	}
 
@@ -1019,7 +1020,7 @@ class OgygiaRegion extends HTMLElement {
 			note_handed(this, address, f.v, () => this.#paint.$kind === 'painting');
 			box.post((turn) => {
 				note_turn(this);
-				return this.#apply(f.html, turn, address, f.v);
+				return this.#apply(f.html, turn, address, address, f.v);
 			});
 		});
 		if (off) binding.defer(off);
@@ -1069,6 +1070,7 @@ class OgygiaRegion extends HTMLElement {
 
 	#answered(kind: 'answered' | 'kept', address: string | null): void {
 		this.#answer.$go(kind === 'kept' ? 'kept' : 'answered', { address });
+		if (address !== this.#frame_address) return;
 		const hole = this.#hole.$kind;
 		if (hole === 'armed' || hole === 'retrying' || hole === 'offline' || hole === 'failed')
 			this.#hole.$go('idle');
@@ -1083,8 +1085,14 @@ class OgygiaRegion extends HTMLElement {
 		if (this.#paint.epoch === painting) this.#paint.$go('idle');
 	}
 
-	async #apply(html: VerifiedHtml, turn: Turn, address: string | null, v?: number) {
-		if (!this.isConnected) return;
+	async #apply(
+		html: VerifiedHtml,
+		turn: Turn,
+		address: string | null,
+		at: string | null,
+		v?: number
+	) {
+		if (!this.isConnected || this.#frame_address !== at) return;
 		const painting = this.#paint_next();
 		if (html === KEEP_FALLBACK_HTML) {
 			this.#painted(painting);
@@ -1102,6 +1110,7 @@ class OgygiaRegion extends HTMLElement {
 		$await(turn.wait(ready));
 		if (this.#paint.epoch !== painting) return;
 		this.#painted(painting);
+		if (this.#frame_address !== at) return;
 		if (v !== undefined) note_shown(this, v);
 		use_sheets(this, sheets);
 		this.#shown = { html, address };

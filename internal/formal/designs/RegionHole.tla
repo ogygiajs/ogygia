@@ -1,6 +1,6 @@
 ---- MODULE RegionHole ----
 \* A hole (a deferred region) and its answers (packages/core/src/runtime/core.ts: #connect,
-\* #hole_armed, #put_back, #server, #renew, #bind, #fetch_html, #fetch_failed, #answered,
+\* #hole_armed, #put_back, #server, #renew, #bind, #apply, #fetch_html, #fetch_failed, #answered,
 \* #teardown), over the frame store that holds each address's newest answer
 \* (runtime/frame-store.ts). It moves its hole and hole-answer machines, read from their generated
 \* modules.
