@@ -12261,10 +12261,6 @@
 			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or chosen options, linear in a select's options; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/adapters/cloudflare-kv.ts > CloudflareKvStore > #filed",
-			"reason": "one KV read of a page's tag list through the Worker's binding (network, not cloneable), then one JSON parse; proven in packages/postrender/test/postrender-sources-and-adapters.test.ts"
-		},
-		{
 			"id": "packages/postrender/src/adapters/tag-index.ts > evict_tag",
 			"reason": "one tag eviction script through the store's runner (the app's client or the REST API: network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
 		},

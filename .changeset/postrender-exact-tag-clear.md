@@ -2,4 +2,4 @@
 '@ogygia/postrender': patch
 ---
 
-A publish now clears only pages whose stored render read that source: a page re-stored after reading other sources leaves the old sources' tag sets on Valkey, Upstash and Cloudflare KV.
+On Valkey and Upstash, a publish now clears only pages whose stored render read that source; Workers KV may still clear a page an earlier render of it read, until its TTL ends.

@@ -3,7 +3,6 @@ import { normalize_prefix, subtree_prefix } from '../key.ts';
 
 const KEY_NS = 'og:a:';
 const TAG_NS = 'og:t:';
-const FILED_NS = 'og:g:';
 const KV_MIN_TTL = 60;
 
 /** The minimal Workers KV binding surface (KVNamespace, structurally). */
@@ -20,13 +19,13 @@ export interface KvNamespaceLike {
 /**
  * A store on Cloudflare Workers KV, with the Worker's own binding. KV has no sets and no scans but
  * lists by key prefix: pages are `og:a:<pathname>` (subtree eviction is one list) and each tag is
- * a set of sentinel keys `og:t:<tag>:<pathname>` (tag eviction is one list). A page keeps the tags
- * its stored render read in `og:g:<pathname>`, so a put takes back the sentinels of tags it no
- * longer reads.
+ * a set of sentinel keys `og:t:<tag>:<pathname>` (tag eviction is one list).
  *
  * Differences from the other stores: KV is eventually consistent (an invalidation can serve the
- * old copy for about a minute at far locations), and a TTL under 60 seconds is raised to 60, KV's
- * floor.
+ * old copy for about a minute at far locations), a TTL under 60 seconds is raised to 60, KV's
+ * floor, and a clear is not exact: a page stays filed under a tag its earlier copy read until that
+ * tag key expires, since KV has no compare-and-set to take it out without racing a put of the same
+ * page from another isolate.
  *
  *   import { env } from 'cloudflare:workers';
  *   postrender.handle({ store: new CloudflareKvStore(env.PAGES) })
@@ -49,41 +48,17 @@ export class CloudflareKvStore implements PostrenderStore {
 		}
 	}
 
-	/**
-	 * KV has no transactions, so the writes go in an order whose every failure leaves an extra
-	 * sentinel (a publish clears one page too many), never a stored page that a tag it read cannot
-	 * reach: the page, its sentinels and its tag list first; the sentinels of tags it no longer reads
-	 * last, once the page that stopped reading them is the stored one. Two puts of one page with
-	 * different tags racing from two isolates can still lose a sentinel, as KV keeps the last write.
-	 */
 	async put(
 		key: string,
 		entry: PostrenderEntry,
-		{ ttl, tags = [] }: PostrenderPutOptions
+		{ ttl, tags }: PostrenderPutOptions
 	): Promise<void> {
 		const kv = this.#kv;
 		const expirationTtl = Math.max(KV_MIN_TTL, ttl);
-		const was = await this.#filed(key);
-		await kv.put(KEY_NS + key, JSON.stringify(entry), { expirationTtl });
-		for (const tag of tags) {
+		for (const tag of tags ?? []) {
 			await kv.put(`${TAG_NS}${tag}:${key}`, '1', { expirationTtl });
 		}
-		if (tags.length) await kv.put(FILED_NS + key, JSON.stringify(tags), { expirationTtl });
-		else if (was.length) await kv.delete(FILED_NS + key);
-		for (const tag of was) {
-			if (!tags.includes(tag)) await kv.delete(`${TAG_NS}${tag}:${key}`);
-		}
-	}
-
-	async #filed(key: string): Promise<string[]> {
-		const raw = await this.#kv.get(FILED_NS + key, 'text');
-		if (!raw) return [];
-		try {
-			return JSON.parse(raw);
-			// oxlint-disable-next-line ogygia/no-silent-failures -- a list that does not parse names no tag: its sentinels stay until they expire, a publish clears one page too many
-		} catch {
-			return [];
-		}
+		await kv.put(KEY_NS + key, JSON.stringify(entry), { expirationTtl });
 	}
 
 	async evict(key: string): Promise<void> {

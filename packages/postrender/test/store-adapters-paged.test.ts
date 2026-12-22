@@ -80,6 +80,7 @@ const commands =
 		if (cmd === 'SADD') return r.sadd(k, a[0]);
 		if (cmd === 'SMEMBERS') return r.smembers(k);
 		if (cmd === 'TTL') return r.ttl(k);
+		if (cmd === 'PTTL') return -1;
 		if (cmd === 'EXPIRE') return r.expire(k, Number(a[0]));
 		throw new Error(`ERR unknown command '${cmd}'`);
 	};

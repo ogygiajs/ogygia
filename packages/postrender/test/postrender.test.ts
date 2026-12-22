@@ -183,9 +183,11 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 	const data = new Map<string, string>();
 	const sets = new Map<string, Set<string>>();
 	const expiry = new Map<string, number>();
+	let frozen: number | null = null;
+	const now = () => frozen ?? Date.now();
 	const alive = (key: string) => {
 		const at = expiry.get(key);
-		if (at !== undefined && Date.now() >= at) {
+		if (at !== undefined && now() >= at) {
 			data.delete(key);
 			expiry.delete(key);
 		}
@@ -193,7 +195,7 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 	};
 	const alive_set = (key: string) => {
 		const at = expiry.get(key);
-		if (at !== undefined && Date.now() >= at) {
+		if (at !== undefined && now() >= at) {
 			sets.delete(key);
 			expiry.delete(key);
 		}
@@ -204,11 +206,15 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 			let set = sets.get(key);
 			if (!set) sets.set(key, (set = new Set()));
 			set.add(a[0]);
-		} else if (cmd === 'SREM') sets.get(key)?.delete(a[0]);
-		else if (cmd === 'EXPIRE') expiry.set(key, Date.now() + Number(a[0]) * 1000);
+		} else if (cmd === 'SISMEMBER') return alive_set(key) && sets.get(key)!.has(a[0]) ? 1 : 0;
+		else if (cmd === 'PTTL') {
+			if (!alive_set(key) && !alive(key)) return -2;
+			const at = expiry.get(key);
+			return at === undefined ? -1 : at - now();
+		} else if (cmd === 'EXPIRE') expiry.set(key, now() + Number(a[0]) * 1000);
 		else if (cmd === 'SET') {
 			data.set(key, a[0]);
-			expiry.set(key, Date.now() + Number(a[2]) * 1000);
+			expiry.set(key, now() + Number(a[2]) * 1000);
 		} else if (cmd === 'DEL') {
 			data.delete(key);
 			sets.delete(key);
@@ -217,7 +223,7 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 		else if (cmd === 'TTL') {
 			if (!alive_set(key) && !alive(key)) return -2;
 			const at = expiry.get(key);
-			return at === undefined ? -1 : Math.ceil((at - Date.now()) / 1000);
+			return at === undefined ? -1 : Math.ceil((at - now()) / 1000);
 		} else throw new Error(`ERR unknown command '${cmd}'`);
 		return 1;
 	};
@@ -252,7 +258,12 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 		},
 		async eval(script, ...rest) {
 			const { keys, args } = eval_args(rest);
-			return run_script(call, script, keys, args);
+			frozen = Date.now();
+			try {
+				return run_script(call, script, keys, args);
+			} finally {
+				frozen = null;
+			}
 		},
 		async scan(cursor, ...args) {
 			// single-page cursor; honor MATCH with the same glob subset the adapter emits
@@ -389,6 +400,19 @@ describe('valkey tag index lifetime', () => {
 		await store.put('/page/', page_entry(), { ttl: 86_400, tags: ['t'] });
 		const left = (client.expiry.get('og:t:t')! - Date.now()) / 1000;
 		expect(left).toBeGreaterThan(86_000);
+	});
+});
+
+describe('valkey pages stored by an older build', () => {
+	it("a page an older build stored over a newer one's is cleared by the source it read", async () => {
+		const client = fake_valkey();
+		const store = new ValkeyStore(client);
+		await store.put('/a/', page_entry(), { ttl: 60, tags: ['u'] });
+		await new Promise((r) => setTimeout(r, 5));
+		await client.set('og:a:/a/', JSON.stringify(page_entry()), 'EX', 60);
+		await client.sadd!('og:t:t', '/a/');
+		expect(await store.evictByTag!('t')).toEqual(['/a/']);
+		expect(await store.get('/a/')).toBeNull();
 	});
 });
 

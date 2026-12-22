@@ -83,6 +83,7 @@ describe('upstash store (REST command shapes)', () => {
 				if (cmd === 'DEL') results.delete(k);
 				if (cmd === 'SMEMBERS') return ['/fr/fr/a'];
 				if (cmd === 'TTL') return ttls.get(k) ?? -1;
+				if (cmd === 'PTTL') return -1;
 				if (cmd === 'EXPIRE') ttls.set(k, Number(a[0]));
 				return 1;
 			};
@@ -115,7 +116,7 @@ describe('upstash store (REST command shapes)', () => {
 		calls.length = 0;
 		const keys = await store.evictByTag!('s:x#f:1');
 		expect(keys).toEqual(['/fr/fr/a']);
-		expect(calls).toEqual([['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1', 'og:a:']]);
+		expect(calls).toEqual([['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1', 'og:a:', 'og:g:']]);
 		expect(await store.get('/fr/fr/a')).toBeNull();
 	});
 
@@ -206,47 +207,15 @@ describe('cloudflare KV store', () => {
 			}
 		});
 		await store.put('/a', page_entry(), { ttl: 10, tags: ['t'] });
-		expect(ttls).toEqual([60, 60, 60]);
+		expect(ttls).toEqual([60, 60]);
 	});
 
-	it('a publish of a source clears no page whose stored render stopped reading it', async () => {
+	it('a publish of a source still clears a page whose earlier copy read it, as KV keeps tag keys until they expire', async () => {
 		const store = new CloudflareKvStore(fake_kv());
 		await store.put('/a', page_entry(), { ttl: 60, tags: ['t'] });
-		await store.evict('/a');
 		await store.put('/a', page_entry(), { ttl: 60, tags: ['u'] });
-		await store.put('/b', page_entry(), { ttl: 60, tags: ['t'] });
-		await store.put('/b', page_entry(), { ttl: 60 });
-		expect(await store.evictByTag!('t')).toEqual([]);
-		expect(await store.get('/a')).not.toBeNull();
-		expect(await store.get('/b')).not.toBeNull();
-		expect(await store.evictByTag!('u')).toEqual(['/a']);
-	});
-
-	it('a re-store whose page write fails keeps the tag keys of the copy still stored', async () => {
-		const kv = fake_kv();
-		let page_writes = 0;
-		const store = new CloudflareKvStore({
-			...kv,
-			async put(key, value, opts) {
-				if (key === 'og:a:/a' && ++page_writes === 2) throw new Error('KV put failed');
-				return kv.put(key, value, opts);
-			}
-		});
-		await store.put('/a', page_entry(), { ttl: 60, tags: ['t'] });
-		await expect(store.put('/a', page_entry(), { ttl: 60, tags: ['u'] })).rejects.toThrow(
-			'KV put failed'
-		);
 		expect(await store.evictByTag!('t')).toEqual(['/a']);
 		expect(await store.get('/a')).toBeNull();
-	});
-
-	it('a tag list that does not parse names no tag, and the put still stores and files the page', async () => {
-		const kv = fake_kv();
-		kv.data.set('og:g:/a', '{not json');
-		const store = new CloudflareKvStore(kv);
-		await store.put('/a', page_entry(), { ttl: 60, tags: ['t'] });
-		expect(kv.data.get('og:g:/a')).toBe('["t"]');
-		expect(await store.evictByTag!('t')).toEqual(['/a']);
 	});
 
 	it('round-trips, prefix-evicts, and runs the sentinel-key tag index', async () => {
