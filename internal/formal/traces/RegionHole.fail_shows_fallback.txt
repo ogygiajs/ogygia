@@ -8,7 +8,7 @@ It breaks OnlyAnAnswerChangesIt.
      answer = "none"
      dom = "out"
      again = FALSE
-     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
      addr = "a1"
      bound = FALSE
      shown = [visit |-> 0, addr |-> "none"]
@@ -28,8 +28,8 @@ It breaks OnlyAnAnswerChangesIt.
 3. Fires.
      current: 0
        -> 1
-     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
-       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
      bound: FALSE
        -> TRUE
      hole: "armed"
@@ -39,8 +39,8 @@ It breaks OnlyAnAnswerChangesIt.
        -> TRUE
      answer: "none"
        -> "answered"
-     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
-       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> TRUE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> TRUE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
      shown: [visit |-> 0, addr |-> "none"]
        -> [visit |-> 1, addr |-> "a1"]
      stored: [a1 |-> "none", a2 |-> "none"]
@@ -54,7 +54,7 @@ It breaks OnlyAnAnswerChangesIt.
        -> 0
      answer: "answered"
        -> "kept"
-     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> TRUE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
-       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1", beaten |-> TRUE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> TRUE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1", beaten |-> TRUE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
      hole: "fetching"
        -> "idle"
