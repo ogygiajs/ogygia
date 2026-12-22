@@ -2,39 +2,44 @@ IslandCodeLoad, with the planted bug gone_not_recovered: a file the server answe
 It breaks FailsOnlyWhenHurt.
 
 1. It starts.
-     ld = <<"fresh", "fresh">>
-     att = <<0, 0>>
-     mk = "none"
+     ld = <<"fresh", "fresh", "fresh">>
+     att = <<0, 0, 0>>
+     mk = 0
      mp = "none"
+     cur = 1
      said = 0
      ph = <<"idle", "idle">>
-     pl = <<"none", "none">>
-     dep = "none"
-     ev = <<0, 0>>
+     pl = <<"none", "none", "none">>
+     del = {}
+     ev = <<0, 0, 0>>
      rd = <<1, 1>>
      asks = 0
-     fl = <<"none", "none">>
+     rep = <<"none", "none">>
+     fl = <<"none", "none", "none">>
      hurt = <<FALSE, FALSE>>
+     tg = <<1, 1>>
      lost = FALSE
      reused = FALSE
-     broken = <<FALSE, FALSE>>
-     seen = <<"none", "none">>
+     broken = <<FALSE, FALSE, FALSE>>
+     seen = <<0, 0>>
 2. Asks.
      ph: <<"idle", "idle">>
-       -> <<"own", "idle">>
+       -> <<"load", "idle">>
      asks: 0
        -> 1
-     fl: <<"none", "none">>
-       -> <<"first", "none">>
+     fl: <<"none", "none", "none">>
+       -> <<"first", "none", "none">>
 3. Deploys.
-     dep: "none"
-       -> "gone"
+     cur: 1
+       -> 2
+     del: {}
+       -> 1..1
 4. Owed by.
-     ld: <<"fresh", "fresh">>
-       -> <<"failed", "fresh">>
-     ph: <<"own", "idle">>
+     ld: <<"fresh", "fresh", "fresh">>
+       -> <<"failed", "fresh", "fresh">>
+     ph: <<"load", "idle">>
        -> <<"failed", "idle">>
-     pl: <<"none", "none">>
-       -> <<"gone", "none">>
-     fl: <<"first", "none">>
-       -> <<"none", "none">>
+     pl: <<"none", "none", "none">>
+       -> <<"gone", "none", "none">>
+     fl: <<"first", "none", "none">>
+       -> <<"none", "none", "none">>

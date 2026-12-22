@@ -2346,10 +2346,10 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/entry-locations.ts',
 			'packages/core/src/runtime/import-again.ts'
 		],
-		states: 37631,
-		constants: { N: '2', MaxAsks: '3', Rounds: '2' },
+		states: 46860,
+		constants: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '2' },
 		invariants: [
-			'OwnBuildWhileThere',
+			'OtherBuildOnlyNamed',
 			'FailsOnlyWhenHurt',
 			'ReloadOnlyWhenBroken',
 			'ReloadSaidOnce',
@@ -2360,9 +2360,9 @@ export const MODELS: readonly Model[] = [
 		liveness: ['Settles'],
 		bugs: [
 			{
-				name: 'jumps_without_gone',
-				breaks: 'OwnBuildWhileThere',
-				what: "after a deploy, an island whose own file failed while it is still there (a dropped download, a file it imports that failed) loads the current build's file without asking whether its own is gone: it runs the new build's code on the old build's page"
+				name: 'jumps_unasked',
+				breaks: 'OtherBuildOnlyNamed',
+				what: "after a deploy, an island loads the current build's file without its own file failing first and without reading the map: it runs the new build's code on the old build's page, its own file never asked for"
 			},
 			{
 				name: 'gone_not_recovered',
@@ -2393,22 +2393,19 @@ export const MODELS: readonly Model[] = [
 				name: 'last_round_waits',
 				breaks: 'Settles',
 				what: "an island whose map could not be read in the rollover's last round waits for another round instead of failing: while the map stays unreadable it never wakes or fails"
+			},
+			{
+				name: 'gone_target_fails',
+				breaks: 'FailsOnlyWhenHurt',
+				what: 'a file the map named that a later deploy took fails its island: the map is not read again, so an island the build current now would wake stays as its server HTML'
 			}
 		],
 		today: [
-			{
-				bug: 'jumps_without_gone',
-				issue: 3075,
-				note: 'no issue filed yet: this pull request gives the ordering'
-			},
-			{
-				bug: 'head_drops_read',
-				issue: 3075,
-				note: 'no issue filed yet: this pull request gives the ordering'
-			}
+			{ bug: 'head_drops_read', issue: 3077 },
+			{ bug: 'gone_target_fails', issue: 3078 }
 		],
 		rig: {
-			sizes: { N: '2', MaxAsks: '2', Rounds: '2' },
+			sizes: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '2' },
 			rests: island_code_load_rests,
 			test: 'packages/core/test/formal-island-code-load.test.ts',
 			apart: 'packages/core/test/formal-island-code-load-apart.test.ts',

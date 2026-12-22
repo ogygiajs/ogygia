@@ -2,54 +2,57 @@ IslandCodeLoad, with the planted bug attempt_reused: each retry asks under the f
 It breaks FreshUrl.
 
 1. It starts.
-     ld = <<"fresh", "fresh">>
-     att = <<0, 0>>
-     mk = "none"
+     ld = <<"fresh", "fresh", "fresh">>
+     att = <<0, 0, 0>>
+     mk = 0
      mp = "none"
+     cur = 1
      said = 0
      ph = <<"idle", "idle">>
-     pl = <<"none", "none">>
-     dep = "none"
-     ev = <<0, 0>>
+     pl = <<"none", "none", "none">>
+     del = {}
+     ev = <<0, 0, 0>>
      rd = <<1, 1>>
      asks = 0
-     fl = <<"none", "none">>
+     rep = <<"none", "none">>
+     fl = <<"none", "none", "none">>
      hurt = <<FALSE, FALSE>>
+     tg = <<1, 1>>
      lost = FALSE
      reused = FALSE
-     broken = <<FALSE, FALSE>>
-     seen = <<"none", "none">>
+     broken = <<FALSE, FALSE, FALSE>>
+     seen = <<0, 0>>
 2. Asks.
      ph: <<"idle", "idle">>
-       -> <<"own", "idle">>
+       -> <<"load", "idle">>
      asks: 0
        -> 1
-     fl: <<"none", "none">>
-       -> <<"first", "none">>
+     fl: <<"none", "none", "none">>
+       -> <<"first", "none", "none">>
 3. Owed by.
-     ld: <<"fresh", "fresh">>
-       -> <<"failed", "fresh">>
-     att: <<0, 0>>
-       -> <<1, 0>>
-     pl: <<"none", "none">>
-       -> <<"drop", "none">>
-     fl: <<"first", "none">>
-       -> <<"again", "none">>
+     ld: <<"fresh", "fresh", "fresh">>
+       -> <<"failed", "fresh", "fresh">>
+     att: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     pl: <<"none", "none", "none">>
+       -> <<"drop", "none", "none">>
+     fl: <<"first", "none", "none">>
+       -> <<"again", "none", "none">>
      hurt: <<FALSE, FALSE>>
        -> <<TRUE, FALSE>>
 4. Owed by.
      mp: "none"
        -> "out"
-     ph: <<"own", "idle">>
+     ph: <<"load", "idle">>
        -> <<"map", "idle">>
-     fl: <<"again", "none">>
-       -> <<"none", "none">>
+     fl: <<"again", "none", "none">>
+       -> <<"none", "none", "none">>
 5. Asks.
      ph: <<"map", "idle">>
-       -> <<"map", "own">>
+       -> <<"map", "load">>
      asks: 1
        -> 2
-     fl: <<"none", "none">>
-       -> <<"first", "none">>
+     fl: <<"none", "none", "none">>
+       -> <<"first", "none", "none">>
      reused: FALSE
        -> TRUE

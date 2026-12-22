@@ -4,12 +4,15 @@
  * `import_again`, packages/core/src/runtime/import-again.ts) driven along every step of the design
  * IslandCodeLoad (internal/formal/designs/IslandCodeLoad.tla), comparing each island's answer, the
  * downloads out, the map read out, each island's HEAD and its wait between rounds, how often each
- * file's module ran and the reloads said with the design's state after each step.
+ * file's module ran, each island's fallback report and the reloads said with the design's state
+ * after each step. A map read must skip the HTTP cache to revalidate (`no-cache`), and a HEAD must
+ * not use it at all (`no-store`): one asked otherwise differs.
  *
  * The rig is the page and the network. Each walk is a page of its own: its entry, its files and
  * its map sit under a folder of the walk's own, so nothing the runtime keeps of one walk's files
  * and map is another's, and the reload said once per page is said once per walk (each walk's
- * `say` is a sink of its own). The page's markup noted file 1 as the entry's file. An island asks as core.ts's wake does
+ * `say` is a sink of its own). The page's markup noted build 1's file as the entry's file; each
+ * build the design deploys has its own. An island asks as core.ts's wake does
  * (`import_entry` of the entry), inside a context of its own (`AsyncLocalStorage`), so the HEAD it
  * sends and the wait it sets between rounds are told apart from another island's. The network is
  * the rig's: an `import()` of a URL (code-origins.ts `import_code`) waits for the design's step and
@@ -32,10 +35,11 @@ export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 export const NAME = 'IslandCodeLoad';
 
 const ORIGIN = 'https://app.test';
-const NAMED = ['', './immutable/og-region.isl.B1.js', './immutable/og-region.isl.B2.js'];
+const BUILDS = [1, 2, 3];
 
 type State = {
-	dep: string;
+	cur: number;
+	del: number[];
 	pl: string[];
 	ld: string[];
 	att: number[];
@@ -43,11 +47,13 @@ type State = {
 	broken: boolean[];
 	ev: number[];
 	mp: string;
-	mk: string;
+	mk: number;
 	ph: string[];
+	tg: number[];
 	rd: number[];
-	seen: string[];
+	seen: number[];
 	hurt: boolean[];
+	rep: string[];
 	said: number;
 	asks: number;
 	reused: boolean;
@@ -109,20 +115,19 @@ class Walk {
 		out: Out<Response>;
 	}> = [];
 	readonly timers: Array<{ fn: () => void; ms: number; island: number }> = [];
-	readonly runs = [0, 0, 0];
+	readonly runs = [0, 0, 0, 0];
 	readonly calls: Array<{ state: 'pending' | 'woke' | 'failed'; build: number } | null>;
+	readonly reports: boolean[][];
 	reloads = 0;
+	wrong: string | null = null;
 
 	constructor(n: number) {
 		const dir = `${ORIGIN}/w${++walk_no}/_app`;
 		this.entry = `${dir}/ogygia/og-region.isl.js`;
 		this.map = `${dir}/ogygia.json`;
-		this.files = [
-			'',
-			`${dir}/immutable/og-region.isl.B1.js`,
-			`${dir}/immutable/og-region.isl.B2.js`
-		];
+		this.files = ['', ...BUILDS.map((b) => `${dir}/immutable/og-region.isl.B${b}.js`)];
 		this.calls = Array.from({ length: n }, () => null);
+		this.reports = Array.from({ length: n }, () => []);
 	}
 
 	file_of(url: string): number {
@@ -146,6 +151,9 @@ class Walk {
 			url === this.map ? 'map' : url === this.files[1] && init?.method === 'HEAD' ? 'head' : null;
 		if (kind === null)
 			return Promise.reject(new Error(`formal rig: no fetch of ${url} is the design's`));
+		const cache = kind === 'map' ? 'no-cache' : 'no-store';
+		if (init?.cache !== cache)
+			this.wrong ??= `the ${kind === 'map' ? 'map read' : 'HEAD'} is asked with cache ${String(init?.cache)}, not ${cache}`;
 		let out!: Out<Response>;
 		const promise = new Promise<Response>((resolve, reject) => (out = { resolve, reject }));
 		this.fetches.push({ kind, island: island.getStore(), out });
@@ -210,6 +218,14 @@ type Mods = {
 	on_reload_needed: (say: (url: string, error: unknown) => void) => void;
 };
 
+/** A fallback report, heard in the context of the island whose load fell back. */
+function heard_report(report: { recovered: boolean }): void {
+	const at = island.getStore();
+	if (w === null) return;
+	if (at === undefined) w.wrong ??= 'a fallback is reported outside any island';
+	else w.reports[at]!.push(report.recovered);
+}
+
 let mods: Mods | null = null;
 
 /** The runtime's modules, loaded once the page's globals are the rig's. */
@@ -217,6 +233,7 @@ async function runtime(): Promise<Mods> {
 	if (mods !== null) return mods;
 	const at = await import('../src/runtime/entry-locations.ts');
 	const again = await import('../src/runtime/import-again.ts');
+	at.on_entry_fallback(heard_report);
 	return (mods = {
 		import_entry: at.import_entry as Mods['import_entry'],
 		note_entry_location: at.note_entry_location,
@@ -232,23 +249,24 @@ type Step =
 	| { kind: 'head'; island: number; o: string }
 	| { kind: 'pause'; island: number };
 
-const there = (s: State, f: number) => f === 2 || s.dep !== 'gone';
-const wait_of = (f: number) => (f === 1 ? 'own' : 'cur');
+const there = (s: State, f: number) => !s.del.includes(f);
 
 function step_of(a: State, b: State): Step {
-	if (a.dep !== b.dep) return { kind: 'deploys' };
+	if (a.cur !== b.cur) return { kind: 'deploys' };
 	const n = a.ph.length;
 	const changed = (i: number) =>
 		a.ph[i] !== b.ph[i] ||
 		a.hurt[i] !== b.hurt[i] ||
 		a.rd[i] !== b.rd[i] ||
-		a.seen[i] !== b.seen[i];
+		a.seen[i] !== b.seen[i] ||
+		a.tg[i] !== b.tg[i] ||
+		a.rep[i] !== b.rep[i];
 	if (a.asks !== b.asks) {
 		const may = [...Array(n).keys()].filter((i) => a.ph[i] === 'idle' || a.ph[i] === 'failed');
 		// (an island that asks again and fails at once, as before, changes nothing of its own)
 		return { kind: 'asks', island: may.find(changed) ?? may.find((i) => a.ph[i] === 'failed')! };
 	}
-	for (const f of [1, 2]) {
+	for (const f of BUILDS) {
 		const at = f - 1;
 		if (a.fl[at] === 'none' || a.fl[at] === b.fl[at]) continue;
 		if (b.ev[at]! > a.ev[at]!) return { kind: 'lands', file: f, o: 'ok' };
@@ -258,23 +276,22 @@ function step_of(a: State, b: State): Step {
 		}
 		if (b.ld[at] === 'stuck') return { kind: 'lands', file: f, o: there(a, f) ? 'dep' : 'gone' };
 		const flipped = [...Array(n).keys()].some(
-			(i) => a.ph[i] === wait_of(f) && !a.hurt[i] && b.hurt[i]
+			(i) => a.ph[i] === 'load' && a.tg[i] === f && !a.hurt[i] && b.hurt[i]
 		);
 		return { kind: 'lands', file: f, o: flipped || there(a, f) ? 'drop' : 'gone' };
 	}
 	for (let i = 0; i < n; i++) {
 		if (a.ph[i] === 'head' && b.ph[i] !== 'head') {
-			const to = b.ph[i]!;
-			if (to !== 'failed') return { kind: 'head', island: i, o: 'gone' };
+			if (b.ph[i] !== 'failed') return { kind: 'head', island: i, o: 'gone' };
 			if (!a.hurt[i] && b.hurt[i]) return { kind: 'head', island: i, o: 'drop' };
 			// (gone in its last round lets the map go, kept or out; else gone and no answer fail alike)
-			const let_go = (a.mk !== 'none' && b.mk === 'none') || (a.mp === 'out' && b.mp === 'none');
-			if (a.seen[i] === 'old' && let_go) return { kind: 'head', island: i, o: 'gone' };
-			return { kind: 'head', island: i, o: a.dep === 'gone' ? 'drop' : 'there' };
+			const let_go = (a.mk !== 0 && b.mk === 0) || (a.mp === 'out' && b.mp === 'none');
+			if (let_go) return { kind: 'head', island: i, o: 'gone' };
+			return { kind: 'head', island: i, o: there(a, 1) ? 'there' : 'drop' };
 		}
 		if (a.ph[i] === 'pause' && b.ph[i] !== 'pause') return { kind: 'pause', island: i };
 	}
-	if (a.mp === 'out' && b.mp !== 'out') return { kind: 'map', o: b.mk === 'none' ? 'none' : b.mk };
+	if (a.mp === 'out' && b.mp !== 'out') return { kind: 'map', o: String(b.mk) };
 	throw new Error(
 		`formal rig: no step of the design takes ${JSON.stringify(a)} to ${JSON.stringify(b)}`
 	);
@@ -293,6 +310,7 @@ function take(m: Mods, page: Walk, step: Step): string | null {
 		case 'asks': {
 			const call: NonNullable<Walk['calls'][number]> = { state: 'pending', build: 0 };
 			page.calls[step.island] = call;
+			page.reports[step.island] = [];
 			void island.run(step.island, () =>
 				m.import_entry(page.entry).then(
 					(mod) => {
@@ -332,10 +350,10 @@ function take(m: Mods, page: Walk, step: Step): string | null {
 			);
 			if (at < 0) return `no ${kind} fetch is out`;
 			const [f] = page.fetches.splice(at, 1);
-			if (step.o === 'none' || step.o === 'drop') f!.out.reject(new TypeError('fetch failed'));
+			if (step.o === '0' || step.o === 'drop') f!.out.reject(new TypeError('fetch failed'));
 			else if (kind === 'map')
 				f!.out.resolve(
-					Response.json({ './ogygia/og-region.isl.js': NAMED[step.o === 'old' ? 1 : 2] })
+					Response.json({ './ogygia/og-region.isl.js': `./immutable/og-region.isl.B${step.o}.js` })
 				);
 			else f!.out.resolve(new Response(null, { status: step.o === 'gone' ? 404 : 200 }));
 			return null;
@@ -352,7 +370,8 @@ function take(m: Mods, page: Walk, step: Step): string | null {
 
 /** What differs between the code and the design in state `t`, or null. */
 function differs(page: Walk, t: State): string | null {
-	for (const f of [1, 2]) {
+	if (page.wrong !== null) return page.wrong;
+	for (const f of BUILDS) {
 		const out = [...page.imports].filter(([url, x]) => x.out !== null && page.file_of(url) === f);
 		const want = t.fl[f - 1] === 'none' ? 0 : 1;
 		if (out.length !== want)
@@ -392,8 +411,13 @@ function differs(page: Walk, t: State): string | null {
 					: call.state === 'failed'
 						? 'failed'
 						: `woke${call.build}`;
-		const want = ph === 'idle' || ph === 'failed' || ph.startsWith('woke') ? ph : 'waiting';
-		if (now !== want) return `island ${i + 1} is ${now}, the design's ${ph}`;
+		const want =
+			ph === 'woke' ? `woke${t.tg[i]}` : ph === 'idle' || ph === 'failed' ? ph : 'waiting';
+		if (now !== want) return `island ${i + 1} is ${now}, the design's ${want}`;
+		const said = page.reports[i]!.map((r) => (r ? 'woke' : 'failed')).join(', ') || 'none';
+		const report = t.rep[i] === 'none' ? 'none' : t.rep[i]!;
+		if (said !== report)
+			return `island ${i + 1}'s fallback reports are ${said}, the design's ${report}`;
 	}
 	if (page.reloads !== t.said)
 		return `the page said ${page.reloads} reload(s), the design ${t.said}`;

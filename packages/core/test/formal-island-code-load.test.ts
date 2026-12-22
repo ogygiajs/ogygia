@@ -15,4 +15,4 @@ it('the real loading of an island’s code takes every step of the design Island
 	const plan = rig_plan(NAME) as unknown as Plan;
 	expect(plan.walks.length).toBeGreaterThan(0);
 	expect(await walks(plan, true)).toEqual([]);
-}, 120_000);
+}, 600_000);

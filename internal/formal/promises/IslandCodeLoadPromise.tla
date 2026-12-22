@@ -4,10 +4,13 @@
 \* entry-locations.ts), with no mechanism.
 EXTENDS Prelude
 
-\* The SPA router docs, island files after a deploy: "If that build's files are still on your
-\* server or CDN, the page runs its own build's code throughout." While the page's own file is
-\* there, no island runs the current build's file in its place.
-OwnBuildWhileThere(there, woke_current) == there => ~woke_current
+\* The client islands docs, of an island whose code can't be fetched: "After a deploy, ogygia
+\* retries with the current build's file before it reports this." The loader, `import_entry`: "the
+\* CURRENT build's location" when its own failed. An island runs another build's file only once its
+\* own file failed and a map of the builds named that file for it: never unasked, never one no map
+\* named. This wins over the SPA router docs' "runs its own build's code throughout", which says
+\* which build a page navigates on, not where an island whose own file failed recovers.
+OtherBuildOnlyNamed(other, named) == other => named
 
 \* The client islands docs: "After a deploy, ogygia retries with the current build's file before it
 \* reports this." The SPA router docs: "If they're gone, each island reads" the build's map "and

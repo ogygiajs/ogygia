@@ -1,0 +1,76 @@
+IslandCodeLoad, with the planted bug gone_target_fails: a file the map named that a later deploy took fails its island: the map is not read again, so an island the build current now would wake stays as its server HTML
+It breaks FailsOnlyWhenHurt. Main still has this bug: #3078.
+
+1. It starts.
+     ld = <<"fresh", "fresh", "fresh">>
+     att = <<0, 0, 0>>
+     mk = 0
+     mp = "none"
+     cur = 1
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none", "none">>
+     del = {}
+     ev = <<0, 0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     rep = <<"none", "none">>
+     fl = <<"none", "none", "none">>
+     hurt = <<FALSE, FALSE>>
+     tg = <<1, 1>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE, FALSE>>
+     seen = <<0, 0>>
+2. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"load", "idle">>
+     asks: 0
+       -> 1
+     fl: <<"none", "none", "none">>
+       -> <<"first", "none", "none">>
+3. Deploys.
+     cur: 1
+       -> 2
+     del: {}
+       -> 1..1
+4. Deploys.
+     cur: 2
+       -> 3
+     del: 1..1
+       -> {1, 2}
+5. Owed by.
+     ld: <<"fresh", "fresh", "fresh">>
+       -> <<"failed", "fresh", "fresh">>
+     mp: "none"
+       -> "out"
+     ph: <<"load", "idle">>
+       -> <<"map", "idle">>
+     pl: <<"none", "none", "none">>
+       -> <<"gone", "none", "none">>
+     fl: <<"first", "none", "none">>
+       -> <<"none", "none", "none">>
+6. Owed by.
+     mk: 0
+       -> 2
+     mp: "out"
+       -> "none"
+     ph: <<"map", "idle">>
+       -> <<"load", "idle">>
+     fl: <<"none", "none", "none">>
+       -> <<"none", "first", "none">>
+     tg: <<1, 1>>
+       -> <<2, 1>>
+     seen: <<0, 0>>
+       -> <<2, 0>>
+7. Owed by.
+     ld: <<"failed", "fresh", "fresh">>
+       -> <<"failed", "failed", "fresh">>
+     ph: <<"load", "idle">>
+       -> <<"failed", "idle">>
+     pl: <<"gone", "none", "none">>
+       -> <<"gone", "gone", "none">>
+     rep: <<"none", "none">>
+       -> <<"failed", "none">>
+     fl: <<"none", "first", "none">>
+       -> <<"none", "none", "none">>
