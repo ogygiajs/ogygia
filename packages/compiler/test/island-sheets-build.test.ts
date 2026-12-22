@@ -1,0 +1,50 @@
+import { afterEach, expect, test } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { build, type Rollup } from 'vite';
+import { add_island_sheets, type SheetChunk } from '../src/link/island-sheets.ts';
+
+let root = '';
+afterEach(() => {
+	if (root) fs.rmSync(root, { recursive: true, force: true });
+	root = '';
+});
+
+test('an island file built with source maps keeps its sourceMappingURL comment last, after its sheet list', async () => {
+	root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-island-sheets-')));
+	fs.mkdirSync(path.join(root, 'src'));
+	fs.writeFileSync(path.join(root, 'src/island.css'), '.note { color: red; }\n');
+	fs.writeFileSync(
+		path.join(root, 'src/island.js'),
+		"import './island.css';\nexport default () => 'island';\n"
+	);
+	const out = (await build({
+		root,
+		logLevel: 'silent',
+		configFile: false,
+		plugins: [
+			{
+				name: 'island-sheets',
+				enforce: 'post',
+				generateBundle(_options, bundle) {
+					const island = Object.values(bundle).find((c) => c.type === 'chunk' && c.isEntry);
+					add_island_sheets(bundle as Record<string, SheetChunk>, [island!.fileName]);
+				}
+			}
+		],
+		build: {
+			write: false,
+			sourcemap: true,
+			minify: false,
+			rolldownOptions: {
+				input: { island: path.join(root, 'src/island.js') },
+				preserveEntrySignatures: 'exports-only'
+			}
+		}
+	})) as Rollup.RollupOutput;
+	const island = out.output.find((o): o is Rollup.OutputChunk => o.type === 'chunk' && o.isEntry)!;
+	const lines = island.code.trimEnd().split('\n');
+	expect(lines.at(-1)).toMatch(/^\/\/# sourceMappingURL=/);
+	expect(lines.some((l) => l.startsWith('export const __og_css = ['))).toBe(true);
+}, 60_000);
