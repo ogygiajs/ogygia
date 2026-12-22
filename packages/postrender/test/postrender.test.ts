@@ -130,6 +130,21 @@ function store_contract(name: string, make: () => Promise<PostrenderStore> | Pos
 			expect(await store.get('/fr/fright/')).not.toBeNull();
 		});
 
+		it('a publish of a source clears no page whose stored render stopped reading it', async () => {
+			await store.put('/a/', page_entry(), { ttl: 60, tags: ['t'] });
+			await store.evict('/a/');
+			await store.put('/a/', page_entry(), { ttl: 60, tags: ['u'] });
+			await store.put('/b/', page_entry(), { ttl: 60, tags: ['t'] });
+			await store.put('/b/', page_entry(), { ttl: 60, tags: ['u'] });
+			await store.put('/c/', page_entry(), { ttl: 60, tags: ['t'] });
+			await store.put('/c/', page_entry(), { ttl: 60 });
+			expect(await store.evictByTag!('t')).toEqual([]);
+			expect(await store.get('/a/')).not.toBeNull();
+			expect(await store.get('/b/')).not.toBeNull();
+			expect(await store.get('/c/')).not.toBeNull();
+			expect((await store.evictByTag!('u')).sort()).toEqual(['/a/', '/b/']);
+		});
+
 		it('evictWhere at the root clears every key (the deploy thaw)', async () => {
 			await store.put('/', page_entry(), { ttl: 60 });
 			await store.put('/a/', page_entry(), { ttl: 60 });
@@ -419,6 +434,12 @@ describe.skipIf(!REDIS_URL)('store contract: valkey (REAL server via REDIS_URL)'
 			expect(await client.get('contract-foreign')).toBe('kept');
 			expect(await store.evictByTag!('contract-t')).toContain('/contract/y/');
 			expect(await store.get('/contract/y/')).toBeNull();
+			await store.put('/contract/z/', page_entry(), { ttl: 30, tags: ['contract-old'] });
+			await store.evict('/contract/z/');
+			await store.put('/contract/z/', page_entry(), { ttl: 30, tags: ['contract-new'] });
+			expect(await store.evictByTag!('contract-old')).toEqual([]);
+			expect(await store.get('/contract/z/')).not.toBeNull();
+			expect(await store.evictByTag!('contract-new')).toEqual(['/contract/z/']);
 		} finally {
 			await client.del(['contract-foreign']);
 			await client.quit();

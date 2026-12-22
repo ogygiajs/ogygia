@@ -208,6 +208,19 @@ describe('cloudflare KV store', () => {
 		expect(ttls).toEqual([60, 60]);
 	});
 
+	it('a publish of a source clears no page whose stored render stopped reading it', async () => {
+		const store = new CloudflareKvStore(fake_kv());
+		await store.put('/a', page_entry(), { ttl: 60, tags: ['t'] });
+		await store.evict('/a');
+		await store.put('/a', page_entry(), { ttl: 60, tags: ['u'] });
+		await store.put('/b', page_entry(), { ttl: 60, tags: ['t'] });
+		await store.put('/b', page_entry(), { ttl: 60 });
+		expect(await store.evictByTag!('t')).toEqual([]);
+		expect(await store.get('/a')).not.toBeNull();
+		expect(await store.get('/b')).not.toBeNull();
+		expect(await store.evictByTag!('u')).toEqual(['/a']);
+	});
+
 	it('round-trips, prefix-evicts, and runs the sentinel-key tag index', async () => {
 		const kv = fake_kv();
 		const store = new CloudflareKvStore(kv);
