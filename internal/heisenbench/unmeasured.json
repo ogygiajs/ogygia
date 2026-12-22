@@ -11117,14 +11117,6 @@
 			"reason": "an error path: once per streamed part that failed after the page went out, a three-field check; proven in packages/federation/test/router-stream.test.ts"
 		},
 		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > visitor_not_saved > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > visitor_not_saved > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
 			"id": "packages/core/src/server/cookie-carry.ts > header_cookies",
 			"reason": "dev only (RULES, folds out of production): the request's cookie header read as Kit reads it, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
 		},
@@ -11151,10 +11143,6 @@
 		{
 			"id": "packages/core/src/server/cookie-carry.ts > refused_after_answer",
 			"reason": "cold: only when anonymousVisitor()'s cookie write throws, at most once per new visitor; proven in packages/core/test/cookie-carry-parse.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/cookie-carry.ts > visitor_not_saved",
-			"reason": "dev only (RULES, folds out of production), and cold: at most once per new visitor first read after the answer left; proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
 			"id": "packages/router/src/router.ts > Stopped > constructor",

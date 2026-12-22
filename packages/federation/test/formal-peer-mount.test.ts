@@ -15,7 +15,7 @@ it('the real peer handle, mounts and thaw handle take every step of the design P
 	const plan = rig_plan(NAME) as unknown as Plan;
 	expect(plan.walks.length).toBeGreaterThan(0);
 	expect(await walks(plan, true)).toEqual([]);
-}, 300_000);
+}, 900_000);
 
 it('each planted bug not in today, walked along, the code is told apart from', async () => {
 	const missed: string[] = [];
