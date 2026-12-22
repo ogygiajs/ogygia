@@ -9,7 +9,7 @@
  * The design's experiment A is `lab.experiment('a', …)` in a layer `lab` of two lanes, holding
  * lane 0, beside `lab.experiment('b', …)` in lane 1, under an instance holdout. Its program is the
  * design's: weights in quarters, a traffic of 50 or 100, a holdout of 0 or 50 at revision 0 or 1, a
- * schedule that ends at `END`; the design's clock 0 is a second before `END`, 1 is `END`. Each of
+ * schedule that ends at the design's tick 1 (`end_at`); its clock 0 is a second before. Each of
  * the design's keys (its split quarter, traffic half, holdout half under revision 0 and its lane) is
  * a real id found by hashing (`id_of`), so the code's own salts put it where the design does; the
  * key that names nobody is `''`. A step declares the instance again from the step's input (the new
@@ -21,9 +21,12 @@
  * are that key, `decidePure` for every key, and requests of a person and a browser id told apart
  * (every person with no browser and two browsers, every browser with no person and one person).
  */
+import type { RequestEvent } from '@sveltejs/kit';
+import { handle } from '@ogygia/core/server';
 import { vi } from 'vitest';
+import { walk as edge_walk, type EdgeNode, type MintRule } from '../../postrender/src/edge/walk.ts';
 import { defineFlags, type Decision } from '../src/index.ts';
-import { decl_of } from '../src/instance.ts';
+import { decl_of, instance_of } from '../src/instance.ts';
 import { pct } from '../src/pure-core.ts';
 import { decidePure } from '../src/pure.ts';
 import { checkSplit, testRequest, type CatalogSnapshot } from '../src/testing.ts';
@@ -43,12 +46,22 @@ type Maps = {
 	inb: Record<string, boolean>;
 	pure: boolean;
 };
-type Last = { kind: string; said?: boolean };
+type Last = {
+	kind: string;
+	said?: boolean;
+	at?: string;
+	holds?: boolean;
+	minted?: boolean;
+	logged?: boolean;
+};
 type State = { id: string; rule: string; prog: Prog; now: number; maps: Maps; last: Last };
 export type Plan = { states: State[]; walks: number[][]; sizes: Readonly<Record<string, string>> };
 
-/** The schedule's end: the design's tick 1. */
-const END = Date.UTC(2027, 0, 1);
+/** The schedule's end, the design's tick 1, as each tick's declaration states it against the wall
+ *  clock (what `checkSplit` reads): an hour ahead before the tick, an hour behind from it. A
+ *  request's own clock is the design's: a second before the end, then the end. */
+const WALL = Date.now();
+const end_at = (tick: number): number => (tick === 0 ? WALL + 3_600_000 : WALL - 3_600_000);
 const INSTANCE = 'rig';
 const LAYER = 'lab';
 
@@ -69,7 +82,7 @@ function id_of(text: string): string {
 	if (!k.id) id = '';
 	else
 		for (let n = 0; ; n++) {
-			const c = `v${n}`;
+			const c = `visitor-${n}`;
 			if (Math.floor(pct(`a~0:${c}`) / 2500) !== k.s) continue;
 			if (Math.floor(pct(`\0ta~0:${c}`) / 5000) !== k.t) continue;
 			if (pct(`\0h${INSTANCE}~0:${c}`) < 5000 !== (k.h === 0)) continue;
@@ -103,12 +116,14 @@ function build(p: Params): Built {
 		id: INSTANCE,
 		holdout: { pct: p.hp * 50, revision: p.hr }
 	} as never) as unknown as Layered;
+	// (a key with no browser id: a visitor who gave no consent, so core mints none)
+	instance_of(flags).test_mint = { days: 400, requires: { cookie: CONSENT } };
 	const identity = p.id === 'user' ? 'user' : 'browser';
 	const lab = flags.layer(LAYER, { lanes: 2, identity });
 	const a = lab.experiment('a', {
 		variants: { control: p.w.control, t1: p.w.t1, t2: p.w.t2 },
 		traffic: p.tr * 50,
-		schedule: { end: END },
+		schedule: { end: end_at(p.tick) },
 		lanes: [0, 1]
 	});
 	lab.experiment('b', { variants: { control: 1, on: 1 }, lanes: [1, 2] });
@@ -140,7 +155,7 @@ const OBS = new Map<string, Obs>();
 async function ask(b: Built, s: string, v: string, now: number): Promise<Decision> {
 	const t = testRequest(b.flags, {
 		visitor: s === '' ? null : { sub: s },
-		browser: v,
+		...(v === '' ? {} : { browser: v }),
 		now
 	});
 	const d = (await b.flags.decisions(t.event, { m: b.a as never })).m as Decision;
@@ -159,7 +174,7 @@ async function observe(
 	if (had) return had;
 	const built = build(p);
 	const d = decl_of(built.a);
-	const now = p.tick === 0 ? END - 1000 : END;
+	const now = p.tick === 0 ? end_at(0) - 1000 : end_at(1);
 	const fl = new Map<string, { arm: string; by: string }>();
 	const pu = new Map<string, string>();
 	const ina = new Map<string, boolean>();
@@ -219,16 +234,10 @@ function differs(o: Obs, t: State, said: boolean | null): string | null {
 		if (got !== want)
 			return `a request of person ${s} with browser ${v} gets ${got}, the design's ${want}`;
 	}
-	if (said !== null) {
-		const kind = t.last.kind;
+	if (said !== null && t.last.kind !== 'visit') {
 		const want = t.last.said === true;
-		// `checkSplit`'s snapshot (`FlagInfo`) carries neither weights nor a holdout: what it can
-		// say of those changes is held one way only (it says nothing the design does not).
-		if (kind === 'weights' || kind === 'holdout') {
-			if (said && !want)
-				return `the code said flags_split_moved at a ${kind} change the design does not`;
-		} else if (said !== want)
-			return `the code ${said ? 'said' : 'did not say'} it at a ${kind} step, the design's ${want}`;
+		if (said !== want)
+			return `the code ${said ? 'said' : 'did not say'} it at a ${t.last.kind} step, the design's ${want}`;
 	}
 	return null;
 }
@@ -268,8 +277,10 @@ function step_of(code: Params, s: State, t: State): Step {
 		case 'declare':
 			p.overlap = true;
 			break;
+		case 'visit':
+			break;
 		default:
-			throw new Error(`the rig takes no ${kind} step (no Sites at its sizes)`);
+			throw new Error(`the rig takes no ${kind} step`);
 	}
 	return { kind, params: p };
 }
@@ -295,7 +306,11 @@ async function walk(
 		const t = plan.states[path[i]!]!;
 		const step = step_of(code, s, t);
 		let said: boolean;
-		if (step.kind === 'declare') {
+		if (step.kind === 'visit') {
+			const d = await visit(t);
+			if (d !== null) return `step ${i}, a first visit at ${t.last.at}: ${d}`;
+			said = false;
+		} else if (step.kind === 'declare') {
 			// Declaring `c` over both lanes into the instance as it is: refused, or taken.
 			const fresh = build(step.params);
 			said = fresh.c_threw;
@@ -312,6 +327,114 @@ async function walk(
 		const d = differs(o, t, said);
 		if (d !== null) return `step ${i}, ${step.kind}: ${d}`;
 	}
+	return null;
+}
+
+// ── a first visit (the design's Sites): the mint rule and what an edge's record names ──────────
+
+/** The consent cookie the design's `consent` rule names. */
+const CONSENT = 'og-consent';
+/** A pure member of its own instance: what makes origin ask core for a browser id, and the program
+ *  an edge's `og-vid` source runs. */
+const MINTING = defineFlags({ id: 'mint', adapters: [] });
+const MINTED = MINTING.flag('m', { x: 50, y: 50 });
+instance_of(MINTING).set_members_loader(async () => ({ modules: {} }));
+
+function rule_of(rule: string): MintRule {
+	return rule === 'consent'
+		? { days: 400, consent: { cookie: CONSENT, value: 'yes' } }
+		: { days: 400 };
+}
+
+/** The visit's consent cookie: the one the rule asks for when the design says it holds, a refusal
+ *  when it does not (an open rule reads no cookie). */
+function consent_of(t: State): string | undefined {
+	if (t.rule !== 'consent') return undefined;
+	return t.last.holds ? 'yes' : 'no';
+}
+
+function event_for(request: Request): RequestEvent {
+	const url = new URL(request.url);
+	return {
+		request,
+		url,
+		params: {},
+		route: { id: url.pathname },
+		locals: {},
+		platform: undefined,
+		isDataRequest: false,
+		isSubRequest: false,
+		isRemoteRequest: false,
+		cookies: { get: () => undefined, getAll: () => [], set() {}, delete() {}, serialize: () => '' },
+		getClientAddress: () => '127.0.0.1',
+		setHeaders() {}
+	} as unknown as RequestEvent;
+}
+
+/** A first visit at origin: core's handle with the design's mint rule, a render that reads a pure
+ *  member; whether its answer sets `og-vid`. */
+async function origin_mints(t: State): Promise<boolean> {
+	const rule = rule_of(t.rule);
+	const h = handle({
+		vary: { owners: [MINTING.owner] },
+		vid: rule.consent
+			? { days: rule.days, requires: { cookie: rule.consent.cookie, value: rule.consent.value } }
+			: { days: rule.days }
+	});
+	const c = consent_of(t);
+	const request = new Request('https://example.com/', {
+		headers: c === undefined ? {} : { cookie: `${CONSENT}=${c}` }
+	});
+	const res = await h({
+		event: event_for(request),
+		resolve: async (event) => {
+			await MINTING.read(event, { m: MINTED });
+			return new Response('');
+		}
+	});
+	await res.text();
+	return res.headers.getSetCookie().some((line) => line.startsWith('og-vid='));
+}
+
+/** A first visit at an edge: the page store's edge walk over a node whose source is the pure
+ *  member's program keyed on `og-vid` under the design's mint rule. */
+async function edge_visit(t: State): Promise<{ minted: boolean; logged: boolean }> {
+	const program = decl_of(MINTED).program!;
+	const node: EdgeNode = {
+		name: 'flag@mint:m',
+		sources: [{ pure: program as never, key: { cookie: 'og-vid', mint: rule_of(t.rule) } }],
+		hash: 'h',
+		bypass: []
+	};
+	const c = consent_of(t);
+	let reads = 0;
+	const w = await edge_walk(
+		{
+			host: 'example.com',
+			path: '/',
+			resource: '/',
+			cookie: (name) => (name === CONSENT ? c : undefined),
+			header: () => undefined
+		},
+		{
+			now: Date.now(),
+			random: () => 'mintedattheedge0000000',
+			nodes: { get: async () => (reads++ === 0 ? node : 'leaf') }
+		},
+		{ programs: { [program.kind]: decidePure as never }, maxWalk: 4 }
+	);
+	// (each target's record names the walk's id only when its rule's consent held)
+	return { minted: w.vid?.minted === true, logged: w.vid !== null && w.vid.consented };
+}
+
+async function visit(t: State): Promise<string | null> {
+	const at = t.last.at;
+	const got =
+		at === 'edge' ? await edge_visit(t) : { minted: await origin_mints(t), logged: false };
+	if (got.minted !== t.last.minted)
+		return `og-vid was ${got.minted ? '' : 'not '}minted, the design's ${t.last.minted}`;
+	if (got.logged !== t.last.logged)
+		return `the record ${got.logged ? 'names' : 'does not name'} og-vid, the design's ${t.last.logged}`;
 	return null;
 }
 

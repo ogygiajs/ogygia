@@ -225,7 +225,8 @@ const DEVTOOLS_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/insights/src/page-insights.ts'
 ]);
 
-/** The code the flags' rigs (BatchAsk, ExperimentFloor, StoredAssignment, FlagDecide) drive: their
+/** The code the flags' rigs (BatchAsk, ExperimentFloor, StoredAssignment, FlagDecide,
+ *  FirstVisitRace; core's request model and postrender's edge walk are in their own sets) drive: their
  *  walks from where each planted bug forks and their walks told apart run only in `formal-rig`, so a
  *  change to it runs that job too. */
 const FLAGS_RIG_CODE: ReadonlySet<string> = new Set([
@@ -237,8 +238,7 @@ const FLAGS_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/flags/src/stored.ts',
 	'packages/flags/src/overrides.ts',
 	'packages/flags/src/builtins.ts',
-	'packages/flags/src/testing.ts',
-	'packages/flags/src/testing-app.ts'
+	'packages/flags/src/testing.ts'
 ]);
 
 /** The code the image build end's rig (ImageBuildEnd) drives: its walks from where each planted bug

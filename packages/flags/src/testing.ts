@@ -7,13 +7,14 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { clock, net, random, scope, timers } from '@ogygia/machine';
 import { describe, expect, test, vi } from 'vitest';
-import type { PersistLine } from './core-contract.ts';
+import type { Visitor } from '@ogygia/core/plugin';
+import { answerNow, sourceHash } from '@ogygia/core/plugin/testing';
+import { handle, type VaryOwnerHandle } from '@ogygia/core/server';
 import { decl_of, instance_of, type FlagsInstance } from './instance.ts';
 import { covers, floor } from './model.ts';
 import { sign_qa } from './overrides.ts';
 import { TEST_INPUTS } from './session.ts';
 import { encode, week_of } from './stored.ts';
-import { FakeApp } from './testing-app.ts';
 import {
 	type Adapter,
 	type AdapterIO,
@@ -87,20 +88,68 @@ export interface TestRequest {
 	end(): Promise<readonly FlagEvent[]>;
 }
 
-const APPS = new WeakMap<FlagsInstance, FakeApp>();
+/** The answer a test builds: a page the app marked shareable for an hour, so core's verdict has a
+ *  lifetime to narrow (private when keyed and unproved, capped at `changesAt`). */
+export const TEST_CACHE_CONTROL = 'public, s-maxage=3600';
+/** What core takes as a browser id (`og-vid`); any other cookie value is replaced by a mint. */
+const VID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+/** Core's default mint rule (`ogygia.handle({ vid })` absent): what a proving edge hashes by. */
+const TEST_VID = { days: 400 } as const;
 
-function app_for(inst: FlagsInstance): FakeApp {
-	let app = APPS.get(inst);
-	if (!app) {
-		app = new FakeApp();
-		APPS.set(inst, app);
+type TestHandle = ReturnType<typeof handle>;
+/** The visitor a test request's root claims (the handle's `visitor` option reads it). */
+const VISITORS = new WeakMap<Request, Visitor | undefined>();
+const LOADERS = new WeakSet<FlagsInstance>();
+
+/** Each test request's answer, built once (core's answer path runs once per request). */
+const ANSWERED = new WeakMap<Request, Response>();
+
+/** A handle of core's with `owner` as its one vary owner. Each test request makes its own: the
+ *  handle made last is the app's, so one made before it (another test's, another instance's) no
+ *  longer answers as the app. */
+function handle_for(inst: FlagsInstance, owner: VaryOwnerHandle): TestHandle {
+	if (!LOADERS.has(inst)) {
+		LOADERS.add(inst);
 		inst.set_members_loader(async () => ({ modules: {} }));
-		app.wire(inst.owner);
 	}
-	return app;
+	return handle({
+		vary: { owners: [owner] },
+		visitor: (event) => VISITORS.get(event.request),
+		...(inst.test_mint ? { vid: inst.test_mint } : {})
+	});
 }
 
-function fake_event(request: Request, cookies: Record<string, string>): RequestEvent {
+/** The request kinds core tells by the event (`VIEW`'s `kind`); a hole and a fragment need the
+ *  islands endpoint's capability or a federation hop, which a test request has not. */
+function kind_parts(kind: NonNullable<TestRequestOptions<never>['kind']>): {
+	flags: Partial<Record<'isDataRequest' | 'isRemoteRequest' | 'isSubRequest', true>>;
+	headers: Record<string, string>;
+} {
+	switch (kind) {
+		case 'document':
+			return { flags: {}, headers: {} };
+		case 'answer':
+			return { flags: {}, headers: { 'x-ogygia-spa': '1' } };
+		case 'data':
+			return { flags: { isDataRequest: true }, headers: {} };
+		case 'lookup':
+			return { flags: { isDataRequest: true }, headers: { 'x-ogygia-page-facts': '1' } };
+		case 'remote':
+			return { flags: { isRemoteRequest: true }, headers: {} };
+		case 'sub':
+			return { flags: { isSubRequest: true }, headers: {} };
+		default:
+			throw new TypeError(
+				`testRequest: a ${kind} request is made by core's islands endpoint or a federation hop, not by a test; read its member in a document request`
+			);
+	}
+}
+
+function fake_event(
+	request: Request,
+	cookies: Record<string, string>,
+	flags: Partial<Record<'isDataRequest' | 'isRemoteRequest' | 'isSubRequest', true>> = {}
+): RequestEvent {
 	const url = new URL(request.url);
 	const event = {
 		request,
@@ -112,6 +161,7 @@ function fake_event(request: Request, cookies: Record<string, string>): RequestE
 		isDataRequest: false,
 		isSubRequest: false,
 		isRemoteRequest: false,
+		...flags,
 		cookies: {
 			get: (name: string) => cookies[name],
 			getAll: () => Object.entries(cookies).map(([name, value]) => ({ name, value })),
@@ -126,39 +176,53 @@ function fake_event(request: Request, cookies: Record<string, string>): RequestE
 	return event as unknown as RequestEvent;
 }
 
-/** A request through `flags` as core would make it, with the instance wired (§20). */
+/** The `name=value` of each Set-Cookie line, by name. */
+function cookie_lines(headers: Headers): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const line of headers.getSetCookie()) {
+		const pair = line.split(';', 1)[0]!;
+		const eq = pair.indexOf('=');
+		out[pair.slice(0, eq)] = decodeURIComponent(pair.slice(eq + 1));
+	}
+	return out;
+}
+
+/** A request through `flags` as core makes it (§20): core's own handle, with the instance as its
+ *  one vary owner, answers it, so its read set, chain, browser id, persist, verdict and view are
+ *  core's. Its answer is a 200 page: `private, no-store` when the test reads its cookies, and marked
+ *  {@link TEST_CACHE_CONTROL} when it reads its headers, so the verdict shows. */
 export function testRequest<T extends Record<string, unknown>, I extends string>(
 	flags: Flags<T, I>,
 	opts: TestRequestOptions<T> = {}
 ): TestRequest {
 	const inst = instance_of(flags);
-	const app = app_for(inst);
+	const parts = kind_parts(opts.kind ?? 'document');
+	if (opts.browser !== undefined && !VID_RE.test(opts.browser))
+		throw new TypeError(
+			`testRequest: browser ${JSON.stringify(opts.browser)} is not an og-vid core keeps (8 to 64 of A-Z, a-z, 0-9, _ and -): core would mint another`
+		);
 	const cookies: Record<string, string> = { ...opts.cookies };
 	if (opts.browser !== undefined) cookies['og-vid'] = opts.browser;
-	const headers = new Headers();
+	const headers = new Headers(parts.headers);
 	const jar = Object.entries(cookies)
 		.map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
 		.join('; ');
 	if (jar) headers.set('cookie', jar);
 	if (opts.viewId) headers.set('x-ogygia-view', opts.viewId);
 	if (opts.secPurpose) headers.set('sec-purpose', opts.secPurpose);
-	const request = new Request(opts.url ?? 'https://example.com/', { headers });
-	const event = fake_event(request, cookies);
-	let kind: 'stranger' | 'forward' | 'self' = 'self';
-	if (opts.stranger) kind = 'stranger';
-	else if (opts.hop) kind = 'forward';
+	if (opts.purpose) headers.set('x-ogygia-purpose', opts.purpose);
+	const url = opts.url ?? 'https://example.com/';
+	const request = new Request(url, { headers });
+	const event = fake_event(request, cookies, parts.flags);
+	// (a forward's root is the shell's request, whose visitor is the hop's claims; a stranger's is
+	// the page whose public hole it renders)
+	const root = opts.hop || opts.stranger ? new Request(url, { headers }) : request;
 	const visitor = opts.hop
 		? { ...opts.visitor, vid: opts.browser, vary: opts.hop }
 		: (opts.visitor ?? undefined);
-	app.set_building(opts.building === true);
-	const chain = app.open(event, {
-		kind,
-		visitor,
-		browser: opts.browser,
-		building: opts.building === true
-	});
+	VISITORS.set(root, visitor);
 	const qa = opts.qa;
-	TEST_INPUTS.set(request, {
+	TEST_INPUTS.set(root, {
 		...(opts.now !== undefined ? { now: opts.now } : {}),
 		...(opts.answers ? { answers: opts.answers } : {}),
 		...(opts.traits ? { traits: opts.traits as Record<string, unknown> } : {}),
@@ -173,9 +237,41 @@ export function testRequest<T extends Record<string, unknown>, I extends string>
 				}
 			: {})
 	});
-	let lines: PersistLine[] | null = null;
-	const answer = (): PersistLine[] => (lines ??= app.persist(request));
-	const now = () => inst.session_if(request)?.now ?? opts.now ?? clock.wall();
+	const h = handle_for(inst, flags.owner);
+	const gate = Promise.withResolvers<Response>();
+	// (the handle wires the instance and opens the request's owner before it resolves; the test's
+	// reads happen while it waits, as a render's would)
+	const served = Promise.resolve(h({ event, resolve: () => gate.promise }));
+	const app = inst.app;
+	if (opts.building === true && !app.building())
+		inst.owner.wire?.(Object.create(app, { building: { value: () => true } }), scope());
+	if (root !== request) app.linkRequest(request, root, opts.stranger ? 'stranger' : 'forward');
+	const answer = (status = 200, edge?: Parameters<TestRequest['headers']>[0]): Response => {
+		const answered = ANSWERED.get(request);
+		if (answered !== undefined) return answered;
+		if (edge?.edge) {
+			const facts = app.facts(request);
+			const varies = new Map(Object.entries(edge.edge.varies));
+			const sources = new Map(
+				[...varies.keys()].map((name) => [
+					name,
+					edge.edge!.sources?.[name] ??
+						sourceHash(name, inst.owner.carrier?.(name), inst.test_mint ?? TEST_VID)
+				])
+			);
+			facts.edgeProof = true;
+			facts.edge = { varies, sources, resource: new URL(url).pathname };
+		}
+		const out = answerNow(
+			event,
+			new Response('', {
+				status,
+				headers: { 'cache-control': edge === undefined ? 'private, no-store' : TEST_CACHE_CONTROL }
+			})
+		);
+		ANSWERED.set(request, out);
+		return out;
+	};
 	return {
 		event,
 		decisions: () => [...(inst.session_if(request)?.decided.values() ?? [])],
@@ -186,51 +282,23 @@ export function testRequest<T extends Record<string, unknown>, I extends string>
 				Object.freeze({ ...d, trail: s.trails.get(d.name) ?? [] })
 			);
 		},
-		varies: () => chain.varies,
-		answer: () => Object.fromEntries(answer().map((l) => [l.name, l.value])),
+		varies: () => app.reads(request).varies,
+		answer: (status) => cookie_lines(answer(status).headers),
 		headers: (h = {}) => {
-			const ls = answer();
-			const out = new Headers();
-			const keyed = [...chain.varies].filter(([, v]) => v !== null);
-			if (ls.length > 0 || chain.per_visitor !== null)
-				out.set('cache-control', 'private, no-store');
-			else {
-				let cap = 3600;
-				for (const [k] of keyed) {
-					const at = inst.changes_at(k.slice(inst.prefix.length), now());
-					if (at !== undefined) cap = Math.min(cap, Math.max(0, Math.floor((at - now()) / 1000)));
-				}
-				const proved =
-					!keyed.length ||
-					(h.edge !== undefined && keyed.every(([k, v]) => h.edge!.varies[k] === v));
-				out.set(
-					'cache-control',
-					proved || keyed.length ? `public, max-age=0, s-maxage=${cap}` : 'private, no-store'
-				);
-			}
-			if (keyed.length) out.set('og-vary', keyed.map(([k]) => k).join(', '));
-			const bypass = inst.owner.bypass ?? [];
-			if (bypass.length) out.set('og-bypass', bypass.join(', '));
+			const out = new Headers(answer(200, h).headers);
+			out.delete('set-cookie');
 			return out;
 		},
 		end: async () => {
 			const events: FlagEvent[] = [];
 			inst.events_hook = (e) => events.push(e);
 			try {
-				app.view(request, {
-					kind: opts.kind ?? 'document',
-					...(opts.purpose ? { purpose: opts.purpose } : {}),
-					...(opts.secPurpose ? { secPurpose: opts.secPurpose } : {}),
-					...(opts.ended ? { ended: opts.ended } : {}),
-					...(opts.viewId ? { viewId: opts.viewId } : {}),
-					...(opts.seen ? { seen: opts.seen } : {}),
-					status: 200,
-					now: now()
-				});
+				gate.resolve(ANSWERED.get(request) ?? new Response('', { status: 200 }));
+				// (reading the body to its end ends the request's owner: core decides the view then)
+				await (await served).text();
 			} finally {
 				inst.events_hook = null;
 			}
-			chain.scope.close();
 			return events;
 		}
 	};
@@ -454,8 +522,39 @@ export async function checkSplit<I extends string>(
 		const s1 = info.schedule?.start;
 		if (s0 !== undefined && s0 <= now && (s1 === undefined ? false : s1 > s0))
 			moved('start moved later while running');
+		if (info.sticky && was.weights && info.weights && !monotone(was.weights, info.weights))
+			moved('weights changed');
+		if (running(info, now) && holdout_raised(was.holdouts ?? [], info.holdouts ?? []))
+			moved('holdout raised');
 	}
 	return out;
+}
+
+/** A ramp that moves only control visitors: every treatment but the last-declared keeps its
+ *  weight, and the last's does not fall (a two-arm split's one treatment is its last). */
+function monotone(was: readonly number[], now: readonly number[]): boolean {
+	if (was.length !== now.length) return false;
+	for (let i = 1; i < now.length - 1; i++) if (now[i] !== was[i]) return false;
+	return now.length < 2 || now.at(-1)! >= was.at(-1)!;
+}
+
+/** The member's schedule holds `now` (no schedule: it always runs). */
+function running(info: FlagInfo, now: number): boolean {
+	const s = info.schedule;
+	return (s?.start === undefined || s.start <= now) && (s?.end === undefined || now < s.end);
+}
+
+/** A holdout in scope now holds more visitors, or draws them again: its share or its revision rose,
+ *  or it is new. */
+function holdout_raised(
+	was: NonNullable<FlagInfo['holdouts']>,
+	now: NonNullable<FlagInfo['holdouts']>
+): boolean {
+	return now.some((h) => {
+		const before = was.find((b) => b.of === h.of);
+		if (!before) return h.pct > 0;
+		return h.pct > before.pct || h.revision > before.revision;
+	});
 }
 
 /** The share of `ids` in each variant (for split and independence tests). */

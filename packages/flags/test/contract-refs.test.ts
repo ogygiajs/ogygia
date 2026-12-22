@@ -37,9 +37,9 @@ describe('flags keeps to core’s contract and points at it exactly (review-21)'
 		expect(bad).toEqual([]);
 	});
 
-	test('varyChanged is documented by contract line 5, not by the postrender store’s internals (#171)', () => {
-		const seam = files.find((f) => f.name === 'core-contract.ts')!.text;
-		const doc = /\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*varyChanged\(/.exec(seam);
+	test('the varyChanged call is documented by contract line 5, not by the postrender store’s internals (#171)', () => {
+		const at = files.find((f) => f.name === 'instance.ts')!.text;
+		const doc = /\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*async #changed\(/.exec(at);
 		expect(doc).not.toBeNull();
 		expect(doc![1]).toMatch(/§2\.5 line 5/);
 		expect(doc![1]).not.toMatch(/\bevicted\b/);

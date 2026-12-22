@@ -131,7 +131,7 @@ describe('the read (§5.2)', () => {
 		const { flags } = make();
 		const v = flags.flag('hero-v', { control: 50, bold: 50 });
 		const t = testRequest(flags, {
-			browser: 'v1',
+			browser: 'browser-1',
 			cookies: { 'og-a': signedFor({ 'hero-v': 'bold' }, SECRET) },
 			answers: { openfeature: { 'hero-v': 'control' } }
 		});
@@ -144,7 +144,7 @@ describe('the read (§5.2)', () => {
 		const { flags } = make();
 		const v = flags.flag('hero-v', { control: 50, bold: 50 });
 		const t = testRequest(flags, {
-			browser: 'v1',
+			browser: 'browser-1',
 			cookies: { 'og-a': signedFor({ 'hero-v': 'bold' }, SECRET) }
 		});
 		expect((await flags.read(t.event, { v })).v).toBe('bold');
@@ -153,8 +153,8 @@ describe('the read (§5.2)', () => {
 
 	test('a browser arm is kept at sign-in', async () => {
 		const { flags, hero } = make();
-		const anon = testRequest(flags, { browser: 'v1' });
-		const signedIn = testRequest(flags, { browser: 'v1', visitor: { sub: 'u1' } });
+		const anon = testRequest(flags, { browser: 'browser-1' });
+		const signedIn = testRequest(flags, { browser: 'browser-1', visitor: { sub: 'u1' } });
 		expect((await flags.read(signedIn.event, { hero })).hero).toBe(
 			(await flags.read(anon.event, { hero })).hero
 		);
@@ -167,12 +167,12 @@ describe('the read (§5.2)', () => {
 			identity: 'user'
 		});
 		const arms = new Set<string>();
-		for (const b of ['b1', 'b2', 'b3']) {
+		for (const b of ['browser-b1', 'browser-b2', 'browser-b3']) {
 			const t = testRequest(flags, { browser: b, visitor: { sub: 'u7' } });
 			arms.add((await flags.read(t.event, { plan })).plan);
 		}
 		expect(arms.size).toBe(1);
-		const anon = testRequest(flags, { browser: 'b1' });
+		const anon = testRequest(flags, { browser: 'browser-b1' });
 		expect((await flags.read(anon.event, { plan })).plan).toBe('control');
 		expect(anon.decisions()[0]!.by).toBe('no-identity');
 	});
@@ -180,7 +180,7 @@ describe('the read (§5.2)', () => {
 	test('a read projects booleans, variants, values and picks, frozen', async () => {
 		const { flags, search, hero } = make();
 		const pick = hero.pick({ control: 1, bold: 2 });
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		const got = await flags.read(t.event, { search, hero, pick, none: undefined });
 		expect(typeof got.search).toBe('boolean');
 		expect(['control', 'bold']).toContain(got.hero);
@@ -191,7 +191,7 @@ describe('the read (§5.2)', () => {
 
 	test('a member is a Readable of its own value', async () => {
 		const { flags, search } = make();
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		const READ = Symbol.for('ogygia.read');
 		const v = await (search as unknown as Record<symbol, (e: unknown) => Promise<boolean>>)[READ]!(
 			t.event
@@ -202,17 +202,33 @@ describe('the read (§5.2)', () => {
 	test('a page stored before a flag starts is not served after it', async () => {
 		const { flags, promo } = make();
 		const start = Date.parse('2027-01-05T09:00Z');
-		const t = testRequest(flags, { browser: 'v1', now: start - 60_000 });
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(start - 60_000);
+		const t = testRequest(flags, { browser: 'browser-1' });
 		expect((await flags.read(t.event, { promo })).promo).toBe('none');
 		expect(t.decisions()[0]!.by).toBe('schedule');
-		expect(t.headers().get('cache-control')).toMatch(/s-maxage=60\b/);
+		// (public only where a page store granted it and its edge proved the arm it keyed: core's
+		// verdict, §2.7)
+		instance_of(flags).app.facts(t.event.request).grant = { sMaxage: 3600, headers: {}, tags: [] };
+		const proved = t.headers({ edge: { varies: { 'flag@main:promo-strip': 'none' } } });
+		expect(proved.get('cache-control')).toMatch(/s-maxage=60\b/);
+	});
+
+	test('a keyed page no edge proved is private for every shared cache', async () => {
+		const { flags, hero } = make();
+		const t = testRequest(flags, { browser: 'browser-1' });
+		await flags.read(t.event, { hero });
+		// (the app's `public, s-maxage` narrowed: no shared cache keeps it)
+		const cc = t.headers().get('cache-control')!;
+		expect(cc).toMatch(/^private\b/);
+		expect(cc).not.toMatch(/public|s-maxage/);
 	});
 
 	test('a held-out visitor reads control, even with a stored arm', async () => {
 		const { flags } = make({ holdout: { pct: 5 } });
 		const v = flags.flag('hero-v', { control: 50, bold: 50 });
 		const t = testRequest(flags, {
-			browser: 'v1',
+			browser: 'browser-1',
 			cookies: { 'og-a': signedFor({ 'hero-v': 'bold' }, SECRET) },
 			qa: { as: { holdout: true } }
 		});
@@ -222,7 +238,7 @@ describe('the read (§5.2)', () => {
 
 	test('a forward chain answers from the hop and persists nothing', async () => {
 		const { flags, hero } = make();
-		const t = testRequest(flags, { browser: 'v1', hop: { 'flag@main:hero': 'bold' } });
+		const t = testRequest(flags, { browser: 'browser-1', hop: { 'flag@main:hero': 'bold' } });
 		expect((await flags.read(t.event, { hero })).hero).toBe('bold');
 		expect(t.decisions()[0]!.by).toBe('carried');
 		expect(t.answer()).toEqual({});
@@ -230,7 +246,7 @@ describe('the read (§5.2)', () => {
 
 	test('a rule over traits decides; nothing is written for a non-sticky flag', async () => {
 		const { flags, vip } = make();
-		const t = testRequest(flags, { browser: 'v1', traits: { segments: ['vip'] } });
+		const t = testRequest(flags, { browser: 'browser-1', traits: { segments: ['vip'] } });
 		expect((await flags.read(t.event, { vip })).vip).toBe(true);
 		expect(t.decisions()[0]!.by).toBe('rule');
 		expect(t.answer()).toEqual({});
@@ -238,7 +254,7 @@ describe('the read (§5.2)', () => {
 
 	test('a forced variant is an override, per visitor, never recorded', async () => {
 		const { flags, hero } = make();
-		const t = testRequest(flags, { browser: 'v1', qa: { set: [hero.force('bold')] } });
+		const t = testRequest(flags, { browser: 'browser-1', qa: { set: [hero.force('bold')] } });
 		expect((await flags.read(t.event, { hero })).hero).toBe('bold');
 		expect(t.decisions()[0]).toMatchObject({ by: 'override', recomputable: false });
 		expect(t.varies().get('flag@main:hero')).toBeNull();
@@ -247,7 +263,7 @@ describe('the read (§5.2)', () => {
 	test('a variant forced on one member leaves another member keyed and recorded (only og-as makes a chain QA)', async () => {
 		const { flags, hero } = make();
 		const v = flags.flag('hero-v', { control: 50, bold: 50 });
-		const t = testRequest(flags, { browser: 'v1', qa: { set: [hero.force('bold')] } });
+		const t = testRequest(flags, { browser: 'browser-1', qa: { set: [hero.force('bold')] } });
 		const got = await flags.read(t.event, { v });
 		expect(t.decisions()[0]).toMatchObject({ by: 'weights', recomputable: true });
 		expect(t.varies().get('flag@main:hero-v')).toBe(got.v);
@@ -257,7 +273,7 @@ describe('the read (§5.2)', () => {
 
 	test('a pure decision is noted keyed and is never written to og-a', async () => {
 		const { flags, hero } = make();
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		const got = await flags.read(t.event, { hero });
 		expect(t.varies().get('flag@main:hero')).toBe(got.hero);
 		expect(t.answer()).toEqual({});
@@ -266,7 +282,7 @@ describe('the read (§5.2)', () => {
 	test('a record-kept sticky decision is written to og-a once, at the answer', async () => {
 		const { flags } = make();
 		const v = flags.flag('hero-v', { control: 50, bold: 50 });
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		const got = await flags.read(t.event, { v });
 		const lines = t.answer();
 		const p = decode(lines['og-a'], [SECRET]);
@@ -283,16 +299,31 @@ describe('the read (§5.2)', () => {
 				{ id: 'v2', weight: 50 }
 			]
 		};
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		const first = (await flags.read(t.event, { a: flags.assignment(spec) })).a;
 		const cookie = t.answer()['og-a']!;
-		const again = testRequest(flags, { browser: 'other', cookies: { 'og-a': cookie } });
+		const again = testRequest(flags, { browser: 'browser-other', cookies: { 'og-a': cookie } });
 		expect((await flags.read(again.event, { a: flags.assignment(spec) })).a).toBe(first);
 		expect(again.decisions()[0]!.by).toBe('stored');
 	});
 });
 
 describe('views and exposures (§15)', () => {
+	test('exposures are still sent after the handle is made again, as a dev reload of the hooks does', async () => {
+		vi.useFakeTimers();
+		const sink = fakeAdapter('sink', { local: true });
+		const flags = defineFlags({ id: 'rewired', adapters: [sink] });
+		const hero = flags.flag('hero', { control: 50, bold: 50 });
+		for (const browser of ['browser-r1', 'browser-r2']) {
+			const t = testRequest(flags, { browser });
+			await flags.read(t.event, { hero });
+			t.answer();
+			await t.end();
+		}
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(sink.tracked.map((e) => e.identity.vid)).toEqual(['browser-r1', 'browser-r2']);
+	});
+
 	test('a prefetch view is flagged, a history refetch is no view', async () => {
 		const { flags, vip } = make();
 		const p = testRequest(flags, {
@@ -316,7 +347,7 @@ describe('views and exposures (§15)', () => {
 
 	test('a bot is bucketed like the edge and not exposed', async () => {
 		const { flags, hero } = make();
-		const t = testRequest(flags, { browser: 'v1', visitor: { bot: true } });
+		const t = testRequest(flags, { browser: 'browser-1', visitor: { bot: true } });
 		await flags.read(t.event, { hero });
 		t.answer();
 		expect(await t.end()).toEqual([]);
@@ -324,7 +355,7 @@ describe('views and exposures (§15)', () => {
 
 	test('an exposure id is stable for a chain, instance and name', async () => {
 		const { flags, hero } = make();
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		await flags.read(t.event, { hero });
 		await flags.read(t.event, { hero });
 		const events = await t.end();
@@ -350,7 +381,7 @@ describe('views and exposures (§15)', () => {
 		});
 		const flags = defineFlags({ id: 'sinks', adapters: [sink] });
 		const f = flags.flag('f', 50);
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		await flags.read(t.event, { f });
 		await t.end();
 		await vi.waitFor(() => expect(sends.length).toBe(2), { timeout: 3000 });
@@ -364,7 +395,7 @@ describe('batching, budget and failure (§5.5, §5.7)', () => {
 		const flags = defineFlags({ id: 'batch', adapters: [vendor] });
 		const a = flags.flag('a');
 		const b = flags.flag('b');
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		const [ra, rb] = await Promise.all([flags.read(t.event, { a }), flags.read(t.event, { b })]);
 		expect([ra.a, rb.b]).toEqual([true, false]);
 		expect(vendor.calls).toHaveLength(1);
@@ -385,7 +416,7 @@ describe('batching, budget and failure (§5.5, §5.7)', () => {
 		const flags = defineFlags({ id: 'slow', adapters: [never] });
 		const a = flags.flag('a');
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		expect((await flags.read(t.event, { a })).a).toBe(false);
 		expect(t.explained()[0]!.trail[0]).toMatchObject({ adapter: 'x', outcome: 'timeout' });
 		expect(warn.mock.calls.flat().join(' ')).toMatch(/flags_adapter_timeout/);
@@ -412,7 +443,7 @@ describe('batching, budget and failure (§5.5, §5.7)', () => {
 		const b = flags.flag('b', { x: 50, y: 50 });
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const t = testRequest(flags, {
-			browser: 'v1',
+			browser: 'browser-1',
 			cookies: { 'og-a': signedFor({ b: 'y' }, SECRET) }
 		});
 		await flags.read(t.event, { a });
@@ -430,7 +461,7 @@ describe('batching, budget and failure (§5.5, §5.7)', () => {
 		const a = flags.flag('a');
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		for (let i = 0; i < 3; i++) {
-			const t = testRequest(flags, { browser: `v${i}` });
+			const t = testRequest(flags, { browser: `browser-${i}` });
 			expect((await flags.read(t.event, { a })).a).toBe(false);
 		}
 		expect(
@@ -443,7 +474,7 @@ describe('batching, budget and failure (§5.5, §5.7)', () => {
 describe('QA, explain, catalog (§16, §17)', () => {
 	test('qaLink is null unless overrides().allow passes', async () => {
 		const { flags, hero } = make();
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		const url = await flags.qaLink(t.event, { set: [hero.force('bold')], path: '/checkout' });
 		expect(url?.pathname).toBe('/checkout');
 		expect(url?.searchParams.get('og-qa')).toMatch(/^1\./);
@@ -451,22 +482,22 @@ describe('QA, explain, catalog (§16, §17)', () => {
 			id: 'strict',
 			adapters: [overrides({ secret: SECRET, allow: () => false })]
 		});
-		const t2 = testRequest(strict, { browser: 'v1' });
+		const t2 = testRequest(strict, { browser: 'browser-1' });
 		expect(await strict.qaLink(t2.event, {})).toBeNull();
 	});
 
 	test('a QA link forces its variants for whoever opens it, and sets the og-exp cookie', async () => {
 		const { flags, hero } = make();
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		const url = await flags.qaLink(t.event, { set: [hero.force('bold')] });
-		const opened = testRequest(flags, { browser: 'v9', url: url!.href });
+		const opened = testRequest(flags, { browser: 'browser-9', url: url!.href });
 		expect((await flags.read(opened.event, { hero })).hero).toBe('bold');
 		expect(opened.answer()['og-exp']).toMatch(/^1\./);
 	});
 
 	test('explain returns trails and notes nothing', async () => {
 		const { flags, hero } = make();
-		const t = testRequest(flags, { browser: 'v1' });
+		const t = testRequest(flags, { browser: 'browser-1' });
 		const ex = await flags.explain(t.event, { hero });
 		expect(ex!.hero!.trail.length).toBeGreaterThan(0);
 		expect(t.varies().size).toBe(0);
@@ -489,7 +520,7 @@ describe('QA, explain, catalog (§16, §17)', () => {
 		const tracked: unknown[] = [];
 		instance_of(flags).events_hook = (e) => tracked.push(e);
 		const t = testRequest(flags, {
-			browser: 'v1',
+			browser: 'browser-1',
 			cookies: { 'og-a': signedFor({ 'cms:a1': 'v2' }, SECRET) }
 		});
 		await flags.track(t.event, 'purchase', { value: 3, assignments: 'active' });
@@ -504,13 +535,16 @@ describe('the owner (§5.1)', () => {
 	test('pure flags carry an exact pure edge source; sticky assignments an entry source', async () => {
 		const { flags, hero, maintenance } = make();
 		const owner = instance_of(flags).owner;
-		expect(owner.carrier!(hero.name)!.edge![0]).toMatchObject({ key: { cookie: 'og-vid' } });
-		expect(owner.carrier!(maintenance.name)).toEqual({ hop: true });
-		const t = testRequest(flags, { browser: 'v1' });
+		// (core names a vary in full, its owner's prefix first)
+		const vary = (name: string) => `${owner.prefix}${name}`;
+		expect(owner.carrier!(vary(hero.name))!.edge![0]).toMatchObject({ key: { cookie: 'og-vid' } });
+		expect(owner.carrier!(vary(maintenance.name))).toEqual({ hop: true });
+		expect(owner.carrier!('flag@other:hero')).toBeUndefined();
+		const t = testRequest(flags, { browser: 'browser-1' });
 		await flags.read(t.event, {
 			a: flags.assignment({ name: 'cms:a1', variants: [{ id: 'a1', weight: 1 }] })
 		});
-		expect(owner.carrier!('cms:a1')).toEqual({
+		expect(owner.carrier!(vary('cms:a1'))).toEqual({
 			hop: true,
 			edge: [{ cookie: 'og-a', entry: 'cms:a1', revision: 0 }]
 		});
@@ -520,11 +554,12 @@ describe('the owner (§5.1)', () => {
 	test('recompute answers a keyed decision before a render, and nothing for an override', async () => {
 		const { flags, hero } = make();
 		const owner = instance_of(flags).owner;
-		const t = testRequest(flags, { browser: 'v1' });
-		const v = await owner.recompute!(t.event.request, 'hero');
+		const t = testRequest(flags, { browser: 'browser-1' });
+		const v = await owner.recompute!(t.event.request, `${owner.prefix}hero`);
+		expect(v).toMatch(/^(control|bold)$/);
 		expect((await flags.read(t.event, { hero })).hero).toBe(v);
-		const q = testRequest(flags, { browser: 'v1', qa: { set: [hero.force('bold')] } });
-		expect(await owner.recompute!(q.event.request, 'hero')).toBeUndefined();
+		const q = testRequest(flags, { browser: 'browser-1', qa: { set: [hero.force('bold')] } });
+		expect(await owner.recompute!(q.event.request, `${owner.prefix}hero`)).toBeUndefined();
 	});
 
 	test('a pushed change evicts the varies of declared names only', async () => {
@@ -540,7 +575,7 @@ describe('the owner (§5.1)', () => {
 		const flags = defineFlags({ id: 'push', adapters: [ch] });
 		flags.flag('maintenance');
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		testRequest(flags, { browser: 'v1' });
+		testRequest(flags, { browser: 'browser-1' });
 		await vi.waitFor(() =>
 			expect(warn.mock.calls.flat().join(' ')).toMatch(/flags_change_unknown/)
 		);
@@ -559,7 +594,10 @@ describe('splits', () => {
 		const { flags, hero, promo } = make();
 		let both = 0;
 		for (let i = 0; i < 300; i++) {
-			const t = testRequest(flags, { browser: `k${i}`, now: Date.parse('2027-01-10T00:00Z') });
+			const t = testRequest(flags, {
+				browser: `browser-k${i}`,
+				now: Date.parse('2027-01-10T00:00Z')
+			});
 			await flags.read(t.event, { hero, promo });
 			const ds = t.decisions();
 			if (ds.every((d) => d.by !== 'layer')) both++;

@@ -4177,9 +4177,9 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'FirstVisitRace',
 		code: [
-			'packages/core/src/server/visitor.ts',
+			'packages/core/src/server/request-model.ts',
 			'packages/flags/src/session.ts',
-			'packages/flags/src/persist.ts'
+			'packages/flags/src/instance.ts'
 		],
 		states: 31940,
 		constants: { MaxReqs: '3', MaxReads: '2' },
@@ -4206,8 +4206,13 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"core's half (`browserId`, the chain memo) is in; flags' half still runs on its seam's fake app (packages/flags/src/core-contract.ts, `testing-app.ts`), so no real handle can answer a cookie jar's racing first requests with flags deciding in it yet. Its rig follows the seam's swap to core's `ServerApp`: core's real handle answering racing first requests of one cookie jar along this design"
+		rig: {
+			sizes: { MaxReqs: '2', MaxReads: '2' },
+			rests: () => true,
+			test: 'packages/flags/test/formal-first-visit-race.test.ts',
+			apart: 'packages/flags/test/formal-first-visit-race-apart.test.ts',
+			unseen: {}
+		}
 	},
 	{
 		name: 'BatchAsk',
@@ -4279,7 +4284,8 @@ export const MODELS: readonly Model[] = [
 			'packages/flags/src/pure-core.ts',
 			'packages/flags/src/model.ts',
 			'packages/flags/src/testing.ts',
-			'packages/core/src/server/visitor.ts'
+			'packages/core/src/server/request-model.ts',
+			'packages/postrender/src/edge/walk.ts'
 		],
 		states: 1460,
 		constants: { Sites: '{"edge", "origin"}' },
@@ -4363,18 +4369,11 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { Sites: '{}' },
+			sizes: { Sites: '{"edge", "origin"}' },
 			rests: () => true,
 			test: 'packages/flags/test/formal-experiment-floor.test.ts',
 			apart: 'packages/flags/test/formal-experiment-floor-apart.test.ts',
-			unseen: {
-				holdout_change_silent:
-					"it takes away only what is said at a holdout change, and `checkSplit` compares the declarations with a catalog snapshot (`FlagInfo`, §20) that carries no holdout, so the code has nothing to say it from: the rig holds only that the code says nothing the design does not. The spec's snapshot format must carry the holdout (and the weights, for a non-last weight change) before any code can say these (§7.7)",
-				edge_mints_without_consent:
-					"a first visit's mint is core's `og-vid` owner (`VidMint`) and the edge's, not this package's, so the rig's sizes have no Sites: the walks of the request model's code (CookieCarry's rig, the edge conformance kits) hold the mint rule",
-				vid_logged_without_consent:
-					"the edge's record of `og-vid` is postrender's edge (`packages/postrender/src/edge/record.ts`), not this package's, so the rig's sizes have no Sites: postrender's edge conformance kit holds what a record names"
-			}
+			unseen: {}
 		}
 	},
 	{

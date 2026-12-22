@@ -16,7 +16,7 @@ import type { Forcing } from './overrides.ts';
 import { forcing_of, type OverridesConfig } from './overrides.ts';
 import { Jar, week_of, BUILTIN, type StoredConfig } from './stored.ts';
 import { ANSWER, RECOMPUTE } from './tables.ts';
-import type { ServerApp } from './core-contract.ts';
+import type { ServerApp } from '@ogygia/core/plugin';
 import type {
 	Adapter,
 	AdapterIO,
@@ -52,7 +52,7 @@ const BATCH_MAX = 100;
 export interface Inst {
 	readonly id: string;
 	readonly prefix: string;
-	readonly app: ServerApp;
+	readonly app: ServerApp<unknown>;
 	readonly adapters: readonly Adapter[];
 	readonly overrides: OverridesConfig | undefined;
 	readonly stored: StoredConfig | undefined;

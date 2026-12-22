@@ -10,7 +10,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { clock, say } from '@ogygia/machine';
 import { warn } from './messages.ts';
 import { read_entry } from './pure-core.ts';
-import type { PersistLine } from './core-contract.ts';
+import type { PersistLine } from '@ogygia/core/plugin';
 import type { Adapter, Answers, Query } from './types.ts';
 import { b64url, ENTRY_RE, fail, from_b64url, secrets_of, VARIANT_RE } from './util.ts';
 

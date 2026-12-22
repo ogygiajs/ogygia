@@ -6,7 +6,7 @@ import type { StandardSchemaV1 } from '../../src/index.ts';
 export * from '../../src/index.ts';
 export * from '../../src/pure.ts';
 export * from '../../src/testing.ts';
-export { READ, type Readable } from '../../src/core-contract.ts';
+export { READ, type Readable } from '@ogygia/core/server';
 
 declare global {
 	namespace App {
@@ -37,24 +37,5 @@ export declare function flights<K, R>(o: {
 	run: (key: K) => Promise<R>;
 	keep?: number;
 }): Flights<K, R>;
-export type Visitor = Record<string, unknown> & { sub?: string; vid?: string };
-export interface VisitorEvent {
-	readonly request: Request;
-	readonly url: URL;
-	readonly cookies: RequestEvent['cookies'];
-	readonly locals: App.Locals;
-}
-export interface PostrenderPlugin {
-	readonly __postrender: true;
-}
-export declare function handle(o?: {
-	visitor?: (e: VisitorEvent) => Visitor | null | undefined;
-	vary?: {
-		cookies?: readonly string[];
-		headers?: readonly string[];
-		query?: readonly string[];
-		owners?: readonly import('../../src/core-contract.ts').VaryOwnerHandle[];
-		inert?: readonly string[];
-	};
-	postrender?: PostrenderPlugin;
-}): Handle;
+export { handle, type Visitor, type VisitorEvent } from '@ogygia/core/server';
+export type { PostrenderPlugin } from '@ogygia/core/plugin';

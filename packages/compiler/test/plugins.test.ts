@@ -43,10 +43,17 @@ const APP = path.resolve(
 	fileURLToPath(new URL('.', import.meta.url)),
 	'../../../examples/mfe/dash'
 );
-/** a real server realm module */
-const FLAGS_SERVER = path.resolve(
-	fileURLToPath(new URL('.', import.meta.url)),
-	'../../flags/src/server.ts'
+/** a realm module on disk: a server realm, and a client realm whose hooks the build reads */
+const FLAGS_SERVER = path.join(
+	fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-realm-'))),
+	'realm.ts'
+);
+fs.writeFileSync(
+	FLAGS_SERVER,
+	`${dedent`
+		import { defineClient } from 'ogygia/plugin/client';
+		export default defineClient({ boot() {} });
+	`}\n`
 );
 
 /** a definition as `resolve_plugins` takes it */

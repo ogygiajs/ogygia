@@ -12,7 +12,9 @@ const FORMAL_RIG_FILES = [
 	'test/formal-stored-assignment-forks.test.ts',
 	'test/formal-stored-assignment-apart.test.ts',
 	'test/formal-flag-decide-forks.test.ts',
-	'test/formal-flag-decide-apart.test.ts'
+	'test/formal-flag-decide-apart.test.ts',
+	'test/formal-first-visit-race-forks.test.ts',
+	'test/formal-first-visit-race-apart.test.ts'
 ];
 
 export default mergeConfig(

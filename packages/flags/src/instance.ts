@@ -27,13 +27,15 @@ import {
 } from '@ogygia/machine';
 import {
 	ownerHandle,
-	READ,
 	type Carrier,
 	type PersistLine,
 	type ServerApp,
 	type VaryOwner,
+	type VaryOwnerHandle,
+	type VidMint,
 	type View
-} from './core-contract.ts';
+} from '@ogygia/core/plugin';
+import type { READ as CORE_READ } from '@ogygia/core/server';
 import { warn } from './messages.ts';
 import {
 	floor,
@@ -101,6 +103,10 @@ export type MembersModule = { readonly modules: Readonly<Record<string, () => Pr
 export type MembersLoad =
 	| { readonly state: 'complete' }
 	| { readonly state: 'incomplete'; readonly pending: readonly string[] };
+
+/** Core's `READ`: a registered symbol, so this copy is core's own key without loading its server
+ *  module. */
+const READ = Symbol.for('ogygia.read') as typeof CORE_READ;
 
 /** The instance behind a `Flags` value. */
 export const INSTANCE: unique symbol = Symbol.for('ogygia.flags.instance');
@@ -230,10 +236,17 @@ export class FlagsInstance implements Inst {
 			variants: readonly string[];
 		}
 	> = new Map();
-	#app: ServerApp | null = null;
+	#app: ServerApp<unknown> | null = null;
+	/** The adapters' work for the handle that wired this instance last. */
+	#wiring: Scope | null = null;
 	/** Sees each event as it is queued (`testRequest`'s `end()`). */
 	events_hook: ((e: FlagEvent) => void) | null = null;
+	/** The mint rule `testRequest`'s handle is made with (core's default when null); a rig sets one
+	 *  that asks consent, for a visitor core gives no id. */
+	test_mint: VidMint | null = null;
 	#members_loader: () => Promise<MembersModule>;
+	/** The members load completed: every module the analysis found has declared (§4.3 item 4). */
+	#members_built = false;
 	readonly #members;
 
 	constructor(options: DefineFlagsOptions<TraitSchemas, string>) {
@@ -269,6 +282,7 @@ export class FlagsInstance implements Inst {
 			})
 		);
 		this.owner = this.#make_owner();
+		this.scope.defer(() => this.#wiring?.close());
 		defining()?.defer(() => this.scope.close());
 		for (const a of this.adapters) {
 			const t = (a as { track?: unknown }).track;
@@ -276,12 +290,12 @@ export class FlagsInstance implements Inst {
 		}
 	}
 
-	get app(): ServerApp {
+	get app(): ServerApp<unknown> {
 		if (!this.#app) throw new Error('flags: the instance is not wired');
 		return this.#app;
 	}
 
-	app_or_null(): ServerApp | null {
+	app_or_null(): ServerApp<unknown> | null {
 		return this.#app;
 	}
 
@@ -298,6 +312,7 @@ export class FlagsInstance implements Inst {
 	/** Replaces how the members module is imported (tests and the rigs). */
 	set_members_loader(load: () => Promise<MembersModule>): void {
 		this.#members_loader = load;
+		this.#members_built = false;
 		this.#members.drop(() => true);
 	}
 
@@ -314,6 +329,10 @@ export class FlagsInstance implements Inst {
 	declare(d: Decl): void {
 		const had = this.decls.get(d.name);
 		if (had && !this.dev) fail('flags_name_taken', { name: d.name, id: this.id });
+		// a new name after every module the analysis found has run is from a module it missed (a dev
+		// edit that adds a member to a found module says it too, until the members module reloads)
+		if (!had && this.#members_built && LOADING.getStore() !== this)
+			this.health.once(`unbuilt:${d.name}`, () => said('flags_member_unbuilt', { name: d.name }));
 		const p = purity(d, this.#vendor_handles);
 		d.pure = p.pure;
 		if (!p.pure) d.why = p.why;
@@ -393,6 +412,7 @@ export class FlagsInstance implements Inst {
 		);
 		child.close();
 		if (r === 'unbuilt') return { state: 'incomplete', pending: [] };
+		if (r === 'done') this.#members_built = true;
 		return { state: 'complete' };
 	}
 
@@ -508,10 +528,23 @@ export class FlagsInstance implements Inst {
 			get cookies() {
 				return cookies();
 			},
-			recompute: (request, name) => this.#recompute(request, name),
-			carrier: (name) => this.#carrier(name),
-			changesAt: (name) => this.#changes_at(name),
-			inputs: (name, value) => this.#inputs(name, value),
+			// (core names a vary in full: this owner's prefix, then the flag's name)
+			recompute: (request, vary) => {
+				const name = this.#own(vary);
+				return name === undefined ? undefined : this.#recompute(request, name);
+			},
+			carrier: (vary) => {
+				const name = this.#own(vary);
+				return name === undefined ? undefined : this.#carrier(name);
+			},
+			changesAt: (vary) => {
+				const name = this.#own(vary);
+				return name === undefined ? undefined : this.#changes_at(name);
+			},
+			inputs: (vary, value) => {
+				const name = this.#own(vary);
+				return name === undefined ? undefined : this.#inputs(name, value);
+			},
 			get bypass() {
 				return bypass();
 			},
@@ -519,6 +552,11 @@ export class FlagsInstance implements Inst {
 			viewed: (view, varies) => this.#viewed(view, varies),
 			wire: (app, owner) => this.#wire(app, owner)
 		};
+	}
+
+	/** The flag's name (with `~v` for its payload) of a vary this instance owns. */
+	#own(vary: string): string | undefined {
+		return vary.startsWith(this.prefix) ? vary.slice(this.prefix.length) : undefined;
 	}
 
 	async #recompute(request: Request, name: string): Promise<string | undefined> {
@@ -680,9 +718,11 @@ export class FlagsInstance implements Inst {
 	#exposures(view: View, varies: ReadonlyMap<string, string | null>): void {
 		const app = this.#app;
 		if (!app) return;
-		let s: Session | undefined;
-		if (view.request) s = this.#sessions.get(app.requestOrigin(view.request).root);
-		if (view.request && !s) return;
+		const origin = app.requestOrigin(view.request);
+		// (an edge hit from a CDN log reached no session: its request is the ingest's, whose chain id
+		// is the record's and whose browser id is the logged `og-vid`)
+		const s = view.served === 'edge' ? undefined : this.#sessions.get(origin.root);
+		if (view.served !== 'edge' && !s) return;
 		if (s?.kind === 'stranger') return;
 		for (const [vary, value] of varies) {
 			if (!vary.startsWith(this.prefix) || vary.endsWith('~v')) continue;
@@ -707,8 +747,10 @@ export class FlagsInstance implements Inst {
 					ms: 0
 				};
 			}
-			const identity = s ? s.identity() : { sub: undefined, vid: view.vid };
-			const chain = s ? s.chain : (view.chain ?? '');
+			const identity = s
+				? s.identity()
+				: { sub: undefined, vid: app.unobserved(() => app.browserId(view.request)) };
+			const chain = s ? s.chain : origin.id;
 			const e: ExposureEvent = {
 				kind: 'exposure',
 				id: fnv1a64_36(`${chain}\0${this.id}\0${name}`),
@@ -774,24 +816,34 @@ export class FlagsInstance implements Inst {
 			);
 	}
 
-	#wire(app: ServerApp, owner: Scope): void {
+	/** The handle that lists this instance is first used. Its adapters' work (`open`, `changes`)
+	 *  lives as long as that handle (`owner`); the instance itself, its members load and its sinks,
+	 *  as long as its defining module's run: a dev reload of the hooks makes the handle again and
+	 *  wires the same instance again. */
+	#wire(app: ServerApp<unknown>, owner: Scope): void {
 		this.#app = app;
-		owner.adopt(this.scope);
+		this.#wiring?.close();
+		const wiring = owner.child();
+		this.#wiring = wiring;
 		for (const a of this.adapters) {
-			if (a.open) a.open(this.scope.child());
+			if (a.open) a.open(wiring.child());
 			const ch = (a as { changes?: { watch(owner: Scope): AsyncIterable<readonly string[]> } })
 				.changes;
-			if (ch) this.#watch(a, ch);
+			if (ch) this.#watch(a, ch, wiring);
 		}
 	}
 
-	#watch(a: Adapter, ch: { watch(owner: Scope): AsyncIterable<readonly string[]> }): void {
+	#watch(
+		a: Adapter,
+		ch: { watch(owner: Scope): AsyncIterable<readonly string[]> },
+		wiring: Scope
+	): void {
 		const run = async (): Promise<void> => {
-			for (let attempt = 0; !this.scope.closed; attempt++) {
-				const child = this.scope.child();
+			for (let attempt = 0; !wiring.closed; attempt++) {
+				const child = wiring.child();
 				try {
 					for await (const names of ch.watch(child)) {
-						if (this.scope.closed) break;
+						if (wiring.closed) break;
 						await this.#changed(names);
 						this.health.ok(`${a.name}:changes`);
 						attempt = 0;
@@ -807,16 +859,16 @@ export class FlagsInstance implements Inst {
 						(policy.standard.backoff as readonly number[])[
 							Math.min(attempt, (policy.standard.backoff as readonly number[]).length - 1)
 						] ?? 1000;
-					$await(
-						this.scope.task(() => new Promise<void>((resolve) => this.scope.timeout(resolve, wait)))
-					);
+					$await(wiring.task(() => new Promise<void>((resolve) => wiring.timeout(resolve, wait))));
 				}
 			}
 		};
-		// oxlint-disable-next-line ogygia/no-silent-failures -- run says each failure (flags_adapter_failed) and listens again; STALE is the instance's scope closing
-		void this.scope.task(run);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- run says each failure (flags_adapter_failed) and listens again; STALE is its handle or the instance going
+		void wiring.task(run);
 	}
 
+	/** An adapter's `changes` named these flags: core evicts every leaf tagged with their varies in
+	 *  every store and purges every edge copy of them (§2.5 line 5). */
 	async #changed(names: readonly string[]): Promise<void> {
 		const complete = (await this.members()).state === 'complete';
 		const varies: string[] = [];
@@ -946,7 +998,7 @@ export class FlagsInstance implements Inst {
 
 	/** The `Flags` value apps hold. */
 	public_flags(): Flags<Record<string, unknown>, string> {
-		const handle = ownerHandle(this.owner);
+		const handle: VaryOwnerHandle = ownerHandle(this.owner);
 		const declarer = make_declarer(this, '');
 		const f = {
 			[INSTANCE]: this,
@@ -984,8 +1036,8 @@ export class FlagsInstance implements Inst {
 	}
 }
 
-function strip_view(view: View): View {
-	const { request: _r, chain: _c, vid: _v, ...rest } = view;
+function strip_view(view: View): Omit<View, 'request'> {
+	const { request: _r, ...rest } = view;
 	return Object.freeze(rest);
 }
 
@@ -1081,12 +1133,30 @@ function info_of(d: Decl): FlagInfo {
 			: {}),
 		...(d.schedule ? { schedule: d.schedule } : {}),
 		...(d.traffic !== undefined ? { traffic: d.traffic } : {}),
+		...weights_of(d),
+		...holdouts_info(d),
 		...(d.metrics ? { metrics: d.metrics } : {}),
 		...(d.guardrails ? { guardrails: d.guardrails } : {}),
 		pure: d.pure,
 		...(d.description ? { description: d.description } : {}),
 		...(d.owner ? { owner: d.owner } : {})
 	});
+}
+
+/** The split's weights, in hundredths, by variant. */
+function weights_of(d: Decl): { weights?: readonly number[] } {
+	if (d.shape.t === 'weights') return { weights: Object.freeze([...d.shape.w]) };
+	if (d.shape.t === 'rollout') return { weights: Object.freeze([10_000 - d.shape.at, d.shape.at]) };
+	return {};
+}
+
+/** The holdouts in `d`'s scope: the instance's, then its layer's. */
+function holdouts_info(d: Decl): { holdouts?: FlagInfo['holdouts'] } {
+	const out: { of: string; pct: number; revision: number }[] = [];
+	if (d.holdout) out.push({ of: d.instance, ...d.holdout });
+	const l = d.layer?.decl.holdout;
+	if (l) out.push({ of: d.layer!.decl.name, ...l });
+	return out.length ? { holdouts: Object.freeze(out.map((h) => Object.freeze(h))) } : {};
 }
 
 function member(inst: FlagsInstance, d: Decl): object {

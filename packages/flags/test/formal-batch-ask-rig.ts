@@ -105,7 +105,7 @@ class Rig {
 		>;
 		for (let i = 1; i <= max; i++)
 			for (const n of ['h', 'l', 'u']) this.members.set(`${n}${i}`, this.flags.flag(`${n}${i}`));
-		this.t = testRequest(this.flags, { browser: 'v1' });
+		this.t = testRequest(this.flags, { browser: 'browser-1' });
 	}
 
 	session(): Session | undefined {
