@@ -9765,12 +9765,8 @@
 			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > listen_at > call:1~0f87f4",
-			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > listen_at > call:1~0f87f4 > post:0~67d7da",
-			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
+			"id": "packages/core/src/runtime/live-program.ts > LiveState > painted_at",
+			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and region-orderings.test.ts (#774)"
 		},
 		{
 			"id": "packages/core/src/runtime/live-program.ts > morph_live",

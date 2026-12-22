@@ -83,9 +83,14 @@ export type LiveLink = {
 
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
 
+// @why an order compares only within its address, so what is on screen keeps the address it was painted at, past the region leaving the page (test: test/browser/live-static-switch-address.test.ts › a held region switched to another address and back shows the first address again)
 class LiveState {
-	painted: FrameOrder | null = null;
+	shown: { address: string; order: FrameOrder } | null = null;
 	ready = false;
+
+	painted_at(address: string): FrameOrder | null {
+		return this.shown?.address === address ? this.shown.order : null;
+	}
 }
 
 const states = new WeakMap<Element, LiveState>();
@@ -130,15 +135,21 @@ export async function apply_live(
 		const mine = address && ticket ? (desc.written ??= { v: ticket(address) }) : null;
 		const held = stored === null || (stored.v === mine?.v && stored.d === mine.d) ? null : stored;
 		const html = link.vouch_remote_answer(desc.html);
-		if (mine === null) await morph_live(el, html, turn, link);
-		else if (link.older_by(mine, held) === null && link.older_by(mine, st.painted) === null) {
-			st.painted = link.stands_at(held && held.v > (st.painted?.v ?? 0) ? held : st.painted, mine);
+		if (address === null || mine === null) {
+			st.shown = null;
+			await morph_live(el, html, turn, link);
+			return;
+		}
+		const last = st.painted_at(address);
+		if (link.older_by(mine, held) === null && link.older_by(mine, last) === null) {
+			const order = link.stands_at(held && held.v > (last?.v ?? 0) ? held : last, mine);
+			st.shown = { address, order };
 			await morph_live(el, html, turn, link);
 		}
 		return;
 	}
 
-	st.painted = null;
+	st.shown = null;
 	const s = live.now;
 	// Keep-alive: same interactive module, already mounted → reactive prop push, no DOM churn.
 	if (s.kind === 'live' && s.module === desc.module && s.app.set_props) {
@@ -180,8 +191,9 @@ function listen_at(el: HTMLElement, address: string, st: LiveState, link: LiveLi
 	const box = link.box(el);
 	const off = boot_link()[L_FRAMES_SUBSCRIBE]?.(address, (f) => {
 		box.post((t) => {
-			if (visit.closed || link.older_by(f, st.painted) !== null) return;
-			st.painted = link.stands_at(st.painted, f);
+			const last = st.painted_at(address);
+			if (visit.closed || link.older_by(f, last) !== null) return;
+			st.shown = { address, order: link.stands_at(last, f) };
 			return morph_live(el, f.html, t, link);
 		});
 	});
