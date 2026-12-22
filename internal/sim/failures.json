@@ -7440,6 +7440,18 @@
 			"reason": "a server that refuses scripts (NOPERM, NOSCRIPT, no eval command): the error becomes postrender_store_client_missing naming Lua scripts and quoting the server, and nothing is stored",
 			"test": "packages/postrender/test/kv-tag-sets.test.ts",
 			"name": "a server that refuses scripts stores nothing and says scripts are needed"
+		},
+		{
+			"site": "packages/postrender/src/adapters/cloudflare-kv.ts > CloudflareKvStore > filed > parse:0",
+			"reason": "a page's tag list that does not parse is read as no tags: the put still stores and files the page, and the old sentinels stay until they expire",
+			"test": "packages/postrender/test/postrender-sources-and-adapters.test.ts",
+			"name": "a tag list that does not parse names no tag, and the put still stores and files the page"
+		},
+		{
+			"site": "packages/postrender/src/adapters/cloudflare-kv.ts > CloudflareKvStore > filed > catch:0",
+			"reason": "a page's tag list that does not parse is read as no tags: the put still stores and files the page, and the old sentinels stay until they expire",
+			"test": "packages/postrender/test/postrender-sources-and-adapters.test.ts",
+			"name": "a tag list that does not parse names no tag, and the put still stores and files the page"
 		}
 	],
 	"impossible": [

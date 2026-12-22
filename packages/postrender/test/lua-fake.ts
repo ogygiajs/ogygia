@@ -11,11 +11,20 @@ export type Call = (cmd: string, ...args: string[]) => unknown;
 export function run_script(call: Call, script: string, keys: string[], args: string[]): unknown {
 	if (script === PUT_SCRIPT) {
 		const ttl = Number(args[1]);
-		for (const set of keys.slice(1)) {
+		const [page, filed, ...sets] = keys;
+		for (const set of call('SMEMBERS', filed) as string[])
+			if (!sets.includes(set)) call('SREM', set, args[0]);
+		call('DEL', filed);
+		let keep = ttl;
+		for (const set of sets) {
 			call('SADD', set, args[0]);
-			if (Number(call('TTL', set)) < ttl) call('EXPIRE', set, String(ttl));
+			const left = Number(call('TTL', set));
+			if (left < ttl) call('EXPIRE', set, String(ttl));
+			else if (left > keep) keep = left;
+			call('SADD', filed, set);
 		}
-		call('SET', keys[0], args[2], 'EX', String(ttl));
+		if (sets.length) call('EXPIRE', filed, String(keep));
+		call('SET', page, args[2], 'EX', String(ttl));
 		return 1;
 	}
 	if (script === TAKE_TAG_SCRIPT) {

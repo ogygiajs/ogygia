@@ -72,6 +72,9 @@ function keyspace() {
 					for (const m of rest) set.add(m);
 					return rest.length;
 				}
+				case 'SREM':
+					for (const m of rest) sets.get(k)?.delete(m);
+					return rest.length;
 				case 'SMEMBERS':
 					return [...(sets.get(k) ?? [])];
 				case 'TTL':
@@ -204,6 +207,26 @@ describe.each(STORES)('%s: tag sets shared by replicas', (_name, make) => {
 				lands(sim, 'put /fresh', () =>
 					store.put('/fresh', page('rendered'), { ttl: 100, tags: ['T'] })
 				)
+			]);
+		});
+	});
+
+	it('a page stored twice with other tags is filed under exactly the tags of the copy that stays, whatever order the puts land in', async () => {
+		await simulate.check([], async (sim) => {
+			const ks = keyspace();
+			const store = make(sim, ks);
+			sim.finally('the page is filed under exactly what it read', () => {
+				const raw = ks.pages.get('og:a:/a');
+				if (raw === undefined) return 'no copy of /a is stored';
+				const read = (JSON.parse(raw) as { html: string }).html;
+				for (const tag of ['T', 'U'])
+					if ((tag === read) !== Boolean(ks.sets.get(`og:t:${tag}`)?.has('/a')))
+						return `the copy that read ${read} is ${tag === read ? 'not ' : ''}filed under ${tag}`;
+				return null;
+			});
+			await sim.play([
+				lands(sim, 'put /a reading T', () => store.put('/a', page('T'), { ttl: 100, tags: ['T'] })),
+				lands(sim, 'put /a reading U', () => store.put('/a', page('U'), { ttl: 100, tags: ['U'] }))
 			]);
 		});
 	});

@@ -9,17 +9,32 @@ export const TAG_NS = 'og:t:';
 /** Runs one Lua script on the server (`EVAL`), with its keys and its arguments. */
 export type RunScript = (script: string, keys: string[], args: string[]) => Promise<unknown>;
 
+const FILED_NS = 'og:g:';
+
 // @why the tag sets go first, so a put that fails part way leaves a tag pointing at no page, never a page no tag reaches (test: test/kv-tag-sets.test.ts › a put whose tag write fails leaves no page an invalidation cannot reach)
 // @why `TTL` answers -1 for a set with no expiry yet, so a fresh set gets one; `EXPIRE … GT` (Redis 7) would treat it as never expiring (test: test/postrender.test.ts › a longer-lived entry extends the tag set)
 /**
- * One put, run whole on the server: each tag set gets the path, and an expiry no shorter than the
- * page's; then the page is stored. KEYS: the page, then each tag set. ARGV: path, ttl, entry.
+ * One put, run whole on the server: the page leaves each tag set its own list names that this
+ * render did not read; each set it read gets the path, and an expiry no shorter than the page's;
+ * the list is rewritten, kept as long as the longest of those sets, so a later put still finds a
+ * set after the page itself expired; then the page is stored. KEYS: the page, its list, then each
+ * tag set. ARGV: path, ttl, entry.
  */
 export const PUT_SCRIPT = `local ttl = tonumber(ARGV[2])
-for i = 2, #KEYS do
-  redis.call('SADD', KEYS[i], ARGV[1])
-  if redis.call('TTL', KEYS[i]) < ttl then redis.call('EXPIRE', KEYS[i], ttl) end
+local read = {}
+for i = 3, #KEYS do read[KEYS[i]] = true end
+for _, set in ipairs(redis.call('SMEMBERS', KEYS[2])) do
+  if not read[set] then redis.call('SREM', set, ARGV[1]) end
 end
+redis.call('DEL', KEYS[2])
+local keep = ttl
+for i = 3, #KEYS do
+  redis.call('SADD', KEYS[i], ARGV[1])
+  local left = redis.call('TTL', KEYS[i])
+  if left < ttl then redis.call('EXPIRE', KEYS[i], ttl) elseif left > keep then keep = left end
+  redis.call('SADD', KEYS[2], KEYS[i])
+end
+if #KEYS > 2 then redis.call('EXPIRE', KEYS[2], keep) end
 redis.call('SET', KEYS[1], ARGV[3], 'EX', ttl)
 return 1`;
 
@@ -47,7 +62,7 @@ function scripted(run: RunScript, client: string): RunScript {
 		});
 }
 
-/** Stores `entry` under `key` and files it under each tag, as one script. */
+/** Stores `entry` under `key` and files it under exactly the tags it read, as one script. */
 export function put_indexed(
 	run: RunScript,
 	client: string,
@@ -58,7 +73,7 @@ export function put_indexed(
 	const sets = (tags ?? []).map((tag) => TAG_NS + tag);
 	return scripted(run, client)(
 		PUT_SCRIPT,
-		[KEY_NS + key, ...sets],
+		[KEY_NS + key, FILED_NS + key, ...sets],
 		[key, String(ttl), JSON.stringify(entry)]
 	);
 }

@@ -190,7 +190,8 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 			let set = sets.get(key);
 			if (!set) sets.set(key, (set = new Set()));
 			set.add(a[0]);
-		} else if (cmd === 'EXPIRE') expiry.set(key, Date.now() + Number(a[0]) * 1000);
+		} else if (cmd === 'SREM') sets.get(key)?.delete(a[0]);
+		else if (cmd === 'EXPIRE') expiry.set(key, Date.now() + Number(a[0]) * 1000);
 		else if (cmd === 'SET') {
 			data.set(key, a[0]);
 			expiry.set(key, Date.now() + Number(a[2]) * 1000);
@@ -398,7 +399,7 @@ describe('valkey client families and glob paths', () => {
 			}
 		});
 		await store.put('/x/', page_entry(), { ttl: 60, tags: ['t'] });
-		expect(evals).toEqual([[2, 'og:a:/x/', 'og:t:t', '/x/', '60', expect.any(String)]]);
+		expect(evals).toEqual([[3, 'og:a:/x/', 'og:g:/x/', 'og:t:t', '/x/', '60', expect.any(String)]]);
 		expect(await store.get('/x/')).not.toBeNull();
 	});
 });
