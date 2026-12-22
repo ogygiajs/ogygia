@@ -104,11 +104,17 @@ an answer for its address landed keeps that answer, tells no holeFailed, and res
 
 Tests: `packages/core/test/browser/deferred-endpoint.test.ts` › `a hole answer that was REDIRECTED is
 refused: the fallback stands, no retry`; `packages/core/test/browser/early-holes.test.ts` › `a refused
-answer stays at its address: the hole that wakes later is refused too, and asks nothing`.
+answer stays at its address: the hole that wakes later is refused too, and asks nothing`, and › `a
+refused answer the hole joined while it was out is not handed to it again: its next ask goes to the
+network (#1752)`.
 
 1. `fetching`; the answer is refused.
-2. `fetching → failed`; `hole-answer` stays `none`. A twin that asks later gets the same refusal
-   from the address without a fetch.
+2. `fetching → failed`; `hole-answer` stays `none`. The refusal is held at the address only until a
+   hole hears it (frame-store.ts `ensure`): one the page's early start got before any hole asked
+   waits there, and the hole that asks later is refused too, without a fetch; one a hole heard is
+   not handed out again, so the next ask there (a twin, or the hole put back) goes to the network.
+   A 403 that names another build (`sig`, `shape`, `foreign-key`) is not final: the hole asks once
+   more (`region_other_build`, #1752).
 
 ### 5.5 Twins and leaving
 
@@ -174,8 +180,11 @@ re-minted at an address whose fetch errs retries it, though its old address’s 
    old answer painted again when the hole is put back on the page still leaves the new address
    owed, and a hole put back asks it. That repaint, landing after the new address refused or erred,
    leaves the hole failed or retrying: only an answer for the address the hole is at ends its
-   waiting. A frame the old address handed before the re-mint paints nothing (5.8), so it neither
-   answers the new address nor calls off its retry. Tests: › `a re-minted hole taken off and put
+   waiting. Its schedule is spent (it had an answer), so the page's try asks the new address at
+   once, as a refresh's retry does; only a hole that never had an answer waits for its schedule
+   again. Test: › `a re-minted hole put back, whose new address errs, tries again and settles`. A
+   frame the old address handed before the re-mint paints nothing (5.8), so it neither answers the
+   new address nor calls off its retry. Tests: › `a re-minted hole taken off and put
    back with its old address’s answer asks its new address, and a refusal there fails it`, › `a
    re-minted hole put back, whose repaint of its old address’s answer lands after its new address
    refused, stays failed`, and the two in 5.8.
