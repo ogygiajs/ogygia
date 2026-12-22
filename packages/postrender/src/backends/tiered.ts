@@ -10,6 +10,10 @@ import { warn } from '../messages.ts';
 import type { Backend, BackendCaps, PageEntry, VaryEntry } from '../types.ts';
 import { defineBackend } from './define.ts';
 
+/** The page store's bus receiver (§15): evicts these ids (or everything, `'*'`) from the tiers that
+ *  are not shared, this process's own, and from no shared tier. */
+export const LOCAL_EVICT: unique symbol = Symbol.for('ogygia.postrender.local-evict');
+
 /** Where a back-fill's id and tags come from: the write that made the entry, kept per key. An
  *  entry carries neither, so a tier is back-filled only with what this process wrote (or filled),
  *  and never unindexed: an entry an evict could not reach is not kept. */
@@ -53,7 +57,8 @@ export function tiered<E = PageEntry>(tiers: readonly Backend<E>[]): Backend<E> 
 				)
 		);
 	};
-	return defineBackend<E>({
+	const local = tiers.filter((t) => !t.caps.shared);
+	const backend = defineBackend<E>({
 		name: `tiered(${tiers.map((t) => t.name).join(',')})`,
 		caps,
 		meta: last.meta,
@@ -85,5 +90,11 @@ export function tiered<E = PageEntry>(tiers: readonly Backend<E>[]): Backend<E> 
 		},
 		...(last.keys ? { keys: (id: string) => last.keys!(id) } : {}),
 		...(last.size ? { size: () => last.size!() } : {})
+	});
+	if (local.length === 0) return backend;
+	return Object.assign(backend, {
+		[LOCAL_EVICT]: async (ids: readonly string[] | '*'): Promise<void> => {
+			await Promise.all(local.map((t) => t.evict(ids === '*' ? { idPrefix: '' } : { ids })));
+		}
 	});
 }

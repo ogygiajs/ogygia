@@ -206,7 +206,10 @@ const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/federation/src/federate.ts',
 	'packages/federation/src/hop.ts',
 	'packages/federation/src/peer-probe.ts',
-	'packages/federation/src/tools.ts'
+	'packages/federation/src/tools.ts',
+	// (DeployThaw drives postrender's deploy check)
+	'packages/postrender/src/deploy.ts',
+	'packages/postrender/src/postrender.ts'
 ]);
 
 /** The code the devtools dock's rig (DevtoolsDock) drives: the launcher, the dock, its Page tab and

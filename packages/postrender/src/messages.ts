@@ -103,6 +103,21 @@ export const POSTRENDER_ERRORS = {
 			positive bound. Fix the target's \`caps\`.
 		`
 	},
+	postrender_name_invalid: {
+		text: (a: { name: string }): string =>
+			`postrender({ name: ${JSON.stringify(a.name)} }): the name must fit the edge tag alphabet`,
+		details: (): string => prose`
+			The name is part of tags (\`og.o.<name>\`), the bus channel and KVS keys. Use lower-case
+			letters, digits, \`.\`, \`_\`, \`~\` and \`-\`, at most 123 characters.
+		`
+	},
+	postrender_not_wired: {
+		text: (): string => 'the page store was used before ogygia.handle({ postrender }) started it',
+		details: (): string => prose`
+			\`evict\`, \`warm\` and \`explain\` run over the store the handle opens. Pass the store to
+			\`ogygia.handle({ postrender: store })\` in \`src/hooks.server.ts\`: a call before that handle is made throws this.
+		`
+	},
 	postrender_cloudfront_too_large: {
 		text: (a: { bytes: number; parts: string }): string =>
 			`cloudfrontFunction(): the generated function is ${a.bytes} bytes, over CloudFront's 10 KB (largest: ${a.parts})`,

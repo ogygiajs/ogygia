@@ -29,3 +29,28 @@ export { defineBackend } from './backends/define.ts';
 export { memory } from './backends/memory.ts';
 export { tiered } from './backends/tiered.ts';
 export { defineEdge } from './define-edge.ts';
+export { postrender, REFRESH_HEADER, TRACE_HEADER } from './postrender.ts';
+export type {
+	BypassCode,
+	Evict,
+	Evicted,
+	EvictOptions,
+	Explained,
+	LogBatch,
+	Postrender,
+	PostrenderOptions,
+	PostrenderStats,
+	PostrenderTrace,
+	ProbeOptions,
+	ProbeReport,
+	RemotePolicy,
+	RemoteQuery,
+	SourceFn,
+	ViewsIngested,
+	ViewsStats,
+	Warmed,
+	WarmPlan
+} from './postrender.ts';
+export type { RefusalCode } from './messages.ts';
+export type { RoutePostrender } from './route.ts';
+export { mtls } from './mtls.ts';
