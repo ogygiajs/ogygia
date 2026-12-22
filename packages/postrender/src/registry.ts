@@ -247,8 +247,9 @@ export function store_get(runtime: Runtime, key: string): Promise<PostrenderEntr
 }
 
 /** Write `entry` under `key`: true when the store answered that it took it; false when the put
- *  failed, which may still have landed (a reply lost after the write), so a stale render's page is
- *  taken back out either way (#3083). Its failure is said, never thrown. */
+ *  failed, which may still have landed in whole or in part (a reply lost after the write, a page
+ *  written before its tags), so a render's page is taken back out after it (#3083, #3084). Its
+ *  failure is said, never thrown. */
 export function store_put(
 	runtime: Runtime,
 	key: string,
@@ -280,9 +281,10 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * the next render stores. An invalidation that starts while the write is out ends the render's
  * flight (it may have read what the invalidation changes), and its evict may run before the write
  * lands: the page is then taken back out, through the same tried-again evict a post waits for.
- * A put that fails may still have landed, so a stale render's page is taken back out whatever the
- * put answered (#3083). `'kept'` when it stays stored; `'evict-out'` when an evict of the page was
- * out; `'not-kept'` when its flight was stale or the put failed.
+ * A put that fails may still have landed, in whole or in part (a page without the tags a clear
+ * finds it by), so its page is taken back out too, stale or not (#3083, #3084). `'kept'` when it
+ * stays stored; `'evict-out'` when an evict of the page was out; `'not-kept'` when its flight was
+ * stale or the put failed.
  *
  * From the moment its flight goes stale until that evict ends, the page is RETRACTING: what the
  * store holds for it may be the page from before the invalidation, so no hit is served from it
@@ -311,8 +313,7 @@ async function write_render(
 	options: PostrenderPutOptions,
 	flight: Flight
 ): Promise<boolean> {
-	const stored = await store_put(runtime, key, entry, options);
-	if (!flight.stale) return stored;
+	if ((await store_put(runtime, key, entry, options)) && !flight.stale) return true;
 	const mark = store_health.now;
 	if (await self_evicts.put({ runtime, key })) store_answered(mark, 'writes');
 	return false;

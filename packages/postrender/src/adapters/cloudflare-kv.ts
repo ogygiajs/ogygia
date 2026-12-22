@@ -53,10 +53,11 @@ export class CloudflareKvStore implements PostrenderStore {
 	): Promise<void> {
 		const kv = this.#kv;
 		const expirationTtl = Math.max(KV_MIN_TTL, ttl);
-		await kv.put(KEY_NS + key, JSON.stringify(entry), { expirationTtl });
+		// @why the tag keys go first, so a put that fails part way leaves a tag key pointing at no page, never a page no tag key reaches (test: test/postrender-sources-and-adapters.test.ts › a tag key write that fails leaves no page that a clear of its source cannot reach (#3084))
 		for (const tag of tags ?? []) {
 			await kv.put(`${TAG_NS}${tag}:${key}`, '1', { expirationTtl });
 		}
+		await kv.put(KEY_NS + key, JSON.stringify(entry), { expirationTtl });
 	}
 
 	async evict(key: string): Promise<void> {
