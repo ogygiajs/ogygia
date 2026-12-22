@@ -86,7 +86,7 @@ vi.mock('ogygia:server/router-css', async () => {
 });
 await componentCssHead([]);
 
-export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
+export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan, in_part } =
 	await import('../../../internal/formal/src/rigs.ts');
 
 export const NAME = 'PeerMount';

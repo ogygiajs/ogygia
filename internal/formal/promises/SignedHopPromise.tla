@@ -43,13 +43,12 @@ OnlyThePeer(reached_other) == ~reached_other
 \* and one whose answer is the peer's own is read.
 RedirectFails(failed, redirect) == failed <=> redirect
 
-\* The federation docs' flags page: "The claims carry exactly the varies the peer declares that a hop
-\* carries, each with the visitor's own value, whatever the shell read before the mount." The
-\* varies a hop's claims name are the declared ones that cross a hop, and their values are the
-\* visitor's.
+\* The federation docs' identity page: "The claims come from the request and that list alone. It
+\* doesn't matter what the shell's page happened to read before the call". The varies a hop's
+\* claims name are the declared ones that cross a hop, and their values are the visitor's.
 ClaimsAreDeclared(claimed, declared, own_values) == claimed = declared /\ own_values
 
-\* The same page: "Building the claims notes nothing in the shell's read set." The shell's reads
-\* after the claims are built are the reads before.
+\* The same page: "working out the claims doesn't count as a read of the shell's page." The shell's
+\* reads after the claims are built are the reads before.
 ClaimsUnobserved(before, after) == after = before
 ====

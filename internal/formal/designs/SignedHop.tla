@@ -19,7 +19,7 @@
 \* from it, the app sends a signed request to a peer, which answers with its document or with a
 \* redirect elsewhere.
 \*
-\* The hop's claims (packages/federation/src/mount.ts): a visitor's request to the shell, which may
+\* The hop's claims (packages/federation/src/carry.ts): a visitor's request to the shell, which may
 \* have read some of its flags before the mount, mounts the peer. The peer declares the varies it
 \* reads: one a hop carries (`hop`), and one whose carrier does not cross a hop (`local`, an override
 \* or a non-sticky assignment). Inside `app.unobserved()`, the shell recomputes each declared vary

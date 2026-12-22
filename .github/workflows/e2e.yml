@@ -571,14 +571,28 @@ jobs:
       - name: The server rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/core
-        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-vary-tree-forks.test.ts formal-vary-tree-apart.test.ts formal-vary-forks.test.ts formal-vary-apart.test.ts formal-verdict-forks.test.ts formal-verdict-apart.test.ts formal-view-forks.test.ts formal-view-apart.test.ts
+        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-vary-forks.test.ts formal-vary-apart.test.ts formal-verdict-forks.test.ts formal-verdict-apart.test.ts formal-view-forks.test.ts formal-view-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
+
+      - name: The vary tree rig from where this part's planted bugs fork, and told apart from each
+        working-directory: packages/core
+        run: pnpm exec vitest run --project node formal-vary-tree-forks.test.ts formal-vary-tree-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
+
+      - name: The peer mount rig from where each planted bug forks, this part's share of the walks
+        working-directory: packages/federation
+        run: pnpm exec vitest run formal-peer-mount-forks.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
 
       - name: The federation's rigs from where each planted bug forks, and the thaw, probe and endpoint rigs told apart from each one
         if: ${{ matrix.shard == 2 }}
         working-directory: packages/federation
-        run: pnpm exec vitest run formal-peer-mount-forks.test.ts formal-thaw-notices-forks.test.ts formal-thaw-notices-apart.test.ts formal-deploy-thaw-forks.test.ts formal-deploy-thaw-apart.test.ts formal-peer-probe-forks.test.ts formal-peer-probe-apart.test.ts formal-peer-endpoint-forks.test.ts formal-peer-endpoint-apart.test.ts
+        run: pnpm exec vitest run formal-thaw-notices-forks.test.ts formal-thaw-notices-apart.test.ts formal-deploy-thaw-forks.test.ts formal-deploy-thaw-apart.test.ts formal-peer-probe-forks.test.ts formal-peer-probe-apart.test.ts formal-peer-endpoint-forks.test.ts formal-peer-endpoint-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 

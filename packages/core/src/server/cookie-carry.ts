@@ -265,11 +265,3 @@ export class CookieCarry {
 		return out;
 	}
 }
-
-/** Says, in dev, that a new visitor id could not be stored in its cookie (the answer that would
- *  carry it had left): the id still serves this render. */
-export function visitor_not_saved(cookie: string, cause: unknown): void {
-	if (RULES) {
-		warn('visitor_not_saved', { cookie }, cause);
-	}
-}

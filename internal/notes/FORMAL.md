@@ -830,7 +830,10 @@ whether it said `federation_replay_full`, with the design's `last`, and that a c
 into its memory is kept until the tick the design's new entry ends. A request is `peer_fetch` to a
 real local server that answers a document, or each redirect in turn (301, 302, 303, 307 and 308 to
 a second server, and a 302 with no `location`); the rig compares whether each threw `Redirected`,
-and whether the second server heard a signed request. Every answer closes its connection, and a
+and whether the second server heard a signed request. Its claims are `hop_claims` (`carry.ts`) for
+a shell request of the design's visitor that read the design's `before` first: the rig compares the
+varies they carry and their values with the design's, and the shell's read set once they are built
+with its `after`. Every answer closes its connection, and a
 request on a socket kept from an earlier one fails the walk: a walk that held the event loop past
 the server's keep-alive time once met a socket the server was dropping (`ECONNRESET`). The replay
 memory is the real `nonces()`, one per walk at the `Max` its plan was drawn at (each plan carries
@@ -864,10 +867,13 @@ design's origin, the same call or a new one as the step says), the copy kept (re
 own memory backend, which the rig wraps only to learn the keys the store put: there or not, its
 version, a good page or not, past its ttl or not as the store reads it), each read (waiting, a
 streamed one showing its placeholder; or answered with the status, the view and the version the step
-shows), the POST out and the origin it went to, and each `federation_peer_*` warning. Its walks and
-its walks told apart take about 3 minutes, in the federation's `check` on every pull request; its
-walks from where each bug forks (about 520,000 steps, 13 minutes) are
-`formal-peer-mount-forks.test.ts`, run in `formal-rig` and left out of every other run, and the code
+shows), the POST out and the origin it went to, and each `federation_peer_*` warning. Its walks (about
+79,000 steps, 4.5 minutes) and its walks told apart (2 minutes) run in the federation's `check` on
+every pull request; its
+walks from where each bug forks (about 520,000 steps) are `formal-peer-mount-forks.test.ts`, run
+in `formal-rig` and left out of every other run, in all four of its parts, each every fourth walk:
+one planted bug's forks (`post_fails_over`'s, at two origins and a POST) are most of the steps, so
+a share of the bugs would leave one part with nearly all of them, and the code
 they drive (`peer.ts`, `mount.ts`, `serve.ts`) is that job's input.
 
 The federation's thaw rigs, ThawNotices and DeployThaw, run in Node, in the federation's own tests.
@@ -1237,7 +1243,9 @@ the backend's entries (and the tags and ttl each was put with), the edge's copy,
 ticket state, its wait, its answer and whether `vary_commit_unproved` was said for it, and the puts
 each commit has out. Its walks (about a minute) run in core's `node` project on every pull request;
 its forks and its walks told apart (`formal-vary-tree-forks.test.ts`,
-`formal-vary-tree-apart.test.ts`) run in the `formal-rig` job's first part. It found two bugs in the
+`formal-vary-tree-apart.test.ts`) run in all four parts of the `formal-rig` job, each part every
+fourth planted bug: each file spends most of its 7 to 10 minutes drawing those bugs' graphs, and
+seconds walking. It found two bugs in the
 code, fixed before it landed: a commit planned only the nodes past its walk, so a walk whose node an
 evict took out since stored a leaf no walk reaches; and an evict's "done" mark overwrote the
 "running" mark of an evict still running (now it puts that mark back). It showed the design too fine

@@ -4621,7 +4621,7 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/federation/src/wire.ts',
 			'packages/federation/src/hop.ts',
-			'packages/federation/src/mount.ts',
+			'packages/federation/src/carry.ts',
 			'packages/machine/src/nonces.ts'
 		],
 		states: 135199,
@@ -4747,12 +4747,7 @@ export const MODELS: readonly Model[] = [
 				pops_latest: { MaxCalls: '2', MaxSends: '3', Max: '2' },
 				until_from_clock: { MaxTime: '3' }
 			},
-			unseen: {
-				claims_by_timing:
-					"the rig's hop is `peer_fetch` with claims of its own: the claims a mount builds (mount.ts) are not in it, and that code is rebuilt in this PR; its tests hold the claims until a rig step builds them",
-				claims_observed:
-					"the rig's hop is `peer_fetch` with claims of its own: the read set a mount's claims are built beside is not in it (mount.ts, rebuilt in this PR)"
-			}
+			unseen: {}
 		}
 	},
 	{
