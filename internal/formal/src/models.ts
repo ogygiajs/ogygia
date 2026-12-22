@@ -2612,13 +2612,13 @@ export const MODELS: readonly Model[] = [
 		name: 'FlagDecide',
 		code: [
 			'packages/flags/src/session.ts',
-			'packages/flags/src/decide.ts',
-			'packages/flags/src/floor.ts',
+			'packages/flags/src/model.ts',
 			'packages/flags/src/stored.ts',
-			'packages/flags/src/persist.ts',
-			'packages/flags/src/view.ts'
+			'packages/flags/src/instance.ts'
 		],
-		states: 25732,
+		// 24364 (was 25732) since a forward chain never reads `og-exp` (§16.1): the states it lost
+		// had a chain carry a value and read an override at once.
+		states: 24364,
 		constants: { Visitors: '{"k1", "k2"}', MaxReqs: '2', MaxReads: '2' },
 		invariants: [
 			'FirstAnswerWins',
@@ -2747,8 +2747,24 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			'the code it walked (`flag()`, `prime_flags`) is replaced outright by the redesign in this PR (session, `decide`, the floor, `stored`, `persist`, `viewed`); its rig follows, driving a real session along this design'
+		rig: {
+			sizes: { Visitors: '{"k1", "k2"}', MaxReqs: '1', MaxReads: '1' },
+			rests: (s) => !s.waiting && s.call !== 'out' && s.call !== 'late' && s.timer !== 'set',
+			test: 'packages/flags/test/formal-flag-decide.test.ts',
+			apart: 'packages/flags/test/formal-flag-decide-apart.test.ts',
+			bug_sizes: {
+				decides_again: { Visitors: '{"k1"}', MaxReads: '2' },
+				second_asks_again: { Visitors: '{"k1"}', MaxReads: '2' },
+				notes_first_only: { Visitors: '{"k1"}', MaxReads: '2' },
+				not_sticky: { Visitors: '{"k1"}', MaxReqs: '2' },
+				stored_skipped_when_spent: { Visitors: '{"k1"}', MaxReqs: '2' },
+				stored_before_holdout: { Visitors: '{"k1"}', MaxReqs: '2' }
+			},
+			unseen: {
+				deadline_never_fires:
+					"it only takes a step away (the vendor's timeout never fires), so no walk of its graph has a step the design without it lacks, and none can tell it. The main walks fire the timeout at the design's `TimesOut`, and code whose timer never fired would leave its read waiting there"
+			}
+		}
 	},
 	{
 		name: 'PageLookup',
@@ -4177,7 +4193,7 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'BatchAsk',
-		code: ['packages/flags/src/session.ts', 'packages/flags/src/adapters.ts'],
+		code: ['packages/flags/src/session.ts'],
 		states: 1160,
 		constants: { MaxReads: '3' },
 		invariants: [
@@ -4228,19 +4244,27 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"the code (the session's batch machine) lands in this PR; its rig follows, driving a real session's reads and a remote adapter's held calls along this design"
+		rig: {
+			sizes: { MaxReads: '2' },
+			rests: (s) => s.out === 0 && (s.bt === 'idle' || s.bt === 'ended') && s.budget !== 'running',
+			test: 'packages/flags/test/formal-batch-ask.test.ts',
+			apart: 'packages/flags/test/formal-batch-ask-apart.test.ts',
+			unseen: {
+				tick_lost:
+					"it only takes steps away (the scheduled move to `asking` never runs): no walk of its graph has a step the design without it lacks, so none can tell it. The main walks take every tick at the design's step, and code whose tick never runs leaves its read waiting there"
+			}
+		}
 	},
 	{
 		name: 'ExperimentFloor',
 		code: [
-			'packages/flags/src/pure.ts',
-			'packages/flags/src/floor.ts',
-			'packages/flags/src/catalog.ts',
+			'packages/flags/src/pure-core.ts',
+			'packages/flags/src/model.ts',
+			'packages/flags/src/testing.ts',
 			'packages/core/src/server/visitor.ts'
 		],
 		states: 1460,
-		constants: {},
+		constants: { Sites: '{"edge", "origin"}' },
 		invariants: [
 			'LayerExclusive',
 			'PureIsFloor',
@@ -4320,18 +4344,37 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"the code (`decidePure`, the floor, `checkSplit`, the mint rule) lands in this PR; its rig follows, running the floor and `decidePure` over every key of this design's programs"
+		rig: {
+			sizes: { Sites: '{}' },
+			rests: () => true,
+			test: 'packages/flags/test/formal-experiment-floor.test.ts',
+			apart: 'packages/flags/test/formal-experiment-floor-apart.test.ts',
+			unseen: {
+				holdout_change_silent:
+					"it takes away only what is said at a holdout change, and `checkSplit` compares the declarations with a catalog snapshot (`FlagInfo`, §20) that carries no holdout, so the code has nothing to say it from: the rig holds only that the code says nothing the design does not. The spec's snapshot format must carry the holdout (and the weights, for a non-last weight change) before any code can say these (§7.7)",
+				edge_mints_without_consent:
+					"a first visit's mint is core's `og-vid` owner (`VidMint`) and the edge's, not this package's, so the rig's sizes have no Sites: the walks of the request model's code (CookieCarry's rig, the edge conformance kits) hold the mint rule",
+				vid_logged_without_consent:
+					"the edge's record of `og-vid` is postrender's edge (`packages/postrender/src/edge/record.ts`), not this package's, so the rig's sizes have no Sites: postrender's edge conformance kit holds what a record names"
+			}
+		}
 	},
 	{
 		name: 'StoredAssignment',
 		code: [
 			'packages/flags/src/stored.ts',
-			'packages/flags/src/pure.ts',
-			'packages/flags/src/session.ts'
+			'packages/flags/src/pure-core.ts',
+			'packages/flags/src/instance.ts'
 		],
-		states: 12600,
-		constants: {},
+		// 11104 (was 12600) since a request writes `og-a` only when it records, and decides under the
+		// members load it started (§4.3 item 4, §9.2): the states it lost rewrote a cookie no record
+		// changed, or decided under another session's incomplete load.
+		states: 11104,
+		constants: {
+			Keys: '{0, 1, 2}',
+			Changes: '{"rotate", "revise", "week"}',
+			Awaits: '{FALSE, TRUE}'
+		},
 		invariants: [
 			'Signed',
 			'RevisionOwn',
@@ -4419,8 +4462,16 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"the code (`og-a`'s read and write, `readEntry`, `decidePure` and their source forms, the members load) lands in this PR; its rig follows, driving origin's write and the edge's parse over this design's cookies and a real members load with a route-first declaring module"
+		rig: {
+			sizes: { Keys: '{1}', Changes: '{"rotate", "revise"}', Awaits: '{FALSE, TRUE}' },
+			rests: (s) => s.ld !== 'loading',
+			test: 'packages/flags/test/formal-stored-assignment.test.ts',
+			apart: 'packages/flags/test/formal-stored-assignment-apart.test.ts',
+			unseen: {
+				catalog_waits_route_first:
+					"it only takes a step away (the load's bound never fires), so no walk of its graph has a step the design without it lacks, and none can tell it. The main walks fire the bound at the design's `Expire`, and code whose load had no bound would leave B evaluating there; members.test.ts's 'a session decides every read under the members load it started, and the next session loads again' fires it too"
+			}
+		}
 	},
 	{
 		name: 'Navigation',

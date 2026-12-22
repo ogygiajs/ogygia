@@ -6,6 +6,7 @@ It breaks CatalogNeverHangs.
      mods = [A |-> "unrun", B |-> "unrun"]
      ck = [sig |-> 0, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
      now = 0
+     pend = FALSE
      mlist = {}
      settled = {}
      rv = [a |-> 1, b |-> 1]
@@ -13,28 +14,19 @@ It breaks CatalogNeverHangs.
      waits = TRUE
      gen = 1
      wt = "none"
-2. Route first.
+2. Load.
      ld: "idle"
        -> "loading"
-     mods: [A |-> "unrun", B |-> "unrun"]
-       -> [A |-> "unrun", B |-> "evaluating"]
+     pend: FALSE
+       -> TRUE
      mlist: {}
        -> {"A", "B"}
+3. Route first.
+     mods: [A |-> "unrun", B |-> "unrun"]
+       -> [A |-> "unrun", B |-> "evaluating"]
      wt: "none"
        -> "route"
-3. Rotate.
-     gen: 1
-       -> 2
-4. Revise.
-     rv: [a |-> 1, b |-> 1]
-       -> [a |-> 2, b |-> 1]
-5. Revise.
-     rv: [a |-> 2, b |-> 1]
-       -> [a |-> 2, b |-> 2]
-6. Week.
-     now: 0
-       -> 1
-7. Owed by.
+4. Owed by.
      mods: [A |-> "unrun", B |-> "evaluating"]
        -> [A |-> "done", B |-> "evaluating"]
 Then nothing more happens, for ever.

@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { defineFlags } from '../src/index.ts';
+import { instance_of, MEMBERS_BOUND_MS, type MembersModule } from '../src/instance.ts';
+import { testRequest } from '../src/testing.ts';
+
+beforeEach(() => {
+	vi.useFakeTimers({
+		toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']
+	});
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+
+type Flags = ReturnType<typeof defineFlags> & {
+	flag(n: string, w: Record<string, number>): object;
+	catalog(): Promise<readonly { name: string }[]>;
+};
+
+function instance(load: () => Promise<MembersModule>): Flags {
+	const flags = defineFlags({ id: 'members' } as never) as unknown as Flags;
+	void testRequest(flags, {}).end();
+	instance_of(flags).set_members_loader(load);
+	return flags;
+}
+
+test('a declaring module that throws settles the members load, and a read still decides', async () => {
+	const flags = instance(async () => ({
+		modules: {
+			a: async () => {
+				flags.flag('a', { control: 1, treat: 1 });
+			},
+			b: async () => {
+				flags.flag('b', { control: 1, treat: 1 });
+				await flags.catalog();
+			}
+		}
+	}));
+	const z = flags.flag('z', { control: 1, treat: 1 });
+	const t = testRequest(flags, { browser: 'v1' });
+	const d = await flags.decisions(t.event, { z: z as never });
+	expect((d.z as { variant: string }).variant).toMatch(/control|treat/);
+	expect(await instance_of(flags).members()).toEqual({ state: 'complete' });
+	expect((await flags.catalog()).map((i) => i.name).sort()).toEqual(['a', 'b', 'z']);
+	await t.end();
+});
+
+test('a session decides every read under the members load it started, and the next session loads again', async () => {
+	let loads = 0;
+	const flags = instance(async () => {
+		loads++;
+		return { modules: { stuck: () => new Promise(() => {}) } };
+	});
+	const y = flags.flag('y', { control: 1, treat: 1 });
+	const z = flags.flag('z', { control: 1, treat: 1 });
+	const t = testRequest(flags, { browser: 'v1' });
+	const first = flags.decisions(t.event, { y: y as never });
+	await vi.advanceTimersByTimeAsync(MEMBERS_BOUND_MS);
+	await first;
+	expect(loads).toBe(1);
+	const second = flags.decisions(t.event, { z: z as never });
+	await vi.advanceTimersByTimeAsync(MEMBERS_BOUND_MS);
+	await second;
+	expect(loads).toBe(1);
+	await t.end();
+	const next = testRequest(flags, { browser: 'v1' });
+	const later = flags.decisions(next.event, { y: y as never });
+	await vi.advanceTimersByTimeAsync(MEMBERS_BOUND_MS);
+	await later;
+	expect(loads).toBe(2);
+	await next.end();
+});

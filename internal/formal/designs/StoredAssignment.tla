@@ -6,8 +6,9 @@
 \* Two declaring modules, A and B, declare the sticky members a and b; x is a name no module
 \* declares any more, and p is a pure flag. The visitor's `og-a` starts holding b and x, signed by
 \* the first secret or forged. Each request (the app's step) runs on route A or B: its module is
-\* evaluated if it has not run, then the request decides its route's member and the pure flag, and
-\* writes `og-a`: signed with the current secret, the decided entry stamped this week, cleanup
+\* evaluated if it has not run, then the request decides its route's member and the pure flag, and,
+\* when it records (a new variant or revision for its member: a forged cookie and an entry to clean
+\* up wait for a record, §9.2), writes `og-a`: signed with the current secret, the entry, cleanup
 \* (names not in the complete catalog, only once the members load is complete), then the bound
 \* (oldest stamp first, ties by name; never the entry decided now). The edge, seeing the same
 \* request, extracts the member's entry with `readEntry` and decides the pure flag with
@@ -18,13 +19,18 @@
 \* top level may await `catalog()` (the app's choice, at the start): reached from the load, it
 \* throws at once; reached from B's own route before the load finished (route-first), it joins a
 \* load that waits on B, which settles only at the load's bound: incomplete, B's wait throws, and the
-\* next request loads again.
+\* next request loads again: a request that started a load decides under that load's outcome.
 \*
 \* Not modelled: age-out (`idleWeeks`, a write dropping stale stamps works like the bound), the byte
 \* bound (`maxBytes`, one more count), the once-a-week restamp, `changes` and `'active'` (they read
 \* the catalog as cleanup does), a forged cookie's warning, and a pure flag's program (one function
 \* of the key stands for it).
 EXTENDS Prelude, Planted
+
+\* Keys: the browser keys a request may carry (the pure flag decides 2 treat, and the planted
+\* source_form_drifts errs at 1). Changes: the world's changes between requests ("rotate",
+\* "revise", "week"). Awaits: whether B's top level awaits `catalog()` (both, by default).
+CONSTANTS Keys, Changes, Awaits
 
 Modules == {"A", "B"}
 NameOf(m) == IF m = "A" THEN "a" ELSE "b"
@@ -34,7 +40,6 @@ Names == Declared \cup PureNames \cup {"x"}
 \* The order ties break in: the lower drops first.
 Rank == [m \in Names |-> CASE m = "a" -> 1 [] m = "b" -> 2 [] m = "x" -> 3 [] OTHER -> 4]
 Variants == {"control", "treat"}
-Keys == 0..2
 MaxEntries == 2
 
 Off == [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]
@@ -46,11 +51,12 @@ Start == [m \in Names |-> IF m \in {"b", "x"} THEN Kept("treat") ELSE Off]
 \* declaring module: "unrun", "evaluating", "done", "threw". ld: the members load ("idle",
 \* "loading", "complete", "incomplete"). mlist: the modules the load imports. settled: the modules
 \* that had run when the load settled at its bound. waits: B's top level awaits `catalog()`. wt:
-\* that wait: "none", "route" or "load" (waiting, reached from there), "threw". last: what
-\* the last request read, decided and wrote.
-VARIABLES gen, rv, now, ck, mods, ld, mlist, settled, waits, wt, last
+\* that wait: "none", "route" or "load" (waiting, reached from there), "threw". pend: a request
+\* that started the members load waits on it (its session reads that load's outcome; a later
+\* session loads again). last: what the last request read, decided and wrote.
+VARIABLES gen, rv, now, ck, mods, ld, mlist, settled, waits, wt, pend, last
 
-vars == <<gen, rv, now, ck, mods, ld, mlist, settled, waits, wt, last>>
+vars == <<gen, rv, now, ck, mods, ld, mlist, settled, waits, wt, pend, last>>
 
 P == INSTANCE StoredAssignmentPromise
 
@@ -67,8 +73,9 @@ Init ==
     /\ ld = "idle"
     /\ mlist = {}
     /\ settled = {}
-    /\ waits \in BOOLEAN
+    /\ waits \in Awaits
     /\ wt = "none"
+    /\ pend = FALSE
     /\ last = None
 
 Listed == {gen, gen - 1} \ {0}
@@ -107,7 +114,7 @@ Runs(r) == mods[r] = "done" \/ (mods[r] = "unrun" /\ ~Waits(r))
 
 \* A request on route r, whose browser key is k, with vf the variant its member decides fresh.
 Request(r, k, vf) ==
-    /\ ld \in {"complete", "incomplete"}
+    /\ ld = "complete" \/ (ld = "incomplete" /\ pend)
     /\ Runs(r)
     /\ LET n == NameOf(r)
            e == ck.es[n]
@@ -119,28 +126,36 @@ Request(r, k, vf) ==
            used == reads /\ e.on /\ (fit \/ Bug("revision_ignored"))
            v == IF used THEN e.v ELSE vf
            base == IF reads THEN ck.es ELSE [m \in Names |-> Off]
+           same == base[n].on /\ base[n].v = v /\ base[n].r = rv[n]
            set == [m \in Names |->
-                     IF m = n THEN [on |-> TRUE, v |-> v, r |-> rv[n], wk |-> now]
+                     IF m = n THEN (IF same THEN base[n] ELSE [on |-> TRUE, v |-> v, r |-> rv[n], wk |-> now])
                      ELSE IF m \in PureNames /\ Bug("pure_recorded")
                      THEN [on |-> TRUE, v |-> PureOf(k), r |-> 1, wk |-> now]
                      ELSE base[m]]
-           cleaned == IF Acts THEN {m \in Names \ PureNames : set[m].on /\ m \notin Catalog} ELSE {}
+           writes == set # base
+           cleaned == IF writes /\ Acts THEN {m \in Names \ PureNames : set[m].on /\ m \notin Catalog} ELSE {}
            ext == IF e.on /\ (e.r = rv[n] \/ Bug("entry_parse_drifts"))
                   THEN (IF Bug("stamp_in_key") THEN <<e.v, e.wk>> ELSE <<e.v>>)
                   ELSE <<>>
-       IN /\ ck' = [sig |-> gen,
-                    es |-> Bound([m \in Names |-> IF m \in cleaned THEN Off ELSE set[m]], n)]
+       IN /\ ck' = IF writes
+                   THEN [sig |-> gen,
+                         es |-> Bound([m \in Names |-> IF m \in cleaned THEN Off ELSE set[m]], n)]
+                   ELSE ck
           /\ last' = [kind |-> "request", n |-> n, v |-> v, used |-> used, fit |-> fit,
                       listed |-> listed, cleaned |-> cleaned, ext |-> ext,
                       org |-> IF fit THEN <<e.v>> ELSE <<>>, pf |-> PureOf(k), ps |-> SourceOf(k)]
     /\ mods' = [mods EXCEPT ![r] = "done"]
+    /\ pend' = FALSE
     /\ UNCHANGED <<gen, rv, now, ld, mlist, settled, waits, wt>>
 
-\* The first request (or the next one, after an incomplete load) starts the members load.
+\* The first request (or the next one, after an incomplete load) starts the members load, and waits
+\* on it.
 Load ==
     /\ ld \in {"idle", "incomplete"}
+    /\ ~pend
     /\ ld' = "loading"
     /\ mlist' = Members
+    /\ pend' = TRUE
     /\ UNCHANGED <<gen, rv, now, ck, mods, settled, waits, wt, last>>
 
 \* B's own route runs it before the load has finished (once complete, the load has run B); its top
@@ -154,22 +169,29 @@ RouteFirst ==
     /\ IF ld = "loading" THEN UNCHANGED <<ld, mlist>>
        ELSE /\ ld' = "loading"
             /\ mlist' = Members
-    /\ UNCHANGED <<gen, rv, now, ck, settled, waits, last>>
+    /\ UNCHANGED <<gen, rv, now, ck, settled, waits, pend, last>>
 
+\* The world changes between requests: never while a request waits on the members load.
 Rotate ==
+    /\ "rotate" \in Changes
+    /\ ~pend
     /\ gen = 1
     /\ gen' = 2
-    /\ UNCHANGED <<rv, now, ck, mods, ld, mlist, settled, waits, wt, last>>
+    /\ UNCHANGED <<rv, now, ck, mods, ld, mlist, settled, waits, wt, pend, last>>
 
 Revise(n) ==
+    /\ "revise" \in Changes
+    /\ ~pend
     /\ rv[n] = 1
     /\ rv' = [rv EXCEPT ![n] = 2]
-    /\ UNCHANGED <<gen, now, ck, mods, ld, mlist, settled, waits, wt, last>>
+    /\ UNCHANGED <<gen, now, ck, mods, ld, mlist, settled, waits, wt, pend, last>>
 
 Week ==
+    /\ "week" \in Changes
+    /\ ~pend
     /\ now = 0
     /\ now' = 1
-    /\ UNCHANGED <<gen, rv, ck, mods, ld, mlist, settled, waits, wt, last>>
+    /\ UNCHANGED <<gen, rv, ck, mods, ld, mlist, settled, waits, wt, pend, last>>
 
 App ==
     \/ \E r \in Modules, k \in Keys, vf \in Variants : Request(r, k, vf)
@@ -193,14 +215,14 @@ Import(m) ==
                  /\ wt' = "threw"
        ELSE /\ mods' = [mods EXCEPT ![m] = "done"]
             /\ UNCHANGED wt
-    /\ UNCHANGED <<gen, rv, now, ck, ld, mlist, settled, waits, last>>
+    /\ UNCHANGED <<gen, rv, now, ck, ld, mlist, settled, waits, pend, last>>
 
 \* Every listed module has settled: the load is complete.
 Settle ==
     /\ ld = "loading"
     /\ \A m \in mlist : mods[m] \in {"done", "threw"}
     /\ ld' = "complete"
-    /\ UNCHANGED <<gen, rv, now, ck, mods, mlist, settled, waits, wt, last>>
+    /\ UNCHANGED <<gen, rv, now, ck, mods, mlist, settled, waits, wt, pend, last>>
 
 \* The load's bound: a module it imports is still evaluating, so the load settles incomplete,
 \* naming it, and the `catalog()` waiting there throws (with catalog_waits_route_first, there is no
@@ -213,7 +235,7 @@ Expire ==
     /\ settled' = {m \in mlist : mods[m] = "done"}
     /\ mods' = [m \in Modules |-> IF mods[m] = "evaluating" THEN "threw" ELSE mods[m]]
     /\ wt' = IF wt \in {"route", "load"} THEN "threw" ELSE wt
-    /\ UNCHANGED <<gen, rv, now, ck, mlist, waits, last>>
+    /\ UNCHANGED <<gen, rv, now, ck, mlist, waits, pend, last>>
 
 \* What is owed: the members load settles, complete or at its bound.
 Owers == {"load"}

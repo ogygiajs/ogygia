@@ -216,11 +216,20 @@ const DEVTOOLS_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/insights/src/page-insights.ts'
 ]);
 
-/** The code the flags' rig (FlagDecide) drives: its walks from where each planted bug forks and its
- *  walks told apart run only in `formal-rig`, so a change to it runs that job too. */
+/** The code the flags' rigs (BatchAsk, ExperimentFloor, StoredAssignment, FlagDecide) drive: their
+ *  walks from where each planted bug forks and their walks told apart run only in `formal-rig`, so a
+ *  change to it runs that job too. */
 const FLAGS_RIG_CODE: ReadonlySet<string> = new Set([
-	'packages/flags/src/index.ts',
-	'packages/flags/src/source-health.ts'
+	'packages/flags/src/session.ts',
+	'packages/flags/src/instance.ts',
+	'packages/flags/src/model.ts',
+	'packages/flags/src/pure-core.ts',
+	'packages/flags/src/pure.ts',
+	'packages/flags/src/stored.ts',
+	'packages/flags/src/overrides.ts',
+	'packages/flags/src/builtins.ts',
+	'packages/flags/src/testing.ts',
+	'packages/flags/src/testing-app.ts'
 ]);
 
 /** The code the image build end's rig (ImageBuildEnd) drives: its walks from where each planted bug

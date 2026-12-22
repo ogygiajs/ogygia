@@ -6,6 +6,7 @@ It breaks CleanupIndependentOfLoadOrder.
      mods = [A |-> "unrun", B |-> "unrun"]
      ck = [sig |-> 0, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
      now = 0
+     pend = FALSE
      mlist = {}
      settled = {}
      rv = [a |-> 1, b |-> 1]
@@ -16,6 +17,8 @@ It breaks CleanupIndependentOfLoadOrder.
 2. Load.
      ld: "idle"
        -> "loading"
+     pend: FALSE
+       -> TRUE
 3. Owed by.
      ld: "loading"
        -> "complete"
@@ -24,5 +27,7 @@ It breaks CleanupIndependentOfLoadOrder.
        -> [A |-> "done", B |-> "unrun"]
      ck: [sig |-> 0, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
        -> [sig |-> 1, es |-> [x |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     pend: TRUE
+       -> FALSE
      last: [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
        -> [v |-> "control", kind |-> "request", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {"a"}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]

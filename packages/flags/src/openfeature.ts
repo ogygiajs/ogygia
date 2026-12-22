@@ -1,88 +1,181 @@
-import type { FlagSource, FlagQuery, Resolved, CtxLike } from './index.ts';
-import { source_failed } from './source-health.ts';
+/**
+ * `@ogygia/flags/openfeature` (§4.2, §6.4): an adapter over the app's own OpenFeature client. ogygia
+ * depends on no vendor SDK: the client is typed by the slice used.
+ *
+ * @packageDocumentation
+ */
+import type { Scope } from '@ogygia/machine';
+import { OF_ANSWER } from './tables.ts';
+import type { Adapter, Answers, EvalContext, FlagEvent, Handles, Needs, Query } from './types.ts';
 
-export { ofrep, type OfrepOptions } from './ofrep.ts';
-
-/** The slice of the OpenFeature server `Client` we use — structural, so any SDK version fits. */
-export interface OpenFeatureClientLike {
-	getBooleanValue(
-		flagKey: string,
-		defaultValue: boolean,
-		context?: EvaluationContextLike
-	): Promise<boolean>;
-	getStringValue(
-		flagKey: string,
-		defaultValue: string,
-		context?: EvaluationContextLike
-	): Promise<string>;
-	/** Optional: variants that carry a config payload read via `.value(c)`. */
-	getObjectValue?<T>(flagKey: string, defaultValue: T, context?: EvaluationContextLike): Promise<T>;
+/** An OpenFeature evaluation's details (the fields used). */
+export interface EvaluationDetailsLike<T> {
+	readonly value: T;
+	readonly variant?: string;
+	readonly reason?: string;
+	readonly errorCode?: string;
 }
 
+/** An OpenFeature evaluation context. */
 export interface EvaluationContextLike {
 	targetingKey?: string;
 	[k: string]: unknown;
 }
 
+/** The slice of the OpenFeature server `Client` used: structural, so any SDK version fits. */
+export interface OpenFeatureClientLike {
+	getBooleanDetails(
+		key: string,
+		fallback: boolean,
+		context?: EvaluationContextLike
+	): Promise<EvaluationDetailsLike<boolean>>;
+	getStringDetails(
+		key: string,
+		fallback: string,
+		context?: EvaluationContextLike
+	): Promise<EvaluationDetailsLike<string>>;
+	getObjectDetails?(
+		key: string,
+		fallback: unknown,
+		context?: EvaluationContextLike
+	): Promise<EvaluationDetailsLike<unknown>>;
+	track?(name: string, context?: EvaluationContextLike, details?: Record<string, unknown>): void;
+	addHandler?(
+		event: string,
+		handler: (details?: { flagsChanged?: readonly string[] }) => void
+	): void;
+	removeHandler?(
+		event: string,
+		handler: (details?: { flagsChanged?: readonly string[] }) => void
+	): void;
+}
+
+/** `openfeature()`'s options (§4.2). */
 export interface OpenFeatureOptions {
-	/** Build the OpenFeature evaluation context from the request (default: visitor `sub`, else
-	 *  an anonymous visitor's `vid` → `targetingKey`, plus every own key of `c.visitor`). */
-	context?: (c: CtxLike) => EvaluationContextLike;
-	/** Also pull each flag's object value as the `.value(c)` payload (one extra eval per flag).
-	 *  Off by default — most flags are variant-only. */
+	name?: string;
+	timeout?: number;
+	needs?: Needs;
+	handles?: Handles;
+	/** The evaluation context (default: `targetingKey` from the bucketing key the query names, and
+	 *  the traits). */
+	context?: (c: EvalContext<Record<string, unknown>>, q: Query) => EvaluationContextLike;
+	/** Also read each answer's object value as its payload. */
 	values?: boolean;
+	/** Forward `flags.track` events to `client.track`. */
+	track?: boolean;
+	/** Push names from the provider's configuration-changed event (whether a provider emits it is
+	 *  per provider). */
+	changes?: boolean;
 }
 
-function default_context(c: CtxLike): EvaluationContextLike {
-	const key = c.visitor?.sub || c.visitor?.vid;
-	return { ...c.visitor, ...(key ? { targetingKey: key } : {}) };
+const CHANGED_EVENT = 'PROVIDER_CONFIGURATION_CHANGED';
+
+function default_context(c: EvalContext<Record<string, unknown>>, q: Query): EvaluationContextLike {
+	const key = q.identity === 'user' ? c.identity.key.user : c.identity.key.browser;
+	return { ...c.traits, ...(key ? { targetingKey: key } : {}) };
 }
 
-/**
- * A flag source over the app's own OpenFeature client (any provider; ogygia depends on no vendor
- * SDK). One evaluation per declared flag per request: a boolean flag asks with `false` as its
- * default (a missing key never turns a feature on), a variant flag with its first variant. One
- * flag whose evaluation throws falls to its native rule and is said; the others keep the answer.
- * After the one await, a decided flag reads like a native one.
- *
- *   import { OpenFeature } from '@openfeature/server-sdk';
- *   import { decide } from '@ogygia/flags';
- *   import { openfeature } from '@ogygia/flags/openfeature';
- *   decide({ source: openfeature(OpenFeature.getClient()) });
- */
-export function openfeature(
-	client: OpenFeatureClientLike,
-	opts: OpenFeatureOptions = {}
-): FlagSource {
+function value_kind(v: unknown, q: Query): 'boolean' | 'declared' | 'other' {
+	if (typeof v === 'boolean') return 'boolean';
+	return typeof v === 'string' && q.variants.includes(v) ? 'declared' : 'other';
+}
+
+/** An adapter over an OpenFeature client: `decide`, plus `track` and `changes` when asked. Answers
+ *  are mapped by `OF_ANSWER`: an error is no answer; `DEFAULT` is an answer. */
+export function openfeature(client: OpenFeatureClientLike, opts: OpenFeatureOptions = {}): Adapter {
 	const ctx_of = opts.context ?? default_context;
-	return async (queries: FlagQuery[], c: CtxLike): Promise<Record<string, Resolved>> => {
-		const context = ctx_of(c);
-		const out: Record<string, Resolved> = {};
+	const run = async (
+		queries: readonly Query[],
+		c: EvalContext<Record<string, unknown>>
+	): Promise<Answers> => {
+		const out: Record<string, Answers[string]> = {};
 		await Promise.all(
 			queries.map(async (q) => {
-				try {
-					if (q.kind === 'boolean') {
-						const on = await client.getBooleanValue(q.name, false, context);
-						out[q.name] = on ? 'on' : 'off';
-					} else {
-						const variant = await client.getStringValue(q.name, q.variants[0], context);
-						out[q.name] = variant;
-					}
-					if (opts.values && client.getObjectValue) {
-						const value = await client.getObjectValue(q.name, undefined, context);
-						if (value !== undefined) {
-							const prev = out[q.name];
-							out[q.name] = {
-								variant: typeof prev === 'string' ? prev : q.variants[0],
-								value
-							};
-						}
-					}
-				} catch (error) {
-					source_failed(c.request, error);
+				const context = ctx_of(c, q);
+				const boolean = q.kind === 'boolean';
+				const d = boolean
+					? await client.getBooleanDetails(q.name, false, context)
+					: await client.getStringDetails(q.name, q.variants[0]!, context);
+				const plan = OF_ANSWER.decide({
+					error: d.errorCode !== undefined || d.reason === 'ERROR',
+					kind: boolean ? 'boolean' : 'variant',
+					value: value_kind(d.value, q),
+					variant: d.variant !== undefined && q.variants.includes(d.variant) ? 'declared' : 'other'
+				});
+				if (plan === 'none') return;
+				let variant: string;
+				if (plan === 'from-value' && boolean) variant = d.value ? 'on' : 'off';
+				else if (plan === 'from-value') variant = String(d.value);
+				else if (plan === 'from-variant') variant = d.variant!;
+				else variant = String(d.variant ?? d.value);
+				let value: unknown;
+				if (opts.values && client.getObjectDetails) {
+					const o = await client.getObjectDetails(q.name, undefined, context);
+					if (o.errorCode === undefined && o.reason !== 'ERROR') value = o.value;
 				}
+				out[q.name] = {
+					variant,
+					...(value !== undefined ? { value } : {}),
+					...(d.reason ? { reason: d.reason } : {}),
+					...(d.variant ? { vendorId: d.variant } : {})
+				};
 			})
 		);
 		return out;
 	};
+	const a: Record<string, unknown> = {
+		name: opts.name ?? 'openfeature',
+		decide: {
+			...(opts.handles ? { handles: opts.handles } : {}),
+			needs: opts.needs ?? 'identity',
+			...(opts.timeout !== undefined ? { timeout: opts.timeout } : {}),
+			run
+		}
+	};
+	if (opts.track && client.track) {
+		const track = client.track.bind(client);
+		a.track = {
+			send: async (events: readonly FlagEvent[]) => {
+				for (const e of events)
+					if (e.kind === 'track')
+						track(
+							e.name,
+							{ targetingKey: e.identity.sub ?? e.identity.vid },
+							{ ...(e.value !== undefined ? { value: e.value } : {}), ...e.props }
+						);
+			}
+		};
+	}
+	if (opts.changes && client.addHandler && client.removeHandler) {
+		const add = client.addHandler.bind(client);
+		const remove = client.removeHandler.bind(client);
+		a.changes = { watch: (owner: Scope) => changes_of(add, remove, owner) };
+	}
+	return a as unknown as Adapter;
+}
+
+async function* changes_of(
+	add: NonNullable<OpenFeatureClientLike['addHandler']>,
+	remove: NonNullable<OpenFeatureClientLike['removeHandler']>,
+	owner: Scope
+): AsyncIterable<readonly string[]> {
+	const queue: (readonly string[])[] = [];
+	let wake: (() => void) | null = null;
+	const handler = (details?: { flagsChanged?: readonly string[] }) => {
+		if (details?.flagsChanged?.length) queue.push(details.flagsChanged);
+		wake?.();
+	};
+	add(CHANGED_EVENT, handler);
+	owner.defer(() => {
+		remove(CHANGED_EVENT, handler);
+		wake?.();
+	});
+	while (!owner.closed) {
+		if (queue.length) {
+			yield queue.shift()!;
+			continue;
+		}
+		await new Promise<void>((resolve) => (wake = resolve));
+		wake = null;
+	}
 }

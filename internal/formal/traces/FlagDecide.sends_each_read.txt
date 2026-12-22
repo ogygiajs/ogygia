@@ -45,8 +45,6 @@ It breaks SentOnce.
        -> "treat"
      noted: 0
        -> 1
-     car: "none"
-       -> "control"
      sent: 0
        -> 1
      got: "none"
