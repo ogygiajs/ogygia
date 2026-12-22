@@ -246,3 +246,7 @@ expect_type<Equal<Params<'/[[lang]]/docs'>, { lang?: string }>>(true);
 expect_type<Equal<Params<'/files/[...rest]'>, { rest: string }>>(true);
 expect_type<Equal<Params<'/report/[id].json'>, { id: string }>>(true);
 expect_type<Equal<Params<'/about'>, {}>>(true);
+
+// A router with layouts is a `Router`: what takes any router (federation's `expose`) takes it.
+import type { Router } from '../src/index.ts';
+expect_type<typeof app extends Router ? true : false>(true);
