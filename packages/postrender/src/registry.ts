@@ -246,7 +246,9 @@ export function store_get(runtime: Runtime, key: string): Promise<PostrenderEntr
 	return guarded('get', key, () => runtime.store.get(key), null);
 }
 
-/** Write `entry` under `key`: true when the store took it (its failure is said, never thrown). */
+/** Write `entry` under `key`: true when the store answered that it took it; false when the put
+ *  failed, which may still have landed (a reply lost after the write), so a stale render's page is
+ *  taken back out either way (#3083). Its failure is said, never thrown. */
 export function store_put(
 	runtime: Runtime,
 	key: string,
@@ -278,8 +280,9 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * the next render stores. An invalidation that starts while the write is out ends the render's
  * flight (it may have read what the invalidation changes), and its evict may run before the write
  * lands: the page is then taken back out, through the same tried-again evict a post waits for.
- * `'kept'` when it stays stored; `'evict-out'` when an evict of the page was out; `'not-kept'` when
- * its flight was stale or the store refused the write.
+ * A put that fails may still have landed, so a stale render's page is taken back out whatever the
+ * put answered (#3083). `'kept'` when it stays stored; `'evict-out'` when an evict of the page was
+ * out; `'not-kept'` when its flight was stale or the put failed.
  *
  * From the moment its flight goes stale until that evict ends, the page is RETRACTING: what the
  * store holds for it may be the page from before the invalidation, so no hit is served from it
@@ -308,8 +311,8 @@ async function write_render(
 	options: PostrenderPutOptions,
 	flight: Flight
 ): Promise<boolean> {
-	if (!(await store_put(runtime, key, entry, options))) return false;
-	if (!flight.stale) return true;
+	const stored = await store_put(runtime, key, entry, options);
+	if (!flight.stale) return stored;
 	const mark = store_health.now;
 	if (await self_evicts.put({ runtime, key })) store_answered(mark, 'writes');
 	return false;
