@@ -1,0 +1,36 @@
+TagIndex, with the planted bug unfiled: a put stores the page without filing it under the source its render read, so a clear of that source misses it
+It breaks Filed.
+
+1. It starts.
+     rcall = "none"
+     rcame = 0
+     rstale = FALSE
+     pph = <<"idle", "idle">>
+     pv = <<0, 0>>
+     rph = "idle"
+     rtag = "none"
+     rv = 0
+     npubs = 0
+     ver = [t1 |-> 0, t2 |-> 0]
+     ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+     page = [tag |-> "none", v |-> 0]
+     gets = 0
+     idx = [t1 |-> FALSE, t2 |-> FALSE]
+     ptag = <<"none", "none">>
+2. Miss.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     gets: 0
+       -> 1
+3. Owed by.
+     rcall: "none"
+       -> "sent"
+     rph: "render"
+       -> "put"
+4. Owed by.
+     rcall: "sent"
+       -> "landed"
+     page: [tag |-> "none", v |-> 0]
+       -> [tag |-> "t1", v |-> 0]

@@ -1,0 +1,91 @@
+TagIndex, with the planted bug old_tags_kept: a put files the page under the sources its render read and leaves it in the tag sets of the sources an earlier render read, so a clear of a source the stored page no longer reads clears it
+It breaks OnlyItsPages. Main still has this bug: #0.
+
+1. It starts.
+     rcall = "none"
+     rcame = 0
+     rstale = FALSE
+     pph = <<"idle", "idle">>
+     pv = <<0, 0>>
+     rph = "idle"
+     rtag = "none"
+     rv = 0
+     npubs = 0
+     ver = [t1 |-> 0, t2 |-> 0]
+     ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+     page = [tag |-> "none", v |-> 0]
+     gets = 0
+     idx = [t1 |-> FALSE, t2 |-> FALSE]
+     ptag = <<"none", "none">>
+2. Miss.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     gets: 0
+       -> 1
+3. Owed by.
+     rcall: "none"
+       -> "sent"
+     rph: "render"
+       -> "put"
+4. Publish.
+     rstale: FALSE
+       -> TRUE
+     pph: <<"idle", "idle">>
+       -> <<"sent", "idle">>
+     pv: <<0, 0>>
+       -> <<1, 0>>
+     npubs: 0
+       -> 1
+     ver: [t1 |-> 0, t2 |-> 0]
+       -> [t1 |-> 1, t2 |-> 0]
+     ptag: <<"none", "none">>
+       -> <<"t1", "none">>
+5. Owed by.
+     rcall: "sent"
+       -> "landed"
+     page: [tag |-> "none", v |-> 0]
+       -> [tag |-> "t1", v |-> 0]
+     idx: [t1 |-> FALSE, t2 |-> FALSE]
+       -> [t1 |-> TRUE, t2 |-> FALSE]
+6. Owed by.
+     rcall: "landed"
+       -> "sent"
+     rph: "put"
+       -> "back"
+7. Owed by.
+     rcall: "sent"
+       -> "landed"
+     page: [tag |-> "t1", v |-> 0]
+       -> [tag |-> "none", v |-> 0]
+8. Owed by.
+     rcall: "landed"
+       -> "none"
+     rstale: TRUE
+       -> FALSE
+     rph: "back"
+       -> "idle"
+     rtag: "t1"
+       -> "none"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
+9. Miss.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t2"
+     gets: 1
+       -> 2
+10. Owed by.
+     rcall: "none"
+       -> "sent"
+     rph: "render"
+       -> "put"
+11. Owed by.
+     rcall: "sent"
+       -> "landed"
+     page: [tag |-> "none", v |-> 0]
+       -> [tag |-> "t2", v |-> 0]
+     idx: [t1 |-> TRUE, t2 |-> FALSE]
+       -> [t1 |-> TRUE, t2 |-> TRUE]
