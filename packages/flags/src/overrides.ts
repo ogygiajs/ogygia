@@ -14,7 +14,8 @@ import { warn } from './messages.ts';
 import type { PersistLine } from '@ogygia/core/plugin';
 import { BUILTIN } from './stored.ts';
 import type { Adapter, Answers, QaAs, Query } from './types.ts';
-import { b64url, cookie_of, fail, from_b64url, is_dev, secrets_of } from './util.ts';
+import { b64url, cookie_of, fail, from_b64url, secrets_of } from './util.ts';
+import { isDevServer } from '@ogygia/core/plugin/utils';
 
 /** The `overrides()` adapter's config. */
 export const OVERRIDES: unique symbol = Symbol.for('ogygia.flags.overrides');
@@ -72,7 +73,7 @@ export function overrides_config(opts: OverridesOptions): OverridesConfig {
 	if (cookie !== false && secrets.length === 0)
 		fail('flags_secret_missing', { adapter: 'overrides' });
 	return {
-		allow: opts.allow ?? (() => is_dev()),
+		allow: opts.allow ?? (() => isDevServer()),
 		param: opts.param ?? 'og-exp',
 		cookie,
 		as: opts.as === true,

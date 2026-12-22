@@ -25,18 +25,19 @@ import {
 	type Say,
 	type Scope
 } from '@ogygia/machine';
-import {
-	ownerHandle,
-	type Carrier,
-	type PersistLine,
-	type ServerApp,
-	type VaryOwner,
-	type VaryOwnerHandle,
-	type VidMint,
-	type View
+import type {
+	Carrier,
+	PersistLine,
+	ServerApp,
+	VaryOwner,
+	VaryOwnerHandle,
+	VidMint,
+	View
 } from '@ogygia/core/plugin';
+import { isDevServer, ownerHandle } from '@ogygia/core/plugin/utils';
 import type { READ as CORE_READ } from '@ogygia/core/server';
 import { warn } from './messages.ts';
+import { MEMBERS_KEY } from './members-id.ts';
 import {
 	floor,
 	hundredths,
@@ -105,6 +106,16 @@ export type MembersModule = {
 	readonly modules: Readonly<Record<string, () => Promise<unknown>>>;
 	readonly snapshot?: unknown;
 };
+/** The members module's import that `flags()` left in the app's code (`MEMBERS_KEY`); with no
+ *  `flags()` in the Vite config there is none, and the load fails saying so. */
+function registered_members(): Promise<MembersModule> {
+	const load = (globalThis as Record<symbol, unknown>)[Symbol.for(MEMBERS_KEY)];
+	if (typeof load !== 'function')
+		return Promise.reject(
+			new Error('no members module: list `flags()` from @ogygia/flags/vite in the Vite config')
+		);
+	return (load as () => Promise<MembersModule>)();
+}
 /** A members load: `complete`, or `incomplete` with the modules still evaluating at the bound. */
 export type MembersLoad =
 	| { readonly state: 'complete' }
@@ -289,7 +300,7 @@ export class FlagsInstance implements Inst {
 		this.#vendor_handles = this.adapters
 			.filter((a) => (a as { decide?: unknown }).decide && builtin_of(a) === undefined)
 			.map((a) => (a as { decide: { handles?: Handles } }).decide.handles);
-		this.#members_loader = () => import('virtual:ogygia/flags-members');
+		this.#members_loader = registered_members;
 		this.#members = this.scope.adopt(
 			flights({
 				name: 'flags members',
@@ -963,7 +974,7 @@ export class FlagsInstance implements Inst {
 	}
 
 	#allowed(event: { request: Request }): boolean {
-		if (this.dev) return true;
+		if (isDevServer()) return true;
 		const c = this.overrides;
 		if (!c) return false;
 		const s = this.session_of(event);

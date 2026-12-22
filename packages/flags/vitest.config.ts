@@ -20,14 +20,8 @@ const FORMAL_RIG_FILES = [
 export default mergeConfig(
 	defineConfig(pluginTests()),
 	defineConfig({
-		resolve: {
-			alias: {
-				'virtual:ogygia/flags-members': fileURLToPath(
-					new URL('test/members-stub.ts', import.meta.url)
-				)
-			}
-		},
 		test: {
+			setupFiles: [fileURLToPath(new URL('test/members-stub.ts', import.meta.url))],
 			exclude: [
 				...configDefaults.exclude,
 				...(process.env.OGYGIA_FORMAL_RIG === '1' ? [] : FORMAL_RIG_FILES)

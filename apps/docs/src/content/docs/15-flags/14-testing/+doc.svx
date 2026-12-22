@@ -161,7 +161,7 @@ adapterContract(flagService, {
 });
 ```
 
-It checks that the signal is honoured and the timeout holds, that only queried names are answered and unknown ones ignored, that `record` sets only the adapter's own cookies, that `context` returns only `provides`, that `track` sends the same idempotency key and event ids on a retry, and that `changes` ends when its owner closes. `cases` also takes `cookies`, `traits`, a `sink` that answers the adapter's fetches, and `slow` for an adapter whose timeout test needs a real wait.
+It checks that the signal is honoured and the timeout holds, that only queried names are answered and unknown ones ignored, that `record` sets only the adapter's own cookies, that `context` returns only `provides`, that `track` sends the same idempotency key and event ids on a retry, and that `changes` ends when its owner closes. `cases` also takes `cookies`, `traits`, a `sink` that answers the adapter's fetches, `withFetch` (the adapter made with a given `fetch`, for one that posts through its own rather than the global one), and `slow` for an adapter whose timeout test needs a real wait.
 
 ## Inventory {#inventory}
 

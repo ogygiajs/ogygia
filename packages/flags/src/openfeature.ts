@@ -40,14 +40,10 @@ export interface OpenFeatureClientLike {
 		context?: EvaluationContextLike
 	): Promise<EvaluationDetailsLike<unknown>>;
 	track?(name: string, context?: EvaluationContextLike, details?: Record<string, unknown>): void;
-	addHandler?(
-		event: string,
-		handler: (details?: { flagsChanged?: readonly string[] }) => void
-	): void;
-	removeHandler?(
-		event: string,
-		handler: (details?: { flagsChanged?: readonly string[] }) => void
-	): void;
+	/** The handler takes the SDK's event details as `unknown`: each SDK types them wider than the
+	 *  one field read (`flagsChanged`), which the adapter narrows. */
+	addHandler?(event: string, handler: (details?: unknown) => void): void;
+	removeHandler?(event: string, handler: (details?: unknown) => void): void;
 }
 
 /** `openfeature()`'s options (§4.2). */
@@ -161,8 +157,9 @@ async function* changes_of(
 ): AsyncIterable<readonly string[]> {
 	const queue: (readonly string[])[] = [];
 	let wake: (() => void) | null = null;
-	const handler = (details?: { flagsChanged?: readonly string[] }) => {
-		if (details?.flagsChanged?.length) queue.push(details.flagsChanged);
+	const handler = (details?: unknown) => {
+		const names = flags_changed(details);
+		if (names.length) queue.push(names);
 		wake?.();
 	};
 	add(CHANGED_EVENT, handler);
@@ -178,4 +175,13 @@ async function* changes_of(
 		await new Promise<void>((resolve) => (wake = resolve));
 		wake = null;
 	}
+}
+
+/** The flag names a configuration-changed event's details carry: its `flagsChanged` strings. */
+function flags_changed(details: unknown): readonly string[] {
+	const list =
+		details !== null && typeof details === 'object'
+			? (details as { flagsChanged?: unknown }).flagsChanged
+			: undefined;
+	return Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string') : [];
 }

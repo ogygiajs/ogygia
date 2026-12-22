@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { carried, defineAdapter, defineFlags, overrides, stored } from '../src/index.ts';
 import { fakeAdapter, signedFor, splitOf, testRequest } from '../src/testing.ts';
 import { decode } from '../src/stored.ts';
 import { instance_of } from '../src/instance.ts';
+import { dev_server } from './dev-server.ts';
 
 const SECRET = 'test-secret';
 
@@ -324,6 +325,22 @@ describe('views and exposures (§15)', () => {
 		expect(sink.tracked.map((e) => e.identity.vid)).toEqual(['browser-r1', 'browser-r2']);
 	});
 
+	test('a first visit whose every read is forced mints og-vid with its answer, and its exposure names it', async () => {
+		const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const { flags, hero } = make();
+			const t = testRequest(flags, { qa: { set: [hero.force('bold')] } });
+			expect((await flags.read(t.event, { hero })).hero).toBe('bold');
+			const vid = t.answer()['og-vid'];
+			expect(vid).toBeTruthy();
+			const [e] = await t.end();
+			expect(e).toMatchObject({ flag: 'hero', variant: 'bold', identity: { vid } });
+			expect(warned.mock.calls.flat().join('\n')).not.toMatch(/state_after_answer/);
+		} finally {
+			warned.mockRestore();
+		}
+	});
+
 	test('a prefetch view is flagged, a history refetch is no view', async () => {
 		const { flags, vip } = make();
 		const p = testRequest(flags, {
@@ -472,6 +489,10 @@ describe('batching, budget and failure (§5.5, §5.7)', () => {
 });
 
 describe('QA, explain, catalog (§16, §17)', () => {
+	// (on the dev server, where `allow` and `explain` open by default)
+	beforeEach(() => void (dev_server.dev = true));
+	afterEach(() => void (dev_server.dev = false));
+
 	test('qaLink is null unless overrides().allow passes', async () => {
 		const { flags, hero } = make();
 		const t = testRequest(flags, { browser: 'browser-1' });

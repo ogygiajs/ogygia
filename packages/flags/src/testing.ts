@@ -541,6 +541,11 @@ export function adapterContract<T extends Record<string, unknown>>(
 		cookies?: Record<string, string>;
 		traits?: Partial<T>;
 		sink?: (req: Request) => Response | Promise<Response>;
+		/** The adapter made with `fetch`, for one whose `track` posts through its own `fetch` rather
+		 *  than the global one: the `track` test makes it with a `fetch` that `sink` answers. */
+		withFetch?: (
+			fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
+		) => Adapter<T>;
 		slow?: boolean;
 	}
 ): void {
@@ -666,24 +671,26 @@ export function adapterContract<T extends Record<string, unknown>>(
 						owned.some((c) => (c.endsWith('*') ? n.startsWith(c.slice(0, -1)) : c === n))
 					).toBe(true);
 			});
-		const tr = a.track as
-			| {
-					send: (
-						e: readonly FlagEvent[],
-						io: { signal: AbortSignal; idempotencyKey: string }
-					) => Promise<void>;
-			  }
-			| undefined;
-		if (tr && cases.sink)
+		type Send = (
+			e: readonly FlagEvent[],
+			io: { signal: AbortSignal; idempotencyKey: string }
+		) => Promise<void>;
+		const track_of = (x: Adapter<T>) => (x as { track?: { send: Send } }).track;
+		if (track_of(adapter) && cases.sink)
 			test('track sends one idempotency key per batch, the same on a retry', async () => {
 				const keys: (string | null)[] = [];
 				const sink = cases.sink!;
-				vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+				const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 					const req = new Request(input, init);
 					keys.push(req.headers.get('idempotency-key'));
 					return sink(req);
-				});
+				};
+				// (an adapter made with its own fetch is made again with this one; else the global
+				// one is this one for the test's run)
+				const tr = cases.withFetch ? track_of(cases.withFetch(fetch)) : track_of(adapter);
+				if (!cases.withFetch) vi.stubGlobal('fetch', fetch);
 				try {
+					expect(tr, 'withFetch makes an adapter with track').toBeDefined();
 					const e: FlagEvent = {
 						kind: 'track',
 						id: 'e1',
@@ -695,11 +702,11 @@ export function adapterContract<T extends Record<string, unknown>>(
 						path: '/'
 					};
 					// oxlint-disable-next-line ogygia/no-silent-failures -- the stubbed fetch answers nothing real; the test reads the key each send carried
-					await tr.send([e], { signal: scope().signal, idempotencyKey: 'b1' }).catch(() => {});
+					await tr!.send([e], { signal: scope().signal, idempotencyKey: 'b1' }).catch(() => {});
 					// oxlint-disable-next-line ogygia/no-silent-failures -- as above
-					await tr.send([e], { signal: scope().signal, idempotencyKey: 'b1' }).catch(() => {});
+					await tr!.send([e], { signal: scope().signal, idempotencyKey: 'b1' }).catch(() => {});
 				} finally {
-					vi.unstubAllGlobals();
+					if (!cases.withFetch) vi.unstubAllGlobals();
 				}
 				expect(keys.length).toBeGreaterThan(0);
 				expect(new Set(keys).size).toBe(1);
