@@ -212,7 +212,10 @@ export type BootLink = [
 	sleep_watch: typeof import('./drift-watch.ts').sleep_watch,
 	scrolled: typeof import('./scrolled.ts').scrolled,
 	answer_slots: typeof import('./slot-keep.ts').answer_slots,
-	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots
+	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots,
+	/** the view (./view-id.ts): set only when a plugin turned views on, so a build without views
+	 *  hands the same list it always did ({@link link_boot}) */
+	view?: ViewLink
 ];
 
 /** The boot's link as the page navigation reads it: its own places filled (./lazy-link.ts `nav_link`). */
@@ -230,9 +233,8 @@ const kit_boot = (): { document_has(doc: ParentNode): boolean } => (KIT_PAGES ? 
 const graph_reader = (): typeof register_island_graph =>
 	HAS & F_GRAPH ? register_island_graph : no_graph;
 
-/** A lazy chunk, as the boot imports it: it takes the boot's link (./lazy-link.ts `init`), and the
- *  view when a plugin turned views on (./view-id.ts). */
-export type LazyChunk = { init(link: BootLink, view?: ViewLink): void };
+/** A lazy chunk, as the boot imports it: it takes the boot's link (./lazy-link.ts `init`). */
+export type LazyChunk = { init(link: BootLink): void };
 // views (runtime/view-id.ts): on only when a plugin asked at build time; off, this folds out
 const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
@@ -240,14 +242,15 @@ let made: BootLink | null = null;
 
 /** `chunk`, handed the boot's link: every import of a lazy chunk the boot makes ends here. */
 export function linked<T extends LazyChunk>(chunk: T): T {
-	if (VIEWS) chunk.init(link_boot(), VIEW_LINK);
-	else chunk.init(link_boot());
+	chunk.init(link_boot());
 	return chunk;
 }
 
 /** The boot's link (made on first ask, then the same list): what the boot hands each lazy chunk it
  *  imports. A test that imports a lazy module without booting hands it this too. */
 export function link_boot(): BootLink {
+	// (the view rides at the list's end, past every numbered place: ./lazy-link.ts `view_link`)
+	if (VIEWS && made === null) (made = make_boot_link()).push(VIEW_LINK);
 	return (made ??= make_boot_link());
 }
 
