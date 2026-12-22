@@ -100,5 +100,6 @@ export { hydratedBy } from './hydration-info.ts';
 // touching requestEvent itself.
 export { isOgygiaPage } from './context.ts';
 
-// Flags / rollouts / experiments live in their OWN package: `import { flag, decide } from
-// '@ogygia/flags'` (adapters: '@ogygia/flags/openfeature'), plus `flags()` in the Vite plugins.
+// Flags / rollouts / experiments live in their OWN package: `import { defineFlags } from
+// '@ogygia/flags'` (adapters: '@ogygia/flags/openfeature', '@ogygia/flags/ofrep'), plus `flags()` in
+// the Vite plugins.

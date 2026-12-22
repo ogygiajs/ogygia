@@ -276,7 +276,15 @@ export async function extractModule(moduleId: string, stamp: DistStamp): Promise
 				if (!name || name.startsWith('__') || name.startsWith('#')) continue;
 				const msym = (m as unknown as { symbol?: import('typescript').Symbol }).symbol;
 				const mdoc = msym ? ts.displayPartsToString(msym.getDocumentationComment(checker)) : '';
-				members.push({ name, text: stripJsdoc(stripDeclare(m.getText())), doc: mdoc });
+				const mtext = stripJsdoc(stripDeclare(m.getText()));
+				// (a method's overloads are one member: one heading, their signatures together)
+				const same = members.find((x) => x.name === name);
+				if (same) {
+					same.text = `${same.text}\n${mtext}`;
+					if (!same.doc) same.doc = mdoc;
+					continue;
+				}
+				members.push({ name, text: mtext, doc: mdoc });
 			}
 		} else if (kind === 'function') {
 			text = decls

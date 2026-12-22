@@ -1,0 +1,91 @@
+---
+title: Personalization from an audience
+summary: 'Show a banner by the visitor''s segments from an audience service, and by the country your edge sets in a header: a personalized flag keeps one stored copy per banner, never one per visitor.'
+related:
+  - flags/traits
+  - flags/adapters
+  - flags/caching
+---
+
+A home page shows one of three banners: one for VIP customers, one for visitors in Germany, and none for everyone else. Segments come from an audience service; the country comes from a header your edge sets.
+
+## Traits
+
+```ts title=src/lib/server/flags.ts
+import * as v from 'valibot';
+import { env } from '$env/dynamic/private';
+import { defineFlags, overrides } from '@ogygia/flags';
+import { audiences } from './flags/audiences';
+
+export const flags = defineFlags({
+  id: 'main',
+  traits: {
+    segments: v.array(v.string()),
+    country: { schema: v.pipe(v.string(), v.length(2)), from: { header: 'x-country' } }
+  },
+  adapters: [overrides({ secret: env.FLAGS_SECRET, as: true }), audiences]
+});
+
+export const banner = flags.flag(
+  'banner',
+  { none: 0, vip: 0, de: 0 },
+  {
+    sticky: false,
+    rule: (c) =>
+      c.traits.segments?.includes('vip') ? 'vip' : c.traits.country === 'DE' ? 'de' : 'none'
+  }
+);
+```
+
+The audience adapter fills `segments`. Give it a short timeout: a slow answer reads `none`, which is a fine banner.
+
+```ts title=src/lib/server/flags/audiences.ts
+import { defineAdapter } from '@ogygia/flags';
+
+export const audiences = defineAdapter<{ segments?: string[] }>({
+  name: 'audiences',
+  context: {
+    provides: ['segments'],
+    timeout: 80,
+    async run(identity, io) {
+      if (!identity.vid) return {};
+      return io.once('segments', async () => {
+        const res = await fetch(`https://audiences.example.com/v1/${identity.vid}`, {
+          signal: io.signal
+        });
+        return { segments: ((await res.json()) as { segments: string[] }).segments };
+      });
+    }
+  }
+});
+```
+
+## Read it
+
+```ts title=src/routes/+page.server.ts
+import { banner, flags } from '$lib/server/flags';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+  const { banner: kind } = await flags.read(event, { banner });
+  return { banner: kind };
+};
+```
+
+## How it's cached
+
+The page varies on `flag@main:banner`, which has three values, so the page store keeps at most three copies. The rule is the instance's own code, so before a lookup the page store has the instance decide `banner` for the request again: that runs the audience call, then the rule, and serves the copy for the answer.
+
+The flag has a rule, so it isn't pure, and an edge can't decide it: pages that read it are private at the edge and every request reaches origin. To keep the edge serving most of the page, put the banner in a server island and keep the page around it free of flags.
+
+A rule over `country` alone would be much cheaper: a trait read from a header needs no call, so the lookup costs microseconds.
+
+## Check it
+
+QA a segment without being in it:
+
+```
+https://example.com/?og-as=traits.segments:["vip"]
+```
+
+With `allow` passing, the request renders the VIP banner. It's a forced read, so the page isn't stored ([Overrides and QA](/docs/flags/overrides#forcing-who-the-request-is)).

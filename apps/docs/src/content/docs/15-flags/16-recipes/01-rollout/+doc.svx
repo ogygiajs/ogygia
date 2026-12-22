@@ -1,0 +1,56 @@
+---
+title: Staged rollout
+summary: 'Ship a feature to 5% of browsers, then 25%, then everyone, without moving anyone who already has it, and turn it off for everyone in one change if it breaks.'
+related:
+  - flags/declaring
+  - flags/caching
+  - flags/recipes/kill-switch
+---
+
+A new search page goes out in stages. A rollout is a boolean flag with a percentage:
+
+```ts title=src/lib/server/flags.ts
+export const newSearch = flags.flag('new-search', 5, {
+  description: 'The rewritten search page',
+  owner: 'search-team'
+});
+```
+
+5% of browsers read `true`, by a hash of their `og-vid`. The flag has no rule and no adapter can answer it, so it's pure: an edge decides it too, and a page that reads it is stored once for `on` and once for `off`.
+
+```ts title=src/routes/search/+page.server.ts
+import { flags, newSearch } from '$lib/server/flags';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+  const { newSearch: on } = await flags.read(event, { newSearch });
+  return { results: on ? await searchV2(event.url) : await searchV1(event.url) };
+};
+```
+
+Or choose the page itself in the router, so each version is its own route entry:
+
+```ts title=src/lib/server/router.ts
+import { routes, page } from '@ogygia/router';
+import { newSearch } from '$lib/server/flags';
+import SearchV1 from '$lib/views/SearchV1.svelte';
+import SearchV2 from '$lib/views/SearchV2.svelte';
+
+export const router = routes({
+  '/search': page(newSearch.pick({ off: SearchV1, on: SearchV2 }))
+});
+```
+
+## Ramping
+
+Raise the percentage: `5` → `25` → `100`. The browsers already on stay on, since `on` is the bottom of the hash range and raising it only adds visitors. Each deploy keeps a copy per value, so the stored pages stay valid.
+
+Lowering it moves visitors back. A rollout isn't sticky by default: a browser lowered out of it reads `off` on its next request. To keep everyone who had it, declare it `sticky: true` and keep it pure: it then keeps its arm by hash, and [`checkSplit`](/docs/flags/testing#catalog-checks) flags a lowered rollout in CI.
+
+## Rolling back
+
+To turn the feature off for everyone at once, set the percentage to `0` and deploy. For a switch that doesn't need a deploy, decide the flag from a flag service and let its `changes` stream evict the pages that read it ([Kill switch](/docs/flags/recipes/kill-switch)).
+
+## Removing it
+
+Once it's at 100 and stable, delete the flag and the old branch. [`flagInventory()`](/docs/flags/testing#inventory) lists every module that still reads it.

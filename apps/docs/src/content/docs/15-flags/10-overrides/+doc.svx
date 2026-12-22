@@ -1,0 +1,105 @@
+---
+title: Overrides and QA
+summary: 'See any variant on purpose: ?og-exp= forces variants, ?og-as= forces who the request is, a signed QA link does both for someone without access, and explain() shows why each flag decided what it did.'
+related:
+  - flags/adapters
+  - flags/testing
+  - flags/reference/formats
+---
+
+To check a variant you'd otherwise see by chance, force it. The `overrides()` adapter reads forced variants from the URL and from a signed cookie, and it answers before every other step.
+
+```ts title=src/lib/server/flags.ts
+import { env } from '$env/dynamic/private';
+import { defineFlags, overrides } from '@ogygia/flags';
+
+export const flags = defineFlags({
+  id: 'main',
+  adapters: [
+    overrides({
+      secret: env.FLAGS_SECRET,
+      allow: (event) => event.locals.user?.role === 'staff',
+      as: true
+    })
+  ]
+});
+```
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `secret` | required unless `cookie: false` | Signs the cookie and QA links. A list rotates: the first signs, every one verifies. |
+| `allow(event)` | dev only | Who may force with URL parameters, call `explain` and make QA links. |
+| `param` | `'og-exp'` | The URL parameter that forces variants. |
+| `cookie` | `'og-exp'` | The cookie that carries what was forced. `false`: no cookie, so a forced variant lasts one request. |
+| `as` | `false` | Also read `?og-as=`, which forces who the request is. |
+
+## Forcing variants
+
+```
+https://example.com/?og-exp=hero:bold,svc/checkout:on
+```
+
+`og-exp` takes `name:variant` pairs separated by commas. Each pair splits on its last `:`, so a name with a colon, such as an assignment's `cms:a1`, works: `cms:a1:v2`. A name is the member's declared name, with its namespace (`@x/checkout/new-flow:on`). A variant the flag doesn't declare is ignored, and the read goes on to the next step.
+
+A request that `allow` turns down ignores the parameters and says nothing. An allowed request also gets the `og-exp` cookie: signed, `HttpOnly`, for one hour. It carries what you forced to the requests the page makes after it: server islands, data requests, remote functions and edge includes. `?og-exp=` with no value clears it.
+
+A forced read is per visitor: it can't be recomputed before a render, so a page that read one isn't stored. The cookie is a bypass cookie, so an edge never serves its holder a stored copy, and never stores what it sends them.
+
+## Forcing who the request is
+
+With `as: true`, `og-as` forces the request's identity and traits:
+
+```
+https://example.com/?og-as=traits.segments:["vip"],traits.country:DE,holdout:1
+```
+
+| Key | What it forces |
+| --- | --- |
+| `traits.<name>:<value>` | A trait. The value is read as JSON when it parses, and as text otherwise. Forced traits replace every context adapter for the request. |
+| `holdout:1` or `holdout:0` | In or out of every holdout. |
+| `fresh:1` | A new visitor: a random key for the link, no stored entries read or written. |
+
+Every decision on an `og-as` request is treated as an override: it's per visitor, so the page isn't stored, and nothing is recorded in `og-a`.
+
+## QA links
+
+A QA link forces variants for whoever opens it, with no `allow` and no login: a reviewer, a designer, a phone.
+
+```ts title=src/routes/qa/+page.server.ts
+import { error } from '@sveltejs/kit';
+import { flags, hero } from '$lib/server/flags';
+
+export async function load(event) {
+  const link = await flags.qaLink(event, {
+    set: [hero.force('bold')],
+    as: { traits: { country: 'DE' } },
+    path: '/',
+    ttl: '7d'
+  });
+  if (!link) error(403);
+  return { link: link.href };
+}
+```
+
+`qaLink` returns `null` unless `allow` passes for the request that makes it. The link carries `?og-qa=`, signed with the first secret, and expires after `ttl`: `'1h'`, `'24h'` (the default) or `'7d'`, at most seven days. Opening it sets the `og-exp` cookie for at most an hour, so the visit keeps what the link forced. A link with a bad signature or past its time forces nothing, and is said with [`flags_qa_link_invalid`](/e/flags_qa_link_invalid) at most once a minute.
+
+`member.force(variant)` makes a forced variant for `qaLink` and for tests. Its argument is typed by the member's variants.
+
+## Why did it decide that?
+
+`flags.explain(event, members)` returns each member's `Decision` with its `trail`: every step it took, in order. It returns `null` unless `allow` passes (it always runs in dev). It reads nothing into the read set and persists nothing, so you can call it from a debug endpoint.
+
+```ts
+const why = await flags.explain(event, { hero });
+// why.hero.by === 'weights'
+// why.hero.trail:
+// [
+//   { adapter: 'overrides', outcome: 'not-handled' },
+//   { adapter: 'stored', outcome: 'not-handled' },
+//   { adapter: 'flag-service', outcome: 'budget' },
+//   { rule: 'holdout', outcome: 'passed' },
+//   { rule: 'weights', outcome: 'took' }
+// ]
+```
+
+An adapter step's outcome is one of `answered`, `not-handled`, `when-false`, `budget`, `timeout`, `failed`, `invalid` (an answer the flag doesn't declare) or `no-answer`. A rule step `took` the decision or `passed` it on.

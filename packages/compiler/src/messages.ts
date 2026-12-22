@@ -1259,9 +1259,10 @@ const WARNED = {
 		text: (a: { package: string; plugin: string; file: string }): string =>
 			`${a.file} imports ${a.package}, but its plugin \`${a.plugin}\` is not listed beside ogygia() in vite.config — its build half does not run.`,
 		details: (): string => prose`
-			This package has a part that runs in the build (for \`@ogygia/flags\`: the flag inventory,
-			\`node_modules/.ogygia/flags-manifest.json\`, and the server half that tells each request
-			which flags it read). That part runs only when the package's plugin is listed. Add it beside
+			This package has a part that runs in the build (for \`@ogygia/flags\`: the module that loads
+			every declaring module, so each instance knows the whole catalog from the first request, and
+			the inventory, \`node_modules/.ogygia/flags-inventory.json\`). That part runs only when the
+			package's plugin is listed. Add it beside
 			\`ogygia()\` in vite.config \`plugins\`, before \`sveltekit()\`. Said once per build.
 		`
 	}

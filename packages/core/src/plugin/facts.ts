@@ -2,7 +2,7 @@
  * FACTS — per-request shared state. A fact is filled by whoever learns it and read by whoever needs
  * it; neither side imports the other. Keyed by the `Request` (every request has its own record, made
  * on first touch, gone with the request), so a plugin's own code can reach them outside a hook too:
- * a `flag()` read during the render holds its request.
+ * a `flags.read()` during the render holds its request.
  *
  * Plugins add their own facts by declaration merging:
  *

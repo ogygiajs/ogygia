@@ -1,0 +1,107 @@
+---
+title: Federation
+summary: 'When another team''s app renders part of your page, it must show the visitor the variant your app chose. Declare the flag in both apps, list it in federate({ vary }) on each side, and add carried() to the peer''s adapters.'
+related:
+  - federation/identity
+  - flags/declaring
+  - flags/identity
+---
+
+A [federated](/docs/federation/overview) page is made by more than one app: the shell renders the page, and a peer renders a fragment of it over a signed hop. If both read `hero` and decide it on their own, one page can show a visitor two variants. So the shell decides, and carries its value to the peer on the hop.
+
+## Declare the flag in both apps
+
+A carried value is matched by its vary, `flag@<instance id>:<name>`, so both apps declare the member with the same instance id and the same name. Put the declarations in a package both apps install, as a function over a `Declarer`:
+
+```ts title=packages/shared-flags/src/index.ts
+import type { Declarer } from '@ogygia/flags';
+
+export const sharedFlags = <I extends string>(d: Declarer<Record<string, unknown>, I>) => ({
+  hero: d.experiment('hero', { variants: { control: 50, bold: 50 } }),
+  newCart: d.flag('new-cart', 25, { sticky: true })
+});
+```
+
+Each app makes its own instance and calls it:
+
+```ts title=src/lib/server/flags.ts
+import { env } from '$env/dynamic/private';
+import { carried, defineFlags, overrides, stored } from '@ogygia/flags';
+import { sharedFlags } from '@x/shared-flags';
+
+export const flags = defineFlags({
+  id: 'main',
+  adapters: [
+    overrides({ secret: env.FLAGS_SECRET }),
+    carried(),
+    stored({ secret: env.FLAGS_SECRET })
+  ]
+});
+
+export const { hero, newCart } = sharedFlags(flags.namespace('shared'));
+```
+
+`carried()` is needed on the peer; on the shell it does nothing, so the same file can serve both.
+
+## Carry it
+
+The peer lists what its fragments read in `federate({ vary })`, and the shell lists the same on the peer:
+
+```ts title="src/lib/server/federation.ts, on the peer"
+import { env } from '$env/dynamic/private';
+import { federate } from '@ogygia/federation';
+import { hero, newCart } from '$lib/server/flags';
+import { cartRouter } from '$lib/server/router';
+
+export const fed = federate({
+  name: 'cart',
+  expose: cartRouter,
+  peers: { shell: { key: env.SHELL_PUBLIC_KEY } },
+  vary: [hero, newCart]
+});
+```
+
+```ts title="src/lib/server/peers.ts, on the shell"
+import { env } from '$env/dynamic/private';
+import { federate } from '@ogygia/federation';
+import { hero, newCart } from '$lib/server/flags';
+
+export const { cart } = federate({
+  name: 'shell',
+  key: env.SHELL_SIGNING_KEY,
+  peers: {
+    cart: { origin: 'https://cart.internal', key: env.CART_PUBLIC_KEY, vary: [hero, newCart] }
+  }
+});
+```
+
+On each hop, the shell decides every listed flag for the request and signs the values into the hop's claims, with no read of its own page. On the peer, `carried()` answers each flag the hop carries, after an override and before everything else, with `by: 'carried'` ([Carried varies](/docs/federation/identity#carried-varies)).
+
+## What the peer does on a hop
+
+A peer's request under a verified hop is a *forward* chain:
+
+- Its identity is the hop's: the shell's `sub` and browser id, so a flag the shell didn't carry still hashes the same visitor the same way.
+- Nothing is persisted: the peer writes no `og-a` and no `og-exp`. The shell's answer carries the visitor's cookies.
+- A carried value isn't counted as an exposure by the peer: the shell counted it.
+- Forced variants (`og-exp`) don't apply: the shell's carried value already holds them.
+
+The peer's answer tells the shell which varies its render read, with their values. A flag the shell carried and the peer read with that value keys the shell's page as usual. A flag the shell didn't carry, or read with another value, makes the shell's page per visitor, and in dev the shell says [`federation_read_undeclared`](/e/federation_read_undeclared) once per peer and vary. Add it to both lists.
+
+## Choosing a peer with a flag
+
+A member is a `Readable`, so `mount()` takes a flag's `pick()` to choose between two peers, a canary of another team's app that's sticky per visitor ([Canaries and rollouts](/docs/federation/mounts#canaries-and-rollouts)):
+
+```ts title=src/lib/server/router.ts
+import { routes, when } from '@ogygia/router';
+import { mount } from '@ogygia/federation';
+import { cartV1, cartV2, cms } from '$lib/server/peers';
+import { cmsRollout, newCart } from '$lib/server/flags';
+
+export const router = routes({
+  '/cart/[...rest]': mount(newCart.pick({ off: cartV1, on: cartV2 })),
+  '/cms/[...rest]': when(cmsRollout, mount(cms))
+});
+```
+
+A boolean flag is a gate as it is: with `when()`, the route exists only for the visitors the flag lets through ([Conditional routes](/docs/router/routes#when)).

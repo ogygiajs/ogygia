@@ -1,0 +1,95 @@
+---
+title: Formats
+summary: 'Every name and wire format flags reads or writes: member names, vary names, the og-a cookie, the og-exp cookie and QA links, the og-as syntax, the header option, and how a visitor is hashed into a bucket.'
+related:
+  - flags/caching
+  - flags/overrides
+  - flags/reference/defaults
+---
+
+## Names
+
+| What | Characters | Length |
+| --- | --- | --- |
+| Instance `id` | `a-z 0-9 -` | 1 to 32 |
+| Declared member name | `a-z 0-9 @ . _ / -` | 1 to 96 |
+| Namespace | `a-z 0-9 @ . _ / -` | 1 to 64 |
+| Assignment name | `A-Z a-z 0-9 _ . : @ / -` | 1 to 96 |
+| Variant | `A-Z a-z 0-9 _ . : @ / -` | 1 to 64 |
+
+A namespaced member's name is `<namespace>/<name>`, and the whole must still fit 96 characters. A name outside its set throws [`flags_name_invalid`](/e/flags_name_invalid); an instance id outside its set throws [`flags_id_invalid`](/e/flags_id_invalid).
+
+## Varies
+
+| Vary | Value |
+| --- | --- |
+| `flag@<id>:<name>` | The variant read, or per visitor. |
+| `flag@<id>:<name>~v` | A hash of the payload, when the payload isn't the `fallback`. |
+
+`member.vary` and `member.withValue.vary` return them.
+
+## og-a {#og-a}
+
+```
+og-a    = "3." base64url(payload) "." base64url(mac)
+payload = entry *( "," entry )            ; sorted by name
+entry   = name "~" variant "~" revision36 "~" week36
+mac     = HMAC-SHA256(secret, "flags:stored\0" payload), first 16 bytes
+```
+
+`revision36` is the member's revision and `week36` the week it was last stamped (days since the epoch, divided by 7, rounded down), both in base 36. The cookie is `HttpOnly`, `SameSite=Lax`, `path=/`, with `Max-Age` of `maxAge` days. A value that doesn't parse, or that no listed secret verifies, is ignored whole.
+
+## og-exp and og-qa {#og-exp}
+
+The `og-exp` cookie and a QA link's `og-qa` parameter share one signed form:
+
+```
+value = "1." base64url(json) "." base64url(mac)
+json  = { "e": { name: variant, … }, "a"?: { "traits"?, "holdout"?, "fresh"?, "key"? }, "x": expiresAtMs }
+mac   = HMAC-SHA256(secret, "flags:qa\0" json), first 16 bytes
+```
+
+The cookie is `HttpOnly`, `SameSite=Lax`, `path=/`, and lives at most an hour. A link lives `ttl`, at most seven days.
+
+The `og-exp` parameter is `name:variant` pairs separated by commas, each split on its last `:`. An empty value clears the cookie.
+
+## og-as
+
+`og-as` is `key:value` pairs separated by commas, each split on its first `:`:
+
+| Key | Value |
+| --- | --- |
+| `traits.<name>` | JSON when it parses, text otherwise. |
+| `holdout` | `1` (held) or `0`. |
+| `fresh` | `1`: a new random identity for the request. |
+
+## The header option {#header}
+
+With `defineFlags({ header: 'og-variants' })`, every answer that read the instance's flags, page store hits included, carries:
+
+```
+og-variants: hero=bold, cms:a1=v2
+```
+
+Each entry is a member's name without the instance prefix and the variant the answer read, separated by `, `. Payload varies (`~v`) aren't listed. The name must be an HTTP field name (a token, as RFC 9110 defines it), up to 64 characters, or it's [`flags_name_invalid`](/e/flags_name_invalid). A postrender edge strips `og-*` response headers on the way out, so the header is for CDN logs and stored copies, not browsers. It's not an exposure source.
+
+With `header` set, answers also carry `Server-Timing: flags;dur=<ms>`, the chain's decision time. On the dev server every answer that read flags carries it, with `desc="hero=bold by weights, …"`.
+
+## Hashing
+
+A hashed step takes a percentage in hundredths, 0 to 9999, from a salt and the visitor's key:
+
+```
+pct(s) = fmix32(fnv1a32(utf8(s))) mod 10000
+```
+
+| Step | Salt |
+| --- | --- |
+| Holdout | `"\0h" scope "~" revision ":" key`, where `scope` is the instance id or the layer's name |
+| Layer lane | `"\0l" layer "~" revision ":" key`, mapped onto the layer's lanes |
+| Traffic | `"\0t" name "~" revision ":" key` |
+| Split | `name "~" revision ":" key` |
+
+Split and traffic use independent salts, so a visitor let into an experiment has their arm drawn independently of the decision to let them in. The split is monotone: control takes the bottom of the range and the treatments are laid from the top down, the last-declared at the very top, so raising the last-declared treatment's weight (and lowering control's) moves visitors only from control into it. A rollout's `on` is the bottom `pct` of the range, so raising it only adds visitors. The key is `og-vid` for a browser member and `sub` for an `identity: 'user'` one. An empty key reads control, `by: 'no-identity'`.
+
+`fnv1a32`, `fmix32` and the whole decision are exported from [`@ogygia/flags/pure`](/docs/flags/api/pure).
