@@ -1,0 +1,99 @@
+RegionHole, with the planted bug put_back_retry_lost: a hole put back with an old address's answer, whose fetch failed, is not tried again when the page's try comes: it stays retrying (#3066)
+It breaks Settles. Main still has this bug: #3066.
+
+1. It starts.
+     landed = FALSE
+     stuck = FALSE
+     current = 0
+     answer = "none"
+     dom = "out"
+     again = FALSE
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     addr = "a1"
+     bound = FALSE
+     shown = [visit |-> 0, addr |-> "none"]
+     told = FALSE
+     stored = [a1 |-> "none", a2 |-> "none"]
+     arrived = 0
+     visit = 0
+     tries = 0
+     hole = "idle"
+2. Connects.
+     dom: "out"
+       -> "in"
+     visit: 0
+       -> 1
+     hole: "idle"
+       -> "armed"
+3. Remints.
+     addr: "a1"
+       -> "a2"
+4. Arrives.
+     stored: [a1 |-> "none", a2 |-> "none"]
+       -> [a1 |-> "none", a2 |-> "answered"]
+     arrived: 0
+       -> 1
+5. Fires.
+     landed: FALSE
+       -> TRUE
+     answer: "none"
+       -> "answered"
+     bound: FALSE
+       -> TRUE
+     shown: [visit |-> 0, addr |-> "none"]
+       -> [visit |-> 1, addr |-> "a2"]
+     hole: "armed"
+       -> "idle"
+6. Remints.
+     landed: TRUE
+       -> FALSE
+     current: 0
+       -> 1
+     again: FALSE
+       -> TRUE
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     addr: "a2"
+       -> "a1"
+     hole: "idle"
+       -> "fetching"
+7. Leaves.
+     current: 1
+       -> 0
+     dom: "in"
+       -> "out"
+     bound: TRUE
+       -> FALSE
+     hole: "fetching"
+       -> "idle"
+8. Connects.
+     current: 0
+       -> 2
+     dom: "out"
+       -> "in"
+     again: TRUE
+       -> FALSE
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
+     bound: FALSE
+       -> TRUE
+     visit: 1
+       -> 2
+     hole: "idle"
+       -> "fetching"
+9. Owed by.
+     current: 2
+       -> 0
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
+     tries: 0
+       -> 1
+     hole: "fetching"
+       -> "retrying"
+10. Owed by.
+     stuck: FALSE
+       -> TRUE
+11. Owed by.
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
+Then nothing more happens, for ever.

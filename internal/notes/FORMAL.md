@@ -398,6 +398,7 @@ state graph, and after each step compares what the code shows with the design's 
 | PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 1128   | 541   |
 | DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 2006   | 594   |
 | ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 901   | 2336   | 1152  |
+| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival   | 17289  | 36115 | 65747  | 27876 |
 | RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 12571  | 5305  |
 | SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424   | 1485  |
 | PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 24946  | 11931 |
@@ -751,6 +752,30 @@ sent by hand when the design hears it (the browser's own are stopped, so the ord
 design's). After each step it compares where the page is, the anchoring, the timers set, the
 frames asked for, whether the observer watches, and the listeners the hold keeps. Its walks take
 under a second; its forks and walks told apart run in `formal-rig`.
+
+The hole's rig, RegionHole, runs in all three engines, in core's browser project: the code it walks
+is the real region element (`core.ts`: its `hole` and `hole-answer` machines, its binding to an
+address, its fetch and its failures) over the real frame store. Each walk has a store and a hole of
+its own, `when="interaction"` so its schedule fires only at the design's step (a `pointerdown` in
+it), in a static held region whose tick re-mints it as a refresh does (the live program moves its
+`endpoint` and renews it). The app's steps are real: the hole put in the region and taken out, the
+press, the tick, an answer written at its address (`write`, as a twin, a batch or a command
+writes). Every request is held until the design lands it (an answer, a 204, a 500, or a whole
+document, which the hole refuses), and one called off rejects as the browser rejects it. The
+page's retries are the rig's (`runtime_session.visit.retries`, PageRetry's to design): a hole that
+waits for the page's try waits until the design tries or gives it up. After each step it compares
+whether the hole is in the page, its hole machine (and its tries while armed, fetching or
+retrying), its hole-answer machine, what it shows (its fallback or an address's answer), the
+addresses asked for in order, the requests still out (only the hole's own), whether it waits for
+the page's try, and how many times `holeFailed` told its failure, against each time the design's
+`told` turns true. A page whose try never comes (`retry_timer_lost`) is not one it sees: it gives
+the page's try by hand. Its sizes are the code's tries (`region_fetch`'s three) and a fetch for
+each, so a hole's last try with nothing for its address up fails it, told, against the code:
+there a failure and a refusal reach the same state, and the rig lands a failure (so too where
+either rests under an answer for its address). It walks the code as it is today: a hole put back
+with an old address's answer, whose fetch failed, stays retrying when the page's try comes
+(`put_back_retry_lost`, #3066), planted. Its walks take half a minute to two minutes an engine;
+its forks and walks told apart run in `formal-rig`.
 
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
@@ -1314,9 +1339,9 @@ from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
 HydrateDrain, PageRetry, PageLookup, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
-ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
+ScrollHold, RegionHole, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
-CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models and RegionHole
+CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models
 are unrigged.
 
 ## Read a trace
@@ -1436,14 +1461,22 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   its hydrate in `live-program.ts`; `region-rerender-said.test.ts` holds it, no design does), a
   region nested in another's island, or a lake around the region.
 - **RegionHole** (`designs/RegionHole.tla`, from `flows/holes.md`): a hole's fetches, a twin's
-  answer, a write at its address, a refresh, a retry and a fresh mint of its address. It says an
-  answer painted is for the hole's address now (`ForIt`), only an answer changes what it shows
-  (`OnlyAnAnswerChangesIt`), no retry runs over an answer (`NoRetryOverAnswer`), a hole off the
-  page is at rest (`LeftAtRest`), no fetch goes to an address that refused (`RefusalStays`, 5.4),
-  a hole that failed has said so (`FailureTold`), only a hole with no answer for its address on
-  screen fails (`FailsOnlyUnanswered`, 5.3, 5.10), a STALE failure says nothing
-  (`ToldOnlyItsOwn`, 5.7), and a fetch settles (`Settles`). An answer from anywhere may land while
-  the hole's own fetch is out. It does not say yet: twins as holes of their own (5.5, a twin that
+  answer, a write at its address, a retry and a refresh that re-mints its address, over the frame
+  store's newest answer at each address. It says an answer painted is for the hole's address now
+  (`ForIt`), only an answer changes what it shows (`OnlyAnAnswerChangesIt`), no retry runs over an
+  answer for its address (`NoRetryOverAnswer`), a hole off the page is at rest (`LeftAtRest`), a
+  hole that failed has said so (`FailureTold`), only a hole with no answer for its address on
+  screen fails (`FailsOnlyUnanswered`, 5.3, 5.10), a STALE failure says nothing (`ToldOnlyItsOwn`,
+  5.7), and a fetch settles (`Settles`). An answer from anywhere may land while the hole's own fetch
+  is out; the store keeps it, a hole bound to the address paints it, and the hole's own answer that
+  lands later is older and dropped. Its steps are the code's, as its rig walks them: the schedule
+  fires only while armed; a refresh fetches the new address at once (a revalidate) when the hole is
+  bound to one, and only moves it when not; a hole put back with nothing for its address asks it at
+  once; a fetch the hole no longer waits on was called off, so it lands as nothing. Its refusal is
+  a final one, and is not held at the address once the hole heard it (5.4, #1752): the next ask
+  there fetches; a refusal held for a later ask is the page's early start's, which nobody heard
+  (`early-holes.test.ts`), and a 403 naming another build, asked once more, is left out. It does
+  not say yet: twins as holes of their own (5.5, a twin that
   leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding
   5.5 needs the design over several holes sharing a flight per address), `offline` (a fetch that
   fails while the browser is offline waits for `online`), batches (one fetch for many holes) and
@@ -1451,13 +1484,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   the page's try (#2394) or is given up with the page's other waiting holes (`retrying -> failed`);
   `MaxTries` stands for the policy's tries as one hole sees them, and the page's shared budget, its
   batch of waiting holes and the try a hole hands back are PageRetry's. An answer is painted with
-  the address its fetch asked, and a hole put back with an answer for an address it was re-minted
-  away from arms its schedule (`Connects`, 5.10); since `Fires` also stands for a refresh and may
-  fire from `idle`, no property tells the two apart, and the code's asking is the test's
-  (hole-lifecycle › a re-minted hole taken off and put back…). A frame its old address handed before a re-mint
-  and still queued, or still waiting for its sheets or `answerParsed`, is STALE in the code as in the
-  design: it paints nothing (`ForIt`, 5.8; hole-lifecycle › an answer from its old address that
-  lands after a re-mint paints nothing…).
+  the address its fetch asked. A frame its old address handed before a re-mint and still queued,
+  or still waiting for its sheets or `answerParsed`, is STALE in the code as in the design: it
+  paints nothing (`ForIt`, 5.8; hole-lifecycle › an answer from its old address that lands after a
+  re-mint paints nothing…).
 - **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's
   failed holes waiting for its one try (`runtime/hole-retries.ts`, the `page-retry` machine), over
   three holes that ask alone or ride a batch, the policy's tries and the page's budget. The try
