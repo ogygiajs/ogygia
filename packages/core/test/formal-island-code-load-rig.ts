@@ -173,7 +173,7 @@ let w: Walk | null = null;
 const heard: Array<(list: { getEntries: () => PerformanceEntry[] }) => void> = [];
 
 class RigObserver {
-	constructor(readonly cb: (list: { getEntries: () => PerformanceEntry[] }) => void) {
+	constructor(cb: (list: { getEntries: () => PerformanceEntry[] }) => void) {
 		heard.push(cb);
 	}
 	observe(): void {}
