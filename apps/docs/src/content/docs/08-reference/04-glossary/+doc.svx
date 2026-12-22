@@ -71,6 +71,30 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - *Rewrite*: your own pass over the HTML ogygia sends, such as a server render of web components. ogygia puts back whatever it moved before anything hydrates. See [Rewrite](/docs/rewrite/overview).
 - *Streamed page*: a server-router page that yields its parts as they're ready, on one response. See [Streaming](/docs/router/streaming).
 
+## Caching and the request model {#request-model}
+
+- *Vary*: an input a render read, with the value it saw and the owner that can say what it is for any request: a listed cookie (`cookie:locale`), a listed header, the visitor, the browser id, or a plugin's, such as a flag. See [Request model](/docs/core/request-model#varies).
+- *Keyed vary*: a vary noted with a value whose owner can recompute it. A cache keeps one copy per value. Any other vary is *per-visitor*: the render is that visitor's alone.
+- *Vary owner*: the plugin or core part that owns a family of varies by their name's prefix, and says how to recompute each, how an edge finds it, when it changes and what state it persists. Listed with `ogygia.handle({ vary: { owners } })`. See [Vary owners](/docs/core/request-model#vary-owners).
+- *Read set*: every vary a render or a request read, in order, with keyed values. `facts.reads`. See [Per-visitor reads](/docs/core/context#per-visitor-reads).
+- *Resource*: what a store keeps copies of: a page (its path and listed query), a hole, a region, a peer document or a remote call. See [Vary store](/docs/core/vary-store#resources).
+- *Visitor*: who a request is, as the app's `visitor` option says, read once per request chain. `sub` is a signed-in user, `bot` a crawler. See [The visitor](/docs/core/request-model#the-visitor).
+- *Request chain*: a request and those made on its behalf (a federation forward, a public server island's stranger render), decided once at its root. See [Request chains](/docs/core/request-model#request-chains).
+- *`og-vid`*: the browser id, a random cookie core mints only when a plugin asks and the consent the app's `vid` option names is there. See [The browser id](/docs/core/request-model#the-browser-id).
+- *Persist*: an owner's state written as cookies once per answer, as core builds its headers. An answer that persists is `private, no-store`. See [State at the answer](/docs/core/request-model#state-at-the-answer).
+- *Verdict*: the cache headers core writes on every answer, once, from what it read, what it persists, the page store's grant and the edge's proof. Plugins never write `cache-control`. See [Caching](/docs/core/caching).
+- *Grant*: what a page store allows shared caches, in `facts.grant`: a lifetime, stale windows, tags and edge headers. See [Grants](/docs/core/caching#grants).
+- *Edge proof*: the edge in front keyed the request the way origin would, said in `og-key` on a connection with the edge's client certificate (mTLS). Only a proved keyed answer is public. See [Edge proof](/docs/core/caching#edge-proof).
+- *`og-vary`*: the header that tells an edge which varies a page read and how to find each one's value. See [Edge headers](/docs/core/caching#edge-headers).
+- *Page store*: the cache that keeps whole pages per vary values, `@ogygia/postrender`, given to `ogygia.handle({ postrender })`. To core it's one vary store, a grant and an edge. See [Postrender](/docs/postrender/overview).
+- *Vary store*: core's cache of renders kept per vary values, one tree per resource, written behind a fence so an evict is never undone. See [Vary store](/docs/core/vary-store).
+- *Flight*: one render that the misses of a key in one process share. See [Flights and the cap](/docs/core/vary-store#flights-and-the-cap).
+- *Ticket*: a render's right to write its copy, refused when an evict reached its resource since it began. See [Tickets](/docs/core/vary-store#tickets).
+- *Cut render*: a render that didn't finish whole, such as a stream the visitor left. It goes to its visitor and is never kept. See [Streamed renders](/docs/core/vary-store#streamed-renders).
+- *View*: an answer a visitor saw: a document, a router answer or a server island, a `GET` that ended, not a crawler's. Told to the owners that keep exposures. See [Views](/docs/core/views).
+- *View id*: the browser's name for what it shows now, sent as `x-ogygia-view` on the fetches the runtime makes when a plugin calls `b.views()`. See [View ids](/docs/core/views#view-ids).
+- *Edge hit*: a request a CDN answered from its cache, counted from the CDN's logs. See [Edge hits](/docs/core/views#edge-hits).
+
 ## Navigation
 
 - *SPA router*: ogygia's client-side navigation for `csr = false` pages, on by default. It swaps the page in place and keeps chrome alive. See [SPA router](/docs/app/spa-router).

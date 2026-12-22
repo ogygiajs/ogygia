@@ -37,8 +37,10 @@ ToldOnlyItsOwn(tells, failed) == tells => failed
 \* holds.
 ViewPerVisitor(from_page) == ~from_page
 
-\* Views: "A hole counts only the varies its document did not: a name the document read is not
-\* counted again by its hole." What a hole's view counts holds none of the document's reads.
+\* Views: "A hole counts only the varies its document did not: a name its capability's `seen`
+\* carries is not counted again by its hole." What a hole's view counts holds none of the names its
+\* capability's `seen` carries: the document's reads by the hole's mint (a name read after it, or
+\* past `seen`'s cap, is counted twice, never lost: the core docs' views page).
 SeenDedupes(counted, document_read) == counted \cap document_read = {}
 
 \* AGENTS.md: "A wait never hangs." holes.md, the fetch: a hole's own fetch ends answered, failed

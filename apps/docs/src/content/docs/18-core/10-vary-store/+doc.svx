@@ -1,0 +1,147 @@
+---
+title: Vary store
+summary: 'Core''s cache of renders kept per vary values: one tree per resource, walked by every request, written behind a fence so an evict is never undone. The page store and the server island cache are each one store on it.'
+related:
+  - core/request-model
+  - core/caching
+  - postrender/overview
+---
+
+Every ogygia cache that keeps renders has the same hard parts: a render that read a flag must be kept once per variant and only handed to visitors in that variant, a stampede of misses should cost one render, and a render that started before an evict must never land after it. The *vary store* is core's one answer to all three. The page store (`@ogygia/postrender`) and the server island cache each open a store on it, so an evict by tag or by vary reaches all of them.
+
+A plugin opens a store once, with a name, a backend and how long an entry lives, through `app.stores`:
+
+```ts title=src/server.ts
+import { STALE } from '@ogygia/machine';
+import {
+  defineServer,
+  type VaryStore
+} from '@ogygia/core/plugin';
+import { backend } from './backend.ts';
+import { renderQuote } from './quote.ts';
+
+let quotes: VaryStore<string>;
+
+export default defineServer({
+  setup(app) {
+    quotes = app.stores.open<string>({
+      name: 'quotes',
+      backend: backend(),
+      ttl: () => 60_000
+    });
+  },
+  async request(ctx) {
+    if (ctx.path !== '/__quote') return;
+    const { request } = ctx.event;
+    const resource = {
+      kind: 'page' as const,
+      id: ctx.path,
+      host: ctx.event.url.host
+    };
+    const got = await +++quotes.get(resource, request, request.signal)+++;
+    if (got === STALE) return;
+    if ('hit' in got) return new Response(got.hit);
+    const html = await renderQuote(ctx.event);
+    const ticket = 'open' in got ? got.open : got.alone;
+    void ticket?.settle(html, ctx.app.reads(request), []);
+    return new Response(html);
+  }
+});
+```
+
+## Resources
+
+A store keeps renders of *resources*. A resource is `{ kind, id, host }`:
+
+| Kind | What it is | Its id |
+| --- | --- | --- |
+| `page` | A page the page store keeps. | The path, plus the [listed query](/docs/core/request-model#query-parameters), sorted. |
+| `hole` | A server island an edge stitches into a page, walked like a page. | The page store's id for it. |
+| `region` | A server island the region render cache keeps. | Its render key: the region, its props, the session seal and, when it reads `page.data`, its page. |
+| `peer` | A federation peer's document. | The peer's own. |
+| `remote` | A remote `query` call. | `<remote id>?<payload>`, so each argument is its own resource. |
+
+There's no build in a resource: a resource is the same across builds, so an evict reaches every build's copies. Each entry carries the build it was written by, and a copy of another build is never served.
+
+## The tree
+
+A resource's copies form a tree. A *node* names the next vary a render of the resource read; a *leaf* is a render, keyed by the values of every vary it read. A page that read no keyed vary is one leaf at the root. A page that read `flag@main:hero` and then `cookie:locale` has a node for `flag@main:hero` at the root, a node for `cookie:locale` under each of its values, and a leaf under each pair of values.
+
+A request *walks* the tree: it reads the root, asks the vary's owner to recompute the value for this request, follows it to the next entry, and so on until it reaches a leaf or a gap. Nodes are write-once and leaves are keyed by every value, so two renders that race to write the same place cost a repeated render, never a wrong page.
+
+`store.get(resource, request, signal)` walks, then answers one of three:
+
+- `{ hit, walk }`: a stored leaf of the request's own values. The walk's varies are noted into the request's read set, so what persists and what a view counts see what the copy was rendered with.
+- `{ open, walk }`: this request renders, and settles the ticket.
+- `{ alone, walk }`: this request renders without a flight. `alone` is a ticket that may still write (a final miss, a joiner let go), or `null` when the render it joined turned out not to be storable.
+
+It answers `STALE` once `signal` aborts while it waits: the visitor left. `store.walk(resource, request)` is the same walk, read-only: the varies and values down to the deepest node there is, opening nothing and writing nothing, or `null` when the resource has no node.
+
+## Flights and the cap
+
+Misses of one key in one process share one render, a *flight*. The first opens it; the next ones join it and wait. A joiner of the flight walks the outcome's entries before reading the store, so a backend whose reads lag its writes never turns a stampede into a queue of renders, and a request that misses, renders and stores is followed by hits.
+
+Every ticket of a key passes the one cap: `STREAM_RENDERS_PER_KEY` (4) renders of one key at once in one process, whether an opener, a joiner let go or a final miss. The next visitor waits for one of them to end, and walks again.
+
+A *final miss* is a request whose owner can't recompute a vary before the render, such as a first visit that will be assigned a variant by the render itself. It renders without a flight and writes like an opener.
+
+## Tickets
+
+A render that misses gets a ticket. `ticket.settle(entry, reads, tags)` writes the nodes and the leaf, then (after the puts resolve) records them as the flight's answer. Call it synchronously, in the step that sees the render's last chunk; an `entry` still being computed, such as an etag being hashed, may be a promise. `reads` is the render's read set, and the leaf is keyed on every keyed vary in it. A render that read anything per visitor is not kept, and neither is one that didn't read each vary its walk followed with the value the walk found. A ticket that has ended (its request ended, or it was settled once) writes nothing and says [`vary_settle_after_end`](/e/vary_settle_after_end).
+
+The write is guarded by a *fence*. A ticket writes nothing when an evict reached its resource since the ticket was made: a render that started before an evict holds the page from before it. The fence is checked before the writes and again once they've answered; when it moved in between and a write may have landed, the store evicts the resource again, at once and once every write settled.
+
+The commit is one task of `COMMIT_TIMEOUT_MS`, the render deadline, and the whole commit, its evicts again included, ends within twice that. A commit that ends without proving it stored a fresh page says [`vary_commit_unproved`](/e/vary_commit_unproved): it timed out, or a read or a write failed. Ten commits in a row refused by an evict's move (`VARY_MOVED_STREAK`) say [`vary_commit_moved_streak`](/e/vary_commit_moved_streak): bulk evicts arrive faster than renders finish, and nothing is being stored.
+
+## Streamed renders
+
+A streamed page's headers leave before its render ends. Joiners are released when the headers leave: each takes a ticket of its own and renders, rather than wait for a stream that may take seconds. The stored copy is keyed on every read, those after the first chunk included.
+
+A stream that doesn't close whole is a *cut* render, and `facts.cut` names why: `stream_left` when the visitor left, `stream_card` when an error card went out in it. A left stream is a cut render and is never stored. Only a stream that closed whole is kept, so for every answer, streamed or not, `facts.cut === null` means it closed whole.
+
+## Evicts
+
+`store.evict(sel)` takes copies out. `sel` is one of `{ resource }`, `{ prefix }` (every resource whose id starts with it), `{ tags }` (every leaf filed under them) or `{ varies }` (every leaf that read one of those varies). It returns the resources it reached. `app.stores.evict({ tags })` and `app.stores.evict({ varies })` reach every open store at once, and an owner whose values changed calls `app.varyChanged(owner, names)`, which evicts by vary everywhere.
+
+Each evict takes these steps, in this order, whoever starts it: it's held as running from its start until the backend answers; on a backend shared by processes, it writes a "running" mark beside the entries; it moves the local fence; it drops the resource's flights; it evicts at the backend; it writes its mark "done"; then it calls the store's `evicted` hook. The page store fans out to its edges in `evicted`. A hook that rejects says [`vary_evicted_failed`](/e/vary_evicted_failed), and the origin evict still stands. An evict rejects only when its mark couldn't be written, after every other step ran.
+
+A ticket made after an evict started reads the new mark, so it's not fresh until the evict ends. A "running" mark lasts 60 seconds, so an evict whose process died stops fencing after that; a "done" mark lasts 24 hours, and a ticket older than it is not fresh.
+
+## Backends
+
+A backend is the storage under a store: opaque keys, an index by resource id, tags, and a small `meta` store beside them for marks and leases. Core has an in-memory one for its own caches; the page store's backends ship with `@ogygia/postrender`. A backend implements `VaryBackend`:
+
+| Member | What it does |
+| --- | --- |
+| `get(key)` | The entry at `key`, or `null`. |
+| `getNow(key)` | Optional: `get` answered at once, for a backend in this process. |
+| `put(key, entry, { ttl, id, tags, ifOlderThan })` | Writes, and returns whether it wrote. With `ifOlderThan`, writes only if no entry is there, or it's of another build or host, or its `written` is below the number. |
+| `evict({ ids } \| { idPrefix } \| { tags })` | Evicts by the id index or by tags, and returns the evicted ids. |
+| `keys(id)`, `size()` | Optional: the keys under an id, and the entries and bytes held. |
+| `meta` | `get`, `put(key, value, { ttl, ifAbsent })` (ttl in seconds) and `delete(key, ifValue)`. Never indexed by id or tag. |
+| `caps` | What the backend can do (below). |
+
+A put's outcome means one thing on every backend. `true`: written. `false`: not written, the backend knows it, and the key holds another writer's write, which is an expected race and never said. A rejection whose error has `written: false`: not written, and a fault, such as being throttled; it's said, and nothing more is done, because a put the backend knows it did not write needs none. Any other rejection: the outcome is unknown, such as a timeout, so it's said and the resource is evicted again in case it landed.
+
+| `caps` field | Meaning |
+| --- | --- |
+| `ttl` | `'native'`: the backend also drops expired entries itself; `'on-read'`: only on read. Either way the store checks every entry's `expires` on every read: a native TTL is only for space. |
+| `atomicCompare` | `ifOlderThan`, `ifAbsent` and `ifValue` are atomic. Without it they are get-then-put. |
+| `consistency`, `lagMs` | `'strong'` or `'eventual'`, and how long a write may stay unseen by another reader (0 for strong). |
+| `maxValueBytes`, `maxKeyBytes` | The largest value and key it takes. A longer key is cut and ends in its SHA-256, so no key is refused for its length. |
+| `shared` | Processes share it: a write in one is seen by the others, and evicts write marks. |
+| `keyWritesPerSec` | Writes per second one key takes. |
+
+## Freshness
+
+An entry's `read` is when its render read its data, and every freshness age counts from it, never from when it was written. `expires` is `written + ttl`, already capped at the earliest `changesAt` of the varies it read, and the store checks `now < expires` on every read, on every backend. A render slower than its own freshness is out of date before it could be stored: it's served to its visitor and not kept, and the server says [`render_outlived_ttl`](/e/render_outlived_ttl) once.
+
+## Server islands
+
+A server island with a `maxAge` ([Caching](/docs/regions/server-islands#cache)) is kept in core's `regions` store, in memory: 64 MB of HTML and 500 entries at most, least recently used first out. A render that read no vary is one entry for its key. One that read a keyed vary, such as a listed cookie, is kept once per value of the varies it read, and handed only to a call with those values. A render that read something its key doesn't cover, such as a flag for a visitor with no session, is rendered for that call alone and never kept.
+
+## Limits
+
+- An evict of a shared backend that overlaps one from another process can leave its "running" mark until the mark's 60 seconds run out. Until then commits of that resource are refused: nothing stale is stored, but nothing is stored either.
+- A store in memory is the process's: a new build starts empty, and an evict in one process doesn't reach another's memory.
+- [`postrender_vary_conflict`](/e/postrender_vary_conflict) means a leaf was rendered under other varies than its node names: the render's read order changes from request to request. That request renders without a flight.

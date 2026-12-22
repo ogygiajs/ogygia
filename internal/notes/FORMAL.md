@@ -1419,8 +1419,12 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`OnlyAnAnswerChangesIt`), no retry runs over an answer (`NoRetryOverAnswer`), a hole off the
   page is at rest (`LeftAtRest`), no fetch goes to an address that refused (`RefusalStays`, 5.4),
   a hole that failed has said so (`FailureTold`) and a STALE failure says nothing
-  (`ToldOnlyItsOwn`, 5.7), and a fetch settles (`Settles`). An answer from anywhere may land while
-  the hole's own fetch is out. It does not say yet: twins as holes of their own (5.5, a twin that
+  (`ToldOnlyItsOwn`, 5.7), and a fetch settles (`Settles`). Of views (the core docs' views page),
+  it says the view id a hole's fetch sends is the browser's, never one a stored page carries
+  (`ViewPerVisitor`), and its view counts none of the names its capability's `seen` carries
+  (`SeenDedupes`); `seen` holds the page's reads by the hole's mint, so a name read after it, or past
+  its 512 bytes, is counted twice, a limit the design leaves out. An answer from anywhere may land
+  while the hole's own fetch is out. It does not say yet: twins as holes of their own (5.5, a twin that
   leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding
   5.5 needs the design over several holes sharing a flight per address), `offline` (a fetch that
   fails while the browser is offline waits for `online`), batches (one fetch for many holes) and
@@ -1582,6 +1586,85 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   Kit's fetch settles: one that ends). No rig walks it: each lookup's deadline and each load's
   write-off are timers on one clock, so a test cannot fire one without the others in an order the
   design picks (`render-page-bounded.test.ts` holds the orders time allows).
+- **Vary** (`designs/Vary.tla`, from the core docs' request model page (`18-core`), the flags
+  docs' caching page, and the JSDoc of `ReadSet.vary` and `VaryOwner` in
+  `packages/core/src/plugin/reads.ts` and `vary.ts`): the app makes its handle, listing a cookie, a
+  header and a query parameter or not, with one flags owner or two that claim its prefix; requests
+  come with an `og-a` whose entry is one arm or the other, and a URL with the listed parameter or
+  none; a render reads the cookie, the header, the flag, a value no owner recomputes, or its URL;
+  and the page store warms a request from an owner's `inputs`. It says a vary is keyed exactly when
+  it was noted with a value and its owner recomputes it (`NotedWithValue`), a handle that serves has
+  one owner per vary (`OwnerUnique`), an unlisted cookie or header is per-visitor
+  (`UnlistedStaysPerVisitor`), a carrier is given only for a recomputable vary
+  (`CarrierOnlyWhenRecomputable`) and tells two requests apart exactly when the vary's values differ
+  (`CarrierExact`), a warm request recomputes to the value it was built for (`InputsRoundTrip`), and
+  the resource holds the listed query and notes no vary for it (`ResourceIncludesListedQuery`). 2524
+  states, seven planted bugs; `today` is empty. It does not say: the read set's nesting, a second
+  value for one vary in one set (`<vary> twice`), `changesAt` (Verdict's), an entry's revisions
+  (StoredAssignment's), `vary.inert` and the credential gate, `persist` (CookieCarry's) or `viewed`
+  (View's).
+- **Verdict** (`designs/Verdict.tla`, from the core docs' caching page and the JSDoc of `VERDICT`
+  in `packages/core/src/server/verdict.ts`): one answer leaves through `owned()`, set up as it is
+  made: what it read (persisted state, nothing, a per-visitor vary alone, or a keyed vary whose edge
+  source is a cookie, a header or none), a listed query parameter and whether `og-key` names that
+  resource, what `og-key` says of the keyed vary (nothing, its value and source hash on a proved
+  connection, another value, another hash, or its value and hash unproved), the page store's grant
+  (none, a grant, refused), the app's own `cache-control` (none, a `max-age`, or `public` with one),
+  whether the proving edge reads a header of its own, its response (mutable, immutable, or a 304),
+  and whether a keyed vary's `changesAt` comes soon. It says core alone writes `cache-control`
+  (`OneWriter`), nothing after the verdict widens it (`NoWiden`), a keyed answer is public only with
+  the edge's whole proof (`HandshakeCovers`, `CarrierMatchesRequest`, `QueryResourceProved`,
+  `KeyedPrivateByDefault`), a public keyed copy is never fresh in a browser and varies on `og-key`
+  alone (`PublicKeyedNotBrowserFresh`, `PublicKeyedVariesOnProof`, `PublicNoVaryCookie`), no
+  lifetime passes the earliest `changesAt` (`NoServePastChange`), a private keyed answer's `Vary`
+  names what was read and keeps the app's `max-age` only for cookie and query sources
+  (`VaryNamesWhatWasRead`, `AppMaxAgeKept`), persisted state is `private, no-store`
+  (`PersonalPrivate`), immutable headers are rebuilt (`ImmutableRebuilt`), and an app that opted
+  into nothing keeps its headers (`UnchangedWithoutOptIn`). 13608 states, 23 planted bugs; `today`
+  is empty. It does not say: a second keyed vary (each is classified alone, the strictest wins), the
+  RFC 9213 fields and `surrogate-control`, the `og-vary` header, the grant's tags, a keyed read after
+  public headers left (`keyed_after_public_headers`), or an answer made outside `owned()` (the rule
+  `rule_answer_not_owned`).
+- **View** (`designs/View.tla`, from the core docs' views page, the flags docs' exposures page, the
+  postrender docs' log ingestion page, and the JSDoc of `VIEW` and `views.ingest` in
+  `packages/core/src/server/view.ts`): a visitor's request reaches the edge (a crawler's or not, a
+  page with one hole the edge includes, which renders or falls back, the edge's key logged right,
+  wrong or not at all) and is a hit or a miss origin serves; or it reaches origin directly with an
+  `og-rid` of its own choosing; the CDN drops a record or delivers an invocation's records together,
+  and the receiver hands what is left to the ingest. It says a delivered edge hit is exposed once,
+  with only the values origin recomputed (`EdgeHitExposed`), a crawler is never exposed
+  (`BotNotExposed`), each part of a request has one exposure id and no two share one
+  (`EdgeAndOriginOnce`), and no request reaches the ingest (`IngestOnlyFromLogs`). 75662 states, ten
+  planted bugs; `today` is empty. It does not say: the VIEW table's other inputs (each proved by
+  `view.test.ts`), `stale`, a record cut to fit, the ingest's window of ids, a deploy that changed
+  the tree, more than one hole, or the exposures' own batching.
+- **VaryTree** (`designs/VaryTree.tla`, from the JSDoc of `packages/core/src/server/vary-store.ts`,
+  `vary-commit.ts` and `vary.ts`, and the core docs' vary store page): one resource of one store,
+  reading one vary `f` with two values, walked by requests of one process while the app evicts it
+  from that process or a second one sharing the backend. A request walks the root and its value's
+  leaf, passes the cap, then joins the key's flight, opens it, or renders alone (a final miss, a
+  joiner released at a streamed opener's headers); a ticket's commit checks its fence, plans every
+  put whole, issues them, waits, and checks the fence again, evicting again when a put may have
+  landed; an evict marks, bumps the fence, drops the flights, evicts the backend and calls
+  `evicted`, in that order. It runs in nine modes (join, fail, timeout, lag, nocas, evict, shared,
+  time, share), each a backend and the moves it shows. It says no request is served another value's
+  leaf or another resource's, and a joiner waits only on a flight of its own walk
+  (`NeverWrongLeaf`, `LeafOwnsResource`, `JoinsItsWalk`), a render replaces only a leaf written
+  before it began, under lag too, and a stream that closes whole after an expiry replaces the
+  expired leaf (`Once`, `OnceUnderLag`, `ExpiredReplaced`), overlapping writes stay within the cap
+  (`WritesBounded`), a commit evicts again only when a put of its own may have landed
+  (`NoCascade`), nothing from before an evict is served or kept (`NoGraftAfterClear`), a commit
+  issues no backend call once its task ended (`CommitFenced`), a joiner let go by an evict opens a
+  ticket that reads the new mark (`LetGoFresh`), a flight answers only after its puts
+  (`SettledAfterPuts`), a streamed leaf is keyed on every read (`StreamedLeafHasAllReads`), no
+  joiner waits past its opener's headers and the running count is the renders running, within the
+  cap (`NoJoinerWaits`, `RendersBounded`), a cut render is never kept (`CutNeverKept`), every
+  unproved commit is said (`UnprovedSaid`), no copy is served past its read plus ttl
+  (`WithinTtl`), once nothing is out a leaf a request stored is what the store holds (`Stored`),
+  and a request that misses, renders and stores is followed by hits (`EventuallyHits`). 81302 states, 37 planted
+  bugs; `today` is empty. Its rig is described under [Rigs](#rigs-the-code-walked-along-a-design).
+  It does not say: more than one vary or resource, tags past the edge's, the backend's own TTL
+  sweep, or the page store's stream tee (StreamedStore's).
 
 ## The compiler's designs
 

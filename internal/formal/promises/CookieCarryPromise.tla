@@ -35,12 +35,12 @@ FirstCarries(later) == later = 0
 \* without a word". A write of the request's own after the answer is refused, and none before it.
 RefusedAfter(refused, own, after) == refused <=> (own /\ after)
 
-\* The flags docs: "Core calls each owner's `persist` once per answer, when it builds the answer's
+\* The core docs' request model page: "Core calls each owner's `persist` once per answer, when it builds the answer's
 \* headers, on every answer path, page store hits included." The first answer asks the owner once,
 \* and carries one line for the state it holds, and none when it holds none.
 PersistOnce(calls, carried, owed) == calls = 1 /\ carried = owed
 
-\* The flags docs: "A state change after the answer left cannot be sent: core says
+\* The core docs' request model page: "A state change after the answer left cannot be sent: core says
 \* `state_after_answer`, never dropping it silently." It is said exactly when the owner's state
 \* changed after the answer persisted it.
 StateAfterAnswerSaid(changed_after, said) == said <=> changed_after
