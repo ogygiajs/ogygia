@@ -39,7 +39,7 @@ test('a declaring module that throws settles the members load, and a read still 
 		}
 	}));
 	const z = flags.flag('z', { control: 1, treat: 1 });
-	const t = testRequest(flags, { browser: 'v1' });
+	const t = testRequest(flags, { browser: 'browser-1' });
 	const d = await flags.decisions(t.event, { z: z as never });
 	expect((d.z as { variant: string }).variant).toMatch(/control|treat/);
 	expect(await instance_of(flags).members()).toEqual({ state: 'complete' });
@@ -55,7 +55,7 @@ test('a session decides every read under the members load it started, and the ne
 	});
 	const y = flags.flag('y', { control: 1, treat: 1 });
 	const z = flags.flag('z', { control: 1, treat: 1 });
-	const t = testRequest(flags, { browser: 'v1' });
+	const t = testRequest(flags, { browser: 'browser-1' });
 	const first = flags.decisions(t.event, { y: y as never });
 	await vi.advanceTimersByTimeAsync(MEMBERS_BOUND_MS);
 	await first;
@@ -65,10 +65,27 @@ test('a session decides every read under the members load it started, and the ne
 	await second;
 	expect(loads).toBe(1);
 	await t.end();
-	const next = testRequest(flags, { browser: 'v1' });
+	const next = testRequest(flags, { browser: 'browser-1' });
 	const later = flags.decisions(next.event, { y: y as never });
 	await vi.advanceTimersByTimeAsync(MEMBERS_BOUND_MS);
 	await later;
 	expect(loads).toBe(2);
 	await next.end();
+});
+
+test('a member first declared after the members load completed is flags_member_unbuilt, thrown in dev', async () => {
+	const flags = instance(async () => ({
+		modules: {
+			a: async () => {
+				flags.flag('a', { control: 1, treat: 1 });
+			}
+		}
+	}));
+	expect(await instance_of(flags).members()).toEqual({ state: 'complete' });
+	// (a module the load imported declaring again, as a dev reload does, is not new)
+	expect(() => flags.flag('a', { control: 1, treat: 1 })).not.toThrow();
+	expect(() => flags.flag('late', { control: 1, treat: 1 })).toThrow(
+		/flags_member_unbuilt|members analysis did not find/
+	);
+	expect((await flags.catalog()).map((i) => i.name)).toEqual(['a']);
 });

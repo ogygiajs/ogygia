@@ -6,7 +6,8 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Scope } from '@ogygia/machine';
-import type { Readable, VaryOwnerHandle, View } from './core-contract.ts';
+import type { View } from '@ogygia/core/plugin';
+import type { Readable, VaryOwnerHandle } from '@ogygia/core/server';
 import type { EdgeManifest } from './pure.ts';
 
 /** The Standard Schema interface (standardschema.dev), with its input and output: the `~standard`
@@ -630,7 +631,7 @@ export interface ExposureEvent extends FlagEventBase {
 	readonly answerMeta?: Readonly<Record<string, unknown>>;
 	readonly revision: number;
 	/** Core's view (§2.6): kind, prefetch, status, path, served, the browser's view id if sent. */
-	readonly view: View;
+	readonly view: Omit<View, 'request'>;
 }
 export interface TrackEvent extends FlagEventBase {
 	readonly kind: 'track';
@@ -694,6 +695,16 @@ export interface FlagInfo {
 	readonly layer?: { readonly name: string; readonly lanes: readonly [number, number] };
 	readonly schedule?: { readonly start?: number; readonly end?: number };
 	readonly traffic?: number;
+	/** The split's weights by variant, in hundredths of a percent (a weighted or rollout member):
+	 *  what `checkSplit` compares a ramp by (§7.7). */
+	readonly weights?: readonly number[];
+	/** The holdouts in this member's scope, each by what declared it (the instance's id, or its
+	 *  layer's name): what `checkSplit` says a raise of (§7.2, #114). */
+	readonly holdouts?: readonly {
+		readonly of: string;
+		readonly pct: number;
+		readonly revision: number;
+	}[];
 	readonly metrics?: readonly string[];
 	readonly guardrails?: readonly string[];
 	/** No adapter can decide it, it has no function and it is `identity: 'browser'`: decidable at an edge (§10.1). */

@@ -137,12 +137,14 @@ function heisenbench_cli(args: string[], o: { preload?: boolean } = {}): number 
 	return r.status ?? 1;
 }
 
-/** Source files of the packages (packages/<pkg>/src), relative to `root`, from git at `rev`. */
+/** Source files of the packages (packages/<pkg>/src), relative to `root`, from git at `rev`, or
+ *  (null) the working tree's: what git tracks that is still there, and what it does not track yet
+ *  (a file deleted or added and not committed is the tree's, not the index's). */
 function source_files(rev: string | null): string[] {
 	const args = rev
 		? ['ls-tree', '-r', '--name-only', rev, '--', 'packages']
-		: ['ls-files', '--', 'packages'];
-	return execFileSync('git', args, {
+		: ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'packages'];
+	const files = execFileSync('git', args, {
 		cwd: REPO_ROOT,
 		encoding: 'utf8',
 		maxBuffer: 1 << 28
@@ -153,8 +155,8 @@ function source_files(rev: string | null): string[] {
 				/^packages\/[^/]+\/src\//.test(f) &&
 				SOURCE_EXT.some((e) => f.endsWith(e)) &&
 				!f.endsWith('.d.ts')
-		)
-		.sort();
+		);
+	return [...new Set(rev ? files : files.filter((f) => existsSync(join(REPO_ROOT, f))))].sort();
 }
 
 /** The package source files git sees as renamed from `rev` to the working tree: old path → new. */

@@ -11,7 +11,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { RequestEvent } from '@sveltejs/kit';
 import { clock, random } from '@ogygia/machine';
 import { warn } from './messages.ts';
-import type { PersistLine } from './core-contract.ts';
+import type { PersistLine } from '@ogygia/core/plugin';
 import { BUILTIN } from './stored.ts';
 import type { Adapter, Answers, QaAs, Query } from './types.ts';
 import { b64url, cookie_of, fail, from_b64url, is_dev, secrets_of } from './util.ts';

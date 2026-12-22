@@ -597,6 +597,7 @@ jobs:
           formal-experiment-floor-forks.test.ts formal-experiment-floor-apart.test.ts
           formal-stored-assignment-forks.test.ts formal-stored-assignment-apart.test.ts
           formal-flag-decide-forks.test.ts formal-flag-decide-apart.test.ts
+          formal-first-visit-race-forks.test.ts formal-first-visit-race-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 

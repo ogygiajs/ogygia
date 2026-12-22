@@ -35,7 +35,7 @@ import {
 import { instance_of } from '../src/instance.ts';
 import { pct } from '../src/pure-core.ts';
 import { decode } from '../src/stored.ts';
-import type { FakeApp } from '../src/testing-app.ts';
+import type { ServerApp } from '@ogygia/core/plugin';
 import { testRequest, type TestRequest } from '../src/testing.ts';
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
@@ -83,10 +83,13 @@ const flush = async () => {
 
 /** A visitor's id: `k1` in lane 0, held at 50 %, split into the treatment; `k2` in lane 1, not
  *  held, split into the treatment. */
+/** A mint rule no rig request meets: a visitor with no `og-vid` gets none. */
+const NO_CONSENT = { days: 400, requires: { cookie: 'og-consent' } };
+
 const ID: Record<string, string> = (() => {
 	const find = (lane: number, held: boolean) => {
 		for (let n = 0; ; n++) {
-			const c = `w${n}`;
+			const c = `visitor-w${n}`;
 			if (Math.floor((pct(`\0llab~0:${c}`) * 2) / 10000) !== lane) continue;
 			if (pct(`\0hrig~0:${c}`) < 5000 !== held) continue;
 			if (pct(`exp~0:${c}`) < 5000) continue;
@@ -162,6 +165,8 @@ class Rig {
 				stored({ secret: SECRET })
 			]
 		} as never) as unknown as Layered;
+		// (nobody: a visitor who gave no consent, so core mints no id)
+		instance_of(flags).test_mint = NO_CONSENT;
 		const lab = flags.layer('lab', { lanes: 2 });
 		const exp = lab.experiment('exp', {
 			variants: { control: 1, treat: 1 },
@@ -174,8 +179,8 @@ class Rig {
 		return w;
 	}
 
-	app(): FakeApp {
-		return instance_of(this.world!.flags).app_or_null() as unknown as FakeApp;
+	app(): ServerApp<unknown> {
+		return instance_of(this.world!.flags).app_or_null()!;
 	}
 
 	read(): void {
@@ -229,7 +234,7 @@ class Rig {
 				const og_a = this.jar[step.w];
 				this.t = testRequest(this.world.flags, {
 					url: url.href,
-					browser: ID[step.w],
+					...(ID[step.w] ? { browser: ID[step.w] } : {}),
 					cookies: og_a === undefined ? {} : { 'og-a': og_a },
 					now: this.past ? END : END - 60_000,
 					...(step.c === 'control' ? { hop: { [VARY]: 'control' } } : {})
@@ -290,7 +295,7 @@ class Rig {
 					);
 					this.sent += mine.length;
 					if (mine.length) this.sentv = mine.at(-1)!.variant;
-				} else this.app().chain(t.event.request).scope.close();
+				} else this.app().requestScope(t.event.request).close();
 				this.phase = 'answered';
 				break;
 			}
@@ -400,7 +405,7 @@ async function walk(plan: Plan, path: number[], turn: number): Promise<string | 
 		return null;
 	} finally {
 		warn.mockRestore();
-		if (rig.t && rig.phase === 'open') rig.app().chain(rig.t.event.request).scope.close();
+		if (rig.t && rig.phase === 'open') rig.app().requestScope(rig.t.event.request).close();
 		for (const c of rig.calls) if (!c.done) c.gate.resolve({});
 		await flush();
 	}

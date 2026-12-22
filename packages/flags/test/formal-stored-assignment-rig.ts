@@ -278,8 +278,8 @@ function id_of(program: NonNullable<ReturnType<typeof decl_of>['program']>, k: n
 	let id = IDS.get(at);
 	if (id !== undefined) return id;
 	for (let n = 0; ; n++)
-		if (decidePure(program, `k${k}-${n}`, BASE) === want) {
-			id = `k${k}-${n}`;
+		if (decidePure(program, `browser-k${k}-${n}`, BASE) === want) {
+			id = `browser-k${k}-${n}`;
 			break;
 		}
 	IDS.set(at, id);
