@@ -1313,14 +1313,6 @@
 			"reason": "runs when the garbage collector frees a flights: one Set delete, never on a timeline a bench can drive; proven in packages/machine/test/process.node.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > retracting",
-			"reason": "reads the module's store calls in flight that take pages out (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > store_render",
-			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
-		},
-		{
 			"id": "packages/tooling/src/e2e/index.ts > rules",
 			"reason": "the e2e harness's end-of-test rules read: Playwright only, runs at the end of every e2e spec"
 		},
@@ -1675,18 +1667,6 @@
 		{
 			"id": "packages/core/src/runtime/nav-handle.ts > invalidate_all",
 			"reason": "browser only: the router-off refresh, once its chunk is in; proven in packages/core/test/browser/nav-handle-routerless-retry.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > capture > put",
-			"reason": "a request's store write and its invalidation re-check (needs a live request context), constant work besides the store's; proven in packages/postrender/e2e/postrender.spec.ts S21"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > capture > answered",
-			"reason": "rebuilds the request's Response from its already-read body (needs a live request context), one copy; proven in packages/postrender/e2e/postrender.spec.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > defineServer:0 > done",
-			"reason": "the request's end: settles its open flight, constant work (needs the real plugin loop); proven in packages/postrender/e2e/postrender.spec.ts S20"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #answered",
@@ -2159,10 +2139,6 @@
 		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > #add",
 			"reason": "browser only: a new entry for an address (an id and a map write), constant work; proven in apps/palaestra/e2e/router-history.spec.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > defineServer:0 > response > settle",
-			"reason": "settles the request's own flight (needs a live request context), constant work; proven in packages/postrender/e2e/postrender.spec.ts S20 and S21"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #take",
@@ -3009,14 +2985,6 @@
 			"reason": "a constant predicate (a new load drops every index): no work"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > Flight > get stale",
-			"reason": "two field reads (settled, its signal aborted), constant work; run by packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > reset_for_tests > drop:0~8b94d4",
-			"reason": "a constant predicate in the test reset (drops every render flight): no work"
-		},
-		{
 			"id": "packages/core/src/server/page-stream.ts > stream_page_deferred > defer:0~95f179 > catch:0~a1b2d0",
 			"reason": "the streamed page's Kit reader is cancelled when the request ends: a cancel when its owner ends, constant work"
 		},
@@ -3305,14 +3273,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/postrender/src/messages.ts > POSTRENDER_WARNINGS > postrender_store_failed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/postrender/src/messages.ts > POSTRENDER_WARNINGS > postrender_store_failed > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
 			"id": "packages/core/src/plugin/testing.ts > inRequest",
 			"reason": "a test helper: runs a callback inside Kit's request store (a function, not cloneable), constant work; proven in packages/core/test/plugin-request-end.test.ts"
 		},
@@ -3463,26 +3423,6 @@
 		{
 			"id": "packages/content/src/macros/git.ts > slug_part > replace:1~7e580f",
 			"reason": "escapes one character of a git spec's slug part, constant work; run by packages/content/test/loaders.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > outbox:0~54d733 > giveUp",
-			"reason": "says a store that never took an evict (the store's failing streak), constant work; proven in packages/postrender/test/store-failed.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > evict_tags > edge_job:1~e13e32",
-			"reason": "one edge purge per evicted key through an edge adapter (not cloneable), constant work; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > notify_thaw > catch:0~a1b2d0",
-			"reason": "a constant no-op: notify already said each failed hook (plugin_hook_failed)"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > store_get > guarded:2~862c4d",
-			"reason": "one store read through the store adapter (not cloneable), constant work; proven in packages/postrender/test/store-failed.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > store_put > guarded:2~53e32e > then:0~8b94d4",
-			"reason": "answers true once the store's write settled, constant work; proven in packages/postrender/test/requests.test.ts"
 		},
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > details",
@@ -3683,14 +3623,6 @@
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > PropMutationGuard > #warn > once:1~6adcde",
 			"reason": "say(): one dev warning per mutated prop path, constant work"
-		},
-		{
-			"id": "packages/postrender/src/handle.ts > handle > <anonymous>~327efc > once:1~b7e8fe",
-			"reason": "say(): one setup warning for the process, constant work"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > install > once:1~4af86e",
-			"reason": "say(): one setup warning for the process, constant work"
 		},
 		{
 			"id": "packages/core/src/hooks.ts > OgygiaHandle > #pass_document",
@@ -4421,114 +4353,6 @@
 			"reason": "wraps a derived key (a Buffer, not cloneable) in a sign/verify pair, once per profiler; the mint and check it serves are benched in packages/devtools/bench/window-id.bench.ts"
 		},
 		{
-			"id": "packages/postrender/src/server.ts > plan_of",
-			"reason": "reads the request context (a Request and Kit's event, not cloneable) into the request table's input, once per request, constant work; the table itself is measured; proven in packages/postrender/test/requests.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > method_of",
-			"reason": "one method name lookup on a Request (not cloneable), once per request, constant work; proven in packages/postrender/test/requests.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > kind_of",
-			"reason": "three flag reads on the request context (Kit's event, not cloneable), once per request, constant work; proven in packages/postrender/test/requests.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > route_storing",
-			"reason": "one route config lookup on the request context (not cloneable), once per request, constant work; proven in packages/postrender/test/handle.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > wrote",
-			"reason": "a status check and, for an enhanced action, a parse of Kit's small action JSON from a Response (not cloneable), once per write; proven in packages/postrender/test/requests.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > replayed_headers",
-			"reason": "copies a response's headers (a Headers, not cloneable), once per stored page, linear in the header count; proven in packages/postrender/test/requests.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > replayed_headers > forEach:0~21c228",
-			"reason": "one set lookup and one copy per header, constant work; proven in packages/postrender/test/requests.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > check_deploy",
-			"reason": "one marker read and at most one write against the store (not cloneable), once per boot; proven in packages/postrender/test/deploy.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > check_deploy > store_call:2~4a3dd5",
-			"reason": "one store read through the store adapter (not cloneable), once per boot; proven in packages/postrender/test/deploy.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > check_deploy > store_call:2~a1c41a",
-			"reason": "one store write through the store adapter (not cloneable), once per new build; proven in packages/postrender/test/deploy.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/key.ts > store_key > replace:1~ab2dea",
-			"reason": "percent-encodes one run of characters a URL would encode, constant work per run; store_key itself is measured; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/key.ts > store_key > replace:1~a37f86",
-			"reason": "writes one percent escape in its one spelling, constant work; store_key itself is measured; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_ttl_invalid > text",
-			"reason": "a config error's one line, said once when the config fails; proven in packages/postrender/test/plugin.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_ttl_invalid > details",
-			"reason": "a config error's details page text, read by the docs site only"
-		},
-		{
-			"id": "packages/postrender/src/adapters/cloudfront.ts > xml_escape > replace:1~9cba04",
-			"reason": "one entity lookup per special character of a purged path, constant work; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/cloudfront.ts > CloudFrontEdge > PurgeBatch:0~417aa8",
-			"reason": "hands one batch of URLs to the signed CloudFront call (network, not cloneable), once per batch; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/akamai.ts > AkamaiEdge > PurgeBatch:0~0e28b7",
-			"reason": "hands one batch of URLs to the signed Fast Purge call (network, not cloneable), once per batch; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/akamai.ts > AkamaiEdge > PurgeBatch:0~0e28b7 > signed_post:1~be29f4 > map:0~10479b",
-			"reason": "joins the site origin to one purged path, constant work; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/cloudflare.ts > CloudflareEdge > PurgeBatch:0~ea1586",
-			"reason": "hands one batch of URLs to the Cloudflare zone purge (network, not cloneable), once per batch; proven in packages/postrender/test/postrender-sources-and-adapters.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/cloudflare.ts > CloudflareEdge > PurgeBatch:0~ea1586 > purge:0~3c9e29 > map:0~5edfcb",
-			"reason": "joins the site origin to one purged path, constant work; proven in packages/postrender/test/postrender-sources-and-adapters.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > is_node_redis",
-			"reason": "two method probes on the app's Redis client (not cloneable), once per store; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered",
-			"reason": "binds the app's ioredis client (not cloneable) into the store's commands, once per store; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > del",
-			"reason": "one DEL through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > ordered > scan",
-			"reason": "one SCAN page through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > node_redis",
-			"reason": "binds the app's node-redis client (not cloneable) into the store's commands, once per store; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > del",
-			"reason": "one DEL through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > scan",
-			"reason": "one SCAN page through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/rules.ts > note_region_answer",
 			"reason": "dev and e2e builds only: reads a live Response (not cloneable) into module state, constant work; proven in packages/core/test/server-rules-region.test.ts"
 		},
@@ -5109,14 +4933,6 @@
 			"reason": "the e2e harness's served-app process: exits with the app's code (a live child process), Playwright only (#928)"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > store_call",
-			"reason": "one call against the app's store (I/O, nothing to replay) and the store-health step around it, constant work; proven in packages/postrender/test/store-failed.test.ts and packages/postrender/test/deploy.test.ts (#947)"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > deploy_check",
-			"reason": "once per boot per store runtime: the shared deploy check keyed on the runtime (a WeakMap of live runtimes, not cloneable), constant work; proven in packages/postrender/test/deploy.test.ts (#947)"
-		},
-		{
 			"id": "packages/core/src/runtime/nav-handle.ts > trustedPlainFlights:0~b86178 > import_again:1~c13349",
 			"reason": "browser only: a retry of the soft refresh's download imports its file by URL (a network load, not recorded), only after the first download failed; proven in packages/core/test/browser/nav-handle-routerless-retry.test.ts"
 		},
@@ -5407,10 +5223,6 @@
 		{
 			"id": "packages/core/src/runtime/frame-nav.ts > send_batches",
 			"reason": "browser only: a set of holes grouped by endpoint path into batch POSTs over the frame store (not recorded), linear in the holes; run by packages/core/test/browser/hole-batch.test.ts and nav-batch-page.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > servable",
-			"reason": "a stored entry's build label against the build's own `$app/env` version and the wall clock (hidden state), two comparisons; run by packages/postrender/test/deploy.test.ts and handle.test.ts"
 		},
 		{
 			"id": "packages/core/src/frame.ts > mark_written",
@@ -5925,14 +5737,6 @@
 			"reason": "prints a plugin's warning once through console.warn (not replayable), constant work"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > shared:0~4e63eb > make",
-			"reason": "a slot's maker: builds the slot's empty starting value, once per process, constant work"
-		},
-		{
-			"id": "packages/postrender/src/app.ts > shared:0~2ec32d > make",
-			"reason": "a slot's maker: builds the slot's empty starting value, once per process, constant work"
-		},
-		{
 			"id": "packages/core/src/runtime/router-nav.ts > adopt_response",
 			"reason": "browser only: hands the head merge's next document to the boot's adopt_response (one registry read), constant work; proven in packages/core/test/browser/page-facts-visit.test.ts, soft-refresh-page-on-screen.test.ts and nav-code-origins.test.ts (#893, #1045)"
 		},
@@ -6091,34 +5895,6 @@
 		{
 			"id": "packages/devtools/src/profiler/standalone.ts > read",
 			"reason": "profiler only: one attribute read off a found tag (hidden state: the tag's document), one decodeText, linear in the value"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > permanent_redirect",
-			"reason": "two status compares on a Response (not cloneable), constant work"
-		},
-		{
-			"id": "packages/postrender/src/server.ts > refusal",
-			"reason": "the store verdict before the body is read: a few field and header reads on a Response (not cloneable), constant work; proven in packages/postrender/test/dev-note.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/batch.ts > PurgeBatch > constructor",
-			"reason": "keeps a send function and a cap, once per edge adapter"
-		},
-		{
-			"id": "packages/postrender/src/adapters/batch.ts > PurgeBatch > add",
-			"reason": "pushes one URL and opens a batch once per turn (holds a promise, not cloneable), constant work; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/batch.ts > PurgeBatch > add > then:0~51241d",
-			"reason": "sends a turn's URLs in chunks of the edge's cap; the cost is the edge's network call; proven in packages/postrender/test/postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/requests.ts > decisions:0~c94b30 > decide",
-			"reason": "a few boolean ands over a small input, constant work; every row is checked in packages/postrender/test/requests.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/requests.ts > decisions:0~c94b30 > refuse",
-			"reason": "one boolean and, constant work; every row is checked in packages/postrender/test/requests.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > watch_turns",
@@ -12145,22 +11921,6 @@
 			"reason": "once per store opened, before it answers: one touch of the in-use mark; test/store-folder.test.ts runs it"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > store_hit",
-			"reason": "one store read through the store adapter (not replayable) between two reads of the calls in flight (hidden state), constant work besides the store's; proven in packages/postrender/test/plugin.test.ts (#2920) and the StoredPage rig"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > evicting",
-			"reason": "reads the module's store calls in flight that take pages out (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts (#2921), packages/postrender/test/postrender.test.ts and the StoredPage rig"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > write_render",
-			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > covers > some:0~430331",
-			"reason": "one membership test of a short tag list, constant work per tag; proven in packages/postrender/test/postrender.test.ts (a render stores nothing while an evict by a tag its page carries is out)"
-		},
-		{
 			"id": "packages/core/src/runtime/form-continuity.ts > touched",
 			"reason": "browser only: reads one field (an Element, not cloneable) and, for a named radio, the radios of its group, linear in the group; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
@@ -12171,38 +11931,6 @@
 		{
 			"id": "packages/core/src/runtime/form-continuity.ts > now",
 			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or chosen options, linear in a select's options; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > evict_tag",
-			"reason": "one tag eviction script through the store's runner (the app's client or the REST API: network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > put_indexed",
-			"reason": "one put script through the store's runner (the app's client or the REST API: network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > put_indexed > map:0~b4d1f4",
-			"reason": "names each tag's set key, one string join per tag, inside a put that goes to the network; proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > scripted",
-			"reason": "wraps the store's runner (holds the app's client: not cloneable), once per put or tag eviction; proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > scripted > <anonymous>~b79271",
-			"reason": "one script through the app's client or the REST API (network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/tag-index.ts > scripted > <anonymous>~b79271 > catch:0~c86bd9",
-			"reason": "reads a failed script's error message once, on a store that is failing; proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/upstash.ts > UpstashStore > #eval",
-			"reason": "one EVAL over the Upstash REST API (network, not cloneable); proven in packages/postrender/test/kv-tag-sets.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/adapters/valkey.ts > missing_eval",
-			"reason": "makes the coded error for a client with no eval, as a rejected promise (not cloneable), once per write on a misconfigured store; proven in packages/postrender/test/kv-tag-sets.test.ts"
 		},
 		{
 			"id": "packages/core/src/contract/hash.ts > encode_parts",

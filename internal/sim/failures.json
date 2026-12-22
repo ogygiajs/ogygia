@@ -107,16 +107,6 @@
 			"killed_by": "hole-retry-never-fetches"
 		},
 		{
-			"site": "packages/postrender/src/registry.ts > store_call > catch:0",
-			"point": "postrender.store-down",
-			"how": "the point throws inside the try before the store call, a shared store's blip: the streak is said and the error thrown on"
-		},
-		{
-			"site": "packages/postrender/src/registry.ts > guarded > catch:0",
-			"point": "postrender.store-down",
-			"how": "store_call throws on the point's failure: the guard answers its fallback (the page renders fresh and is not kept)"
-		},
-		{
 			"site": "packages/machine/src/policy.ts > under_policy > catch:0",
 			"point": "outbox.reply-lost",
 			"how": "an outbox send's reply is lost after the receiver applied it: under_policy catches it and the policy tries again"
@@ -4106,84 +4096,6 @@
 			"name": "encoding_only: the same once decoded; a real change, or a stray %, is not"
 		},
 		{
-			"site": "packages/postrender/src/server.ts > deploy_check > run > catch:0",
-			"reason": "a deploy check that failed is kept as its failure for a while, so a store that is down is not asked on every request",
-			"test": "packages/postrender/test/deploy.test.ts",
-			"name": "a check that failed is not tried again on every request"
-		},
-		{
-			"site": "packages/postrender/src/server.ts > deploy_check > throw:0",
-			"reason": "the kept failure is thrown to the caller that waits for the answer: federation's lastBuild",
-			"test": "packages/postrender/test/deploy.test.ts",
-			"name": "federation asking for the last build hears a check that failed as a failure"
-		},
-		{
-			"site": "packages/postrender/src/server.ts > check_deploy > throw:0",
-			"reason": "an evict of the old build's pages that failed stops the check before the marker moves",
-			"test": "packages/postrender/test/deploy.test.ts",
-			"name": "the old build’s pages failing to evict leave the marker on the old build"
-		},
-		{
-			"site": "packages/postrender/src/server.ts > shared_headers > catch:0",
-			"reason": "an edge whose headers throw never fails the render: the page is stored without them",
-			"test": "packages/postrender/test/requests.test.ts",
-			"name": "never fails the render: the page is stored without that edge’s headers"
-		},
-		{
-			"site": "packages/postrender/src/server.ts > wrote > catch:0",
-			"reason": "an enhanced action answer that does not parse is taken as a write, so the page is cleared",
-			"test": "packages/postrender/test/requests.test.ts",
-			"name": "a form action whose answer does not read as Kit’s clears the page: stale is the worse side"
-		},
-		{
-			"site": "packages/postrender/src/vite.ts > postrender > throw:0",
-			"reason": "a ttl that is not a number fails the config with postrender_ttl_invalid",
-			"test": "packages/postrender/test/plugin.test.ts",
-			"name": "a ttl that is not a number fails the config, never a page that misses forever"
-		},
-		{
-			"site": "packages/postrender/src/registry.ts > evict_tags > evict_each > catch:0",
-			"reason": "`catch (e) { warn('postrender_tag_evict_failed', { tag }, e); failed.p…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/postrender/test/postrender.test.ts",
-			"name": "a store that throws is reported as the store, and the rest of the invalidation still runs"
-		},
-		{
-			"site": "packages/postrender/src/registry.ts > store_call > throw:1",
-			"reason": "`throw error;`: proved: the throw removed turns the test red, twice",
-			"test": "packages/postrender/test/postrender.test.ts",
-			"name": "store failures never throw through store_get/put"
-		},
-		{
-			"site": "packages/postrender/src/registry.ts > Flight > stale > abort:0",
-			"reason": "`this.#signal?.aborted`: proved: .aborted made always false turns the test red, twice",
-			"test": "packages/postrender/test/postrender.test.ts",
-			"name": "single-flight: an invalidation ends the flights of the pages it evicts, and only those (#194)"
-		},
-		{
-			"site": "packages/postrender/src/registry.ts > invalidate > throw:0",
-			"reason": "`throw new OgygiaError('postrender_invalidate_not_source');`: proved: the throw removed turns the test red, twice",
-			"test": "packages/postrender/test/postrender-sources-and-adapters.test.ts",
-			"name": "throws the macro-law error on an unstamped function"
-		},
-		{
-			"site": "packages/postrender/src/server.ts > runtime_of > throw:0",
-			"reason": "`throw new Error(`[${ctx.app.name}] ${MISORDERED_HANDLE}`);`: proved: the throw removed turns the test red, twice",
-			"test": "packages/postrender/test/handle.test.ts",
-			"name": "dev: the read path throws a clear error naming the fix"
-		},
-		{
-			"site": "packages/postrender/src/server.ts > invalidate > throw:0",
-			"reason": "`throw failed[0];`: proved: the throw removed turns the test red, twice",
-			"test": "packages/postrender/test/postrender.test.ts",
-			"name": "a store that throws is reported as the store, and the rest of the invalidation still runs"
-		},
-		{
-			"site": "packages/postrender/src/stitch.ts > stitch_html > .catch:0",
-			"reason": "`render(h.endpoint).catch(() => null)`: proved: the .catch removed turns the test red, twice",
-			"test": "packages/postrender/test/postrender.test.ts",
-			"name": "FAIL-OPEN: a null/throwing render keeps that hole verbatim, others still splice"
-		},
-		{
 			"site": "packages/router/src/client-api.ts > api > call > not-ok:0",
 			"reason": "`!res.ok`: proved: the !ok check made never true turns the test red, twice",
 			"test": "packages/router/test/router-api-client.test.ts",
@@ -6236,18 +6148,6 @@
 			"name": "`await using` whose cleanup throws still waits for the async disposals, then throws both together"
 		},
 		{
-			"site": "packages/postrender/src/server.ts > capture > catch:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
-			"test": "packages/postrender/test/plugin.test.ts",
-			"name": "a capture that fails after reading the page sends the page as rendered, and says why it was not stored"
-		},
-		{
-			"site": "packages/postrender/src/server.ts > response > catch:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
-			"test": "packages/postrender/test/plugin.test.ts",
-			"name": "a stored page whose stitch throws sends the page it read, and says why"
-		},
-		{
 			"site": "packages/content/src/collection-base.ts > Collection > constructor > throw:1",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/content/test/content.test.ts",
@@ -6944,12 +6844,6 @@
 			"name": "a task whose work closes its own scope and then fails is STALE, its failure never unhandled"
 		},
 		{
-			"site": "packages/postrender/src/server.ts > page > stale:0",
-			"reason": "a request whose joined render an invalidation ended asks again and opens the new render, which is stored; proved by hand: the check made never true turns the test red, twice",
-			"test": "packages/postrender/test/refusals-and-ages.test.ts",
-			"name": "an invalidation ends the render it joined: it renders the page anew, and that render is stored"
-		},
-		{
 			"site": "packages/federation/src/peer.ts > PeerHandle > answer > abort:0",
 			"reason": "a hop its own request ended is not said as an unreachable peer; proved by hand: the check made never true turns the test red, twice",
 			"test": "packages/federation/test/peer-unreachable.test.ts",
@@ -7404,24 +7298,6 @@
 			"reason": "a public hole's cache-control is decided after its render: public when clean, no-store when it read a visitor's data",
 			"test": "packages/core/test/hole-public-cache.test.ts",
 			"name": "answers that a shared cache may keep it"
-		},
-		{
-			"site": "packages/postrender/src/adapters/tag-index.ts > scripted > .catch:0",
-			"reason": "a put or tag eviction script the server rejects: its error is read to tell a refusal of scripts from any other failure",
-			"test": "packages/postrender/test/kv-tag-sets.test.ts",
-			"name": "a server that refuses scripts stores nothing and says scripts are needed"
-		},
-		{
-			"site": "packages/postrender/src/adapters/tag-index.ts > scripted > throw:0",
-			"reason": "a script that failed for any reason but a refusal of scripts (a lost connection): its error goes on as it came, and the store reports it as postrender_store_failed",
-			"test": "packages/postrender/test/kv-tag-sets.test.ts",
-			"name": "a tag eviction whose connection drops after the take leaves no tagged page stored"
-		},
-		{
-			"site": "packages/postrender/src/adapters/tag-index.ts > scripted > throw:1",
-			"reason": "a server that refuses scripts (NOPERM, NOSCRIPT, no eval command): the error becomes postrender_store_client_missing naming Lua scripts and quoting the server, and nothing is stored",
-			"test": "packages/postrender/test/kv-tag-sets.test.ts",
-			"name": "a server that refuses scripts stores nothing and says scripts are needed"
 		}
 	],
 	"impossible": [
@@ -7508,12 +7384,6 @@
 			"why": "the data block is written by the server only (DocumentTail.render → early_code_tags: JSON.stringify of a string list, script-escaped), the same response as the script that reads it, so its text is always JSON; a page that is not ogygia's own has no such block (the script returns at its getElementById)",
 			"by": "packages/core/src/early-code.ts",
 			"name": "escape_script_text(JSON.stringify(hrefs))"
-		},
-		{
-			"site": "packages/postrender/src/server.ts > deploy_check > stale:0",
-			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. deploy_check builds its flights with no world and calls a bare get(): no drop, dispose, fresh or signal reaches it. So no deploy check is ever STALE.",
-			"by": "packages/postrender/src/server.ts",
-			"name": "deploy_check"
 		},
 		{
 			"site": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > import:0",
@@ -8308,37 +8178,6 @@
 		"packages/machine/src/ports/timers.ts > keep > timer:0",
 		"packages/machine/src/ports/timers.ts > timeout > abort:0",
 		"packages/machine/src/stage.ts > Staged > constructor > refused:0",
-		"packages/postrender/src/adapters/akamai.ts > AkamaiEdge > signed_post > fetch:0",
-		"packages/postrender/src/adapters/akamai.ts > AkamaiEdge > signed_post > not-ok:0",
-		"packages/postrender/src/adapters/akamai.ts > AkamaiEdge > signed_post > throw:0",
-		"packages/postrender/src/adapters/akamai.ts > AkamaiEdge > signed_post > .catch:0",
-		"packages/postrender/src/adapters/cloudflare-kv.ts > CloudflareKvStore > get > parse:0",
-		"packages/postrender/src/adapters/cloudflare-kv.ts > CloudflareKvStore > get > catch:0",
-		"packages/postrender/src/adapters/cloudflare.ts > CloudflareEdge > purge > fetch:0",
-		"packages/postrender/src/adapters/cloudflare.ts > CloudflareEdge > purge > not-ok:0",
-		"packages/postrender/src/adapters/cloudflare.ts > CloudflareEdge > purge > throw:0",
-		"packages/postrender/src/adapters/cloudflare.ts > CloudflareEdge > purge > .catch:0",
-		"packages/postrender/src/adapters/cloudfront.ts > CloudFrontEdge > create_invalidation > fetch:0",
-		"packages/postrender/src/adapters/cloudfront.ts > CloudFrontEdge > create_invalidation > not-ok:0",
-		"packages/postrender/src/adapters/cloudfront.ts > CloudFrontEdge > create_invalidation > throw:0",
-		"packages/postrender/src/adapters/cloudfront.ts > CloudFrontEdge > create_invalidation > .catch:0",
-		"packages/postrender/src/adapters/upstash.ts > UpstashStore > get > parse:0",
-		"packages/postrender/src/adapters/upstash.ts > UpstashStore > get > catch:0",
-		"packages/postrender/src/adapters/upstash.ts > UpstashStore > command > fetch:0",
-		"packages/postrender/src/adapters/upstash.ts > UpstashStore > command > not-ok:0",
-		"packages/postrender/src/adapters/upstash.ts > UpstashStore > command > throw:0",
-		"packages/postrender/src/adapters/upstash.ts > UpstashStore > command > .catch:0",
-		"packages/postrender/src/adapters/valkey.ts > ValkeyStore > get > parse:0",
-		"packages/postrender/src/adapters/valkey.ts > ValkeyStore > get > catch:0",
-		"packages/postrender/src/registry.ts > notify_thaw > .catch:0",
-		"packages/postrender/src/registry.ts > store_call > throw:0",
-		"packages/postrender/src/registry.ts > (module) > policy:0",
-		"packages/postrender/src/server.ts > stamp_no_store > catch:0",
-		"packages/postrender/src/server.ts > dev_postrender_note > catch:0",
-		"packages/postrender/src/server.ts > page > reject:0",
-		"packages/postrender/src/server.ts > response > catch:1",
-		"packages/postrender/src/server.ts > invalidate > throw:1",
-		"packages/postrender/src/server.ts > lastBuild > stale:0",
 		"packages/router/src/router.ts > routes > dispatch > unmatched > catch:0",
 		"packages/router/src/router.ts > routes > dispatch > unmatched > throw:0",
 		"packages/router/src/router.ts > routes > handle_thrown > throw:0",

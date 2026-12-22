@@ -5151,6 +5151,7 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/postrender/src/edge/walk.ts',
 			'packages/postrender/src/origin-edge.ts',
+			'packages/postrender/src/purge.ts',
 			'packages/core/src/server/verdict.ts'
 		],
 		states: 4073,
@@ -5263,8 +5264,32 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			'the code (the edge walk, `origin-edge.ts`) lands in this PR; its rig follows, the emulator driving the real edge half and origin along this design'
+		rig: {
+			sizes: {},
+			rests: (s) => {
+				const fill = s.fill as { on: boolean };
+				return (
+					!fill.on &&
+					(s.ev === 'none' || s.ev === 'done') &&
+					s.seek !== 'asking' &&
+					s.seek !== 'late'
+				);
+			},
+			test: 'packages/postrender/test/formal-edge-walk.test.ts',
+			apart: 'packages/postrender/test/formal-edge-walk-apart.test.ts',
+			unseen: {
+				edge_half_bypassed:
+					"a CDN path that reaches origin without the edge half is the CDN's configuration, which each target's `check()` refuses (a Worker route on every path, both CloudFront functions on every behaviour to the proved origin); the rig's requests through the edge always run the half",
+				set_cookie_cached:
+					"the rig's edge stores origin's answer, which carries no `Set-Cookie`; adding the minted `og-vid` on the way out is each half's own egress, checked in its emulator test",
+				mint_persisted:
+					"what origin persists for an id is core's and flags' (the stand-in origin persists nothing); postrender's code holds no state per visitor",
+				chain_unlearned:
+					"which node the edge keeps from an answer's `og-chain` is the rig's (it reads the chain with the real `parseChain`); each half's own keeping is its emulator test's",
+				fill_hangs:
+					'it only takes steps away (the fill never lands): no walk of its graph has a step the design without it lacks. The halves bound the origin fetch by `maxFillMs`, checked in their emulator tests'
+			}
+		}
 	},
 	{
 		name: 'PageFresh',
@@ -5363,7 +5388,7 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'KvsPublish',
-		code: ['packages/postrender/src/kvs.ts', 'packages/postrender/src/adapters/cloudfront.ts'],
+		code: ['packages/postrender/src/kvs.ts', 'packages/postrender/src/targets/cloudfront.ts'],
 		states: 5247,
 		constants: {},
 		invariants: ['NoLostPut', 'OneWriterWhileLeased', 'SweepAfterDrain', 'PointerAfterNodes'],
@@ -5412,8 +5437,20 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			'the code (`kvs.ts` and the CloudFront target’s `publish`) lands in this PR; its rig follows, driving the real publisher against a fake KeyValueStore with ETags along this design'
+		rig: {
+			sizes: {},
+			rests: (s) => {
+				const proc = s.proc as Record<string, string>;
+				const out = s.out as Record<string, unknown[]>;
+				return (
+					Object.values(proc).every((p) => p === 'idle') &&
+					Object.values(out).every((o) => o.length === 0)
+				);
+			},
+			test: 'packages/postrender/test/formal-kvs-publish.test.ts',
+			apart: 'packages/postrender/test/formal-kvs-publish-apart.test.ts',
+			unseen: {}
+		}
 	},
 	{
 		name: 'PeerProbe',
