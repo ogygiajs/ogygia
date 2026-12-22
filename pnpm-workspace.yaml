@@ -15,6 +15,8 @@ packages:
   - '!internal/repro-kit3'
   # Runnable demos (the MFE federation trio + contracts) — consume the live packages/ogygia (over packages/core).
   - 'examples/mfe/*'
+  # The flags examples: each a SvelteKit app with its own browser suite.
+  - 'examples/flags/*'
 allowBuilds:
   # A transitive dep of sass-embedded (a devDependency, for compiling `<style lang="scss">` in tests).
   # Its native watcher build is not needed — sass compileString works without it — and CI's
