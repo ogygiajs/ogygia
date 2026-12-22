@@ -610,10 +610,10 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: The stored page rig from where each planted bug forks, and told apart from each one
+      - name: The stored page and tag index rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/postrender
-        run: pnpm exec vitest run formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts
+        run: pnpm exec vitest run formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts formal-tag-index-forks.test.ts formal-tag-index-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 

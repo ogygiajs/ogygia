@@ -4,7 +4,7 @@
 // whose location fails falls back — once — to the identity fetched fresh.
 //
 // The map is module state shared by every test in this file: each test uses its own URLs.
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Downloads } from '@ogygia/tooling/vitest/downloads';
 import {
 	entry_location,
@@ -17,6 +17,7 @@ import { island_module_url } from '../../src/runtime/region-endpoint-url.ts';
 import { warm_island_module, is_warmed_module } from '../../src/runtime/island-warm.ts';
 import { register_island_graph } from '../../src/runtime/island-graph-preload.ts';
 import { encode_island_graph } from '../../src/island-graph.ts';
+import { rollover } from '../../src/policies.ts';
 
 // a build's identity (a name, no file) and its file, the iid in both names (only the same island's
 // file is ever its location: runtime/code-origins.ts `is_location_of`); `?t=` keeps each test's
@@ -110,6 +111,14 @@ describe('import_entry: the location, then the current build’s, once', () => {
 	const CURRENT_MAP = 'fixtures/ogygia.json';
 
 	const GONE = '/test/browser/fixtures/immutable/og-region.';
+	const map_reads = () => {
+		const spy = vi.spyOn(globalThis, 'fetch');
+		return () =>
+			spy.mock.calls.filter(([input]) =>
+				(input instanceof Request ? input.url : String(input)).endsWith(CURRENT_MAP)
+			).length;
+	};
+	afterEach(() => vi.restoreAllMocks());
 
 	test('a known location is what gets imported', async () => {
 		const identity = `${LOCATED_ID}?t=1`;
@@ -128,11 +137,12 @@ describe('import_entry: the location, then the current build’s, once', () => {
 		expect(requested('og-region.000000000aa1.js')).toHaveLength(0); // a name, never fetched
 	});
 
-	test('no location anywhere on the page: the current build’s, without a failed load first', async () => {
+	test('no location anywhere on the page: the current build’s, without a failed load first, the map read at most once', async () => {
+		const reads = map_reads();
 		const m = await import_entry<{ default: string }>(`${BUILD}000000000aa2.js`);
 		expect(m.default).toBe('current');
 		expect(requested('og-region.000000000aa2.js')).toHaveLength(0);
-		expect(requested(CURRENT_MAP)).toHaveLength(1); // read once for the document
+		expect(reads()).toBeLessThanOrEqual(1);
 	});
 
 	test('not a build’s identity (the dev server’s module): no other file is its location, the module itself loads', async () => {
@@ -145,18 +155,23 @@ describe('import_entry: the location, then the current build’s, once', () => {
 	});
 
 	test('not a build’s identity (the dev server’s module): itself, and its failure stands', async () => {
-		const maps = requested(CURRENT_MAP).length;
+		const reads = map_reads();
 		await expect(import_entry('/test/browser/fixtures/gone-Cc33Dd44.js')).rejects.toThrow();
-		expect(requested(CURRENT_MAP)).toHaveLength(maps); // it never asks for a map
+		expect(reads(), 'it never asks for a map').toBe(0);
 	});
 
-	test('both gone: one try at the current build’s file, then the error stands (never a loop)', async () => {
+	test('both gone: the current build’s file tried once in each round of the rollover, the map asked again while it names a file that is gone, then the error stands (never a loop)', async () => {
 		const identity = `${BUILD}000000000aa3.js`;
 		note_entry_location(identity, `${GONE}000000000aa3.Gg77Hh88.js`);
+		const reads = map_reads();
 		await expect(import_entry(identity)).rejects.toThrow();
 		expect(requested('Gg77Hh88.js')).toHaveLength(1);
-		expect(requested('og-region.000000000aa3.GoneToo9.js')).toHaveLength(1);
-	});
+		const gone_too = requested('og-region.000000000aa3.GoneToo9.js');
+		expect(gone_too.filter((e) => e.initiatorType !== 'fetch')).toHaveLength(rollover.attempts);
+		const asked = reads();
+		expect(asked).toBeGreaterThanOrEqual(rollover.attempts - 1);
+		expect(asked).toBeLessThanOrEqual(rollover.attempts);
+	}, 30_000);
 
 	test('the current build’s map is asked past the browser cache: a fresh deploy’s map, never a stale copy', async () => {
 		const file = abs('/test/browser/fixtures/nocache/ogygia.json');

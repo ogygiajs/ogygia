@@ -130,6 +130,35 @@ function store_contract(name: string, make: () => Promise<PostrenderStore> | Pos
 			expect(await store.get('/fr/fright/')).not.toBeNull();
 		});
 
+		it('a publish of a source clears no page whose stored render stopped reading it', async () => {
+			await store.put('/a/', page_entry(), { ttl: 60, tags: ['t'] });
+			await store.evict('/a/');
+			await store.put('/a/', page_entry(), { ttl: 60, tags: ['u'] });
+			await store.put('/b/', page_entry(), { ttl: 60, tags: ['t'] });
+			await store.put('/b/', page_entry(), { ttl: 60, tags: ['u'] });
+			await store.put('/c/', page_entry(), { ttl: 60, tags: ['t'] });
+			await store.put('/c/', page_entry(), { ttl: 60 });
+			expect(await store.evictByTag!('t')).toEqual([]);
+			expect(await store.get('/a/')).not.toBeNull();
+			expect(await store.get('/b/')).not.toBeNull();
+			expect(await store.get('/c/')).not.toBeNull();
+			expect((await store.evictByTag!('u')).sort()).toEqual(['/a/', '/b/']);
+		});
+
+		it('a page stored again after it expired is cleared by no source only its expired copy read', async () => {
+			await store.put('/a/', page_entry(), { ttl: 1, tags: ['t'] });
+			await store.put('/b/', page_entry(), { ttl: 60, tags: ['t'] });
+			await new Promise((r) => setTimeout(r, 1100));
+			await store.put('/a/', page_entry(), { ttl: 60, tags: ['u'] });
+			await store.put('/c/', page_entry(), { ttl: 1, tags: ['t'] });
+			await store.put('/d/', page_entry(), { ttl: 60, tags: ['t'] });
+			await new Promise((r) => setTimeout(r, 1100));
+			await store.put('/c/', page_entry(), { ttl: 60 });
+			expect((await store.evictByTag!('t')).sort()).toEqual(['/b/', '/d/']);
+			expect(await store.get('/a/')).not.toBeNull();
+			expect(await store.get('/c/')).not.toBeNull();
+		});
+
 		it('evictWhere at the root clears every key (the deploy thaw)', async () => {
 			await store.put('/', page_entry(), { ttl: 60 });
 			await store.put('/a/', page_entry(), { ttl: 60 });
@@ -154,9 +183,11 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 	const data = new Map<string, string>();
 	const sets = new Map<string, Set<string>>();
 	const expiry = new Map<string, number>();
+	let frozen: number | null = null;
+	const now = () => frozen ?? Date.now();
 	const alive = (key: string) => {
 		const at = expiry.get(key);
-		if (at !== undefined && Date.now() >= at) {
+		if (at !== undefined && now() >= at) {
 			data.delete(key);
 			expiry.delete(key);
 		}
@@ -164,7 +195,7 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 	};
 	const alive_set = (key: string) => {
 		const at = expiry.get(key);
-		if (at !== undefined && Date.now() >= at) {
+		if (at !== undefined && now() >= at) {
 			sets.delete(key);
 			expiry.delete(key);
 		}
@@ -175,10 +206,15 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 			let set = sets.get(key);
 			if (!set) sets.set(key, (set = new Set()));
 			set.add(a[0]);
-		} else if (cmd === 'EXPIRE') expiry.set(key, Date.now() + Number(a[0]) * 1000);
+		} else if (cmd === 'SISMEMBER') return alive_set(key) && sets.get(key)!.has(a[0]) ? 1 : 0;
+		else if (cmd === 'PTTL') {
+			if (!alive_set(key) && !alive(key)) return -2;
+			const at = expiry.get(key);
+			return at === undefined ? -1 : at - now();
+		} else if (cmd === 'EXPIRE') expiry.set(key, now() + Number(a[0]) * 1000);
 		else if (cmd === 'SET') {
 			data.set(key, a[0]);
-			expiry.set(key, Date.now() + Number(a[2]) * 1000);
+			expiry.set(key, now() + Number(a[2]) * 1000);
 		} else if (cmd === 'DEL') {
 			data.delete(key);
 			sets.delete(key);
@@ -187,7 +223,7 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 		else if (cmd === 'TTL') {
 			if (!alive_set(key) && !alive(key)) return -2;
 			const at = expiry.get(key);
-			return at === undefined ? -1 : Math.ceil((at - Date.now()) / 1000);
+			return at === undefined ? -1 : Math.ceil((at - now()) / 1000);
 		} else throw new Error(`ERR unknown command '${cmd}'`);
 		return 1;
 	};
@@ -222,7 +258,12 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 		},
 		async eval(script, ...rest) {
 			const { keys, args } = eval_args(rest);
-			return run_script(call, script, keys, args);
+			frozen = Date.now();
+			try {
+				return run_script(call, script, keys, args);
+			} finally {
+				frozen = null;
+			}
 		},
 		async scan(cursor, ...args) {
 			// single-page cursor; honor MATCH with the same glob subset the adapter emits
@@ -362,6 +403,19 @@ describe('valkey tag index lifetime', () => {
 	});
 });
 
+describe('valkey pages stored by an older build', () => {
+	it("a page an older build stored over a newer one's is cleared by the source it read", async () => {
+		const client = fake_valkey();
+		const store = new ValkeyStore(client);
+		await store.put('/a/', page_entry(), { ttl: 60, tags: ['u'] });
+		await new Promise((r) => setTimeout(r, 5));
+		await client.set('og:a:/a/', JSON.stringify(page_entry()), 'EX', 60);
+		await client.sadd!('og:t:t', '/a/');
+		expect(await store.evictByTag!('t')).toEqual(['/a/']);
+		expect(await store.get('/a/')).toBeNull();
+	});
+});
+
 describe('valkey client families and glob paths', () => {
 	it('evicts a prefix that holds a glob character literally, never a sibling it would match as a glob', async () => {
 		const store = new ValkeyStore(fake_valkey());
@@ -383,7 +437,7 @@ describe('valkey client families and glob paths', () => {
 			}
 		});
 		await store.put('/x/', page_entry(), { ttl: 60, tags: ['t'] });
-		expect(evals).toEqual([[2, 'og:a:/x/', 'og:t:t', '/x/', '60', expect.any(String)]]);
+		expect(evals).toEqual([[3, 'og:a:/x/', 'og:g:/x/', 'og:t:t', '/x/', '60', expect.any(String)]]);
 		expect(await store.get('/x/')).not.toBeNull();
 	});
 });
@@ -419,6 +473,12 @@ describe.skipIf(!REDIS_URL)('store contract: valkey (REAL server via REDIS_URL)'
 			expect(await client.get('contract-foreign')).toBe('kept');
 			expect(await store.evictByTag!('contract-t')).toContain('/contract/y/');
 			expect(await store.get('/contract/y/')).toBeNull();
+			await store.put('/contract/z/', page_entry(), { ttl: 30, tags: ['contract-old'] });
+			await store.evict('/contract/z/');
+			await store.put('/contract/z/', page_entry(), { ttl: 30, tags: ['contract-new'] });
+			expect(await store.evictByTag!('contract-old')).toEqual([]);
+			expect(await store.get('/contract/z/')).not.toBeNull();
+			expect(await store.evictByTag!('contract-new')).toEqual(['/contract/z/']);
 		} finally {
 			await client.del(['contract-foreign']);
 			await client.quit();
@@ -544,6 +604,27 @@ describe('postrender/registry', () => {
 		await cleared;
 		expect(await write('/promo/', 's:promo')).toBe(true);
 		expect(puts).toEqual(['/other/', '/promo/']);
+	});
+
+	it('a put that lands and then loses its reply, for a render a publish made stale, leaves no page stored (#3083)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const landing = Promise.withResolvers<void>();
+		const put = store.put.bind(store);
+		store.put = async (key, entry, options) => {
+			await landing.promise;
+			await put(key, entry, options);
+			throw new Error('connection dropped before the reply');
+		};
+		const runtime = install({ store });
+		const flight = open('/p/');
+		const write = store_render(runtime, '/p/', page_entry(), { ttl: 10, tags: ['s:t'] }, flight);
+		await invalidate_tags(['s:t'], runtime);
+		landing.resolve();
+		expect(await write).toBe('not-kept');
+		flight.settle({ stored: null });
+		expect(await store_get(runtime, '/p/')).toBeNull();
+		warn.mockRestore();
 	});
 
 	it('store failures never throw through store_get/put', async () => {

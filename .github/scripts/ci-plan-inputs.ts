@@ -248,9 +248,11 @@ const CONTENT_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/content/src/factory.ts'
 ]);
 
-/** The code the stored page's rig (StoredPage) drives: postrender's server half and every module of
- *  the package it loads. Its walks from where each planted bug forks and its walks told apart run
- *  only in `formal-rig`, so a change to it runs that job too. */
+/** The code the stored page's and the tag index's rigs (StoredPage, TagIndex) drive: postrender's
+ *  server half and every module of the package it loads, the Valkey and Workers KV stores, the tag
+ *  index, and the fake server that stands in for the store's scripts. Their walks from where each
+ *  planted bug forks and their walks told apart run only in `formal-rig`, so a change to it runs
+ *  that job too. */
 const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/postrender/src/server.ts',
 	'packages/postrender/src/registry.ts',
@@ -261,7 +263,11 @@ const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/postrender/src/stitch.ts',
 	'packages/postrender/src/app.ts',
 	'packages/postrender/src/messages.ts',
-	'packages/postrender/src/memory-store.ts'
+	'packages/postrender/src/memory-store.ts',
+	'packages/postrender/src/adapters/valkey.ts',
+	'packages/postrender/src/adapters/tag-index.ts',
+	'packages/postrender/src/adapters/cloudflare-kv.ts',
+	'packages/postrender/test/lua-fake.ts'
 ]);
 
 /** The code the late stream's rig (LateStream) drives: the router's streamed page, the router that
@@ -284,7 +290,7 @@ const LATE_STREAM_RIG_CODE: ReadonlySet<string> = new Set([
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
  *  the server rig's, the batch stream rig's, the hydrate drain rig's, the page retry rig's, the island code load rig's, the page lookup rig's, the router rig's, the devtools dock rig's, the
  *  federation rig's, the flags rig's, the image build end rig's, the content collection rig's, the
- *  stored page rig's and the late stream rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
+ *  stored page rig's, the tag index rig's and the late stream rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
  *  nightly. */
 function formal_rig_input(f: string): boolean {

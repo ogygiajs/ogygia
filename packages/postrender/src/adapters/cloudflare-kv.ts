@@ -22,8 +22,10 @@ export interface KvNamespaceLike {
  * a set of sentinel keys `og:t:<tag>:<pathname>` (tag eviction is one list).
  *
  * Differences from the other stores: KV is eventually consistent (an invalidation can serve the
- * old copy for about a minute at far locations), and a TTL under 60 seconds is raised to 60, KV's
- * floor.
+ * old copy for about a minute at far locations), a TTL under 60 seconds is raised to 60, KV's
+ * floor, and a clear is not exact: a page stays filed under a tag its earlier copy read until that
+ * tag key expires, since KV has no compare-and-set to take it out without racing a put of the same
+ * page from another isolate.
  *
  *   import { env } from 'cloudflare:workers';
  *   postrender.handle({ store: new CloudflareKvStore(env.PAGES) })
@@ -53,10 +55,10 @@ export class CloudflareKvStore implements PostrenderStore {
 	): Promise<void> {
 		const kv = this.#kv;
 		const expirationTtl = Math.max(KV_MIN_TTL, ttl);
-		await kv.put(KEY_NS + key, JSON.stringify(entry), { expirationTtl });
 		for (const tag of tags ?? []) {
 			await kv.put(`${TAG_NS}${tag}:${key}`, '1', { expirationTtl });
 		}
+		await kv.put(KEY_NS + key, JSON.stringify(entry), { expirationTtl });
 	}
 
 	async evict(key: string): Promise<void> {

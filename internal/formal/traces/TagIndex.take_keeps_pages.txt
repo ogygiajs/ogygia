@@ -1,0 +1,74 @@
+TagIndex, with the planted bug take_keeps_pages: a clear's take deletes the tag's set and leaves the pages filed under it stored, so a GET after the clear answered is served the page from before it
+It breaks NotBefore.
+
+1. It starts.
+     rcall = "none"
+     rcame = 0
+     rstale = FALSE
+     pph = <<"idle", "idle">>
+     pv = <<0, 0>>
+     rph = "idle"
+     rtag = "none"
+     rv = 0
+     npubs = 0
+     ver = [t1 |-> 0, t2 |-> 0]
+     ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+     page = [tag |-> "none", v |-> 0]
+     gets = 0
+     idx = [t1 |-> FALSE, t2 |-> FALSE]
+     ptag = <<"none", "none">>
+2. Miss.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     gets: 0
+       -> 1
+3. Owed by.
+     rcall: "none"
+       -> "sent"
+     rph: "render"
+       -> "put"
+4. Owed by.
+     rcall: "sent"
+       -> "half"
+     idx: [t1 |-> FALSE, t2 |-> FALSE]
+       -> [t1 |-> TRUE, t2 |-> FALSE]
+5. Owed by.
+     rcall: "half"
+       -> "landed"
+     page: [tag |-> "none", v |-> 0]
+       -> [tag |-> "t1", v |-> 0]
+6. Owed by.
+     rcall: "landed"
+       -> "none"
+     rph: "put"
+       -> "idle"
+     rtag: "t1"
+       -> "none"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
+7. Publish.
+     pph: <<"idle", "idle">>
+       -> <<"sent", "idle">>
+     pv: <<0, 0>>
+       -> <<1, 0>>
+     npubs: 0
+       -> 1
+     ver: [t1 |-> 0, t2 |-> 0]
+       -> [t1 |-> 1, t2 |-> 0]
+     ptag: <<"none", "none">>
+       -> <<"t1", "none">>
+8. Owed by.
+     pph: <<"sent", "idle">>
+       -> <<"landed", "idle">>
+     idx: [t1 |-> TRUE, t2 |-> FALSE]
+       -> [t1 |-> FALSE, t2 |-> FALSE]
+9. Owed by.
+     pph: <<"landed", "idle">>
+       -> <<"done", "idle">>
+10. Hit.
+     ans: [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "hit", came |-> 1]
+     gets: 1
+       -> 2
