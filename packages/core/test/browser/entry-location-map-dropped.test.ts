@@ -1,4 +1,4 @@
-// THE CURRENT BUILD'S MAP, DROPPED AT THE NETWORK (runtime/entry-locations.ts `recover_location`). A
+// THE CURRENT BUILD'S MAP, DROPPED AT THE NETWORK (runtime/entry-locations.ts `recover_entry`). A
 // read of `<appDir>/ogygia.json` that gets no answer at all (the connection dropped, not a 5xx) is a
 // map that could not be read: it is not kept, and the recovery asks again, after the rollover's wait,
 // until it is read. The island wakes on the current build's file.

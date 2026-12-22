@@ -621,14 +621,6 @@
 			"reason": "the cache's total kept weight: one field read, constant work; run by packages/machine/test/cache.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_location > task:0~58dd51",
-			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_location > task:0~58dd51 > Promise:0~d6094a",
-			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
-		},
-		{
 			"id": "packages/core/src/runtime/frame-nav.ts > gather",
 			"reason": "the holes of one task sorted into batches: a DOM read and the frame store (not recorded), linear in the holes that joined; run by packages/core/test/browser/hole-batch.test.ts"
 		},
@@ -12399,6 +12391,22 @@
 		{
 			"id": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe",
 			"reason": "browser only: makes the Record tab's one probe flights, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry",
+			"reason": "an island file's recovery after a deploy: at most the rollover's four rounds, each a map read, a HEAD and an import, all network-bound and seconds apart (a deploy's rollover only)"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51",
+			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51 > Promise:0~d6094a",
+			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
+			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
 		}
 	]
 }
