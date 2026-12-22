@@ -332,7 +332,11 @@ state graph, and after each step compares what the code shows with the design's 
   `packages/core/src/runtime/rules.ts`, and in `schedule.ts`: `hold_turns` / `give_turn` (the drain
   gives no turn but the one the rig names, through its own bookkeeping, so a turn comes exactly
   where the design takes it), `turn_waiting` and `turn_loading` (a turn asked for, and code in
-  flight holding the islands below the fold, compared once the code settles). Moves are counted
+  flight holding the islands below the fold, compared once the code settles), and in
+  `load-scheduler.ts`: `hold_slots` / `give_slot` (the downloads line starts none of the rig's
+  entries' slots but the one the rig names, so a slot comes exactly where the design takes it) and
+  `slots_of` (each lifetime's slots waiting in the line and the places it holds, compared once the
+  code settles). Moves are counted
   with `observe()`. Islands mounted and let go are counted by the probe itself, per lifetime: its
   effects count a mount, and its own teardown (`$effect.pre`'s cleanup, run when Svelte unmounts
   it) counts each island let go, compared with the design's `app` going from true to false (and a
@@ -376,7 +380,7 @@ state graph, and after each step compares what the code shows with the design's 
 
 | Design            | Rig test                                                          | Sizes                                                  | States | Steps | Pairs  | Walks |
 | ----------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ------ | ----- |
-| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 58601  | 9248  |
+| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 31312  | 50291 | 80666  | 13803 |
 | KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 21454  | 2766  |
 | RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 540    | 840   | 1126   | 792   |
 | FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 6450   | 2880  |
@@ -1429,14 +1433,17 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 ## The core runtime's designs
 
 - **RegionWake** (`designs/RegionWake.tla`, from `flows/region-wake.md`): regions put on the page,
-  taken off, moved, a page navigated away; a wake that asks for its code, loads it (its module's
+  taken off, moved, a page navigated away; a wake that waits for a slot of the downloads line
+  (`load-scheduler.ts`: it comes in a later task, so the region may leave, move or the page navigate
+  away meanwhile, and a slot that comes once its lifetime ended is handed straight back), asks for
+  its code, loads it (its module's
   own code runs), waits for its turn and runs its component's code (up to three attempts), then
   its effects; inside each piece of app code the app may take any region off the page, put one
   back, touch another or navigate away, and a module or component may throw. Teardown checks run
   in the microtask checkpoint, and what a lifetime had in flight goes STALE but still lands. It
   says a live island is its lifetime's own (`LiveInItsVisit`) and made live only on the page
   (`MountsOnPage`), a lifetime mounts once (`WakesOnce`) and ends once (`EndsOnce`), a region off
-  the page is at rest once torn down (`LeftAtRest`), every failure of the app's code (its module,
+  the page is at rest once torn down, holding no place of the downloads line (`LeftAtRest`), every failure of the app's code (its module,
   its component, its first effects, a later render) is said, a STALE one too, and a lifetime whose
   island failed rests in `failed`, never quietly `cold` or `awake` (`FailureSaid`), a region whose
   wake failed holds no island (`FailedHoldsNothing`), and a wake settles (`WakeSettles`). Its first

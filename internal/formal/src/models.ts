@@ -2058,11 +2058,12 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/core/src/runtime/core.ts',
 			'packages/core/src/runtime/hydrate-core.ts',
+			'packages/core/src/runtime/load-scheduler.ts',
 			'packages/core/src/runtime/render-catcher.ts',
 			'packages/core/src/runtime/region-machines.ts',
 			'packages/core/src/runtime/schedule.ts'
 		],
-		states: 206590,
+		states: 275193,
 		constants: {
 			Regions: '{"r1", "r2"}',
 			MaxVisits: '2',
@@ -2188,6 +2189,16 @@ export const MODELS: readonly Model[] = [
 				name: 'throw_keeps_stack',
 				breaks: DEADLOCK,
 				what: 'a component that throws as it mounts leaves its turn held, so no other load, turn or teardown ever runs'
+			},
+			{
+				name: 'slot_skips_stale',
+				breaks: 'LeftAtRest',
+				what: 'a downloads slot that comes after its region left is not checked STALE: the wake asks for its code all the same, for a lifetime that ended'
+			},
+			{
+				name: 'slot_kept',
+				breaks: 'LeftAtRest',
+				what: 'a downloads slot that comes after its region left is never handed back, so the region holds a place of the line for ever'
 			}
 		],
 		today: [],
@@ -2201,7 +2212,9 @@ export const MODELS: readonly Model[] = [
 			rests: (s) =>
 				(s.call as { kind: string }).kind === 'none' &&
 				!wake_pending(s) &&
-				Object.values(s.late as ByRegion<unknown[]>).every((l) => l.length === 0),
+				Object.values(s.late as ByRegion<unknown[]>).every((l) => l.length === 0) &&
+				Object.values(s.late_slot as ByRegion<unknown[]>).every((l) => l.length === 0) &&
+				Object.values(s.run as ByRegion<string>).every((r) => r !== 'slot'),
 			test: 'packages/core/test/browser/formal-region-wake.test.ts',
 			apart: 'packages/core/test/browser/formal-region-wake-apart.test.ts',
 			bug_sizes: { no_detached_check: { MaxLeaves: '2' } },
