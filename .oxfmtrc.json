@@ -34,7 +34,6 @@
 		"apps/palaestra/e2e/bundle-size.snapshot.json",
 		"apps/docs/static/tests/**",
 		"packages/core/test/__snapshots__/region-plan.md",
-		"packages/postrender/test/__snapshots__/requests.md",
 		"**/*.svx",
 		"apps/docs/src/content/**/*.md",
 		"packages/*/e2e/app/src/**/*.md"
