@@ -17,6 +17,7 @@ import { island_module_url } from '../../src/runtime/region-endpoint-url.ts';
 import { warm_island_module, is_warmed_module } from '../../src/runtime/island-warm.ts';
 import { register_island_graph } from '../../src/runtime/island-graph-preload.ts';
 import { encode_island_graph } from '../../src/island-graph.ts';
+import { rollover } from '../../src/policies.ts';
 
 // a build's identity (a name, no file) and its file, the iid in both names (only the same island's
 // file is ever its location: runtime/code-origins.ts `is_location_of`); `?t=` keeps each test's
@@ -150,13 +151,18 @@ describe('import_entry: the location, then the current build’s, once', () => {
 		expect(requested(CURRENT_MAP)).toHaveLength(maps); // it never asks for a map
 	});
 
-	test('both gone: one try at the current build’s file, then the error stands (never a loop)', async () => {
+	test('both gone: one try at the current build’s file, the map asked again in each round of the rollover while it names a file that is gone, then the error stands (never a loop)', async () => {
 		const identity = `${BUILD}000000000aa3.js`;
 		note_entry_location(identity, `${GONE}000000000aa3.Gg77Hh88.js`);
+		const maps = requested(CURRENT_MAP).length;
 		await expect(import_entry(identity)).rejects.toThrow();
 		expect(requested('Gg77Hh88.js')).toHaveLength(1);
-		expect(requested('og-region.000000000aa3.GoneToo9.js')).toHaveLength(1);
-	});
+		const gone_too = requested('og-region.000000000aa3.GoneToo9.js');
+		expect(gone_too.filter((e) => e.initiatorType !== 'fetch')).toHaveLength(1);
+		const asked = requested(CURRENT_MAP).length - maps;
+		expect(asked).toBeGreaterThanOrEqual(rollover.attempts - 1);
+		expect(asked).toBeLessThanOrEqual(rollover.attempts);
+	}, 30_000);
 
 	test('the current build’s map is asked past the browser cache: a fresh deploy’s map, never a stale copy', async () => {
 		const file = abs('/test/browser/fixtures/nocache/ogygia.json');
