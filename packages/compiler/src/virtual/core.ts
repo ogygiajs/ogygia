@@ -685,6 +685,8 @@ export interface ConstantInput {
 	dev_server: boolean;
 	/** a plugin asked for views (`b.views()`): the runtime sends its view id */
 	views: boolean;
+	/** the keys of Kit's `config` page option that plugins and packages claim */
+	route_config: readonly string[];
 }
 type Constant<T extends boolean | number | string | null = boolean> = ConstantEntry<
 	ConstantInput,
@@ -755,6 +757,14 @@ export const views: Constant = virtual.constant({
 	from: (o: ConstantInput) => o.views
 });
 
+/** the claimed keys of Kit's `config` page option, comma-joined ('': none), so a server half that
+ *  reads a key nobody claimed on a Kit page is told so */
+export const route_config_keys: Constant<VirtualConstants['__OGYGIA_ROUTE_CONFIG_KEYS__']> =
+	virtual.constant({
+		id: '__OGYGIA_ROUTE_CONFIG_KEYS__',
+		from: (o: ConstantInput) => o.route_config.join(',')
+	});
+
 /** Core's constants. */
 export const CORE_CONSTANTS: readonly Constant<boolean | number | string | null>[] = [
 	continuity_forms,
@@ -767,7 +777,8 @@ export const CORE_CONSTANTS: readonly Constant<boolean | number | string | null>
 	version,
 	dev_hmr_url,
 	dev_server,
-	views
+	views,
+	route_config_keys
 ];
 
 /** The `define` map of core's constants, from the resolved options. */

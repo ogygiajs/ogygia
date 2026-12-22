@@ -644,7 +644,8 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 							kit_may_hydrate(route_files, kit.dirs.routes_dir),
 						version: OGYGIA_VERSION,
 						dev_server: env.command === 'serve',
-						views: views_on
+						views: views_on,
+						route_config
 					};
 					return {
 						ssr: { noExternal: ['esm-env', ...OWN_PACKAGE_NAMES, ...declared_pkg_names] },

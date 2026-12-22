@@ -9,6 +9,7 @@ declare const __OGYGIA_DEVTOOLS__: import('../dist/contract/virtual-modules.js')
 declare const __OGYGIA_DEVTOOLS_LAZY__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_DEVTOOLS_LAZY__'];
 declare const __OGYGIA_KIT_MAJOR__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_KIT_MAJOR__'];
 declare const __OGYGIA_KIT_PAGES__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_KIT_PAGES__'];
+declare const __OGYGIA_ROUTE_CONFIG_KEYS__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_ROUTE_CONFIG_KEYS__'];
 declare const __OGYGIA_RULES__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_RULES__'];
 declare const __OGYGIA_SERVER_DELTA__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_SERVER_DELTA__'];
 declare const __OGYGIA_VERSION__: import('../dist/contract/virtual-modules.js').VirtualConstants['__OGYGIA_VERSION__'];

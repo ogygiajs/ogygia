@@ -381,7 +381,13 @@ set_current_request(() => live_event()?.request);
 set_source_recorder((tag) => {
 	current_facts()?.sources?.push(tag);
 });
-set_page_route_config(route_config);
+// (the keys the build read them for: a plugin that reads another on a Kit page is told nobody claimed it)
+set_page_route_config(
+	route_config,
+	typeof __OGYGIA_ROUTE_CONFIG_KEYS__ !== 'undefined'
+		? __OGYGIA_ROUTE_CONFIG_KEYS__.split(',').filter(Boolean)
+		: undefined
+);
 // PLUGINS (listed beside `ogygia()`): each one's server half, live — its app made, its shared hooks
 // registered, its `setup` run — once, when this module loads. A run of this module again (dev) makes
 // the plugins of the run before leave first.

@@ -172,5 +172,10 @@
 	"peerDependencies": {
 		"@ogygia/core": "workspace:^",
 		"@sveltejs/kit": "catalog:peers"
+	},
+	"ogygia": {
+		"routeConfig": [
+			"postrender"
+		]
 	}
 }

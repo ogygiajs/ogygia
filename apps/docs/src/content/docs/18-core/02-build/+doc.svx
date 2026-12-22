@@ -46,9 +46,18 @@ export function stamp(): OgygiaPlugin {
 export const config = { stamp: false };
 ```
 
-The build reads each page's `config` from its `+page` and `+layout` modules (`.server` included), merges it the way Kit merges `config` (the layouts from the root down, then the page, later winning), and keeps the claimed keys. Your server half reads the result with [`ctx.routeConfig(key)`](/docs/core/context#ctx). Values must be literals: a boolean, a number, a string or `null`. Nothing is removed from `config`, since Kit accepts any key there.
+The build reads each page's `config` from its `+page` and `+layout` modules (`.server` included), merges it the way Kit merges `config` (the layouts from the root down, then the page, later winning), and keeps the claimed keys. Your server half reads the result with [`ctx.routeConfig(key)`](/docs/core/context#ctx). Values must be written out: a boolean, a number, a string, `null`, or an object or array of those. A variable, a call or a spread stops the build with [`kit_config_not_literal`](/e/kit_config_not_literal). Nothing is removed from `config`, since Kit accepts any key there.
 
-A key must be a camelCase name ([`route_config_key_invalid`](/e/route_config_key_invalid)), and two plugins can't claim the same one ([`route_config_key_claimed`](/e/route_config_key_claimed)). A programmatic router answers for its own paths ([Route config for routers](/docs/core/helpers#route-config-for-routers)).
+A package with no Vite plugin, whose server half the app passes to `ogygia.handle()`, claims its keys in its `package.json` instead. The build reads it when the app lists the package in its own dependencies:
+
+```json title=package.json
+{
+  "name": "my-store",
+  "ogygia": { "routeConfig": ["myStore"] }
+}
+```
+
+A key must be a camelCase name ([`route_config_key_invalid`](/e/route_config_key_invalid)), and two plugins can't claim the same one ([`route_config_key_claimed`](/e/route_config_key_claimed)). If a server half reads a key on a Kit page that nothing claimed, it gets `undefined` and the server warns once with [`route_config_key_unclaimed`](/e/route_config_key_unclaimed). A programmatic router answers for its own paths ([Route config for routers](/docs/core/helpers#route-config-for-routers)).
 
 ## Macros
 
