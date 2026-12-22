@@ -399,7 +399,7 @@ state graph, and after each step compares what the code shows with the design's 
 | PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 1128   | 541   |
 | DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 2006   | 594   |
 | ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 901   | 2336   | 1152  |
-| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival   | 17289  | 36115 | 65747  | 27876 |
+| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival   | 17297  | 36079 | 65611  | 27806 |
 | RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 12571  | 5305  |
 | SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424   | 1485  |
 | PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 24946  | 11931 |
@@ -773,10 +773,10 @@ the page's try, and how many times `holeFailed` told its failure, against each t
 the page's try by hand. Its sizes are the code's tries (`region_fetch`'s three) and a fetch for
 each, so a hole's last try with nothing for its address up fails it, told, against the code:
 there a failure and a refusal reach the same state, and the rig lands a failure (so too where
-either rests under an answer for its address). It walks the code as it is today: a hole put back
-with an old address's answer, whose fetch failed, stays retrying when the page's try comes
-(`put_back_retry_lost`, #3066), planted. Its walks take half a minute to two minutes an engine;
-its forks and walks told apart run in `formal-rig`.
+either rests under an answer for its address). Its `today` is empty: a hole that had an answer,
+whose fetch failed, asks again at once when the page's try comes, and the old code's hole that
+stayed retrying there (`put_back_retry_lost`, #3066, fixed by #3072) is told apart. Its walks take
+half a minute to two minutes an engine; its forks and walks told apart run in `formal-rig`.
 
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
