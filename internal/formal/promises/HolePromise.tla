@@ -21,8 +21,8 @@ NoRetryOverAnswer(retrying, answered) == retrying => ~answered
 \* fetch"; 5.5: "its teardown moves it to `idle`".
 LeftAtRest(left, idle) == left => idle
 
-\* holes.md 5.4: "A twin that asks later gets the same refusal from the address without a fetch":
-\* no fetch goes to an address that refused.
+\* holes.md 5.4: a refusal nobody heard yet "waits there, and the hole that asks later is refused
+\* too, without a fetch": no fetch goes to an address whose refusal waits there.
 RefusalStays(at_refused) == ~at_refused
 
 \* AGENTS.md: "Every failure is handled with a reason or reported with a message code." A

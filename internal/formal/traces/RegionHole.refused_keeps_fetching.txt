@@ -3,16 +3,19 @@ It leaves the design stuck.
 
 1. It starts.
      landed = FALSE
+     stuck = FALSE
      current = 0
      answer = "none"
      dom = "out"
-     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     again = FALSE
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
      addr = "a1"
+     bound = FALSE
      shown = [visit |-> 0, addr |-> "none"]
      told = FALSE
+     stored = [a1 |-> "none", a2 |-> "none"]
      arrived = 0
      visit = 0
-     refused = {}
      tries = 0
      hole = "idle"
 2. Connects.
@@ -25,14 +28,14 @@ It leaves the design stuck.
 3. Fires.
      current: 0
        -> 1
-     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-       -> <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     bound: FALSE
+       -> TRUE
      hole: "armed"
        -> "fetching"
 4. Owed by.
      current: 1
        -> 0
-     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
-     refused: {}
-       -> {"a1"}
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
