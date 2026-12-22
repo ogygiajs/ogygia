@@ -409,6 +409,7 @@ state graph, and after each step compares what the code shows with the design's 
 | QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 10508  | 3638  |
 | Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 6596   | 3512  |
 | OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)         | 1474   | 2488  | 4720   | 1720  |
+| Lock              | `packages/machine/test/formal-lock.node.test.ts`                  | 3 owners, 3 takes or seizes, 3 asks (4: `bug_sizes`)   | 5338   | 15690 | 43008  | 15039 |
 | Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 4264   | 1646  |
 | MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn    | 11060  | 47367 | 164948 | 58064 |
 | Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 24487  | 5448  |
@@ -1093,6 +1094,37 @@ is in its `unseen`. Their main walks take a few seconds; their forks and walks t
 2 minutes on a cold plan cache, most of it drawing the graphs of `walk_by_owner` at 3 adds and
 `stamp_ignored` at 2 stamps.
 
+The machine's rig of Lock runs the same way, beside them. The design bounds takes and seizes by
+their own count (`MaxTokens`), apart from hand-offs, so a take or a seize after hand-offs mints a
+token past `MaxTokens`, as real callers do (a lock taken once per recording or per build). The
+rig's main walks are at 3 owners, 3 tokens taken or seized and 3 asks: three owners holding a stale
+or the current token at once, tokens up to the sixth, two waiters in line, the head of the line
+aborting with a waiter behind it, and a waiter behind a head that is served are all walked. Its
+forks and walks told apart are at the model's 4 tokens taken or seized (`bug_sizes`), so the
+model's own sizes are walked too. It drives a
+real `lock()`: `take()` free and held, `seize()`, `acquire` that waits (with a signal when a later
+step of the walk aborts it or its ticket is odd, so `acquire()` with none waits too), a waiter's
+signal aborting, and `free` by the holder and by an owner whose token went stale. The last owner's
+take of a free lock is `acquire(signal)`, so the fast path that takes at once is walked too. A take
+and a seize that leave the same state are one step of the graph: the rig takes the seize on even
+steps and the take on odd ones. After each step the code's microtasks run out, and it compares
+`held`, each owner's token (the one the design's token stands for, and never a token the code gave
+before), each ask's outcome (waiting, granted in the design's order, or rejected with its own
+signal's reason), the abort listeners each signal holds (one while its ask waits, none once it
+settled), no timer set and no message said. Then it takes steps that change nothing in the design
+and compares again: `take()` while held gives null, an `acquire` whose signal already aborted
+rejects with its reason, and a `free` of every token the code gave that does not hold the lock is
+refused. `free_refused_while_waited` is in its `unseen`: it only takes a step away, so the code that
+refuses that free differs on the rig's own walks. Its walks take about 10 s; its forks and walks
+told apart about 50 s. It was proved by breaking the real code by hand: a take while held, a take, a
+seize or a hand-off that gives a token again (a take or a seize whose count wraps at 3 or at 4, a
+hand-off whose count wraps at 4), an `acquire` that ignores a signal already aborted, an `acquire`
+of a free lock that waits or listens, an abort that keeps its place, removes the head or rejects
+with another reason, a signal never listened to, a `free` of any token, a `free` that hands nothing
+on, hands it to the newest waiter, leaves the waiter's listener, answers false or leaves the owner
+set, a seize that gives the held token or drops the waiters, and `held` read from the tokens
+minted; each was caught.
+
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
 checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
@@ -1259,7 +1291,7 @@ type says it (a model has a `rig` or an `unrigged`, never both, never neither), 
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
 HydrateDrain, PageRetry, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RegionHole, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
-Queue, QueueRules, Outbox, OutboxRetries, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
+Queue, QueueRules, Outbox, OutboxRetries, Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models and PageLookup
 are unrigged.
 
