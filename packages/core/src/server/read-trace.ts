@@ -5,12 +5,22 @@
  * the request, `app.unobserved`) notes nothing, through every await of it too.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { slot as shared } from '@ogygia/machine';
 import { current_facts } from '../plugin/facts.ts';
 import { ReadSet, set_open_reads, set_quiet_reads, type Reads } from '../plugin/reads.ts';
 
-const open = new AsyncLocalStorage<Reads>();
+// One pair of storages for the process, as the reads slot is one (plugin/reads.ts): a copy of core
+// loaded after another sets the slot's readers again, and they must find the work the first copy's
+// `trace_reads` and `unobserved` run (test/read-trace-copies.test.ts)
+const { open, quiet } = shared<{
+	open: AsyncLocalStorage<Reads>;
+	quiet: AsyncLocalStorage<true>;
+}>({
+	name: 'ogygia.read-trace',
+	version: 1,
+	make: () => ({ open: new AsyncLocalStorage(), quiet: new AsyncLocalStorage() })
+});
 set_open_reads(() => open.getStore());
-const quiet = new AsyncLocalStorage<true>();
 set_quiet_reads(() => quiet.getStore() === true);
 
 /** Run `work` in a read set of its own, under the one running now (or the request's): what it read
