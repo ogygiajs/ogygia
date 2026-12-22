@@ -12,8 +12,9 @@ ForIt(painted, for_addr, for_visit, addr, visit) == painted => (for_addr = addr 
 \* on screen": what is on screen changes only when an answer lands.
 OnlyAnAnswerChangesIt(changed, landed) == changed => landed
 
-\* holes.md: "an answer that lands from anywhere ends the hole's own waiting (a retry it waited for is
-\* called off)" and "a failed fetch only retries while nothing for its address is on screen".
+\* holes.md: "an answer for its address that lands from anywhere ends the hole's own waiting (a retry
+\* it waited for is called off)" and "a failed fetch only retries while nothing for its address is on
+\* screen".
 NoRetryOverAnswer(retrying, answered) == retrying => ~answered
 
 \* holes.md: "a hole that leaves the page drops its schedules, its retry, and its place in a shared

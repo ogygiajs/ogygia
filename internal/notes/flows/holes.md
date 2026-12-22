@@ -176,8 +176,9 @@ re-minted at an address whose fetch errs retries it, though its old address’s 
    leaves the hole failed or retrying: only an answer for the address the hole is at ends its
    waiting. Its schedule is spent (it had an answer), so the page's try asks the new address at
    once, as a refresh's retry does; only a hole that never had an answer waits for its schedule
-   again. Test: › `a re-minted hole put back, whose new address errs, tries again and settles`. A frame the old address handed before the re-mint paints nothing (5.8), so it neither
-   answers the new address nor calls off its retry. Tests: › `a re-minted hole taken off and put
+   again. Test: › `a re-minted hole put back, whose new address errs, tries again and settles`. A
+   frame the old address handed before the re-mint paints nothing (5.8), so it neither answers the
+   new address nor calls off its retry. Tests: › `a re-minted hole taken off and put
    back with its old address’s answer asks its new address, and a refusal there fails it`, › `a
    re-minted hole put back, whose repaint of its old address’s answer lands after its new address
    refused, stays failed`, and the two in 5.8.
