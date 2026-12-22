@@ -9,7 +9,17 @@ import {
 	source_tag,
 	set_source_recorder
 } from '../../core/src/source.ts';
-import { install, reset_for_tests, store_put, store_get, invalidate } from '../src/registry.ts';
+import {
+	install,
+	reset_for_tests,
+	store_put,
+	store_get,
+	store_render,
+	enter_flight,
+	invalidate,
+	invalidate_tags,
+	type Flight
+} from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import { UpstashStore } from '../src/adapters/upstash.ts';
 import { PUT_SCRIPT, TAKE_TAG_SCRIPT } from '../src/adapters/tag-index.ts';
@@ -206,6 +216,56 @@ describe('cloudflare KV store', () => {
 		});
 		await store.put('/a', page_entry(), { ttl: 10, tags: ['t'] });
 		expect(ttls).toEqual([60, 60]);
+	});
+
+	describe('a put that fails part way', () => {
+		beforeEach(() => reset_for_tests());
+		afterEach(() => reset_for_tests());
+
+		const open = (key: string): Flight => {
+			const f = enter_flight(key);
+			if (!('opened' in f)) throw new Error(`a flight is already out for ${key}`);
+			return f.opened;
+		};
+
+		it('a tag key write that fails leaves no page that a clear of its source cannot reach (#3084)', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const kv = fake_kv();
+			const store = new CloudflareKvStore({
+				...kv,
+				async put(key, value, opts) {
+					if (key.startsWith('og:t:')) throw new Error('tag write failed');
+					return kv.put(key, value, opts);
+				}
+			});
+			const runtime = install({ store });
+			const flight = open('/p/');
+			expect(
+				await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t'] }, flight)
+			).toBe('not-kept');
+			flight.settle({ stored: null });
+			await invalidate_tags(['s:t'], runtime);
+			expect(await store_get(runtime, '/p/')).toBeNull();
+			warn.mockRestore();
+		});
+
+		it('a put that stores the page and then fails, for a render no publish made stale, leaves no page stored (#3084)', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const store = new MemoryStore();
+			const put = store.put.bind(store);
+			store.put = async (key, entry, options) => {
+				await put(key, entry, { ...options, tags: [] });
+				throw new Error('the tag write failed after the page landed');
+			};
+			const runtime = install({ store });
+			const flight = open('/p/');
+			expect(
+				await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t'] }, flight)
+			).toBe('not-kept');
+			flight.settle({ stored: null });
+			expect(await store_get(runtime, '/p/')).toBeNull();
+			warn.mockRestore();
+		});
 	});
 
 	it('round-trips, prefix-evicts, and runs the sentinel-key tag index', async () => {
