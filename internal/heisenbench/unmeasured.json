@@ -3569,8 +3569,36 @@
 			"reason": "browser only (a live head, and a link's resolved href the node DOM shim does not resolve): one head query, or one pass over the head's links, per sheet place_sheet places; packages/core/test/browser/region-sheets-place.test.ts runs it in three engines (#2583)"
 		},
 		{
-			"id": "packages/core/src/runtime/region-sheets.ts > use_code_sheets > map:0~40ade7",
-			"reason": "browser only: one place_sheet per stylesheet an island file's preloader added, keyed by a live link (not cloneable), constant work each; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#2583)"
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > note",
+			"reason": "browser only (a live head, links, a MutationObserver): one pass over the URLs an island file's module lists and one over the head's children, once per island file loaded; packages/core/test/browser/nav-code-sheet-own-load.test.ts and nav-code-sheet-shared.test.ts run it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > add_used",
+			"reason": "browser only (a live head, links, a MutationObserver): one map read per URL the region's module lists, inside the navigation's sheets_in_use; packages/core/test/browser/nav-code-sheet-own-load.test.ts runs it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #claim",
+			"reason": "browser only (a live head, links, a MutationObserver): constant work on one live link (not cloneable); packages/core/test/browser/nav-code-sheet-own-load.test.ts runs it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #claim_wanted",
+			"reason": "browser only (a live head, links, a MutationObserver): one pass over the head's children per island file loaded, and per head change while a listed URL has no link yet; packages/core/test/browser/nav-code-sheet-late.test.ts runs it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #watch_head",
+			"reason": "browser only (a live head, links, a MutationObserver): makes one scope and one MutationObserver, once while listed URLs wait for their links; packages/core/test/browser/nav-code-sheet-late.test.ts runs it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #watch_head > MutationObserver:0~1b9750",
+			"reason": "browser only (a live head, links, a MutationObserver): the observer's callback, one claim pass per head change; packages/core/test/browser/nav-code-sheet-late.test.ts runs it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > listed_sheets",
+			"reason": "browser only (a live head, links, a MutationObserver): one URL resolve per entry of a module's list (resolved against the page's base, which the node DOM shim does not give); packages/core/test/browser/region-sheets-place.test.ts runs it with every shape in three engines (#3068)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > generateBundle > entry_locations:1~872a42",
+			"reason": "a bundler hook's file-name lookup (this.getFileName on a live plugin context): not replayable; one call per island entry, and test/island-sheets.test.ts measures what it feeds (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > place_sheet",

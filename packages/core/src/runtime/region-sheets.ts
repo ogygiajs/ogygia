@@ -160,10 +160,12 @@ export class CodeSheets {
 	}
 
 	#claim_wanted(): void {
-		if (this.#wanted.size === 0) return;
 		for (const n of document.head.children)
 			if (n.localName === 'link' && this.#wanted.has((n as HTMLLinkElement).href))
 				this.#claim(n as HTMLLinkElement);
+		if (this.#wanted.size > 0) return;
+		this.#watch?.close();
+		this.#watch = null;
 	}
 
 	#watch_head(): Scope {

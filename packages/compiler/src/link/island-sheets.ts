@@ -56,6 +56,10 @@ export function add_island_sheets(
 		if (chunk?.type !== 'chunk' || typeof chunk.code !== 'string') continue;
 		const list = island_sheets(bundle, file);
 		if (list.length > 0)
-			chunk.code = `${chunk.code}\nexport const ${ISLAND_SHEETS_EXPORT} = ${JSON.stringify(list)};\n`;
+			chunk.code = [
+				chunk.code,
+				`export const ${ISLAND_SHEETS_EXPORT} = ${JSON.stringify(list)};`,
+				''
+			].join('\n');
 	}
 }
