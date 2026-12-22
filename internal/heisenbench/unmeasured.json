@@ -12415,6 +12415,10 @@
 		{
 			"id": "packages/compiler/src/link/island-sheets.ts > add_island_sheets",
 			"reason": "build time, once per client build: one island_sheets and one line split of the file's code per island file; proven in packages/compiler/test/island-sheets.test.ts and island-sheets-build.test.ts (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > say_unread",
+			"reason": "rules tier only (dev and rules builds; production folds it out): one warning for an island file whose sheet list has another shape, constant work; proven in packages/core/test/browser/region-sheets-watch.test.ts (#3080)"
 		}
 	]
 }

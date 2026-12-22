@@ -6,9 +6,6 @@ import { runtime_session } from './session.ts';
 import { resolved_urls } from './resolved-url.ts';
 import { warn } from '../messages/core.ts';
 
-const RULES =
-	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
-
 type SheetStates = {
 	loading: {};
 	loaded: {};
@@ -159,7 +156,7 @@ export class CodeSheets {
 		for (const n of document.head.children) {
 			const href = (n as HTMLLinkElement).href;
 			if (n.localName !== 'link' || !this.#wanted.has(href)) continue;
-			if (!STYLESHEET_REL_RE.test(n.getAttribute('rel') ?? '')) continue;
+			if (!STYLESHEET_REL_RE.test((n as HTMLLinkElement).rel)) continue;
 			this.#wanted.delete(href);
 			if (session.page_head.has(n) || session.island_head.has(n)) continue;
 			n.setAttribute(OGYGIA_REGION_CSS, '');
@@ -172,7 +169,7 @@ export class CodeSheets {
 	}
 
 	#watch_head(): void {
-		if (this.#wanted.size === 0 || (this.#watch !== null && !this.#watch.closed)) return;
+		if (this.#wanted.size === 0 || this.#watch?.closed === false) return;
 		const owner = runtime_session.visit.scope.child();
 		owner
 			.watch(new MutationObserver(() => this.#claim_wanted()))
@@ -181,12 +178,15 @@ export class CodeSheets {
 	}
 }
 
+const say_unread: (file: string) => void = $rules(function say_unread(file: string): void {
+	warn('island_sheets_unread', { file });
+});
+
 function listed_sheets(module: unknown, file: string): readonly string[] {
 	if (typeof module !== 'object' || module === null) return [];
 	const list = (module as Record<string, unknown>)[ISLAND_SHEETS_EXPORT];
-	if (list === undefined) return [];
 	if (!Array.isArray(list) || list.some((href) => typeof href !== 'string')) {
-		if (RULES) warn('island_sheets_unread', { file });
+		if (list !== undefined) say_unread(file);
 		return [];
 	}
 	const out: string[] = [];
