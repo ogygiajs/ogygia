@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { dedent } from '@ogygia/core/contract';
 import { afterEach, beforeEach, expect, test as vitest_test } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
+import { READ_FAULTS, read_output, write_faults } from './polled-files.ts';
 import { build_env, kit2_app, kit3_app, Kit3Watch, RUN_KEPT } from './kit3-app.ts';
 import { remove_dir } from './remove-dir.ts';
 
@@ -25,7 +26,7 @@ const GONE = '/e/image_unsettled';
 // How long the other plugin's hook takes, read at each from `faults.json`; `hold_close: n` keeps the
 // n-th close running until the test writes faults without it.
 const FAULTS = dedent`
-	const faults = () => JSON.parse(fs.readFileSync('faults.json', 'utf8'));
+	const faults = () => ${READ_FAULTS};
 	const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms ?? 0));
 	let closes = 0;
 	let writes = 0;
@@ -66,7 +67,7 @@ const SLOW_HOOKS = dedent`
 	const own = ogygia_handle();
 
 	export const handle = async (input) => {
-		const read = () => JSON.parse(fs.readFileSync('faults.json', 'utf8'));
+		const read = () => ${READ_FAULTS};
 		const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 		const { render = 0 } = read();
 		if (render) {
@@ -242,7 +243,7 @@ function write(file: string, text: string): void {
 }
 
 function fault(now: Faults): void {
-	write('faults.json', JSON.stringify(now));
+	write_faults(app, now);
 }
 
 function config(kit: 2 | 3, extra: string): string {
@@ -314,7 +315,7 @@ function marked(dir: string): string[] {
 
 function published(title: string): boolean {
 	const at = path.join(app, 'build/index.html');
-	return fs.existsSync(at) && fs.readFileSync(at, 'utf8').includes(`<h1>${title}</h1>`);
+	return read_output(at)?.includes(`<h1>${title}</h1>`) ?? false;
 }
 
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 2500));
