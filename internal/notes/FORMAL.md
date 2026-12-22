@@ -379,7 +379,10 @@ state graph, and after each step compares what the code shows with the design's 
 | RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 58601  | 9248  |
 | KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 21454  | 2766  |
 | RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 540    | 840   | 1126   | 792   |
-| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 6450   | 2880  |
+| BatchAsk          | `packages/flags/test/formal-batch-ask.test.ts`                    | 2 reads, of a remote, a local and no adapter           | 191    | 229   | 292    | 143   |
+| ExperimentFloor   | `packages/flags/test/formal-experiment-floor.test.ts`             | 1 experiment beside a lane member, origin visits only  | 884    | 4580  | 23412  | 4128  |
+| StoredAssignment  | `packages/flags/test/formal-stored-assignment.test.ts`            | 2 modules, 1 stored entry, a rotation and a revision   | 1872   | 4610  | 11678  | 4009  |
+| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 chain of 1 read               | 3402   | 6774  | 10964  | 4618  |
 | DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 4432   | 644   |
 | ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 4677   | 1319  |
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 898    | 1888  | 3365   | 1184  |
@@ -463,22 +466,44 @@ sessions are the `bug_sizes` of `unbounded` and `evicts_newest`. Its forks and i
 (`formal-render-cache-forks.test.ts`, `formal-render-cache-apart.test.ts`, about 30 s, most of it
 drawing plans) run in the `formal-rig` job's first part with KeptFacts'.
 
-The flags' rig, FlagDecide, runs in Node in the flags' own tests and walks the real `flag()` and
-`prime_flags`. Each walk starts from a fresh copy of the flags module (the source's failing streak
-and the said-once messages belong to the process), with one flag weighted one to one, and a
-source, an override gate and an exposure sink of the rig's own (`batch: { max: 1 }`, so each
-exposure goes out at once). A request is primed as the plugin primes it; its source call waits on a
-gate the rig opens with the design's answer, rejects with an error of the request's own, or never
-settles, and the deadline passes when the rig moves the fake clock by it. A read builds its context
-from the design's choice: a visitor whose id the docs' hash puts in the design's bucket (or none),
-`?og-exp` in its URL, a gate that refuses it, a claim carried on the request. After each step it
-compares what the source was asked, whether each prime returned, what the request keeps of the
-source, what the last read answered, the marks per visitor, the decision recorded, the exposures
-sent and their variant, the gate's calls, and every `flags_source_failed` (by request and kind) and
-`flags_source_unprimed` said. Its sizes (one request) walk in about 4 s on every pull request; two
-requests are the `bug_sizes` of `not_sticky`, `said_each_failure` and `said_each_early`. Its forks
-and its walks told apart (`formal-flag-decide-forks.test.ts`, `formal-flag-decide-apart.test.ts`,
-about 20 s) run in the `formal-rig` job's fourth part.
+The flags' rig, BatchAsk, runs in Node in the flags' own tests and walks a real session
+(`packages/flags/src/session.ts`): its batch machine per non-local adapter, its budget and its end.
+Each walk defines a fresh instance with a remote adapter that handles the `h` names (its calls wait
+on gates the rig opens with the design's answer or failure), a local adapter that handles the `l`
+names, and nothing for the `u` names. Read i of the design's flag n reads member `n<i>`, so every
+read is its own query (the memo joins reads of one name; the design has none). A tick is the
+session's scheduled move, run by advancing the fake clock by 0; the budget's timer is fired by
+calling the session's own `spend` (the tick is due first on the clock, and the design lets the
+budget fire while a batch collects); the end is the request's end. After each step it compares each
+read's state, the batch a waiting read waits in (the one whose call is out, or the one
+collecting), how it was decided and whether it was asked, the calls the adapter got and their
+sizes, whether a call went out after the budget, the contexts resolved for reads no adapter handles,
+whether anything was decided after the end, and the budget's state. `tick_lost` is `unseen`: it
+only takes the tick's step away, so no walk has a step the design without it lacks. Its forks and
+its walks told apart (`formal-batch-ask-forks.test.ts`, `formal-batch-ask-apart.test.ts`) run in
+the `formal-rig` job's fourth part.
+
+The flags' other three rigs run in Node in the flags' own tests too, each with a real instance
+behind `testRequest` and the fake clock, and their forks and walks told apart run in the same part.
+ExperimentFloor's (`formal-experiment-floor-rig.ts`) declares an experiment beside a second member
+of its layer under an instance holdout, again at every step from the step's weights, traffic,
+holdout and clock, and finds for each of the design's keys a real id whose hashes put it where the
+design does. It compares every key's decision and how it was made, `decidePure`'s, the key a
+request is bucketed on, each key's lanes, whether the member is pure, and what `checkSplit` says
+against the catalog before the step. Its sizes leave the design's `Sites` empty (the edge's first
+visit is core's and postrender's, so the visit steps are left out); three planted bugs are `unseen`:
+`holdout_change_silent` (the catalog `checkSplit` reads has no weights or holdout to compare), and
+the two edge bugs. StoredAssignment's (`formal-stored-assignment-rig.ts`) drives `og-a` through a
+session's persist, the edge's `readEntry` and `decidePure`'s source form, and the instance's
+members load over two declaring modules it evaluates when the design imports them (B's may await
+`catalog()`); it compares the cookie (its signer, entries, revisions, weeks), each module's
+evaluation, B's wait, the load and what the last request decided and the edge read. Its sizes hold
+one entry's key and leave the week out; `catalog_waits_route_first` is `unseen`, as it only takes
+the load's expiry away. FlagDecide's (`formal-flag-decide-rig.ts`) runs chains over `overrides()`,
+`carried()`, a held vendor and `stored()`, a world being an instance, and compares each chain's memo,
+reads, vary notes, vendor calls, persist, exposures and every browser's `og-a`. Its sizes are one
+chain of one read; the bugs only a second read or a second chain shows are told apart at
+`bug_sizes` of two, and `deadline_never_fires` is `unseen`, as it only takes the timer's step away.
 
 The compiler's rig, DevServers, runs in Node too, in the compiler's own tests: the code it walks is
 the `ogygia()` plugin's dev hooks, called the way Vite calls them (`config`, `configResolved`,
@@ -1233,7 +1258,7 @@ rig holds a `today` bug only as far as its own stand-ins let the code differ: Im
 by construction and hears nothing from another plugin's failed `writeBundle`, so they are assumed
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
-prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
+prints which, per model. Today RegionWake, KeptFacts, RenderCache, BatchAsk, ExperimentFloor, StoredAssignment, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, BatchStream,
 HydrateDrain, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,

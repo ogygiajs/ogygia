@@ -589,10 +589,14 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: The flags rig from where each planted bug forks, and told apart from each one
+      - name: The flags rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 4 }}
         working-directory: packages/flags
-        run: pnpm exec vitest run formal-flag-decide-forks.test.ts formal-flag-decide-apart.test.ts
+        run: >-
+          pnpm exec vitest run formal-batch-ask-forks.test.ts formal-batch-ask-apart.test.ts
+          formal-experiment-floor-forks.test.ts formal-experiment-floor-apart.test.ts
+          formal-stored-assignment-forks.test.ts formal-stored-assignment-apart.test.ts
+          formal-flag-decide-forks.test.ts formal-flag-decide-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 

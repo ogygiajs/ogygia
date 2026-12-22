@@ -309,8 +309,20 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	View: { MaxReqs: 2 },
 	FirstVisitRace: { MaxReqs: 3, MaxReads: 2 },
 	BatchAsk: { MaxReads: 2 },
-	ExperimentFloor: {},
-	StoredAssignment: {},
+	ExperimentFloor: {
+		Sites: {
+			by_name: 2,
+			why: 'the edge mints and logs a first visit; origin only mints'
+		}
+	},
+	StoredAssignment: {
+		Keys: 3,
+		Changes: {
+			by_name: 3,
+			why: 'a rotation, a revision and a week each change what a later request reads differently'
+		},
+		Awaits: 2
+	},
 	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },
 	RewriteScan: { MaxPieces: 9, MaxDepth: 4 },
 	SignedHop: {

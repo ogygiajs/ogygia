@@ -43,8 +43,6 @@ It breaks DeclaredOnly.
        -> "typo"
      noted: 0
        -> 1
-     car: "none"
-       -> "control"
      got: "none"
        -> "typo"
      memo: [v |-> "none", by |-> "none"]

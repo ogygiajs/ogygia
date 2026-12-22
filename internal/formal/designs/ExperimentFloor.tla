@@ -25,6 +25,9 @@
 \* and the bytes of a program (the 512-byte bound is a test of the serializer).
 EXTENDS Prelude, Planted
 
+\* Sites: where a first visit may arrive ("edge", "origin").
+CONSTANTS Sites
+
 Arms == {"control", "t1", "t2"}
 \* Weights in buckets of four, by arm.
 Weights == {[control |-> 2, t1 |-> 1, t2 |-> 1], [control |-> 1, t1 |-> 1, t2 |-> 2],
@@ -67,8 +70,8 @@ Bucket(w, s, planted) ==
 Decide(k, p, n, planted, pure) ==
     LET tpct == IF planted /\ Bug("traffic_shares_split_salt") THEN k.s \div 2 ELSE k.t
         held == (k.h + p.hr) % 2 < p.hp /\ ~(pure /\ planted /\ Bug("pure_skips_holdout")) IN
-    IF ~k.id THEN [arm |-> "control", by |-> "no-identity"]
-    ELSE IF n >= End /\ ~(planted /\ Bug("schedule_ignored")) THEN [arm |-> "control", by |-> "schedule"]
+    IF n >= End /\ ~(planted /\ Bug("schedule_ignored")) THEN [arm |-> "control", by |-> "schedule"]
+    ELSE IF ~k.id THEN [arm |-> "control", by |-> "no-identity"]
     ELSE IF held THEN [arm |-> "control", by |-> "holdout"]
     ELSE IF k.l \notin LanesA THEN [arm |-> "control", by |-> "layer"]
     ELSE IF tpct >= p.tr THEN [arm |-> "control", by |-> "traffic"]
@@ -157,7 +160,7 @@ App ==
     \/ RampTraffic
     \/ \E what \in {"pct", "rev"} : ChangeHoldout(what)
     \/ DeclareOverlap
-    \/ \E at \in {"edge", "origin"}, c \in Consents : Visit(at, c)
+    \/ \E at \in Sites, c \in Consents : Visit(at, c)
 
 Owers == {}
 Busy(o) == FALSE

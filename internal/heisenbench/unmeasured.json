@@ -2405,14 +2405,6 @@
 			"reason": "the same plugin list's map, one plugin per package, constant work"
 		},
 		{
-			"id": "packages/flags/src/index.ts > fmix32",
-			"reason": "constant work: two multiplies and three shifts on one uint32, once per layer member per layered read (the layered reads are benched in packages/flags/bench/flags.bench.ts); proven in packages/flags/test/layer-lanes.test.ts"
-		},
-		{
-			"id": "packages/flags/src/index.ts > source_down",
-			"reason": "constant work: one request's prime written and one failure said, once per request whose flag source failed; proven in packages/flags/test/source-failed.test.ts and packages/flags/test/flags.test.ts"
-		},
-		{
 			"id": "packages/config/src/sim.ts > sim_params",
 			"reason": "the simulation harness: reads two knobs once per property, constant work; proven in packages/core/test/property-seeded.test.ts"
 		},
@@ -3313,14 +3305,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_source_failed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_source_failed > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
 			"id": "packages/postrender/src/messages.ts > POSTRENDER_WARNINGS > postrender_store_failed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -3581,14 +3565,6 @@
 			"reason": "builds the 409 Response from the recorder machine's state (a Response, not cloneable), constant work; proven in packages/devtools/test/devtools-profile-busy.test.ts (#290)"
 		},
 		{
-			"id": "packages/flags/src/index.ts > ask_source",
-			"reason": "awaits the app's flag source (an async call out, not recorded), linear in the registered flags; proven in packages/flags/test/prime-twice.test.ts and packages/flags/test/source-failed.test.ts"
-		},
-		{
-			"id": "packages/flags/src/index.ts > set_prime",
-			"reason": "writes the request's prime state onto a Request (not cloneable), constant work; proven in packages/flags/test/prime-twice.test.ts"
-		},
-		{
 			"id": "packages/devtools/src/profiler/embedded-maps.ts > embedded_source > map:0~31820d",
 			"reason": "profiler only: lists the known app roots for one source path, linear in the roots (one per app)"
 		},
@@ -3693,10 +3669,6 @@
 			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/server-rules.test.ts"
 		},
 		{
-			"id": "packages/flags/src/index.ts > outbox:0~05e47f > giveUp > once:1~de49a5",
-			"reason": "prints one warning (console output, not replayable), constant work"
-		},
-		{
 			"id": "packages/machine/src/say.ts > trusted_say > get size",
 			"reason": "reads a Map's size, constant work; proven in packages/machine/test/say.test.ts"
 		},
@@ -3711,18 +3683,6 @@
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > PropMutationGuard > #warn > once:1~6adcde",
 			"reason": "say(): one dev warning per mutated prop path, constant work"
-		},
-		{
-			"id": "packages/flags/src/index.ts > flag > bucket > once:1~0367ec",
-			"reason": "say(): one setup warning for the process, constant work"
-		},
-		{
-			"id": "packages/flags/src/index.ts > resolved_for > once:1~3c5497",
-			"reason": "say(): one setup warning for the process, constant work"
-		},
-		{
-			"id": "packages/flags/src/source-health.ts > source_failed > once:1~64efac",
-			"reason": "say(): one warning per failing streak, constant work"
 		},
 		{
 			"id": "packages/postrender/src/handle.ts > handle > <anonymous>~327efc > once:1~b7e8fe",
@@ -6373,14 +6333,6 @@
 			"reason": "config only, once per Vite config resolve: a map over the listed plugins, a handful"
 		},
 		{
-			"id": "packages/flags/src/build-messages.ts > FLAGS_BUILD_WARNINGS > flags_manifest_written > details",
-			"reason": "a message's prose for its docs page and build note: constant text, printed once per build"
-		},
-		{
-			"id": "packages/flags/src/build-messages.ts > FLAGS_BUILD_WARNINGS > flags_manifest_written > text",
-			"reason": "a message's one line for the build note: a template over its detail, printed once per build"
-		},
-		{
 			"id": "packages/compiler/src/driver.ts > Compiler > #scan > once:1~8ca9a8",
 			"reason": "build only: one plugin_not_listed warning per unlisted plugin package, once per build"
 		},
@@ -7495,18 +7447,6 @@
 		{
 			"id": "packages/federation/src/federate.ts > SourceCapture > end",
 			"reason": "once per expose render: copies the render's source tags into the set and restores the request's list, linear in the tags; it reads the live request's facts (not replayable); the federation expose tests run it"
-		},
-		{
-			"id": "packages/flags/src/prescan.ts > Inventory > constructor",
-			"reason": "the plugin's factory, once per config load: builds one plugin record, constant work"
-		},
-		{
-			"id": "packages/flags/src/prescan.ts > Inventory > module",
-			"reason": "build only: the inventory's prescan hook over one module that imports @ogygia/flags, delegating to collect_flag_sites (measured on its own)"
-		},
-		{
-			"id": "packages/flags/src/prescan.ts > Inventory > written",
-			"reason": "build only, once per build: writes the flags manifest file, linear in flag sites"
 		},
 		{
 			"id": "packages/compiler/src/queries.ts > Queries > changed_since",
@@ -11323,26 +11263,6 @@
 		{
 			"id": "packages/federation/src/tools.ts > probePeer",
 			"reason": "a script's call, once per probe: returns probe_peer's probe (network); proven in packages/federation/test/tools.test.ts"
-		},
-		{
-			"id": "packages/flags/src/flag-inventory.ts > flagInventory",
-			"reason": "a script's call, once per inventory: reads the app's source files and manifest (filesystem, not replayable); the per-file scan is the flags inventory's, measured in packages/flags/bench; proven in packages/flags/test/flag-inventory.test.ts"
-		},
-		{
-			"id": "packages/flags/src/flag-inventory.ts > flagInventory > filter:0~ad4b66",
-			"reason": "a script's call, once per inventory: one compare per declared flag; proven in packages/flags/test/flag-inventory.test.ts"
-		},
-		{
-			"id": "packages/flags/src/flag-inventory.ts > flagInventory > map:0~6c243c",
-			"reason": "a script's call, once per inventory: one readFileSync per source file (filesystem); proven in packages/flags/test/flag-inventory.test.ts"
-		},
-		{
-			"id": "packages/flags/src/inventory-files.ts > read_flags_manifest",
-			"reason": "a script's call, once per inventory: reads and parses one JSON file (filesystem); proven in packages/flags/test/flag-inventory.test.ts"
-		},
-		{
-			"id": "packages/flags/src/inventory-files.ts > walk_flag_files",
-			"reason": "a script's call, once per inventory: a readdir walk capped at 3001 files (filesystem); proven in packages/flags/test/flag-inventory.test.ts"
 		},
 		{
 			"id": "packages/testing/src/index.ts > Ogygia > trace",

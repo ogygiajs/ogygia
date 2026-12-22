@@ -32,22 +32,22 @@ It breaks FirstAnswerWins.
 2. Starts.
      phase: "idle"
        -> "open"
+     spent: FALSE
+       -> TRUE
      started: 0
        -> 1
 3. First read.
      reads: 0
        -> 1
      who: "none"
-       -> "k1"
+       -> "k2"
      ovr: "none"
        -> "treat"
      noted: 0
        -> 1
      valued: 0
        -> 1
-     car: "none"
-       -> "control"
      got: "none"
        -> "control"
      memo: [v |-> "none", by |-> "none"]
-       -> [v |-> "control", by |-> "carried"]
+       -> [v |-> "control", by |-> "layer"]

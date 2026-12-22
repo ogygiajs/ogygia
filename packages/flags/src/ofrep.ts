@@ -1,83 +1,155 @@
-import { request_scope } from '@ogygia/core/internal/server';
-import { net, timers } from '@ogygia/machine';
-import type { FlagSource, FlagQuery, Resolved, CtxLike } from './index.ts';
-
-const TRAILING_SLASH_RE = /\/$/;
-const BOOL_VARIANT: ReadonlyMap<unknown, string> = new Map([
-	[true, 'on'],
-	[false, 'off']
-]);
-
-export interface OfrepOptions {
-	/** OFREP base URL (the adapter calls `<url>/ofrep/v1/evaluate/flags/bulk`). */
-	url: string;
-	/** Static headers (auth token, tenant) sent with every evaluation. */
-	headers?: Record<string, string>;
-	/** Build the OFREP evaluation context from the request (default: visitor `sub`, else
-	 *  an anonymous visitor's `vid` → `targetingKey`, plus every own key of `c.visitor`). */
-	context?: (c: CtxLike) => Record<string, unknown>;
-	/** Per-request fetch (default global). */
-	fetch?: typeof fetch;
-	/** Abort the evaluation after N ms (default 800 — a flag service must not gate first byte). */
-	timeout?: number;
-}
-
-interface OfrepFlag {
-	key: string;
-	variant?: string;
-	value?: unknown;
-	reason?: string;
-	errorCode?: string;
-}
-
-function default_context(c: CtxLike): Record<string, unknown> {
-	const key = c.visitor?.sub || c.visitor?.vid;
-	return { ...c.visitor, ...(key ? { targetingKey: key } : {}) };
-}
-
 /**
- * A flag source that speaks the OpenFeature Remote Evaluation Protocol (OFREP) directly, with no
- * vendor SDK: any OFREP endpoint works (flagd, the OpenFeature operator, a gateway). One bulk POST
- * per request over the app's declared flags; a boolean value reads as `on` / `off`. An error
- * answer, a timeout or a network failure throws, so the flags fall to their native rule and it is
- * said; a request that ended first stops the call and reports nothing.
+ * `@ogygia/flags/ofrep` (§4.2, §6.4): an adapter over an OFREP endpoint. One bulk POST per chain
+ * (`io.once('bulk')`), mapped by `OF_ANSWER`; with `poll`, `changes` by conditional bulk fetches.
  *
- *   import { decide } from '@ogygia/flags';
- *   import { ofrep } from '@ogygia/flags/openfeature';
- *   decide({ source: ofrep({ url: 'http://flagd:8016' }) });
+ * @packageDocumentation
  */
-export function ofrep(opts: OfrepOptions): FlagSource {
-	const ctx_of = opts.context ?? default_context;
-	const f = opts.fetch ?? net.fetch;
-	const endpoint = `${opts.url.replace(TRAILING_SLASH_RE, '')}/ofrep/v1/evaluate/flags/bulk`;
-	const timeout = opts.timeout ?? 800;
-	return async (queries: FlagQuery[], c: CtxLike): Promise<Record<string, Resolved>> => {
-		const out: Record<string, Resolved> = {};
-		const ended = request_scope(c.request).signal;
-		try {
-			const res = await f(endpoint, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', ...opts.headers },
-				body: JSON.stringify({ context: ctx_of(c) }),
-				signal: timers.timeout(timeout, ended)
-			});
-			if (!res.ok) throw new Error(`OFREP ${endpoint} answered ${res.status}`);
-			const body = (await res.json()) as { flags?: OfrepFlag[] };
-			const want = new Map(queries.map((q) => [q.name, q]));
-			for (const f of body.flags ?? []) {
-				const q = want.get(f.key);
-				if (!q || f.errorCode) continue;
-				const variant = f.variant ?? BOOL_VARIANT.get(f.value);
-				if (variant === undefined || !q.variants.includes(variant)) continue;
-				out[f.key] =
-					f.value !== undefined && typeof f.value !== 'boolean'
-						? { variant, value: f.value }
-						: variant;
-			}
-		} catch (error) {
-			if (ended.aborted) return out;
-			throw error;
-		}
-		return out;
+import { net, type Scope } from '@ogygia/machine';
+import { OF_ANSWER } from './tables.ts';
+import type { Adapter, AdapterIO, Answers, EvalContext, Handles, Needs, Query } from './types.ts';
+
+/** `ofrep()`'s options (§4.2). */
+export interface OfrepOptions {
+	url: string;
+	name?: string;
+	headers?: Record<string, string>;
+	timeout?: number;
+	needs?: Needs;
+	handles?: Handles;
+	/** The evaluation context (default: `targetingKey` from the browser key, and the traits). */
+	context?: (c: EvalContext<Record<string, unknown>>) => Record<string, unknown>;
+	fetch?: typeof globalThis.fetch;
+	/** ms between conditional bulk fetches, for `changes`. */
+	poll?: number;
+}
+
+/** One flag in an OFREP bulk response. */
+export interface OfrepFlag {
+	readonly key: string;
+	readonly value?: unknown;
+	readonly reason?: string;
+	readonly variant?: string;
+	readonly errorCode?: string;
+}
+
+function endpoint(url: string): string {
+	return `${url.replace(/\/$/, '')}/ofrep/v1/evaluate/flags`;
+}
+
+function default_context(c: EvalContext<Record<string, unknown>>): Record<string, unknown> {
+	const key = c.identity.key.browser;
+	return { ...c.traits, ...(key ? { targetingKey: key } : {}) };
+}
+
+/** Maps one OFREP flag to an answer for `q` (`OF_ANSWER`). */
+export function ofrep_answer(f: OfrepFlag | undefined, q: Query): Answers[string] {
+	if (!f) return undefined;
+	const boolean = q.kind === 'boolean';
+	let value: 'boolean' | 'declared' | 'other' = 'other';
+	if (typeof f.value === 'boolean') value = 'boolean';
+	else if (typeof f.value === 'string' && q.variants.includes(f.value)) value = 'declared';
+	const plan = OF_ANSWER.decide({
+		error: f.errorCode !== undefined || f.reason === 'ERROR',
+		kind: boolean ? 'boolean' : 'variant',
+		value,
+		variant: f.variant !== undefined && q.variants.includes(f.variant) ? 'declared' : 'other'
+	});
+	if (plan === 'none') return undefined;
+	let variant: string;
+	if (plan === 'from-value' && boolean) variant = f.value ? 'on' : 'off';
+	else if (plan === 'from-value') variant = String(f.value);
+	else if (plan === 'from-variant') variant = f.variant!;
+	else variant = String(f.variant ?? f.value);
+	return {
+		variant,
+		...(plan === 'from-variant' && f.value !== undefined ? { value: f.value } : {}),
+		...(f.reason ? { reason: f.reason } : {}),
+		...(f.variant ? { vendorId: f.variant } : {})
 	};
+}
+
+/** An adapter over an OFREP endpoint. */
+export function ofrep(opts: OfrepOptions): Adapter {
+	const doFetch = opts.fetch ?? net.fetch;
+	const ctx_of = opts.context ?? default_context;
+	const bulk = async (context: Record<string, unknown>, signal: AbortSignal, etag?: string) => {
+		const res = await doFetch(endpoint(opts.url), {
+			method: 'POST',
+			signal,
+			headers: {
+				'content-type': 'application/json',
+				...opts.headers,
+				...(etag ? { 'if-none-match': etag } : {})
+			},
+			body: JSON.stringify({ context })
+		});
+		if (res.status === 304) return { changed: false as const, etag };
+		if (!res.ok) throw new Error(`ofrep: ${res.status} from ${opts.url}`);
+		const body = (await res.json()) as { flags?: readonly OfrepFlag[] };
+		return {
+			changed: true as const,
+			etag: res.headers.get('etag') ?? undefined,
+			flags: new Map((body.flags ?? []).map((f) => [f.key, f]))
+		};
+	};
+	const a: Record<string, unknown> = {
+		name: opts.name ?? 'ofrep',
+		decide: {
+			...(opts.handles ? { handles: opts.handles } : {}),
+			needs: opts.needs ?? 'identity',
+			...(opts.timeout !== undefined ? { timeout: opts.timeout } : {}),
+			run: async (
+				queries: readonly Query[],
+				c: EvalContext<Record<string, unknown>>,
+				io: AdapterIO
+			): Promise<Answers> => {
+				const r = await io.once('bulk', () => bulk(ctx_of(c), io.signal));
+				const out: Record<string, Answers[string]> = {};
+				if (!r.changed) return out;
+				for (const q of queries) {
+					const answer = ofrep_answer(r.flags.get(q.name), q);
+					if (answer !== undefined) out[q.name] = answer;
+				}
+				return out;
+			}
+		}
+	};
+	if (opts.poll !== undefined) {
+		const every = opts.poll;
+		a.changes = {
+			watch: (owner: Scope) => poll(owner, every, (signal, etag) => bulk({}, signal, etag))
+		};
+	}
+	return a as unknown as Adapter;
+}
+
+async function* poll(
+	owner: Scope,
+	every: number,
+	fetch_bulk: (
+		signal: AbortSignal,
+		etag: string | undefined
+	) => Promise<
+		| { changed: false; etag?: string }
+		| { changed: true; etag?: string; flags: Map<string, OfrepFlag> }
+	>
+): AsyncIterable<readonly string[]> {
+	let etag: string | undefined;
+	let last = new Map<string, string>();
+	while (!owner.closed) {
+		const r = $await(owner.task((signal) => fetch_bulk(signal, etag)));
+		etag = r.etag;
+		if (r.changed) {
+			const next = new Map(
+				[...r.flags].map(([k, f]) => [k, JSON.stringify([f.value, f.variant, f.reason])])
+			);
+			const names = [...next.keys(), ...last.keys()].filter(
+				(k, i, all) => all.indexOf(k) === i && next.get(k) !== last.get(k)
+			);
+			const first = last.size === 0;
+			last = next;
+			if (!first && names.length) yield names;
+		}
+		$await(owner.task(() => new Promise<void>((resolve) => owner.timeout(resolve, every))));
+	}
 }

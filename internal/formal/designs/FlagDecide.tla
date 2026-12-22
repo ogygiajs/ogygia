@@ -14,7 +14,7 @@
 \* change (the app's steps): the holdout is turned on, the schedule ends, the process loads the
 \* other member's module, the browsers' stored entries are dropped. Only the first chain reads with an override in its URL (a variant, an
 \* undeclared one, one the gate refuses) or under a hop that carries the control (a `forward`
-\* chain).
+\* chain, which never reads `og-exp`: the shell's overrides reach it carried, §16.1).
 \*
 \* A chain's first read decides: an override, a carried value, the schedule, then each adapter that
 \* handles the member (the vendor, asked once with its timeout unless the budget is spent; the
@@ -39,6 +39,8 @@ Who == Visitors \cup {NoOne}
 Variants == P!Variants
 Overrides == {"none", "treat", "typo", "blocked"}
 Carries == {"none", "control"}
+\* A forward chain never reads `og-exp`: the shell's overrides reach it as carried values.
+Inputs == {oc \in Overrides \X Carries : oc[1] = "none" \/ oc[2] = "none"}
 Outcomes == {"control", "treat", "typo", "nothing", "throws"}
 None == [v |-> "none", by |-> "none"]
 NoPrior == [who |-> "none", v |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
@@ -282,7 +284,7 @@ Answers(view) ==
 App ==
     \/ \E s \in BOOLEAN : Starts(s)
     \/ \E what \in {"hold", "past", "loaded", "dropped"} : Changes(what)
-    \/ \E w \in Who, o \in Overrides, c \in Carries : FirstRead(w, o, c)
+    \/ \E w \in Who, oc \in Inputs : FirstRead(w, oc[1], oc[2])
     \/ ReadsAgain
     \/ \E view \in BOOLEAN : Answers(view)
 

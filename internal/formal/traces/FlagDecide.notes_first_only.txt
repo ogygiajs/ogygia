@@ -43,8 +43,6 @@ It breaks NotedWithValue.
        -> "treat"
      noted: 0
        -> 1
-     car: "none"
-       -> "control"
      got: "none"
        -> "treat"
      memo: [v |-> "none", by |-> "none"]
