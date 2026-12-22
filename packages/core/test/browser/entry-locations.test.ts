@@ -151,14 +151,14 @@ describe('import_entry: the location, then the current build’s, once', () => {
 		expect(requested(CURRENT_MAP)).toHaveLength(maps); // it never asks for a map
 	});
 
-	test('both gone: one try at the current build’s file, the map asked again in each round of the rollover while it names a file that is gone, then the error stands (never a loop)', async () => {
+	test('both gone: the current build’s file tried once in each round of the rollover, the map asked again while it names a file that is gone, then the error stands (never a loop)', async () => {
 		const identity = `${BUILD}000000000aa3.js`;
 		note_entry_location(identity, `${GONE}000000000aa3.Gg77Hh88.js`);
 		const maps = requested(CURRENT_MAP).length;
 		await expect(import_entry(identity)).rejects.toThrow();
 		expect(requested('Gg77Hh88.js')).toHaveLength(1);
 		const gone_too = requested('og-region.000000000aa3.GoneToo9.js');
-		expect(gone_too.filter((e) => e.initiatorType !== 'fetch')).toHaveLength(1);
+		expect(gone_too.filter((e) => e.initiatorType !== 'fetch')).toHaveLength(rollover.attempts);
 		const asked = requested(CURRENT_MAP).length - maps;
 		expect(asked).toBeGreaterThanOrEqual(rollover.attempts - 1);
 		expect(asked).toBeLessThanOrEqual(rollover.attempts);

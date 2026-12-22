@@ -637,10 +637,6 @@
 			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
 		},
 		{
-			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go > drop:0~5b5e31",
-			"reason": "the drop's test of one entry: two comparisons, constant work"
-		},
-		{
 			"id": "packages/core/src/runtime/frame-nav.ts > gather",
 			"reason": "the holes of one task sorted into batches: a DOM read and the frame store (not recorded), linear in the holes that joined; run by packages/core/test/browser/hole-batch.test.ts"
 		},

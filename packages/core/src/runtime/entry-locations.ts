@@ -1,6 +1,6 @@
 import { import_file } from './import-again.ts';
 import { code_url_or_refuse, is_location_of } from './code-origins.ts';
-import { backoffAfter, net, noop, STALE } from '@ogygia/machine';
+import { backoffAfter, net, STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
@@ -144,16 +144,14 @@ type Named = {
 	let_go: () => void;
 };
 
-const NAMED_NONE: Named = { location: null, let_go: noop };
-
 async function current_location(entry: string): Promise<Named | undefined> {
 	const identity = absolute(entry);
 	const file = current_map_file(identity);
-	if (!file) return NAMED_NONE;
+	if (!file) return undefined;
 	const pairs = await current_maps.get(file);
 	if (!pairs || pairs === STALE) return undefined;
 	const let_go = () =>
-		current_maps.drop((key, kept) => key === file && kept.kind === 'kept' && kept.answer === pairs);
+		current_maps.drop((_, kept) => kept.kind === 'kept' && kept.answer === pairs);
 	for (const name in pairs)
 		if (absolute(name, file) === identity) {
 			const location = absolute(pairs[name], file);
@@ -171,7 +169,7 @@ function is_gone(url: string): Promise<boolean> {
 }
 
 async function recover_entry<T>(entry: string, src: string, error: unknown): Promise<T> {
-	let failed = absolute(src);
+	const own = absolute(src);
 	let moved = false;
 	const waits = rootLife();
 	try {
@@ -185,9 +183,10 @@ async function recover_entry<T>(entry: string, src: string, error: unknown): Pro
 			}
 			const named = await current_location(entry);
 			if (named === undefined) continue;
-			if (!named.location) break;
-			if (named.location !== failed) {
-				const code = code_url_or_refuse(named.location, entry);
+			const location = named.location;
+			if (!location) break;
+			if (location !== own) {
+				const code = code_url_or_refuse(location, entry);
 				moved = true;
 				try {
 					const module = await import_file<T>(code);
@@ -195,11 +194,10 @@ async function recover_entry<T>(entry: string, src: string, error: unknown): Pro
 					return module;
 				} catch (next: unknown) {
 					error = next;
-					failed = named.location;
 					if (browser_offline()) break;
 				}
 			}
-			if (!(await is_gone(failed))) break;
+			if (!(await is_gone(location))) break;
 			named.let_go();
 		}
 	} finally {

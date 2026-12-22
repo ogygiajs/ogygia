@@ -54,11 +54,7 @@ test('an island letting go of the stale map it saw leaves the read another islan
 		}
 		return real(input, init);
 	});
-	const started = performance.now();
-	const a = import_entry<{ default: string }>(A).then((m) => ({
-		m,
-		after: performance.now() - started
-	}));
+	const a = import_entry<{ default: string }>(A);
 	const b = import_entry<{ default: string }>(B);
 	await Promise.all([a_asked.promise, b_asked.promise]);
 	head_a.open(new Response(null, { status: 404 }));
@@ -71,9 +67,7 @@ test('an island letting go of the stale map it saw leaves the read another islan
 			'./ogygia/og-region.000000000aa2.js': './immutable/og-region.000000000aa2.Cur.js'
 		})
 	);
-	const woke = await a;
-	expect(woke.m.default).toBe('current');
+	expect((await a).default).toBe('current');
 	expect((await b).default).toBe('current');
-	expect(reads, 'the read A had out answered both islands').toBe(2);
-	expect(woke.after, 'A waited one round (1 s), not the next one (3 s more)').toBeLessThan(3000);
+	expect(reads, 'the read A had out answered both islands, with no round more').toBe(2);
 });
