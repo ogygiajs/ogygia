@@ -4,6 +4,9 @@ import { normalize_prefix, subtree_prefix } from '../key.ts';
 const KEY_NS = 'og:a:';
 const TAG_NS = 'og:t:';
 const KV_MIN_TTL = 60;
+/** How much longer than its page a tag key lives, in seconds: it is written before the page, and
+ *  one that outlives the page only over-clears. */
+const TAG_TTL_MARGIN = 60;
 
 /** The minimal Workers KV binding surface (KVNamespace, structurally). */
 export interface KvNamespaceLike {
@@ -57,7 +60,9 @@ export class CloudflareKvStore implements PostrenderStore {
 		const expirationTtl = Math.max(KV_MIN_TTL, ttl);
 		// @why the tag keys go first, so a put that fails part way leaves a tag key pointing at no page, never a page no tag key reaches (test: test/postrender-sources-and-adapters.test.ts › a tag key write that fails, with the store too far down to take the page back out, leaves no page that a clear of its source cannot reach (#3084))
 		for (const tag of tags ?? []) {
-			await kv.put(`${TAG_NS}${tag}:${key}`, '1', { expirationTtl });
+			await kv.put(`${TAG_NS}${tag}:${key}`, '1', {
+				expirationTtl: expirationTtl + TAG_TTL_MARGIN
+			});
 		}
 		await kv.put(KEY_NS + key, JSON.stringify(entry), { expirationTtl });
 	}

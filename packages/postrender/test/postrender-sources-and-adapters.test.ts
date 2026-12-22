@@ -206,7 +206,7 @@ describe('cloudflare KV store', () => {
 		};
 	}
 
-	it('clamps a TTL under 60 seconds up to KV’s 60-second floor, for the page and its tag keys', async () => {
+	it('clamps a TTL under 60 seconds up to KV’s 60-second floor, for the page and its tag keys (which outlive it by a minute)', async () => {
 		const ttls: unknown[] = [];
 		const kv = fake_kv();
 		const store = new CloudflareKvStore({
@@ -217,7 +217,7 @@ describe('cloudflare KV store', () => {
 			}
 		});
 		await store.put('/a', page_entry(), { ttl: 10, tags: ['t'] });
-		expect(ttls).toEqual([60, 60]);
+		expect(ttls).toEqual([120, 60]);
 	});
 
 	it('a clear of a source reaches its page until the page expires, though its tag keys were written a second earlier', async () => {
