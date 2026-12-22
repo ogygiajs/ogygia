@@ -37,6 +37,9 @@ export const NAME = 'IslandCodeLoad';
 const ORIGIN = 'https://app.test';
 const BUILDS = [1, 2, 3];
 
+/** The builds of the design's state: one more than the deploys it is drawn at. */
+const builds_of = (s: { fl: string[] }) => BUILDS.slice(0, s.fl.length);
+
 type State = {
 	cur: number;
 	del: number[];
@@ -52,6 +55,7 @@ type State = {
 	tg: number[];
 	rd: number[];
 	seen: number[];
+	held: boolean[];
 	hurt: boolean[];
 	rep: string[];
 	said: number;
@@ -111,6 +115,7 @@ class Walk {
 	readonly imports = new Map<string, { promise: Promise<unknown>; out: Out<unknown> | null }>();
 	readonly fetches: Array<{
 		kind: 'map' | 'head';
+		url: string;
 		island: number | undefined;
 		out: Out<Response>;
 	}> = [];
@@ -148,7 +153,7 @@ class Walk {
 	fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
 		const url = String(input);
 		const kind =
-			url === this.map ? 'map' : url === this.files[1] && init?.method === 'HEAD' ? 'head' : null;
+			url === this.map ? 'map' : this.file_of(url) > 0 && init?.method === 'HEAD' ? 'head' : null;
 		if (kind === null)
 			return Promise.reject(new Error(`formal rig: no fetch of ${url} is the design's`));
 		const cache = kind === 'map' ? 'no-cache' : 'no-store';
@@ -156,7 +161,7 @@ class Walk {
 			this.wrong ??= `the ${kind === 'map' ? 'map read' : 'HEAD'} is asked with cache ${String(init?.cache)}, not ${cache}`;
 		let out!: Out<Response>;
 		const promise = new Promise<Response>((resolve, reject) => (out = { resolve, reject }));
-		this.fetches.push({ kind, island: island.getStore(), out });
+		this.fetches.push({ kind, url, island: island.getStore(), out });
 		return promise;
 	}
 
@@ -259,6 +264,7 @@ function step_of(a: State, b: State): Step {
 		a.hurt[i] !== b.hurt[i] ||
 		a.rd[i] !== b.rd[i] ||
 		a.seen[i] !== b.seen[i] ||
+		a.held[i] !== b.held[i] ||
 		a.tg[i] !== b.tg[i] ||
 		a.rep[i] !== b.rep[i];
 	if (a.asks !== b.asks) {
@@ -266,7 +272,7 @@ function step_of(a: State, b: State): Step {
 		// (an island that asks again and fails at once, as before, changes nothing of its own)
 		return { kind: 'asks', island: may.find(changed) ?? may.find((i) => a.ph[i] === 'failed')! };
 	}
-	for (const f of BUILDS) {
+	for (const f of builds_of(a)) {
 		const at = f - 1;
 		if (a.fl[at] === 'none' || a.fl[at] === b.fl[at]) continue;
 		if (b.ev[at]! > a.ev[at]!) return { kind: 'lands', file: f, o: 'ok' };
@@ -282,12 +288,12 @@ function step_of(a: State, b: State): Step {
 	}
 	for (let i = 0; i < n; i++) {
 		if (a.ph[i] === 'head' && b.ph[i] !== 'head') {
-			if (b.ph[i] !== 'failed') return { kind: 'head', island: i, o: 'gone' };
-			if (!a.hurt[i] && b.hurt[i]) return { kind: 'head', island: i, o: 'drop' };
-			// (gone in its last round lets the map go, kept or out; else gone and no answer fail alike)
+			if (b.ph[i] === 'pause') return { kind: 'head', island: i, o: 'gone' };
+			// (gone lets the island's own copy of the map go, or a read out under a planted bug)
 			const let_go = (a.mk !== 0 && b.mk === 0) || (a.mp === 'out' && b.mp === 'none');
 			if (let_go) return { kind: 'head', island: i, o: 'gone' };
-			return { kind: 'head', island: i, o: there(a, 1) ? 'there' : 'drop' };
+			// (else in its last round gone, no answer and there all fail alike, as the code does)
+			return { kind: 'head', island: i, o: there(a, a.tg[i]!) ? 'there' : 'drop' };
 		}
 		if (a.ph[i] === 'pause' && b.ph[i] !== 'pause') return { kind: 'pause', island: i };
 	}
@@ -371,7 +377,7 @@ function take(m: Mods, page: Walk, step: Step): string | null {
 /** What differs between the code and the design in state `t`, or null. */
 function differs(page: Walk, t: State): string | null {
 	if (page.wrong !== null) return page.wrong;
-	for (const f of BUILDS) {
+	for (const f of builds_of(t)) {
 		const out = [...page.imports].filter(([url, x]) => x.out !== null && page.file_of(url) === f);
 		const want = t.fl[f - 1] === 'none' ? 0 : 1;
 		if (out.length !== want)
@@ -391,9 +397,11 @@ function differs(page: Walk, t: State): string | null {
 	if (other.length > 0) return `${other.length} timer(s) are no island's`;
 	for (let i = 0; i < t.ph.length; i++) {
 		const ph = t.ph[i]!;
-		const heads = page.fetches.filter((f) => f.kind === 'head' && f.island === i).length;
-		if (heads !== (ph === 'head' ? 1 : 0))
-			return `island ${i + 1} has ${heads} HEAD(s) out, and is ${ph} in the design`;
+		const heads = page.fetches.filter((f) => f.kind === 'head' && f.island === i);
+		if (heads.length !== (ph === 'head' ? 1 : 0))
+			return `island ${i + 1} has ${heads.length} HEAD(s) out, and is ${ph} in the design`;
+		if (ph === 'head' && heads[0]!.url !== page.files[t.tg[i]!])
+			return `island ${i + 1} asks whether ${heads[0]!.url} is gone, the design's file ${t.tg[i]}`;
 		const timers = page.timers.filter((x) => x.island === i);
 		if (timers.length !== (ph === 'pause' ? 1 : 0))
 			return `island ${i + 1} has ${timers.length} timer(s) set, and is ${ph} in the design`;
@@ -415,7 +423,7 @@ function differs(page: Walk, t: State): string | null {
 			ph === 'woke' ? `woke${t.tg[i]}` : ph === 'idle' || ph === 'failed' ? ph : 'waiting';
 		if (now !== want) return `island ${i + 1} is ${now}, the design's ${want}`;
 		const said = page.reports[i]!.map((r) => (r ? 'woke' : 'failed')).join(', ') || 'none';
-		const report = t.rep[i] === 'none' ? 'none' : t.rep[i]!;
+		const report = t.rep[i] === 'none' || t.rep[i] === 'moved' ? 'none' : t.rep[i]!;
 		if (said !== report)
 			return `island ${i + 1}'s fallback reports are ${said}, the design's ${report}`;
 	}
@@ -442,12 +450,6 @@ async function walk(plan: Plan, path: number[]): Promise<string | null> {
 		const refused = take(m, page, step);
 		if (refused !== null) return `step ${i}, ${describe_step(step)}: ${refused}`;
 		await settle();
-		// (a read the code let go under its islands still lands: unheard, it answers nothing)
-		if (step.kind === 'head' && a.mp === 'out' && b.mp === 'none') {
-			const cut = page.fetches.findIndex((f) => f.kind === 'map');
-			if (cut >= 0) page.fetches.splice(cut, 1)[0]!.out.reject(new TypeError('fetch failed'));
-			await settle();
-		}
 		const d = differs(page, b);
 		if (d !== null) return `step ${i}, ${describe_step(step)}: ${d}`;
 	}

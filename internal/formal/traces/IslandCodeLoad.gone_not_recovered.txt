@@ -21,6 +21,7 @@ It breaks FailsOnlyWhenHurt.
      lost = FALSE
      reused = FALSE
      broken = <<FALSE, FALSE, FALSE>>
+     held = <<FALSE, FALSE>>
      seen = <<0, 0>>
 2. Asks.
      ph: <<"idle", "idle">>

@@ -21,6 +21,7 @@ It breaks Settles.
      lost = FALSE
      reused = FALSE
      broken = <<FALSE, FALSE, FALSE>>
+     held = <<FALSE, FALSE>>
      seen = <<0, 0>>
 2. Asks.
      ph: <<"idle", "idle">>
@@ -75,39 +76,61 @@ It breaks Settles.
      rd: <<1, 1>>
        -> <<1, 2>>
 10. Owed by.
+     att: <<1, 0, 0>>
+       -> <<2, 0, 0>>
      mk: 0
        -> 1
      mp: "out"
        -> "none"
      ph: <<"pause", "map">>
-       -> <<"pause", "head">>
+       -> <<"pause", "load">>
+     rep: <<"none", "none">>
+       -> <<"none", "moved">>
+     fl: <<"none", "none", "none">>
+       -> <<"first", "none", "none">>
+     held: <<FALSE, FALSE>>
+       -> <<FALSE, TRUE>>
      seen: <<0, 0>>
        -> <<0, 1>>
-11. Head lands.
+11. Owed by.
+     att: <<2, 0, 0>>
+       -> <<3, 0, 0>>
+     fl: <<"first", "none", "none">>
+       -> <<"again", "none", "none">>
+12. Owed by.
+     ph: <<"pause", "load">>
+       -> <<"pause", "head">>
+     fl: <<"again", "none", "none">>
+       -> <<"none", "none", "none">>
+13. Head lands.
      mk: 1
        -> 0
      ph: <<"pause", "head">>
        -> <<"pause", "failed">>
-12. Pause ends.
+     rep: <<"none", "moved">>
+       -> <<"none", "failed">>
+     held: <<FALSE, TRUE>>
+       -> <<FALSE, FALSE>>
+14. Pause ends.
      mp: "none"
        -> "out"
      ph: <<"pause", "failed">>
        -> <<"map", "failed">>
      rd: <<1, 2>>
        -> <<2, 2>>
-13. Owed by.
-     mp: "out"
-       -> "none"
-     ph: <<"map", "failed">>
-       -> <<"pause", "failed">>
-14. Pause ends.
-     mp: "none"
-       -> "out"
-     ph: <<"pause", "failed">>
-       -> <<"map", "failed">>
 15. Owed by.
      mp: "out"
        -> "none"
      ph: <<"map", "failed">>
        -> <<"pause", "failed">>
-Then it goes back to step 12, and round again for ever.
+16. Pause ends.
+     mp: "none"
+       -> "out"
+     ph: <<"pause", "failed">>
+       -> <<"map", "failed">>
+17. Owed by.
+     mp: "out"
+       -> "none"
+     ph: <<"map", "failed">>
+       -> <<"pause", "failed">>
+Then it goes back to step 14, and round again for ever.

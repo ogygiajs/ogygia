@@ -21,6 +21,7 @@ It breaks OtherBuildOnlyNamed.
      lost = FALSE
      reused = FALSE
      broken = <<FALSE, FALSE, FALSE>>
+     held = <<FALSE, FALSE>>
      seen = <<0, 0>>
 2. Deploys.
      cur: 1
@@ -32,6 +33,8 @@ It breaks OtherBuildOnlyNamed.
        -> <<"load", "idle">>
      asks: 0
        -> 1
+     rep: <<"none", "none">>
+       -> <<"moved", "none">>
      fl: <<"none", "none", "none">>
        -> <<"none", "first", "none">>
      tg: <<1, 1>>
@@ -45,7 +48,7 @@ It breaks OtherBuildOnlyNamed.
        -> <<"none", "came", "none">>
      ev: <<0, 0, 0>>
        -> <<0, 1, 0>>
-     rep: <<"none", "none">>
+     rep: <<"moved", "none">>
        -> <<"woke", "none">>
      fl: <<"none", "first", "none">>
        -> <<"none", "none", "none">>

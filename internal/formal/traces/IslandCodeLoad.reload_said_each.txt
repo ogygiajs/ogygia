@@ -21,6 +21,7 @@ It breaks ReloadSaidOnce.
      lost = FALSE
      reused = FALSE
      broken = <<FALSE, FALSE, FALSE>>
+     held = <<FALSE, FALSE>>
      seen = <<0, 0>>
 2. Asks.
      ph: <<"idle", "idle">>
@@ -63,10 +64,14 @@ It breaks ReloadSaidOnce.
        -> "none"
      ph: <<"map", "idle">>
        -> <<"load", "idle">>
+     rep: <<"none", "none">>
+       -> <<"moved", "none">>
      fl: <<"none", "none", "none">>
        -> <<"none", "first", "none">>
      tg: <<1, 1>>
        -> <<2, 1>>
+     held: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
      seen: <<0, 0>>
        -> <<2, 0>>
 7. Owed by.
@@ -84,9 +89,7 @@ It breaks ReloadSaidOnce.
      said: 1
        -> 2
      ph: <<"load", "idle">>
-       -> <<"failed", "idle">>
-     rep: <<"none", "none">>
-       -> <<"failed", "none">>
+       -> <<"head", "idle">>
      fl: <<"none", "again", "none">>
        -> <<"none", "none", "none">>
      broken: <<TRUE, FALSE, FALSE>>

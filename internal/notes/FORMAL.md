@@ -389,7 +389,7 @@ state graph, and after each step compares what the code shows with the design's 
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
 | PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                        | 2573   | 9434  | 28126  | 11974 |
 | PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice         | 632    | 1422  | 2958   | 1161  |
-| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 2 deploys                 | 34031  | 69069 | 135733 | 57252 |
+| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`) | 11994  | 20639 | 34981  | 12983 |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
@@ -1318,7 +1318,9 @@ waits in line only while every place is held, so it is the same code.
 The island code load rig, IslandCodeLoad, runs in Node beside PageRetry's and walks the real
 loading of an island's code (`import_entry`, `packages/core/src/runtime/entry-locations.ts`, over
 `import_file` and `import_again`, `import-again.ts`) at 2 islands, 2 asks, 2 rounds of the
-rollover (the policy's own waits, its rounds the design's) and 2 deploys. Each walk is a page of its
+rollover (the policy's own waits, its rounds the design's) and 1 deploy; from where
+`gone_target_fails` forks, at 1 ask and 2 deploys (its `bug_sizes`), so a file a second deploy took
+is walked too. Each walk is a page of its
 own: its entry, its builds' files and its map sit under a folder of the walk's, so nothing the
 runtime keeps of one walk's files is another's, and each walk's `say` is a sink of its own (the
 build's macros make `say` the trusted maker, so the rig wraps both), so the reload said once per
@@ -1334,16 +1336,13 @@ own, or its retry mark), how often each file's module ran, the map read out, eac
 its timer and its wait (the rollover's backoff for its round), each island's answer (waiting, woke
 on which build, or failed), each island's fallback reports since its ask (`on_entry_fallback`,
 with whether the move woke it) and the reloads said. A rest is no island waiting, so a walk goes
-on until what a step started shows in each island's answer. Its walks (one to two and a half
-minutes, most of it drawing the walks) run in core's `node` project on every pull request; its
+on until what a step started shows in each island's answer. Its walks (half a minute) run in core's `node` project on every pull request; its
 forks and its walks told apart (`formal-island-code-load-forks.test.ts`,
 `formal-island-code-load-apart.test.ts`) run in the `formal-rig` job's first part with PageRetry's.
-Two bugs the code has are in `today`. `head_drops_read` (#3077): an island whose HEAD finds its old
-file gone lets the map go (`current_maps.drop`), and with it a read another island has out: that
-island's read comes back `STALE`, reads as an unreadable map, and spends its round, so in its last
-round it fails. `gone_target_fails` (#3078): a file the map named that a later deploy took (the map
-kept from before it, or a cache's) fails its island, since `recover_location` leaves its loop once
-the map names a file other than the one that failed and nothing reads the map again.
+It found two bugs, fixed in #3079 and planted since: `head_drops_read` (#3077), an island whose HEAD
+finds its file gone let the map go with a read another island had out, so that island's round read
+as an unreadable map; and `gone_target_fails` (#3078), a file the map named that a later deploy
+took failed its island, since nothing read the map again.
 
 The late stream's rig, LateStream, runs in Node in the router's own tests and walks the real
 `stream_document`, `until_drained`, `merge_chunks`, `page_slot_chunks` and `late_region_chunks`
@@ -1578,13 +1577,15 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   that says the old file is there, gone, or gets no answer. Each file has one load out, joined by
   every island asking for it and kept once it lands; a retry asks under a fresh URL; a load whose
   own URL got no response asks once more at once; a retry whose own file came and still failed is
-  stuck, said once per page. An island whose file failed reads the map (one read out, shared,
-  kept): one that names another build's file loads that at once, its own file there or not (the
-  islands docs' retry with the current build's file, which wins over the SPA router's "runs its own
-  build's code throughout": that is the page's navigation, not a failed island file); one that
-  names its own file asks whether it is gone, and a gone one is a cache's map, let go and read
-  again after the rollover's wait. A file the map named that a later deploy took sends its islands
-  to read the map again. It says that an island runs another build's file only once a map named it
+  stuck, said once per page. An island whose file failed recovers in the rollover's rounds,
+  each by the map (one read out, shared, kept until an island that went by that copy lets it go):
+  a map that names another build's file, or from the second round any file, is imported at once,
+  its own file there or not (the islands docs' retry with the current build's file, which wins over
+  the SPA router's "runs its own build's code throughout": that is the page's navigation, not a
+  failed island file); in the first round a map that names its own file is not imported again.
+  Unless an import woke it, the island asks whether the file the map named is gone: gone, it lets
+  its own copy of the map go (never a read out, nor a later copy) and waits for the next round;
+  there, or no answer, the failure stands. It says that an island runs another build's file only once a map named it
   (`OtherBuildOnlyNamed`), that an island fails only when a download, a dependency or the map
   failed it, never for a file gone after a deploy alone (`FailsOnlyWhenHurt`), that a reload is
   said only for a file whose dependency failed (`ReloadOnlyWhenBroken`) and once per page

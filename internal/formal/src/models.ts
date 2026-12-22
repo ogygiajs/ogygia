@@ -2373,7 +2373,7 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/entry-locations.ts',
 			'packages/core/src/runtime/import-again.ts'
 		],
-		states: 46860,
+		states: 100780,
 		constants: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '2' },
 		invariants: [
 			'OtherBuildOnlyNamed',
@@ -2414,7 +2414,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'head_drops_read',
 				breaks: 'RoundsHearTheirRead',
-				what: "an island that finds its old file gone lets the map go, and with it the read another island has out: that island's round reads as an unreadable map, so it waits a round more, and in its last round fails"
+				what: "an island that finds the file its map named gone lets the map go, and with it the read another island has out: that island's round reads as an unreadable map, so it waits a round more, and in its last round fails (#3077)"
 			},
 			{
 				name: 'last_round_waits',
@@ -2424,15 +2424,13 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'gone_target_fails',
 				breaks: 'FailsOnlyWhenHurt',
-				what: 'a file the map named that a later deploy took fails its island: the map is not read again, so an island the build current now would wake stays as its server HTML'
+				what: 'a file the map named whose import is gone (a later deploy took it) fails its island at once: it never asks whether the file is gone, so the map is not read again, and an island the build current now would wake stays as its server HTML (#3078)'
 			}
 		],
-		today: [
-			{ bug: 'head_drops_read', issue: 3077 },
-			{ bug: 'gone_target_fails', issue: 3078 }
-		],
+		today: [],
 		rig: {
-			sizes: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '2' },
+			sizes: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '1' },
+			bug_sizes: { gone_target_fails: { MaxAsks: '1', MaxDeploys: '2' } },
 			rests: island_code_load_rests,
 			test: 'packages/core/test/formal-island-code-load.test.ts',
 			apart: 'packages/core/test/formal-island-code-load-apart.test.ts',

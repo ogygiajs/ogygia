@@ -1,5 +1,5 @@
-IslandCodeLoad, with the planted bug head_drops_read: an island that finds its old file gone lets the map go, and with it the read another island has out: that island's round reads as an unreadable map, so it waits a round more, and in its last round fails
-It breaks RoundsHearTheirRead. Main still has this bug: #3077.
+IslandCodeLoad, with the planted bug head_drops_read: an island that finds the file its map named gone lets the map go, and with it the read another island has out: that island's round reads as an unreadable map, so it waits a round more, and in its last round fails (#3077)
+It breaks RoundsHearTheirRead.
 
 1. It starts.
      ld = <<"fresh", "fresh", "fresh">>
@@ -21,6 +21,7 @@ It breaks RoundsHearTheirRead. Main still has this bug: #3077.
      lost = FALSE
      reused = FALSE
      broken = <<FALSE, FALSE, FALSE>>
+     held = <<FALSE, FALSE>>
      seen = <<0, 0>>
 2. Asks.
      ph: <<"idle", "idle">>
@@ -59,6 +60,8 @@ It breaks RoundsHearTheirRead. Main still has this bug: #3077.
        -> <<"head", "head">>
      hurt: <<FALSE, FALSE>>
        -> <<TRUE, TRUE>>
+     held: <<FALSE, FALSE>>
+       -> <<TRUE, TRUE>>
      seen: <<0, 0>>
        -> <<1, 1>>
 7. Head lands.
@@ -66,6 +69,8 @@ It breaks RoundsHearTheirRead. Main still has this bug: #3077.
        -> 0
      ph: <<"head", "head">>
        -> <<"pause", "head">>
+     held: <<TRUE, TRUE>>
+       -> <<FALSE, FALSE>>
 8. Pause ends.
      mp: "none"
        -> "out"
