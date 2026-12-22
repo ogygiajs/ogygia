@@ -1,4 +1,5 @@
-import type { Run } from '@ogygia/machine';
+import { scope, type Run, type Scope } from '@ogygia/machine';
+import { ISLAND_SHEETS_EXPORT } from '../contract/island-sheets.ts';
 import { connected_regions } from './connected.ts';
 import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { runtime_session } from './session.ts';
@@ -101,63 +102,90 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
 	return placed;
 }
 
-const brought_by = new WeakMap<object, readonly Element[]>();
+const brought_by = new WeakMap<object, readonly string[]>();
 const code_sheets = new WeakSet<Element>();
-const code_used_by = new WeakMap<Element, readonly Element[]>();
+const code_links = new Map<string, Element>();
+const code_used_by = new WeakMap<Element, readonly string[]>();
+const wanted = new Set<string>();
+let head_watch: Scope | null = null;
+
+function listed_sheets(module: unknown, file: string): readonly string[] {
+	if (typeof module !== 'object' || module === null) return [];
+	const list = (module as Record<string, unknown>)[ISLAND_SHEETS_EXPORT];
+	if (!Array.isArray(list)) return [];
+	const out: string[] = [];
+	for (const href of list) {
+		if (typeof href !== 'string') return [];
+		const url = resolved_urls.resolve(href, file);
+		if (url !== null) out.push(url.href);
+	}
+	return out;
+}
+
+function claim(link: HTMLLinkElement): void {
+	if (code_sheets.has(link) || !STYLESHEET_REL_RE.test(link.getAttribute('rel') ?? '')) return;
+	const session = runtime_session;
+	if (session.page_head.has(link) || session.island_head.has(link)) return;
+	link.setAttribute(OGYGIA_REGION_CSS, '');
+	session.claim_page_head(link);
+	code_sheets.add(link);
+	code_links.set(link.href, link);
+	wanted.delete(link.href);
+}
+
+function claim_wanted(): void {
+	if (wanted.size === 0) return;
+	for (const n of document.head.children)
+		if (n.localName === 'link' && wanted.has((n as HTMLLinkElement).href))
+			claim(n as HTMLLinkElement);
+}
+
+function watch_head(): Scope {
+	const owner = scope();
+	owner.watch(new MutationObserver(claim_wanted)).observe(document.head, { childList: true });
+	return owner;
+}
 
 /**
- * Note the stylesheets `loading` (the load of the island file at `url`) puts in the head: each new
- * link under the file's own folder (the build's, where its CSS assets live) that no one else owns
- * becomes a page-owned region sheet, for the regions that run the module it resolves to. A bundler's
- * preloader adds the CSS a file's chunks need as the file runs, and nothing else marks it (#966):
- * these code sheets follow the rule of an answer's sheets, in while one region that runs the file is
- * on the page, out after a navigation that leaves none.
+ * Note the stylesheets the island file at `url` brings, once `loading` (its load) lands: the URLs
+ * its module lists under `__og_css` (contract/island-sheets.ts: the build lists every CSS file the
+ * file's chunks preload, dynamic imports included). A head link with one of those URLs that no one
+ * else owns becomes a page-owned region sheet, now or when the preloader adds it later, for the
+ * regions that run the module: in while one of them is on the page, out after a navigation that
+ * leaves none (#966). A link with another URL is not this file's, whatever loads at the same time
+ * (#3068). A module that lists none, or lists them in a shape other than an array of strings (dev,
+ * whose CSS is no link; a peer's build from before the list, or after a change to it), claims no
+ * sheet: what its load added stays the page's third party's, as a router keeps any head node it
+ * did not place (test/browser/region-sheets-place.test.ts).
  */
 export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T> {
 	if (typeof document === 'undefined') return loading;
-	const before = new Set<Element>(document.head.children);
 	return loading.then((module) => {
 		const file = resolved_urls.resolve(url, document.baseURI);
 		if (file === null) return module;
-		let dir: string;
-		try {
-			dir = new URL('.', file.href).href;
-			// oxlint-disable-next-line ogygia/no-silent-failures -- not a base URL (data:, blob:), so no folder of its own to own sheets in
-		} catch {
-			return module;
-		}
-		const sheets: Element[] = [];
-		const session = runtime_session;
-		for (const n of document.head.children) {
-			if (before.has(n) || n.localName !== 'link') continue;
-			if (!code_sheets.has(n)) {
-				if (!STYLESHEET_REL_RE.test(n.getAttribute('rel') ?? '')) continue;
-				if (session.page_head.has(n) || session.island_head.has(n)) continue;
-				if (!(n as HTMLLinkElement).href.startsWith(dir)) continue;
-				n.setAttribute(OGYGIA_REGION_CSS, '');
-				session.claim_page_head(n);
-				code_sheets.add(n);
-			}
-			sheets.push(n);
-		}
-		if (sheets.length > 0 && typeof module === 'object' && module !== null)
-			brought_by.set(module, sheets);
+		const hrefs = listed_sheets(module, file.href);
+		if (hrefs.length === 0) return module;
+		brought_by.set(module as object, hrefs);
+		for (const href of hrefs) if (!code_links.has(href)) wanted.add(href);
+		claim_wanted();
+		if (wanted.size > 0) head_watch ??= watch_head();
 		return module;
 	});
 }
 
 /**
- * `region` runs `module`: it uses the sheets the module's load brought, and a navigation that took
- * them out (the module stays loaded, so its preloader never adds them again) puts them back, as a
- * fresh load of this page has them.
+ * `region` runs `module`: it uses the sheets the module lists, and a navigation that took them out
+ * (the module stays loaded, so its preloader never adds them again) puts them back, as a fresh load
+ * of this page has them.
  */
 export function use_code_sheets(region: Element, module: object): void {
-	const sheets = brought_by.get(module);
-	if (sheets === undefined) return;
-	code_used_by.set(
-		region,
-		sheets.map((s) => (s.isConnected ? s : place_sheet(s, { href: (s as HTMLLinkElement).href })))
-	);
+	const hrefs = brought_by.get(module);
+	if (hrefs === undefined) return;
+	code_used_by.set(region, hrefs);
+	for (const href of hrefs) {
+		const s = code_links.get(href);
+		if (s !== undefined && !s.isConnected) code_links.set(href, place_sheet(s, { href }));
+	}
 }
 
 /** The head nodes the regions on the page use, and the islands they are (fingerprints). */
@@ -178,7 +206,11 @@ export function sheets_in_use(): SheetsInUse {
 		const sheets = used_by.get(region);
 		if (sheets !== undefined) for (const s of sheets) used.add(s);
 		const code = code_used_by.get(region);
-		if (code !== undefined) for (const s of code) used.add(s);
+		if (code !== undefined)
+			for (const href of code) {
+				const s = code_links.get(href);
+				if (s?.isConnected) used.add(s);
+			}
 		const fp = region.getAttribute(OG_FP);
 		if (fp) owners.add(fp);
 	}
