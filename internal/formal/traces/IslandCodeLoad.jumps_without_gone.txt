@@ -1,5 +1,5 @@
 IslandCodeLoad, with the planted bug jumps_without_gone: after a deploy, an island whose own file failed while it is still there (a dropped download, a file it imports that failed) loads the current build's file without asking whether its own is gone: it runs the new build's code on the old build's page
-It breaks OwnBuildWhileThere. Main still has this bug: #0.
+It breaks OwnBuildWhileThere. Main still has this bug: #3075.
 
 1. It starts.
      ld = <<"fresh", "fresh">>

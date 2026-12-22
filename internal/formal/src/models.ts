@@ -2398,13 +2398,13 @@ export const MODELS: readonly Model[] = [
 		today: [
 			{
 				bug: 'jumps_without_gone',
-				issue: 0,
-				note: 'no issue filed yet: the pull request that added this model gives the ordering'
+				issue: 3075,
+				note: 'no issue filed yet: this pull request gives the ordering'
 			},
 			{
 				bug: 'head_drops_read',
-				issue: 0,
-				note: 'no issue filed yet: the pull request that added this model gives the ordering'
+				issue: 3075,
+				note: 'no issue filed yet: this pull request gives the ordering'
 			}
 		],
 		rig: {
