@@ -50,7 +50,11 @@ describe('add_island_sheets', () => {
 			'other.js': chunk({ viteMetadata: { importedCss: ['assets/o.css'] } })
 		};
 		add_island_sheets(bundle, ['og-region.a.js', 'og-region.b.js']);
-		expect(bundle['og-region.a.js'].code).toBe('x;\nexport const __og_css = ["./assets/a.css"];\n');
+		expect(bundle['og-region.a.js'].code?.split('\n')).toEqual([
+			'x;',
+			'export const __og_css = ["./assets/a.css"];',
+			''
+		]);
 		expect(bundle['og-region.b.js'].code).toBe('x;');
 		expect(bundle['other.js'].code).toBe('x;');
 	});

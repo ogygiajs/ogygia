@@ -33,10 +33,12 @@ export function island_sheets(
 			}
 	}
 	const dir = path.posix.dirname(file);
-	return [...css].sort().map((c) => {
+	const out: string[] = [];
+	for (const c of [...css].sort()) {
 		const rel = path.posix.relative(dir, c);
-		return rel.startsWith('../') ? rel : `./${rel}`;
-	});
+		out.push(rel.startsWith('../') ? rel : `./${rel}`);
+	}
+	return out;
 }
 
 /**
@@ -54,6 +56,6 @@ export function add_island_sheets(
 		if (chunk?.type !== 'chunk' || typeof chunk.code !== 'string') continue;
 		const list = island_sheets(bundle, file);
 		if (list.length > 0)
-			chunk.code += `\nexport const ${ISLAND_SHEETS_EXPORT} = ${JSON.stringify(list)};\n`;
+			chunk.code = `${chunk.code}\nexport const ${ISLAND_SHEETS_EXPORT} = ${JSON.stringify(list)};\n`;
 	}
 }

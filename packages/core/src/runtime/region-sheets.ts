@@ -102,12 +102,78 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
 	return placed;
 }
 
-const brought_by = new WeakMap<object, readonly string[]>();
-const code_sheets = new WeakSet<Element>();
-const code_links = new Map<string, Element>();
-const code_used_by = new WeakMap<Element, readonly string[]>();
-const wanted = new Set<string>();
-let head_watch: Scope | null = null;
+/**
+ * The sheets island files' loads bring, by URL: what each module lists, the head link that stands
+ * for each URL once claimed, what each region runs, and the URLs listed with no link claimed yet
+ * (a dynamic import's CSS comes when the import runs), watched for in the head while there are any.
+ */
+export class CodeSheets {
+	readonly #brought_by = new WeakMap<object, readonly string[]>();
+	readonly #claimed = new WeakSet<Element>();
+	readonly #links = new Map<string, Element>();
+	readonly #used_by = new WeakMap<Element, readonly string[]>();
+	readonly #wanted = new Set<string>();
+	#watch: Scope | null = null;
+
+	/** `module` (the island file at `file`) landed: note the sheets it lists and claim those in the
+	 *  head; the rest when the preloader adds them. */
+	note(module: unknown, file: string): void {
+		const hrefs = listed_sheets(module, file);
+		if (hrefs.length === 0) return;
+		this.#brought_by.set(module as object, hrefs);
+		for (const href of hrefs) if (!this.#links.has(href)) this.#wanted.add(href);
+		this.#claim_wanted();
+		if (this.#wanted.size > 0) this.#watch ??= this.#watch_head();
+	}
+
+	/** `region` runs `module`: it uses the sheets the module lists, and one a navigation took out
+	 *  goes back. */
+	use(region: Element, module: object): void {
+		const hrefs = this.#brought_by.get(module);
+		if (hrefs === undefined) return;
+		this.#used_by.set(region, hrefs);
+		for (const href of hrefs) {
+			const s = this.#links.get(href);
+			if (s !== undefined && !s.isConnected) this.#links.set(href, place_sheet(s, { href }));
+		}
+	}
+
+	/** Add the head links `region` uses to `used`. */
+	add_used(region: Element, used: Set<Element>): void {
+		const hrefs = this.#used_by.get(region);
+		if (hrefs === undefined) return;
+		for (const href of hrefs) {
+			const s = this.#links.get(href);
+			if (s?.isConnected) used.add(s);
+		}
+	}
+
+	#claim(link: HTMLLinkElement): void {
+		if (this.#claimed.has(link) || !STYLESHEET_REL_RE.test(link.getAttribute('rel') ?? '')) return;
+		const session = runtime_session;
+		if (session.page_head.has(link) || session.island_head.has(link)) return;
+		link.setAttribute(OGYGIA_REGION_CSS, '');
+		session.claim_page_head(link);
+		this.#claimed.add(link);
+		this.#links.set(link.href, link);
+		this.#wanted.delete(link.href);
+	}
+
+	#claim_wanted(): void {
+		if (this.#wanted.size === 0) return;
+		for (const n of document.head.children)
+			if (n.localName === 'link' && this.#wanted.has((n as HTMLLinkElement).href))
+				this.#claim(n as HTMLLinkElement);
+	}
+
+	#watch_head(): Scope {
+		const owner = scope();
+		owner
+			.watch(new MutationObserver(() => this.#claim_wanted()))
+			.observe(document.head, { childList: true });
+		return owner;
+	}
+}
 
 function listed_sheets(module: unknown, file: string): readonly string[] {
 	if (typeof module !== 'object' || module === null) return [];
@@ -122,29 +188,7 @@ function listed_sheets(module: unknown, file: string): readonly string[] {
 	return out;
 }
 
-function claim(link: HTMLLinkElement): void {
-	if (code_sheets.has(link) || !STYLESHEET_REL_RE.test(link.getAttribute('rel') ?? '')) return;
-	const session = runtime_session;
-	if (session.page_head.has(link) || session.island_head.has(link)) return;
-	link.setAttribute(OGYGIA_REGION_CSS, '');
-	session.claim_page_head(link);
-	code_sheets.add(link);
-	code_links.set(link.href, link);
-	wanted.delete(link.href);
-}
-
-function claim_wanted(): void {
-	if (wanted.size === 0) return;
-	for (const n of document.head.children)
-		if (n.localName === 'link' && wanted.has((n as HTMLLinkElement).href))
-			claim(n as HTMLLinkElement);
-}
-
-function watch_head(): Scope {
-	const owner = scope();
-	owner.watch(new MutationObserver(claim_wanted)).observe(document.head, { childList: true });
-	return owner;
-}
+const code_sheets = new CodeSheets();
 
 /**
  * Note the stylesheets the island file at `url` brings, once `loading` (its load) lands: the URLs
@@ -162,13 +206,7 @@ export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T
 	if (typeof document === 'undefined') return loading;
 	return loading.then((module) => {
 		const file = resolved_urls.resolve(url, document.baseURI);
-		if (file === null) return module;
-		const hrefs = listed_sheets(module, file.href);
-		if (hrefs.length === 0) return module;
-		brought_by.set(module as object, hrefs);
-		for (const href of hrefs) if (!code_links.has(href)) wanted.add(href);
-		claim_wanted();
-		if (wanted.size > 0) head_watch ??= watch_head();
+		if (file !== null) code_sheets.note(module, file.href);
 		return module;
 	});
 }
@@ -179,13 +217,7 @@ export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T
  * of this page has them.
  */
 export function use_code_sheets(region: Element, module: object): void {
-	const hrefs = brought_by.get(module);
-	if (hrefs === undefined) return;
-	code_used_by.set(region, hrefs);
-	for (const href of hrefs) {
-		const s = code_links.get(href);
-		if (s !== undefined && !s.isConnected) code_links.set(href, place_sheet(s, { href }));
-	}
+	code_sheets.use(region, module);
 }
 
 /** The head nodes the regions on the page use, and the islands they are (fingerprints). */
@@ -205,12 +237,7 @@ export function sheets_in_use(): SheetsInUse {
 		if (!region.isConnected) continue;
 		const sheets = used_by.get(region);
 		if (sheets !== undefined) for (const s of sheets) used.add(s);
-		const code = code_used_by.get(region);
-		if (code !== undefined)
-			for (const href of code) {
-				const s = code_links.get(href);
-				if (s?.isConnected) used.add(s);
-			}
+		code_sheets.add_used(region, used);
 		const fp = region.getAttribute(OG_FP);
 		if (fp) owners.add(fp);
 	}
