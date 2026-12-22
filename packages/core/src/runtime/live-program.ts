@@ -134,18 +134,19 @@ export async function apply_live(
 		const stored = address && peek ? peek(address) : null;
 		const mine = address && ticket ? (desc.written ??= { v: ticket(address) }) : null;
 		const held = stored === null || (stored.v === mine?.v && stored.d === mine.d) ? null : stored;
-		const html = link.vouch_remote_answer(desc.html);
 		if (address === null || mine === null) {
 			st.shown = null;
-			await morph_live(el, html, turn, link);
+			await morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
 			return;
 		}
+		// @why the store holds a newer answer, or took a write after this tick's own, so it holds the address's answer and every region there shows it, even where the tick's data version reads newer (versioned and unversioned answers order by data or arrival, which is not transitive) (test: test/browser/live-put-back-store.test.ts › two held regions at one address show what the store holds after one is put back, when versioned and unversioned answers mix)
+		const moved =
+			held !== null && (held.v > mine.v || link.older_by(mine, held) !== null) ? held : null;
+		const tick = moved ?? mine;
 		const last = st.painted_at(address);
-		if (link.older_by(mine, held) === null && link.older_by(mine, last) === null) {
-			const order = link.stands_at(held && held.v > (last?.v ?? 0) ? held : last, mine);
-			st.shown = { address, order };
-			await morph_live(el, html, turn, link);
-		}
+		if (link.older_by(tick, last) !== null) return;
+		st.shown = { address, order: link.stands_at(last, tick) };
+		await morph_live(el, moved?.html ?? link.vouch_remote_answer(desc.html), turn, link);
 		return;
 	}
 

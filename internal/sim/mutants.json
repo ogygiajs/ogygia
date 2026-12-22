@@ -391,11 +391,11 @@
 		"id": "live-held-equal-ticket",
 		"file": "packages/core/src/runtime/live-program.ts",
 		"in": "apply_live",
-		"code": "const order = link.stands_at(held && held.v > (last?.v ?? 0) ? held : last, mine);",
+		"code": "held !== null && (held.v > mine.v || link.older_by(mine, held) !== null) ? held : null;",
 		"operator": "relational",
 		"from": "> ",
 		"to": ">= ",
-		"equivalent": "stands_at reads only the ticket `v` of what it stands over: at equal tickets the held frame and the painted one give the same order"
+		"equivalent": "tickets are unique, so a held answer at the tick's own ticket differs from it only by newer data written over it, which older_by already reads as newer: both pick the store's answer"
 	},
 	{
 		"id": "paint-gate-before-dom-content-loaded",
