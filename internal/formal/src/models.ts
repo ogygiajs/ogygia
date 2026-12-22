@@ -5022,7 +5022,8 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/federation/src/serve.ts',
 			'packages/federation/src/federate.ts',
-			'packages/postrender/src/server.ts'
+			'packages/postrender/src/deploy.ts',
+			'packages/postrender/src/postrender.ts'
 		],
 		states: 893,
 		constants: { Peers: '{"p1", "p2"}', Rounds: '10' },
@@ -5135,11 +5136,7 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/federation/test/formal-deploy-thaw-apart.test.ts',
 			unseen: {
 				round_never_ends:
-					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks',
-				snapshot_after_evict:
-					"the snapshot and the evict of the build before are postrender's rewritten deploy check, which lands in this PR; the rig drives the store's old `lastBuild`, which has neither, and follows",
-				no_drain_purge:
-					"the edge purges of the build before are postrender's rewritten deploy check, which lands in this PR; the rig drives the store's old `lastBuild`, which queues none, and follows"
+					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks'
 			}
 		}
 	},

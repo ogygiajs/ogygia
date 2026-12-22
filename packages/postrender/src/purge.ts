@@ -73,11 +73,14 @@ export interface PurgeStats {
 	readonly queued: number;
 	readonly sent: number;
 	readonly failed: number;
+	/** Drain purges scheduled (a deploy's third send, §14.1). */
+	readonly drains: number;
 }
 
 export interface Purger {
-	/** Queues `sel` on every target, twice. Resolves once queued, never once sent. */
-	purge(sel: EdgeEvict): Promise<{ partial: readonly string[] }>;
+	/** Queues `sel` on every target, twice; with `drainMs`, a third time once that has passed (a
+	 *  deploy's drain, §14.1). Resolves once queued, never once sent. */
+	purge(sel: EdgeEvict, o?: { drainMs?: number }): Promise<{ partial: readonly string[] }>;
 	stats(): Readonly<Record<string, PurgeStats>>;
 	/** Resolves once every send queued so far settled (tests, shutdown). */
 	idle(): Promise<void>;
@@ -91,7 +94,7 @@ export interface PurgerOptions {
 	readonly waitUntil?: (work: Promise<unknown>) => void;
 }
 
-type Send = { readonly purge: EdgePurge; readonly round: 1 | 2 };
+type Send = { readonly purge: EdgePurge; readonly round: 1 | 2 | 3 };
 
 export function purger(o: PurgerOptions): Purger {
 	const life = o.owner ?? scope();
@@ -103,7 +106,7 @@ export function purger(o: PurgerOptions): Purger {
 		void p.finally(() => pending.delete(p));
 	};
 	const lanes = o.edges.map((edge) => {
-		const counts = { queued: 0, sent: 0, failed: 0 };
+		const counts = { queued: 0, sent: 0, failed: 0, drains: 0 };
 		let next_at = 0;
 		/** Objects sent within the last `latencyMs`, for a CDN that caps purges in progress. */
 		const recent: { at: number; n: number }[] = [];
@@ -143,7 +146,7 @@ export function purger(o: PurgerOptions): Purger {
 			},
 			...(o.waitUntil === undefined ? {} : { waitUntil: o.waitUntil })
 		});
-		const queue = (purge: EdgePurge): void => {
+		const queue = (purge: EdgePurge, drain_ms?: number): void => {
 			const parts: EdgePurge[] =
 				'tags' in purge
 					? batches(purge.tags, edge.caps.purge.perCall).map((tags) => ({ tags }))
@@ -163,12 +166,27 @@ export function purger(o: PurgerOptions): Purger {
 					);
 				});
 				track(later);
+				if (drain_ms === undefined) continue;
+				// the drain's send: past every copy an old instance stored while it drained
+				counts.drains++;
+				track(
+					new Promise<void>((done) => {
+						life.timeout(
+							() => {
+								counts.queued++;
+								track(box.put({ purge: part, round: 3 }));
+								done();
+							},
+							Math.max(drain_ms, settled_ms(edge, o.backend))
+						);
+					})
+				);
 			}
 		};
 		return { edge, counts, queue };
 	});
 	return {
-		async purge(sel) {
+		async purge(sel, opts) {
 			const partial: string[] = [];
 			for (const lane of lanes) {
 				const { purge, partial: part } = edge_purge_of(sel, lane.edge);
@@ -179,7 +197,7 @@ export function purger(o: PurgerOptions): Purger {
 					);
 				}
 				if ('tags' in purge && purge.tags.length === 0) continue;
-				lane.queue(purge);
+				lane.queue(purge, opts?.drainMs);
 			}
 			return { partial };
 		},

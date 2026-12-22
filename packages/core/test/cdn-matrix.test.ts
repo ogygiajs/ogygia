@@ -1,7 +1,6 @@
 /**
- * ogygia's real server handle behind each fake CDN (`@ogygia/tooling/cdn`). The stored-page cases
- * (a stored page, a stored stitched page kept at the edge, its holes for a signed-in visitor) come
- * back with postrender's origin policy (`postrender()`), which is not built yet.
+ * ogygia's real server handle, with the page store in it (`postrender()`), behind each fake CDN
+ * (`@ogygia/tooling/cdn`).
  *
  * THE ORACLE is differential: whatever a visitor gets through the CDN is what the origin, with no
  * cache of any kind, would answer that visitor now, or would have within the staleness the answer
@@ -83,9 +82,17 @@ vi.mock('ogygia:server/server-manifest', () => ({
 const { handle } = await import('../src/hooks.ts');
 const { mint_server_region } = await import('../src/server/region-endpoint.ts');
 const { render_cache_clear } = await import('../src/server/render-cache.ts');
+// (after core's source: the page store reads core's build, `@ogygia/core`, and the process-wide
+// slots are made by the first copy of core to load. Made by the build's, core's source finds slots
+// of another copy, and every cached hole's render waits forever)
+const { postrender } = await import('../../postrender/src/postrender.ts');
+const { memory } = await import('../../postrender/src/backends/memory.ts');
+type Store = ReturnType<typeof postrender>;
+/** A page store as an app would make one: kept for a minute. */
+const page_store = (): Store =>
+	postrender({ backend: memory({ maxBytes: 1 << 22 }), fresh: { ttl: 60, sie: 0 } });
 
 const ORIGIN = 'https://app.test';
-const ogygia = handle();
 
 interface Visitor {
 	readonly name: string;
@@ -156,12 +163,15 @@ function page(event: RequestEvent): Response {
 	}
 }
 
-/** The origin: ogygia's handle over the app's pages. */
-const origin_with = (): Origin => (request) => {
-	const event = event_of(request);
-	return with_request_store({ event, state: {} } as never, () =>
-		Promise.resolve(ogygia({ event, resolve: async (inner) => page(inner) }))
-	);
+/** The origin: ogygia's handle, with `store` in it, over the app's pages. */
+const origin_with = (store: Store): Origin => {
+	const ogygia = handle({ postrender: store });
+	return (request) => {
+		const event = event_of(request);
+		return with_request_store({ event, state: {} } as never, () =>
+			Promise.resolve(ogygia({ event, resolve: async (inner) => page(inner) }))
+		);
+	};
 };
 
 const request_for = (url: string, who: Visitor): Request =>
@@ -198,7 +208,8 @@ const declared = (cache: string): number => {
 /** An app behind `layers` of CDN (the first nearest the visitor), judged answer by answer. */
 function deploy(layers: readonly Profile[]) {
 	const caches = layers.map((profile) => new FakeCdn(profile, { now: Date.now }));
-	const origin = origin_with();
+	const store = page_store();
+	const origin = origin_with(store);
 	const through = chain(caches, (request) => origin(request));
 	/** every way an answer differed from the origin's, empty for a CDN that behaves */
 	const wrong: string[] = [];
@@ -208,11 +219,14 @@ function deploy(layers: readonly Profile[]) {
 		const now = world.version;
 		world.version = version;
 		oracle.asking = true;
-		const fresh = origin_with();
+		const fresh = origin_with(page_store());
 		// (an ESI edge with nothing in it: assembles, keeps nothing from before)
 		const esi = layers.some((l) => l.esi);
 		const cold = new FakeCdn(esi ? PROFILES.akamai : PROFILES.none, { now: Date.now });
 		try {
+			// (a stored page is the anonymous render for everyone once someone anonymous asked)
+			if (!url.startsWith('/__ogygia__') && url !== '/account')
+				await (await cold.fetch(request_for(url, anyone), fresh)).text();
 			return await read(await cold.fetch(request_for(url, who), fresh));
 		} finally {
 			world.version = now;
@@ -255,7 +269,10 @@ function deploy(layers: readonly Profile[]) {
 		async publish(path?: string): Promise<void> {
 			world.history.push({ version: ++world.version, since: Date.now() });
 			render_cache_clear();
-			if (path) for (const cache of caches) cache.purge({ path });
+			if (path) {
+				await store.evict({ path });
+				for (const cache of caches) cache.purge({ path });
+			}
 		}
 	};
 }
@@ -330,6 +347,14 @@ const SCENARIOS = {
 		wait(400);
 		for (const who of everyone) await app.ask(url, who);
 	},
+	async 'a stored page'(app: App) {
+		// (someone anonymous first: only their render is stored)
+		const crowd = [anyone, ...everyone];
+		for (const who of crowd) await app.ask('/news', who);
+		wait(5);
+		await app.publish('/news');
+		for (const who of crowd) await app.ask('/news', who, true);
+	},
 	async 'a page that is its visitor’s own'(app: App) {
 		for (const who of [carol, dan, alice, carol]) await app.ask('/account', who);
 	},
@@ -375,6 +400,8 @@ describe.each(Object.entries(WELL_BEHAVED))('behind %s', (_name, layers) => {
 describe('the CDN really is in the way', () => {
 	it.each<[Scenario, boolean]>([
 		['a public hole', true],
+		['a stored page', true],
+		['a stitched page (ESI)', true],
 		['a private maxAge hole', false],
 		['a page that is its visitor’s own', false],
 		['the OGYGIA_PUBLIC_CACHE=off kill switch', false]
@@ -439,7 +466,8 @@ describe('a CDN set up wrong, and what it breaks', () => {
 			world.history = [{ version: 1, since: 0 }];
 			if ((await failures([PROFILES.hostile], name)).length > 0) failed.push(name);
 		}
-		// not the stitched page: this CDN has no ESI, so everyone gets the same raw shell
+		// not the stored page: it is the same for everyone and a publish purges it. Not the
+		// stitched page: this CDN has no ESI, so everyone gets the same raw shell
 		expect(failed).toEqual([
 			'a public hole',
 			'a hole of the visitor’s own inside a public one',
@@ -448,5 +476,24 @@ describe('a CDN set up wrong, and what it breaks', () => {
 			'the OGYGIA_PUBLIC_CACHE=off kill switch',
 			'a page that is its visitor’s own'
 		]);
+	});
+
+	it('a shared cache in front of the ESI edge keeps one visitor’s assembled page for all', async () => {
+		// the assembled answer still says `public, s-maxage` (the shell's headers), so the ESI edge
+		// must be the one nearest the visitor
+		const wrong = await failures([PROFILES.cloudfront, PROFILES.akamai], 'a stitched page (ESI)');
+		expect(wrong.join('\n')).toMatch(/carol \/stitched: got 200 .*cart of nobody/);
+	});
+});
+
+describe('known bug: a stored page’s holes and `sessionCookie`', () => {
+	// The hole on a stored page is signed for no session, and the endpoint checks it against the
+	// visitor's: a signed-in visitor is refused (403). An ESI edge has already cut the fallback, so
+	// they see nothing at all. The oracle cannot see it (the origin refuses them too). Remove
+	// `.fails` with the fix.
+	it.fails('a signed-in visitor of a stitched page gets their own hole', async () => {
+		const app = deploy([PROFILES.akamai]);
+		await app.ask('/stitched', anyone);
+		expect((await app.ask('/stitched', alice)).body).toContain('cart of alice');
 	});
 });

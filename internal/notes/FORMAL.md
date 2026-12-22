@@ -408,7 +408,7 @@ state graph, and after each step compares what the code shows with the design's 
 | SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424   | 1485  |
 | PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 1612   | 6805  | 23616  | 11827 |
 | ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 5496   | 1437  |
-| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 1749   | 495   |
+| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 1749   | 550   |
 | PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 313   | 415    | 227   |
 | PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 254   | 253    | 127   |
 | Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 2392   | 900   |
@@ -888,8 +888,8 @@ tries and whether one is out, the notice's id on each, what each receiver applie
 names, the timers pending (each send's deadline, and its wait), and the peers the broadcast's answer
 names. The DeployThaw rig walks the real `deploy_thaw_check` and its `deploy thaw` machine: an app
 that exposes a table or one that exposes nothing, a request a call of `deploy_thaw_check`, the store
-postrender's own `lastBuild` (its deploy check) over a memory store whose build marker holds the
-build before, this build, or none: each call is held until the step runs postrender's check, with
+postrender's own `lastBuild` (its deploy check) over a memory backend holding one page of the
+build before, whose build marker holds the build before, this build, or none: each call is held until the step runs postrender's check, with
 the store answering, every store call failing, every call after the marker's read failing (its
 evict or its write), or the marker's write landing and then throwing (its answer lost); a newer
 build deploying is the rig writing that build in the marker, as its instance would, and the store
@@ -897,7 +897,9 @@ losing its record is the rig evicting the marker; and each peer's send the outbo
 outbox's own tries are ThawNotices'). The wait after a try passes by moving the rig's clock to 30 s
 after the check that left the thaw to be tried again ended. After each step it compares the
 machine's state and the thaw it owes (heard through `observe()`), the store's calls, the build its
-marker holds, each peer's sends, the notice ids sent, the first request's promise, and each
+marker holds, the snapshot of the build before (none, holding its page, or empty), whether that
+page is evicted at origin, whether its purge after the deploy drain is queued, each peer's sends,
+the notice ids sent, the first request's promise, and each
 `federation_deploy_thaw_undelivered` with the peers it names; then it makes a request the design
 does not count, which must join the check running, or start nothing once done or a millisecond
 before the wait passed. Where the design takes a step of the code's own that no input starts (an app
@@ -907,7 +909,7 @@ federation's `check`; their forks and walks told apart (`formal-thaw-notices-for
 `formal-thaw-notices-apart.test.ts`, `formal-deploy-thaw-forks.test.ts`,
 `formal-deploy-thaw-apart.test.ts`, a few seconds in all) run in `formal-rig` and are left out of
 every other run, and the code they drive (`federate.ts`, `hop.ts`, `serve.ts`, and postrender's
-`server.ts` and `registry.ts`) is that job's input. DeployThaw's walks end only once the check is
+`deploy.ts` and `postrender.ts`) is that job's input. DeployThaw's walks end only once the check is
 done, so a check tried again after a store that failed is walked to its answer.
 
 The federation's probe and endpoint rigs, PeerProbe and PeerEndpoint, run in Node, in the
