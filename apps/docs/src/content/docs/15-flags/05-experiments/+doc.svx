@@ -128,7 +128,7 @@ Outside `[start, end)` a member reads its control, `by: 'schedule'`, before any 
 - A request reads the clock once, so every member of a chain sees one instant.
 - Caches don't serve past a boundary. Every stored copy and every edge lifetime is capped at the next `start` or `end` of the flags it read: a page stored at 08:59 expires at 09:00.
 
-A `rule` that reads the clock itself isn't a schedule. Nothing can know when it changes, so its pages can be served past the moment it flips. Use `schedule`.
+A `rule` that reads the clock itself isn't a schedule. Nothing can know when it changes, so its pages can be served past the moment it flips. Use `schedule`. On the dev server, each decision a member's `rule`, `target` or `eligible` made is made again with the evaluation context's `now` moved far into the past and the future; when the answer differs, the server says [`flags_schedule_in_rule`](/e/flags_schedule_in_rule) once for that member.
 
 ## Ramps and revisions
 
@@ -146,13 +146,13 @@ A pure member's arm is a function of its program and the browser id. Change the 
 | Raise a holdout's `pct` or `revision` | the newly held, out of every experiment in scope | yes, for each running experiment in scope |
 | Raise `revision` | everyone, drawn again; old entries ignored | none |
 
-A change marked yes that keeps the revision is `flags_split_moved`. [`checkSplit`](/docs/flags/testing#catalog-checks) compares your declarations with a catalog snapshot you commit and returns one entry per such change, from your own test. A holdout change with an experiment in its scope running is said with `flags_split_moved` too. A holdout raise needs a new revision only to restart the analysis: holdout membership is random, so the visitors it takes out are an unbiased sample.
+A change marked yes that keeps the revision is `flags_split_moved`. [`checkSplit`](/docs/flags/testing#catalog-checks) compares your declarations with a catalog snapshot you commit and returns one entry per such change, from your own test. The dev server runs the same comparison once when it starts, against `flags.catalog.json` at your app's root, and says each change as a [`flags_split_moved`](/e/flags_split_moved) warning. It calls no vendor. A holdout change with an experiment in its scope running is said with `flags_split_moved` too. A holdout raise needs a new revision only to restart the analysis: holdout membership is random, so the visitors it takes out are an unbiased sample.
 
 Raising `revision` drops every stored entry of the member, since its tag no longer matches, so a restart is one number.
 
 ## Metrics
 
-`metrics` and `guardrails` are names. ogygia computes no effect and stops nothing on its own: it carries the names in the catalog (`FlagInfo.metrics`, `guardrails`) so an analysis tool can bind your `flags.track(event, 'purchase')` conversions to the experiment. Stopping on a guardrail belongs to the vendor or the analysis tool. What ogygia does is make a stop reach every cache at once: the tool ends the experiment through its adapter's [`changes`](/docs/flags/adapters#changes), or a deploy moves `schedule.end`.
+`metrics` and `guardrails` are names. ogygia computes no effect and stops nothing on its own: it carries the names in the catalog (`FlagInfo.metrics`, `guardrails`) so an analysis tool can bind your `flags.track(event, 'purchase')` conversions to the experiment. When a dev session ends (the dev server reloads the module that defines the instance), each declared metric that no `track` call named in that session is said with [`flags_metric_untracked`](/e/flags_metric_untracked). Stopping on a guardrail belongs to the vendor or the analysis tool. What ogygia does is make a stop reach every cache at once: the tool ends the experiment through its adapter's [`changes`](/docs/flags/adapters#changes), or a deploy moves `schedule.end`.
 
 ## Sample-ratio check
 
@@ -168,6 +168,6 @@ export const flags = defineFlags({
 });
 ```
 
-Per process, it counts each weighted member's assignment exposures (`by: 'weights'` or `'stored'`) by variant, edge hits from the CDN's logs included. When the count passes `min`, and again at every doubling, it runs a chi-square test against the declared weights. Below `p`, it says [`flags_sample_ratio`](/e/flags_sample_ratio) once per member and revision, with the counts and the expected shares. It's reported, never acted on. A change of weights starts a new count, so a correct ramp is never a false alarm. The counts also go to your [`metrics`](/docs/flags/exposures#metrics) sink as `kind: 'exposures'`, so a fleet-wide check can sum processes.
+Per process, it counts each split member's assignment exposures (`by: 'weights'`, `'rollout'` or `'stored'`) by variant, edge hits from the CDN's logs included. A visitor kept out (`holdout`, `layer`, `traffic`, `schedule`, `no-identity`) isn't an assignment and isn't counted, at origin or at an edge. When the count passes `min`, and again at every doubling, it runs a chi-square test against the declared weights (a rollout's are `off` and `on` at its percent). Below `p`, it says [`flags_sample_ratio`](/e/flags_sample_ratio) once per member and revision, with the counts and the expected shares. It's reported, never acted on. A change of weights starts a new count, so a correct ramp is never a false alarm. The counts also go to your [`metrics`](/docs/flags/exposures#metrics) sink as `kind: 'exposures'`, so a fleet-wide check can sum processes.
 
 It's on in production and off on the dev server. `checks: { sampleRatio: false }` turns it off.

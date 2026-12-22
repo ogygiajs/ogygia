@@ -140,16 +140,19 @@ export function declaring_modules(src: string): { file: string; facts: ModuleFac
 	return out;
 }
 
-/** The members module's code (§4.3 item 4): each declaring module, imported on its own. */
-export function members_code(root: string, modules: readonly string[]): string {
+/** The members module's code (§4.3 item 4): each declaring module, imported on its own, and in dev
+ *  the committed catalog snapshot (§17.4). */
+export function members_code(root: string, modules: readonly string[], snapshot?: unknown): string {
 	const entries = modules.map(
 		(f) =>
 			`\t${JSON.stringify(path.relative(root, f).split(path.sep).join('/'))}: () => import(${JSON.stringify(f)})`
 	);
+	const kept = snapshot === undefined ? '' : `export const snapshot = ${JSON.stringify(snapshot)};`;
 	return `${dedent`
 		export const modules = {
 		${entries.join(',\n')}
 		};
+		${kept}
 	`}\n`;
 }
 

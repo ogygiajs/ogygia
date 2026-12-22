@@ -24,7 +24,7 @@ export interface OfrepOptions {
 }
 
 /** One flag in an OFREP bulk response. */
-export interface OfrepFlag {
+interface OfrepFlag {
 	readonly key: string;
 	readonly value?: unknown;
 	readonly reason?: string;
@@ -42,7 +42,7 @@ function default_context(c: EvalContext<Record<string, unknown>>): Record<string
 }
 
 /** Maps one OFREP flag to an answer for `q` (`OF_ANSWER`). */
-export function ofrep_answer(f: OfrepFlag | undefined, q: Query): Answers[string] {
+function ofrep_answer(f: OfrepFlag | undefined, q: Query): Answers[string] {
 	if (!f) return undefined;
 	const boolean = q.kind === 'boolean';
 	let value: 'boolean' | 'declared' | 'other' = 'other';

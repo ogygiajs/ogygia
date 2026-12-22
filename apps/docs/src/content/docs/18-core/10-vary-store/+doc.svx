@@ -138,7 +138,7 @@ An entry's `read` is when its render read its data, and every freshness age coun
 
 ## Server islands
 
-A server island with a `maxAge` ([Caching](/docs/regions/server-islands#cache)) is kept in core's `regions` store, in memory: 64 MB of HTML and 500 entries at most, least recently used first out. A render that read no vary is one entry for its key. One that read a keyed vary, such as a listed cookie, is kept once per value of the varies it read, and handed only to a call with those values. A render that read something its key doesn't cover, such as a flag for a visitor with no session, is rendered for that call alone and never kept.
+A server island with a `maxAge` ([Caching](/docs/regions/server-islands#cache)) is kept in core's `regions` store, in memory: 64 MB of HTML and 500 entries at most, least recently used first out. A render that read no vary is one entry for its key. One that read a keyed vary, such as a listed cookie, is kept once per value of the varies it read, and handed only to a call with those values. A render that read something its key doesn't cover, such as a flag read per visitor for a visitor with no session, is rendered for that call alone and never kept.
 
 ## Limits
 

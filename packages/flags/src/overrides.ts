@@ -47,7 +47,9 @@ export interface Forcing {
 	readonly line: { readonly value: string; readonly maxAge: number } | null;
 }
 
-const NONE: Forcing = Object.freeze({ set: new Map(), as: {}, line: null });
+const NOTHING_SET: ReadonlyMap<string, string> = new Map();
+/** A chain nothing forces. */
+export const NO_FORCING: Forcing = Object.freeze({ set: NOTHING_SET, as: {}, line: null });
 const LINK_PARAM = 'og-qa';
 const AS_PARAM = 'og-as';
 const TAG = 'flags:qa\0';
@@ -167,14 +169,14 @@ export function forcing_of(c: OverridesConfig, event: RequestEvent, now: number)
 		const s = verify_qa(link, c.secrets, now);
 		if (s === null) {
 			say_invalid();
-			return NONE;
+			return NO_FORCING;
 		}
 		return from_signed(s, c, now, true);
 	}
 	const param = url.searchParams.get(c.param);
 	const as_param = c.as ? url.searchParams.get(AS_PARAM) : null;
 	if (param !== null || as_param !== null) {
-		if (!c.allow(event)) return NONE;
+		if (!c.allow(event)) return NO_FORCING;
 		if (param === '')
 			return { set: new Map(), as: {}, line: c.cookie === false ? null : { value: '', maxAge: 0 } };
 		const set = parse_set(param ?? '');
@@ -182,13 +184,13 @@ export function forcing_of(c: OverridesConfig, event: RequestEvent, now: number)
 		const s: Signed = { e: Object.fromEntries(set), a: as, x: now + HOUR_S * 1000 };
 		return from_signed(s, c, now, true);
 	}
-	if (c.cookie === false) return NONE;
+	if (c.cookie === false) return NO_FORCING;
 	const raw = cookie_of(event.request.headers.get('cookie'), c.cookie);
-	if (raw === undefined || raw === '') return NONE;
+	if (raw === undefined || raw === '') return NO_FORCING;
 	const s = verify_qa(raw, c.secrets, now);
 	if (s === null) {
 		say_invalid();
-		return NONE;
+		return NO_FORCING;
 	}
 	return from_signed(s, c, now, false);
 }

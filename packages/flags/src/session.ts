@@ -13,7 +13,7 @@ import { warn } from './messages.ts';
 import { floor, is_held, query_of, type Decl } from './model.ts';
 import type { MembersLoad } from './instance.ts';
 import type { Forcing } from './overrides.ts';
-import { forcing_of, type OverridesConfig } from './overrides.ts';
+import { forcing_of, NO_FORCING, type OverridesConfig } from './overrides.ts';
 import { Jar, week_of, BUILTIN, type StoredConfig } from './stored.ts';
 import { ANSWER, RECOMPUTE } from './tables.ts';
 import type { ServerApp } from '@ogygia/core/plugin';
@@ -45,6 +45,10 @@ export const MEMO_MAX = 4096;
 /** Default `budget` (§4.1). */
 export const BUDGET_MS = 400;
 const DECIDE_TIMEOUT_MS = 200;
+/** The instants a dev clock probe asks a member's functions at (§7.4): the epoch and the last
+ *  millisecond of year 9999, so a function that compares the clock with any date answers
+ *  otherwise at one of them. */
+const CLOCK_PROBES: readonly number[] = [0, 253_402_300_799_999];
 const CONTEXT_TIMEOUT_MS = 150;
 const BATCH_MAX = 100;
 
@@ -171,6 +175,8 @@ export class Session {
 	#forcing: Forcing | undefined;
 	#first_at = -1;
 	#last_at = -1;
+	/** A store walk asked this chain for a decision (`recompute`, §17.3 `lookup`). */
+	#walked = false;
 
 	constructor(
 		inst: Inst,
@@ -198,7 +204,7 @@ export class Session {
 				decisions: this.decided.size,
 				ms: this.ms,
 				budgetSpent: this.budget.$kind === 'spent',
-				lookup: false
+				lookup: this.#walked
 			});
 		});
 		this.#memo = this.scope.adopt(
@@ -263,6 +269,29 @@ export class Session {
 		return this.decided.get(name);
 	}
 
+	/** A store walk (core's lookup, or the view ingest's) asks this chain for a decision. */
+	walked(): void {
+		this.#walked = true;
+	}
+
+	/** A sticky assignment's `og-a` entry as this chain's decision of it, when no read decided it:
+	 *  what a store walk recomputed is what its view exposes (§15.1). */
+	entry_decision(name: string, variant: string, revision: number): void {
+		if (this.decided.has(name)) return;
+		const d: Decision = Object.freeze({
+			name,
+			variant,
+			value: undefined,
+			by: 'stored' as const,
+			revision,
+			sticky: true,
+			keep: 'record' as const,
+			recomputable: true,
+			ms: 0
+		});
+		this.decided.set(name, d);
+	}
+
 	/** A decision from the floor alone (an ended or unwired chain). */
 	floor_only(d: Decl): Decision {
 		const f = floor(d, { key: '', now: this.now }, null);
@@ -319,10 +348,7 @@ export class Session {
 		if (this.#forcing) return this.#forcing;
 		const c = this.inst.overrides;
 		if (this.test?.forcing) return (this.#forcing = this.test.forcing);
-		this.#forcing =
-			c && this.kind === 'self'
-				? forcing_of(c, this.event, this.now)
-				: { set: new Map(), as: {}, line: null };
+		this.#forcing = c && this.kind === 'self' ? forcing_of(c, this.event, this.now) : NO_FORCING;
 		return this.#forcing;
 	}
 
@@ -535,19 +561,43 @@ export class Session {
 		}
 		const needs_ctx = d.rule !== undefined || d.eligible !== undefined || d.shape.t === 'target';
 		const ctx = needs_ctx ? await this.context('traits') : undefined;
+		const input = {
+			key,
+			now: this.now,
+			...(forcing.as.holdout !== undefined ? { held: forcing.as.holdout } : {})
+		};
 		const f = this.inst.app.unobserved(() =>
-			floor(
-				d,
-				{
-					key,
-					now: this.now,
-					...(forcing.as.holdout !== undefined ? { held: forcing.as.holdout } : {}),
-					...(ctx ? { ctx } : {})
-				},
-				trail
-			)
+			floor(d, { ...input, ...(ctx ? { ctx } : {}) }, trail)
 		);
+		if (ctx && this.inst.dev) this.#clock_probe(d, input, ctx, f.variant);
 		return done(f.variant, f.by, d.meta ? { queryMeta: d.meta } : {});
+	}
+
+	/** "Dev says `flags_schedule_in_rule` once when a rule's answer differs between two calls with
+	 *  the same context and different `now`": the floor again at each of {@link CLOCK_PROBES}. A
+	 *  function that throws there depends on the clock too. */
+	#clock_probe(
+		d: Decl,
+		input: { key: string; now: number; held?: boolean },
+		ctx: EvalContext<never>,
+		variant: string
+	): void {
+		for (const now of CLOCK_PROBES) {
+			let other: string | null;
+			try {
+				other = this.inst.app.unobserved(() =>
+					floor(d, { ...input, ctx: { ...ctx, now } }, null)
+				).variant;
+				// oxlint-disable-next-line ogygia/no-silent-failures -- a function that throws at another instant depends on the clock: said below as flags_schedule_in_rule
+			} catch {
+				other = null;
+			}
+			if (other === variant) continue;
+			this.inst.health.once(`clock:${d.name}`, () =>
+				warn('flags_schedule_in_rule', { name: d.name })
+			);
+			return;
+		}
 	}
 
 	/** "A local adapter has no I/O: it is never skipped by the budget, has no timeout and waits for

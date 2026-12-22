@@ -13,6 +13,21 @@ import {
 	type MessagesOf
 } from '@ogygia/core/internal/messages';
 
+/** The rule `flags_name_invalid` names, by what broke it. */
+const NAME_RULES: Readonly<Record<string, string>> = {
+	name: 'a declared name is lowercase [a-z0-9@._/-], at most 96 characters, its namespace included',
+	namespace: 'a namespace is lowercase [a-z0-9@._/-], at most 64 characters',
+	'assignment name': 'an assignment name is [A-Za-z0-9_.:@/-], at most 96 characters',
+	variant: 'a variant is [A-Za-z0-9_.:@/-], at most 64 characters',
+	header:
+		"the `header` option is an HTTP field name: letters, digits and !#$%&'*+.^_`|~-, at most 64 characters",
+	weights: 'weights are finite and not negative, over at least one variant',
+	variants: 'an experiment declares at least one variant',
+	rollout: 'a rollout is a percent from 0 to 100',
+	traffic: '`traffic` is a percent from 0 to 100',
+	holdout: "a holdout's `pct` is a percent from 0 to 100"
+};
+
 /** The errors: `throw new OgygiaError(code, args)`. */
 export const FLAGS_ERRORS = {
 	flags_imported_in_browser: {
@@ -65,7 +80,8 @@ export const FLAGS_ERRORS = {
 		details: (): string => prose`
 			An instance is a vary owner: core asks it to recompute its varies, to persist \`og-a\` at the answer
 			and to count views. It is wired by listing \`flags.owner\` in \`ogygia.handle({ vary: { owners } })\`.
-			Dev throws at the read; production says it once and answers the floor with no identity.
+			Dev throws at every such read; production says it once per instance and answers the floor with no
+			identity.
 
 			Add the instance's \`owner\` to the handle in \`hooks.server.ts\`.
 		`
@@ -155,12 +171,19 @@ export const FLAGS_ERRORS = {
 	},
 	flags_name_invalid: {
 		text: (a: { what: string; value: string }): string =>
-			`flags: the ${a.what} ${JSON.stringify(a.value)} is outside its charset or too long.`,
+			`flags: the ${a.what} ${JSON.stringify(a.value)} is invalid: ${NAME_RULES[a.what] ?? 'see the page for each rule'}.`,
 		details: (): string => prose`
-			Names are \`[A-Za-z0-9_.:@/-]\` up to 96 characters, variants the same up to 64, namespaces
-			\`[a-z0-9@._/-]\`: they are written into \`og-a\`, \`og-vary\` and query strings.
+			Each value an instance writes into \`og-a\`, \`og-vary\`, query strings or a response header has a rule:
 
-			Use the charset.
+			- a declared name is lowercase \`[a-z0-9@._/-]\`, at most 96 characters, its namespace included;
+			- a namespace is lowercase \`[a-z0-9@._/-]\`, at most 64 characters;
+			- an assignment name is \`[A-Za-z0-9_.:@/-]\`, at most 96 characters (the \`og-a\` entry charset);
+			- a variant is \`[A-Za-z0-9_.:@/-]\`, at most 64 characters;
+			- the \`header\` option is an HTTP field name (an RFC 9110 token), at most 64 characters;
+			- weights are finite and not negative, over at least one variant;
+			- a rollout, \`traffic\` or a holdout's \`pct\` is a percent from 0 to 100.
+
+			Change the value to follow its rule.
 		`
 	},
 	flags_assign_conflict: {
@@ -209,10 +232,12 @@ export const FLAGS_WARNINGS = {
 	},
 	flags_schedule_in_rule: {
 		text: (a: { name: string }): string =>
-			`flags: the rule of "${a.name}" answers differently at two instants; a rule that reads the clock is not a schedule.`,
+			`flags: the rule of "${a.name}" answers differently at another instant; a rule that reads the clock is not a schedule.`,
 		details: (): string => prose`
 			Core cannot know when a rule that reads the clock changes, so its pages can be served past that
-			moment.
+			moment. On the dev server, each decision a member's \`rule\`, \`target\` or \`eligible\` made is
+			made again with the context's \`now\` far in the past and far in the future; an answer that
+			differs is said once per member.
 
 			Declare a \`schedule\`.
 		`
@@ -223,7 +248,9 @@ export const FLAGS_WARNINGS = {
 		details: (): string => prose`
 			Only raising the last-declared treatment, any treatment of a two-variant flag, or \`traffic\`
 			leaves every assigned visitor where they are. Any other change to weights, lanes, a hash-kept
-			member's traffic, a start, or a holdout in scope moves them between arms.
+			member's traffic, a start, or a holdout in scope moves them between arms. \`checkSplit\` returns
+			it in your test, and the dev server says it when it starts, against \`flags.catalog.json\` at
+			the app's root.
 
 			Raise the member's \`revision\`, or ramp the last treatment.
 		`
@@ -281,7 +308,7 @@ export const FLAGS_WARNINGS = {
 	},
 	flags_metric_untracked: {
 		text: (a: { metric: string }): string =>
-			`flags: the declared metric "${a.metric}" was named by no \`track\` call this session.`,
+			`flags: the declared metric "${a.metric}" was named by no \`track\` call this dev session.`,
 		details: (): string => prose`
 			An experiment's \`metrics\` are names an analysis binds to \`flags.track(event, name)\` calls. One
 			that no call names measures nothing.

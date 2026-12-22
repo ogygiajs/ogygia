@@ -47,6 +47,7 @@ import {
 	type Shape
 } from './model.ts';
 import { decide_program, fnv1a32 } from './pure-core.ts';
+import { split_moves } from './split.ts';
 import type { EdgeManifest } from './pure.ts';
 import { forcing_line, OVERRIDES, qa_value, ttl_ms, type OverridesConfig } from './overrides.ts';
 import { BUDGET_MS, builtin_of, Session, type Inst } from './session.ts';
@@ -98,8 +99,12 @@ export const FLAGS_SEND: Policy = policy({
 /** The members load's bound (§4.3 item 4, #126): a constant, not an option. */
 export const MEMBERS_BOUND_MS = 10_000;
 
-/** What the members module exports: each declaring module by id, imported on its own. */
-export type MembersModule = { readonly modules: Readonly<Record<string, () => Promise<unknown>>> };
+/** What the members module exports: each declaring module by id, imported on its own, and in dev
+ *  the committed catalog snapshot (`flags.catalog.json`, §17.4) when the app has one. */
+export type MembersModule = {
+	readonly modules: Readonly<Record<string, () => Promise<unknown>>>;
+	readonly snapshot?: unknown;
+};
 /** A members load: `complete`, or `incomplete` with the modules still evaluating at the bound. */
 export type MembersLoad =
 	| { readonly state: 'complete' }
@@ -294,6 +299,9 @@ export class FlagsInstance implements Inst {
 		);
 		this.owner = this.#make_owner();
 		this.scope.defer(() => this.#wiring?.close());
+		// "A dev check reports `flags_metric_untracked` at the end of a dev session for a declared
+		// metric that no `track` call named."
+		if (this.dev) this.scope.defer(() => this.#untracked());
 		defining()?.defer(() => this.scope.close());
 		for (const a of this.adapters) {
 			const t = (a as { track?: unknown }).track;
@@ -366,6 +374,8 @@ export class FlagsInstance implements Inst {
 	session_of(event: { request: Request }): Session | null {
 		const app = this.#app;
 		if (!app) {
+			// dev throws at every read; production says it once per instance and answers the floor
+			if (is_dev()) said('flags_not_wired', { id: this.id });
 			this.health.once('not-wired', () => said('flags_not_wired', { id: this.id }));
 			return null;
 		}
@@ -391,6 +401,7 @@ export class FlagsInstance implements Inst {
 		const child = this.scope.child();
 		child.timeout(() => child.close(), MEMBERS_BOUND_MS);
 		const pending = new Set<string>();
+		let snapshot: unknown;
 		const r = $await(
 			child.task(() =>
 				LOADING.run(this, async () => {
@@ -403,6 +414,7 @@ export class FlagsInstance implements Inst {
 						);
 						return 'unbuilt' as const;
 					}
+					snapshot = m.snapshot;
 					const entries = Object.entries(m.modules ?? {});
 					for (const [id] of entries) pending.add(id);
 					await Promise.all(
@@ -423,8 +435,32 @@ export class FlagsInstance implements Inst {
 		);
 		child.close();
 		if (r === 'unbuilt') return { state: 'incomplete', pending: [] };
-		if (r === 'done') this.#members_built = true;
+		if (r === 'done') {
+			this.#members_built = true;
+			if (this.dev) this.#split_against(snapshot);
+		}
 		return { state: 'complete' };
+	}
+
+	/** "In dev, only `checkSplit` runs, once per dev-server start, against the committed snapshot:
+	 *  no vendor and no network, and `flags_split_moved` is a warning." */
+	#split_against(snapshot: unknown): void {
+		const previous = (snapshot as { instances?: Record<string, unknown> } | null | undefined)
+			?.instances?.[this.id];
+		if (!Array.isArray(previous)) return;
+		const current = [...this.decls.values()].map(info_of);
+		for (const m of split_moves(previous as FlagInfo[], current, clock.wall()))
+			this.health.once(`split:${m.flag}:${m.change}`, () =>
+				warn('flags_split_moved', { flag: m.flag, change: m.change })
+			);
+	}
+
+	/** Each declared metric no `track` call named this dev session (§7.5), said once. */
+	#untracked(): void {
+		const metrics = new Set<string>();
+		for (const d of this.decls.values()) for (const m of d.metrics ?? []) metrics.add(m);
+		for (const m of metrics)
+			if (!this.tracked.has(m)) warn('flags_metric_untracked', { metric: m });
 	}
 
 	/** The complete catalog's names, or null while the members load is incomplete. */
@@ -577,12 +613,16 @@ export class FlagsInstance implements Inst {
 		const s = this.session_of({ request });
 		if (!s) return undefined;
 		await s.members();
+		s.walked();
 		const d = this.decls.get(base) ?? s.decls.get(base);
 		if (!d) {
 			const spec = this.assigned.get(base);
-			if (!spec?.sticky) return undefined;
+			if (!spec?.sticky || payload) return undefined;
 			const e = s.jar()?.entry(base);
-			return e && e.revision === spec.revision && !payload ? e.variant : undefined;
+			if (!e || e.revision !== spec.revision) return undefined;
+			// (the entry is the decision a store hit or an edge hit exposes, as a render's read would)
+			s.entry_decision(base, e.variant, spec.revision);
+			return e.variant;
 		}
 		const dn = await this.#app!.unobserved(() => s.decide(d));
 		if (!dn.recomputable) return undefined;
@@ -759,42 +799,20 @@ export class FlagsInstance implements Inst {
 	#exposures(view: View, varies: ReadonlyMap<string, string | null>): void {
 		const app = this.#app;
 		if (!app) return;
-		const origin = app.requestOrigin(view.request);
-		// (an edge hit from a CDN log reached no session: its request is the ingest's, whose chain id
-		// is the record's and whose browser id is the logged `og-vid`)
-		const s = view.served === 'edge' ? undefined : this.#sessions.get(origin.root);
-		if (view.served !== 'edge' && !s) return;
-		if (s?.kind === 'stranger') return;
-		for (const [vary, value] of varies) {
+		// (an edge hit from a CDN log has the session its ingest's recompute made: the synthetic
+		// request's chain, whose id is the record's and whose browser id is the logged `og-vid`)
+		const s = this.#sessions.get(app.requestOrigin(view.request).root);
+		if (!s || s.kind === 'stranger') return;
+		for (const [vary] of varies) {
 			if (!vary.startsWith(this.prefix) || vary.endsWith('~v')) continue;
 			const name = vary.slice(this.prefix.length);
-			let d: Decision | undefined;
-			if (s) {
-				d = s.peek(name);
-				if (!d) continue;
-				if (s.kind === 'forward' && d.by === 'carried') continue;
-			} else {
-				const decl = this.decls.get(name);
-				if (!decl || value === null) continue;
-				d = {
-					name,
-					variant: value,
-					value: undefined,
-					by: decl.pure ? 'weights' : 'stored',
-					revision: decl.revision,
-					sticky: decl.sticky,
-					keep: decl.keep,
-					recomputable: true,
-					ms: 0
-				};
-			}
-			const identity = s
-				? s.identity()
-				: { sub: undefined, vid: app.unobserved(() => app.browserId(view.request)) };
-			const chain = s ? s.chain : origin.id;
+			const d = s.peek(name);
+			if (!d) continue;
+			if (s.kind === 'forward' && d.by === 'carried') continue;
+			const identity = s.identity();
 			const e: ExposureEvent = {
 				kind: 'exposure',
-				id: fnv1a64_36(`${chain}\0${this.id}\0${name}`),
+				id: fnv1a64_36(`${s.chain}\0${this.id}\0${name}`),
 				instance: this.id,
 				identity: {
 					...(identity.sub ? { sub: identity.sub } : {}),
@@ -817,20 +835,23 @@ export class FlagsInstance implements Inst {
 		}
 	}
 
-	/** The sample-ratio check (§7.6). */
+	/** The sample-ratio check (§7.6): "a counter per variant of exposures whose decision was an
+	 *  assignment", the split's (`weights`, `rollout`) or a stored entry's, against the declared
+	 *  split. */
 	#count(e: ExposureEvent): void {
-		if (e.by !== 'weights' && e.by !== 'stored') return;
+		if (e.by !== 'weights' && e.by !== 'rollout' && e.by !== 'stored') return;
 		const decl = this.decls.get(e.flag);
-		if (!decl || decl.shape.t !== 'weights') return;
+		const weights = decl && weights_of(decl).weights;
+		if (!decl || !weights) return;
 		const opt = this.options.checks?.sampleRatio;
 		if (opt === false || (opt === undefined && this.dev)) return;
 		const min = (opt && opt.min) ?? DEFAULT_SAMPLE.min;
 		const p = (opt && opt.p) ?? DEFAULT_SAMPLE.p;
-		const key = `${e.flag}~${e.revision}~${decl.shape.w.join('/')}`;
+		const key = `${e.flag}~${e.revision}~${weights.join('/')}`;
 		let w = this.#ratio.get(key);
 		if (!w) {
 			for (const k of this.#ratio.keys()) if (k.startsWith(`${e.flag}~`)) this.#ratio.delete(k);
-			w = { counts: new Map(), next: min, weights: decl.shape.w, variants: decl.variants };
+			w = { counts: new Map(), next: min, weights, variants: decl.variants };
 			this.#ratio.set(key, w);
 		}
 		w.counts.set(e.variant, (w.counts.get(e.variant) ?? 0) + 1);
