@@ -55,6 +55,15 @@ export interface VaryOwner {
 	/** The Set-Cookie lines its state needs: called once per answer, when core builds its headers,
 	 *  on every answer path. */
 	persist?(request: Request): readonly PersistLine[];
+	/** Response headers this owner adds: called once per answer, right after `persist`, on every
+	 *  answer path, with the varies of this owner the answer read (empty when it read none). Each is
+	 *  appended after the verdict, so a list field such as `Server-Timing` joins the answer's own. A
+	 *  header core writes (`cache-control`, `set-cookie`, `vary`, the RFC 9213 fields,
+	 *  `surrogate-control`, `og-vary`, `og-bypass`, a grant's) is refused and said. */
+	headers?(
+		request: Request,
+		varies: ReadonlyMap<string, string | null>
+	): Readonly<Record<string, string>> | undefined;
 	/** The answer was a view: the varies of this owner it read, with values. */
 	viewed?(view: View, varies: ReadonlyMap<string, string | null>): void;
 	/** Once, when the handle that lists this owner is first used: the plugin app and a scope that

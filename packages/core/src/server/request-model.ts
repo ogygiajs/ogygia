@@ -12,7 +12,8 @@
  *   its own, only when the app's `VidMint` rule holds, and persisted at the answer. Nothing mints
  *   unless an owner asks, so an app without such a plugin sends no new cookie.
  * - The answer. Core calls each owner's `persist` once per answer, when it builds the answer's
- *   headers, on every answer path, page store hits included. Then the verdict (server/verdict.ts).
+ *   headers, on every answer path, page store hits included, and then for its own headers. Then
+ *   the verdict (server/verdict.ts), and the owners' headers appended after it.
  *   A state change after the answer left cannot be sent: core says `state_after_answer`, never
  *   dropping it silently.
  *
@@ -21,7 +22,7 @@
 import { clock, random, say, slot as shared, type Run, type Scope } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import { warn } from '../messages/server.ts';
-import { facts_of } from '../plugin/facts.ts';
+import { facts_of, type Grant } from '../plugin/facts.ts';
 import {
 	current_registry,
 	request_cookies,
@@ -40,6 +41,7 @@ import { note_answer, note_keyed_public_narrowed } from './rules.ts';
 import { PAGE_STORE_NAME, ViewIngest, watch_view } from './view.ts';
 import {
 	app_said,
+	core_writes,
 	keyed_from,
 	proved_by,
 	seconds_until,
@@ -429,6 +431,55 @@ function persist_lines(
 	return out;
 }
 
+const owner_headers_said = say({ max: 1024 });
+
+/** Each owner's `headers`, once, with the varies of its own the answer read. A field core writes
+ *  is left out; a hook that throws, or gives a field no `Headers` takes, adds nothing. Each is said
+ *  once per owner (and field). */
+function owner_headers(
+	registry: OwnerRegistry,
+	request: Request,
+	varies: ReadonlyMap<string, string | null>,
+	grant: Grant | null
+): Headers | null {
+	let out: Headers | null = null;
+	for (const owner of registry.owners) {
+		if (owner.headers === undefined) continue;
+		const mine = new Map<string, string | null>();
+		for (const [name, value] of varies) if (registry.owner(name) === owner) mine.set(name, value);
+		const failed = (error: unknown, what: string) =>
+			owner_headers_said.once(`${owner.prefix} ${what}`, () =>
+				warn('plugin_hook_failed', { name: `${owner.prefix} headers` }, error)
+			);
+		const own = new Headers();
+		try {
+			for (const [name, value] of Object.entries(owner.headers(request, mine) ?? {})) {
+				if (core_writes(name.toLowerCase(), grant)) {
+					failed(
+						new Error(`\`${name}\` is written by core on the answer, never by an owner`),
+						name
+					);
+					continue;
+				}
+				own.append(name, value);
+			}
+		} catch (error) {
+			failed(error, '');
+			continue;
+		}
+		own.forEach((value, name) => (out ??= new Headers()).append(name, value));
+	}
+	return out;
+}
+
+/** `response` with `added` appended; rebuilt only when its headers take no write. */
+function with_headers(response: Response, added: Headers | null): Response {
+	if (added === null) return response;
+	const out = writable(response);
+	added.forEach((value, name) => out.headers.append(name, value));
+	return out;
+}
+
 /** The resource a request names with its listed query: its path, and its listed parameters,
  *  sorted and canonical. */
 function resource_of(url: URL, listed: readonly (readonly [string, string])[]): string {
@@ -453,9 +504,10 @@ function writable(response: Response): Response {
 /**
  * The answer path, for every answer (Kit's, a plugin's request- or page-stage answer, a hole, a
  * remote call, a data request, a router answer), once per request, after the plugins' `response`
- * stage: the answer's status, each owner's `persist` lines, then the verdict. A later answer to the
- * same request carries nothing. The response is rebuilt only when its headers must change and
- * cannot: an app with no varies, no persist lines and no page store gets it back as it was.
+ * stage: the answer's status, each owner's `persist` lines and headers, then the verdict, then the
+ * owners' headers. A later answer to the same request carries nothing. The response is rebuilt only
+ * when its headers must change and cannot: an app with no varies, no persist lines, no owner
+ * headers and no page store gets it back as it was.
  */
 export function answer(event: RequestEvent, response: Response): Response {
 	const model = slot.current;
@@ -478,6 +530,12 @@ export function answer(event: RequestEvent, response: Response): Response {
 		facts.persisted = Object.freeze(
 			lines.map(({ owner, line }) => ({ owner, name: line.name, why: line.why }))
 		);
+	const added = owner_headers(
+		registry,
+		request,
+		facts.reads.varies,
+		facts.grant === null || facts.grant === 'refused' ? null : facts.grant
+	);
 
 	// what it read
 	const reads = facts.reads;
@@ -500,7 +558,7 @@ export function answer(event: RequestEvent, response: Response): Response {
 	if (listed) from.push({ kind: 'query' });
 	const grant = facts.grant;
 	if (lines.length === 0 && keyed.length === 0 && !listed && grant === null && !facts.edgeTarget)
-		return response;
+		return with_headers(response, added);
 
 	// (Kit's stamp on a remote answer is no word of the app's: the page store's grant decides, and
 	// with no grant the answer keeps Kit's bytes)
@@ -527,7 +585,8 @@ export function answer(event: RequestEvent, response: Response): Response {
 		proved,
 		app: app_said(app)
 	});
-	if (row === 'unchanged' && lines.length === 0 && !facts.edgeTarget) return response;
+	if (row === 'unchanged' && lines.length === 0 && !facts.edgeTarget)
+		return with_headers(response, added);
 	if (RULES && row === 'private' && app !== null && /(^|,)\s*public\s*(,|$)/i.test(app))
 		note_keyed_public_narrowed(`${url.pathname}: cache-control: ${app}`);
 
@@ -571,6 +630,7 @@ export function answer(event: RequestEvent, response: Response): Response {
 				bypass.map((c) => `"${c.replace(/["\\]/g, '\\$&')}"`).join(', ')
 			);
 	}
+	added?.forEach((value, name) => out.headers.append(name, value));
 	const cc = out.headers.get('cache-control');
 	if (cc !== null && /(^|,)\s*(public|s-maxage)/i.test(cc)) watch_after_public(request, cc, keyed);
 	return out;
