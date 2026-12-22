@@ -59,7 +59,7 @@ export default defineConfig({
 });
 ```
 
-The plugin has no options and calls no vendor. It finds every module that declares members, so each instance knows the app's whole catalog from the first request, writes the [inventory](/docs/flags/testing#inventory) of which modules read which members, and fails a build that reads a flag in prerendered code ([`flags_read_while_prerendering`](/e/flags_read_while_prerendering)).
+The plugin has no options and calls no vendor. It finds every module that declares members, so each instance knows the app's whole catalog from the first request, writes the [inventory](/docs/flags/testing#inventory) of which modules read which members, and fails a build that reads a flag in prerendered code ([`flags_read_while_prerendering`](/e/flags_read_while_prerendering)). It turns on [view ids](/docs/core/views#view-ids), so an exposure from a server island or a router answer names the page view it belongs to. On the dev server it hands the instance your committed [catalog snapshot](/docs/flags/testing#catalog-checks), so a split change that moves visitors is said when the server starts.
 
 Then list the instance's owner in your handle. That's what lets core ask it for a flag's value before a render, write its cookie at the answer and tell it which pages were seen:
 

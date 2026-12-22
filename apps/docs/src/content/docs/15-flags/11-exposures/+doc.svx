@@ -47,13 +47,13 @@ interface ExposureEvent {
 }
 ```
 
-An exposure's `id` is a hash of its request chain, instance and flag, so a retried batch carries the same ids. `view.id` is the browser's view id when view ids are on: it joins a page view to the server islands it fetched ([View ids](/docs/core/views#view-ids)).
+An exposure's `id` is a hash of its request chain, instance and flag, so a retried batch carries the same ids. `view.id` is the browser's view id: the `flags()` Vite plugin turns view ids on, so the runtime sends one on the server island, router answer and remote function fetches it makes. It joins a page view to the server islands it fetched ([View ids](/docs/core/views#view-ids)). A document request has none.
 
 An analysis usually keeps exposures with `by` of `weights`, `rollout`, `stored`, `traffic` or `holdout` (the visitor's arm, or the reason they were kept out), and drops `override` and `default`.
 
 ## Edge hits
 
-A page an edge served from its cache never reaches origin. The page store's log receiver reads the CDN's logs, and for each edge hit it rebuilds the request from the logged cookies and asks the instance to decide each flag the page varied on again. Only a flag origin can decide again equal to the edge's copy is counted, so a forged or stale record counts nothing. That needs the page store's log receiver reading your CDN's logs ([Edge hits](/docs/core/views#edge-hits)). Without one, edge hits are not counted, and a page stored at an edge undercounts by exactly its hit rate.
+A page an edge served from its cache never reaches origin. The page store's log receiver reads the CDN's logs, and for each edge hit it rebuilds the request from the logged cookies and asks the instance to decide each flag the page varied on again. Only a flag origin can decide again equal to the edge's copy is counted, so a forged or stale record counts nothing. The exposure carries the decision origin made again, `by` included: a visitor an edge served the control because a holdout, a layer or the traffic kept them out is exposed with that `by`, like at origin. A sticky assignment the edge keyed by its `og-a` entry is exposed `by: 'stored'`. That needs the page store's log receiver reading your CDN's logs ([Edge hits](/docs/core/views#edge-hits)). Without one, edge hits are not counted, and a page stored at an edge undercounts by exactly its hit rate.
 
 ## Conversions
 
@@ -95,7 +95,7 @@ Each `track` adapter has its own buffer: a batch goes when it holds 25 events or
 | `kind` | When |
 | --- | --- |
 | `'adapter'` | Each adapter call: `capability`, `ms`, and `outcome` (`ok`, `timeout`, `failed`, `skipped`). |
-| `'chain'` | Each chain's end: how many decisions, `ms` from its first decision to its last, and whether the budget was spent. |
+| `'chain'` | Each chain's end: how many decisions, `ms` from its first decision to its last, whether the budget was spent, and `lookup`: whether a page store walk asked the chain for a decision. |
 | `'cookie'` | Each `og-a` written: `bytes` and `entries`. |
 | `'exposures'` | When the sample-ratio check runs: the counts per variant. |
 

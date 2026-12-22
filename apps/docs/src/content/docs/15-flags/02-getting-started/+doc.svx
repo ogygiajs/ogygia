@@ -57,7 +57,7 @@ export const handle = ogygia.handle({
 });
 ```
 
-An instance that's read without being listed says [`flags_not_wired`](/e/flags_not_wired): the dev server throws at the read, and production says it once and answers every member's control.
+An instance that's read without being listed says [`flags_not_wired`](/e/flags_not_wired): the dev server throws at every such read, and production says it once per instance and answers every member's control. With no handle to note into, those reads add nothing to the request's read set; every visitor gets the same control, so a cache that keeps the page keeps nothing personal.
 
 ## Read in a load
 

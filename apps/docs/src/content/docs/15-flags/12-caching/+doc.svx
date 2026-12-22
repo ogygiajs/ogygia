@@ -24,6 +24,10 @@ A per-visitor read makes the page private: it's sent with `private, no-store` an
 
 Adapters cost time on a page store lookup too. A flag decided by a remote adapter calls it before the stored copy is served; a pure flag, a stored entry and a rule over traits read from the request cost microseconds.
 
+## Server islands {#server-islands}
+
+A server island with a `maxAge` is kept by the server too ([Vary store](/docs/core/vary-store#server-islands)), and the flags it reads key it the same way. When a server island's render reads a flag, it's kept once per value of the flags it read, and handed only to a visitor whose request decides the same. A render that read a flag per visitor (a forced variant, an assignment that isn't sticky) is kept only if its key names the visitor. For a visitor without a session it isn't kept at all, so two visitors in different variants never share a render, and a visitor who asks while another visitor's render is in flight gets their own.
+
 ## og-a, stored assignments {#og-a}
 
 `stored()` keeps the arm of a sticky flag whose arm a hash can't keep: one an adapter or a rule decided, or any sticky assignment. Each is an entry in one signed cookie, `og-a`:
@@ -72,6 +76,8 @@ What an edge can do with each read:
 | A pure flag | hashed from `og-vid`, served from the edge's cache |
 | A sticky assignment | read from its `og-a` entry, served from the edge's cache |
 | Any other flag | private: the page is stored at origin, per value, and every request reaches origin |
+
+A declared flag that isn't pure is never keyed at an edge, even when it's sticky and its arm is in `og-a`. Its entry isn't always its value: a vendor's answer, a schedule outside its window or a holdout decides it ahead of the entry, and none of them is something an edge can see. Origin keeps such a page once per value and answers every request itself. Only a sticky assignment is keyed by its `og-a` entry at an edge.
 
 `flags.edgeManifest()` returns every member's program, or why it isn't pure, for a devtools panel or a CI check. An edge never reads it: it reads programs from `og-vary`.
 

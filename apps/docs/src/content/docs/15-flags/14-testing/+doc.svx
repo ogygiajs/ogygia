@@ -126,14 +126,16 @@ test('the vendor and the code agree', async () => {
 import { expect, test } from 'vitest';
 import { checkSplit, type CatalogSnapshot } from '@ogygia/flags/testing';
 import { flags } from '../src/lib/server/flags';
-import previous from './flags.catalog.json';
+import previous from '../flags.catalog.json';
 
 test('no assigned visitor moves', async () => {
   expect(await checkSplit(flags, previous as CatalogSnapshot)).toEqual([]);
 });
 ```
 
-The snapshot is `{ v: 1, instances: { [id]: FlagInfo[] } }`. Write it from `await flags.catalog()` when a change is meant to ship, with a new `revision` on every member that moves visitors on purpose.
+The snapshot is `{ v: 1, instances: { [id]: FlagInfo[] } }`, committed as `flags.catalog.json` at your app's root. Write it from `await flags.catalog()` when a change is meant to ship, with a new `revision` on every member that moves visitors on purpose.
+
+The dev server runs the same check once when it starts, with no test: the flags plugin hands `flags.catalog.json` from your app's root to the instance, and its first decision compares the declarations with it and says each change with [`flags_split_moved`](/e/flags_split_moved). Nothing calls a vendor because a server started; `checkCatalogs` runs only where you call it. A build never reads the snapshot.
 
 ## Check an adapter {#adapter-contract}
 

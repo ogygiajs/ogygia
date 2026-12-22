@@ -1,7 +1,9 @@
 /**
  * `@ogygia/flags/vite`: `flags()`, listed beside `ogygia()` (§4.3). It marks `defineFlags` as a
- * definer, serves the members module, writes the inventory and fails a build that reads flags in
- * prerendered code. No options, no modes, no vendor call.
+ * definer, turns views on (§2.6), serves the members module, writes the inventory and fails a build
+ * that reads flags in prerendered code. In dev, the members module carries the committed catalog
+ * snapshot, so the first members load checks the split against it (§17.4). No options, no modes, no
+ * vendor call.
  *
  * @packageDocumentation
  */
@@ -10,22 +12,27 @@ import path from 'node:path';
 import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
 import { declaring_modules, facts_of, inventory_of, members_code } from './analysis.ts';
 import { line } from './messages.ts';
-import { MEMBERS_MODULE } from './members-id.ts';
+import { INVENTORY_FILE, MEMBERS_MODULE } from './members-id.ts';
 
 const RESOLVED = `\0${MEMBERS_MODULE}`;
-/** Where the inventory is written, under the app's root. */
-export const INVENTORY_FILE = 'node_modules/.ogygia/flags-inventory.json';
+/** The committed catalog snapshot (`checkSplit`'s), under the app's root: dev checks the split
+ *  against it once per dev-server start (§17.4). */
+const SNAPSHOT_FILE = 'flags.catalog.json';
 
 /** The flags plugin. */
 export function flags(): OgygiaPlugin {
 	let root = process.cwd();
 	let routes = path.join(root, 'src', 'routes');
+	let dev = false;
 	const plugin = definePlugin({
 		name: '@ogygia/flags',
 		build(b) {
 			root = b.root;
 			routes = b.routesDir;
+			dev = b.dev;
 			b.definers('@ogygia/flags', ['defineFlags']);
+			// exposures carry the browser's view id on the fetches its runtime makes (§2.6, §15.1)
+			b.views();
 		}
 	});
 	const src = () => path.join(root, 'src');
@@ -44,7 +51,8 @@ export function flags(): OgygiaPlugin {
 			write_inventory(root, routes, src());
 			return members_code(
 				root,
-				list.map((m) => m.file)
+				list.map((m) => m.file),
+				dev ? read_snapshot(root) : undefined
 			);
 		},
 		transform(code: string, id: string) {
@@ -77,4 +85,11 @@ function write_inventory(root: string, routes: string, src: string): void {
 	const file = path.join(root, INVENTORY_FILE);
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	fs.writeFileSync(file, `${JSON.stringify(inventory_of(root, routes, src), null, '\t')}\n`);
+}
+
+/** The committed snapshot's text, parsed to check it is JSON; undefined when the app has none. */
+function read_snapshot(root: string): unknown {
+	const file = path.join(root, SNAPSHOT_FILE);
+	if (!fs.existsSync(file)) return undefined;
+	return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
