@@ -233,6 +233,49 @@ export const SERVER_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const SERVER_WARNINGS = {
+	view_record_lost: {
+		text: (a: { lost: number }): string =>
+			`the CDN dropped ${a.lost} edge log record${a.lost === 1 ? '' : 's'}, so ${a.lost === 1 ? 'that view was' : 'those views were'} not counted.`,
+		details: (): string => prose`
+			Edge hits are counted from the CDN's logs. The page store's receiver found fewer hole
+			records than the page record said its edge wrote (a CDN log budget, shared by a page and
+			its holes), or a hole record whose page record never came. Those views are lost, not zero:
+			bound what the edge logs (fewer edge-assembled holes on the page, shorter records), or
+			accept the undercount. Said once per run of deliveries that lost records.
+		`
+	},
+	view_record_truncated: {
+		text: (a: { path: string }): string =>
+			`an edge log record for ${a.path} needed \`og-a\` and cut it to fit, so its view was not counted.`,
+		details: (): string => prose`
+			The edge dropped the visitor's \`og-a\` from its log record (\`t=1\`) to fit the CDN's record
+			size, and the page's varies need it to be recomputed. Keep fewer recorded entries on this
+			page so \`og-a\` fits the CDN's log record, or accept that its edge views are lost. Said once
+			per run of such records.
+		`
+	},
+	view_key_mismatch: {
+		text: (a: { path: string; gone: string }): string =>
+			a.gone === ''
+				? `an edge log record for ${a.path} names other varies than origin's store does for it.`
+				: `an edge log record for ${a.path} names varies no vary owner has now: ${a.gone}.`,
+		details: (): string => prose`
+			The record's \`og-key\` names the varies of the copy the edge served. After a deploy that
+			changed the page's tree, copies keyed on the old tree are served until they expire, so this
+			is expected for a while; otherwise the edge and origin disagree. Only the varies origin
+			recomputes equal are counted. Said once per run of such records.
+		`
+	},
+	view_unwalkable: {
+		text: (a: { path: string }): string =>
+			`an edge log record for ${a.path} has no \`og-key\`, and the page store has no node for it, so its view was not counted.`,
+		details: (): string => prose`
+			A record without the edge's key is read by walking the page store for the path. The store
+			has nothing for this path (it was never stored at origin, or it was evicted). Log
+			\`og-key\` in the edge's records, or let the path be stored at origin. Said once per run of
+			such records.
+		`
+	},
 	state_after_answer: {
 		text: (a: { owner: string; what: string; route: string }): string =>
 			`the vary owner \`${a.owner}\` changed its state (${a.what}) on ${a.route} after the answer left, so the change was not sent.`,

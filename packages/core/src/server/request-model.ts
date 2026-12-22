@@ -37,6 +37,7 @@ import { app_stores } from './app-stores.ts';
 import { cookie_line } from './cookie-line.ts';
 import { unobserved } from './read-trace.ts';
 import { note_answer, note_keyed_public_narrowed } from './rules.ts';
+import { PAGE_STORE_NAME, ViewIngest, watch_view } from './view.ts';
 import {
 	app_said,
 	keyed_from,
@@ -94,6 +95,7 @@ interface ModelSlot {
 	ids: WeakMap<Request, string>;
 	vids: WeakMap<Request, Vid>;
 	answers: WeakMap<Request, Answer>;
+	ingest: ViewIngest | null;
 }
 const slot = shared<ModelSlot>({
 	name: 'ogygia.request-model',
@@ -105,7 +107,8 @@ const slot = shared<ModelSlot>({
 		visitors: new WeakMap(),
 		ids: new WeakMap(),
 		vids: new WeakMap(),
-		answers: new WeakMap()
+		answers: new WeakMap(),
+		ingest: null
 	})
 });
 
@@ -149,6 +152,16 @@ export function request_origin(request: Request): { root: Request; kind: ChainKi
 		slot.ids.set(root, id);
 	}
 	return { root, kind, id };
+}
+
+/** The view ingest: an edge hit's synthetic request is the root of its own chain, whose id is the
+ *  record's and whose browser id is the logged `og-vid`, never one minted for it. */
+export function seed_chain(request: Request, id: string, vid: string | undefined): void {
+	slot.ids.set(request, id);
+	slot.vids.set(request, {
+		value: vid !== undefined && VID_RE.test(vid) ? vid : undefined,
+		minted: false
+	});
 }
 
 /** Core only (hooks.ts): `event` is the Kit event of its request (the root of its own chain). */
@@ -220,6 +233,11 @@ export function app_visitor(event: { request: Request }): Visitor | undefined {
 	if (slot.current?.visitor === undefined) return undefined;
 	note_vary(facts_of(event.request).reads, 'visitor:');
 	return chain_visitor(event.request);
+}
+
+/** The chain's visitor claims to be a crawler or monitor: bucketed like anyone, never exposed. */
+export function visitor_bot(request: Request): boolean {
+	return chain_visitor(request)?.bot === true;
 }
 
 // ── the browser id ───────────────────────────────────────────────────────────────────────────────
@@ -336,7 +354,32 @@ export function late_state(request: Request, owner: VaryOwner, what: string): vo
 	);
 }
 
+// ── views ────────────────────────────────────────────────────────────────────────────────────────
+
+/** `app.views.ingest`: edge hits from the CDN's logs, walked in the page store and recomputed by the
+ *  app's owners. One per process. */
+export function view_ingest(): ViewIngest {
+	return (slot.ingest ??= new ViewIngest({
+		registry: () => slot.current?.registry ?? null,
+		bot: visitor_bot,
+		walk: async (resource, request) => {
+			const store = app_stores().named(PAGE_STORE_NAME);
+			return store === undefined ? null : store.walk(resource, request);
+		},
+		seed: seed_chain,
+		resource: (url) => {
+			const registry = slot.current?.registry;
+			return resource_of(url, registry?.listedQuery(url).listed ?? []);
+		}
+	}));
+}
+
 // ── the answer ───────────────────────────────────────────────────────────────────────────────────
+
+/** `facts.appCacheControl` of a remote answer: Kit stamps every one `private, no-store` outside
+ *  prerendering, and a remote function cannot set headers, so the stamp is Kit's default, not the
+ *  app's word. */
+export const KIT_DEFAULT = 'kit_default';
 
 const HTML_RE = /\.html$/;
 const HTML_DATA_SUFFIX = '.html__data.json';
@@ -402,6 +445,7 @@ export function answer(event: RequestEvent, response: Response): Response {
 		body_unread(request, response) && request.method !== 'HEAD' ? 304 : response.status;
 	if (model === null || !model.registry.opted) return response;
 	const registry = model.registry;
+	watch_view(event, registry, visitor_bot);
 	const lines = persist_lines(registry, request);
 	if (lines.length > 0)
 		facts.persisted = Object.freeze(
@@ -431,10 +475,13 @@ export function answer(event: RequestEvent, response: Response): Response {
 	if (lines.length === 0 && keyed.length === 0 && !listed && grant === null && !facts.edgeTarget)
 		return response;
 
-	const app =
-		facts.appCacheControl === undefined
-			? response.headers.get('cache-control')
-			: facts.appCacheControl;
+	// (Kit's stamp on a remote answer is no word of the app's: the page store's grant decides, and
+	// with no grant the answer keeps Kit's bytes)
+	const recorded = facts.appCacheControl;
+	let app: string | null;
+	if (recorded === undefined || (recorded === KIT_DEFAULT && grant === null))
+		app = response.headers.get('cache-control');
+	else app = recorded === KIT_DEFAULT ? null : recorded;
 	const proved = proved_by(facts.edge, facts.edgeProof, keyed, model.vid, {
 		resource: resource_of(url, query.listed),
 		listed,

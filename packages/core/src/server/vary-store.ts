@@ -128,7 +128,7 @@ export interface StoresOptions {
 	readonly hold?: StepHold;
 	/** A hit is a read: the walk's varies, with the request's values, noted into the request's
 	 *  read set, so what persists and what a view counts see what the copy was rendered with. */
-	readonly note?: (request: Request, walk: Walk) => void;
+	readonly note?: (request: Request, walk: Walk, resource: Resource) => void;
 }
 
 /** What a shared render answered: its value (null: none), or its failure. */
@@ -624,7 +624,7 @@ class Store<E> implements VaryStore<E> {
 			let released = false;
 			for (;;) {
 				if (r.hit !== undefined) {
-					this.#o.note?.(request, r.walk);
+					this.#o.note?.(request, r.walk, resource);
 					return { hit: r.hit.value, walk: r.walk };
 				}
 				// ONE cap, before ANY ticket; from this check to the ticket's add there is no await
@@ -698,7 +698,7 @@ class Store<E> implements VaryStore<E> {
 				}
 				if (mine !== null) return this.#own(mine, out, r.walk);
 				if (out.answer?.same === true) {
-					this.#o.note?.(request, r.walk);
+					this.#o.note?.(request, r.walk, resource);
 					return { shared: out.answer.value, own: false, kept: false, walk: r.walk };
 				}
 				if (out.entry === null) return { alone: null, walk: r.walk };
@@ -1053,6 +1053,8 @@ export type OpenStore<E> = {
 
 export function vary_stores(o: StoresOptions): Omit<VaryStores, 'open'> & {
 	open<E>(open: OpenStore<E>): CoreVaryStore<E>;
+	/** The open store of that name, the last opened. */
+	named(name: string): VaryStore<unknown> | undefined;
 	readonly scope: Scope;
 } {
 	const own = o.owner_scope ?? scope();
@@ -1064,6 +1066,9 @@ export function vary_stores(o: StoresOptions): Omit<VaryStores, 'open'> & {
 			open.push(store as Store<unknown>);
 			store.scope.defer(() => open.splice(open.indexOf(store as Store<unknown>), 1));
 			return store;
+		},
+		named(name) {
+			return open.findLast((s) => s.name === name);
 		},
 		async evict(sel) {
 			const all = await Promise.all(open.map((s) => s.evict(sel)));

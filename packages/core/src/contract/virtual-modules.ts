@@ -375,4 +375,5 @@ export interface VirtualConstants {
 	__OGYGIA_VERSION__: string;
 	__OGYGIA_DEV_HMR_URL__: string;
 	__OGYGIA_DEV_SERVER__: boolean;
+	__OGYGIA_VIEWS__: boolean;
 }

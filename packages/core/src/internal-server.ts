@@ -6,6 +6,8 @@
  * @packageDocumentation
  * @internal
  */
+import { note_stream } from './server/personal-response.ts';
+import { facts_of } from './plugin/facts.ts';
 /** Signer for deferred regions — SSR-only (the client region binding never imports this). */
 export { make_region_endpoint } from './server/region-endpoint.ts';
 /** A held region's server render to HTML — the one copy every region binding calls. */
@@ -23,6 +25,11 @@ export {
 	type SeedKeyStat
 } from './server/request-stats.ts';
 export { mark_personal } from './server/personal-response.ts';
+/** A stream core does not make itself (the server router's): its headers left (`streams`), or an
+ *  error card went out in it (`stream_card`, a cut render: never kept for another). */
+export function stream_note(request: Request, cut?: 'stream_card'): void {
+	note_stream(facts_of(request), cut);
+}
 /** Two `resolve()` option sets as one, each page transform called on its own object. */
 export { compose_resolve_options } from './plugin/server.ts';
 /** The hole render cache (the endpoint's cached render), for a plugin's tests. */

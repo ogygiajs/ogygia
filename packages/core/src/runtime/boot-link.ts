@@ -100,6 +100,7 @@ import { load_devalue, devalue, with_devalue, needs_devalue } from './devalue-la
 import { OgygiaError, warn } from '../messages/core.ts';
 import { wire_codec } from './wire-on-use.ts';
 import { srcset_candidates } from '../srcset.ts';
+import { VIEW_LINK, type ViewLink } from './view-id.ts';
 
 type Lakes = typeof import('./lakes.ts');
 type Forms = typeof import('./form-continuity.ts');
@@ -229,14 +230,18 @@ const kit_boot = (): { document_has(doc: ParentNode): boolean } => (KIT_PAGES ? 
 const graph_reader = (): typeof register_island_graph =>
 	HAS & F_GRAPH ? register_island_graph : no_graph;
 
-/** A lazy chunk, as the boot imports it: it takes the boot's link (./lazy-link.ts `init`). */
-export type LazyChunk = { init(link: BootLink): void };
+/** A lazy chunk, as the boot imports it: it takes the boot's link (./lazy-link.ts `init`), and the
+ *  view when a plugin turned views on (./view-id.ts). */
+export type LazyChunk = { init(link: BootLink, view?: ViewLink): void };
+// views (runtime/view-id.ts): on only when a plugin asked at build time; off, this folds out
+const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
 let made: BootLink | null = null;
 
 /** `chunk`, handed the boot's link: every import of a lazy chunk the boot makes ends here. */
 export function linked<T extends LazyChunk>(chunk: T): T {
-	chunk.init(link_boot());
+	if (VIEWS) chunk.init(link_boot(), VIEW_LINK);
+	else chunk.init(link_boot());
 	return chunk;
 }
 

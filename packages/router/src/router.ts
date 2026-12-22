@@ -468,7 +468,8 @@ export function routes<const T extends KeyedTable<T>>(
 				res,
 				until_drained(chunk_src, take_late_regions),
 				PAGE_SLOT_ID,
-				request_scope(ctx.request)
+				request_scope(ctx.request),
+				ctx.request
 			);
 		return res;
 	}

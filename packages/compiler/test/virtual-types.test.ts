@@ -78,7 +78,8 @@ describe('the virtual modules’ declarations', () => {
 			kit_major: 2,
 			kit_pages: false,
 			version: '1.2.3',
-			dev_server: false
+			dev_server: false,
+			views: false
 		});
 		expect(Object.keys(defines).length).toBe(core.CORE_CONSTANTS.length);
 		expect(defines.__OGYGIA_DEVTOOLS__).toBe('true');
@@ -97,7 +98,8 @@ describe('the virtual modules’ declarations', () => {
 			rules: false,
 			kit_major: 2,
 			kit_pages: false,
-			version: '1.2.3'
+			version: '1.2.3',
+			views: false
 		};
 		expect(core.core_defines({ ...input, dev_server: true }).__OGYGIA_DEV_SERVER__).toBe('true');
 		expect(core.core_defines({ ...input, dev_server: false }).__OGYGIA_DEV_SERVER__).toBe('false');

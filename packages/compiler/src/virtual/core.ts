@@ -683,6 +683,8 @@ export interface ConstantInput {
 	kit_pages: boolean;
 	version: string;
 	dev_server: boolean;
+	/** a plugin asked for views (`b.views()`): the runtime sends its view id */
+	views: boolean;
 }
 type Constant<T extends boolean | number | string | null = boolean> = ConstantEntry<
 	ConstantInput,
@@ -745,6 +747,14 @@ export const dev_server: Constant = virtual.constant({
 	from: (o: ConstantInput) => o.dev_server
 });
 
+/** views are on (a plugin's `b.views()`: flags): the runtime mints a view id at boot and per
+ *  router navigation and sends it as `x-ogygia-view` on the hole and answer fetches it makes; off,
+ *  all of it folds out */
+export const views: Constant = virtual.constant({
+	id: '__OGYGIA_VIEWS__',
+	from: (o: ConstantInput) => o.views
+});
+
 /** Core's constants. */
 export const CORE_CONSTANTS: readonly Constant<boolean | number | string | null>[] = [
 	continuity_forms,
@@ -756,7 +766,8 @@ export const CORE_CONSTANTS: readonly Constant<boolean | number | string | null>
 	kit_pages,
 	version,
 	dev_hmr_url,
-	dev_server
+	dev_server,
+	views
 ];
 
 /** The `define` map of core's constants, from the resolved options. */

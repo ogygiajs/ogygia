@@ -2287,7 +2287,7 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		unrigged:
-			'no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand (#2462)'
+			"no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand (#2462). Its view bugs are the server's half, held by tests until that rig lands: the view id is the browser's `x-ogygia-view` header, never a capability field (`capability_query`'s fields, endpoint.ts), and a hole's view leaves out the varies its signed `seen` names (packages/core/test/hole-seen.test.ts)"
 	},
 	{
 		name: 'PageRetry',
@@ -3326,9 +3326,7 @@ export const MODELS: readonly Model[] = [
 			bug_sizes: { writes_after_stop: { MaxYields: '2' } },
 			unseen: {
 				asks_after_stop:
-					'it forks at the stop itself, which shows nothing (where the stop waits is no output), and the walk from there to a rest ends the page with a throw, which asks nothing. The rig walks every step of the design, so code that asks the page after the stop differs on its own walks, at the first page chunk after it (the page began one chunk more than the design). Walking it at two page chunks (`MaxYields: 2`) tells it apart no better',
-				exposed_at_shell:
-					"the rig walks the router's stream alone, under a request scope of its own: core's view, taken at that scope's end, is not in it (the view's code lands in this PR; the rig gains a reader of it then)"
+					'it forks at the stop itself, which shows nothing (where the stop waits is no output), and the walk from there to a rest ends the page with a throw, which asks nothing. The rig walks every step of the design, so code that asks the page after the stop differs on its own walks, at the first page chunk after it (the page began one chunk more than the design). Walking it at two page chunks (`MaxYields: 2`) tells it apart no better'
 			}
 		}
 	},
@@ -4161,8 +4159,20 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"the code (`VIEW`, `views.ingest`, the page store's receiver) lands in this PR; its rig follows, postrender's emulator driving the real edge halves' records and the receiver along this design"
+		rig: {
+			sizes: { MaxReqs: '1' },
+			rests: (s) => (s.log as unknown[]).length === 0,
+			test: 'packages/core/test/formal-view.test.ts',
+			apart: 'packages/core/test/formal-view-apart.test.ts',
+			// (a client's `og-rid` names another request's id only when there is another request)
+			bug_sizes: { request_id_unproved: { MaxReqs: '2' } },
+			unseen: {
+				subrequest_ingested:
+					"the page store's receiver drops the CDN's own subrequest lines (postrender's, rewritten in this PR): the rig hands the ingest what the spec's receiver hands it, so its stand-in cannot show the bug; the receiver's own test and rig own it",
+				fallback_hole_ingested:
+					"the page store's receiver drops a hole record whose include served its fallback (postrender §17.9 step 7): an edge hit carries no fallback mark, so core's ingest cannot drop one, and the rig's stand-in receiver follows the spec; the receiver's own test owns it"
+			}
+		}
 	},
 	{
 		name: 'FirstVisitRace',
@@ -4197,7 +4207,7 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		unrigged:
-			'the code (`browserId`, the chain memo, `persist`) lands in this PR; its rig follows, a real handle answering racing first requests of one cookie jar along this design'
+			"core's half (`browserId`, the chain memo) is in; flags' half still runs on its seam's fake app (packages/flags/src/core-contract.ts, `testing-app.ts`), so no real handle can answer a cookie jar's racing first requests with flags deciding in it yet. Its rig follows the seam's swap to core's `ServerApp`: core's real handle answering racing first requests of one cookie jar along this design"
 	},
 	{
 		name: 'BatchAsk',

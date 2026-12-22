@@ -167,14 +167,16 @@ const VARY_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/server/vary-key.ts'
 ]);
 
-/** The code the request model's rigs (Vary, Verdict) drive: the owner registry, the read set and
- *  the answer path. Their walks from where each planted bug forks and their walks told apart run
+/** The code the request model's rigs (Vary, Verdict, View) drive: the owner registry, the read set,
+ *  the answer path, the view and its ingest, and the hole endpoint a hole's view is taken in. Their walks from where each planted bug forks and their walks told apart run
  *  only in `formal-rig`, so a change to it runs that job too. */
 const REQUEST_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/plugin/owners.ts',
 	'packages/core/src/plugin/reads.ts',
 	'packages/core/src/server/request-model.ts',
-	'packages/core/src/server/verdict.ts'
+	'packages/core/src/server/verdict.ts',
+	'packages/core/src/server/view.ts',
+	'packages/core/src/server/islands-endpoint.ts'
 ]);
 
 /** The code the router's rigs (Navigation, History, HistoryPlace, SoftRefresh, FormContinuity,
@@ -270,7 +272,8 @@ const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 
 /** The code the late stream's rig (LateStream) drives: the router's streamed page, the router that
  *  composes it (the model's `code`), and the core modules it calls that a walk runs (the late wire,
- *  the markup cuts, the escape, the request's cleanup report, the server's messages). Its walks from where each planted bug forks and its walks told apart run only in
+ *  the markup cuts, the escape, the request's cleanup report, the server's messages, the stream's
+ *  note in the answer's facts and the view taken at the request's end). Its walks from where each planted bug forks and its walks told apart run only in
  *  `formal-rig`, so a change to it runs that job too. */
 const LATE_STREAM_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/router/src/stream.ts',
@@ -280,7 +283,10 @@ const LATE_STREAM_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/messages/server.ts',
 	'packages/core/src/markup-walk.ts',
 	'packages/core/src/escape.ts',
-	'packages/core/src/plugin/request-scope.ts'
+	'packages/core/src/plugin/request-scope.ts',
+	'packages/core/src/plugin/facts.ts',
+	'packages/core/src/server/personal-response.ts',
+	'packages/core/src/server/view.ts'
 ]);
 
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):

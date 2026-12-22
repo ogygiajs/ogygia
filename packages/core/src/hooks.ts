@@ -101,6 +101,7 @@ import {
 	browser_owner,
 	DEFAULT_VID,
 	install_model,
+	KIT_DEFAULT,
 	note_event,
 	type Visitor,
 	type VisitorEvent
@@ -863,8 +864,12 @@ class OgygiaHandle {
 			// plugin sees the one before it left (a plugin may store it and send its copy instead). A
 			// replaced response is final: it goes out as the plugins left it.
 			if (bag.deferred && bag.deferred.length) facts.streamed = true;
-			// (the app's own `cache-control`, before a plugin's stage: the verdict reads it)
-			facts.appCacheControl = response.headers.get('cache-control');
+			// (the app's own `cache-control`, before a plugin's stage: the verdict reads it. Kit stamps
+			// every remote answer `private, no-store`, and a remote function cannot set headers: that is
+			// Kit's default, not the app's word)
+			facts.appCacheControl = event.isRemoteRequest
+				? KIT_DEFAULT
+				: response.headers.get('cache-control');
 			let out = response;
 			for (let i = 0; i < ctxs.length; i++)
 				out = (await this.#plugins[i].def.response?.(ctxs[i], out)) ?? out;
