@@ -51,6 +51,13 @@ and checks that the devtools or the profiler name exactly those, and nothing on 
 | `compiler-micro.ts`            | pathological inputs straight into the transform: no blowup           |
 | `integration-prop-contract.ts` | island props survive the server to client trip, and cannot escape it |
 
+## Old against new
+
+| script            | checks                                                                                                                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `old-new.ts`      | the base and this checkout give every fixture app the same Kit output, transformed modules and served pages, byte for byte (`--noise`: itself)                                               |
+| `old-new.test.ts` | the comparator: what it rewrites (build key, response mark, the server's host, Kit's remote-entry order, a static file's mtime, tokens that vary between two asks), and that nothing else is |
+
 ## Comments sweep (#512)
 
 | script            | does                                                                              |

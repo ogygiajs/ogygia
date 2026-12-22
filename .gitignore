@@ -100,3 +100,7 @@ internal/repro-ogygia-footer/
 /internal/macros/test/.run-*/
 /packages/machine/test/.fold-*/
 /internal/compilerkit/test/.checker-*/
+
+# the old-against-new output check (internal/checks/old-new.ts): the base tree's worktree, both
+# trees' captured outputs and the stored baseline
+/.oldnew/
