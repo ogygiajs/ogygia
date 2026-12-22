@@ -3586,7 +3586,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #watch_head",
-			"reason": "browser only (a live head, links, a MutationObserver): makes one scope and one MutationObserver, once while listed URLs wait for their links; packages/core/test/browser/nav-code-sheet-late.test.ts runs it in three engines (#3068)"
+			"reason": "browser only (a live head, links, a MutationObserver): makes one root life and one MutationObserver, once while listed URLs wait for their links; packages/core/test/browser/nav-code-sheet-late.test.ts runs it in three engines (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #watch_head > MutationObserver:0~1b9750",

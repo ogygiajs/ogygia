@@ -1,4 +1,4 @@
-import { scope, type Run, type Scope } from '@ogygia/machine';
+import { rootLife, type Life, type Run } from '@ogygia/machine';
 import { ISLAND_SHEETS_EXPORT } from '../contract/island-sheets.ts';
 import { connected_regions } from './connected.ts';
 import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
@@ -109,11 +109,10 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
  */
 export class CodeSheets {
 	readonly #brought_by = new WeakMap<object, readonly string[]>();
-	readonly #claimed = new WeakSet<Element>();
 	readonly #links = new Map<string, Element>();
 	readonly #used_by = new WeakMap<Element, readonly string[]>();
 	readonly #wanted = new Set<string>();
-	#watch: Scope | null = null;
+	#watch: Life | null = null;
 
 	/** `module` (the island file at `file`) landed: note the sheets it lists and claim those in the
 	 *  head; the rest when the preloader adds them. */
@@ -149,12 +148,11 @@ export class CodeSheets {
 	}
 
 	#claim(link: HTMLLinkElement): void {
-		if (this.#claimed.has(link) || !STYLESHEET_REL_RE.test(link.getAttribute('rel') ?? '')) return;
+		if (!STYLESHEET_REL_RE.test(link.getAttribute('rel') ?? '')) return;
 		const session = runtime_session;
 		if (session.page_head.has(link) || session.island_head.has(link)) return;
 		link.setAttribute(OGYGIA_REGION_CSS, '');
 		session.claim_page_head(link);
-		this.#claimed.add(link);
 		this.#links.set(link.href, link);
 		this.#wanted.delete(link.href);
 	}
@@ -168,8 +166,8 @@ export class CodeSheets {
 		this.#watch = null;
 	}
 
-	#watch_head(): Scope {
-		const owner = scope();
+	#watch_head(): Life {
+		const owner = rootLife('code sheets head watch');
 		owner
 			.watch(new MutationObserver(() => this.#claim_wanted()))
 			.observe(document.head, { childList: true });
