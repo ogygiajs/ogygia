@@ -793,9 +793,11 @@ each address (the region's subscriptions: it is the only one), whether the islan
 probe's mounts less its unmounts), and whether its code was asked for. Its `today` is the code on
 main before #3074: a static value at another address keeps its first subscription
 (`live_url_kept`, #3067), and what is on screen keeps one order for every address
-(`order_shared`, #3067). Its walks take about two minutes in chromium on a quiet runner (twenty at
-three stamps, so its rig stays at two, where every planted bug not in `today` shows); its forks and
-walks told apart run in `formal-rig`.
+(`order_shared`, #3067). Its rig stays at two stamps (3212 walks; three draw 28516), where every
+planted bug it must tell shows. One more, `old_listener_kept`, is `hidden`: with `live_url_kept` in
+`today` a static value at another address never starts a new visit, so the bug adds no step, and
+`test/walks.test.ts` fails the day it adds one (once #3074 takes `live_url_kept` out). Its walks
+take about 5 s in chromium on a quiet runner (the whole test about 13 s); its forks and walks told apart run in `formal-rig`.
 
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
@@ -1180,7 +1182,9 @@ that: it walks the graph with `today` planted and every step must match; then, f
 planted bug, it walks to each step the bug adds (from a state the design without it shares) and on
 to a rest, and the code must differ somewhere on the way. A bug no step of the rig can tell is
 listed in the rig's `unseen`, with why; every other one the rig must tell, so a bug the code
-really has cannot sit outside `today`.
+really has cannot sit outside `today`. A bug `today` hides (planted beside it, it adds no step) is
+listed in the rig's `hidden`, with why, and `test/walks.test.ts` fails the day it adds one, so it
+is told apart once `today` changes.
 
 The batch stream's rig, BatchStream, runs in Node beside KeptFacts' and walks the real client half
 (`streamFrames` in `packages/core/src/runtime/frame-nav.ts`, over the frame store's parts) against
@@ -1521,7 +1525,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   painted at, past a leave. Each app step is the code's whole answer to it (the rig sees no state in
   between). It does not say yet: answers with no data version at an address whose others have one
   (the order is not transitive there, and a put-back region can paint its last value over the
-  store's answer, #3094), a value that never went through the store (a tick that takes a ticket of
+  store's answer, #3094; its counterexample takes three stamps, past the rig's two, so modelling
+  it needs `bug_sizes: { MaxStamps: '3' }`), a value that never went through the store (a tick that takes a ticket of
   its own), an interactive value's own props pushed to a live island, a failed island, or what the
   island's code does (RegionWake's).
 - **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's

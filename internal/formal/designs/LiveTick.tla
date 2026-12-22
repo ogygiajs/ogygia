@@ -21,7 +21,12 @@
 \* value meanwhile, or a leave, lets the island go (its code, landing later, mounts nothing).
 \*
 \* Each app step is the code's whole answer to it: the code runs to its next wait inside the step
-\* (a subscriber's paint posted while the tick holds the turn runs as the tick waits). A tick handed
+\* (a subscriber's paint posted while the tick holds the turn runs as the tick waits). The island's
+\* hydrate is one step past its code landing (`Lands`), and one step of a put-back when its code is
+\* in, though live_hydrate still waits on the DOM, its load slot, the page's values and Kit's page
+\* before it mounts: a leave or a static value there is not a state of the design. The code drops
+\* that hydrate as it does one whose code has not landed (`ours()`, the live epoch), and the rig
+\* sees only its end. A tick handed
 \* to a region off the page only becomes its last value (its mailbox is closed). What the island's
 \* own code does is RegionWake's; here it returns. A value that never went through the store (a
 \* tick that takes a ticket of its own) is left out. So are answers with no data version at an

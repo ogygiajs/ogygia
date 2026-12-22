@@ -6,7 +6,7 @@ import { NAME, rig_setup, rig_teardown, walks } from './formal-live-tick-rig.ts'
 beforeAll(rig_setup);
 afterAll(rig_teardown);
 
-// @why each planted bug's walk waits up to five seconds for the code to show the step it differs at, and drawing each plan takes seconds more, minutes on a loaded runner (test: test/browser/formal-live-tick-apart.test.ts › each planted bug of LiveTick not in today, walked along, the live region is told apart from)
+// @why each planted bug's walk waits for the code to show the step it differs at, up to five seconds, or a minute at a put-back, an island or its code landing (the island's entry may have to arrive first), and drawing each plan takes seconds more, minutes on a loaded runner (test: test/browser/formal-live-tick-apart.test.ts › each planted bug of LiveTick not in today, walked along, the live region is told apart from)
 test('each planted bug of LiveTick not in today, walked along, the live region is told apart from', async () => {
 	const missed: string[] = [];
 	for (const bug of await told_here(NAME)) {

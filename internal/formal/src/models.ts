@@ -52,6 +52,9 @@ interface Unrigged {
  * - `unseen`: the planted bugs no step of the rig can tell from the design, each with why. Every
  *   other planted bug the rig must tell: walked along the graph of the design with that bug
  *   planted, the code differs from it at some step.
+ * - `hidden`: the planted bugs `today` hides, each with why: planted beside `today`, the bug adds no
+ *   step the design takes, so no walk can tell it. `test/walks.test.ts` holds each to that, so a
+ *   bug stops being hidden (and its rig must tell it) the day `today` changes.
  */
 export interface Rig {
 	readonly sizes: Readonly<Record<string, string>>;
@@ -60,6 +63,7 @@ export interface Rig {
 	readonly apart: string;
 	readonly bug_sizes?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 	readonly unseen: Readonly<Record<string, string>>;
+	readonly hidden?: Readonly<Record<string, string>>;
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
@@ -2382,9 +2386,10 @@ export const MODELS: readonly Model[] = [
 			rests: (s) => s.code !== 'asked',
 			test: 'packages/core/test/browser/formal-live-tick.test.ts',
 			apart: 'packages/core/test/browser/formal-live-tick-apart.test.ts',
-			unseen: {
+			unseen: {},
+			hidden: {
 				old_listener_kept:
-					'with live_url_kept in today, a static value at another address never starts a new visit, so no old subscription is ever ended or kept: the code on main walks along it unchanged. Told apart once #3074 takes live_url_kept out of today'
+					'with live_url_kept in today, a static value at another address never starts a new visit, so no old subscription is ever ended or kept'
 			}
 		}
 	},
