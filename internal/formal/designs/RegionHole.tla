@@ -19,17 +19,18 @@
 \* re-minted) was called off with it, so its landing does nothing; and the hole's own answer that
 \* lands after another landed at its address since it asked is older, and the store drops it. A
 \* failure with nothing on screen and tries left waits for the page's try (runtime/hole-retries.ts),
-\* then arms its schedule again (a revalidate fetches again at once); or the page gives it up
-\* (`retrying -> failed`). A failure or a refusal with an answer for its address up rests, untold:
-\* the answer came, so the hole has not failed. One for an address it was re-minted away from is an
-\* older call's (holes.md 5.8): its fetch here still owes an answer. `MaxTries` is the policy's
-\* tries as one hole sees them; the page's shared budget, its batch of waiting holes and the try a
-\* hole hands back are PageRetry.tla's. A refusal here is a final one (a whole document, a redirect,
-\* a 403 for anything but another build): with nothing for its address up it fails the hole, and is
-\* not held at the address once the hole heard it (frame-store.ts `ensure`, #1752): the next ask
-\* there fetches. A 403 that names another build (`sig`, `shape`, `foreign-key`) is asked once more
-\* (`region_other_build`, #1752), which this design leaves out. A hole's failure, once final, is
-\* told (a coded message and `holeFailed`); a fetch called off tells nothing.
+\* then arms its schedule again (a revalidate, or a hole that had an answer, fetches again at once);
+\* or the page gives it up (`retrying -> failed`). A failure or a refusal with an answer for its
+\* address up rests, untold: the answer came, so the hole has not failed. One for an address it was
+\* re-minted away from is an older call's (holes.md 5.8): its fetch here still owes an answer.
+\* `MaxTries` is the policy's tries as one hole sees them; the page's shared budget, its batch of
+\* waiting holes and the try a hole hands back are PageRetry.tla's. A refusal here is a final one (a
+\* whole document, a redirect, a 403 for anything but another build): with nothing for its address
+\* up it fails the hole, and is not held at the address once the hole heard it (frame-store.ts
+\* `ensure`, #1752): the next ask there fetches. A 403 that names another build (`sig`, `shape`,
+\* `foreign-key`) is asked once more (`region_other_build`, #1752), which this design leaves out. A
+\* hole's failure, once final, is told (a coded message and `holeFailed`); a fetch called off tells
+\* nothing.
 EXTENDS Prelude, Planted
 
 CONSTANTS Addresses, MaxVisits, MaxFetches, MaxTries, MaxArrivals
@@ -85,8 +86,8 @@ Arrows ==
 \* What was told stays told while the hole stays failed, and goes when it leaves `failed`.
 KeepsTold == told' = (hole' = "failed" /\ told)
 
-\* A hole retrying with no try of the page's to wait for (`put_back_retry_lost`, #3066) stays so
-\* while it stays retrying.
+\* A hole retrying with no try of the page's to wait for (`put_back_retry_lost`) stays so while it
+\* stays retrying.
 KeepsStuck == stuck' = (hole' = "retrying" /\ stuck)
 
 \* An answer of `kind` for address `a` in lifetime `v` paints.
@@ -101,9 +102,12 @@ Handed(a, v) ==
     IF stored[a] # "none" THEN Paints(stored[a], a, v)
     ELSE landed' = FALSE /\ UNCHANGED <<answer, shown>>
 
+\* A fetch may go out: not every fetch the sizes allow has started.
+CanAsk == Cardinality(Started) < MaxFetches
+
 \* A fetch of address `a` goes out in lifetime `v`, the hole's own.
 Asks(a, v) ==
-    /\ Cardinality(Started) < MaxFetches
+    /\ CanAsk
     /\ LET f == Cardinality(Started) + 1 IN
        /\ fetch' = [fetch EXCEPT ![f] = [state |-> "out", addr |-> a, visit |-> v,
                                           beaten |-> FALSE]]
@@ -285,25 +289,26 @@ GivenUp ==
     /\ UNCHANGED <<dom, visit, addr, bound, tries, again, answer, shown, fetch, current, arrived,
                    stored, stuck>>
 
-\* The page's try comes, its tries kept: its schedule is armed again; a revalidate fetches again
-\* at once. (Today the code's retry that is not a revalidate, with any answer up, goes to the
-\* put-back, which does nothing for a hole still bound: it stays retrying, stuck, #3066.)
+\* The page's try comes, its tries kept. A revalidate, or a hole that had an answer (its schedule
+\* spent), fetches again at once; a hole that never had one arms its schedule again.
 Retries ==
     /\ hole = "retrying"
     /\ dom = "in"
     /\ ~stuck
     /\ ~Bug("retry_timer_lost")
-    /\ IF ~again /\ answer # "none" /\ Bug("put_back_retry_lost")
-       THEN /\ stuck' = TRUE
-            /\ UNCHANGED <<hole, fetch, current>>
-       ELSE /\ IF again
-               THEN /\ HoleMay("fetching")
-                    /\ hole' = "fetching"
+    /\ IF again \/ answer # "none"
+       THEN /\ HoleMay("fetching")
+            /\ CanAsk
+            /\ IF ~again /\ Bug("put_back_retry_lost")
+               THEN /\ stuck' = TRUE
+                    /\ UNCHANGED <<hole, fetch, current>>
+               ELSE /\ hole' = "fetching"
                     /\ Asks(addr, visit)
-               ELSE /\ HoleMay("armed")
-                    /\ hole' = "armed"
-                    /\ UNCHANGED <<fetch, current>>
+                    /\ stuck' = FALSE
+       ELSE /\ HoleMay("armed")
+            /\ hole' = "armed"
             /\ stuck' = FALSE
+            /\ UNCHANGED <<fetch, current>>
     /\ landed' = FALSE
     /\ UNCHANGED <<dom, visit, addr, bound, tries, again, answer, shown, arrived, stored, told>>
 
