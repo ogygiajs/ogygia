@@ -20,7 +20,8 @@
  * the route table or the page store's hit, leaves through core's answer path (`answer`, as
  * `owned()` calls it) and then the carry. After an answer the rig compares how many times core
  * asked the owner to persist and the state lines the answer carries; after a change, whether core
- * said `state_after_answer`.
+ * said `state_after_answer`. Core asks the owner for its headers exactly when it asks it to
+ * persist, and only the answer it asked carries them.
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { CookieCarry } from '../src/server/cookie-carry.ts';
@@ -89,10 +90,15 @@ const PATH_OF: Record<string, string> = {
 /** The state cookie the walk's owner persists. */
 const STATE_COOKIE = 'og-s';
 
-/** The walk's owner: its state, how many times core asked it to persist, and whether it did. */
+/** The header the walk's owner sends on each answer core asks it for. */
+const OWNER_HEADER = 'x-og-s';
+
+/** The walk's owner: its state, how many times core asked it to persist and for its headers, and
+ *  whether it did. */
 class Owned {
 	state = 0;
 	calls = 0;
+	headers = 0;
 	said = 0;
 	readonly owner: VaryOwner;
 	readonly #event: () => RequestEvent;
@@ -115,6 +121,10 @@ class Owned {
 						why: 'rig'
 					}
 				];
+			},
+			headers: () => {
+				this.headers++;
+				return { [OWNER_HEADER]: String(this.headers) };
 			}
 		};
 		install_model({
@@ -283,6 +293,12 @@ async function take(
 		return `the answer carried ${sorted(got)}, the design ${sorted(want)}`;
 	if (owned.calls !== t.calls)
 		return `core asked the owner to persist ${owned.calls} time(s), the design ${t.calls}`;
+	if (owned.headers !== owned.calls)
+		return `core asked the owner for headers ${owned.headers} time(s), to persist ${owned.calls}`;
+	const sent = res.headers.get(OWNER_HEADER);
+	const asked = t.answers === 1 && t.calls > 0;
+	if (sent !== (asked ? String(owned.headers) : null))
+		return `the answer carried the owner's header ${sent}, ${asked ? 'asked for it' : 'not asked'}`;
 	const states = state_lines(res);
 	if (t.answers === 1 && JSON.stringify(states) !== JSON.stringify(t.plines))
 		return `the answer carried state lines ${JSON.stringify(states)}, the design ${JSON.stringify(t.plines)}`;
