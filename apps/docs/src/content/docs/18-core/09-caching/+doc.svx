@@ -47,18 +47,38 @@ One table, `VERDICT`, turns those into a row:
 | --- | --- | --- |
 | personal | The response persists state. | `private, no-store`, and `Cookie` added to `Vary`. |
 | proved | It read a keyed vary, a grant was given, the edge proved the key, and the app didn't say `private` or `no-store`. | `public, max-age=0, s-maxage=…`, the grant's stale windows and headers, and `Vary: og-key`. |
-| private | It read a keyed vary, and any of the above is missing. | `private`, the app's `max-age` when allowed, and `Vary` naming what was read. |
-| granted | It read nothing keyed, a grant was given, and the app set no `cache-control`. | `public, s-maxage=…`, the grant's stale windows and headers. |
-| no store | It read nothing keyed, the page store refused it, and the app set no `cache-control`. | `private, no-store`. |
+| private | It read a per-visitor vary and isn't a no store, or it read a keyed vary and any of the above is missing. | `private`, the app's `max-age` when allowed, and `Vary` naming what was read. |
+| granted | It read nothing keyed, a grant was given, and the app set no `cache-control`. | `public, s-maxage=…`, the grant's stale windows and headers, capped at a [shared vary](#shared-varies)'s `changesAt`. |
+| no store | It read nothing keyed or something per visitor, a page store saw it, and the app set no `cache-control`. | `private, no-store`. |
 | unchanged | Anything else. | As the app set them. |
 
-On a response that read nothing keyed, the app's own `cache-control` wins over a grant or a refusal.
+On a response that read no vary at all, the app's own `cache-control` wins over a grant or a refusal.
 
 Remote functions are the one exception. Kit stamps a remote function's response `private, no-store`, and a remote function can't set headers, so core treats that stamp as Kit's default and not as something the app chose. With a grant, the grant decides. With none, the response keeps Kit's headers.
 
 ## Personal answers
 
 An answer that persists state is `private, no-store`. That's any response an owner's [`persist`](/docs/core/request-model#state-at-the-answer) wrote a cookie for, including the first visit that mints `og-vid`. The cookie is meant for one browser, so nothing between origin and that browser may keep the response.
+
+## Per-visitor answers
+
+Say a page sets `cache-control: public, s-maxage=3600` in its load, and a tester opens it with a QA link that forces a flag variant. That page is one visitor's. No cache can tell it apart from the page everyone else gets, so a CDN that kept it would hand the forced variant to everyone for an hour. The same goes for a page that read a visitor's own cookie, or a flag decided from one.
+
+An answer that read a per-visitor vary is private, with or without a page store. Your own `public` doesn't change that, and neither does a page store's grant. The page leaves as:
+
+```txt
+cache-control: private, max-age=0
+```
+
+Core rewrites the headers the same way it does for a [keyed answer](#keyed-answers): `public`, `s-maxage` and `proxy-revalidate` come out, every other directive you set stays, and the RFC 9213 fields are deleted. `max-age` is `0` because no `Vary` can name what the page read, so the browser has to ask again too. It keeps a `max-age` only when the app itself said `private`, as a server island of the visitor's own with a `maxAge` does: `private, max-age=60` stays as you set it.
+
+One a page store saw, where the app set no `cache-control`, is `private, no-store`, as a page the store refused always is.
+
+## Shared varies
+
+Some varies are the same for every request at one time, like a flag only adapters that read nothing of the request answer. An owner says so with the carrier `same` ([carriers](/docs/core/request-model#vary-owners-carriers)). A vary that is the same for every request is neither keyed nor per-visitor. A response that read only such varies takes the row of one that read none: it keeps your own `cache-control`, or gets the page store's grant.
+
+The vary is still recorded with its value. A page store keeps one copy per value and tags it with the vary, so evicting the vary by name reaches it. No lifetime the verdict writes reaches past the vary's `changesAt` either. Without a page store, nothing in ogygia keeps a copy, so a change reaches your CDN only when you purge it yourself.
 
 ## Keyed answers
 
@@ -68,7 +88,7 @@ The private row rewrites the headers so that only the visitor's browser may keep
 
 - `public`, `s-maxage`, `proxy-revalidate` and the app's own `private` and `max-age` come out, and `private` goes first. Every other directive the app set stays.
 - A private keyed answer's `Vary` names what its keyed varies were read from, and nothing else. That's `Cookie` when one came from a cookie, the header's name when one came from a header, and nothing for the listed query, which is in the URL already.
-- It keeps the app's `max-age` only when every keyed vary came from a cookie or the listed query. That's the `max-age` the app set, before any plugin ran. When a keyed vary came from a header, or from nothing the request carries (an owner with no carrier), the response gets `max-age=0`, because the browser's cache can't tell those values apart.
+- It keeps the app's `max-age` only when every keyed vary came from a cookie or the listed query. That's the `max-age` the app set, before any plugin ran. When a keyed vary came from a header, or from nothing the request carries (an owner with no carrier), or the page also read something per visitor, the response gets `max-age=0`, because the browser's cache can't tell those values apart.
 - The RFC 9213 fields (`CDN-Cache-Control` and `<CDN>-CDN-Cache-Control`) are deleted, and `max-age` comes out of `Surrogate-Control`.
 
 So a page that read the listed `locale` cookie, with `cache-control: public, max-age=60` from its load and no edge in front, leaves as:
@@ -103,7 +123,7 @@ A public answer never carries `Vary: Cookie`. Core takes it out, since a shared 
 
 ## Lifetimes
 
-An experiment that ends at midnight shouldn't keep serving its variant from a cache at 12:05. An owner says when a value may change on its own with `changesAt`, and the grant's `until` says when the stored copy must go. No lifetime the verdict writes, fresh or stale, reaches past the earliest `changesAt` of the keyed varies. `s-maxage`, `stale-while-revalidate` and `stale-if-error` are each capped at the seconds left until the earliest of those times.
+An experiment that ends at midnight shouldn't keep serving its variant from a cache at 12:05. An owner says when a value may change on its own with `changesAt`, and the grant's `until` says when the stored copy must go. No lifetime the verdict writes, fresh or stale, reaches past the earliest `changesAt` of the keyed varies, or of the [shared](#shared-varies) ones. `s-maxage`, `stale-while-revalidate` and `stale-if-error` are each capped at the seconds left until the earliest of those times.
 
 ## Grants
 

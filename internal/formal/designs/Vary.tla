@@ -6,11 +6,13 @@
 \* The app makes its handle (its step): `vary.cookies` and `vary.headers` list a cookie and a header
 \* or not, `vary.query` lists a parameter or not, and `vary.owners` gives one flags owner, or two
 \* that claim one prefix (two instances of one id), which the registry refuses with
-\* `vary_owner_twice`. The flags owner recomputes its varies and carries each by one entry of `og-a`.
+\* `vary_owner_twice`. The flags owner recomputes its varies and carries each by one entry of `og-a`,
+\* but a flag every decider of which says `request: false` (and that has no split) by the carrier
+\* `same`: its value is the same for every request at one time, and no edge source carries it.
 \* Requests come (each its step), with an `og-a` whose `hero` entry is one arm or the other beside an
 \* unrelated entry, and a URL with the listed parameter or none. A render of a request reads (each
-\* its step): the cookie, the header, the flag, a value a plugin notes whose owner cannot recompute
-\* it, or its own URL. Each read is noted with a value or none, keyed or per-visitor, with a carrier
+\* its step): the cookie, the header, the flag, the shared flag, a value a plugin notes whose owner
+\* cannot recompute it, or its own URL. Each read is noted with a value or none, keyed or per-visitor, with a carrier
 \* or none. The page store warms (its step): it asks the flags owner for the request inputs of an arm
 \* and recomputes the flag under them.
 \*
@@ -22,8 +24,9 @@ EXTENDS Prelude, Planted
 
 CONSTANTS MaxReqs
 
-\* What a render may read: a cookie, a header, the flag, a value its owner cannot recompute, the URL.
-Kinds == {"cookie", "header", "flag", "opaque", "query"}
+\* What a render may read: a cookie, a header, the flag, the shared flag, a value its owner cannot
+\* recompute, the URL.
+Kinds == {"cookie", "header", "flag", "shared", "opaque", "query"}
 Arms == {"a", "b"}
 Queries == {"none", "p1"}
 
@@ -40,7 +43,7 @@ P == INSTANCE VaryPromise
 
 Quiet == [kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE,
           recomputes |-> FALSE, listed |-> TRUE, carried |-> FALSE, qvary |-> FALSE,
-          asked |-> "a", got |-> "a"]
+          same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
 
 Init ==
     /\ listed \in SUBSET {"cookie", "header"}
@@ -72,24 +75,28 @@ Arrive(h, o, q) ==
                              ek |-> EdgeKey(fc, h, o)])
     /\ UNCHANGED <<listed, listq, reg, fc, last>>
 
-\* What a read of kind k notes for request q.
+\* What a read of kind k notes for request q. A flag is the flags owner's (a vary it recomputes),
+\* shared or not; the shared flag's deciders read nothing of the request.
 Note(k, q) ==
     LET input == k \in {"cookie", "header"}
+        owned == k \in {"flag", "shared"}
         lists == k \in listed \/ (input /\ Bug("unlisted_cookie_keyed"))
         opaque == k = "opaque"
         qv == k = "query" /\ q.lq /\ Bug("query_as_vary_private") IN
     [kind |-> "read",
      noted |-> k # "query" \/ qv,
      valued |-> IF input THEN lists ELSE k # "query" \/ qv,
-     recomputes |-> IF input THEN lists ELSE k = "flag",
+     recomputes |-> IF input THEN lists ELSE owned,
      keyed |-> IF input THEN lists
                ELSE IF opaque THEN Bug("keyed_without_recompute")
-               ELSE k = "flag",
+               ELSE owned,
      listed |-> ~input \/ k \in listed,
      carried |-> IF input THEN lists
                  ELSE IF opaque THEN Bug("carrier_without_recompute")
-                 ELSE k = "flag",
+                 ELSE owned,
      qvary |-> qv,
+     same |-> k = "shared",
+     reqread |-> k = "shared" /\ Bug("same_flag_reads_request"),
      asked |-> "a", got |-> "a"]
 
 \* Request r's render reads kind k.
@@ -128,6 +135,7 @@ CarrierExact ==
     \A r1, r2 \in DOMAIN reqs :
         P!CarrierExact(reqs[r1].ek = reqs[r2].ek, reqs[r1].hero = reqs[r2].hero)
 InputsRoundTrip == P!InputsRoundTrip(last.asked, last.got)
+SameReadsNoRequest == P!SameReadsNoRequest(last.same, last.reqread)
 ResourceIncludesListedQuery ==
     \A r \in DOMAIN reqs : P!ResourceIncludesListedQuery(reqs[r].resq, reqs[r].lq, last.qvary)
 ====

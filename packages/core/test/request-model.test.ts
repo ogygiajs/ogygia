@@ -8,7 +8,10 @@ import { ReadSet, set_vary_keyed } from '../src/plugin/reads.ts';
 import type { VaryOwner } from '../src/plugin/vary.ts';
 import { vidLine } from '../src/edge-cookie.ts';
 import { cookie_line } from '../src/server/cookie-line.ts';
+import type { RequestEvent } from '@sveltejs/kit';
 import {
+	answer,
+	app_vary,
 	browser_id,
 	browser_owner,
 	chain_visitor,
@@ -166,6 +169,71 @@ describe('the verdict', () => {
 		const h = new Headers({ 'cache-control': 'public, max-age=60' });
 		write_verdict(h, { row: 'personal', keyed: [], grant: null, app: null, cap: Infinity });
 		expect(h.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('an answer that read a per-visitor vary is private, with or without a page store', () => {
+		for (const grant of ['null', 'grant', 'refused'] as const)
+			for (const app of ['none', 'set', 'closed'] as const)
+				expect(VERDICT.decide(ask({ varies: 'per_visitor', grant, app }))).toMatch(
+					grant !== 'null' && app === 'none' ? /^no_store$/ : /^private$/
+				);
+	});
+
+	it('a per-visitor answer a page store saw, with no cache-control of the app, stays private, no-store', () => {
+		model();
+		for (const grant of ['refused', { sMaxage: 300, tags: [], headers: {} }] as const) {
+			const request = req();
+			app_vary(request, 'u:x');
+			facts_of(request).grant = grant;
+			const event = { request, url: new URL(request.url) } as unknown as RequestEvent;
+			const res = answer(event, new Response('page'));
+			expect(res.headers.get('cache-control')).toBe('private, no-store');
+		}
+	});
+
+	it('a per-visitor answer the app made public leaves private, max-age=0, its targeted fields dropped', () => {
+		model();
+		for (const grant of [null, 'refused'] as const) {
+			const request = req();
+			app_vary(request, 'u:x');
+			facts_of(request).grant = grant;
+			const event = { request, url: new URL(request.url) } as unknown as RequestEvent;
+			const res = answer(
+				event,
+				new Response('page', {
+					headers: { 'cache-control': 'public, s-maxage=3600', 'cdn-cache-control': 'max-age=3600' }
+				})
+			);
+			expect(res.headers.get('cache-control')).toBe('private, max-age=0');
+			expect(res.headers.has('cdn-cache-control')).toBe(false);
+		}
+	});
+
+	it('a vary the same for every request leaves the app headers, and a grant of it is public, capped at its changesAt', () => {
+		const soon = Date.now() + 30_000;
+		const owner: VaryOwner = {
+			prefix: 'pf:',
+			recompute: () => 'on',
+			carrier: () => ({ same: true }),
+			changesAt: () => soon
+		};
+		model({ registry: registry({ owners: [owner] }) });
+		const leave = (grant: Parameters<typeof write_verdict>[1]['grant'] | 'refused') => {
+			const request = req();
+			app_vary(request, 'pf:panel', 'on');
+			facts_of(request).grant = grant;
+			const event = { request, url: new URL(request.url) } as unknown as RequestEvent;
+			return answer(
+				event,
+				new Response('page', {
+					headers: grant === null ? { 'cache-control': 'public, s-maxage=3600' } : {}
+				})
+			);
+		};
+		expect(leave(null).headers.get('cache-control')).toBe('public, s-maxage=3600');
+		const granted = leave({ sMaxage: 300, sie: 600, headers: {}, tags: [], until: soon });
+		expect(granted.headers.get('cache-control')).toBe('public, s-maxage=30, stale-if-error=30');
+		expect(granted.headers.has('vary')).toBe(false);
 	});
 
 	it('a keyed answer is private unless its edge proved it, on every answer path', () => {

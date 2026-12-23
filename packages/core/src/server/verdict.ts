@@ -8,6 +8,13 @@
  *
  * - An answer that persists state is `private, no-store`.
  * - An app with no varies, no persisted state and no page store gets its headers as it set them.
+ * - An answer that read a per-visitor vary is private, with or without a page store. It keeps a
+ *   `max-age` only when the app itself said `private`; otherwise it is `private, max-age=0`. One
+ *   a page store saw, where the app set no `cache-control`, is `private, no-store`. It loses every
+ *   targeted cache field, since no cache can key what it read.
+ * - A vary that is the same for every request is neither keyed nor per-visitor (its carrier says
+ *   `same`). An answer that read only such varies takes the row of an answer that read none, and
+ *   a grant's lifetimes stop at their earliest `changesAt`.
  * - A keyed answer is public only when the edge that forwarded it proved every keyed vary origin
  *   read, with equal values and equal source hashes, on a connection whose edge proof held. A
  *   keyed answer is private unless its edge proved it, on every answer path. When the value an
@@ -19,9 +26,10 @@
  *   the answer carries `max-age=0`. A public answer never carries `Vary: Cookie`.
  * - A private keyed answer's `Vary` names what its keyed varies were read from, and nothing else.
  *   It keeps the app's `max-age` only when every keyed vary came from a cookie or the listed query.
+ *   A per-visitor read beside them takes it to `max-age=0`.
  *   A keyed private answer keeps the `max-age` the app set before any plugin ran.
  * - No lifetime the verdict writes, fresh or stale, reaches past the earliest `changesAt` of the
- *   keyed varies.
+ *   keyed varies, or of the same ones.
  *
  * No stage after the verdict makes a private answer public. It is the last thing written. An
  * answer whose headers cannot be changed is rebuilt before core writes its headers.
@@ -37,8 +45,8 @@ import type { VidMint } from '../plugin/owners.ts';
 /** The verdict's rows. */
 export type VerdictRow = 'personal' | 'unchanged' | 'granted' | 'no_store' | 'proved' | 'private';
 
-/** The one table: which row an answer takes. `varies`: what it read (`keyed` counts a URL with a
- *  listed query parameter); `proved`: the edge's proof covers every keyed vary and the resource;
+/** The one table: which row an answer takes. `varies`: what it read (`per_visitor` wins over
+ *  `keyed`, and `keyed` counts a URL with a listed query parameter); `proved`: the edge's proof covers every keyed vary and the resource;
  *  `app`: the app's own `cache-control` (`closed`: it already said `private` or `no-store`). */
 export type VerdictAsk = {
 	personal: boolean;
@@ -58,6 +66,8 @@ export const VERDICT: Decisions<VerdictAsk, VerdictRow> = decisions({
 	} as const,
 	decide: (i): VerdictRow => {
 		if (i.personal) return 'personal';
+		if (i.varies === 'per_visitor')
+			return i.grant !== 'null' && i.app === 'none' ? 'no_store' : 'private';
 		if (i.varies === 'keyed')
 			return i.grant === 'grant' && i.proved && i.app !== 'closed' ? 'proved' : 'private';
 		if (i.grant === 'null') return 'unchanged';
@@ -67,13 +77,14 @@ export const VERDICT: Decisions<VerdictAsk, VerdictRow> = decisions({
 });
 
 /** Where a keyed vary's value came from, as a browser's cache sees it: a cookie (a whole one, an
- *  entry of one, a program over one), a header, the URL's listed query, or nothing the request
- *  carries (an origin-only rule). */
+ *  entry of one, a program over one), a header, the URL's listed query, nothing the request
+ *  carries (an origin-only rule), or a per-visitor read (`visitor`: nothing a `Vary` can name). */
 export type KeyedFrom =
 	| { kind: 'cookie' }
 	| { kind: 'header'; name: string }
 	| { kind: 'query' }
-	| { kind: 'bare' };
+	| { kind: 'bare' }
+	| { kind: 'visitor' };
 
 /** One keyed vary of an answer, with what its owner says of it. */
 export interface KeyedVary {
@@ -183,12 +194,13 @@ export function seconds_until(t: number, now: number): number {
 /** Everything the verdict writes from. */
 export interface VerdictInput {
 	readonly row: VerdictRow;
-	/** The answer's keyed varies (the listed query among them, as `query`). */
+	/** The answer's keyed varies (the listed query among them, as `query`, and a per-visitor read
+	 *  as `visitor`). */
 	readonly keyed: readonly KeyedFrom[];
 	readonly grant: Grant | null;
 	/** The app's `cache-control`, as recorded before any plugin ran. */
 	readonly app: string | null;
-	/** Seconds before the earliest `changesAt` of the keyed varies (Infinity: none). */
+	/** Seconds before the earliest `changesAt` of the keyed and same varies (Infinity: none). */
 	readonly cap: number;
 }
 
@@ -206,7 +218,7 @@ export function write_verdict(headers: Headers, v: VerdictInput): void {
 			return;
 		case 'granted': {
 			const g = v.grant!;
-			headers.set('cache-control', join(public_lifetimes(g, Infinity, false)));
+			headers.set('cache-control', join(public_lifetimes(g, v.cap, false)));
 			for (const [k, val] of Object.entries(g.headers)) headers.set(k, val);
 			return;
 		}
@@ -225,7 +237,9 @@ export function write_verdict(headers: Headers, v: VerdictInput): void {
 			return;
 		}
 		case 'private': {
-			const outside = v.keyed.some((k) => k.kind === 'header' || k.kind === 'bare');
+			const outside =
+				v.keyed.some((k) => k.kind === 'header' || k.kind === 'bare') ||
+				(v.keyed.some((k) => k.kind === 'visitor') && app_said(v.app) !== 'closed');
 			const kept = directives(v.app).filter(
 				([n]) =>
 					n !== 'public' &&

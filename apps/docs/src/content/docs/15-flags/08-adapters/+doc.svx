@@ -99,6 +99,28 @@ If the service answers `hero: 'bolder'` and `hero` only declares `control` and `
 
 `needs` says what the context must hold before the call: `'none'`, `'identity'` (the default) or `'traits'`. With `'traits'`, every `context` adapter runs first.
 
+### request
+
+Some adapters answer the same for every visitor: a config service your platform team flips, rules kept in memory by a `changes` stream. Say so with `request: false`, and a flag only adapters like that answer can be cached once for everyone ([Flags the same for everyone](/docs/flags/caching#shared-flags)).
+
+```ts title=src/lib/server/flags/platform.ts
+import { defineAdapter } from '@ogygia/flags';
+import { config } from './config'; // kept up to date by your config service
+
+export const platform = defineAdapter({
+  name: 'platform',
+  decide: {
+    local: true,
+    +++request: false+++,
+    handles: { prefix: 'pf-' },
+    run: (queries) =>
+      Object.fromEntries(queries.map((q) => [q.name, config.get(q.name) ?? false]))
+  }
+});
+```
+
+An adapter with `request: false` can't look at the request. Its `run` can't read `io.cookie`, `io.event`, `ctx.event`, `ctx.url` or `ctx.identity`. On the dev server a read throws [`flags_adapter_read_request`](/e/flags_adapter_read_request), so the adapter gives no answer and the flag moves on down the order. In production the read answers, the server warns once per adapter, and that decision counts as per visitor, so its page is private. A `when`, or a `needs` other than `'none'`, throws the same code when the instance is defined.
+
 ### Batching and the budget
 
 A page can read a dozen flags from different loads, and you don't want a dozen calls to the flag service. So a remote `decide` is batched for the whole request, including any requests made on its behalf, like a federation fragment ([Request chains](/docs/core/request-model#request-chains)). Reads in one tick share one call per adapter. A query that arrives while a call is out waits for the next call, so it's never lost. When there are more queries than `batch.max`, they're split into several calls in the same tick.

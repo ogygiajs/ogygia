@@ -55,4 +55,18 @@ ImmutableRebuilt(changes, immutable, rebuilt) == (changes /\ immutable) => rebui
 
 \* "An app with no varies, no persisted state and no page store gets its headers as it set them."
 UnchangedWithoutOptIn(opted, untouched) == ~opted => untouched
+
+\* "An answer that read a per-visitor vary is private, with or without a page store." "It keeps a
+\* `max-age` only when the app itself said `private`." "One a page store saw, where the app set no
+\* `cache-control`, is `private, no-store`."
+PerVisitorNeverPublic(per_visitor, open, private, max_age, app_private, seen, no_store) ==
+    per_visitor =>
+        /\ ~open /\ private
+        /\ app_private \/ max_age = 0 \/ no_store
+        /\ seen => no_store
+
+\* "A vary that is the same for every request is neither keyed nor per-visitor." A page store's
+\* grant of an answer that read only such a vary, where the app did not say `private` itself, is
+\* kept by shared caches.
+SameVaryShared(granted, open) == granted => open
 ====

@@ -493,6 +493,12 @@ export interface LocalDecide<T> {
 	 *  `flags_adapter_failed` (dev throws). */
 	readonly local: true;
 	readonly handles?: Handles;
+	/** `false`: the answers don't depend on the request, so they are the same for every visitor at
+	 *  one time. A flag only such adapters decide, with no split, rule, eligibility or holdout, is
+	 *  shared by every cache. `run` may not read `io.cookie`, `io.event`, `ctx.event`, `ctx.url` or
+	 *  `ctx.identity` (`flags_adapter_read_request`: dev throws; production says it and decides per
+	 *  visitor), and the adapter may have no `when` and no `needs` but `'none'`. */
+	readonly request?: false;
 	/** Default 'identity'. */
 	readonly needs?: Needs;
 	run(queries: readonly Query[], ctx: EvalContext<T>, io: AdapterIO): Answers;
@@ -500,6 +506,12 @@ export interface LocalDecide<T> {
 export interface RemoteDecide<T> {
 	readonly local?: false;
 	readonly handles?: Handles;
+	/** `false`: the answers don't depend on the request, so they are the same for every visitor at
+	 *  one time. A flag only such adapters decide, with no split, rule, eligibility or holdout, is
+	 *  shared by every cache. `run` may not read `io.cookie`, `io.event`, `ctx.event`, `ctx.url` or
+	 *  `ctx.identity` (`flags_adapter_read_request`: dev throws; production says it and decides per
+	 *  visitor), and the adapter may have no `when` and no `needs` but `'none'`. */
+	readonly request?: false;
 	readonly needs?: Needs;
 	/** In ms, default 200. */
 	readonly timeout?: number;

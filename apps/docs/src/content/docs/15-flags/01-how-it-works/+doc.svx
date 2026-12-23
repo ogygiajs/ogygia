@@ -67,7 +67,7 @@ A keyed read is what lets a page under a test be cached. The page store and the 
 | An edge in front | One copy per value of the flags listed in `og-vary` that the edge can find | A copy is public only when the edge proved, on a connection with its client certificate, that it looked up its cache by every keyed value, with the values your server read ([Edge proof](/docs/core/caching#edge-proof)). |
 | The browser | Nothing fresh for a keyed public page | Core sends `max-age=0` on a keyed public answer. |
 
-An edge can only decide a flag on its own when the flag is *pure*: no vendor can answer it, its declaration has no function, and it buckets on the browser. For those, the edge runs `decidePure` over `og-vid`. A flag that isn't pure, such as one a vendor decides or one with a `rule`, can still be cached at your server, but an edge can't find its value, so a page that reads one is private at the edge. [Caching](/docs/flags/caching) has the details.
+An edge can only decide a flag on its own when the flag is *pure*: no vendor can answer it, its declaration has no function, and it buckets on the browser. For those, the edge runs `decidePure` over `og-vid`. A flag that isn't pure, such as one a vendor decides or one with a `rule`, can still be cached at your server, but an edge can't find its value, so a page that reads one is private at the edge. A flag only `request: false` adapters answer is different: it's the same for every visitor, so it doesn't make a page private at all. [Caching](/docs/flags/caching) has the details.
 
 The one cookie flags writes, `og-a`, holds only what an edge can't work out for itself: assignments, vendor decisions and other sticky decisions that aren't pure. A pure decision is never recorded, because its stickiness comes from `og-vid`. A response that writes `og-a` is `private, no-store`, since a response that sets a cookie can't be shared.
 
@@ -84,7 +84,7 @@ The decision order, the experiment split, `og-a`, adapter batching and a browser
 
 ## Limits
 
-- A flag a vendor or a function decides is never decided at an edge. A page that reads one is private there, and a first visit to it reaches your server.
+- A flag a vendor or a function decides is never decided at an edge. A page that reads one is private there, and a first visit to it reaches your server, unless every adapter that answers it says `request: false` and it has no split ([Flags the same for everyone](/docs/flags/caching#shared-flags)).
 - A page that reads an `identity: 'user'` flag is private at an edge.
 - A vendor kill switch reaches edge copies through a purge when the vendor pushes [`changes`](/docs/flags/adapters#changes), and otherwise when the copy expires. It doesn't reach a page the browser keeps privately until its `max-age` ends.
 - Kit's client-side navigations fetch `__data.json`, which is never a view. In an app on Kit's client router, every navigation after the first document goes uncounted unless you [track it](/docs/flags/exposures#what-is-counted).

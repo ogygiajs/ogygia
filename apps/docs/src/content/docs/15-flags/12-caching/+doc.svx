@@ -19,16 +19,38 @@ Before the page store serves a stored page, it asks the flags instance to decide
 
 | Read | Keyed |
 | --- | --- |
-| A declared flag, decided by any step but an override | yes: the instance decides it again from the request |
+| A declared flag, decided by any step but an override | yes: the instance decides it again from the request (a flag [the same for everyone](#shared-flags) doesn't make the page private) |
 | A sticky assignment | yes: by its `og-a` entry |
 | A non-sticky assignment | no: its spec exists only in the render |
 | A forced variant (`og-exp`, a QA link), and every read on an `og-as` request | no |
 
-A read that isn't keyed is *per visitor*: the page is that visitor's alone. It's sent with `private, no-store` and never stored.
+A read that isn't keyed is *per visitor*: the page is that visitor's alone. It's sent with `private, max-age=0` whatever `cache-control` your page set (`private, no-store` when a page store saw it and your page set none), and it's never stored.
 
 A keyed read is decided again for every request, and it can come out differently. Say an adapter timed out this time and the flag's own split answered instead. Then the page store serves the copy for that value, or renders one if it has none.
 
 Adapters cost time on a page store lookup too. A flag decided by a remote adapter calls that adapter before the stored copy is served. A pure flag, a stored entry or a rule over traits read from the request costs microseconds.
+
+## Flags the same for everyone {#shared-flags}
+
+Some flags aren't about the visitor at all. A maintenance banner, a feature you switch on for everyone at once, a setting your platform team flips in a config service. Every visitor gets the same answer, so a page that reads one could be kept once for everyone, by your CDN too.
+
+Flags can't tell that by looking: an adapter that answers a flag might read the visitor's cookies. So the adapter says it with [`request: false`](/docs/flags/adapters#request). A flag is the same for everyone when every adapter that could answer it says `request: false`, and its declaration has no split or weights, `rule`, `target`, `eligible`, layer, traffic or holdout. `flags.flag('pf-panel')`, answered by such an adapter, is one:
+
+```ts title=src/lib/server/flags.ts
+import { defineFlags } from '@ogygia/flags';
+import { platform } from './flags/platform'; // decide: { request: false, … }
+
+export const flags = defineFlags({ id: 'main', adapters: [platform] });
+export const panel = flags.flag('pf-panel');
+```
+
+A page that reads only flags like that keeps the `cache-control` your app set. With a page store, it gets the store's public grant, the same as a page that read no flag. The read is still recorded with its value, so the page store keeps one copy per answer and hands out the right one as soon as the answer changes.
+
+An override still decides per visitor. A tester whose QA link forces `pf-panel` gets a private page, and nobody else sees it.
+
+When the answer changes, copies outside your server have to go. With a page store, an adapter's [`changes`](/docs/flags/adapters#changes) stream, or `store.evict({ varies: [panel.vary] })`, evicts every stored page that read the flag and purges what the page store filed at the edge under that flag. A `schedule` caps how long any copy is kept, as it does for every flag.
+
+Without a page store, ogygia keeps no copy, so it has nothing to evict. Your CDN keeps the page as long as your `cache-control` says. Purge it with your CDN's own tools when you flip the flag, or wire a page store.
 
 ## Server islands {#server-islands}
 

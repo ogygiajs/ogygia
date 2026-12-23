@@ -35,7 +35,7 @@ import type {
 	Step,
 	TraitSchemas
 } from './types.ts';
-import { cookie_of, said, said_warning } from './util.ts';
+import { cookie_of, is_dev, said, said_warning } from './util.ts';
 
 /** What a built-in adapter reads its chain by: the session behind an `io`. */
 export const SESSION: unique symbol = Symbol.for('ogygia.flags.session');
@@ -124,11 +124,15 @@ const BATCH = $machine<BATCH_STATES>()({
 });
 
 type Outcome = Extract<Step, { adapter: string }>['outcome'];
+type Called = { answer: Answer | undefined; outcome: Outcome; ms: number; read: string | null };
+
 /** A query waiting in a batch, and how it settles. */
 export type Asked = {
 	readonly q: Query;
-	settle: (r: { answer: Answer | undefined; outcome: Outcome; ms: number }) => void;
+	settle: (r: Called) => void;
 };
+
+type Guarded = { readonly ctx: EvalContext<never>; readonly io: AdapterIO; read: string | null };
 
 /** One batch: its machine and the queries it carries. */
 export interface Batch {
@@ -427,15 +431,18 @@ export class Session {
 		const done = (
 			variant: string,
 			by: DecidedBy,
-			more: Partial<Decision> = {}
+			more: Partial<Decision> = {},
+			read: string | null = null
 		): { decision: Decision; trail: readonly Step[] } => {
 			const qa = this.qa();
-			const recomputable = RECOMPUTE.decide({
-				by,
-				kind: d.kind === 'assignment' ? 'assignment' : 'declared',
-				sticky: d.sticky,
-				qa
-			});
+			const recomputable =
+				read === null &&
+				RECOMPUTE.decide({
+					by,
+					kind: d.kind === 'assignment' ? 'assignment' : 'declared',
+					sticky: d.sticky,
+					qa
+				});
 			const out = decision(d, variant, by, {
 				value: d.fallback,
 				...more,
@@ -507,11 +514,12 @@ export class Session {
 				trail?.push({ adapter: a.name, outcome: 'when-false' });
 				continue;
 			}
-			const ctx = await this.context(dc.needs ?? 'identity');
+			const ctx = await this.context(dc.request === false ? 'none' : (dc.needs ?? 'identity'));
 			const canned = this.test?.answers?.[a.name];
 			let answer: Answer | undefined;
 			let outcome: Outcome;
 			let ms = 0;
+			let read: string | null = null;
 			if (canned) {
 				answer = canned[d.name];
 				outcome = answer === undefined ? 'no-answer' : 'answered';
@@ -519,11 +527,13 @@ export class Session {
 				const r = this.#local(a, dc as LocalDecide<never>, q, ctx);
 				answer = r.answer;
 				outcome = r.outcome;
+				read = r.read;
 			} else {
 				const r = await this.#enqueue(a, dc as RemoteDecide<never>, q, ctx);
 				answer = r.answer;
 				outcome = r.outcome;
 				ms = r.ms;
+				read = r.read;
 			}
 			if (answer === undefined) {
 				trail?.push({ adapter: a.name, outcome, ...(ms ? { ms } : {}) });
@@ -548,14 +558,19 @@ export class Session {
 					warn('flags_holdout_ignored', { adapter: a.name, flag: d.name })
 				);
 			const value = r.has_value ? await this.#value(d, r.value) : d.fallback;
-			return done(r.variant, by, {
-				adapter: a.name,
-				value,
-				...(r.reason ? { reason: r.reason } : {}),
-				...(r.vendorId ? { vendorId: r.vendorId } : {}),
-				...(r.meta ? { answerMeta: r.meta } : {}),
-				...(d.meta ? { queryMeta: d.meta } : {})
-			});
+			return done(
+				r.variant,
+				by,
+				{
+					adapter: a.name,
+					value,
+					...(r.reason ? { reason: r.reason } : {}),
+					...(r.vendorId ? { vendorId: r.vendorId } : {}),
+					...(r.meta ? { answerMeta: r.meta } : {}),
+					...(d.meta ? { queryMeta: d.meta } : {})
+				},
+				read
+			);
 		}
 		const needs_ctx = d.rule !== undefined || d.eligible !== undefined || d.shape.t === 'target';
 		const ctx = needs_ctx ? await this.context('traits') : undefined;
@@ -605,13 +620,16 @@ export class Session {
 		dc: LocalDecide<never>,
 		q: Query,
 		ctx: EvalContext<never>
-	): { answer: Answer | undefined; outcome: Outcome } {
+	): { answer: Answer | undefined; outcome: Outcome; read: string | null } {
 		const t0 = clock.mono();
+		const g = dc.request === false ? this.#guard(a, ctx, this.scope.signal) : null;
 		try {
-			const out = this.inst.app.unobserved(() => dc.run([q], ctx, this.io(this.scope.signal)));
+			const out = this.inst.app.unobserved(() =>
+				dc.run([q], g?.ctx ?? ctx, g?.io ?? this.io(this.scope.signal))
+			);
 			if (out && typeof (out as { then?: unknown }).then === 'function') {
 				said_warning('flags_adapter_failed', { adapter: a.name });
-				return { answer: undefined, outcome: 'failed' };
+				return { answer: undefined, outcome: 'failed', read: null };
 			}
 			this.inst.health.ok(`${a.name}:failed`);
 			this.inst.metric({
@@ -622,7 +640,11 @@ export class Session {
 				outcome: 'ok'
 			});
 			const answer = out?.[q.name];
-			return { answer, outcome: answer === undefined ? 'no-answer' : 'answered' };
+			return {
+				answer,
+				outcome: answer === undefined ? 'no-answer' : 'answered',
+				read: g?.read ?? null
+			};
 		} catch (e) {
 			this.inst.health.once(`${a.name}:failed`, () =>
 				warn('flags_adapter_failed', { adapter: a.name }, e)
@@ -634,8 +656,50 @@ export class Session {
 				ms: clock.mono() - t0,
 				outcome: 'failed'
 			});
-			return { answer: undefined, outcome: 'failed' };
+			return { answer: undefined, outcome: 'failed', read: null };
 		}
+	}
+
+	/** The context and `io` of one call of the `request: false` adapter `a`. */
+	#guard(a: Adapter, ctx: EvalContext<never>, signal: AbortSignal): Guarded {
+		const plain = this.io(signal);
+		const g: { ctx: EvalContext<never>; io: AdapterIO; read: string | null } = {
+			ctx,
+			io: plain,
+			read: null
+		};
+		const reads = <R>(what: string, value: () => R): R => {
+			g.read ??= what;
+			if (is_dev()) said('flags_adapter_read_request', { adapter: a.name, read: what });
+			else
+				this.inst.health.once(`${a.name}:request`, () =>
+					said('flags_adapter_read_request', { adapter: a.name, read: what })
+				);
+			return value();
+		};
+		g.ctx = {
+			get identity() {
+				return reads('`ctx.identity`', () => ctx.identity);
+			},
+			traits: ctx.traits,
+			get url() {
+				return reads('`ctx.url`', () => ctx.url);
+			},
+			now: ctx.now,
+			get event() {
+				return reads('`ctx.event`', () => ctx.event);
+			}
+		};
+		g.io = {
+			get event() {
+				return reads('`io.event`', () => plain.event);
+			},
+			signal,
+			cookie: (name) => reads(`\`io.cookie('${name}')\``, () => plain.cookie(name)),
+			once: <R>(key: string, work: () => Promise<R>) => plain.once(key, work),
+			[SESSION]: this
+		} as AdapterIO;
+		return g;
 	}
 
 	/** Asks a non-local adapter through its batch (§5.5). */
@@ -644,7 +708,7 @@ export class Session {
 		dc: RemoteDecide<never>,
 		q: Query,
 		ctx: EvalContext<never>
-	): Promise<{ answer: Answer | undefined; outcome: Outcome; ms: number }> {
+	): Promise<Called> {
 		if (this.budget.$kind === 'unset') {
 			this.budget.$go('running');
 			this.scope.timeout(() => this.spend(), this.inst.budget);
@@ -713,6 +777,7 @@ export class Session {
 		ctx: EvalContext<never>
 	): Promise<void> {
 		const t0 = clock.mono();
+		let g: Guarded | null = null;
 		const settle = (answers: Answers | undefined, outcome: Outcome) => {
 			const ms = clock.mono() - t0;
 			for (const x of asks) {
@@ -720,7 +785,8 @@ export class Session {
 				x.settle({
 					answer,
 					outcome: answer === undefined && outcome === 'answered' ? 'no-answer' : outcome,
-					ms
+					ms,
+					read: g?.read ?? null
 				});
 			}
 		};
@@ -751,15 +817,16 @@ export class Session {
 		};
 		try {
 			const r = $await(
-				child.task((signal) =>
-					this.inst.app.unobserved(() =>
+				child.task((signal) => {
+					g = dc.request === false ? this.#guard(a, ctx, signal) : null;
+					return this.inst.app.unobserved(() =>
 						dc.run(
 							asks.map((x) => x.q),
-							ctx,
-							this.io(signal)
+							g?.ctx ?? ctx,
+							g?.io ?? this.io(signal)
 						)
-					)
-				),
+					);
+				}),
 				gave_up()
 			);
 			child.close();
@@ -920,7 +987,8 @@ export function session_of_io(io: object): Session | undefined {
 	return (io as { [SESSION]?: Session })[SESSION];
 }
 
-function handles(h: LocalDecide<never>['handles'], q: Query): boolean {
+/** Whether a decider whose `handles` is `h` handles the query `q`. */
+export function handles(h: LocalDecide<never>['handles'], q: Query): boolean {
 	if (h === undefined) return true;
 	if (typeof h === 'function') return h(q);
 	if ('prefix' in h) return q.name.startsWith(h.prefix);

@@ -97,12 +97,12 @@ describe("an owner's headers", () => {
 		expect(calls.get(event.request)).toBe(1);
 	});
 
-	it('a per-visitor answer the verdict leaves unchanged carries the owner header', async () => {
+	it('a per-visitor answer the verdict makes private carries the owner header', async () => {
 		const { owner, app, calls } = counting_owner();
 		const h = handle({ vary: { owners: [ownerHandle(owner)] } });
 		const { res, event } = await serve(h, '/pv', (e) => app().vary(e.request, 't:x'));
 		expect(res.headers.get('x-t')).toBe('t:x=?');
-		expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+		expect(res.headers.get('cache-control')).toBe('private, max-age=0');
 		expect(calls.get(event.request)).toBe(1);
 	});
 

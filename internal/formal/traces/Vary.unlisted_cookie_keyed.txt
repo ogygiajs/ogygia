@@ -6,7 +6,7 @@ It breaks UnlistedStaysPerVisitor.
      listed = {}
      reg = [at |-> "none", owners |-> 0]
      fc = "none"
-     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, asked |-> "a", got |-> "a"]
+     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
      listq = FALSE
 2. Wire.
      reg: [at |-> "none", owners |-> 0]
@@ -17,5 +17,5 @@ It breaks UnlistedStaysPerVisitor.
      reqs: <<>>
        -> <<[hero |-> "a", other |-> "a", lq |-> FALSE, resq |-> FALSE, ek |-> <<"a">>]>>
 4. Read.
-     last: [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, asked |-> "a", got |-> "a"]
-       -> [listed |-> FALSE, kind |-> "read", noted |-> TRUE, valued |-> TRUE, keyed |-> TRUE, recomputes |-> TRUE, carried |-> TRUE, qvary |-> FALSE, asked |-> "a", got |-> "a"]
+     last: [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
+       -> [listed |-> FALSE, kind |-> "read", noted |-> TRUE, valued |-> TRUE, keyed |-> TRUE, recomputes |-> TRUE, carried |-> TRUE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]

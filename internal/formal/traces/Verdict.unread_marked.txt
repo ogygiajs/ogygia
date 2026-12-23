@@ -1,10 +1,10 @@
-Verdict, with the planted bug per_visitor_marked: an answer that read only per-visitor inputs, with no page store, is made `private, no-store`, so an app that opted into nothing gets other headers
+Verdict, with the planted bug unread_marked: an answer that read nothing, with no page store, is made `private, no-store`, so an app that opted into nothing gets other headers
 It breaks UnchangedWithoutOptIn.
 
 1. It starts.
      done = FALSE
      final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
-     i = [key |-> "perv", query |-> "none", edge |-> "equal", grant |-> "null", app |-> "none", targeted |-> FALSE, resp |-> "immutable", soon |-> FALSE]
+     i = [key |-> "nokey", query |-> "none", edge |-> "equal", grant |-> "null", app |-> "none", targeted |-> FALSE, resp |-> "plain", soon |-> FALSE]
      rebuilt = FALSE
      writers = {}
      verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
@@ -13,8 +13,6 @@ It breaks UnchangedWithoutOptIn.
        -> TRUE
      final: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
        -> [cc |-> [vis |-> "nostore", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
-     rebuilt: FALSE
-       -> TRUE
      writers: {}
        -> {"core"}
      verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]

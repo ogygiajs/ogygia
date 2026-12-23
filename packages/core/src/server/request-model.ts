@@ -592,6 +592,7 @@ export function answer(event: RequestEvent, response: Response): Response {
 	const reads = facts.reads;
 	const keyed: KeyedVary[] = [];
 	const from: KeyedFrom[] = [];
+	const same_changes: number[] = [];
 	let per_visitor = false;
 	for (const [name, value] of reads.varies) {
 		if (value === null || !registry.keyed(name)) {
@@ -600,15 +601,29 @@ export function answer(event: RequestEvent, response: Response): Response {
 		}
 		const owner = registry.owner(name);
 		const carrier = registry.carrier(name);
-		keyed.push({ name, value, carrier, changesAt: owner?.changesAt?.(name, value) ?? Infinity });
+		const changesAt = owner?.changesAt?.(name, value) ?? Infinity;
+		if (carrier?.same === true) {
+			same_changes.push(changesAt);
+			continue;
+		}
+		keyed.push({ name, value, carrier, changesAt });
 		from.push(...keyed_from(carrier));
 	}
+	if (reads.perVisitor !== null) per_visitor = true;
+	if (per_visitor) from.push({ kind: 'visitor' });
 	const url = event.url;
 	const query = registry.listedQuery(url);
 	const listed = query.listed.length > 0;
 	if (listed) from.push({ kind: 'query' });
 	const grant = facts.grant;
-	if (lines.length === 0 && keyed.length === 0 && !listed && grant === null && !facts.edgeTarget)
+	if (
+		lines.length === 0 &&
+		keyed.length === 0 &&
+		!per_visitor &&
+		!listed &&
+		grant === null &&
+		!facts.edgeTarget
+	)
 		return with_headers(response, added);
 
 	const recorded = facts.appCacheControl;
@@ -622,8 +637,8 @@ export function answer(event: RequestEvent, response: Response): Response {
 		unlisted: query.unlisted.length > 0
 	});
 	let varies: VerdictAsk['varies'] = 'none';
-	if (keyed.length > 0 || listed) varies = 'keyed';
-	else if (per_visitor || reads.perVisitor !== null) varies = 'per_visitor';
+	if (per_visitor) varies = 'per_visitor';
+	else if (keyed.length > 0 || listed) varies = 'keyed';
 	let granted: VerdictAsk['grant'] = 'grant';
 	if (grant === null) granted = 'null';
 	else if (grant === 'refused') granted = 'refused';
@@ -636,7 +651,13 @@ export function answer(event: RequestEvent, response: Response): Response {
 	});
 	if (row === 'unchanged' && lines.length === 0 && !facts.edgeTarget)
 		return with_headers(response, added);
-	if (RULES && row === 'private' && app !== null && /(^|,)\s*public\s*(,|$)/i.test(app))
+	if (
+		RULES &&
+		row === 'private' &&
+		(keyed.length > 0 || listed) &&
+		app !== null &&
+		/(^|,)\s*public\s*(,|$)/i.test(app)
+	)
 		note_keyed_public_narrowed(`${url.pathname}: cache-control: ${app}`);
 
 	let out = headers_writable_or_rebuilt(response);
@@ -650,10 +671,11 @@ export function answer(event: RequestEvent, response: Response): Response {
 			);
 	}
 	const earliest_change =
-		keyed.length > 0 || listed
+		keyed.length > 0 || listed || same_changes.length > 0
 			? Math.min(
 					grant !== null && grant !== 'refused' ? (grant.until ?? Infinity) : Infinity,
-					...keyed.map((k) => k.changesAt)
+					...keyed.map((k) => k.changesAt),
+					...same_changes
 				)
 			: Infinity;
 	const cap = seconds_until(earliest_change, clock.wall());
@@ -691,6 +713,7 @@ function watch_after_public(request: Request, cc: string, keyed: readonly KeyedV
 		const registry = current_registry();
 		for (const [name, value] of facts_of(request).reads.varies) {
 			if (had.has(name) || value === null || registry?.keyed(name) !== true) continue;
+			if (registry.carrier(name)?.same === true) continue;
 			const route = route_of(request);
 			after_public_said.once(`${route} ${name}`, () =>
 				warn('keyed_after_public_headers', { vary: name, cacheControl: cc, route })

@@ -404,8 +404,8 @@ state graph, and after each step compares what the code shows with the design's 
 | IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`) | 11994  | 20639 | 34981  | 12983 |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 names, 2 domains, 2 writes, 2 answers, 1 state       | 7917   | 15188 | 23340  | 13728 |
-| Vary              | `packages/core/test/formal-vary.test.ts`                          | 2 requests, 5 kinds of read, 1 or 2 owners             | 2524   | 14588 | 82140  | 21903 |
-| Verdict           | `packages/core/test/formal-verdict.test.ts`                       | every answer the design sets up, one step each         | 13608  | 6804  | 0      | 6804  |
+| Vary              | `packages/core/test/formal-vary.test.ts`                          | 2 requests, 5 kinds of read, 1 or 2 owners             | 2892   | 19508 | 129108 | 30517 |
+| Verdict           | `packages/core/test/formal-verdict.test.ts`                       | every answer the design sets up, one step each         | 19872  | 9936  | 0      | 9936  |
 | View              | `packages/core/test/formal-view.test.ts`                          | 1 request, its records delivered, lost or not          | 174    | 172   | 132    | 88    |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 11372 | 15946  | 13052 |
@@ -693,8 +693,8 @@ The request model's rigs, Vary, Verdict and View, run in core's `node` project t
 owner registry (`packages/core/src/plugin/owners.ts`) and read set (`ReadSet.vary`,
 `observe_reads`): the handle made with one flags owner or two of one prefix, requests, a render's
 reads (a listed or unlisted cookie and header, the flag, a value no owner recomputes, the URL) and
-a warm request; the flags owner is the rig's stand-in, so its carrier and inputs bugs
-(`whole_cookie_key`, `inputs_drift`) are unseen here. Verdict's walks core's answer path
+a warm request; the flags owner is the rig's stand-in, so its carrier, inputs and request-guard
+bugs (`whole_cookie_key`, `inputs_drift`, `same_flag_reads_request`) are unseen here. Verdict's walks core's answer path
 (`answer`, `packages/core/src/server/request-model.ts`, and `VERDICT`): each answer the design sets
 up is set up as the app, an owner and the page store would (the facts, the response) and the rig
 compares the headers that left. View's walks origin's view (`watch_view`,
@@ -1918,25 +1918,27 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   `packages/core/src/plugin/reads.ts` and `vary.ts`): the app makes its handle, listing a cookie, a
   header and a query parameter or not, with one flags owner or two that claim its prefix; requests
   come with an `og-a` whose entry is one arm or the other, and a URL with the listed parameter or
-  none; a render reads the cookie, the header, the flag, a value no owner recomputes, or its URL;
+  none; a render reads the cookie, the header, the flag, a flag every decider of which says
+  `request: false` (carried `same`), a value no owner recomputes, or its URL;
   and the page store warms a request from an owner's `inputs`. It says a vary is keyed exactly when
   it was noted with a value and its owner recomputes it (`NotedWithValue`), a handle that serves has
   one owner per vary (`OwnerUnique`), an unlisted cookie or header is per-visitor
   (`UnlistedStaysPerVisitor`), a carrier is given only for a recomputable vary
   (`CarrierOnlyWhenRecomputable`) and tells two requests apart exactly when the vary's values differ
   (`CarrierExact`), a warm request recomputes to the value it was built for (`InputsRoundTrip`), and
-  the resource holds the listed query and notes no vary for it (`ResourceIncludesListedQuery`). 2524
-  states, seven planted bugs; `today` is empty. It does not say: the read set's nesting, a second
+  the resource holds the listed query and notes no vary for it (`ResourceIncludesListedQuery`), and a
+  vary carried `same` was worked out without reading the request (`SameReadsNoRequest`). 2892
+  states, eight planted bugs; `today` is empty. It does not say: the read set's nesting, a second
   value for one vary in one set (`<vary> twice`), `changesAt` (Verdict's), an entry's revisions
   (StoredAssignment's), `vary.inert` and the credential gate, `persist` (CookieCarry's) or `viewed`
   (View's).
 - **Verdict** (`designs/Verdict.tla`, from the core docs' caching page and the JSDoc of `VERDICT`
   in `packages/core/src/server/verdict.ts`): one answer leaves through `owned()`, set up as it is
-  made: what it read (persisted state, nothing, a per-visitor vary alone, or a keyed vary whose edge
-  source is a cookie, a header or none), a listed query parameter and whether `og-key` names that
+  made: what it read (persisted state, nothing, a per-visitor vary alone, a vary the same for every
+  request alone, or a keyed vary whose edge source is a cookie, a header or none), a listed query parameter and whether `og-key` names that
   resource, what `og-key` says of the keyed vary (nothing, its value and source hash on a proved
   connection, another value, another hash, or its value and hash unproved), the page store's grant
-  (none, a grant, refused), the app's own `cache-control` (none, a `max-age`, or `public` with one),
+  (none, a grant, refused), the app's own `cache-control` (none, a `max-age`, `public` with one, or `private` with one),
   whether the proving edge reads a header of its own, its response (mutable, immutable, or a 304),
   and whether a keyed vary's `changesAt` comes soon. It says core alone writes `cache-control`
   (`OneWriter`), nothing after the verdict widens it (`NoWiden`), a keyed answer is public only with
@@ -1944,10 +1946,15 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   `KeyedPrivateByDefault`), a public keyed copy is never fresh in a browser and varies on `og-key`
   alone (`PublicKeyedNotBrowserFresh`, `PublicKeyedVariesOnProof`, `PublicNoVaryCookie`), no
   lifetime passes the earliest `changesAt` (`NoServePastChange`), a private keyed answer's `Vary`
-  names what was read and keeps the app's `max-age` only for cookie and query sources
+  names what was read and keeps the app's `max-age` only for cookie and query sources (a same
+  vary beside them keeps it too)
   (`VaryNamesWhatWasRead`, `AppMaxAgeKept`), persisted state is `private, no-store`
-  (`PersonalPrivate`), immutable headers are rebuilt (`ImmutableRebuilt`), and an app that opted
-  into nothing keeps its headers (`UnchangedWithoutOptIn`). 13608 states, 23 planted bugs; `today`
+  (`PersonalPrivate`), immutable headers are rebuilt (`ImmutableRebuilt`), an answer that read a
+  per-visitor vary is `private, max-age=0` with or without a page store, and `private, no-store`
+  when a page store saw it and the app set nothing (`PerVisitorNeverPublic`),
+  a page store's grant of an answer that read only a vary the same for every request is shared
+  (`SameVaryShared`), and an app that opted into nothing keeps its headers (`UnchangedWithoutOptIn`).
+  19872 states, 27 planted bugs; `today`
   is empty. It does not say: a second keyed vary (each is classified alone, the strictest wins), the
   RFC 9213 fields and `surrogate-control`, the `og-vary` header, the grant's tags, a keyed read after
   public headers left (`keyed_after_public_headers`), or an answer made outside `owned()` (the rule
