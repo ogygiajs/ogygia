@@ -16,7 +16,7 @@ pnpm formal:write    # make the generated machine modules again, after a $machin
 pnpm lint            # includes the check that the generated modules match the code
 ```
 
-CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, a few minutes, so not in the root `pnpm check`; they never run every model again, which `pnpm formal` does just before them) in their own job (`formal models`, beside `check`), then fails when
+CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, a few minutes, so not in the root `pnpm check`; they never run every model again, which `pnpm formal` does just before them) in their own two jobs (`formal models` and `formal runner`, side by side and beside `check`; `formal pass` remembers the pass once both have passed), and the models job fails when
 the traces it wrote differ from the ones committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` runs the match check.
 
 ## What is where
@@ -332,7 +332,11 @@ state graph, and after each step compares what the code shows with the design's 
   `packages/core/src/runtime/rules.ts`, and in `schedule.ts`: `hold_turns` / `give_turn` (the drain
   gives no turn but the one the rig names, through its own bookkeeping, so a turn comes exactly
   where the design takes it), `turn_waiting` and `turn_loading` (a turn asked for, and code in
-  flight holding the islands below the fold, compared once the code settles). Moves are counted
+  flight holding the islands below the fold, compared once the code settles), and in
+  `load-scheduler.ts`: `hold_slots` / `give_slot` (the downloads line starts none of the rig's
+  entries' slots but the one the rig names, so a slot comes exactly where the design takes it) and
+  `slots_of` (each lifetime's slots waiting in the line and the places it holds, compared once the
+  code settles). Moves are counted
   with `observe()`. Islands mounted and let go are counted by the probe itself, per lifetime: its
   effects count a mount, and its own teardown (`$effect.pre`'s cleanup, run when Svelte unmounts
   it) counts each island let go, compared with the design's `app` going from true to false (and a
@@ -374,58 +378,60 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design            | Rig test                                                          | Sizes                                                  | States | Steps | Pairs  | Walks |
-| ----------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ------ | ----- |
-| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 58601  | 9248  |
-| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick      | 470    | 3175  | 21454  | 2766  |
-| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders      | 540    | 840   | 1126   | 792   |
-| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads              | 2283   | 4334  | 6450   | 2880  |
-| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 4432   | 644   |
-| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 4677   | 1319  |
-| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 898    | 1888  | 3365   | 1184  |
-| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423   | 1113  |
-| TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source          | 13871  | 35322 | 84416  | 25252 |
-| BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
-| HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
-| PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                        | 2573   | 9434  | 28126  | 11974 |
-| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice         | 632    | 1422  | 2958   | 1161  |
-| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
-| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers         | 2403   | 3980  | 5161   | 3216  |
-| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
-| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 11372 | 15946  | 13052 |
-| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 10936  | 20057 | 36456  | 20733 |
-| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                    | 2964   | 4690  | 7498   | 2781  |
-| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                 | 1566   | 5028  | 13818  | 6370  |
-| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region              | 334    | 658   | 1128   | 541   |
-| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 2006   | 594   |
-| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 901   | 2336   | 1152  |
-| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival   | 17297  | 36079 | 65611  | 27806 |
-| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 12571  | 5305  |
-| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424   | 1485  |
-| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 947    | 5511  | 24946  | 11931 |
-| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 5496   | 1437  |
-| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 1749   | 495   |
-| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 313   | 415    | 227   |
-| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 254   | 253    | 127   |
-| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 2392   | 900   |
-| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws   | 2993   | 5839  | 10508  | 3638  |
-| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                       | 1466   | 2996  | 6596   | 3512  |
-| OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)         | 1474   | 2488  | 4720   | 1720  |
-| Lock              | `packages/machine/test/formal-lock.node.test.ts`                  | 3 owners, 3 takes or seizes, 3 asks (4: `bug_sizes`)   | 5338   | 15690 | 43008  | 15039 |
-| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                | 1492   | 2651  | 4264   | 1646  |
-| MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn    | 11060  | 47367 | 164948 | 58064 |
-| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                   | 6110   | 11205 | 24487  | 5448  |
-| ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                    | 13429  | 34412 | 102773 | 20373 |
-| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)  | 531    | 1490  | 3181   | 1509  |
-| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)     | 603    | 3152  | 15242  | 2     |
-| FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                           | 111    | 482   | 1762   | 1     |
-| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2618   | 3979  | 5664   | 1327  |
-| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 576    | 512   |
-| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 22799  | 10940 |
-| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 22296  | 4773  |
-| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 22962  | 7209  |
-| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 33018  | 12064 |
-| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks      | 223    | 280   | 301    | 218   |
+| Design            | Rig test                                                          | Sizes                                                      | States | Steps | Pairs  | Walks |
+| ----------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- | ------ | ----- | ------ | ----- |
+| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all     | 31312  | 50291 | 80666  | 13803 |
+| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick          | 470    | 3175  | 21454  | 2766  |
+| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders          | 540    | 840   | 1126   | 792   |
+| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads                  | 2283   | 4334  | 6450   | 2880  |
+| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                               | 169    | 845   | 4432   | 644   |
+| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                       | 2186   | 3206  | 4677   | 1319  |
+| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure                 | 898    | 1888  | 3365   | 1184  |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                            | 1293   | 2382  | 4423   | 1113  |
+| TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source              | 13871  | 35322 | 84416  | 25252 |
+| BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                       | 123    | 184   | 246    | 163   |
+| HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                                  | 2041   | 8762  | 42122  | 14913 |
+| PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                            | 2573   | 9434  | 28126  | 11974 |
+| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice             | 632    | 1422  | 2958   | 1161  |
+| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)     | 11994  | 20639 | 34981  | 12983 |
+| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                               | 2388   | 4435  | 6887   | 4576  |
+| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers             | 2403   | 3980  | 5161   | 3216  |
+| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                          | 1448   | 3582  | 6918   | 3273  |
+| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's             | 7794   | 11372 | 15946  | 13052 |
+| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                      | 10936  | 20057 | 36456  | 20733 |
+| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                        | 2964   | 4690  | 7498   | 2781  |
+| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                     | 1566   | 5028  | 13818  | 6370  |
+| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region                  | 334    | 658   | 1128   | 541   |
+| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation         | 358    | 864   | 2006   | 594   |
+| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights            | 307    | 901   | 2336   | 1152  |
+| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival       | 17297  | 36079 | 65611  | 27806 |
+| LiveTick          | `packages/core/test/browser/formal-live-tick.test.ts`             | 2 addresses, 2 data versions, 2 stamps, 2 visits, 1 island | 1474   | 3207  | 6458   | 3212  |
+| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                        | 3476   | 6851  | 12571  | 5305  |
+| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks               | 313    | 1285  | 2424   | 1485  |
+| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST           | 947    | 5511  | 24946  | 11931 |
+| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                           | 741    | 1937  | 5496   | 1437  |
+| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                         | 676    | 1147  | 1749   | 495   |
+| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)       | 253    | 313   | 415    | 227   |
+| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                                  | 241    | 254   | 253    | 127   |
+| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                            | 554    | 1133  | 2392   | 900   |
+| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws       | 2993   | 5839  | 10508  | 3638  |
+| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                           | 1466   | 2996  | 6596   | 3512  |
+| OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)             | 1474   | 2488  | 4720   | 1720  |
+| Lock              | `packages/machine/test/formal-lock.node.test.ts`                  | 3 owners, 3 takes or seizes, 3 asks (4: `bug_sizes`)       | 5338   | 15690 | 43008  | 15039 |
+| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                    | 1492   | 2651  | 4264   | 1646  |
+| MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn        | 11060  | 47367 | 164948 | 58064 |
+| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                       | 6110   | 11205 | 24487  | 5448  |
+| ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                        | 13429  | 34412 | 102773 | 20373 |
+| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)      | 531    | 1490  | 3181   | 1509  |
+| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)         | 603    | 3152  | 15242  | 2     |
+| FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                               | 111    | 482   | 1762   | 1     |
+| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                              | 2618   | 3979  | 5664   | 1327  |
+| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                    | 585    | 584   | 576    | 512   |
+| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp            | 2095   | 7403  | 22799  | 10940 |
+| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                               | 9581   | 14392 | 22296  | 4773  |
+| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                           | 2302   | 7448  | 22962  | 7209  |
+| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                                   | 6484   | 15796 | 33018  | 12064 |
+| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks          | 223    | 280   | 301    | 218   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -808,6 +814,27 @@ whose fetch failed, asks again at once when the page's try comes, and the old co
 stayed retrying there (`put_back_retry_lost`, #3066, fixed by #3072) is told apart. Its walks take
 half a minute to two minutes an engine; its forks and walks told apart run in `formal-rig`.
 
+The live region's rig, LiveTick, runs in core's browser project: the code it walks is the real
+region element's live program (`applyLive`, `#live_put_back` and `#teardown` in `core.ts`;
+`live-program.ts`: its live machine, its subscription at its address, its painted order) over the
+real frame store. Each walk has a store and a live region of its own, on the page from the start.
+The app's steps are real: a value handed to the region as transport hands one (written to the
+store at its address with its data version, then `applyLive` with that order), a value with no
+address, an interactive value whose island is the rig's probe (its entry, `/@formal-rig/<gate>.js`,
+one per walk, waits on a gate the rig opens where the design's code lands), an answer written at an
+address (`write`, as a command's region does), and the region taken off the page and put back.
+After each step it compares whether the region is on the page, its live machine, what it shows (a
+write's answer, by the design's stamp; the island's markup; or nothing), the store's watchers at
+each address (the region's subscriptions: it is the only one), whether the island is mounted (the
+probe's mounts less its unmounts), and whether its code was asked for. Its `today` is the code on
+main before #3074: a static value at another address keeps its first subscription
+(`live_url_kept`, #3067), and what is on screen keeps one order for every address
+(`order_shared`, #3067). Its rig stays at two stamps (3212 walks; three draw 28516), where every
+planted bug it must tell shows. One more, `old_listener_kept`, is `hidden`: with `live_url_kept` in
+`today` a static value at another address never starts a new visit, so the bug adds no step, and
+`test/walks.test.ts` fails the day it adds one (once #3074 takes `live_url_kept` out). Its walks
+take minutes on a loaded runner (151 s in chromium, loaded; 181 s in chromium and 251 s in firefox at a load near 33); its forks and walks told apart run in `formal-rig`.
+
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
 (`hop.ts`). The receiver's clock is the fake `Date`, a millisecond a tick, and its `skewMs` is the
@@ -1159,7 +1186,8 @@ minted; each was caught.
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
-checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
+checkpoint is walked, and no render again (with the downloads slot's step, its graph at 2 leaves and
+1 render runs the checker out of stack as it is drawn whole, and the bug needs no render). The rig also walks the design without the bugs, at each bug's sizes, through
 every step it takes from each state where a bug adds one (`rig_clean_plans`: a step out of a fork
 is walked once however many bugs fork there), and the code must take those as the design does: so
 a bug the code has is seen, not only told apart from the planted one (a code that tears down twice
@@ -1191,7 +1219,10 @@ that: it walks the graph with `today` planted and every step must match; then, f
 planted bug, it walks to each step the bug adds (from a state the design without it shares) and on
 to a rest, and the code must differ somewhere on the way. A bug no step of the rig can tell is
 listed in the rig's `unseen`, with why; every other one the rig must tell, so a bug the code
-really has cannot sit outside `today`.
+really has cannot sit outside `today`. A bug `today` hides (planted beside it, it adds no step) is
+listed in the rig's `hidden`, with why, and `test/walks.test.ts` fails the day it adds one, so it
+is told apart once `today` changes. A key of `unseen`, `hidden` or `bug_sizes` that names no
+planted bug of the model fails the run, so a misspelled one never reads as told.
 
 The batch stream's rig, BatchStream, runs in Node beside KeptFacts' and walks the real client half
 (`streamFrames` in `packages/core/src/runtime/frame-nav.ts`, over the frame store's parts) against
@@ -1315,6 +1346,35 @@ once.
 Each was caught. A lookup that ignores the line when it looks for a free place was not: a lookup
 waits in line only while every place is held, so it is the same code.
 
+The island code load rig, IslandCodeLoad, runs in Node beside PageRetry's and walks the real
+loading of an island's code (`import_entry`, `packages/core/src/runtime/entry-locations.ts`, over
+`import_file` and `import_again`, `import-again.ts`) at 2 islands, 2 asks, 2 rounds of the
+rollover (the policy's own waits, its rounds the design's) and 1 deploy; from where
+`gone_target_fails` forks, at 1 ask and 2 deploys (its `bug_sizes`), so a file a second deploy took
+is walked too. Each walk is a page of its
+own: its entry, its builds' files and its map sit under a folder of the walk's, so nothing the
+runtime keeps of one walk's files is another's, and each walk's `say` is a sink of its own (the
+build's macros make `say` the trusted maker, so the rig wraps both), so the reload said once per
+page is said once per walk. An island asks as core.ts's wake does, inside a context of its own
+(`AsyncLocalStorage`), so its HEAD, its wait between rounds and its fallback report are told apart
+from another island's. The network is the rig's: an `import()` (code-origins.ts `import_code`)
+waits for the design's step and keeps its answer for that URL, as a browser's module map does, and
+its timing entry is heard as it lands, as Chromium gives it; a map read and a HEAD wait the same
+way, and each must be asked with the design's cache mode (the map `no-cache`, a HEAD `no-store`).
+The page's timers inside an island's context are fired only at the design's step. After each step
+it compares the downloads out (one per file at most, under the URL the design names: the file's
+own, or its retry mark), how often each file's module ran, the map read out, each island's HEAD,
+its timer and its wait (the rollover's backoff for its round), each island's answer (waiting, woke
+on which build, or failed), each island's fallback reports since its ask (`on_entry_fallback`,
+with whether the move woke it) and the reloads said. A rest is no island waiting, so a walk goes
+on until what a step started shows in each island's answer. Its walks (half a minute) run in core's `node` project on every pull request; its
+forks and its walks told apart (`formal-island-code-load-forks.test.ts`,
+`formal-island-code-load-apart.test.ts`) run in the `formal-rig` job's first part with PageRetry's.
+It found two bugs, fixed in #3079 and planted since: `head_drops_read` (#3077), an island whose HEAD
+finds its file gone let the map go with a read another island had out, so that island's round read
+as an unreadable map; and `gone_target_fails` (#3078), a file the map named that a later deploy
+took failed its island, since nothing read the map again.
+
 The late stream's rig, LateStream, runs in Node in the router's own tests and walks the real
 `stream_document`, `until_drained`, `merge_chunks`, `page_slot_chunks` and `late_region_chunks`
 (`packages/router/src/stream.ts`), composed as router.ts composes them. The page generator is the
@@ -1369,8 +1429,8 @@ by construction and hears nothing from another plugin's failed `writeBundle`, so
 from Kit's behavior, not held to the code. A `today` entry's `note` says so. The
 type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, TagIndex, BatchStream,
-HydrateDrain, PageRetry, PageLookup, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
-ScrollHold, RegionHole, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
+HydrateDrain, PageRetry, PageLookup, IslandCodeLoad, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
+ScrollHold, RegionHole, LiveTick, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models
 are unrigged.
@@ -1460,14 +1520,17 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 ## The core runtime's designs
 
 - **RegionWake** (`designs/RegionWake.tla`, from `flows/region-wake.md`): regions put on the page,
-  taken off, moved, a page navigated away; a wake that asks for its code, loads it (its module's
+  taken off, moved, a page navigated away; a wake that waits for a slot of the downloads line
+  (`load-scheduler.ts`: it comes in a later task, so the region may leave, move or the page navigate
+  away meanwhile, and a slot that comes once its lifetime ended is handed straight back), asks for
+  its code, loads it (its module's
   own code runs), waits for its turn and runs its component's code (up to three attempts), then
   its effects; inside each piece of app code the app may take any region off the page, put one
   back, touch another or navigate away, and a module or component may throw. Teardown checks run
   in the microtask checkpoint, and what a lifetime had in flight goes STALE but still lands. It
   says a live island is its lifetime's own (`LiveInItsVisit`) and made live only on the page
   (`MountsOnPage`), a lifetime mounts once (`WakesOnce`) and ends once (`EndsOnce`), a region off
-  the page is at rest once torn down (`LeftAtRest`), every failure of the app's code (its module,
+  the page is at rest once torn down, holding no place of the downloads line (`LeftAtRest`), every failure of the app's code (its module,
   its component, its first effects, a later render) is said, a STALE one too, and a lifetime whose
   island failed rests in `failed`, never quietly `cold` or `awake` (`FailureSaid`), a region whose
   wake failed holds no island (`FailedHoldsNothing`), and a wake settles (`WakeSettles`). Its first
@@ -1519,6 +1582,23 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   or still waiting for its sheets or `answerParsed`, is STALE in the code as in the design: it
   paints nothing (`ForIt`, 5.8; hole-lifecycle › an answer from its old address that lands after a
   re-mint paints nothing…).
+- **LiveTick** (`designs/LiveTick.tla`, from the live regions docs): one live region's ticks (a
+  static value at an address, with a data version, as transport writes it; a value with no
+  address; an interactive value whose island's code lands later), answers written at an address
+  from elsewhere, and the region taken off the page and put back, over the frame store's newest
+  answer at each address. It says a region on the page shows the newest answer for the region its
+  value is (`ShowsItsValue`: "shows the first tick, then follows"), listens at that address once
+  and nowhere else, not at an address it left and not off the page (`ListensWhereItShows`), never
+  replaces an answer with an older one for the same region (`KeepsNewest`), and an island it
+  hydrates ends up live or let go (`Settles`). A static value at another address, or none, is a new
+  visit, whose subscription ends with it; what is on screen keeps the order and the address it was
+  painted at, past a leave. Each app step is the code's whole answer to it (the rig sees no state in
+  between). It does not say yet: answers with no data version at an address whose others have one
+  (the order is not transitive there, and a put-back region can paint its last value over the
+  store's answer, #3094; its counterexample takes three stamps, past the rig's two, so modelling
+  it needs `bug_sizes: { <bug>: { MaxStamps: '3' } }`), a value that never went through the store (a tick that takes a ticket of
+  its own), an interactive value's own props pushed to a live island, a failed island, or what the
+  island's code does (RegionWake's).
 - **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's
   failed holes waiting for its one try (`runtime/hole-retries.ts`, the `page-retry` machine), over
   three holes that ask alone or ride a batch, the policy's tries and the page's budget. The try
@@ -1537,6 +1617,36 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   a page whose later first asks let it retry more than `Budget` times, nor one whose budget shrank
   as first asks left the window. A hole let go to ask, or one that handed the try back, is done here (what it asks
   next is RegionHole's).
+- **IslandCodeLoad** (`designs/IslandCodeLoad.tla`, from the client islands and SPA router docs,
+  the words of `island_load_failed` and `chunk_reload_needed`, and the JSDoc of `import_entry`,
+  `import_again`, `retry_url` and the `rollover` policy): how the page loads an island's code
+  (`runtime/entry-locations.ts`, `runtime/import-again.ts`, the `import-again` machine), the one
+  step of the network's RegionWake takes for a load. Two islands of one entry whose page came from
+  build 1, up to two deploys that each make the next build current and keep the earlier builds'
+  files or not, and the network's answers: a download that lands, drops, is gone (404), or comes and
+  fails for a file it imports; a map read that names any build so far or cannot be read; a HEAD
+  that says the old file is there, gone, or gets no answer. Each file has one load out, joined by
+  every island asking for it and kept once it lands; a retry asks under a fresh URL; a load whose
+  own URL got no response asks once more at once; a retry whose own file came and still failed is
+  stuck, said once per page. An island whose file failed recovers in the rollover's rounds,
+  each by the map (one read out, shared, kept until an island that went by that copy lets it go):
+  a map that names another build's file, or from the second round any file, is imported at once,
+  its own file there or not (the islands docs' retry with the current build's file, which wins over
+  the SPA router's "runs its own build's code throughout": that is the page's navigation, not a
+  failed island file); in the first round a map that names its own file is not imported again.
+  Unless an import woke it, the island asks whether the file the map named is gone: gone, it lets
+  its own copy of the map go (never a read out, nor a later copy) and waits for the next round;
+  there, or no answer, the failure stands. It says that an island runs another build's file only once a map named it
+  (`OtherBuildOnlyNamed`), that an island fails only when a download, a dependency or the map
+  failed it, never for a file gone after a deploy alone (`FailsOnlyWhenHurt`), that a reload is
+  said only for a file whose dependency failed (`ReloadOnlyWhenBroken`) and once per page
+  (`ReloadSaidOnce`), that a retry never asks under a URL asked before (`FreshUrl`), that a round
+  goes by its own read of the map (`RoundsHearTheirRead`), and that every island waiting wakes or
+  fails (`Settles`). DeployThaw is a producer telling its peers of its own deploy; here the page
+  outlived its build. Not modelled: the browser offline, an entry with no known file (the page's
+  build map), a timing entry that lands after its import failed or never, a module that throws as
+  it runs (RegionWake's), the wake's own tries after a failed load (here the app asks again), and a
+  second entry (its files and loads are its own; the map read and the map kept, shared, are here).
 - **HydrateDrain** (`designs/HydrateDrain.tla`, from `flows/region-wake.md`'s turn): regions that ask for their turn, scroll into or out of view, load
   code, and leave. It says one turn is given per task (`OnePerTask`), the view first
   (`ViewportFirst`), a region that left holds no turn (`LeftHoldsNoTurn`) and every turn asked for
