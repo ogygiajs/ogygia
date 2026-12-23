@@ -346,6 +346,8 @@ export const FRESH_COOKIE = 'og-fresh';
  *  deploy check snapshots (§14.1). One write per minute per process, never one per page. */
 export const WRITTEN_FLUSH_MS = 60_000;
 
+type RefreshJob = { readonly run: () => Promise<void>; readonly gone: () => void };
+
 type Form = 'document' | 'data' | 'answer' | 'remote' | 'hole';
 type EvictStartedBy = Evict | 'inbound' | 'deploy';
 
@@ -453,7 +455,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 	let store: VaryStore<PageEntry> | null = null;
 	let purges: Purger | null = null;
 	let regions: Outbox<{ region: number; sel: Parameters<Backend['evict']>[0] }> | null = null;
-	let refreshes: Queue<() => Promise<void>> | null = null;
+	let refreshes: Queue<RefreshJob> | null = null;
 	let refreshing_keys: Flights<string, void> | null = null;
 	let latest_event_fetch: typeof fetch | null = null;
 	const check_of_target = new Map<string, EdgeCheck | null>(
@@ -1150,18 +1152,25 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		}
 		try {
 			await new Promise<void>((done) => {
-				refreshes!.push(async () => {
-					try {
-						if (signal.aborted || latest_event_fetch === null) return;
-						const proto = 'https:';
-						const res = await latest_event_fetch(`${proto}//${host}${url}`, {
-							credentials: 'omit',
-							headers: { ...init, 'x-ogygia-purpose': 'warm', [REFRESH_HEADER]: own_refresh_token },
-							signal
-						});
-						await res.body?.cancel();
-					} finally {
-						done();
+				refreshes!.push({
+					gone: done,
+					run: async () => {
+						try {
+							if (signal.aborted || latest_event_fetch === null) return;
+							const proto = 'https:';
+							const res = await latest_event_fetch(`${proto}//${host}${url}`, {
+								credentials: 'omit',
+								headers: {
+									...init,
+									'x-ogygia-purpose': 'warm',
+									[REFRESH_HEADER]: own_refresh_token
+								},
+								signal
+							});
+							await res.body?.cancel();
+						} finally {
+							done();
+						}
 					}
 				});
 			});
@@ -1441,14 +1450,15 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 								),
 							waitUntil: (w) => a.keepAlive(w)
 						});
-			refreshes = queue<() => Promise<void>>({
+			refreshes = queue<RefreshJob>({
 				name: 'postrender refresh',
 				max: options.refreshConcurrency ?? BACKGROUND_RENDERS,
 				owner: life,
 				start: (job, place) => {
 					// oxlint-disable-next-line ogygia/no-silent-failures -- the place is given back whatever the render did
-					void job().finally(() => place.release());
-				}
+					void job.run().finally(() => place.release());
+				},
+				stale: (job) => job.gone()
 			});
 			refreshing_keys = flights<string, void>({
 				name: 'postrender refresh lease',
