@@ -18,11 +18,27 @@ afterEach(() => {
 
 /** The Counter island as a page carries it (shell + props sidecar), `start: 3`. */
 const island = () => from_b64(inject('counter_ssr_b64'));
-/** The same island as the refresh answers it, `start: 7`. */
-const fresh = () => island().replace('[{"start":1},3]', '[{"start":1},7]').replace('>3<', '>7<');
+/** The same island as a refresh answers it, `start: n`. */
+const answered = (n: number) =>
+	island().replace('[{"start":1},3]', `[{"start":1},${n}]`).replace('>3<', `>${n}<`);
+const fresh = () => answered(7);
 const ENDPOINT = '/__ogygia__?id=lakeswr00002&props=W3t9XQ&exp=9999999999&sig=stub';
 const ISLAND = 'ogygia-region[entry$="Counter.svelte"]';
 const COUNT = '[data-testid="count"]';
+/** The page came from a page store. */
+const stored = () => {
+	const meta = document.createElement('meta');
+	meta.name = 'ogygia-stored';
+	document.head.append(meta);
+};
+/** The lake's kept copy, in a detached element to query, or `null` when it keeps none. */
+const copy_of = (entry: string): HTMLElement | null => {
+	const kept = lake_state.lake_cache.peek(entry);
+	if (!kept) return null;
+	const box = document.createElement('div');
+	box.append(kept.frag.cloneNode(true));
+	return box;
+};
 const lake = (inner: string, entry: string) =>
 	`<ogygia-region wake="none" remount="swr" when="load" entry="${entry}" endpoint="${ENDPOINT}">${inner}</ogygia-region>`;
 
@@ -80,7 +96,11 @@ test("a stored page's swr lake keeps the refresh's server HTML as its copy, not 
 		document.body.append(box);
 		const remounted = box.querySelector('ogygia-region')!;
 		await expect.poll(() => out.length, { timeout: 5_000 }).toBe(2);
-		out[1](new Response(fresh(), { status: 200, headers: { 'content-type': 'text/html' } }));
+		expect(
+			remounted.querySelector(COUNT)?.textContent,
+			"the remount paints the copy, the first refresh's answer, before its own refresh lands"
+		).toBe('7');
+		out[1](new Response(answered(9), { status: 200, headers: { 'content-type': 'text/html' } }));
 		const again = remounted.querySelector(ISLAND)!;
 		await expect
 			.poll(() => again.hasAttribute('data-hydrated'), {
@@ -89,10 +109,6 @@ test("a stored page's swr lake keeps the refresh's server HTML as its copy, not 
 			})
 			.toBe(true);
 		expect(
-			remounted.querySelector(COUNT)?.textContent,
-			'it wakes on the props of the refresh'
-		).toBe('7');
-		expect(
 			said.filter((s) => /hydration_failed|hydration_discarded/.test(s)),
 			'the repainted copy hydrates as server HTML'
 		).toEqual([]);
@@ -100,4 +116,25 @@ test("a stored page's swr lake keeps the refresh's server HTML as its copy, not 
 		console.warn = real_warn;
 		console.error = real_error;
 	}
+});
+
+test("a stored page's swr lake whose refresh answers keepFallback() after its island woke keeps its server markup as its copy", async () => {
+	const out: ((r: Response) => void)[] = [];
+	window.fetch = () => new Promise<Response>((resolve) => out.push(resolve));
+	stored();
+	const entry = 'lake-swr-stored-kept';
+	document.body.innerHTML = lake(island(), entry);
+	bootDev();
+	const page = document.querySelector('ogygia-region')!;
+	await expect.poll(() => out.length, { timeout: 5_000 }).toBe(1);
+	const inner = page.querySelector(ISLAND)!;
+	await expect.poll(() => inner.hasAttribute('data-hydrated'), { timeout: 5_000 }).toBe(true);
+	out[0](new Response(null, { status: 204 }));
+	await expect.poll(() => page.hasAttribute('data-og-kept'), { timeout: 5_000 }).toBe(true);
+	const copy = copy_of(entry);
+	expect(copy?.querySelector(ISLAND), 'the lake keeps a copy with its island').toBeTruthy();
+	expect(
+		copy!.querySelector(ISLAND)!.hasAttribute('data-hydrated'),
+		'the kept copy is the markup the lake connected with, not the island that woke'
+	).toBe(false);
 });
