@@ -1391,6 +1391,20 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		}
 	}
 
+	function bus_ids(message: string): readonly string[] | '*' {
+		if (message === '*') return '*';
+		let ids: unknown = null;
+		try {
+			ids = JSON.parse(message);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a message that does not parse is no list of ids: said just below, and it evicts every id
+		} catch {}
+		if (Array.isArray(ids) && ids.every((id) => typeof id === 'string')) return ids;
+		said.once('bus-message', () =>
+			warn('postrender_store_failed', { backend: 'bus', op: 'bus message' }, message.slice(0, 80))
+		);
+		return '*';
+	}
+
 	const plugin: Postrender = {
 		name: '@ogygia/postrender',
 		owners: [fresh_owner],
@@ -1447,8 +1461,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				)[LOCAL_EVICT];
 				options.bus.subscribe((message) => {
 					if (local === undefined) return;
-					const ids = message === '*' ? '*' : (JSON.parse(message) as string[]);
-					void local(ids).catch((e) =>
+					void local(bus_ids(message)).catch((e) =>
 						said.once('bus-evict', () =>
 							warn('postrender_store_failed', { backend: backend.name, op: 'evict' }, e)
 						)
