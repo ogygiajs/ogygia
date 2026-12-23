@@ -178,3 +178,103 @@ test('the islands inside a remounted swr lake wake when its refresh cannot be as
 	expect(lake_state.lake_settled(remounted)).toBe(true);
 	expect(calls, 'nothing is fetched from another origin').toHaveLength(0);
 });
+
+/** Counts the times the runtime connects `el` again from now on (a second wake). */
+function count_reconnects(el: Element): { n: number } {
+	const seen = { n: 0 };
+	const own = (el as HTMLElement & { connectedCallback(): void }).connectedCallback;
+	Object.defineProperty(el, 'connectedCallback', {
+		configurable: true,
+		value(this: HTMLElement) {
+			seen.n++;
+			return own.call(this);
+		}
+	});
+	return seen;
+}
+
+/** First mount, then the host's `{#if}` drops the lake and puts it back vacant. */
+async function remount_lake(): Promise<Element> {
+	document.body.innerHTML = lake(island());
+	bootDev();
+	await expect
+		.poll(() => document.querySelector(`${ISLAND}[data-hydrated]`) !== null, { timeout: 5_000 })
+		.toBe(true);
+	document.body.innerHTML = '';
+	await new Promise((r) => setTimeout(r, 50));
+	const box = document.createElement('div');
+	box.innerHTML = lake('');
+	document.body.append(box);
+	return box.querySelector('ogygia-region')!;
+}
+
+test('offline, the islands inside a remounted swr lake wake on its copy, once, and its refresh lands when the browser is back', async () => {
+	let online = true;
+	Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+	try {
+		let calls = 0;
+		window.fetch = async () => {
+			calls++;
+			if (!online) throw new TypeError('Failed to fetch');
+			return new Response(`${island()}<p data-fresh>fresh</p>`, {
+				status: 200,
+				headers: { 'content-type': 'text/html' }
+			});
+		};
+		online = false;
+		const remounted = await remount_lake();
+		await expect.poll(() => calls, { timeout: 5_000 }).toBe(1);
+		const inner = remounted.querySelector(ISLAND)!;
+		expect(inner, 'the remounted lake shows its copy').not.toBeNull();
+		await expect
+			.poll(() => inner.hasAttribute('data-hydrated'), {
+				timeout: 2_000,
+				message: 'the island inside the copy woke while the refresh waits for the network'
+			})
+			.toBe(true);
+		const again = count_reconnects(inner);
+		online = true;
+		window.dispatchEvent(new Event('online'));
+		await expect
+			.poll(() => remounted.querySelector('[data-fresh]') !== null, {
+				timeout: 5_000,
+				message: 'the refresh lands once the browser is back online'
+			})
+			.toBe(true);
+		expect(remounted.querySelector(ISLAND), 'the refresh morphs the island in place').toBe(inner);
+		expect(inner.hasAttribute('data-hydrated'), 'the island stays awake').toBe(true);
+		expect(again.n, 'the refresh wakes nothing a second time').toBe(0);
+	} finally {
+		delete (navigator as unknown as Record<string, unknown>).onLine;
+	}
+});
+
+test('the islands inside a remounted swr lake wake on its copy while its refresh backs off, and once, when it gives up', async () => {
+	let calls = 0;
+	let open_gate!: () => void;
+	const gate = new Promise<void>((r) => (open_gate = r));
+	window.fetch = async () => {
+		// (the tries after the first wait here, so the refresh is still trying while the test looks)
+		if (calls++ > 0) await gate;
+		throw new TypeError('Failed to fetch');
+	};
+	const remounted = await remount_lake();
+	await expect.poll(() => calls, { timeout: 5_000 }).toBe(1);
+	const inner = remounted.querySelector(ISLAND)!;
+	expect(inner, 'the remounted lake shows its copy').not.toBeNull();
+	await expect
+		.poll(() => inner.hasAttribute('data-hydrated'), {
+			timeout: 5_000,
+			message: 'the island inside the copy woke while the refresh is still trying'
+		})
+		.toBe(true);
+	expect(calls, 'the refresh has tries left').toBeLessThan(3);
+	const again = count_reconnects(inner);
+	open_gate();
+	await expect
+		.poll(() => calls, { timeout: 10_000, message: 'the refresh runs out of tries' })
+		.toBe(3);
+	await new Promise((r) => setTimeout(r, 200));
+	expect(lake_state.lake_settled(remounted)).toBe(true);
+	expect(again.n, 'giving up wakes nothing a second time').toBe(0);
+});
