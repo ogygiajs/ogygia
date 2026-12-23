@@ -17,7 +17,8 @@
  *
  * An exemption is `{ "id": "packages/core/src/x.ts > fn", "reason": "why nothing can measure it" }`.
  * One whose id names no function any more fails the gate too, and so do two with one id (Heisenbench's
- * own rule, its report's `exemptions.unmatched`). An id names a function, never a file alone.
+ * rule; ./stale.ts `unmatched_exemptions`). An id names a function, its place, or the call or class it
+ * sits in, never a file alone.
  *
  * With `--base`, the gate runs only what can change its verdict (./scope.ts): the inventories
  * first; then the bench files whose module graph reads a changed file (a case that throws fails the
@@ -64,7 +65,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { scope as owner_scope, STALE, type Scope } from '@ogygia/machine';
-import { render_gate, type GateResult, type SourceInventory } from 'heisenbench/coverage';
+import type { SourceInventory } from 'heisenbench/coverage';
 import {
 	heisenbench_cli_file,
 	heisenbench_dir,
@@ -72,7 +73,7 @@ import {
 	link_heisenbench,
 	REPO_ROOT
 } from './heisenbench.ts';
-import { ids_gate, type Exemption } from './stale.ts';
+import { gate_markdown, ids_gate, type Exemption, type GateReport } from './stale.ts';
 import { failed_cases, failed_cases_md } from './failed-cases.ts';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { read_ledger_file } from '../../sim/src/ledger-json.ts';
@@ -526,16 +527,15 @@ function inventory_now(reports: readonly string[] | null): string {
 const exemptions = (read_ledger_file(EXEMPT) as { exempt: Exemption[] }).exempt;
 const read_inventory = (p: string) => JSON.parse(readFileSync(p, 'utf8')) as SourceInventory;
 
-/** The gate's report (gate.json, Heisenbench `unmeasured`), or null when that step wrote none. */
-function gate_report(): GateResult | null {
+/** The gate's Markdown from its report (gate.json, Heisenbench `unmeasured`; ./stale.ts
+ *  `gate_markdown`), logging each exemption that names no function, and how many there are (they
+ *  fail the gate). With no report (the step failed before it wrote one), says so. */
+function gate_view(scoped: boolean): { md: string; unmatched: number } {
 	const at = join(out, 'gate.json');
-	return existsSync(at) ? (JSON.parse(readFileSync(at, 'utf8')) as GateResult) : null;
-}
-
-/** Logs the exemptions that name no function any more (they fail the gate); returns how many. */
-function unmatched_of(g: GateResult | null): number {
-	for (const e of g?.exemptions.unmatched ?? []) log(`exemption names no function: ${e.id}`);
-	return g?.exemptions.unmatched.length ?? 0;
+	if (!existsSync(at)) return { md: NO_REPORT, unmatched: 0 };
+	const view = gate_markdown(JSON.parse(readFileSync(at, 'utf8')) as GateReport, scoped);
+	for (const e of view.unmatched) log(`exemption names no function: ${e.id}`);
+	return { md: view.md, unmatched: view.unmatched.length };
 }
 
 const NO_REPORT = `${dedent`
@@ -718,15 +718,11 @@ if (scope && 'benches' in scope) {
 		gate_args.push('--skipped', join(out, 'skipped.json'));
 	}
 	const gate_status = heisenbench_cli(gate_args);
-	const g = gate_report();
-	const unmatched = unmatched_of(g);
+	const view = gate_view(true);
 	const took = Math.round((Date.now() - t0) / 1000);
 	const head = `Scoped run (${picked.benches.length} bench file${picked.benches.length === 1 ? '' : 's'}, the node tests of ${packages.length ? packages.join(', ') : 'no package'}, ${took} s). What was unmeasured before is listed by the full run (\`--full\`).\n\n`;
-	// a scoped run ran only some benches and tests, so what it saw unmeasured on the base already is
-	// not the base's gaps: the full run lists those
-	const gate_md = g ? `${render_gate({ ...g, old_unmeasured: [] })}\n` : NO_REPORT;
-	const status = gate_status !== 0 || unmatched > 0 || threw.any ? 1 : 0;
-	finish(`${head}${gate_md}${threw.md}`, status);
+	const status = gate_status !== 0 || view.unmatched > 0 || threw.any ? 1 : 0;
+	finish(`${head}${view.md}${threw.md}`, status);
 }
 
 // The full run: every bench file, every package's node tests
@@ -759,7 +755,7 @@ const gate_args = [
 	'--out',
 	join(out, 'gate.json'),
 	'--md',
-	join(out, 'gate.md')
+	join(out, 'heisenbench-gate.md')
 ];
 const skipped = join(records, 'skipped.txt');
 if (existsSync(skipped)) {
@@ -769,9 +765,6 @@ if (existsSync(skipped)) {
 }
 if (values.base) gate_args.push('--base-inventory', await base_inventory_of(values.base));
 const gate_status = heisenbench_cli(gate_args);
-const unmatched = unmatched_of(gate_report());
+const view = gate_view(false);
 const threw = threw_of(reports);
-const gate_md = existsSync(join(out, 'gate.md'))
-	? readFileSync(join(out, 'gate.md'), 'utf8')
-	: NO_REPORT;
-finish(gate_md + threw.md, gate_status !== 0 || unmatched > 0 || threw.any ? 1 : 0);
+finish(view.md + threw.md, gate_status !== 0 || view.unmatched > 0 || threw.any ? 1 : 0);

@@ -1,7 +1,7 @@
 {
 	"name": "ogygia-internal-heisenbench",
 	"private": true,
-	"description": "The bench files (packages/*/bench/*.bench.ts) and Heisenbench, the function-level benchmark engine in ogygiajs/bench that runs them: the private-function types, the bench type check, and the module stubs a bench run loads.",
+	"description": "The bench files (packages/*/bench/*.bench.ts) and Heisenbench (the `heisenbench` package from npm), the function-level benchmark engine that runs them: the private-function types, the bench type check, and the module stubs a bench run loads.",
 	"type": "module",
 	"scripts": {
 		"types": "node src/types.ts",
