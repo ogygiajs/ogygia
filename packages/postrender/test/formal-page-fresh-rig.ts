@@ -192,6 +192,8 @@ class Rig {
 	readonly held: Held[] = [];
 	readonly pending: Promise<unknown>[] = [];
 	readonly warns: unknown[][] = [];
+	/** Refreshes that ended past their own freshness whose warning has not come yet. */
+	outlived_owed = 0;
 	readonly shared: Backend;
 	/** The region's lease, by its key: the process that took it. */
 	readonly leases = new Map<string, Process>();
@@ -235,6 +237,15 @@ class Rig {
 			);
 		}
 		this.half = cloudflare_half({ origin: `https://${HOST}`, programs: {} });
+	}
+
+	/** What the code said: a warning or an error, but the one an outlived refresh owes. */
+	say(said: unknown[]): void {
+		if (this.outlived_owed > 0 && said.some((x) => String(x).includes(OUTLIVED))) {
+			this.outlived_owed--;
+			return;
+		}
+		this.warns.push(said);
 	}
 
 	/** Ends every process's own timers and its store (and the teacher's): a walk leaves none behind
@@ -564,14 +575,10 @@ async function apply(rig: Rig, step: Step): Promise<void> {
 		case 'refresh_ends': {
 			const i = rig.gates.findIndex((g) => g.p === step.p);
 			const gate = rig.gates.splice(i, 1)[0]!;
-			gate.open();
-			await flush();
 			// a refresh that ended past its own freshness is not stored, and core says so: the
-			// design's own outcome (`RefreshEnds`), so not a difference
-			if (rig.now >= Math.min(gate.r + 1, CHANGE)) {
-				const kept = rig.warns.filter((a) => !a.some((x) => String(x).includes(OUTLIVED)));
-				rig.warns.splice(0, rig.warns.length, ...kept);
-			}
+			// design's own outcome (`RefreshEnds`), so not a difference, whenever its commit says it
+			if (rig.now >= Math.min(gate.r + 1, CHANGE)) rig.outlived_owed++;
+			gate.open();
 			break;
 		}
 		case 'fill_lands':
@@ -649,7 +656,7 @@ async function walk_one(plan: Plan, path: number[]): Promise<string | null> {
 	const first = plan.states[path[0]!]!;
 	const rig = new Rig(first.swr, first.aging);
 	current = rig;
-	const said = (...a: unknown[]) => void rig.warns.push(a);
+	const said = (...a: unknown[]) => rig.say(a);
 	const warn = vi.spyOn(console, 'warn').mockImplementation(said);
 	const error = vi.spyOn(console, 'error').mockImplementation(said);
 	const log = vi.spyOn(console, 'log').mockImplementation(() => {});
