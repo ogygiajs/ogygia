@@ -558,7 +558,7 @@ describe('an emulator that cannot run as asked', () => {
 		const emu = await start_emulator({
 			profile: 'akamai',
 			edge: akamai_edge(),
-			origin: async (request) => new Response(await request.text()),
+			origin: (async (request: Request) => new Response(await request.text())) as FetchOrigin,
 			cert: TEST_EDGE_CERT
 		});
 		try {

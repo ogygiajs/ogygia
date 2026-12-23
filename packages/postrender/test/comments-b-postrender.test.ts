@@ -532,7 +532,7 @@ describe('the page store when something it leans on fails', () => {
 	});
 
 	/** A near memory tier before a shared far one, behind a bus whose messages the test sends. */
-	const near_and_far = (near_evict?: () => Promise<void>) => {
+	const near_and_far = (near_evict?: () => Promise<readonly string[]>) => {
 		const far = memory({ maxBytes: 1 << 20 });
 		const near = memory({ maxBytes: 1 << 20 });
 		const tiers = [

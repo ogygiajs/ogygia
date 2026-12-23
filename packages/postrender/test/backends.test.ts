@@ -106,7 +106,7 @@ it('a Workers KV entry or meta record that does not parse reads as none, is evic
 	expect(await b.get('k')).toBeNull();
 	expect(await b.meta.get('r.page')).toBeNull();
 	expect(await b.evict({ ids: ['/a'] })).toEqual([]);
-	expect(await kv.get('og:e:k')).toBeNull();
+	expect(await kv.get('og:e:k', 'text')).toBeNull();
 	expect(warn).not.toHaveBeenCalled();
 });
 

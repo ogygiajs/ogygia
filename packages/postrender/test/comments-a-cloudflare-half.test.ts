@@ -260,7 +260,9 @@ it('a fill whose body fails to read stores nothing', async () => {
 });
 
 it('a fill whose body is still coming at maxFillMs stores nothing', async () => {
-	vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+	vi.useFakeTimers({
+		toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']
+	});
 	vi.setSystemTime(T0);
 	const slow = new Response(new ReadableStream({ pull: () => new Promise(() => {}) }));
 	const fill = learn(slow, 'https://app.test/p', 'l.%2Fp', 'app.test', T0);
@@ -382,7 +384,7 @@ it('a fill that fails stores nothing, and the request still ends', async () => {
 	const digest = crypto.subtle.digest.bind(crypto.subtle);
 	vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (alg, data) => {
 		if ((data as Uint8Array).byteLength > 3_000) throw new Error('digest broke');
-		return digest(alg, data as Uint8Array);
+		return digest(alg, data as BufferSource);
 	});
 	const ended: unknown[] = [];
 	const half = cloudflare({
