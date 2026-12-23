@@ -16,6 +16,9 @@
 import { DEV } from 'esm-env';
 import { machine_error, warn_once } from './messages.ts';
 
+const RULES =
+	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
+
 type Global = Record<symbol, unknown>;
 
 /** What {@link slot} takes. */
@@ -37,19 +40,19 @@ const VERSIONED_NAME = /[._]v\d+$/;
 
 /** The value of the slot `name` at shape `version`, made by `make` the first time. */
 export function slot<T extends object>({ name, version, make }: SlotOptions<T>): T {
-	if (typeof name !== 'string' || !name.startsWith('ogygia.'))
+	if (RULES && (typeof name !== 'string' || !name.startsWith('ogygia.')))
 		throw machine_error('machine_bad_option', {
 			option: 'slot name',
 			value: String(name),
 			rule: 'a name that starts with `ogygia.`'
 		});
-	if (VERSIONED_NAME.test(name))
+	if (RULES && VERSIONED_NAME.test(name))
 		throw machine_error('machine_bad_option', {
 			option: 'slot name',
 			value: name,
 			rule: 'a name with no version in it (the version is `version`)'
 		});
-	if (!Number.isInteger(version) || version < 1)
+	if (RULES && (!Number.isInteger(version) || version < 1))
 		throw machine_error('machine_bad_option', {
 			option: 'slot version',
 			value: String(version),

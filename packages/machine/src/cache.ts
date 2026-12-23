@@ -36,6 +36,9 @@ import { bad_option, machine_error, report } from './messages.ts';
 import { DISPOSE, Life, MAX_TIMEOUT_MS, type Scope } from './scope.ts';
 import type { World } from './world.ts';
 
+const RULES =
+	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
+
 /** Why a value left a cache. */
 export type EvictWhy = 'age' | 'size' | 'delete' | 'end';
 
@@ -369,10 +372,10 @@ class Store<K, V> implements CacheStore<K, V> {
 		let ms: number | undefined;
 		if (options !== undefined) {
 			ms = options.keep;
-			if (ms !== undefined && !(typeof ms === 'number' && ms >= 0))
+			if (RULES && ms !== undefined && !(typeof ms === 'number' && ms >= 0))
 				throw bad_option('keep', ms, 'a time in ms of 0 or more');
 			if (options.stamp !== undefined) {
-				if (world === undefined)
+				if (RULES && world === undefined)
 					throw bad_option('stamp', options.stamp, 'given only to a cache made with a world');
 				stamp = options.stamp;
 			} else if (world !== undefined) stamp = world.stamp();

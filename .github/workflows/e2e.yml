@@ -571,7 +571,7 @@ jobs:
       - name: The server rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/core
-        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-vary-forks.test.ts formal-vary-apart.test.ts formal-verdict-forks.test.ts formal-verdict-apart.test.ts formal-view-forks.test.ts formal-view-apart.test.ts
+        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-page-retry-forks.test.ts formal-page-retry-apart.test.ts formal-page-lookup-forks.test.ts formal-page-lookup-apart.test.ts formal-vary-forks.test.ts formal-vary-apart.test.ts formal-verdict-forks.test.ts formal-verdict-apart.test.ts formal-view-forks.test.ts formal-view-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 
@@ -629,10 +629,10 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: postrender's rigs (EdgeWalk, KvsPublish, StoredPage) from where each planted bug forks, and told apart from each one
+      - name: postrender's rigs (EdgeWalk, KvsPublish, StoredPage, TagIndex) from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/postrender
-        run: pnpm exec vitest run formal-edge-walk-forks.test.ts formal-edge-walk-apart.test.ts formal-kvs-publish-forks.test.ts formal-kvs-publish-apart.test.ts formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts
+        run: pnpm exec vitest run formal-edge-walk-forks.test.ts formal-edge-walk-apart.test.ts formal-kvs-publish-forks.test.ts formal-kvs-publish-apart.test.ts formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts formal-tag-index-forks.test.ts formal-tag-index-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 

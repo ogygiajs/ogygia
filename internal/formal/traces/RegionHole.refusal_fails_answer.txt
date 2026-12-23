@@ -1,0 +1,60 @@
+RegionHole, with the planted bug refusal_fails_answer: a refetch refused with an answer on screen fails the hole and tells holeFailed, though its answer came (#3044)
+It breaks FailsOnlyUnanswered.
+
+1. It starts.
+     landed = FALSE
+     stuck = FALSE
+     current = 0
+     answer = "none"
+     dom = "out"
+     again = FALSE
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+     addr = "a1"
+     bound = FALSE
+     shown = [visit |-> 0, addr |-> "none"]
+     told = FALSE
+     stored = [a1 |-> "none", a2 |-> "none"]
+     arrived = 0
+     visit = 0
+     tries = 0
+     hole = "idle"
+2. Connects.
+     dom: "out"
+       -> "in"
+     visit: 0
+       -> 1
+     hole: "idle"
+       -> "armed"
+3. Fires.
+     current: 0
+       -> 1
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+     bound: FALSE
+       -> TRUE
+     hole: "armed"
+       -> "fetching"
+4. Arrives.
+     landed: FALSE
+       -> TRUE
+     answer: "none"
+       -> "answered"
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> TRUE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+     shown: [visit |-> 0, addr |-> "none"]
+       -> [visit |-> 1, addr |-> "a1"]
+     stored: [a1 |-> "none", a2 |-> "none"]
+       -> [a1 |-> "answered", a2 |-> "none"]
+     arrived: 0
+       -> 1
+5. Owed by.
+     landed: TRUE
+       -> FALSE
+     current: 1
+       -> 0
+     fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> TRUE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "landed", visit |-> 1, addr |-> "a1", beaten |-> TRUE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+     told: FALSE
+       -> TRUE
+     hole: "fetching"
+       -> "failed"

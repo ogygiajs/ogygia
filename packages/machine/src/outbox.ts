@@ -61,7 +61,7 @@ class Box<T> implements Outbox<T> {
 	_box: Mailbox | null;
 
 	constructor(o: OutboxOptions<T>) {
-		if (typeof o.send !== 'function')
+		if (RULES && typeof o.send !== 'function')
 			throw machine_error('machine_bad_option', {
 				option: 'send',
 				value: typeof o.send,

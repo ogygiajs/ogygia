@@ -8,6 +8,9 @@ import { bad_option, report_thrown } from './messages.ts';
 import { under_policy, type Policy } from './policy.ts';
 import { STALE, type Stale } from './stale.ts';
 
+const RULES =
+	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
+
 /** The flight a run serves: how soon its callers need it. */
 export interface InFlight {
 	/** The highest priority of the callers that joined it so far. It never goes down. */
@@ -67,7 +70,8 @@ export class Flight implements InFlight {
 	}
 
 	onRaise(raised: (priority: number) => void): void {
-		if (typeof raised !== 'function') throw bad_option('onRaise', typeof raised, 'a function');
+		if (RULES && typeof raised !== 'function')
+			throw bad_option('onRaise', typeof raised, 'a function');
 		(this._raised ??= []).push(raised);
 	}
 
@@ -88,11 +92,12 @@ export class Flight implements InFlight {
 	}
 }
 
-/** A caller's priority: 0 when it gave none; refused when it is not a number. */
+/** A caller's priority: 0 when it gave none; in dev and rules builds, refused when it is not a
+ *  number. */
 export function priority_of(options: GetOptions | undefined): number {
 	const priority = options?.priority;
 	if (priority === undefined) return 0;
-	if (typeof priority !== 'number' || priority !== priority)
+	if (RULES && (typeof priority !== 'number' || priority !== priority))
 		throw bad_option('priority', priority, 'a number (higher is sooner)');
 	return priority;
 }

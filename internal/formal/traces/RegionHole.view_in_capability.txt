@@ -3,16 +3,19 @@ It breaks ViewPerVisitor.
 
 1. It starts.
      landed = FALSE
+     stuck = FALSE
      current = 0
      answer = "none"
      dom = "out"
-     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
+     again = FALSE
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
      addr = "a1"
+     bound = FALSE
      shown = [visit |-> 0, addr |-> "none"]
      told = FALSE
+     stored = [a1 |-> "none", a2 |-> "none"]
      arrived = 0
      visit = 0
-     refused = {}
      tries = 0
      hole = "idle"
 2. Connects.
@@ -25,7 +28,9 @@ It breaks ViewPerVisitor.
 3. Fires.
      current: 0
        -> 1
-     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
-       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", view |-> "page", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", view |-> "browser", seen |-> {"page"}]>>
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE, view |-> "page", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+     bound: FALSE
+       -> TRUE
      hole: "armed"
        -> "fetching"

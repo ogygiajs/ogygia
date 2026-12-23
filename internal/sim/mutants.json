@@ -3,10 +3,10 @@
 		"id": "hole-fetch-once-negated",
 		"file": "packages/core/src/runtime/core.ts",
 		"in": "OgygiaRegion > fetch_html",
-		"code": "if (!revalidate && this.#answer.$kind !== 'none') return;",
-		"operator": "equality",
-		"from": "!== 'none'",
-		"to": "=== 'none'"
+		"code": "if (!revalidate && this.#answered_here()) return;",
+		"operator": "boolean",
+		"from": "&& this.#answered_here()",
+		"to": "&& !this.#answered_here()"
 	},
 	{
 		"id": "evict-ttl-shorter",
@@ -371,7 +371,7 @@
 		"id": "prefetch-while-fetching",
 		"file": "packages/core/src/runtime/core.ts",
 		"in": "OgygiaRegion > prefetch_html",
-		"code": "if (this.#answer.$kind !== 'none' || this.#hole.$kind === 'fetching' || !this.isConnected)",
+		"code": "if (this.#answered_here() || this.#hole.$kind === 'fetching' || !this.isConnected) return;",
 		"operator": "logical",
 		"from": "' || !",
 		"to": "' && !",

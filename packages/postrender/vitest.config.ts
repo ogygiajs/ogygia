@@ -12,6 +12,8 @@ const FORMAL_RIG_FILES: readonly string[] = [
 	'test/formal-edge-walk-apart.test.ts',
 	'test/formal-stored-page-forks.test.ts',
 	'test/formal-stored-page-apart.test.ts',
+	'test/formal-tag-index-forks.test.ts',
+	'test/formal-tag-index-apart.test.ts',
 	// (PageFresh's walks too: about 640,000 steps, minutes, too long for `check`)
 	'test/formal-page-fresh.test.ts',
 	'test/formal-page-fresh-forks.test.ts',

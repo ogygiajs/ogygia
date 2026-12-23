@@ -298,6 +298,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 			why: 'a shared render (the region render cache) is checked beside the request-owned one; FALSE drops its mode'
 		}
 	},
+	TagIndex: { Tags: { whole: 2 }, MaxGets: 2, MaxPubs: 2 },
 	BatchStream: { MaxSlots: 2 },
 	LateStream: { MaxYields: 1, MaxRegions: 2 },
 	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2, MaxStates: 1 },

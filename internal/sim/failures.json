@@ -244,6 +244,18 @@
 	],
 	"covered": [
 		{
+			"site": "packages/content/src/site/components/palette-load.ts > (module) > import:0",
+			"reason": "a palette download that fails rejects the palette's get: the open does not happen, the link still goes to the search page, and the next intent asks for the palette again",
+			"test": "apps/docs/e2e/search-palette-load.spec.ts",
+			"name": "a failed palette download is asked for again, and a click while it fails follows /search"
+		},
+		{
+			"site": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe > run > fetch:0",
+			"reason": "a probe the network fails is not kept: its get rejects (the Record tab reads no profiler for now) and the next ask probes again",
+			"test": "packages/devtools/test/devtools-profiler-probe.test.ts",
+			"name": "a probe the network fails is not kept, and the next ask probes again"
+		},
+		{
 			"site": "packages/core/src/runtime/router.ts > RouterHistory > returning > stale:0",
 			"reason": "the router's step back, still out when its place moved on (a step of the visitor's landed, or its own step landed and it stepped again): the wait on the step's promises is STALE, and only the place's newest wait steps the router again",
 			"test": "packages/core/test/browser/router-history-own-step.test.ts",
@@ -302,6 +314,12 @@
 			"reason": "a twoslash object that is neither { svelte } nor a map of highlighters fails the build with content_twoslash_invalid, naming its keys, rather than being read as one or the other",
 			"test": "packages/content/test/twoslash-map.test.ts",
 			"name": "a twoslash object that is neither { svelte } nor a map of highlighters fails with a code, naming the key as highlight() was given it"
+		},
+		{
+			"site": "packages/content/src/vite/hmr.ts > content_hmr > throw:0",
+			"reason": "an hmrDebounceMs a timer cannot hold fails with content_hmr_debounce_invalid when the plugin is made, before any file change arms the debounce",
+			"test": "packages/content/test/hmr-debounce.test.ts",
+			"name": "an hmrDebounceMs a timer cannot hold fails when the plugin is made, with content_hmr_debounce_invalid"
 		},
 		{
 			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > catch:0",
@@ -1438,7 +1456,7 @@
 			"name": "a map read dropped at the network twice: the recovery waits, asks again, and wakes"
 		},
 		{
-			"site": "packages/core/src/runtime/entry-locations.ts > recover_location > timer:0",
+			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > timer:0",
 			"reason": "the rollover's wait between reads of a map that could not be read: as above; proved: the wait removed, and the retry made a stop, each turns the test red",
 			"test": "packages/core/test/browser/entry-location-map-dropped.test.ts",
 			"name": "a map read dropped at the network twice: the recovery waits, asks again, and wakes"
@@ -1457,9 +1475,21 @@
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > throw:1",
+			"reason": "not a build's identity, and its own file is what failed: there is no other file to try; proved: a retry of the very file that failed turns this test red",
+			"test": "packages/core/test/browser/entry-locations.test.ts",
+			"name": "not a build’s identity (the dev server’s module): itself, and its failure stands"
+		},
+		{
+			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > throw:0",
 			"reason": "a recovery that finds no other file: proved: no recovery at all turns entry-location-fallback.test.ts red, and a retry of the very file that failed turns this test red",
 			"test": "packages/core/test/browser/entry-location-head-dropped.test.ts",
 			"name": "the HEAD for the failed file gets no answer: the import’s own failure stands at once, with the clock stopped and no timer left waiting"
+		},
+		{
+			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > catch:0",
+			"reason": "a file the map named fails too, a later deploy having taken it: it is asked whether it is gone, and the map read again; proved: the failure let through (no re-read) turns the test red (#3078's failing-test commit)",
+			"test": "packages/core/test/browser/entry-location-second-deploy.test.ts",
+			"name": "after a second deploy, an island whose kept map names a file that deploy took reads the map again and wakes on the build current now"
 		},
 		{
 			"site": "packages/core/src/runtime/import-again.ts > run > throw:0",
@@ -1862,12 +1892,6 @@
 			"reason": "a streamed load promise that rejects: proved: dropping the rejection's handler turns the test red",
 			"test": "packages/core/test/page-stream-out.test.ts",
 			"name": "a promise that rejects streams as a failure, with its error, never as a value"
-		},
-		{
-			"site": "packages/core/src/runtime/entry-locations.ts > current_location > stale:0",
-			"reason": "two islands' recoveries in a rollover, one dropping the map while the other's read of it is out: a timing no sweep seed is known to hit: proved: that STALE read as a map turns the test red",
-			"test": "packages/core/test/browser/entry-location-map-race.test.ts",
-			"name": "a read of the map that another recovery drops while it is out is read again, and both islands wake"
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > catch:0",
@@ -7290,6 +7314,12 @@
 	],
 	"impossible": [
 		{
+			"site": "packages/core/src/runtime/entry-locations.ts > current_location > stale:0",
+			"why": "a get of `current_maps` settles STALE only when its flight is dropped or the flights disposed: they are never disposed, and their one drop (`let_go`) takes only the kept answer its island saw, never a flight out (#3077). The check stays because `get` is typed to give STALE.",
+			"by": "packages/core/src/runtime/entry-locations.ts",
+			"name": "current_location"
+		},
+		{
 			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > throw:0",
 			"why": "mdsvex's ctx.id(id, { fixed: true }) throws only a HeadingIdError, for an id another heading already has, so the catch never holds another error to pass on; the test asks for every taken id there is: a slug's, and another explicit one's.",
 			"by": "packages/content/test/heading-id-taken.test.ts",
@@ -7356,10 +7386,10 @@
 			"name": "kit_boot_failed"
 		},
 		{
-			"site": "packages/core/src/runtime/entry-locations.ts > recover_location > stale:0",
+			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > stale:0",
 			"why": "the wait between reads is a task of `waits`, this call's own root life: nothing else holds it, and it closes only in the call's finally, after the loop. So while the loop awaits it, the task cannot settle STALE; it is a task so the timer has an owner that ends with the call.",
 			"by": "packages/core/src/runtime/entry-locations.ts",
-			"name": "recover_location"
+			"name": "recover_entry"
 		},
 		{
 			"site": "packages/devtools/src/devtools/testing-engine.ts > settle_poll > stale:0",
