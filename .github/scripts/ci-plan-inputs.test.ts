@@ -333,19 +333,41 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 	assert.equal(formal_rig_job('push', 'affected', []), false);
 });
 
-/** The jobs `job` in e2e.yml waits for (its `needs:` line). */
+/** The jobs `job` in e2e.yml waits for (its `needs:` list, on one line or wrapped by the formatter). */
 function needs_of(job: string): string[] {
 	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
 	const at = yml.indexOf(`\n  ${job}:\n`);
 	assert.ok(at >= 0, `e2e.yml has a ${job} job`);
-	const line = /\n {4}needs: \[([^\]]*)\]/.exec(yml.slice(at));
+	const line = /\n {4}needs:\s*\[([^\]]*)\]/.exec(yml.slice(at));
 	assert.ok(line, `${job} says what it waits for`);
-	return line[1].split(',').map((s) => s.trim());
+	return line[1]
+		.split(',')
+		.map((s) => s.trim())
+		.filter(Boolean);
 }
 
 test('the formal rig waits for check, so check takes the runners first, and ci ok waits for the formal rig', () => {
 	assert.ok(needs_of('formal-rig').includes('check'));
 	assert.ok(needs_of('ci-ok').includes('formal-rig'));
+});
+
+test('the vary tree rig runs in its own job whenever the formal rig runs, with no browser, and ci ok waits for it', () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const job_of = (name: string) => {
+		const at = yml.indexOf(`\n  ${name}:\n`);
+		assert.ok(at >= 0, `e2e.yml has a ${name} job`);
+		const end = yml.slice(at + 1).search(/\n\n {2}(#|[\w-]+:\n)/);
+		return yml.slice(at, end < 0 ? undefined : at + 1 + end);
+	};
+	const rig = job_of('formal-rig');
+	const vary = job_of('formal-vary-tree-rig');
+	assert.deepEqual(needs_of('formal-vary-tree-rig'), needs_of('formal-rig'));
+	const if_of = (job: string) => /\n {4}if: (.*)\n/.exec(job)?.[1];
+	assert.equal(if_of(vary), if_of(rig));
+	assert.ok(vary.includes('formal-vary-tree-forks.test.ts formal-vary-tree-apart.test.ts'));
+	assert.ok(!rig.includes('formal-vary-tree-'), 'the formal rig no longer walks the vary tree');
+	assert.ok(!vary.includes('playwright'), 'the vary tree rig needs no browser');
+	assert.ok(needs_of('ci-ok').includes('formal-vary-tree-rig'));
 });
 
 test("the formal models run in CI, ci ok waits for them, and a red formal job is never hidden by check's remembered pass", () => {

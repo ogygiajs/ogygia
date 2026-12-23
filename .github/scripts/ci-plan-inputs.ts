@@ -158,8 +158,8 @@ const BATCH_RIG_CODE: ReadonlySet<string> = new Set([
 const HYDRATE_RIG_CODE: ReadonlySet<string> = new Set(['packages/core/src/runtime/schedule.ts']);
 
 /** The code the vary tree's rig (VaryTree) drives: the vary store, its commit and its plan. Its
- *  walks from where each planted bug forks and its walks told apart run only in `formal-rig`, so a
- *  change to it runs that job too. */
+ *  walks from where each planted bug forks and its walks told apart run only in
+ *  `formal-vary-tree-rig`, which runs when `formal-rig` does, so a change to it runs that job too. */
 const VARY_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/server/vary-store.ts',
 	'packages/core/src/server/vary-commit.ts',

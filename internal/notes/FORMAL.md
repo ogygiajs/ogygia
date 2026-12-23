@@ -1396,9 +1396,12 @@ the backend's entries (and the tags and ttl each was put with), the edge's copy,
 ticket state, its wait, its answer and whether `vary_commit_unproved` was said for it, and the puts
 each commit has out. Its walks (about a minute) run in core's `node` project on every pull request;
 its forks and its walks told apart (`formal-vary-tree-forks.test.ts`,
-`formal-vary-tree-apart.test.ts`) run in all four parts of the `formal-rig` job, each part every
-fourth planted bug: each file spends most of its 7 to 10 minutes drawing those bugs' graphs, and
-seconds walking. It found two bugs in the
+`formal-vary-tree-apart.test.ts`, each planted bug its own test) run in their own job beside
+`formal-rig` (e2e.yml `formal-vary-tree-rig`, Node only, whenever `formal-rig` runs), in four
+parts, each part every fourth planted bug. Drawing those bugs' graphs is nearly all of the time,
+so each plan is kept on disk as the browser rigs' are (`src/rig-worker.ts` `plan_for`): a part
+that draws them all took 16 to 41 minutes on CI inside `formal-rig` (about 7 minutes on an M1 Pro),
+and a run over an unchanged formal area draws none (about half a minute). It found two bugs in the
 code, fixed before it landed: a commit planned only the nodes past its walk, so a walk whose node an
 evict took out since stored a leaf no walk reaches; and an evict's "done" mark overwrote the
 "running" mark of an evict still running (now it puts that mark back). It showed the design too fine
