@@ -73,14 +73,25 @@ export interface VaryOwner {
 	wire?(app: ServerApp<unknown>, owner: Scope): void;
 }
 
-/** What carries a vary, whatever its value. */
-export interface Carrier {
-	/** The value travels signed in a federation hop's claims, and the peer's owner recomputes it. */
-	readonly hop?: true;
-	/** Ways a shared cache derives the vary's value from the request alone, tried in order; the
-	 *  first that yields a value wins. Each edge source yields that vary's value alone. */
-	readonly edge?: readonly EdgeSource[];
-}
+/** What carries a vary, whatever its value: edge sources, or `same`, never both. `hop`: the value
+ *  travels signed in a federation hop's claims, and the peer's owner recomputes it. */
+export type Carrier =
+	| {
+			readonly hop?: true;
+			/** Ways a shared cache derives the vary's value from the request alone, tried in order;
+			 *  the first that yields a value wins. Each edge source yields that vary's value alone. */
+			readonly edge?: readonly EdgeSource[];
+			readonly same?: undefined;
+	  }
+	| {
+			readonly hop?: true;
+			/** A carrier `same` says the vary's value is the same for every request at one time. Its
+			 *  owner reads nothing of the request to work it out, so the verdict counts it neither
+			 *  keyed nor per-visitor; a vary store still keys and tags what read it, and its
+			 *  `changesAt` still caps every lifetime. */
+			readonly same: true;
+			readonly edge?: undefined;
+	  };
 
 /** One way a shared cache derives a vary's value from the request alone. */
 export type EdgeSource =

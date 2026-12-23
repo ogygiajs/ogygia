@@ -7,11 +7,12 @@
  *   `['x-forwarded-user']` as the walk lists them, `vary.query` `['p']` or none, and one flags
  *   owner, or two of one prefix (`vary_owner_twice` refuses them). The flags owner is the rig's
  *   stand-in for `flags.owner` (prefix `flag@main:`, its state the cookie `og-a`, its varies carried
- *   by one entry of it): its own code is @ogygia/flags', walked by its own rigs.
+ *   by one entry of it, but `flag@main:panel`, shared, by the carrier `same`): its own code is
+ *   @ogygia/flags', walked by its own rigs.
  * - A request comes with `og-a` holding `hero` and another entry, and `/p` or `/p?p=1`. The rig, as
  *   an edge, derives each request's key from the flag's carrier as `og-vary` would tell it.
  * - A render reads: the cookie `c` (`cookies.get`), the header (`headers.get`), the flag (its owner
- *   recomputes it, and the plugin notes it with its value), a value a plugin notes whose owner
+ *   recomputes it, and the plugin notes it with its value), the shared flag (alike), a value a plugin notes whose owner
  *   cannot recompute it (`opaque:x`), or its URL's `p`. Each read is made on a fresh read set
  *   watched by `observe_reads`; the rig compares what it noted (with a value or none, keyed or per
  *   visitor) and what the registry says of its name (listed, recomputed, carried) with the design's
@@ -41,6 +42,8 @@ type Last = {
 	listed: boolean;
 	carried: boolean;
 	qvary: boolean;
+	same: boolean;
+	reqread: boolean;
 	asked: string;
 	got: string;
 };
@@ -55,9 +58,10 @@ type State = {
 export type Plan = { states: State[]; walks: number[][] };
 
 const FLAG = 'flag@main:hero';
+const SHARED = 'flag@main:panel';
 const HEADER = 'x-forwarded-user';
 const REVISION = 1;
-const KINDS = ['cookie', 'header', 'flag', 'opaque', 'query'] as const;
+const KINDS = ['cookie', 'header', 'flag', 'shared', 'opaque', 'query'] as const;
 
 /** `og-a`'s entries: `name:revision:arm`, `|`-separated. */
 function entry(cookie: string | undefined, name: string): string | undefined {
@@ -83,10 +87,13 @@ const flags_owner = (): VaryOwner => ({
 	cookies: ['og-a'],
 	// (its own state, read past every watch, as an owner reads it)
 	recompute: (request, name) =>
-		entry(request_cookies(request).get('og-a'), name.slice('flag@main:'.length)) ?? 'a',
-	carrier: (name) => ({
-		edge: [{ cookie: 'og-a', entry: name.slice('flag@main:'.length), revision: REVISION }]
-	}),
+		name === SHARED
+			? 'on'
+			: (entry(request_cookies(request).get('og-a'), name.slice('flag@main:'.length)) ?? 'a'),
+	carrier: (name) =>
+		name === SHARED
+			? { same: true }
+			: { edge: [{ cookie: 'og-a', entry: name.slice('flag@main:'.length), revision: REVISION }] },
 	inputs: (name, value) => ({
 		cookies: { 'og-a': `${name.slice('flag@main:'.length)}:${REVISION}:${value}` }
 	})
@@ -173,9 +180,10 @@ class Walk {
 		observe_reads(event as never, reads);
 		if (k === 'cookie') event.cookies.get('c');
 		else if (k === 'header') request.headers.get(HEADER);
-		else if (k === 'flag') {
-			const value = await registry.owner(FLAG)!.recompute!(request, FLAG);
-			reads.vary(FLAG, value);
+		else if (k === 'flag' || k === 'shared') {
+			const name = k === 'flag' ? FLAG : SHARED;
+			const value = await registry.owner(name)!.recompute!(request, name);
+			reads.vary(name, value);
 		} else if (k === 'opaque') reads.vary('opaque:x', 'v');
 		else url.searchParams.get('p');
 		const first = noted[0];
@@ -188,7 +196,11 @@ class Walk {
 			listed:
 				!input || (k === 'cookie' ? registry.listed.cookie('c') : registry.listed.header(HEADER)),
 			carried: first !== undefined && registry.carrier(first.name) !== undefined,
-			qvary: first !== undefined && first.name.startsWith('query')
+			qvary: first !== undefined && first.name.startsWith('query'),
+			same: first !== undefined && registry.carrier(first.name)?.same === true,
+			// (the stand-in reads nothing of the request for its shared flag; flags' tests hold its
+			// own deciders to that)
+			reqread: false
 		};
 	}
 
@@ -213,7 +225,9 @@ const LAST_FIELDS = [
 	'recomputes',
 	'listed',
 	'carried',
-	'qvary'
+	'qvary',
+	'same',
+	'reqread'
 ] as const;
 const same_last = (a: Partial<Last>, b: Last) => LAST_FIELDS.every((f) => a[f] === b[f]);
 const fields = (l: Partial<Last>) =>

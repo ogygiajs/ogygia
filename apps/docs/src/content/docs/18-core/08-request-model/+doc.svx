@@ -159,7 +159,7 @@ Every member but `prefix` is optional:
 | `prefix` | The start of every vary it owns, such as `'market:'`. |
 | `cookies` | The cookies it keeps for itself. They never count as a credential. A trailing `*` matches a prefix. |
 | `recompute(request, name)` | The vary's value for any request, before a render. Return `undefined` when it can't know yet. Then the lookup misses, and the render counts as per-visitor for that vary. An owner without `recompute` has no keyed varies. |
-| `carrier(name)` | How a shared cache finds the value from the request alone (`edge`), and whether the value crosses a federation hop (`hop`). |
+| `carrier(name)` | How a shared cache finds the value from the request alone (`edge`), or that it's the same for every request (`same`), and whether the value crosses a federation hop (`hop`). |
 | `changesAt(name, value)` | The next time, in epoch ms, that `recompute` may stop answering `value` with no input changed, such as a scheduled start or end. Every cache lifetime is capped at it. |
 | `inputs(name, value)` | Request cookies and headers under which `recompute` answers `value`, for a refresh or a warm request the page store makes itself. Never sent to a browser. |
 | `bypass` | Cookies that mean "never answer this request from a shared cache", such as a QA override. |
@@ -183,6 +183,8 @@ Each edge source yields that vary's value alone. A source never gives a value th
 | `{ pure, key }` | What a small program computes from an identity cookie. `pure` is the program (at most 512 bytes, run by an interpreter the edge registers for its `kind`), `key.cookie` is the cookie it hashes, and `key.mint` lets the edge mint that cookie when it's missing. |
 
 A keyed vary with no carrier is still kept per value at origin, but a response that read it is never public at an edge.
+
+Some varies don't depend on the request at all, like a flag your platform team switches on for everyone at once. A carrier `same` says the vary's value is the same for every request at one time. It has no `edge` list, since there's nothing in the request to find. A response that read only such varies isn't private: it gets your own `cache-control`, or a page store's grant ([Shared varies](/docs/core/caching#shared-varies)). The owner must read nothing of the request to work the value out.
 
 ## The browser id
 

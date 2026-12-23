@@ -4135,7 +4135,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Vary',
 		code: ['packages/core/src/plugin/reads.ts', 'packages/core/src/plugin/hooks.ts'],
-		states: 2524,
+		states: 2892,
 		constants: { MaxReqs: '2' },
 		invariants: [
 			'NotedWithValue',
@@ -4144,7 +4144,8 @@ export const MODELS: readonly Model[] = [
 			'CarrierOnlyWhenRecomputable',
 			'CarrierExact',
 			'InputsRoundTrip',
-			'ResourceIncludesListedQuery'
+			'ResourceIncludesListedQuery',
+			'SameReadsNoRequest'
 		],
 		properties: [],
 		liveness: [],
@@ -4185,6 +4186,11 @@ export const MODELS: readonly Model[] = [
 				name: 'query_as_vary_private',
 				breaks: 'ResourceIncludesListedQuery',
 				what: 'a read of a listed query parameter notes a vary, so every page with one in its URL needs an edge proof and is private without one'
+			},
+			{
+				name: 'same_flag_reads_request',
+				breaks: 'SameReadsNoRequest',
+				what: "a flag whose deciders all say `request: false` is carried `same` though one of them read a cookie, so every cache shares one visitor's answer"
 			}
 		],
 		today: [],
@@ -4197,14 +4203,16 @@ export const MODELS: readonly Model[] = [
 				whole_cookie_key:
 					"the flags owner's carrier is @ogygia/flags' code: core's rig drives a stand-in owner through the real registry, so a whole-cookie carrier would be the stand-in's (the flags rigs walk the real one)",
 				inputs_drift:
-					"the flags owner's `inputs` and `recompute` are @ogygia/flags' code: core's rig drives a stand-in owner through the real registry, so a drift would be the stand-in's (the flags rigs walk the real one)"
+					"the flags owner's `inputs` and `recompute` are @ogygia/flags' code: core's rig drives a stand-in owner through the real registry, so a drift would be the stand-in's (the flags rigs walk the real one)",
+				same_flag_reads_request:
+					"what a `request: false` decider may read is @ogygia/flags' code: core's rig drives a stand-in owner whose shared flag reads nothing (flags' pipeline tests hold the real guard: `a request: false adapter that reads a cookie gives no answer on the dev server`)"
 			}
 		}
 	},
 	{
 		name: 'Verdict',
 		code: ['packages/core/src/server/verdict.ts', 'packages/core/src/hooks.ts'],
-		states: 18144,
+		states: 19872,
 		constants: {},
 		invariants: [
 			'OneWriter',
@@ -4222,7 +4230,8 @@ export const MODELS: readonly Model[] = [
 			'PublicNoVaryCookie',
 			'ImmutableRebuilt',
 			'UnchangedWithoutOptIn',
-			'PerVisitorNeverPublic'
+			'PerVisitorNeverPublic',
+			'SameVaryShared'
 		],
 		properties: [],
 		liveness: [],
@@ -4348,6 +4357,16 @@ export const MODELS: readonly Model[] = [
 				name: 'per_visitor_public',
 				breaks: 'PerVisitorNeverPublic',
 				what: "an answer that read a per-visitor vary keeps the app's `public, s-maxage`, so a CDN serves one visitor's page to everyone"
+			},
+			{
+				name: 'same_vary_keyed',
+				breaks: 'SameVaryShared',
+				what: 'a vary the same for every request counts as keyed, so a page that read only a shared flag is private unless an edge proves a key nobody needs'
+			},
+			{
+				name: 'same_ttl_uncapped',
+				breaks: 'NoServePastChange',
+				what: 'a grant of a page that read a shared flag is not capped at its `changesAt`, so a scheduled switch keeps serving the old answer from a cache'
 			}
 		],
 		today: [],

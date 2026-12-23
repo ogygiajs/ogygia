@@ -5,8 +5,9 @@
  * is made; the rig sets each one up as the app, an owner and the page store would:
  *
  * - what it read: an owner's persisted state (`personal`: the owner's `persist` gives a line),
- *   nothing, a per-visitor vary, or a keyed vary `k:a` of an owner that recomputes it, carried by
- *   the cookie `k`, the header `x-h`, or nothing (an origin-only rule);
+ *   nothing, a per-visitor vary, or a vary `k:a` of an owner that recomputes it, carried `same`
+ *   (the same for every request), or keyed by the cookie `k`, the header `x-h`, or nothing (an
+ *   origin-only rule);
  * - its URL: `/p`, or `/p?page=2` with `vary.query` listing `page`;
  * - what the edge keyed (`facts.edge`, `facts.edgeProof`): nothing; the value origin read with this
  *   build's source hash; another value; another hash; or the value and hash on a connection whose
@@ -17,7 +18,7 @@
  * - the app's `cache-control` (`facts.appCacheControl`, and on the response): none, `max-age=60`,
  *   `public, max-age=60`, or `private, max-age=60`;
  * - the response: plain, one whose headers throw on a write (a fetched `Response`), or a 304;
- * - whether the keyed vary's value changes in 30 s (`changesAt`, and the grant's `until`).
+ * - whether the keyed or same vary's value changes in 30 s (`changesAt`, and the grant's `until`).
  *
  * After the step the rig compares the headers that left (`cache-control`'s visibility, `max-age`,
  * `s-maxage` and `stale-if-error`, the `Vary` values, the edge header's lifetime) with the design's
@@ -43,7 +44,7 @@ export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 export const NAME = 'Verdict';
 
 type Input = {
-	key: 'personal' | 'nokey' | 'perv' | 'cookie' | 'header' | 'bare';
+	key: 'personal' | 'nokey' | 'perv' | 'same' | 'cookie' | 'header' | 'bare';
 	query: 'none' | 'proved' | 'unproved';
 	edge: 'none' | 'equal' | 'value' | 'hash' | 'unproven';
 	grant: 'null' | 'grant' | 'refused';
@@ -76,7 +77,8 @@ let now_input: Input | null = null;
 const CARRIERS: Record<string, Carrier | undefined> = {
 	cookie: { edge: [{ cookie: 'k' }] },
 	header: { edge: [{ header: 'x-h' }] },
-	bare: undefined
+	bare: undefined,
+	same: { same: true }
 };
 
 /** The owner of `k:`: it recomputes its vary, carries it as the walk says, may change it soon,
@@ -141,7 +143,7 @@ function leave(x: Input): { out: Response; rebuilt: boolean } {
 	const request = new Request(url);
 	const event = { request, url } as unknown as RequestEvent;
 	const keyed = x.key === 'cookie' || x.key === 'header' || x.key === 'bare';
-	if (keyed) app_vary(request, VARY, 'v');
+	if (keyed || x.key === 'same') app_vary(request, VARY, 'v');
 	else if (x.key === 'perv') app_vary(request, 'u:x');
 	const facts = facts_of(request);
 	const carrier = CARRIERS[x.key];
@@ -155,7 +157,7 @@ function leave(x: Input): { out: Response; rebuilt: boolean } {
 					sources: new Map(keyed ? [[VARY, x.edge === 'hash' ? 'zz' : hash]] : []),
 					resource: x.query === 'unproved' ? '/p?page=3' : url.pathname + url.search
 				};
-	const soon = x.soon && (keyed || x.query !== 'none');
+	const soon = x.soon && (keyed || x.query !== 'none' || x.key === 'same');
 	const ttl = soon ? Math.min(GRANT_TTL, LEFT_MS / 1000) : GRANT_TTL;
 	const grant: Grant = {
 		sMaxage: GRANT_TTL,

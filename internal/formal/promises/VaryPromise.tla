@@ -27,6 +27,10 @@ CarrierOnlyWhenRecomputable(carried, recomputes) == carried => recomputes
 \* requests apart exactly when that vary's values differ.
 CarrierExact(same_key, same_value) == same_key <=> same_value
 
+\* "A carrier `same` says the vary's value is the same for every request at one time." A vary
+\* carried that way was worked out without reading the request.
+SameReadsNoRequest(same, read_request) == same => ~read_request
+
 \* "`recompute` under the request inputs `inputs(name, value)` gives `value` back." A warm request
 \* the page store builds from an owner's inputs recomputes to the value it was built for.
 InputsRoundTrip(asked, got) == got = asked

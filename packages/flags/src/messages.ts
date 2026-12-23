@@ -104,6 +104,24 @@ export const FLAGS_ERRORS = {
 			Name them apart (\`defineAdapter({ name })\`).
 		`
 	},
+	flags_adapter_read_request: {
+		text: (a: { adapter: string; read: string }): string =>
+			`flags: the adapter "${a.adapter}" says \`request: false\` but reads the request (${a.read}).`,
+		details: (): string => prose`
+			An adapter with \`decide: { request: false }\` says its answers are the same for every visitor.
+			A flag that only such adapters decide doesn't make a page private, so every cache can keep the
+			page once for everyone. That only holds if the adapter never looks at the request: no
+			\`io.cookie\`, \`io.event\`, \`ctx.event\`, \`ctx.url\` or \`ctx.identity\`, no \`when\`, and
+			\`needs: 'none'\`.
+
+			A read throws on the dev server, so the adapter gives no answer and the flag goes on down the
+			order. In production it's said once per adapter, the read answers, and the decision counts as
+			per visitor, so the page is private. A \`when\` or a \`needs\` other than \`'none'\` throws
+			when the instance is defined.
+
+			Take the read out, or drop \`request: false\`.
+		`
+	},
 	flags_layer_overlap: {
 		text: (a: { layer: string; name: string; with: string }): string =>
 			`flags: "${a.name}" takes lanes of layer "${a.layer}" that "${a.with}" holds.`,

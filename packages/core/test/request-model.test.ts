@@ -195,6 +195,33 @@ describe('the verdict', () => {
 		}
 	});
 
+	it('a vary the same for every request leaves the app headers, and a grant of it is public, capped at its changesAt', () => {
+		const soon = Date.now() + 30_000;
+		const owner: VaryOwner = {
+			prefix: 'pf:',
+			recompute: () => 'on',
+			carrier: () => ({ same: true }),
+			changesAt: () => soon
+		};
+		model({ registry: registry({ owners: [owner] }) });
+		const leave = (grant: Parameters<typeof write_verdict>[1]['grant'] | 'refused') => {
+			const request = req();
+			app_vary(request, 'pf:panel', 'on');
+			facts_of(request).grant = grant;
+			const event = { request, url: new URL(request.url) } as unknown as RequestEvent;
+			return answer(
+				event,
+				new Response('page', {
+					headers: grant === null ? { 'cache-control': 'public, s-maxage=3600' } : {}
+				})
+			);
+		};
+		expect(leave(null).headers.get('cache-control')).toBe('public, s-maxage=3600');
+		const granted = leave({ sMaxage: 300, sie: 600, headers: {}, tags: [], until: soon });
+		expect(granted.headers.get('cache-control')).toBe('public, s-maxage=30, stale-if-error=30');
+		expect(granted.headers.has('vary')).toBe(false);
+	});
+
 	it('a keyed answer is private unless its edge proved it, on every answer path', () => {
 		for (const grant of ['null', 'grant', 'refused'] as const)
 			expect(VERDICT.decide(ask({ varies: 'keyed', grant }))).toBe('private');

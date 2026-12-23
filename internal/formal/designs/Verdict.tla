@@ -5,8 +5,9 @@
 \* answer, and a 304).
 \*
 \* One answer leaves (the app's step), set up as it is made: what it read (state an owner persisted,
-\* which makes it personal; nothing; a per-visitor vary alone; or a keyed vary whose edge source is
-\* a cookie, a header, or none: an origin-only rule), whether its URL holds a listed query parameter
+\* which makes it personal; nothing; a per-visitor vary alone; a vary the same for every request
+\* alone (the carrier `same`: a flag no decider of which reads the request); or a keyed vary whose
+\* edge source is a cookie, a header, or none: an origin-only rule), whether its URL holds a listed query parameter
 \* and whether `og-key` names that resource, what `og-key` says of the keyed vary (nothing, its
 \* value and source hash on a connection whose edge proof held, another value, another source hash,
 \* or its value and hash on a connection not proved: `facts.edgeProof`, mTLS), the page store's grant
@@ -14,10 +15,11 @@
 \* one, or `private` with one), whether the proving edge reads a header of its own (Cloudflare's `og-edge-cache`, Akamai's
 \* `Edge-Control`) or none (CloudFront), its response (headers that can change, immutable headers of
 \* a fetched `Response`, or a 304), and whether a keyed vary's owner says its value changes soon
-\* (`changesAt`). Core decides the verdict from the table, rebuilds the response when it must change
+\* (`changesAt`), or the same vary's does. Core decides the verdict from the table, rebuilds the response when it must change
 \* immutable headers, and the stages after it run. A per-visitor vary beside a listed query is in
 \* (it is private whatever the edge proved); per-visitor beside a keyed vary, and state persisted
-\* beside one, are left out: the per-visitor read or the persisted state decides the row alone.
+\* beside one, and a same vary beside another vary, are left out: the per-visitor read, the persisted
+\* state or the other vary decides the row alone.
 \*
 \* Lifetimes are numbers of seconds: the app's `max-age`, the grant's `s-maxage` and its
 \* `stale-if-error`, and the time left before the earliest `changesAt`.
@@ -31,8 +33,9 @@
 EXTENDS Integers, Prelude, Planted
 
 \* What the answer read: state an owner persisted (and nothing keyed), nothing, a per-visitor vary
-\* alone, or a keyed vary whose edge source is a cookie, a header, or none.
-Reads == {"personal", "nokey", "perv", "cookie", "header", "bare"}
+\* alone, a vary the same for every request alone, or a keyed vary whose edge source is a cookie, a
+\* header, or none.
+Reads == {"personal", "nokey", "perv", "same", "cookie", "header", "bare"}
 Queries == {"none", "proved", "unproved"}
 \* What `og-key` says of the keyed vary: nothing, its value and source hash on a proved connection,
 \* another value, another source hash, or its value and hash on a connection not proved.
@@ -87,6 +90,14 @@ Keyed(x) == x.key \in VaryReads \/ x.query # "none"
 \* The time left before the keyed varies change: capped only when one says so.
 Cap(x) == IF Keyed(x) /\ x.soon /\ ~Bug("ttl_ignores_schedule") THEN Left ELSE Far
 
+\* The time left before a same vary changes: the page store caps its own edge header at it (its
+\* copy's `until`), and the verdict caps the grant's lifetimes.
+StoreCap(x) == IF x.key = "same" /\ x.soon THEN Left ELSE Far
+SameCap(x) == IF ~Bug("same_ttl_uncapped") THEN StoreCap(x) ELSE Far
+
+\* What the table counts as keyed: a same vary is not.
+CountedKeyed(x) == Keyed(x) \/ (x.key = "same" /\ Bug("same_vary_keyed"))
+
 \* Whether the edge's key covers the keyed vary, as core checks it.
 Covers(x) ==
     \/ x.key \notin VaryReads
@@ -104,10 +115,11 @@ Proved(x) ==
     /\ x.query # "unproved" \/ Bug("query_grant_unproved")
     /\ x.edge # "unproven" \/ Bug("grant_without_edge_proof")
 
-\* The private keyed row: what the browser itself sends and its key covers keeps the app's max-age.
-\* A per-visitor read keeps it only when the app itself said `private`.
+\* The private keyed row: what the browser itself sends and its key covers keeps the app's max-age,
+\* and so does a same vary, which no request sets. A per-visitor read keeps it only when the app
+\* itself said `private`.
 BrowserCarried(x) ==
-    \/ x.key \in {"nokey", "cookie"}
+    \/ x.key \in {"nokey", "cookie", "same"}
     \/ x.key = "perv" /\ x.app = "private"
     \/ Bug("outside_input_browser_cached")
 PrivateKeyed(x) ==
@@ -135,19 +147,20 @@ ProvedPublic(x) ==
 \* An answer that read no keyed vary and was granted: the grant, the app's own winning if it set one.
 Granted(x) ==
     IF x.app # "none" THEN AppHeaders(x)
-    ELSE H([vis |-> "public", ma |-> -1, sma |-> GrantTtl, sie |-> GrantSie], {},
-           IF x.targeted THEN GrantTtl ELSE -1)
+    ELSE H([vis |-> "public", ma |-> -1, sma |-> Min(GrantTtl, SameCap(x)),
+            sie |-> Min(GrantSie, SameCap(x))], {},
+           IF x.targeted THEN Min(GrantTtl, StoreCap(x)) ELSE -1)
 
 Table(x) ==
     CASE x.key = "personal" /\ ~(Bug("personal_kept_public") /\ x.grant = "grant") ->
              H(NoStore, {"Cookie"}, -1)
       [] x.key = "perv" /\ ~Bug("per_visitor_public") -> PrivateKeyed(x)
-      [] ~Keyed(x) /\ x.grant = "grant" -> Granted(x)
-      [] ~Keyed(x) /\ x.grant = "null" ->
+      [] ~CountedKeyed(x) /\ x.grant = "grant" -> Granted(x)
+      [] ~CountedKeyed(x) /\ x.grant = "null" ->
              IF x.key = "nokey" /\ Bug("unread_marked") /\ x.app = "none"
              THEN H(NoStore, {}, -1) ELSE AppHeaders(x)
-      [] ~Keyed(x) -> IF x.app = "none" THEN H(NoStore, {}, -1) ELSE AppHeaders(x)
-      [] Keyed(x) /\ x.grant = "grant" /\ Proved(x) /\ x.app # "private" -> ProvedPublic(x)
+      [] ~CountedKeyed(x) -> IF x.app = "none" THEN H(NoStore, {}, -1) ELSE AppHeaders(x)
+      [] CountedKeyed(x) /\ x.grant = "grant" /\ Proved(x) /\ x.app # "private" -> ProvedPublic(x)
       [] OTHER -> PrivateKeyed(x)
 
 \* The headers the answer leaves with: the table's, unless they could not be written (immutable and
@@ -219,7 +232,7 @@ CarrierMatchesRequest ==
 PublicKeyedNotBrowserFresh ==
     done /\ Keyed(i) => P!PublicKeyedNotBrowserFresh(Open(final), final.cc.ma)
 NoServePastChange ==
-    done /\ Keyed(i) =>
+    done /\ (Keyed(i) \/ i.key = "same") =>
         /\ P!NoServePastChange(final.cc.sma, i.soon, Left)
         /\ P!NoServePastChange(final.cc.sie, i.soon, Left)
         /\ P!NoServePastChange(final.tgt, i.soon, Left)
@@ -258,4 +271,7 @@ PerVisitorNeverPublic ==
     done =>
         P!PerVisitorNeverPublic(i.key = "perv", Open(final), final.cc.vis = "private",
                                 final.cc.ma, i.app = "private")
+SameVaryShared ==
+    done /\ i.query = "none" =>
+        P!SameVaryShared(i.key = "same" /\ i.grant = "grant" /\ i.app # "private", Open(final))
 ====

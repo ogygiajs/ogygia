@@ -40,9 +40,11 @@ import { warn } from './messages.ts';
 import { MEMBERS_KEY } from './members-id.ts';
 import {
 	floor,
+	holdouts_of,
 	hundredths,
 	program_of,
 	purity,
+	query_of,
 	type Decl,
 	type LayerDecl,
 	type Shape
@@ -51,7 +53,7 @@ import { decide_program, fnv1a32 } from './pure-core.ts';
 import { split_moves } from './split.ts';
 import type { EdgeManifest } from './pure.ts';
 import { forcing_line, OVERRIDES, qa_value, ttl_ms, type OverridesConfig } from './overrides.ts';
-import { BUDGET_MS, builtin_of, Session, type Inst } from './session.ts';
+import { BUDGET_MS, builtin_of, handles, Session, type Inst } from './session.ts';
 import { encode, STORED, week_of, type StoredConfig } from './stored.ts';
 import { CHANGED, RECORD } from './tables.ts';
 import {
@@ -69,6 +71,7 @@ import {
 	type ExposureEvent,
 	type Handles,
 	type Keep,
+	type Needs,
 	type QaLinkOptions,
 	type RecordIO,
 	type TrackEvent,
@@ -285,6 +288,11 @@ export class FlagsInstance implements Inst {
 		for (const a of options.adapters ?? []) {
 			if (names.has(a.name)) fail('flags_adapter_name_taken', { name: a.name });
 			names.add(a.name);
+			const dc = (a as { decide?: { request?: false; needs?: Needs } }).decide;
+			if (dc?.request !== false) continue;
+			if (a.when) fail('flags_adapter_read_request', { adapter: a.name, read: '`when`' });
+			if (dc.needs !== undefined && dc.needs !== 'none')
+				fail('flags_adapter_read_request', { adapter: a.name, read: `\`needs: '${dc.needs}'\`` });
 		}
 		this.adapters = options.adapters ?? [];
 		this.overrides = this.adapters
@@ -629,8 +637,10 @@ export class FlagsInstance implements Inst {
 	}
 
 	#carrier(name: string): Carrier | undefined {
-		if (name.endsWith('~v')) return { hop: true };
-		const d = this.decls.get(name);
+		const payload = name.endsWith('~v');
+		const d = this.decls.get(payload ? name.slice(0, -2) : name);
+		if (d && this.same_for_everyone(d)) return { hop: true, same: true };
+		if (payload) return { hop: true };
 		if (d) {
 			if (d.pure && d.program)
 				return {
@@ -646,6 +656,22 @@ export class FlagsInstance implements Inst {
 				edge: [{ cookie: this.stored.cookie, entry: name, revision: a.revision }]
 			};
 		return undefined;
+	}
+
+	/** Whether `d` is decided the same for every request at one time: no split, rule, eligibility,
+	 *  layer, traffic or holdout, not sticky, and every adapter that could answer it says
+	 *  `request: false`. An override still decides it per visitor. */
+	same_for_everyone(d: Decl): boolean {
+		if (d.kind === 'assignment' || d.sticky || d.keep === 'record') return false;
+		if (d.shape.t !== 'none' || d.rule || d.eligible || d.layer) return false;
+		if ((d.traffic !== undefined && d.traffic < 100) || holdouts_of(d).length > 0) return false;
+		const q = query_of(d, false);
+		return this.adapters.every((a) => {
+			const kind = builtin_of(a);
+			if (kind !== undefined) return true;
+			const dc = (a as { decide?: { request?: false; handles?: Handles } }).decide;
+			return !dc || dc.request === false || !handles(dc.handles, q);
+		});
 	}
 
 	#changes_at(name: string): number | undefined {

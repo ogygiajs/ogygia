@@ -11,6 +11,9 @@
  * - An answer that read a per-visitor vary is private, with or without a page store. It keeps a
  *   `max-age` only when the app itself said `private`; otherwise it is `private, max-age=0`. It
  *   loses every targeted cache field, since no cache can key what it read.
+ * - A vary that is the same for every request is neither keyed nor per-visitor (its carrier says
+ *   `same`). An answer that read only such varies takes the row of an answer that read none, and
+ *   a grant's lifetimes stop at their earliest `changesAt`.
  * - A keyed answer is public only when the edge that forwarded it proved every keyed vary origin
  *   read, with equal values and equal source hashes, on a connection whose edge proof held. A
  *   keyed answer is private unless its edge proved it, on every answer path. When the value an
@@ -25,7 +28,7 @@
  *   A per-visitor read beside them takes it to `max-age=0`.
  *   A keyed private answer keeps the `max-age` the app set before any plugin ran.
  * - No lifetime the verdict writes, fresh or stale, reaches past the earliest `changesAt` of the
- *   keyed varies.
+ *   keyed varies, or of the same ones.
  *
  * No stage after the verdict makes a private answer public. It is the last thing written. An
  * answer whose headers cannot be changed is rebuilt before core writes its headers.
@@ -195,7 +198,7 @@ export interface VerdictInput {
 	readonly grant: Grant | null;
 	/** The app's `cache-control`, as recorded before any plugin ran. */
 	readonly app: string | null;
-	/** Seconds before the earliest `changesAt` of the keyed varies (Infinity: none). */
+	/** Seconds before the earliest `changesAt` of the keyed and same varies (Infinity: none). */
 	readonly cap: number;
 }
 
@@ -213,7 +216,7 @@ export function write_verdict(headers: Headers, v: VerdictInput): void {
 			return;
 		case 'granted': {
 			const g = v.grant!;
-			headers.set('cache-control', join(public_lifetimes(g, Infinity, false)));
+			headers.set('cache-control', join(public_lifetimes(g, v.cap, false)));
 			for (const [k, val] of Object.entries(g.headers)) headers.set(k, val);
 			return;
 		}

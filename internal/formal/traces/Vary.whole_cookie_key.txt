@@ -6,7 +6,7 @@ It breaks CarrierExact.
      listed = {}
      reg = [at |-> "none", owners |-> 0]
      fc = "none"
-     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, asked |-> "a", got |-> "a"]
+     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
      listq = FALSE
 2. Wire.
      reg: [at |-> "none", owners |-> 0]

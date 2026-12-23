@@ -2,4 +2,4 @@
 '@ogygia/core': patch
 ---
 
-An answer that read a per-visitor vary is now private, page store or not, even when the app set `public, s-maxage`; it gets `max-age=0` unless the app itself said `private`. Before, a forced flag variant left public.
+An answer that read a per-visitor vary, such as a forced flag variant, is now private even when the app set `public, s-maxage`, with `max-age=0` unless the app itself said `private`.

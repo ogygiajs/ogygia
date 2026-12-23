@@ -365,21 +365,20 @@ describe('a per-visitor decision and the answer cache headers', () => {
 			}
 		});
 	}
-	const hero = (flags: ReturnType<typeof defineFlags>, sticky: boolean) =>
-		flags.assignment({
-			name: 'exp-hero',
-			sticky,
-			variants: [
-				{ id: 'control', weight: 100 },
-				{ id: 'treat', weight: 0 }
-			]
-		});
+	const hero = (sticky: boolean) => ({
+		name: 'exp-hero',
+		sticky,
+		variants: [
+			{ id: 'control', weight: 100 },
+			{ id: 'treat', weight: 0 }
+		]
+	});
 
 	test('a non-sticky assignment decided from a visitor cookie makes an app-public page private', async () => {
 		const seen: string[] = [];
 		const flags = defineFlags({ id: 'pv-a', adapters: [cookie_adapter(seen)] });
 		const t = testRequest(flags, { browser: 'browser-1', cookies: { 'consent-cookie': 'yes' } });
-		expect((await flags.read(t.event, { x: hero(flags, false) })).x).toBe('treat');
+		expect((await flags.read(t.event, { x: flags.assignment(hero(false)) })).x).toBe('treat');
 		expect(seen).toEqual(['yes']);
 		expect(t.varies().get('flag@pv-a:exp-hero')).toBeNull();
 		const cc = t.headers().get('cache-control')!;
@@ -390,7 +389,7 @@ describe('a per-visitor decision and the answer cache headers', () => {
 	test('a per-visitor page stays private when a page store refused it', async () => {
 		const flags = defineFlags({ id: 'pv-b', adapters: [cookie_adapter()] });
 		const t = testRequest(flags, { browser: 'browser-1', cookies: { 'consent-cookie': 'yes' } });
-		await flags.read(t.event, { x: hero(flags, false) });
+		await flags.read(t.event, { x: flags.assignment(hero(false)) });
 		instance_of(flags).app.facts(t.event.request).grant = 'refused';
 		const cc = t.headers().get('cache-control')!;
 		expect(cc).toMatch(/^private\b/);
@@ -402,7 +401,7 @@ describe('a per-visitor decision and the answer cache headers', () => {
 			id: 'pv-c',
 			adapters: [overrides({ secret: SECRET }), cookie_adapter()]
 		});
-		const a = hero(flags, true);
+		const a = flags.assignment(hero(true));
 		const t = testRequest(flags, {
 			browser: 'browser-1',
 			qa: { set: [{ name: 'exp-hero', variant: 'treat' } as never] }
@@ -418,7 +417,7 @@ describe('a per-visitor decision and the answer cache headers', () => {
 describe('flags the same for everyone', () => {
 	const config = new Map<string, boolean>([['pf-panel', true]]);
 	/** An adapter that answers from memory a config service keeps, reading nothing of the request. */
-	const platform = (extra: Record<string, unknown> = {}) =>
+	const platform = () =>
 		defineAdapter({
 			name: 'platform-flags',
 			decide: {
@@ -426,10 +425,9 @@ describe('flags the same for everyone', () => {
 				request: false,
 				needs: 'none',
 				handles: { prefix: 'pf-' },
-				run: (qs) => Object.fromEntries(qs.map((q) => [q.name, config.get(q.name) ?? false])),
-				...extra
+				run: (qs) => Object.fromEntries(qs.map((q) => [q.name, config.get(q.name) ?? false]))
 			}
-		} as never);
+		});
 
 	test('a plain on/off flag every adapter of which says request: false leaves an app-public page as the app set it', async () => {
 		const flags = defineFlags({ id: 'shared-a', adapters: [platform()] });
@@ -438,6 +436,115 @@ describe('flags the same for everyone', () => {
 		expect((await flags.read(t.event, { panel })).panel).toBe(true);
 		expect(t.varies().get('flag@shared-a:pf-panel')).toBe('on');
 		expect(t.headers().get('cache-control')).toBe('public, s-maxage=3600');
+	});
+
+	/** An adapter that says `request: false` and reads the visitor's cookie anyway. */
+	const peeking = () =>
+		defineAdapter({
+			name: 'peeking',
+			decide: {
+				local: true,
+				request: false,
+				handles: { prefix: 'pf-' },
+				run: (qs, _ctx, io) =>
+					Object.fromEntries(qs.map((q) => [q.name, io.cookie('consent-cookie') === 'yes']))
+			}
+		});
+
+	test('an override on a flag the same for everyone makes its page private', async () => {
+		const flags = defineFlags({
+			id: 'shared-b',
+			adapters: [overrides({ secret: SECRET }), platform()]
+		});
+		const panel = flags.flag('pf-panel');
+		const t = testRequest(flags, { browser: 'browser-1', qa: { set: [panel.force('off')] } });
+		expect((await flags.read(t.event, { panel })).panel).toBe(false);
+		expect(t.varies().get('flag@shared-b:pf-panel')).toBeNull();
+		expect(t.headers().get('cache-control')).toBe('private, max-age=0');
+	});
+
+	test('a flag with weights is not shared, even when its only adapter says request: false', async () => {
+		const flags = defineFlags({ id: 'shared-c', adapters: [platform()] });
+		const theme = flags.flag('pf-theme', { light: 100, dark: 0 });
+		const t = testRequest(flags, { browser: 'browser-1' });
+		await flags.read(t.event, { theme });
+		expect(t.headers().get('cache-control')).toMatch(/^private\b/);
+	});
+
+	test('a flag another adapter could answer from the request is not shared', async () => {
+		const vendor = defineAdapter({
+			name: 'vendor',
+			decide: { local: true, needs: 'none', run: () => ({}) }
+		});
+		const flags = defineFlags({ id: 'shared-d', adapters: [vendor, platform()] });
+		const panel = flags.flag('pf-panel');
+		const t = testRequest(flags, { browser: 'browser-1' });
+		expect((await flags.read(t.event, { panel })).panel).toBe(true);
+		expect(t.headers().get('cache-control')).toMatch(/^private\b/);
+	});
+
+	test('a request: false adapter that reads a cookie gives no answer on the dev server', async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const flags = defineFlags({ id: 'shared-e', adapters: [peeking()] });
+			const panel = flags.flag('pf-panel');
+			const t = testRequest(flags, { browser: 'browser-1', cookies: { 'consent-cookie': 'yes' } });
+			expect((await flags.read(t.event, { panel })).panel).toBe(false);
+			expect(t.explained()[0]!.trail[0]).toMatchObject({ adapter: 'peeking', outcome: 'failed' });
+			expect(String(said.mock.calls.flat().join(' '))).toContain('flags_adapter_read_request');
+		} finally {
+			said.mockRestore();
+		}
+	});
+
+	test('in production, a request: false adapter that reads a cookie is said once and its page is private', async () => {
+		vi.stubEnv('DEV', false);
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const flags = defineFlags({ id: 'shared-f', adapters: [peeking()] });
+			const panel = flags.flag('pf-panel');
+			for (let i = 0; i < 2; i++) {
+				const t = testRequest(flags, {
+					browser: 'browser-1',
+					cookies: { 'consent-cookie': 'yes' }
+				});
+				expect((await flags.read(t.event, { panel })).panel).toBe(true);
+				expect(t.decisions()[0]).toMatchObject({ by: 'adapter', recomputable: false });
+				expect(t.varies().get('flag@shared-f:pf-panel')).toBeNull();
+				expect(t.headers().get('cache-control')).toBe('private, max-age=0');
+			}
+			const lines = said.mock.calls
+				.flat()
+				.filter((l) => String(l).includes('flags_adapter_read_request'));
+			expect(lines).toHaveLength(1);
+		} finally {
+			said.mockRestore();
+			vi.unstubAllEnvs();
+		}
+	});
+
+	test('a request: false adapter with a when, or needs other than none, is refused when the instance is defined', () => {
+		const gated = defineAdapter({
+			name: 'gated',
+			when: () => true,
+			decide: { local: true, request: false, handles: { prefix: 'pf-' }, run: () => ({}) }
+		});
+		expect(() => defineFlags<{}, 'shared-g'>({ id: 'shared-g', adapters: [gated] })).toThrow(
+			/flags_adapter_read_request/
+		);
+		const needy = defineAdapter({
+			name: 'needy',
+			decide: {
+				local: true,
+				request: false,
+				needs: 'identity',
+				handles: { prefix: 'pf-' },
+				run: () => ({})
+			}
+		});
+		expect(() => defineFlags<{}, 'shared-h'>({ id: 'shared-h', adapters: [needy] })).toThrow(
+			/flags_adapter_read_request/
+		);
 	});
 });
 

@@ -592,6 +592,7 @@ export function answer(event: RequestEvent, response: Response): Response {
 	const reads = facts.reads;
 	const keyed: KeyedVary[] = [];
 	const from: KeyedFrom[] = [];
+	const same_changes: number[] = [];
 	let per_visitor = false;
 	for (const [name, value] of reads.varies) {
 		if (value === null || !registry.keyed(name)) {
@@ -600,7 +601,12 @@ export function answer(event: RequestEvent, response: Response): Response {
 		}
 		const owner = registry.owner(name);
 		const carrier = registry.carrier(name);
-		keyed.push({ name, value, carrier, changesAt: owner?.changesAt?.(name, value) ?? Infinity });
+		const changesAt = owner?.changesAt?.(name, value) ?? Infinity;
+		if (carrier?.same === true) {
+			same_changes.push(changesAt);
+			continue;
+		}
+		keyed.push({ name, value, carrier, changesAt });
 		from.push(...keyed_from(carrier));
 	}
 	if (reads.perVisitor !== null) per_visitor = true;
@@ -665,10 +671,11 @@ export function answer(event: RequestEvent, response: Response): Response {
 			);
 	}
 	const earliest_change =
-		keyed.length > 0 || listed
+		keyed.length > 0 || listed || same_changes.length > 0
 			? Math.min(
 					grant !== null && grant !== 'refused' ? (grant.until ?? Infinity) : Infinity,
-					...keyed.map((k) => k.changesAt)
+					...keyed.map((k) => k.changesAt),
+					...same_changes
 				)
 			: Infinity;
 	const cap = seconds_until(earliest_change, clock.wall());
@@ -706,6 +713,7 @@ function watch_after_public(request: Request, cc: string, keyed: readonly KeyedV
 		const registry = current_registry();
 		for (const [name, value] of facts_of(request).reads.varies) {
 			if (had.has(name) || value === null || registry?.keyed(name) !== true) continue;
+			if (registry.carrier(name)?.same === true) continue;
 			const route = route_of(request);
 			after_public_said.once(`${route} ${name}`, () =>
 				warn('keyed_after_public_headers', { vary: name, cacheControl: cc, route })

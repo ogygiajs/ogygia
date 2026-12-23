@@ -60,4 +60,9 @@ UnchangedWithoutOptIn(opted, untouched) == ~opted => untouched
 \* `max-age` only when the app itself said `private`."
 PerVisitorNeverPublic(per_visitor, open, private, max_age, app_private) ==
     per_visitor => (~open /\ private /\ (app_private \/ max_age = 0))
+
+\* "A vary that is the same for every request is neither keyed nor per-visitor." A page store's
+\* grant of an answer that read only such a vary, where the app did not say `private` itself, is
+\* kept by shared caches.
+SameVaryShared(granted, open) == granted => open
 ====
