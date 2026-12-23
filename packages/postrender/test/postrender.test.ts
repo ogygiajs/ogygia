@@ -663,6 +663,40 @@ describe('postrender/registry', () => {
 		warn.mockRestore();
 	});
 
+	it('a page another host stored while a failed put was out is taken out with it, a lost cache entry and never a stale one (#3084)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const put = store.put.bind(store);
+		const failing = Promise.withResolvers<void>();
+		store.put = async (key, entry, options) => {
+			if (entry.kind === 'page' && entry.html === '<html>a</html>') {
+				await failing.promise;
+				throw new Error('the put failed');
+			}
+			await put(key, entry, options);
+		};
+		const runtime = install({ store });
+		const first = enter_flight('/p/', 'a.example.com');
+		const second = enter_flight('/p/', 'b.example.com');
+		if (!('opened' in first) || !('opened' in second)) throw new Error('a flight is already out');
+		const failed = store_render(
+			runtime,
+			'/p/',
+			page_entry('<html>a</html>'),
+			{ ttl: 10 },
+			first.opened
+		);
+		expect(
+			await store_render(runtime, '/p/', page_entry('<html>b</html>'), { ttl: 10 }, second.opened)
+		).toBe('kept');
+		failing.resolve();
+		expect(await failed).toBe('not-kept');
+		first.opened.settle({ stored: null });
+		second.opened.settle({ stored: null });
+		await vi.waitFor(async () => expect(await store_get(runtime, '/p/')).toBeNull());
+		warn.mockRestore();
+	});
+
 	it('a put that lands and then loses its reply, for a render a publish made stale, leaves no page stored (#3083)', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const store = new MemoryStore();

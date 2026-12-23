@@ -325,15 +325,9 @@ async function write_render(
 	return false;
 }
 
-/**
- * Take a failed put's page back out, for a render no publish made stale: the page is fresh, only
- * maybe stored without the tags a clear finds it by, so the visitor does not wait for it (#3084).
- * It evicts the page alone, never its tag keys (a put out at the same time may have just written
- * them). The outbox owns its tries and keeps it alive past the response. While it is out it counts
- * as an evict of the page, so no render stores the page under it. Known limit: a page another host
- * stored, or was storing, when it started is taken out with it: a lost cache entry, never a stale
- * one.
- */
+// @why a render no publish made stale has a fresh page, so its visitor does not wait for the take-back (test: test/postrender.test.ts › a failed put of a render no publish made stale answers without waiting for its page to be taken back out (#3084))
+// @why the take-back counts as an evict of the page while it is out, so no render stores under it (test: test/postrender.test.ts › a render of the same page for another host stores nothing while a failed put’s page is being taken back out (#3084))
+// @why a page another host stored before the take-back started is taken out with it, a lost cache entry and never a stale one (test: test/postrender.test.ts › a page another host stored while a failed put was out is taken out with it, a lost cache entry and never a stale one (#3084))
 function take_back(runtime: Runtime, key: string): void {
 	const mark = store_health.now;
 	// oxlint-disable-next-line ogygia/no-silent-failures -- the outbox never rejects: a take-back it gives up on is said by store_failed

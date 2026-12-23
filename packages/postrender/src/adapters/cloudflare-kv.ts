@@ -4,8 +4,7 @@ import { normalize_prefix, subtree_prefix } from '../key.ts';
 const KEY_NS = 'og:a:';
 const TAG_NS = 'og:t:';
 const KV_MIN_TTL = 60;
-/** How much longer than its page a tag key lives, in seconds: it is written before the page, and
- *  one that outlives the page only over-clears. */
+// @why a tag key is written before its page, so it lives a minute longer to reach the page until the page expires (test: test/postrender-sources-and-adapters.test.ts › a clear of a source reaches its page until the page expires, though its tag keys were written a second earlier)
 const TAG_TTL_MARGIN = 60;
 
 /** The minimal Workers KV binding surface (KVNamespace, structurally). */
