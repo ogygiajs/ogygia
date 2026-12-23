@@ -354,7 +354,6 @@ export function stream_page_deferred(
 				);
 				const out = $await(owner.task(() => settled));
 				if (!out.ok) {
-					// (a promise that failed sends its error state: a store never keeps the stream)
 					if (facts !== null) cut_render(facts, 'stream_card');
 					return push(id, false, out.error);
 				}

@@ -1,6 +1,8 @@
 /**
  * One protocol for "a value read for a request": router gates, page slots, mounts, flags members.
  * The key is a registered symbol, so a plugin package and core agree on it across copies.
+ *
+ * @packageDocumentation
  */
 
 /** The key a `Readable` reads through. */

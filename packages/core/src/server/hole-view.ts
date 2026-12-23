@@ -127,7 +127,6 @@ function stranger_event(event: RequestEvent): RequestEvent {
 	}
 	const request = new Request(event.request.url, { method: event.request.method, headers });
 	strangers.add(request);
-	// (made on the visitor's behalf, but a stranger's: its chain is the visitor's, and it is nobody)
 	link_request(request, event.request, 'stranger');
 	const asked = (what: string): void => note_per_visitor(request, what);
 

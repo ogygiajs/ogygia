@@ -549,7 +549,6 @@ export class IslandsEndpoint {
 			claim,
 			cap.sig
 		);
-		// (the varies the hole's document counted: its view leaves them out)
 		if (ok && cap.seen !== '') note_seen(event.request, seen_names(cap.seen));
 		return ok;
 	}

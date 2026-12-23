@@ -57,12 +57,9 @@ class Breaks {
 	readonly hole_reads: string[] = [];
 	readonly skipped_keys: string[] = [];
 	readonly assets: string[] = [];
-	/** The first vary store leaves kept that read what they do not name. */
-	readonly leaves: string[] = [];
-	/** The first keyed answers whose `public` the verdict narrowed. */
-	readonly narrowed: string[] = [];
-	/** The first requests that read a keyed vary and answered outside the answer path. */
-	readonly unowned: string[] = [];
+	readonly unkeyed_leaves: string[] = [];
+	readonly narrowed_public: string[] = [];
+	readonly unowned_answers: string[] = [];
 }
 const B = new Breaks();
 
@@ -138,28 +135,29 @@ export function note_kit_asset(path: string, ours: string, kits: string): void {
 /** The verdict narrowed an unproved keyed answer's `public` to `private`. */
 export function note_keyed_public_narrowed(detail: string): void {
 	if (!installed) return;
-	if (B.narrowed.length < 10 && !B.narrowed.includes(detail)) B.narrowed.push(detail);
+	if (B.narrowed_public.length < 10 && !B.narrowed_public.includes(detail))
+		B.narrowed_public.push(detail);
 	check_soon();
 }
 
-/** Requests that passed the answer path, or failed before any answer. */
-const answered = new WeakSet<Request>();
+const passed_answer_path = new WeakSet<Request>();
 
 /** `request` passed the answer path (or its handle threw: no answer left). */
 export function note_answer(request: Request): void {
-	if (installed) answered.add(request);
+	if (installed) passed_answer_path.add(request);
 }
 
 /** `request`'s scope ended: one that read a keyed vary, was not answered through the answer path,
  *  and whose visitor did not leave, answered outside it. */
 export function note_scope_closed(request: Request): void {
-	if (!installed || answered.has(request) || request.signal.aborted) return;
+	if (!installed || passed_answer_path.has(request) || request.signal.aborted) return;
 	const registry = current_registry();
 	if (registry === null) return;
 	for (const [name, value] of facts_of(request).reads.varies) {
 		if (value === null || !registry.keyed(name)) continue;
 		const said = `${new URL(request.url).pathname} read ${name}`;
-		if (B.unowned.length < 10 && !B.unowned.includes(said)) B.unowned.push(said);
+		if (B.unowned_answers.length < 10 && !B.unowned_answers.includes(said))
+			B.unowned_answers.push(said);
 		check_soon();
 		return;
 	}
@@ -213,13 +211,13 @@ const kept_unkeyed = cache<AnyMachine, string>({
 });
 
 function no_kept_unkeyed_read(): string | null {
-	if (kept_unkeyed.size === 0 && B.leaves.length === 0) return null;
+	if (kept_unkeyed.size === 0 && B.unkeyed_leaves.length === 0) return null;
 	return [
 		...kept_unkeyed
 			.entries()
 			.slice(0, 10)
 			.map(([, said]) => said),
-		...B.leaves
+		...B.unkeyed_leaves
 	].join('; ');
 }
 
@@ -238,7 +236,7 @@ export function note_kept_leaf(
 		null;
 	if (unnamed === null) return;
 	const said = `"${store}" kept a leaf that read ${unnamed}`;
-	if (B.leaves.length < 10 && !B.leaves.includes(said)) B.leaves.push(said);
+	if (B.unkeyed_leaves.length < 10 && !B.unkeyed_leaves.includes(said)) B.unkeyed_leaves.push(said);
 	check_soon();
 }
 
@@ -282,9 +280,11 @@ export const install_server_rules: () => void = $rules(function install_server_r
 	);
 	server_rules.add('rule_asset_not_prefixed', () => (B.assets.length ? B.assets.join('; ') : null));
 	server_rules.add('rule_keyed_public_narrowed', () =>
-		B.narrowed.length ? B.narrowed.join('; ') : null
+		B.narrowed_public.length ? B.narrowed_public.join('; ') : null
 	);
-	server_rules.add('rule_answer_not_owned', () => (B.unowned.length ? B.unowned.join('; ') : null));
+	server_rules.add('rule_answer_not_owned', () =>
+		B.unowned_answers.length ? B.unowned_answers.join('; ') : null
+	);
 	// a flight's entry moving to `kept` with an error, or a render that read what its key does not
 	// cover, for its answer (flights' machine, @ogygia/machine), and out of it again
 	observe((name, _from, to, machine) => {

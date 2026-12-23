@@ -81,8 +81,7 @@ export class LivePlugins {
 	}
 }
 
-/** Without a handle's registry, any cookie or `authorization` is a credential. */
-function any_credential(request: Request): boolean {
+function credentialed_without_registry(request: Request): boolean {
 	return (
 		Headers.prototype.has.call(request.headers, 'authorization') ||
 		Headers.prototype.has.call(request.headers, 'cookie')
@@ -139,7 +138,8 @@ export function make_app(
 		views: { ingest: (records, o) => view_ingest().ingest(records, o) },
 		requestScope: request_scope,
 		building: () => building,
-		credentialed: (request) => current_registry()?.credentialed(request) ?? any_credential(request),
+		credentialed: (request) =>
+			current_registry()?.credentialed(request) ?? credentialed_without_registry(request),
 		listedQuery: (url) =>
 			current_registry()?.listedQuery(url) ?? {
 				listed: [],

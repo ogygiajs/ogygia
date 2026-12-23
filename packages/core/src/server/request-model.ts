@@ -18,6 +18,8 @@
  *   dropping it silently.
  *
  * One global slot: a plugin package and core may load two copies of this module.
+ *
+ * @packageDocumentation
  */
 import { clock, random, say, slot as shared, type Run, type Scope } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -85,7 +87,6 @@ export interface HandleModel {
 }
 
 type Vid = { value: string | undefined; minted: boolean };
-/** A request made on behalf of another; a forward under a verified hop carries the hop's claims. */
 type Link = { parent: Request; kind: 'forward' | 'stranger'; hop?: Visitor };
 type AnswerStates = { open: {}; answered: {} };
 const answer_steps = { open: ['answered'], answered: [] } as const;
@@ -130,8 +131,6 @@ export function install_model(model: HandleModel): void {
 	if (before !== null && before !== model) before.leave?.();
 }
 
-// ── chains ───────────────────────────────────────────────────────────────────────────────────────
-
 /** `child` is made on behalf of `parent`: a federation forward, or a public hole's stranger render.
  *  `hop`: a forward's verified hop claims, which are the visitor of every request under it. */
 export function link_request(
@@ -147,8 +146,7 @@ export function link_request(
 	);
 }
 
-/** The claims of the nearest verified hop `request` was forwarded under, or undefined. */
-function hop_of(request: Request): Visitor | undefined {
+function nearest_hop_claims(request: Request): Visitor | undefined {
 	for (let link = slot.links.get(request); link !== undefined; link = slot.links.get(link.parent)) {
 		if (link.kind === 'stranger') return undefined;
 		if (link.hop !== undefined) return link.hop;
@@ -183,7 +181,7 @@ export function request_origin(request: Request): { root: Request; kind: ChainKi
 export function seed_chain(request: Request, id: string, vid: string | undefined): void {
 	slot.ids.set(request, id);
 	slot.vids.set(request, {
-		value: vid !== undefined && VID_RE.test(vid) ? vid : undefined,
+		value: vid !== undefined && VID_SHAPE_RE.test(vid) ? vid : undefined,
 		minted: false
 	});
 }
@@ -198,20 +196,15 @@ export function event_of(request: Request): RequestEvent | undefined {
 	return slot.events.get(request_origin(request).root);
 }
 
-/** The root's own request is the page store's (a refresh or a warm request): it is no browser's. */
-function warm(root: Request): boolean {
+function page_store_warms(root: Request): boolean {
 	return Headers.prototype.get.call(root.headers, 'x-ogygia-purpose') === 'warm';
 }
-
-// ── the visitor ──────────────────────────────────────────────────────────────────────────────────
 
 const visitor_said = say({ max: 1 });
 
 const NO_LOCALS = Object.freeze({}) as App.Locals;
 
-/** The cookies of a root no Kit event was kept for (a test, a synthetic request): read from its
- *  header. */
-function header_cookies_of(root: Request): RequestEvent['cookies'] {
+function cookies_from_header(root: Request): RequestEvent['cookies'] {
 	const all = () => request_cookies(root);
 	return {
 		get: (name: string) => all().get(name),
@@ -227,7 +220,7 @@ function header_cookies_of(root: Request): RequestEvent['cookies'] {
  *  undefined without a `visitor` option. A `visitor` that throws is
  *  said (`visitor_failed`) and reads as nobody. */
 export function chain_visitor(request: Request): Visitor | undefined {
-	const hop = hop_of(request);
+	const hop = nearest_hop_claims(request);
 	if (hop !== undefined) return hop;
 	const fn = slot.current?.visitor;
 	if (fn === undefined) return undefined;
@@ -239,7 +232,7 @@ export function chain_visitor(request: Request): Visitor | undefined {
 	const input: VisitorEvent = {
 		request: root,
 		url: event?.url ?? new URL(root.url),
-		cookies: event?.cookies ?? header_cookies_of(root),
+		cookies: event?.cookies ?? cookies_from_header(root),
 		locals: event?.locals ?? NO_LOCALS
 	};
 	let v: Visitor | undefined;
@@ -257,7 +250,8 @@ export function chain_visitor(request: Request): Visitor | undefined {
 /** `visitor(event)` from `ogygia/server`: the visitor, an observed read (vary `visitor:`, per
  *  visitor). Undefined, and nothing noted, without a `visitor` option. */
 export function app_visitor(event: { request: Request }): Visitor | undefined {
-	if (slot.current?.visitor === undefined && hop_of(event.request) === undefined) return undefined;
+	if (slot.current?.visitor === undefined && nearest_hop_claims(event.request) === undefined)
+		return undefined;
 	note_vary(facts_of(event.request).reads, 'visitor:');
 	return chain_visitor(event.request);
 }
@@ -267,14 +261,9 @@ export function visitor_bot(request: Request): boolean {
 	return chain_visitor(request)?.bot === true;
 }
 
-// ── the browser id ───────────────────────────────────────────────────────────────────────────────
+const VID_SHAPE_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
-/** An `og-vid` as a browser or an edge sends it: what an id minted here or at an edge looks like. */
-const VID_RE = /^[A-Za-z0-9_-]{8,64}$/;
-
-/** The app's `VidMint` rule holds for `root`: no consent cookie named, or it is present (with its
- *  value, when one is named). */
-function consented(root: Request, mint: VidMint): boolean {
+function vid_consented(root: Request, mint: VidMint): boolean {
 	const need = mint.requires;
 	if (need === undefined) return true;
 	const got = request_cookies(root).get(need.cookie);
@@ -287,18 +276,23 @@ function consented(root: Request, mint: VidMint): boolean {
  *  (`state_after_answer`): the id serves this request but is not sent. */
 export function browser_id(request: Request): string | undefined {
 	const model = slot.current;
-	const hop = hop_of(request);
+	const hop = nearest_hop_claims(request);
 	if (hop !== undefined)
-		return typeof hop.vid === 'string' && VID_RE.test(hop.vid) ? hop.vid : undefined;
+		return typeof hop.vid === 'string' && VID_SHAPE_RE.test(hop.vid) ? hop.vid : undefined;
 	const { root, kind } = request_origin(request);
 	const have = slot.vids.get(root);
 	if (have !== undefined) return have.value;
 	const sent = request_cookies(root).get(VID_COOKIE);
-	if (sent !== undefined && VID_RE.test(sent)) {
+	if (sent !== undefined && VID_SHAPE_RE.test(sent)) {
 		slot.vids.set(root, { value: sent, minted: false });
 		return sent;
 	}
-	if (model === null || kind !== 'self' || warm(root) || !consented(root, model.vid)) {
+	if (
+		model === null ||
+		kind !== 'self' ||
+		page_store_warms(root) ||
+		!vid_consented(root, model.vid)
+	) {
 		slot.vids.set(root, { value: undefined, minted: false });
 		return undefined;
 	}
@@ -336,8 +330,6 @@ export function browser_owner(): VaryOwner {
 /** The default mint rule: 400 days, no consent cookie. */
 export const DEFAULT_VID: VidMint = Object.freeze({ days: VID_DAYS });
 
-// ── reads, owners ────────────────────────────────────────────────────────────────────────────────
-
 /** Notes a vary into the read set of `request` (and of the work running now). */
 export function app_vary(request: Request, name: string, value?: string): void {
 	note_vary(facts_of(request).reads, name, value);
@@ -369,7 +361,6 @@ export async function vary_changed(_owner: VaryOwner, names: readonly string[]):
 
 const late_said = say({ max: 1024 });
 
-/** The route a request answers, for a message said once per route. */
 function route_of(request: Request): string {
 	const root = request_origin(request).root;
 	return slot.events.get(root)?.route?.id ?? new URL(root.url).pathname;
@@ -384,8 +375,6 @@ export function late_state(request: Request, owner: VaryOwner, what: string): vo
 	);
 }
 
-// ── views ────────────────────────────────────────────────────────────────────────────────────────
-
 /** `app.views.ingest`: edge hits from the CDN's logs, walked in the page store and recomputed by the
  *  app's owners. One per process. */
 export function view_ingest(): ViewIngest {
@@ -399,12 +388,10 @@ export function view_ingest(): ViewIngest {
 		seed: seed_chain,
 		resource: (url) => {
 			const registry = slot.current?.registry;
-			return resource_of(url, registry?.listedQuery(url).listed ?? []);
+			return listed_resource(url, registry?.listedQuery(url).listed ?? []);
 		}
 	}));
 }
-
-// ── the answer ───────────────────────────────────────────────────────────────────────────────────
 
 /** `facts.appCacheControl` of a remote answer: Kit stamps every one `private, no-store` outside
  *  prerendering, and a remote function cannot set headers, so the stamp is Kit's default, not the
@@ -417,8 +404,6 @@ const after_public_said = say({ max: 1024 });
 
 type Lines = readonly { owner: string; line: PersistLine }[];
 
-/** Each request's persist lines, once they were asked for before its answer (a page store that
- *  must know them to keep the render): the answer then writes these same lines. */
 const persisted_early = shared<{ lines: WeakMap<Request, Lines> }>({
 	name: 'ogygia.persist-lines',
 	version: 1,
@@ -465,8 +450,6 @@ export function app_inputs(
 	}
 }
 
-/** A vary's `og-vary` member as the answer path writes it, and its source hash: what an edge that
- *  learns origin's walk (`og-chain`) is taught. Undefined when no owner keys it. */
 /** The `changesAt` of `name`'s owner for `value`, or Infinity (none, or no owner keys it). */
 export function app_changes_at(name: string, value: string): number {
 	const registry = current_registry();
@@ -476,11 +459,12 @@ export function app_changes_at(name: string, value: string): number {
 		return owner.changesAt(name, value) ?? Infinity;
 	} catch (error) {
 		warn('plugin_hook_failed', { name: `${owner.prefix} changesAt` }, error);
-		// (a value whose end cannot be known is kept by no store)
 		return 0;
 	}
 }
 
+/** A vary's `og-vary` member as the answer path writes it, and its source hash: what an edge that
+ *  learns origin's walk (`og-chain`) is taught. Undefined when no owner keys it. */
 export function edge_member(name: string): { member: string; hash: string } | undefined {
 	const model = slot.current;
 	const registry = model?.registry;
@@ -492,7 +476,6 @@ export function edge_member(name: string): { member: string; hash: string } | un
 	};
 }
 
-/** Each owner's `persist`, once: a hook that throws is said and adds no line. */
 function persist_lines(
 	registry: OwnerRegistry,
 	request: Request
@@ -511,9 +494,6 @@ function persist_lines(
 
 const owner_headers_said = say({ max: 1024 });
 
-/** Each owner's `headers`, once, with the varies of its own the answer read. A field core writes
- *  is left out; a hook that throws, or gives a field no `Headers` takes, adds nothing. Each is said
- *  once per owner (and field). */
 function owner_headers(
 	registry: OwnerRegistry,
 	request: Request,
@@ -550,24 +530,20 @@ function owner_headers(
 	return out;
 }
 
-/** `response` with `added` appended; rebuilt only when its headers take no write. */
 function with_headers(response: Response, added: Headers | null): Response {
 	if (added === null) return response;
-	const out = writable(response);
+	const out = headers_writable_or_rebuilt(response);
 	added.forEach((value, name) => out.headers.append(name, value));
 	return out;
 }
 
-/** The resource a request names with its listed query: its path, and its listed parameters,
- *  sorted and canonical. */
-function resource_of(url: URL, listed: readonly (readonly [string, string])[]): string {
+function listed_resource(url: URL, listed: readonly (readonly [string, string])[]): string {
 	return listed.length === 0
 		? url.pathname
 		: `${url.pathname}?${new URLSearchParams(listed as [string, string][]).toString()}`;
 }
 
-/** Whether a response's headers take a write; one that does not is rebuilt (its body moves). */
-function writable(response: Response): Response {
+function headers_writable_or_rebuilt(response: Response): Response {
 	try {
 		const probe = response.headers.get('x-ogygia-probe');
 		response.headers.set('x-ogygia-probe', '');
@@ -613,7 +589,6 @@ export function answer(event: RequestEvent, response: Response): Response {
 		facts.grant === null || facts.grant === 'refused' ? null : facts.grant
 	);
 
-	// what it read
 	const reads = facts.reads;
 	const keyed: KeyedVary[] = [];
 	const from: KeyedFrom[] = [];
@@ -636,15 +611,13 @@ export function answer(event: RequestEvent, response: Response): Response {
 	if (lines.length === 0 && keyed.length === 0 && !listed && grant === null && !facts.edgeTarget)
 		return with_headers(response, added);
 
-	// (Kit's stamp on a remote answer is no word of the app's: the page store's grant decides, and
-	// with no grant the answer keeps Kit's bytes)
 	const recorded = facts.appCacheControl;
 	let app: string | null;
 	if (recorded === undefined || (recorded === KIT_DEFAULT && grant === null))
 		app = response.headers.get('cache-control');
 	else app = recorded === KIT_DEFAULT ? null : recorded;
 	const proved = proved_by(facts.edge, facts.edgeProof, keyed, model.vid, {
-		resource: resource_of(url, query.listed),
+		resource: listed_resource(url, query.listed),
 		listed,
 		unlisted: query.unlisted.length > 0
 	});
@@ -666,7 +639,7 @@ export function answer(event: RequestEvent, response: Response): Response {
 	if (RULES && row === 'private' && app !== null && /(^|,)\s*public\s*(,|$)/i.test(app))
 		note_keyed_public_narrowed(`${url.pathname}: cache-control: ${app}`);
 
-	let out = writable(response);
+	let out = headers_writable_or_rebuilt(response);
 	for (const { line } of lines) {
 		const path = line.path ?? '/';
 		out.headers.append('set-cookie', cookie_line(line, model.secure));
@@ -676,15 +649,14 @@ export function answer(event: RequestEvent, response: Response): Response {
 				cookie_line({ ...line, path: path.replace(HTML_RE, HTML_DATA_SUFFIX) }, model.secure)
 			);
 	}
-	// (the earliest `changesAt` of the keyed varies, and of the stored copy's: its grant's `until`)
-	const until =
+	const earliest_change =
 		keyed.length > 0 || listed
 			? Math.min(
 					grant !== null && grant !== 'refused' ? (grant.until ?? Infinity) : Infinity,
 					...keyed.map((k) => k.changesAt)
 				)
 			: Infinity;
-	const cap = seconds_until(until, clock.wall());
+	const cap = seconds_until(earliest_change, clock.wall());
 	write_verdict(out.headers, {
 		row,
 		keyed: from,
@@ -712,8 +684,6 @@ export function answer(event: RequestEvent, response: Response): Response {
 	return out;
 }
 
-/** An answer left with public headers: a keyed vary read after it is said, once per route, naming
- *  the vary and the `cache-control` that left. */
 function watch_after_public(request: Request, cc: string, keyed: readonly KeyedVary[]): void {
 	const had = new Set(keyed.map((k) => k.name));
 	const owner: Scope = request_scope(request);

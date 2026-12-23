@@ -29,7 +29,6 @@ interface RoutesSlot {
 	routers: Map<string, RouteConfigMatcher>;
 	/** route id (group-stripped) → the claimed keys of its merged config, for every Kit page route */
 	pages: Map<string, RouteConfig>;
-	/** the keys the build read for Kit pages (null: not known, so none is said unclaimed) */
 	claimed: ReadonlySet<string> | null;
 }
 /** The app's route tables, one per process across every copy of this module (the slot): one
@@ -69,7 +68,6 @@ export function clear_route_config(): void {
 	slot.claimed = null;
 }
 
-/** Said once per key for the process. */
 const unclaimed_said = say();
 
 /** Kit's `(group)` segments dropped from a `route.id` (the compiler keys pages the same way). */

@@ -1,6 +1,8 @@
 /**
  * The vary store's keys, pure: an entry's key, a resource's fence key and a vary's tag. Keys are
  * opaque to backends: eviction goes by the resource id index and by tags, never by key.
+ *
+ * @packageDocumentation
  */
 import { createHash } from 'node:crypto';
 import { fnv1a32 } from '../contract/hash.ts';

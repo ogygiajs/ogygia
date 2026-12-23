@@ -5,6 +5,8 @@
  * end does not stop its code, so every `await` here is a point where it may resume late). The
  * wrapper around it (server/vary-store.ts) holds the task, says what the body could not prove, and
  * evicts again what it may have written.
+ *
+ * @packageDocumentation
  */
 import { STALE, type Stale } from '@ogygia/machine';
 import { vary_key } from './vary-key.ts';
@@ -69,8 +71,11 @@ export type BodyOut<E> =
 			readonly entry: E;
 	  }
 	| { readonly kind: 'moved' }
-	/** `changed`: a `changesAt` ended it, not a slow render. */
-	| { readonly kind: 'expired'; readonly changed: boolean }
+	| {
+			readonly kind: 'expired';
+			/** A `changesAt` ended it, not a slow render. */
+			readonly changed: boolean;
+	  }
 	| { readonly kind: 'failed'; readonly error?: unknown };
 
 /**
@@ -85,30 +90,26 @@ export async function commit_body<E>(io: CommitIO<E>, c: Commit<E>): Promise<Bod
 	if (c.ttl() <= 0) return { kind: 'expired', changed: c.changed() };
 	const varies: (readonly [string, string])[] = [...c.walk];
 	for (const pair of c.keys) if (!varies.some(([name]) => name === pair[0])) varies.push(pair);
-	// every node on the way, the walk's own too: an evict since the walk may have taken them out
 	const found: (VaryEntry<E> | null)[] = [];
 	for (let i = 0; i < varies.length; i++) {
 		const e = await io.get(vary_key(c.resource, varies.slice(0, i)));
 		if (e === STALE) return { kind: 'failed' };
 		found.push(c.valid(e) ? e : null);
 	}
-	// again: the reads took time
-	const t = c.ttl();
-	if (t <= 0) return { kind: 'expired', changed: c.changed() };
+	const ttl_after_reads = c.ttl();
+	if (ttl_after_reads <= 0) return { kind: 'expired', changed: c.changed() };
 	const at = c.now();
-	// a node is written again when it would end before the leaf it leads to: the leaf, and its
-	// stale windows, are reachable for as long as the leaf is kept
 	const absent: number[] = [];
 	for (let i = 0; i < found.length; i++) {
 		const e = found[i]!;
-		if (e === null || (e.kind === 'node' && e.expires < at + t)) absent.push(i);
+		if (e === null || (e.kind === 'node' && e.expires < at + ttl_after_reads)) absent.push(i);
 	}
 	const planned = plan(
 		c.resource,
 		varies,
 		c.entry,
 		absent,
-		t,
+		ttl_after_reads,
 		(i) => c.node_ttl(varies[i]![0], varies[i]![1], at),
 		c.tags,
 		c.started,

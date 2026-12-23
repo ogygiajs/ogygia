@@ -22,6 +22,9 @@ import {
 	type IngestDeps
 } from '../src/server/view.ts';
 import { set_vary_keyed } from '../src/plugin/reads.ts';
+import { scope, STALE } from '@ogygia/machine';
+import { app_stores } from '../src/server/app-stores.ts';
+import { memory_backend } from '../src/server/vary-memory.ts';
 import { MAX_KEY_CHARS, NO_CACHE, edgeKey, parseKey } from '../src/internal-edge-key.ts';
 
 let warned: string[] = [];
@@ -160,6 +163,31 @@ describe('the view at the request scope’s end', () => {
 		expect(told[0].view.served).toBe('store');
 	});
 
+	it("a region the region store kept is a part of the page: the page's view is still a render", async () => {
+		const served = async (kind: 'region' | 'page'): Promise<View['served']> => {
+			const told: Told[] = [];
+			const registry = registry_of([owner(told)]);
+			const { request, event, end } = answered();
+			const store = app_stores().open<string>({
+				name: `view-test-${kind}`,
+				backend: memory_backend(),
+				ttl: () => 60_000
+			});
+			const resource = { kind, id: `/kept-${kind}`, host: '' };
+			const first = await store.get_in(resource, request, new AbortController().signal, scope());
+			if (first === STALE || !('open' in first)) throw new Error('no ticket');
+			await first.open.settle('kept', { perVisitor: null, varies: new Map() }, []);
+			const again = await store.get_in(resource, request, new AbortController().signal, scope());
+			expect(again).toMatchObject({ hit: 'kept' });
+			app_vary(request, 'f:hero', 'bold');
+			watch_view(event, registry, () => false);
+			end();
+			return told[0]!.view.served;
+		};
+		expect(await served('region')).toBe('render');
+		expect(await served('page')).toBe('store');
+	});
+
 	it('a prefetch is a view flagged prefetch, by the router or by Sec-Purpose', () => {
 		const both: Record<string, string>[] = [
 			{ 'x-ogygia-purpose': 'prefetch' },
@@ -272,6 +300,11 @@ describe("the hole capability's seen", () => {
 		expect(names.length).toBeGreaterThan(0);
 		expect(names.length).toBeLessThan(100);
 		expect(names).toEqual([...reads.keys()].slice(0, names.length));
+	});
+
+	it('a name holding a newline reads back as other names, so its hole counts it again, never lost', () => {
+		const field = seen_field(registry, new Map([['f:a\nb', 'v']]));
+		expect(seen_names(field)).not.toContain('f:a\nb');
 	});
 });
 

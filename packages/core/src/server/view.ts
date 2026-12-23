@@ -21,6 +21,8 @@
  *
  * Nothing here runs unless an owner in `vary.owners` has `viewed`: an app without one gets every
  * answer as before.
+ *
+ * @packageDocumentation
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { cache, clock, decisions, say, slot as shared, type Decisions } from '@ogygia/machine';
@@ -79,19 +81,15 @@ export const VIEW: Decisions<ViewAsk, ViewRow> = decisions({
 	}
 });
 
-/** The router's own answer fetches carry it (runtime/router-nav.ts `nav_headers`). */
 const SPA_HEADER = 'x-ogygia-spa';
 /** The browser runtime's view id (runtime/view-id.ts), on the fetches it made when views are on. */
 export const VIEW_HEADER = 'x-ogygia-view';
-/** What a view id the runtime minted looks like; anything else is no id. */
-const VIEW_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const MINTED_VIEW_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 const header = (request: Request, name: string): string | null =>
 	Headers.prototype.get.call(request.headers, name);
 
-/** The requests a federation peer answers with a fragment, each with the path of the page it
- *  renders. One global slot: the federation package and core may load two copies of this module. */
-const fragments = shared<{ paths: WeakMap<Request, string> }>({
+const fragment_page_paths = shared<{ paths: WeakMap<Request, string> }>({
 	name: 'ogygia.view-fragments',
 	version: 1,
 	make: () => ({ paths: new WeakMap() })
@@ -100,7 +98,7 @@ const fragments = shared<{ paths: WeakMap<Request, string> }>({
 /** A federation peer answers `request` with a fragment of its page at `path`: its kind is
  *  `fragment`, and a view of it names that path. */
 export function note_fragment(request: Request, path: string): void {
-	fragments.paths.set(request, path);
+	fragment_page_paths.paths.set(request, path);
 }
 
 /** The kind of `event`'s request: a peer's fragment answer is a fragment, the islands endpoint's
@@ -109,7 +107,7 @@ export function note_fragment(request: Request, path: string): void {
 export function request_kind(
 	event: Pick<RequestEvent, 'url' | 'request'> & Partial<RequestEvent>
 ): RequestKind {
-	if (fragments.paths.has(event.request)) return 'fragment';
+	if (fragment_page_paths.paths.has(event.request)) return 'fragment';
 	if (is_islands_endpoint(event.url.pathname)) return 'hole';
 	if (event.isRemoteRequest === true) return 'remote';
 	if (event.isDataRequest === true)
@@ -140,32 +138,27 @@ function method_of(method: string): ViewAsk['method'] {
 	return m === 'HEAD' ? 'head' : 'write';
 }
 
-// ── what a request saw ───────────────────────────────────────────────────────────────────────────
-
-/** Per request: the varies its holes' capabilities say the document counted, and whether the page
- *  store answered it from a leaf. */
-const seen = new WeakMap<Request, Set<string>>();
-const from_store = new WeakSet<Request>();
+const counted_by_document = new WeakMap<Request, Set<string>>();
+const served_from_store = new WeakSet<Request>();
 
 /** The islands endpoint: a hole's capability names these varies as its document's (`seen`); a
  *  batch's holes add theirs together. */
 export function note_seen(request: Request, names: readonly string[]): void {
 	if (names.length === 0) return;
-	let set = seen.get(request);
-	if (set === undefined) seen.set(request, (set = new Set()));
+	let set = counted_by_document.get(request);
+	if (set === undefined) counted_by_document.set(request, (set = new Set()));
 	for (const name of names) set.add(name);
 }
 
 /** The app's stores: the page store answered `request` from a leaf. */
 export function note_served_from_store(request: Request): void {
-	from_store.add(request);
+	served_from_store.add(request);
 }
 
 /** The most bytes `seen` takes in a capability: past it, names are cut and the hole counts them
  *  again (an exposure counted twice, never one lost). Bounds the capability URL. */
 export const SEEN_MAX_BYTES = 512;
-/** Between two names of `seen` in a capability: a vary name never holds a newline. */
-const SEEN_SEP = '\n';
+const SEEN_NAME_SEPARATOR = '\n';
 
 /** The capability's `seen`: the names of the varies the page had read by the mint, in read order,
  *  cut to `SEEN_MAX_BYTES`; '' when the page has read no keyed vary, so the capability is as it
@@ -186,20 +179,17 @@ export function seen_field(
 		bytes += add;
 		names.push(name);
 	}
-	return keyed ? names.join(SEEN_SEP) : '';
+	return keyed ? names.join(SEEN_NAME_SEPARATOR) : '';
 }
 
 /** The names a capability's `seen` field carries. */
 export function seen_names(field: string): string[] {
-	return field === '' ? [] : field.split(SEEN_SEP);
+	return field === '' ? [] : field.split(SEEN_NAME_SEPARATOR);
 }
-
-// ── the view at the request's end ────────────────────────────────────────────────────────────────
 
 const viewed_said = say();
 
-/** Each owner's own varies of `varies`, less the names in `skip`, handed to its `viewed`. */
-function tell(
+function tell_owners(
 	registry: OwnerRegistry,
 	viewers: readonly VaryOwner[],
 	view: View,
@@ -247,7 +237,7 @@ export function watch_view(
 	const kind = request_kind(event);
 	if (!VIEWED_KINDS.has(kind)) return;
 	const request = event.request;
-	const path = fragments.paths.get(request) ?? event.url.pathname;
+	const path = fragment_page_paths.paths.get(request) ?? event.url.pathname;
 	const at = clock.wall();
 	request_scope(request).defer(() => {
 		const facts = facts_of(request);
@@ -266,22 +256,20 @@ export function watch_view(
 			prefetch: row === 'prefetch',
 			status: facts.status ?? 0,
 			path,
-			served: from_store.has(request) ? 'store' : 'render',
-			...(id !== null && VIEW_ID_RE.test(id) ? { id } : {}),
+			served: served_from_store.has(request) ? 'store' : 'render',
+			...(id !== null && MINTED_VIEW_ID_RE.test(id) ? { id } : {}),
 			at,
 			request
 		};
-		tell(
+		tell_owners(
 			registry,
 			viewers,
 			view,
 			facts.reads.varies,
-			kind === 'hole' ? seen.get(request) : undefined
+			kind === 'hole' ? counted_by_document.get(request) : undefined
 		);
 	});
 }
-
-// ── edge hits, from the CDN's logs ───────────────────────────────────────────────────────────────
 
 /** How long an edge hit's id is remembered, so a record delivered again is not exposed again: the
  *  CDN's log delivery retries within minutes, and an hour covers a consumer that re-reads a batch it
@@ -293,8 +281,7 @@ export const VIEW_IDS_MAX = 100_000;
 /** The page store's vary store (`app.stores.open({ name: 'postrender' })`): the walk an edge hit
  *  with no logged `og-key` is read by. */
 export const PAGE_STORE_NAME = 'postrender';
-/** The origin a synthetic request of an edge hit names when the record names no host. */
-const INGEST_ORIGIN = 'http://edge-hit.invalid';
+const ORIGIN_OF_A_HOSTLESS_RECORD = 'http://edge-hit.invalid';
 
 /** What the ingest needs of the app: its owners, the visitor's `bot` claim for a request, the
  *  page store's walk, how a request's chain is seeded, and how a vary is recomputed. */
@@ -311,8 +298,6 @@ export interface IngestDeps {
 	readonly resource: (url: URL) => string;
 }
 
-/** An `og-key`'s varies, with the values the edge keyed on; null when it names none: no key, the
- *  bypass key, a hashed one, or one the grammar never makes. */
 function key_varies(key: string | undefined): Map<string, string> | null {
 	const parsed = key ? parseKey(key) : null;
 	if (parsed === null || parsed === 'bypass' || 'hashed' in parsed) return null;
@@ -372,7 +357,7 @@ export class ViewIngest {
 		registry: OwnerRegistry,
 		viewers: readonly VaryOwner[]
 	): Promise<number> {
-		const url = new URL(hit.path, hit.host ? `https://${hit.host}` : INGEST_ORIGIN);
+		const url = new URL(hit.path, hit.host ? `https://${hit.host}` : ORIGIN_OF_A_HOSTLESS_RECORD);
 		const cookies = Object.entries(hit.cookies)
 			.filter((e): e is [string, string] => typeof e[1] === 'string')
 			.map(([k, v]) => `${k}=${v}`)
@@ -432,6 +417,6 @@ export class ViewIngest {
 			at: hit.at,
 			request
 		};
-		return tell(registry, viewers, view, kept, undefined);
+		return tell_owners(registry, viewers, view, kept, undefined);
 	}
 }

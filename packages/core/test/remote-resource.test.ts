@@ -42,6 +42,28 @@ describe('a remote call', () => {
 		expect(remote_answer(false).headers.get('cache-control')).toBe(KIT_STAMP);
 	});
 
+	it("a remote answer that read a keyed vary, with no page store's grant, keeps Kit's no-store", () => {
+		install_model({
+			registry: new OwnerRegistry({
+				owners: [{ prefix: 't:', recompute: () => 'a' }],
+				browser: browser_owner(),
+				opted: true
+			}),
+			visitor: undefined,
+			vid: DEFAULT_VID,
+			secure: true
+		});
+		set_vary_keyed((name) => name === 't:x');
+		const url = new URL('https://app.test/_app/remote/h1/price?payload=WyJhIl0');
+		const request = new Request(url);
+		const facts = facts_of(request);
+		facts.appCacheControl = KIT_DEFAULT;
+		facts.reads.vary('t:x', 'a');
+		const event = { request, url } as unknown as RequestEvent;
+		const res = answer(event, new Response('{}', { headers: { 'cache-control': KIT_STAMP } }));
+		expect(res.headers.get('cache-control')).toMatch(/no-store/);
+	});
+
 	it("a remote query's Kit no-store stamp does not refuse the page store's grant", () => {
 		const cc = remote_answer(true).headers.get('cache-control') ?? '';
 		expect(cc).toMatch(/s-maxage=300/);

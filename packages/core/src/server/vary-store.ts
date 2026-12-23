@@ -34,6 +34,8 @@
  *   fence; the flights; the backend; the mark again ("done", 24 h, or the "running" mark of an
  *   evict it found running, put back for that evict to end); then `evicted`. So a joiner let go by
  *   step 3 opens a ticket that already reads the new mark and stamp.
+ *
+ * @packageDocumentation
  */
 import {
 	backoffAfter,
@@ -96,13 +98,11 @@ export const VARY_MOVED_STREAK = 10;
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
-/** The store-wide evict mark (a bulk evict's), and a resource's. */
-const STORE_MARK = 'og.ev.*';
-const mark_of = (rk: string | null): string => (rk === null ? STORE_MARK : `og.ev.${rk}`);
-/** How long a "running" mark lasts (s): an evict whose process died stops fencing after it. */
-const MARK_RUNNING_SEC = 60;
-/** How long a "done" mark lasts (s): a ticket older than it is not fresh. */
-const MARK_DONE_SEC = 86_400;
+const BULK_EVICT_MARK = 'og.ev.*';
+const evict_mark_of = (rk: string | null): string =>
+	rk === null ? BULK_EVICT_MARK : `og.ev.${rk}`;
+const RUNNING_MARK_TTL_SEC = 60;
+const DONE_MARK_TTL_SEC = 86_400;
 
 /** Where a rig holds a store's step (rules tier only; never in production): a joiner hears its
  *  flight, a visitor at the cap hears a render end, a commit's puts all settled, a commit's end is
@@ -135,8 +135,6 @@ export interface StoresOptions {
 /** What a shared render answered: its value (null: none), or its failure. */
 export type RenderAnswer<E> = { readonly value: E | null } | { readonly error: unknown };
 
-/** What a flight answers its joiners. `answer`: a shared render's, and whether it is the same for
- *  every call of the walk (it read nothing per visitor, and no keyed vary past the walk). */
 type Outcome<E> =
 	| { readonly headersLeft: true }
 	| {
@@ -160,7 +158,6 @@ type WalkInput<E> = {
 	id: string;
 	walk: string;
 	answer: Promise<Outcome<E>>;
-	/** A shared render's start, run by the flight with its signal; null: the opener's answer. */
 	start: ((signal: AbortSignal) => Promise<Outcome<E>>) | null;
 };
 
@@ -177,31 +174,21 @@ const UNPROVED = 'unproved';
 type Marks = readonly (string | null)[] | typeof UNPROVED;
 const EMPTY = { kind: 'empty' } as const;
 
-/** A ticket: one render of one walk of one resource, and its commit. */
 class VaryTicket<E> implements Ticket<E> {
 	readonly scope: Scope;
 	readonly life: RunOf<typeof TICKET> = $machine.$run(TICKET);
 	readonly resource: Resource;
 	readonly rk: string;
 	readonly walk: Walk;
-	/** When the render began: a leaf it writes replaces only one written before it (`Once`). */
 	readonly started: number;
-	/** When the render read its data: every age counts from it. As it began, or (a store whose
-	 *  renders read at `settle`) as it settled. */
 	read: number;
-	/** The fence's stamp: the keyed world's, and the marks read as the ticket was made. */
-	readonly world: number;
+	readonly fence_stamp: number;
 	readonly marks: Promise<Marks | Stale>;
-	/** A mark read since showed another evict: the ticket's stamp moved. */
 	mark_moved = false;
-	/** What its flight gets at its end, unless its commit stored. */
 	outcome: Exclude<Outcome<E>, { headersLeft: true }> = { entry: null, entries: null };
-	/** Its commit stored the page. */
 	stored = false;
-	/** A shared render's answer, and whether it is the same for every call of the walk. */
 	#answer: RenderAnswer<E> | null = null;
 	#same = false;
-	/** What its render read, as it settled: its keyed varies, and its first per-visitor read. */
 	keys: Walk = [];
 	per_visitor: string | null = null;
 	readonly #flight: PromiseWithResolvers<Outcome<E>> | null;
@@ -229,7 +216,7 @@ class VaryTicket<E> implements Ticket<E> {
 		store.tickets.add(this, s);
 		this.started = store.now();
 		this.read = this.started;
-		this.world = store.fence.stamp();
+		this.fence_stamp = store.fence.stamp();
 		this.marks = store.shared
 			? s.task(() => store.read_marks(this.rk, null))
 			: Promise.resolve(NO_MARKS);
@@ -240,15 +227,12 @@ class VaryTicket<E> implements Ticket<E> {
 		});
 	}
 
-	/** Resolves once the ticket ended: its flight answered, its count given back. */
 	get ended(): Promise<void> {
 		return this.#ended.promise;
 	}
 
-	/** The ticket's one end: every end effect, and only here. */
 	#end(): void {
 		if (this.life.$kind !== 'ended') this.life.$go('ended');
-		// a flight already landed (its headers left) is left as it is
 		const a = this.#answer;
 		if (a !== null && 'error' in a) this.#flight?.reject(a.error);
 		else
@@ -260,8 +244,6 @@ class VaryTicket<E> implements Ticket<E> {
 		this.#ended.resolve();
 	}
 
-	/** A shared render's answer; a failure ends the ticket. False once the ticket has ended (nobody
-	 *  waits on it, or an evict let its flight go): then it is not settled. */
 	answer(a: RenderAnswer<E>): boolean {
 		if (this.life.$kind !== 'rendering') return false;
 		this.#answer = a;
@@ -269,8 +251,6 @@ class VaryTicket<E> implements Ticket<E> {
 		return 'value' in a;
 	}
 
-	/** A streamed opener's headers left: its joiners are let go to render for themselves. Not an
-	 *  end: the ticket renders on, and its end finds the flight landed. */
 	headers_left(): void {
 		this.#flight?.resolve({ headersLeft: true });
 	}
@@ -289,8 +269,8 @@ class VaryTicket<E> implements Ticket<E> {
 		const keys = this.#store.keyed(reads);
 		this.keys = keys;
 		this.per_visitor = reads.perVisitor;
-		this.#same = reads.perVisitor === null && within(keys, this.walk);
-		if (reads.perVisitor !== null || !within(this.walk, keys)) {
+		this.#same = reads.perVisitor === null && all_pairs_among(keys, this.walk);
+		if (reads.perVisitor !== null || !all_pairs_among(this.walk, keys)) {
 			this.scope.close();
 			return Promise.resolve();
 		}
@@ -304,17 +284,14 @@ class VaryTicket<E> implements Ticket<E> {
 	}
 }
 
-/** Every pair of `walk` is among `keys`. */
-function within(walk: Walk, keys: Walk): boolean {
+function all_pairs_among(walk: Walk, keys: Walk): boolean {
 	return walk.every(([name, value]) => keys.some(([n, v]) => n === name && v === value));
 }
 
-/** The same varies, in any order. */
 function same_varies(a: Walk, b: Walk): boolean {
-	return a.length === b.length && within(a, b);
+	return a.length === b.length && all_pairs_among(a, b);
 }
 
-/** The id an evict's mark carries, and whether it says the evict still runs. */
 const mark_id = (v: string | null): string | null => (v === null ? null : v.slice(2));
 const mark_runs = (v: string | null): boolean => v !== null && v.startsWith('r.');
 
@@ -323,10 +300,8 @@ class Store<E> implements VaryStore<E> {
 	readonly scope: Scope;
 	readonly shared: boolean;
 	readonly fence = world.keyed<string>();
-	/** Every ticket open, and each key's (its walk's) running ones. */
 	readonly tickets: Registry<VaryTicket<E>> = registry();
 	readonly #running = new Map<string, Registry<VaryTicket<E>>>();
-	/** The evicts running in this process, by resource key (null: a bulk evict). */
 	readonly #evicts: Registry<string | null> = registry();
 	readonly #backend: VaryBackend<E>;
 	readonly #caps: BackendCaps;
@@ -334,15 +309,11 @@ class Store<E> implements VaryStore<E> {
 	readonly #evicted: ((sel: EvictSel, resources: readonly Resource[]) => Promise<void>) | undefined;
 	readonly #o: StoresOptions;
 	readonly #cap: number;
-	/** When its renders read their data, which every age counts from. */
 	readonly read_at: 'start' | 'settle';
 	readonly #said = say();
-	/** Commits refused by a move, in all; and in a row. */
 	moved = 0;
 	#streak = 0;
-	/** The flight a request opened, by the request: let go when its streamed headers leave. */
 	readonly #opened = new WeakMap<Request, VaryTicket<E>>();
-	/** Resources this process wrote or read, by id: a bulk evict returns the ones it reached. */
 	readonly #known = new Map<string, Resource>();
 	readonly #walks = flights.keyed<WalkInput<E>>()({
 		name: 'vary walks',
@@ -394,24 +365,20 @@ class Store<E> implements VaryStore<E> {
 		return run;
 	}
 
-	/** A ticket's scope closed: its key's registry goes once it is empty. */
 	forget(t: VaryTicket<E>): void {
 		const k = vary_key(t.resource, t.walk);
 		const run = this.#running.get(k);
 		if (run !== undefined && run.size === 0) this.#running.delete(k);
 	}
 
-	/** Renders of `resource` at `walk` running in this process (rules, tests). */
 	running(resource: Resource, walk: Walk): number {
 		return this.#running.get(vary_key(resource, walk))?.size ?? 0;
 	}
 
-	/** Evicts running in this process (rules, tests). */
 	evicts_running(): number {
 		return this.#evicts.size;
 	}
 
-	/** The flight out for `resource` at `walk` (rules, tests). */
 	flying(resource: Resource, walk: Walk): boolean {
 		return (
 			this.#walks.peek({
@@ -423,8 +390,6 @@ class Store<E> implements VaryStore<E> {
 		);
 	}
 
-	/** An entry this build and host may use now (and checks `expires` on every read, whatever the
-	 *  backend's own ttl). */
 	valid(resource: Resource, e: VaryEntry<E> | null | Stale): e is VaryEntry<E> {
 		return (
 			e !== null &&
@@ -435,7 +400,6 @@ class Store<E> implements VaryStore<E> {
 		);
 	}
 
-	/** A ticket of `rk` other than `but` is taking a stale write back: committing, its stamp moved. */
 	retracting(rk: string, but: VaryTicket<E> | null = null): boolean {
 		for (const t of this.tickets)
 			if (t !== but && t.rk === rk && t.life.$kind === 'committing' && this.#moved(t)) return true;
@@ -443,7 +407,7 @@ class Store<E> implements VaryStore<E> {
 	}
 
 	#moved(t: VaryTicket<E>): boolean {
-		return t.mark_moved || !this.fence.fresh(t.world, [t.rk]);
+		return t.mark_moved || !this.fence.fresh(t.fence_stamp, [t.rk]);
 	}
 
 	#evicting(rk: string): boolean {
@@ -451,9 +415,8 @@ class Store<E> implements VaryStore<E> {
 		return false;
 	}
 
-	/** The marks of `rk` and the store's, read together. */
 	async read_marks(rk: string, io: CommitIO<E> | null): Promise<Marks> {
-		const keys = [this.#key(mark_of(rk)), this.#key(STORE_MARK)];
+		const keys = [this.#key(evict_mark_of(rk)), this.#key(BULK_EVICT_MARK)];
 		try {
 			const read = await Promise.all(
 				keys.map((k) => (io === null ? this.#backend.meta.get(k) : io.meta(k)))
@@ -465,7 +428,6 @@ class Store<E> implements VaryStore<E> {
 		}
 	}
 
-	/** The ticket's fence: fresh, moved by an evict, or unproved (a mark read failed). */
 	async fresh(t: VaryTicket<E>, io: CommitIO<E>): Promise<Fence> {
 		if (this.shared) {
 			const before = await t.marks;
@@ -480,9 +442,6 @@ class Store<E> implements VaryStore<E> {
 		return 'fresh';
 	}
 
-	/** The varies of `reads` this store keys by: read with a value, and owned by an owner that can
-	 *  recompute them, in first-read order. Settle gets the reads of the whole render, so a streamed
-	 *  page's stored copy is keyed on every read, after the first yield included. */
 	keyed(reads: VaryReads): Walk {
 		const out: (readonly [string, string])[] = [];
 		for (const [name, value] of reads.varies ?? [])
@@ -490,8 +449,6 @@ class Store<E> implements VaryStore<E> {
 		return out;
 	}
 
-	/** The owner's own read of the visitor (its cookie, its header) is the lookup's, never the
-	 *  render's: noted, it would make every later render of the page per-visitor. */
 	async #recompute(request: Request, name: string): Promise<string | undefined> {
 		const owner = this.#o.owner(name);
 		return owner?.recompute === undefined
@@ -503,8 +460,6 @@ class Store<E> implements VaryStore<E> {
 		return this.#o.owner(name)?.changesAt?.(name, value) ?? Infinity;
 	}
 
-	/** A leaf or node at `key`, if valid: a leaf of a resource a ticket is taking a stale write back
-	 *  of is refused, checked when the read is sent and when it answers. */
 	async #read(resource: Resource, key: string): Promise<VaryEntry<E> | null> {
 		const rk = resource_key(resource);
 		const sent = this.retracting(rk);
@@ -514,9 +469,6 @@ class Store<E> implements VaryStore<E> {
 		return e;
 	}
 
-	/** The walk from `from` at once, when the backend answers at once (one in this process) and
-	 *  the walk meets no node (a node's owner may answer later); else null, and the walk is `#walk`'s.
-	 *  So a call to a store in memory opens or joins its flight in the same step it was made. */
 	#walk_now(
 		resource: Resource,
 		from: Walk,
@@ -536,7 +488,6 @@ class Store<E> implements VaryStore<E> {
 		return this.#leaf(resource, e, from);
 	}
 
-	/** A leaf the walk reached: a hit when its varies are the walk's. */
 	#leaf(resource: Resource, e: VaryEntry<E> & { kind: 'leaf' }, walk: Walk): Walked<E> {
 		if (!same_varies(e.varies, walk)) {
 			warn('postrender_vary_conflict', { store: this.name });
@@ -546,7 +497,6 @@ class Store<E> implements VaryStore<E> {
 		return { hit: { value: e.value }, walk };
 	}
 
-	/** The walk from `from`, over the joined flight's own writes first (`entries`), then the store. */
 	async #walk(
 		resource: Resource,
 		request: Request,
@@ -574,8 +524,6 @@ class Store<E> implements VaryStore<E> {
 		return this.get_in(resource, request, signal, request_scope(request));
 	}
 
-	/** `get`, with the render owned by `owner` (a request's scope): its end before `settle` cuts the
-	 *  ticket. */
 	get_in(
 		resource: Resource,
 		request: Request,
@@ -585,9 +533,6 @@ class Store<E> implements VaryStore<E> {
 		return this.#get(resource, request, signal, owner, null) as Promise<Got<E> | Stale>;
 	}
 
-	/** `get` for a render that is its flight's: `render` runs inside the flight the call opens (or
-	 *  alone, for a final miss), and every call is answered with it when it is the same for that
-	 *  call; any other call renders alone, ticketless. A failed render fails the calls it answers. */
 	share(
 		resource: Resource,
 		request: Request,
@@ -599,8 +544,6 @@ class Store<E> implements VaryStore<E> {
 		>;
 	}
 
-	/** A shared render's ticket, owned by a scope that ends as `signal` aborts (its flight's: the
-	 *  last call waiting on it left, or an evict let it go), its render started. */
 	#start(
 		resource: Resource,
 		walk: Walk,
@@ -634,7 +577,6 @@ class Store<E> implements VaryStore<E> {
 					this.#o.note?.(request, r.walk, resource);
 					return { hit: r.hit.value, walk: r.walk };
 				}
-				// ONE cap, before ANY ticket; from this check to the ticket's add there is no await
 				const run = this.#running.get(vary_key(resource, r.walk));
 				if (run !== undefined && run.size >= this.#cap) {
 					const ends = [...run].map((t) => t.ended);
@@ -650,7 +592,6 @@ class Store<E> implements VaryStore<E> {
 				if (r.final === true || released) {
 					if (render === null)
 						return { alone: new VaryTicket(this, resource, r.walk, null, owner), walk: r.walk };
-					// a shared render of its own: answered to this call alone
 					const { ticket, answer } = this.#start(resource, r.walk, signal, render);
 					const out = $await(
 						waits.task(() => answer),
@@ -683,7 +624,6 @@ class Store<E> implements VaryStore<E> {
 				} else {
 					if (this.#walks.peek(input)?.kind !== 'flying') {
 						const answer = Promise.withResolvers<Outcome<E>>();
-						// the opener does not wait on its own flight: its ticket answers it
 						// oxlint-disable-next-line ogygia/no-silent-failures -- the flight's answer is the ticket's own outcome; joiners hear it
 						this.#walks.get({ ...input, answer: answer.promise, start: null }).then(noop, noop);
 						const opened = new VaryTicket(this, resource, r.walk, answer, owner);
@@ -718,7 +658,6 @@ class Store<E> implements VaryStore<E> {
 		}
 	}
 
-	/** A call's own shared render, as its ticket answered it. */
 	#own(
 		t: VaryTicket<E>,
 		out: Outcome<E> | Stale,
@@ -752,18 +691,15 @@ class Store<E> implements VaryStore<E> {
 		return this.#read(resource, vary_key(resource, walk));
 	}
 
-	/** `request`'s streamed headers left: the flight it opened lets its joiners go. */
 	headers_left(request: Request): void {
 		this.#opened.get(request)?.headers_left();
 	}
 
-	/** The body's guard: the backend, reached only while the task is live. */
 	#guard(signal: AbortSignal): CommitIO<E> & { readonly puts: Promise<unknown>[] } {
 		const backend = this.#backend;
 		const key = (k: string) => this.#key(k);
 		const puts: Promise<unknown>[] = [];
-		// each put: may it have written (pending counts, as one still out when the task ended)
-		const may: boolean[] = [];
+		const put_may_have_written: boolean[] = [];
 		const late = <T>(p: Promise<T>): Promise<T | Stale> =>
 			p.then((v) => (signal.aborted ? STALE : v));
 		return {
@@ -772,15 +708,15 @@ class Store<E> implements VaryStore<E> {
 			meta: (k) => (signal.aborted ? Promise.resolve(STALE) : late(backend.meta.get(key(k)))),
 			put: (p: PlannedPut<E>) => {
 				if (signal.aborted) return Promise.resolve(STALE);
-				const i = may.push(true) - 1;
+				const i = put_may_have_written.push(true) - 1;
 				const sent = backend.put(key(p.key), p.entry, p.o);
 				puts.push(
 					sent.then(
 						(wrote) => {
-							may[i] = wrote;
+							put_may_have_written[i] = wrote;
 						},
 						(error: unknown) => {
-							may[i] = (error as { written?: unknown } | null)?.written !== false;
+							put_may_have_written[i] = (error as { written?: unknown } | null)?.written !== false;
 						}
 					)
 				);
@@ -788,12 +724,11 @@ class Store<E> implements VaryStore<E> {
 			},
 			writes: () => Promise.all(puts).then(noop),
 			get mayHaveWritten() {
-				return may.includes(true);
+				return put_may_have_written.includes(true);
 			}
 		};
 	}
 
-	/** The commit: a task of the ticket's scope, its body behind the guard; then the wrapper. */
 	commit(
 		t: VaryTicket<E>,
 		entry: E | null | PromiseLike<E | null>,
@@ -862,10 +797,6 @@ class Store<E> implements VaryStore<E> {
 		};
 	}
 
-	/** What the wrapper does with the body's outcome: records a stored one, says one it could not
-	 *  prove, and evicts again, now and once every put settled, whatever may have landed.
-	 *  `vary_commit_unproved` is said for every commit that ends without proving it stored a fresh
-	 *  page or that it stored nothing (a move and an expiry prove it stored nothing). */
 	async #kept(
 		t: VaryTicket<E>,
 		io: CommitIO<E>,
@@ -887,7 +818,6 @@ class Store<E> implements VaryStore<E> {
 				return;
 			}
 			if (out.kind === 'expired') {
-				// (a value that ends now leaves nothing to keep: the render was not slow)
 				if (out.changed) return;
 				this.#said.once(`${this.name} outlived`, () =>
 					warn('render_outlived_ttl', { store: this.name })
@@ -911,18 +841,14 @@ class Store<E> implements VaryStore<E> {
 				},
 				out === STALE ? undefined : out.error
 			);
-		// a put the backend knows it did not write needs none
 		if (!io.mayHaveWritten) return;
 		const sel = { resource: t.resource };
 		await this.#again(sel);
-		// every issued put, however slow, within the ticket's bound
-		// (STALE: the ticket's bound ended the wait; the second evict runs then too)
 		const settled = t.scope.task(() => io.writes());
 		if ((await settled) !== STALE) await this.#hold('again', t);
 		await this.#again(sel);
 	}
 
-	/** An evict again of the commit's own: the evict's one path, edges included. */
 	async #again(sel: EvictSel): Promise<void> {
 		try {
 			await this.evict(sel);
@@ -938,27 +864,22 @@ class Store<E> implements VaryStore<E> {
 		let ids: readonly string[];
 		try {
 			const id = this.shared ? random.uuid() : null;
-			const mark = this.#key(mark_of(rk));
-			// an evict already running (this process's or another's): its "running" mark is put back
-			// at the end, for it to end
+			const mark = this.#key(evict_mark_of(rk));
 			let prior: string | null = null;
 			if (id !== null) {
-				const was = await this.#meta(mark);
+				const was = await this.#mark_now(mark);
 				prior = mark_runs(was) ? was : null;
-				failed = await this.#mark(mark, `r.${id}`, MARK_RUNNING_SEC);
+				failed = await this.#write_evict_mark(mark, `r.${id}`, RUNNING_MARK_TTL_SEC);
 			}
 			if (rk === null) this.fence.bump();
 			else this.fence.bump([rk]);
 			this.#walks.drop((k) => rk === null || `${k.kind}\0${k.host}\0${k.id}` === rk);
-			ids = await this.#backend.evict(backend_sel(sel));
-			// "done" only over its own "running" (a mark another evict wrote since is that evict's to
-			// end), or the running one it found put back (a "running" mark whose evict died ends by
-			// its short ttl)
-			if (id !== null && failed === null && (await this.#meta(mark)) === `r.${id}`)
+			ids = await this.#backend.evict(backend_evict_of(sel));
+			if (id !== null && failed === null && (await this.#mark_now(mark)) === `r.${id}`)
 				failed =
 					prior === null
-						? await this.#mark(mark, `d.${id}`, MARK_DONE_SEC)
-						: await this.#mark(mark, prior, MARK_RUNNING_SEC);
+						? await this.#write_evict_mark(mark, `d.${id}`, DONE_MARK_TTL_SEC)
+						: await this.#write_evict_mark(mark, prior, RUNNING_MARK_TTL_SEC);
 		} finally {
 			life.close();
 		}
@@ -980,9 +901,7 @@ class Store<E> implements VaryStore<E> {
 		return resources;
 	}
 
-	/** A mark as it is now; a read that fails reads as a "running" mark of no evict's, which the
-	 *  fence reads as running until its short ttl. */
-	async #meta(key: string): Promise<string | null> {
+	async #mark_now(key: string): Promise<string | null> {
 		try {
 			return await this.#backend.meta.get(key);
 			// oxlint-disable-next-line ogygia/no-silent-failures -- read as running: the mark stays "running" until its short ttl
@@ -991,8 +910,7 @@ class Store<E> implements VaryStore<E> {
 		}
 	}
 
-	/** Writes an evict mark, tried by `vary_mark`; the error it gave up with, or null. */
-	async #mark(key: string, value: string, ttl: number): Promise<unknown> {
+	async #write_evict_mark(key: string, value: string, ttl: number): Promise<unknown> {
 		const start = this.now();
 		for (let n = 1; ; n++) {
 			let error: unknown;
@@ -1020,9 +938,7 @@ export function mark_wait(n: number, caps: BackendCaps): number {
 	return per_sec === undefined || per_sec <= 0 ? backoff : Math.max(backoff, 1000 / per_sec);
 }
 
-/** What the backend evicts for `sel`: a resource by its id, a prefix of ids, tags, or the varies'
- *  tags. */
-function backend_sel(
+function backend_evict_of(
 	sel: EvictSel
 ): { ids: readonly string[] } | { idPrefix: string } | { tags: readonly string[] } {
 	if ('resource' in sel) return { ids: [sel.resource.id] };
@@ -1069,7 +985,6 @@ export type CoreVaryStore<E> = VaryStore<E> & {
 	readonly moved: number;
 };
 
-/** The stores of one app: `open` one per cache; `evict` reaches every one by tags or varies. */
 /** What a store is opened with (`VaryStores.open`'s). */
 export type OpenStore<E> = {
 	name: string;
@@ -1082,6 +997,7 @@ export type OpenStore<E> = {
 	readAt?: 'start' | 'settle';
 };
 
+/** The stores of one app: `open` one per cache; `evict` reaches every one by tags or varies. */
 export function vary_stores(o: StoresOptions): Omit<VaryStores, 'open'> & {
 	open<E>(open: OpenStore<E>): CoreVaryStore<E>;
 	/** The open store of that name, the last opened. */
