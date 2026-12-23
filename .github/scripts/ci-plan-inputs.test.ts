@@ -151,6 +151,11 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/src/runtime/hole-retries.ts',
 		'packages/core/test/formal-page-retry-rig.ts',
 		'packages/core/test/formal-page-retry-apart.test.ts',
+		'packages/core/src/runtime/entry-locations.ts',
+		'packages/core/src/runtime/import-again.ts',
+		'packages/core/src/runtime/code-origins.ts',
+		'packages/core/test/formal-island-code-load-rig.ts',
+		'packages/core/test/formal-island-code-load-apart.test.ts',
 		'packages/core/src/server/page-facts.ts',
 		'packages/core/test/formal-page-lookup-rig.ts',
 		'packages/core/test/formal-page-lookup-apart.test.ts',
@@ -172,6 +177,12 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/postrender/src/types.ts',
 		'packages/postrender/test/formal-stored-page-rig.ts',
 		'packages/postrender/test/formal-stored-page-apart.test.ts',
+		'packages/postrender/src/adapters/valkey.ts',
+		'packages/postrender/src/adapters/tag-index.ts',
+		'packages/postrender/src/adapters/cloudflare-kv.ts',
+		'packages/postrender/test/lua-fake.ts',
+		'packages/postrender/test/formal-tag-index-rig.ts',
+		'packages/postrender/test/formal-tag-index-apart.test.ts',
 		'packages/postrender/vitest.config.ts',
 		'packages/router/src/stream.ts',
 		'packages/router/src/router.ts',
@@ -232,6 +243,9 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/test/browser/formal-region-hole-rig.ts',
 		'packages/core/test/browser/formal-region-hole-forks.test.ts',
 		'packages/core/test/browser/formal-region-hole-apart.test.ts',
+		'packages/core/test/browser/formal-live-tick-rig.ts',
+		'packages/core/test/browser/formal-live-tick-forks.test.ts',
+		'packages/core/test/browser/formal-live-tick-apart.test.ts',
 		'packages/core/test/browser/fixtures/rig-hooks.ts',
 		'packages/core/test/browser/fixtures/RigProbe.svelte',
 		'packages/core/test/browser/setup.ts',
@@ -287,14 +301,17 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 	assert.equal(formal_rig_job('push', 'affected', []), false);
 });
 
-/** The jobs `job` in e2e.yml waits for (its `needs:` line). */
+/** The jobs `job` in e2e.yml waits for (its `needs:`: one job, or a list on one line or wrapped by the formatter). */
 function needs_of(job: string): string[] {
 	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
 	const at = yml.indexOf(`\n  ${job}:\n`);
 	assert.ok(at >= 0, `e2e.yml has a ${job} job`);
-	const line = /\n {4}needs: \[([^\]]*)\]/.exec(yml.slice(at));
+	const line = /\n {4}needs:\s*(?:\[([^\]]*)\]|(\S+))/.exec(yml.slice(at));
 	assert.ok(line, `${job} says what it waits for`);
-	return line[1].split(',').map((s) => s.trim());
+	return (line[1] ?? line[2]!)
+		.split(',')
+		.map((s) => s.trim())
+		.filter(Boolean);
 }
 
 test('the formal rig waits for check, so check takes the runners first, and ci ok waits for the formal rig', () => {
@@ -302,18 +319,48 @@ test('the formal rig waits for check, so check takes the runners first, and ci o
 	assert.ok(needs_of('ci-ok').includes('formal-rig'));
 });
 
-test("the formal models run in CI, ci ok waits for them, and a red formal job is never hidden by check's remembered pass", () => {
+test("the formal models and the runner's tests run in CI side by side, ci ok waits for both, and a red formal job is never hidden by check's remembered pass", () => {
 	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
 	const plan = readFileSync(new URL('./ci-plan.ts', import.meta.url), 'utf8');
-	const at = yml.indexOf('\n  formal:\n');
-	assert.ok(at >= 0, 'e2e.yml has a formal job');
-	const job = yml.slice(at, yml.indexOf('\n  formal-rig:\n', at));
-	assert.match(job, /\n {4}if: needs\.plan\.outputs\.check == 'true'\n/);
-	assert.match(job, /run: \|\n\s+pnpm run formal\n/);
-	assert.match(job, /run: pnpm exec turbo run check --filter=ogygia-internal-formal\n/);
-	assert.match(job, /key: formal-pass-\$\{\{ needs\.plan\.outputs\.check_hash \}\}\n/);
+	const job_of = (name: string, next: string) => {
+		const at = yml.indexOf(`\n  ${name}:\n`);
+		assert.ok(at >= 0, `e2e.yml has a ${name} job`);
+		return yml.slice(at, yml.indexOf(`\n  ${next}:\n`, at));
+	};
+	const models = job_of('formal', 'formal-runner');
+	const runner = job_of('formal-runner', 'formal-pass');
+	const pass = job_of('formal-pass', 'formal-rig');
+	for (const job of [models, runner]) {
+		assert.match(job, /\n {4}needs: plan\n/);
+		assert.match(job, /\n {4}if: needs\.plan\.outputs\.check == 'true'\n/);
+		assert.match(job, /run: pnpm install --frozen-lockfile\n/);
+	}
+	assert.match(models, /run: \|\n\s+pnpm run formal\n/);
+	assert.ok(!models.includes('--filter=ogygia-internal-formal'));
+	assert.match(runner, /run: pnpm exec turbo run check --filter=ogygia-internal-formal\n/);
+	assert.ok(!runner.includes('pnpm run formal'));
+	// the pass is remembered only by a job that waits for both, and only when both passed
+	assert.ok(needs_of('formal-pass').includes('formal'));
+	assert.ok(needs_of('formal-pass').includes('formal-runner'));
+	assert.match(pass, /key: formal-pass-\$\{\{ needs\.plan\.outputs\.check_hash \}\}\n/);
+	assert.ok(!models.includes('formal-pass-') && !runner.includes('formal-pass-'));
+	assert.ok(!/\n {4}if: .*(always|failure|cancelled)\(/.test(pass));
 	assert.ok(plan.includes('!passed(`formal-pass-${check_hash}`)'));
-	assert.ok(needs_of('ci-ok').includes('formal'));
+	for (const job of ['formal', 'formal-runner', 'formal-pass']) {
+		assert.ok(needs_of('ci-ok').includes(job), `ci ok waits for ${job}`);
+	}
+});
+
+test('the anumana models run in CI on Node 26 whenever check runs, and ci ok waits for them', () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  anumana:\n');
+	assert.ok(at >= 0, 'e2e.yml has an anumana job');
+	const job = yml.slice(at, yml.indexOf('\n\n  #', at + 1));
+	assert.match(job, /\n {4}if: needs\.plan\.outputs\.check == 'true'\n/);
+	assert.match(job, /\n {10}node-version: '26\.4'\n/);
+	assert.match(job, /run: pnpm exec vitest run --project anumana --no-file-parallelism\n/);
+	assert.match(job, /\n {10}OGYGIA_ANUMANA: '1'$/);
+	assert.ok(needs_of('ci-ok').includes('anumana'));
 });
 
 test('the e2e slices run every package with an e2e suite exactly once per engine', () => {

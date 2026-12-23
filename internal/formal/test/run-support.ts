@@ -24,7 +24,7 @@ export const check_models = (
 	app_code?: Parameters<typeof check_at>[2]
 ) => check_at(models, modules, app_code, SMALL_LEAST);
 
-const SMALL_WAKE_STATES = 23709;
+const SMALL_WAKE_STATES = 31312;
 
 /** RegionWake with one leave in all (its rig's size): the app-code checks need no more, and its
  *  run takes a fraction of the model's. */
