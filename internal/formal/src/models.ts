@@ -4435,7 +4435,7 @@ export const MODELS: readonly Model[] = [
 		],
 		// 55817 (was 31940) since each request's page reads one of two sticky flags, its answer writes
 		// the whole `og-a`, and the browser may start as a returning visitor, with or without an old
-		// entry (#F3: two parallel answers, the later `og-a` drops the earlier one's entry).
+		// entry: of two parallel answers, the later `og-a` drops the earlier one's entry.
 		states: 55817,
 		constants: { MaxReqs: '3', MaxReads: '2' },
 		invariants: ['ResponseConsistent', 'ConvergesAfterOne', 'KeepsArm'],
