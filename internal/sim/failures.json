@@ -7226,6 +7226,360 @@
 			"reason": "a public hole's cache-control is decided after its render: public when clean, no-store when it read a visitor's data",
 			"test": "packages/core/test/hole-public-cache.test.ts",
 			"name": "answers that a shared cache may keep it"
+		},
+		{
+			"site": "packages/flags/src/browser.ts > guard > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/flags/test/guard.test.ts",
+			"name": "loading the browser guard throws flags_imported_in_browser"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > Sink > put > timer:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "exposures are still sent after the handle is made again, as a dev reload of the hooks does"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > members > stale:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "an instance closed with its members load kept lets the load go, and a members ask after that settles as incomplete"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > load_members > timer:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a session decides every read under the members load it started, and the next session loads again"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > load_members > stale:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the $await's STALE check never true turns the test red",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a session decides every read under the members load it started, and the next session loads again"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > load_members > .catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the .catch handler made to rethrow turns the test red",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a declaring module that throws settles the members load, and a read still decides"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > local > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a request: false adapter that reads a cookie gives no answer on the dev server"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > enqueue > timer:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "once the budget is spent, later non-local asks are skipped; local ones still answer"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > schedule > timer:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a stored arm answers a record-kept flag the vendor does not"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > call > timer:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a vendor past its timeout gives no answer; the floor decides"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > call > stale:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the $await's STALE check never true turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a vendor past its timeout gives no answer; the floor decides"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > call > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/flags/test/formal-flag-decide.test.ts",
+			"name": "real chains of a session take every step of the design FlagDecide at the rig’s sizes, compared with the design after each"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > testRequest > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "testRequest refuses exactly the browser ids core would replace with a mint"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > fakeAdapter > answer > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a throwing adapter is flags_adapter_failed, once per streak, and the read never rejects"
+		},
+		{
+			"site": "packages/flags/src/util.ts > said > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "an assignment made before a module declared a flag of its name is flags_assign_conflict at its read"
+		},
+		{
+			"site": "packages/flags/src/util.ts > fail > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "an instance id outside [a-z0-9-] is flags_id_invalid"
+		},
+		{
+			"site": "packages/flags/src/analysis.ts > modules_under > walk > catch:0",
+			"reason": "a folder that cannot be read (here, no src at all) holds no module; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "an app with no src folder gets a members module with no modules, and an empty inventory"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > app > throw:0",
+			"reason": "an instance no handle wired has no app; proved: the throw removed turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "an instance no handle wired has no app: asking for it throws"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > metric > catch:0",
+			"reason": "a metrics sink that throws is said once, never the request; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/metrics.test.ts",
+			"name": "a metrics sink that throws is said once as flags_metrics_failed, and the reads go on"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > load_members > catch:0",
+			"reason": "a members module that fails to load is said and leaves the load incomplete; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a members module that fails to load is said as flags_adapter_failed, and the load stays incomplete"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > viewed > catch:0",
+			"reason": "an exposure that fails while built is said, never the view; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a sink that throws while it takes an exposure is said as flags_exposure_failed, and the request ends"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > watch > run > catch:0",
+			"reason": "a changes feed that fails is said and watched again; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "an adapter whose changes feed fails is said as flags_adapter_failed, and is watched again after a backoff"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > watch > run > timer:0",
+			"reason": "a failed changes feed is watched again after the standard backoff; proved: the backoff's timer made to do nothing turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "an adapter whose changes feed fails is said as flags_adapter_failed, and is watched again after a backoff"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > track > catch:0",
+			"reason": "a track that fails while built is said, never rejected; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a track naming an assignment of no instance is said as flags_exposure_failed, and never rejects"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > entry_of > throw:0",
+			"reason": "a member of no instance is refused with a TypeError naming it; proved: the throw removed turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a read of something that is no member of a flags instance throws a TypeError naming it"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > (module) > policy:0",
+			"reason": "a track batch that fails is sent again under FLAGS_SEND; proved: FLAGS_SEND made one attempt turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a retried batch carries the same idempotency key and event ids"
+		},
+		{
+			"site": "packages/flags/src/inventory.ts > flagInventory > parse:0",
+			"reason": "an inventory that is not JSON throws, never reads as empty; proved: an inventory that does not parse read as empty turns the test red, twice",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "an inventory that is not JSON throws from flagInventory, never reads as empty"
+		},
+		{
+			"site": "packages/flags/src/ofrep.ts > ofrep > bulk > not-ok:0",
+			"reason": "an OFREP error answer is a failure, never read as flags; proved: the not-ok branch never taken turns the test red, twice",
+			"test": "packages/flags/test/ofrep.test.ts",
+			"name": "an endpoint that answers 500 with a flags body is not read: the flag falls to its floor and flags_adapter_failed is said"
+		},
+		{
+			"site": "packages/flags/src/ofrep.ts > ofrep > bulk > throw:0",
+			"reason": "an OFREP error answer is a failure, never read as flags; proved: the throw removed turns the test red, twice",
+			"test": "packages/flags/test/ofrep.test.ts",
+			"name": "an endpoint that answers 500 with a flags body is not read: the flag falls to its floor and flags_adapter_failed is said"
+		},
+		{
+			"site": "packages/flags/src/ofrep.ts > poll > timer:0",
+			"reason": "a polling OFREP adapter asks again after its interval; proved: the poll interval's timer made to do nothing turns the test red, twice",
+			"test": "packages/flags/test/ofrep.test.ts",
+			"name": "a polling adapter asks again after its interval, names the flags whose answer changed, and stops when its owner closes"
+		},
+		{
+			"site": "packages/flags/src/overrides.ts > json_or_text > catch:0",
+			"reason": "an og-as trait that is not JSON is its text; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "og-as traits are JSON when they parse, and text when they do not"
+		},
+		{
+			"site": "packages/flags/src/overrides.ts > json_or_text > parse:0",
+			"reason": "an og-as trait that is JSON is its value; proved: each trait taken as text, unparsed turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "og-as traits are JSON when they parse, and text when they do not"
+		},
+		{
+			"site": "packages/flags/src/overrides.ts > verify_qa > catch:0",
+			"reason": "a signed QA payload that is not JSON forces nothing; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a QA payload that is not JSON forces nothing, even signed with the secret"
+		},
+		{
+			"site": "packages/flags/src/overrides.ts > verify_qa > parse:0",
+			"reason": "a signed QA payload that is not JSON forces nothing; proved: a payload that does not parse taken as a forcing turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a QA payload that is not JSON forces nothing, even signed with the secret"
+		},
+		{
+			"site": "packages/flags/src/overrides.ts > verify_qa > crypto:0",
+			"reason": "a QA link under no listed secret forces nothing; proved: the signature check made always true turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a QA link signed with another secret forces nothing"
+		},
+		{
+			"site": "packages/flags/src/stored.ts > decode > crypto:0",
+			"reason": "an og-a value under no listed secret is forged; proved: the signature check made always true turns the test red, twice",
+			"test": "packages/flags/test/stored.test.ts",
+			"name": "a value under no secret is forged, and says whether it parses"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > clock_probe > catch:0",
+			"reason": "a rule that throws at a probe instant reads the clock: said, and the read keeps its answer; proved: the catch made to rethrow turns the test red, twice",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "a rule that throws at another instant says flags_schedule_in_rule, and the read keeps its answer"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > load_traits > timer:0",
+			"reason": "a context adapter past its timeout is let go; proved: the timer's callback made to do nothing turns the test red, twice",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "a context adapter past its timeout adds no traits, reports a timeout metric, and the read decides without it"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > load_traits > stale:0",
+			"reason": "a context adapter let go at its timeout adds no traits and reports a timeout metric; proved: the $await's STALE check never true turns the test red, twice",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "a context adapter past its timeout adds no traits, reports a timeout metric, and the read decides without it"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > load_traits > catch:0",
+			"reason": "a context adapter that throws is said with a failed metric, and the read decides without it; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "a context adapter that throws is said as flags_adapter_failed with a failed metric, and the read decides without it"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > decide > stale:0",
+			"reason": "a read whose chain ended while it waited is the floor's decision; proved: the STALE check never true turns the test red, twice",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a session that ends while its members load is out decides its read at once, and the load runs on for the next session"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > context > stale:0",
+			"reason": "an ended chain decides over empty traits; proved: the STALE check never true turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "an explain after its chain ended still decides, over empty traits"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > io > once > stale:0",
+			"reason": "an io.once asked after its chain ended rejects; proved: the STALE check never true turns the test red, twice",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "an io.once asked after its chain ended rejects, and its work never runs"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > io > once > throw:0",
+			"reason": "an io.once asked after its chain ended rejects; proved: the throw removed turns the test red, twice",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "an io.once asked after its chain ended rejects, and its work never runs"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > constructor > refused:0",
+			"reason": "a budget spent before the chain ends stays spent: the chain metric says budgetSpent; proved: the refused running -> cleared move taken anyway (a spent budget made cleared) turns the test red, twice",
+			"test": "packages/flags/test/metrics.test.ts",
+			"name": "a chain whose budget ran out reports budgetSpent: true at its end"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > pipeline > stream:0",
+			"reason": "a non-local adapter's read is answered through its tick's batch (a site by its name #enqueue, not a stream); proved: the batch's answer (#enqueue) replaced by no answer turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "reads in one tick make one call per non-local adapter"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > kind_parts > throw:0",
+			"reason": "testRequest refuses a kind only core or a hop makes; proved: the throw removed turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "testRequest refuses a request kind only core or a federation hop makes"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > fake_event > fetch > fetch:0",
+			"reason": "a test request's event.fetch is the network's; proved: event.fetch answering an empty response in place of the network's turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a test request's event.fetch goes to the network the app's own fetch does"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > fakeAdapter > wait > timer:0",
+			"reason": "a scripted adapter answers after its delay; proved: the delay's timer made to do nothing turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "reads in one tick make one call per non-local adapter"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > fakeAdapter > wait > error-event:0",
+			"reason": "a scripted adapter's call rejects at its signal's abort; proved: the error handler made to do nothing turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a scripted adapter with a delay rejects its call as soon as its signal aborts, with the signal's reason"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > checkCatalogs > catch:0",
+			"reason": "a catalog adapter that throws is an adapter-failed drift; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a catalog adapter that throws is an adapter-failed drift, never a pass"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > adapterContract > .catch:0",
+			"reason": "the contract's signal test takes a decide that rejects on abort; proved: the .catch handler made to rethrow turns the test red, twice",
+			"test": "packages/flags/test/adapter-contract.test.ts",
+			"name": "the contract on a deciding adapter that rejects its call when its signal aborts"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > adapterContract > .catch:1",
+			"reason": "the contract's track test takes a send the sink refuses; proved: the .catch handler made to rethrow turns the test red, twice",
+			"test": "packages/flags/test/adapter-contract.test.ts",
+			"name": "the contract on a track adapter whose every send the sink refuses"
+		},
+		{
+			"site": "packages/flags/src/testing.ts > adapterContract > .catch:2",
+			"reason": "the contract's track test takes a send the sink refuses, again; proved: the .catch handler made to rethrow turns the test red, twice",
+			"test": "packages/flags/test/adapter-contract.test.ts",
+			"name": "the contract on a track adapter whose every send the sink refuses"
+		},
+		{
+			"site": "packages/flags/src/util.ts > said_warning > throw:0",
+			"reason": "in dev, a local adapter that returns a promise is a failed call; proved: the throw removed turns the test red, twice",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "in dev, a local adapter that returns a promise gives no answer, and its call is a failed one"
+		},
+		{
+			"site": "packages/flags/src/util.ts > cookie_of > catch:0",
+			"reason": "a cookie value that is not percent-encoding reads as written; proved: the catch body emptied turns the test red, twice",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "a cookie whose value is not percent-encoding reads as written"
+		},
+		{
+			"site": "packages/flags/src/vite.ts > flags > load > throw:0",
+			"reason": "a declaring module awaiting a catalog at its top level fails the members module; proved: the throw removed turns the test red, twice",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "a declaring module that awaits a catalog at its top level fails the members module with flags_catalog_in_declaration"
+		},
+		{
+			"site": "packages/flags/src/vite.ts > flags > transform > throw:0",
+			"reason": "a prerendered route that reads flags fails its transform; proved: the throw removed turns the test red, twice",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "a prerendered route that reads flags fails its transform with flags_read_while_prerendering"
+		},
+		{
+			"site": "packages/flags/src/vite.ts > read_catalog_snapshot > parse:0",
+			"reason": "a committed snapshot that is not JSON fails the members module; proved: a snapshot that does not parse read as no snapshot turns the test red, twice",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "a committed catalog snapshot that is not JSON fails the members module in dev"
 		}
 	],
 	"impossible": [
@@ -7324,6 +7678,12 @@
 			"why": "the import of svelte/compiler runs only inside the ogygia Vite plugin's build, for a component the app's Svelte plugin compiles, and svelte is a required peer of @ogygia/compiler: a process running the plugin has svelte to import.",
 			"by": "packages/compiler/package.json",
 			"name": "\"svelte\": \"catalog:peers\""
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > spend > refused:0",
+			"why": "spend runs only from the budget timer, which #enqueue sets on the session's scope as it moves the budget unset -> running, once; nothing moves the budget out of running but spend itself and the scope's close (running -> cleared), and that close drops the timer, so the budget is running whenever the timer fires. The check stays because $move is typed to refuse.",
+			"by": "packages/flags/src/session.ts",
+			"name": "this.scope.timeout(() => this.spend(), this.inst.budget)"
 		}
 	],
 	"equivalent": [
@@ -7446,6 +7806,22 @@
 		{
 			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > throw:0",
 			"why": "the rethrow carries only a read's own abort: a mutation passes no signal, and #hop turns every other failure into a HopFailed. A read whose request ended takes its request's reason in doc() (its wait on the flight is STALE), so the flight's own error is read by no one, whatever it is."
+		},
+		{
+			"site": "packages/flags/src/ofrep.ts > poll > stale:0",
+			"why": "the bulk fetch's task is STALE only once its owner closed; carried on, a STALE answer has no `changed` and sets no etag, and the wait after it is a task of the same closed owner, which is STALE too and returns: the generator ends at the same point, having yielded nothing more"
+		},
+		{
+			"site": "packages/flags/src/ofrep.ts > poll > stale:1",
+			"why": "the wait's task is STALE only once its owner closed; carried on, the loop's own `while (!owner.closed)` ends the generator at once, with nothing more fetched or yielded"
+		},
+		{
+			"site": "packages/flags/src/instance.ts > FlagsInstance > watch > run > stale:0",
+			"why": "the backoff wait is STALE only once the wiring scope closed; carried on, the loop's own `!wiring.closed` condition ends the run at once, with no watch started again"
+		},
+		{
+			"site": "packages/flags/src/session.ts > Session > members > stale:0",
+			"why": "both callers (#decide_own and #recompute in instance.ts) await the session's members load only to order their work after it, and drop its value: a STALE in place of the incomplete load reads the same"
 		}
 	],
 	"baseline": [
