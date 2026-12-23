@@ -1,0 +1,75 @@
+TagIndex, with the planted bug back_unanswered: a render's take-back never answers, so the GET that rendered it is never answered
+It breaks Answered.
+
+1. It starts.
+     rcall = "none"
+     rcame = 0
+     bph = "none"
+     rstale = FALSE
+     pph = <<"idle", "idle">>
+     pv = <<0, 0>>
+     rph = "idle"
+     rtag = "none"
+     rv = 0
+     npubs = 0
+     ver = [t1 |-> 0, t2 |-> 0]
+     ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+     page = [tag |-> "none", v |-> 0]
+     gets = 0
+     idx = [t1 |-> FALSE, t2 |-> FALSE]
+     ptag = <<"none", "none">>
+2. Miss.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     gets: 0
+       -> 1
+3. Owed by.
+     rcall: "none"
+       -> "sent"
+     rph: "render"
+       -> "put"
+4. Publish.
+     rstale: FALSE
+       -> TRUE
+     pph: <<"idle", "idle">>
+       -> <<"sent", "idle">>
+     pv: <<0, 0>>
+       -> <<1, 0>>
+     npubs: 0
+       -> 1
+     ver: [t1 |-> 0, t2 |-> 0]
+       -> [t1 |-> 1, t2 |-> 0]
+     ptag: <<"none", "none">>
+       -> <<"t1", "none">>
+5. Publish.
+     pph: <<"sent", "idle">>
+       -> <<"sent", "sent">>
+     pv: <<1, 0>>
+       -> <<1, 2>>
+     npubs: 1
+       -> 2
+     ver: [t1 |-> 1, t2 |-> 0]
+       -> [t1 |-> 2, t2 |-> 0]
+     ptag: <<"t1", "none">>
+       -> <<"t1", "t1">>
+6. Owed by.
+     rph: "put"
+       -> "back"
+7. Owed by.
+     rcall: "sent"
+       -> "landed"
+8. Owed by.
+     pph: <<"sent", "sent">>
+       -> <<"landed", "sent">>
+9. Owed by.
+     pph: <<"landed", "sent">>
+       -> <<"done", "sent">>
+10. Owed by.
+     pph: <<"done", "sent">>
+       -> <<"done", "landed">>
+11. Owed by.
+     pph: <<"done", "landed">>
+       -> <<"done", "done">>
+Then nothing more happens, for ever.

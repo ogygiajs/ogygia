@@ -1,4 +1,4 @@
-// A FILE THAT FAILED ANOTHER WAY (runtime/entry-locations.ts `recover_location`). The current map names
+// A FILE THAT FAILED ANOTHER WAY (runtime/entry-locations.ts `recover_entry`). The current map names
 // the very file that just failed, and the host does not say that file is gone: the network cut it, or
 // the module is broken. Asking the map again changes nothing, so the failure stands at once (the
 // wake logs it and disarms) — the rollover's patience is only for a map an edge has not updated yet.
