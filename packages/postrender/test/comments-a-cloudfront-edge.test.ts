@@ -154,3 +154,13 @@ it('route groups match one segment, an optional one, or any rest, erase (group) 
 	expect(group('/docs/en')).toBe('/(app)/docs/[[]]');
 	expect(group('/')).toBe('/');
 });
+
+it('a CloudFront store with no build pointer, or no node for the page or its route, lets the request go on unkeyed', async () => {
+	const text = cloudfrontFunction({ event: 'viewer-request', app: APP, routes: ['/[slug]'] });
+	const unkeyed = await boundKey(edgeKey('l', '/p', [], []));
+	const none = await run(text, new Map(), '');
+	expect(none.req.headers['og-key']!.value).toBe(unkeyed);
+	const empty = await run(text, new Map([[kvs_keys.pointer(APP), B]]), '');
+	expect(empty.req.headers['og-key']!.value).toBe(unkeyed);
+	expect(parseLogRecord(empty.logs[0]!)).toMatchObject({ depth: 0 });
+});

@@ -1,13 +1,16 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { CLOUDFLARE_MAX_FILL_MS } from '../src/defaults.ts';
 import {
 	budget,
 	cacheUrl,
 	cloudflare,
+	includeRequest,
 	learn,
 	nodeUrl,
 	type Fill
 } from '../src/edge/cloudflare-half.ts';
-import { boundKey, edgeKey } from '../src/edge/key.ts';
+import { esi_markup } from '../src/edge/esi.ts';
+import { boundKey, edgeKey, NO_CACHE } from '../src/edge/key.ts';
 import { parseLogRecord } from '../src/edge/record.ts';
 import type { EdgeNodeSource } from '../src/edge/walk.ts';
 import { serializeEdgeCache } from '../src/edge/wire.ts';
@@ -132,6 +135,26 @@ it('a page read the edge holds nothing for asks origin once', async () => {
 	expect(origin.asked()).toBe(1);
 });
 
+it('a POST through the Worker reaches origin with its body', async () => {
+	stub_cache();
+	const bodies: string[] = [];
+	vi.stubGlobal('fetch', async (req: Request) => {
+		bodies.push(await req.text());
+		return new Response('ok');
+	});
+	const half = cloudflare({ origin: 'https://origin.test', programs: {} });
+	const { res } = await through(
+		half,
+		new Request('https://app.test/hook', {
+			method: 'POST',
+			headers: { 'cf-ray': 'r', 'content-type': 'text/plain' },
+			body: 'hello'
+		})
+	);
+	expect(res.status).toBe(200);
+	expect(bodies).toEqual(['hello']);
+});
+
 it('a hit on a copy whose origin sent no cache-control reaches the browser with none, never the edge lifetime', async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(T0);
@@ -197,4 +220,206 @@ it('the half ignores an og-vid whose consent was withdrawn: origin is asked unde
 	expect(seen[0]!.key).not.toBeNull();
 	expect(seen[1]).toEqual(seen[0]);
 	expect(seen[1]!.vid).toBeNull();
+});
+
+/** One request through the half: its response's text, the waits it registered settled, and the
+ *  log records it wrote. */
+async function through(
+	half: ReturnType<typeof cloudflare>,
+	request: Request,
+	before_body: () => void = () => {}
+): Promise<{ res: Response; text: string; records: ReturnType<typeof parseLogRecord>[] }> {
+	const lines: string[] = [];
+	const log = vi.spyOn(console, 'log').mockImplementation((l: string) => void lines.push(l));
+	const waits: Promise<unknown>[] = [];
+	try {
+		const res = await half.fetch(request, {}, { waitUntil: (p) => void waits.push(p) });
+		before_body();
+		const text = await res.text();
+		await Promise.all(waits);
+		return { res, text, records: lines.map(parseLogRecord).filter((r) => r !== null) };
+	} finally {
+		log.mockRestore();
+	}
+}
+
+it('an include src that is not a URL is refused, and the hole keeps its fallback', () => {
+	const inbound = new Request('https://app.test/p');
+	expect(includeRequest(inbound, 'http://[', {} as never, '/__ogygia__')).toBeNull();
+});
+
+it('a fill whose body fails to read stores nothing', async () => {
+	const broken = new Response(
+		new ReadableStream({
+			pull(c) {
+				c.error(new Error('reset'));
+			}
+		})
+	);
+	expect(await learn(broken, 'https://app.test/p', 'l.%2Fp', 'app.test', Date.now())).toBeNull();
+});
+
+it('a fill whose body is still coming at maxFillMs stores nothing', async () => {
+	vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+	vi.setSystemTime(T0);
+	const slow = new Response(new ReadableStream({ pull: () => new Promise(() => {}) }));
+	const fill = learn(slow, 'https://app.test/p', 'l.%2Fp', 'app.test', T0);
+	await vi.advanceTimersByTimeAsync(CLOUDFLARE_MAX_FILL_MS);
+	expect(await fill).toBeNull();
+});
+
+it('an origin that cannot be reached is answered 502, and the page is recorded as an error, not a throw', async () => {
+	stub_cache();
+	vi.stubGlobal('fetch', async () => {
+		throw new TypeError('fetch failed');
+	});
+	const half = cloudflare({ origin: 'https://origin.test', programs: {} });
+	const { res, records } = await through(
+		half,
+		new Request('https://app.test/p', { headers: { 'cf-ray': 'r' } })
+	);
+	expect(res.status).toBe(502);
+	expect(records[0]).toMatchObject({ kind: 'page', cache: 'error', error: null });
+});
+
+it('a page read the cache fails is sent to origin as a bypass, and recorded as a throw', async () => {
+	let asked = 0;
+	vi.stubGlobal('caches', {
+		default: {
+			match: async () => {
+				throw new Error('cache down');
+			},
+			put: async () => undefined,
+			delete: async () => false
+		}
+	});
+	const keys: (string | null)[] = [];
+	vi.stubGlobal('fetch', async (req: Request) => {
+		asked++;
+		keys.push(req.headers.get('og-key'));
+		return new Response('<p>page</p>', { headers: { 'content-type': 'text/html' } });
+	});
+	const half = cloudflare({ origin: 'https://origin.test', programs: {} });
+	const { res, text, records } = await through(
+		half,
+		new Request('https://app.test/p', { headers: { 'cf-ray': 'r' } })
+	);
+	expect(res.status).toBe(200);
+	expect(text).toBe('<p>page</p>');
+	expect(asked).toBe(1);
+	expect(keys).toEqual([NO_CACHE]);
+	expect(records[0]).toMatchObject({ kind: 'page', error: 'throw' });
+});
+
+it('a hole whose read throws keeps its fallback, and its record says throw', async () => {
+	let broken = false;
+	vi.stubGlobal('caches', {
+		default: {
+			match: async () => {
+				if (broken) throw new Error('cache down');
+				return undefined;
+			},
+			put: async () => undefined,
+			delete: async () => false
+		}
+	});
+	vi.stubGlobal(
+		'fetch',
+		async () =>
+			new Response(`<p>${esi_markup('<i>fallback</i>', '/__ogygia__/r/1')}</p>`, {
+				headers: { 'content-type': 'text/html' }
+			})
+	);
+	const half = cloudflare({
+		origin: 'https://origin.test',
+		programs: {},
+		esi: true,
+		endpoint: '/__ogygia__'
+	});
+	const { text, records } = await through(
+		half,
+		new Request('https://app.test/p', { headers: { 'cf-ray': 'r' } }),
+		() => {
+			broken = true;
+		}
+	);
+	expect(text).toBe('<p><i>fallback</i></p>');
+	expect(records.find((r) => r!.kind === 'hole')).toMatchObject({ error: 'throw' });
+});
+
+it('an observer that throws is said, and the request still ends', async () => {
+	stub_cache();
+	stub_origin();
+	const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+	const half = cloudflare({
+		origin: 'https://origin.test',
+		programs: {},
+		observe: () => {
+			throw new Error('observer broke');
+		}
+	});
+	const { res } = await through(
+		half,
+		new Request('https://app.test/p', { headers: { 'cf-ray': 'r' } })
+	);
+	expect(res.status).toBe(200);
+	const said = errors.mock.calls.map((c) => String(c[0])).join('\n');
+	expect(said).toContain('postrender_observe_failed');
+	expect(said).not.toContain('postrender_edge_failed');
+	errors.mockRestore();
+});
+
+it('a fill that fails stores nothing, and the request still ends', async () => {
+	stub_cache();
+	const long_at = 'x'.repeat(4_000);
+	vi.stubGlobal(
+		'fetch',
+		async () =>
+			new Response('<p>page</p>', {
+				headers: { 'content-type': 'text/html', 'og-chain': `leaf;at="${long_at}"` }
+			})
+	);
+	const digest = crypto.subtle.digest.bind(crypto.subtle);
+	vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (alg, data) => {
+		if ((data as Uint8Array).byteLength > 3_000) throw new Error('digest broke');
+		return digest(alg, data as Uint8Array);
+	});
+	const ended: unknown[] = [];
+	const half = cloudflare({
+		origin: 'https://origin.test',
+		programs: {},
+		observe: (t) => void ended.push(t)
+	});
+	const { res, text } = await through(
+		half,
+		new Request('https://app.test/p', { headers: { 'cf-ray': 'r' } })
+	);
+	expect(res.status).toBe(200);
+	expect(text).toBe('<p>page</p>');
+	expect(ended).toHaveLength(1);
+	vi.restoreAllMocks();
+});
+
+it('puts the cache refuses are said, and the request still ends', async () => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(T0);
+	vi.stubGlobal('caches', {
+		default: {
+			match: async () => undefined,
+			put: async () => {
+				throw new Error('cache full');
+			},
+			delete: async () => false
+		}
+	});
+	vi.stubGlobal('fetch', async (req: Request) => grant(req.headers.get('og-key')!));
+	const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+	const half = cloudflare({ origin: 'https://origin.test', programs: {} });
+	const { res } = await through(
+		half,
+		new Request('https://app.test/p', { headers: { 'cf-ray': 'r' } })
+	);
+	expect(res.status).toBe(200);
+	expect(errors.mock.calls.map((c) => String(c[0])).join('\n')).toContain('postrender_edge_failed');
+	errors.mockRestore();
 });

@@ -4,8 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postrender } from '../src/postrender.ts';
 import { memory } from '../src/backends/memory.ts';
 import { mtls } from '../src/mtls.ts';
-import { logRecord, type LogFields } from '../src/edge/record.ts';
-import { akamai_log, cloudflare_log, cloudfront_log, LogGap } from '../src/views.ts';
+import { logRecord, parseLogRecord, type LogFields } from '../src/edge/record.ts';
+import {
+	akamai_log,
+	cloudflare_log,
+	cloudfront_log,
+	hit_of,
+	LogGap,
+	read_log_batch
+} from '../src/views.ts';
 import { CLOUDFRONT_LOG_FIELDS, LOG_GAP_WINDOW_MS } from '../src/defaults.ts';
 import type { Bus, EdgeTarget, LogCaps } from '../src/types.ts';
 import { app, html_page } from './harness.ts';
@@ -233,6 +240,42 @@ describe('the views receiver', () => {
 		const origin = akamai_log.parse(line(0));
 		expect(origin.ok && origin.hit.cache).toBe('origin');
 	});
+
+	it('a line that is no view is dropped with why: no record, unparsed, or a bypass', () => {
+		const unparsed = { ok: false, drop: 'unparsed' };
+		expect(hit_of(null, {})).toEqual({ ok: false, drop: 'no_record' });
+		expect(hit_of('og1&kind', {})).toEqual(unparsed);
+		expect(hit_of(record({ cache: undefined }), {})).toEqual(unparsed);
+		expect(hit_of(record({ cache: 'bypass' }), {})).toEqual({ ok: false, drop: 'bypass' });
+		expect(hit_of(record({ rid: null }), {})).toEqual(unparsed);
+		expect(parseLogRecord('og1&rid=%E0%A4%A')).toBeNull();
+		expect(cloudflare_log.parse('a plain line')).toEqual(unparsed);
+		expect(cloudflare_log.parse('{not json')).toEqual(unparsed);
+		expect(cloudflare_log.parse(JSON.stringify({ Outcome: 'ok' }))).toEqual({
+			ok: false,
+			drop: 'no_record'
+		});
+		expect(akamai_log.parse('{not json')).toEqual(unparsed);
+		expect(read_log_batch([record({})], undefined)).toEqual({
+			hits: [],
+			dropped: { unparsed: 1 },
+			lost: 0
+		});
+	});
+
+	it('an Akamai user agent with a stray % is kept as logged', () => {
+		const hit = akamai_log.parse(
+			JSON.stringify({
+				reqId: 'd1',
+				cacheStatus: 1,
+				reqPath: '/p',
+				UA: '100%real',
+				reqTimeSec: '1767225600.5',
+				customField: record({ rid: null, ua: undefined })
+			})
+		);
+		expect(hit.ok && hit.hit.userAgent).toBe('100%real');
+	});
 });
 
 describe('log gaps', () => {
@@ -260,5 +303,29 @@ describe('log gaps', () => {
 		expect(
 			warn.mock.calls.filter((c) => c.some((x) => String(x).includes('postrender_view_log_gap')))
 		).toHaveLength(1);
+	});
+});
+
+describe('the views receiver when core cannot take them', () => {
+	it('hits core fails to ingest are counted dropped, and said', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const s = postrender({
+			backend: memory({ maxBytes: 1 << 20 }),
+			bus,
+			edges: [target('edge', cloudflare_log)],
+			edgeOrigin: mtls({ pins: [PIN], via: { header: 'x-cert', format: 'sha256-hex' } })
+		});
+		const setup = s.setup!.bind(s);
+		s.setup = (a) => {
+			vi.spyOn(a.views, 'ingest').mockImplementation(() => {
+				throw new Error('core refused');
+			});
+			return setup(a);
+		};
+		const a = app({ postrender: s }, () => html_page('p'));
+		await a.serve('/p');
+		const r = await s.views({ target: 'edge', lines: [invocation(record({}))] });
+		expect(r.dropped).toMatchObject({ core: 1 });
+		expect(warn.mock.calls.flat().map(String).join('\n')).toContain('backend views: ingest failed');
 	});
 });

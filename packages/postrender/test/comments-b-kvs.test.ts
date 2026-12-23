@@ -88,6 +88,7 @@ const put = (k: string, v = 'v'): KvOp => ({ put: k, value: v });
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.useRealTimers();
 });
 
 describe('the KVS publisher', () => {
@@ -237,5 +238,78 @@ describe('the KVS publisher', () => {
 			kvs_keys.pointer(APP),
 			`${kvs_keys.nodes(APP, 'b8new')}r.x`
 		]);
+	});
+
+	it('a lease store that throws is said, waited out like a taken lease, and asked again', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		let puts = 0;
+		const r = rig({
+			lease: {
+				get: async () => null,
+				put: async () => {
+					if (puts++ === 0) throw new Error('down');
+					return true;
+				},
+				delete: async () => true
+			}
+		});
+		r.p.queue([put('a')]);
+		await r.p.idle();
+		expect(r.waits[0]).toBe(PUBLISH_ATTEMPT_MS / 3);
+		expect(r.kv.get('a')).toBe('v');
+		expect(warn.mock.calls.flat().join(' ')).toContain('postrender_publish_failed');
+	});
+
+	it('a lease that fails to let go is said, and the publisher still goes idle', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const r = rig({
+			lease: {
+				get: async () => null,
+				put: async () => true,
+				delete: async () => {
+					throw new Error('down');
+				}
+			}
+		});
+		r.p.queue([put('a')]);
+		await r.p.idle();
+		expect(r.kv.get('a')).toBe('v');
+		expect(warn.mock.calls.flat().join(' ')).toContain('postrender_publish_failed');
+	});
+
+	it('a store that fails to describe itself is waited out as a failed send, and the batch goes on the next try', async () => {
+		let describes = 0;
+		const r = rig({
+			store: {
+				describe: async () => {
+					if (describes++ === 0) throw new Error('down');
+					return { etag: '1', bytes: 0 };
+				},
+				update: async (ops) => {
+					r.updates.push(ops);
+					return 'ok';
+				},
+				list: () => (async function* () {})()
+			}
+		});
+		r.p.queue([put('a')]);
+		await r.p.idle();
+		expect(describes).toBe(2);
+		expect(r.updates).toEqual([[put('a')]]);
+		expect(r.waits.some((ms) => ms > 0)).toBe(true);
+	});
+
+	it('without a wait of its own, waits on its own timer before it asks for a taken lease again', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] });
+		const r = rig({ wait: undefined });
+		r.take_lease_as('another');
+		r.p.queue([put('a')]);
+		await vi.advanceTimersByTimeAsync(PUBLISH_ATTEMPT_MS / 3 - 1);
+		expect(r.lease_calls).toHaveLength(1);
+		r.take_lease_as(null);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(r.lease_calls).toHaveLength(2);
+		await vi.advanceTimersByTimeAsync(10);
+		expect(r.kv.get('a')).toBe('v');
 	});
 });

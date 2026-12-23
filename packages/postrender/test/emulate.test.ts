@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createServer, type AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { akamai as akamaiEdge } from '../src/edge/akamai.ts';
 import { cloudflare as cloudflareEdge } from '../src/edge/cloudflare-half.ts';
 import { cloudfrontFunction } from '../src/edge/cloudfront.ts';
@@ -14,6 +15,7 @@ import { TEST_EDGE_CERT } from '../src/testing/cert.ts';
 import { differential } from '../src/testing/differential.ts';
 import { edgeConformance } from '../src/testing/edge-conformance.ts';
 import {
+	emulate,
 	start_emulator,
 	to_origin,
 	type Emulator,
@@ -440,5 +442,165 @@ describe('a page the Cloudflare edge keeps, as the browser gets it', () => {
 		} finally {
 			await emu.close();
 		}
+	});
+});
+
+describe('an emulator that cannot run as asked', () => {
+	const origin: FetchOrigin = async () => new Response('origin');
+	const akamai_edge = () => akamaiEdge({ tier: 'dynamic', endpoint: '/__ogygia__', programs: {} });
+
+	it("an edge that is not its platform's shape fails the start, naming the shape", async () => {
+		const start = (profile: 'cloudflare' | 'akamai' | 'cloudfront') =>
+			start_emulator({ profile, edge: {}, origin, cert: TEST_EDGE_CERT });
+		await expect(start('cloudflare')).rejects.toThrow(/a Cloudflare edge is a Worker module/);
+		await expect(start('akamai')).rejects.toThrow(/an Akamai edge is an EdgeWorker/);
+		await expect(start('cloudfront')).rejects.toThrow(/a CloudFront edge is/);
+	});
+
+	it("an emulator whose port is taken fails its start, and gives this process's globals back", async () => {
+		const taken = createServer();
+		await new Promise<void>((r) => taken.listen(0, '127.0.0.1', r));
+		const port = (taken.address() as AddressInfo).port;
+		try {
+			await expect(
+				start_emulator(
+					{ profile: 'akamai', edge: akamai_edge(), origin, cert: TEST_EDGE_CERT },
+					port
+				)
+			).rejects.toThrow(/EADDRINUSE/);
+			const next = await start_emulator({
+				profile: 'akamai',
+				edge: akamai_edge(),
+				origin,
+				cert: TEST_EDGE_CERT
+			});
+			await next.close();
+		} finally {
+			await new Promise((r) => taken.close(r));
+		}
+	});
+
+	it('an edge that throws is answered 502, and said', async () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const emu = await start_emulator({
+			profile: 'cloudflare',
+			edge: `export default { async fetch() { throw new Error('edge broke'); } }`,
+			origin,
+			cert: TEST_EDGE_CERT
+		});
+		try {
+			const res = await fetch(`${emu.url}/p`);
+			await res.text();
+			expect(res.status).toBe(502);
+			expect(errors.mock.calls.map((c) => String(c[0]))).toContain('emulate: the edge failed');
+		} finally {
+			await emu.close();
+			errors.mockRestore();
+		}
+	});
+
+	it('an origin handler that throws is answered 500, and said', async () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const emu = await start_emulator({
+			profile: 'akamai',
+			edge: akamai_edge(),
+			origin: async () => {
+				throw new Error('origin broke');
+			},
+			cert: TEST_EDGE_CERT
+		});
+		try {
+			const port = Number(new URL(emu.originUrl).port);
+			const res = await to_origin(
+				new Request('https://origin.example.com/p'),
+				port,
+				TEST_EDGE_CERT.ca,
+				null
+			);
+			await res.text();
+			expect(res.status).toBe(500);
+			expect(errors.mock.calls.map((c) => String(c[0]))).toContain(
+				'emulate: the origin handler threw'
+			);
+		} finally {
+			await emu.close();
+			errors.mockRestore();
+		}
+	});
+
+	it('an answer with no body reaches the client as it is, with nothing said', async () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const emu = await start_emulator({
+			profile: 'akamai',
+			edge: akamai_edge(),
+			origin: async () => new Response(null, { status: 204 }),
+			cert: TEST_EDGE_CERT
+		});
+		try {
+			const res = await fetch(`${emu.url}/p`, { signal: AbortSignal.timeout(5_000) });
+			expect(res.status).toBe(204);
+			expect(await res.text()).toBe('');
+			expect(errors).not.toHaveBeenCalled();
+		} finally {
+			await emu.close();
+			errors.mockRestore();
+		}
+	});
+
+	it('a request to an origin that is not listening, or whose body fails, fails to_origin', async () => {
+		const closed = createServer();
+		await new Promise<void>((r) => closed.listen(0, r));
+		const port = (closed.address() as AddressInfo).port;
+		await new Promise((r) => closed.close(r));
+		await expect(
+			to_origin(new Request('https://origin.example.com/p'), port, TEST_EDGE_CERT.ca, null)
+		).rejects.toThrow(/ECONNREFUSED/);
+		const emu = await start_emulator({
+			profile: 'akamai',
+			edge: akamai_edge(),
+			origin: async (request) => new Response(await request.text()),
+			cert: TEST_EDGE_CERT
+		});
+		try {
+			const body = new ReadableStream<Uint8Array>({
+				pull(c) {
+					c.error(new Error('body broke'));
+				}
+			});
+			const request = new Request('https://origin.example.com/p', {
+				method: 'POST',
+				body,
+				duplex: 'half'
+			} as RequestInit);
+			await expect(
+				to_origin(request, Number(new URL(emu.originUrl).port), TEST_EDGE_CERT.ca, null)
+			).rejects.toThrow(/body broke/);
+		} finally {
+			await emu.close();
+		}
+	});
+
+	it('emulate() that cannot start says so, and sets a failing exit code', async () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const before = process.exitCode;
+		try {
+			emulate({ profile: 'cloudflare', edge: {}, origin, cert: TEST_EDGE_CERT }).listen(0);
+			await vi.waitFor(() => expect(process.exitCode).toBe(1));
+			expect(String(errors.mock.calls[0]?.[0])).toContain('could not start on port 0');
+		} finally {
+			process.exitCode = before;
+			errors.mockRestore();
+		}
+	});
+});
+
+describe('the differential, given what it cannot compare', () => {
+	it('with no varies, or a vary no owner covers, fails where it is called, naming the fix', () => {
+		expect(() => differential({ owners: [], programs: {}, seed: 1, n: 1 })).toThrow(
+			/pass `varies`/
+		);
+		expect(() =>
+			differential({ owners: [{ prefix: 'c:' }], programs: {}, varies: ['h:tier'], seed: 1, n: 1 })
+		).toThrow(/no owner's prefix covers h:tier/);
 	});
 });

@@ -59,6 +59,20 @@ describe('the deploy check', () => {
 		expect((await r.d.snapshot('b1')).length).toBe(6);
 	});
 
+	it('a marker that does not parse is no marker: the check writes this build’s over it', async () => {
+		const r = rig();
+		await r.b.meta.put(MARKER_KEY, '{not json', { ttl: 60 });
+		expect(await r.d.check('b2')).toBe(undefined);
+		expect((await r.holds())?.build).toBe('b2');
+		expect(r.steps).toEqual([]);
+	});
+
+	it('a snapshot chunk that does not parse fails the read, never reads as fewer leaves', async () => {
+		const r = rig();
+		await r.b.meta.put(snapshot_key('b1', 0), '{not json', { ttl: 60 });
+		await expect(r.d.snapshot('b1')).rejects.toThrow(SyntaxError);
+	});
+
 	it('a check tried again after it read the marker never writes over a build moved since (#2855)', async () => {
 		const mono = clock.mono;
 		let now = 0;

@@ -134,6 +134,57 @@ describe('streamed pages', () => {
 		expect(n).toBe(2);
 	});
 
+	it('a stream whose page body fails mid-read fails the visitor’s read too, is told as cut, and nothing is kept', async () => {
+		let n = 0;
+		const w = watched();
+		const enc = new TextEncoder();
+		const a = app({ postrender: w.plugin }, (event) => {
+			n++;
+			stream_note(event.request);
+			const body = new ReadableStream<Uint8Array>({
+				pull(c) {
+					c.enqueue(enc.encode('<!doctype html><html><head></head><body>shell '));
+					c.error(new Error('render broke'));
+				}
+			});
+			return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+		});
+		const first = await a.serve('/s', { unread: true });
+		const reader = first.response.body!.getReader();
+		await expect(
+			(async () => {
+				for (;;) if ((await reader.read()).done) return;
+			})()
+		).rejects.toThrow('render broke');
+		await idle();
+		expect(w.said.map((t) => [t.outcome, t.code])).toEqual([['refused', 'cut']]);
+		const next = await a.serve('/s', { unread: true });
+		expect(next.response.headers.get('x-ogygia-postrender')).toBe('refused:streamed');
+		expect(n).toBe(2);
+	});
+
+	it('a streamed page whose last bytes are a cut-off character ends with a replacement character, and is kept whole', async () => {
+		const w = watched();
+		const enc = new TextEncoder();
+		const a = app({ postrender: w.plugin }, (event) => {
+			stream_note(event.request);
+			const body = new ReadableStream<Uint8Array>({
+				start(c) {
+					c.enqueue(enc.encode('<!doctype html><html><head></head><body>end '));
+					c.enqueue(new Uint8Array([0xe2]));
+					c.close();
+				}
+			});
+			return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+		});
+		const first = await a.serve('/s');
+		expect(first.body.endsWith('end \uFFFD')).toBe(true);
+		await w.landed(1);
+		const second = await a.serve('/s');
+		expect(second.response.headers.get('x-ogygia-postrender')).toBe('hit');
+		expect(second.body).toBe(first.body);
+	});
+
 	it('a streamed page whose leaf expired is stored again by the next whole stream', async () => {
 		let n = 0;
 		const w = watched({ fresh: { ttl: 10, sie: 0 } });

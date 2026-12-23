@@ -5,9 +5,21 @@ import { stream_note } from '../../core/src/internal-server.ts';
 import { register_hooks } from '../../core/src/plugin/hooks.ts';
 import type { ServerApp } from '../../core/src/plugin/index.ts';
 import type { VaryOwner } from '../../core/src/plugin/vary.ts';
-import { hole_id, postrender, type Postrender } from '../src/postrender.ts';
+import { version } from '$app/env';
+import { set_dev } from '../../core/test/_stubs/app-env.ts';
+import { clock } from '@ogygia/machine';
+import { MARKER_KEY, written_key } from '../src/deploy.ts';
+import {
+	hole_id,
+	postrender,
+	WRITTEN_FLUSH_MS,
+	type Postrender,
+	type PostrenderTrace
+} from '../src/postrender.ts';
 import { memory, MEMORY_MAX_VALUE_BYTES } from '../src/backends/memory.ts';
+import { tiered } from '../src/backends/tiered.ts';
 import { mtls } from '../src/mtls.ts';
+import { stitch_html } from '../src/stitch.ts';
 import { boundKey, edgeKey } from '../src/edge/key.ts';
 import type { Bus, EdgeTarget } from '../src/types.ts';
 import { app, html_page, type FakeEvent } from './harness.ts';
@@ -201,6 +213,27 @@ describe('the page store, as comments once said', () => {
 		expect(unproved.response.headers.has('og-key-granted')).toBe(false);
 	});
 
+	it('an unproved request that carries og-key is said, and its trace names its edge key unproven', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const traces: PostrenderTrace[] = [];
+		const a = app(
+			{
+				postrender: store({
+					bus,
+					edges: [edge()],
+					edgeOrigin: mtls({ pins: [PIN], via: { header: 'x-cert', format: 'sha256-hex' } }),
+					observe: (t) => void traces.push(t)
+				})
+			},
+			() => html_page('p')
+		);
+		const unproved = await a.serve('/p', { headers: { 'og-key': edgeKey('l', '/p', [], []) } });
+		expect(unproved.response.headers.has('og-key-granted')).toBe(false);
+		await idle();
+		expect(warn.mock.calls.flat().map(String).join('\n')).toContain('postrender_edge_unproven');
+		expect(traces.at(-1)?.edge?.key).toBe('unproven');
+	});
+
 	it('with an edge in front, an answer names the varies its render read in og-vary', async () => {
 		const owner: VaryOwner = { prefix: 'x:', recompute: () => 'one' };
 		const a = app({ postrender: with_edge(), vary: { owners: [ownerHandle(owner)] } }, (event) => {
@@ -285,5 +318,310 @@ describe('a hole’s resource id', () => {
 		expect(a).toBe(b);
 		expect(a.startsWith('r1#')).toBe(true);
 		expect(other).not.toBe(a);
+	});
+});
+
+describe('the page store when something it leans on fails', () => {
+	const warnings = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const said_codes = (w: ReturnType<typeof warnings>) => w.mock.calls.flat().map(String).join('\n');
+
+	it('edges over a store only this process holds, with no bus, fail at config, naming the fix', () => {
+		expect(() =>
+			store({
+				edges: [edge()],
+				edgeOrigin: mtls({ pins: [PIN], via: { header: 'x-cert', format: 'sha256-hex' } })
+			})
+		).toThrow(/postrender_edges_without_shared_store/);
+	});
+
+	it('a store evicted before an app wires it fails, naming postrender_not_wired', async () => {
+		await expect(store().evict({ path: '/p' })).rejects.toThrow(/postrender_not_wired/);
+	});
+
+	it('an edge whose config check answered not ok, or threw, gets no grant, and the probe says why', async () => {
+		for (const check of [
+			async () => ({
+				ok: false as const,
+				code: 'postrender_target_unverified' as const,
+				detail: 'no'
+			}),
+			async () => {
+				throw new Error('api down');
+			}
+		]) {
+			const s = with_edge({ check });
+			const a = app({ postrender: s }, () => html_page('p'));
+			const first = await a.serve('/p');
+			expect(said(first)).toBe('stored:edge_unchecked');
+			const report = await s.probe({
+				url: 'https://app.test/p',
+				variants: [{}, {}],
+				fetch: (async () => new Response(null)) as typeof fetch
+			});
+			expect(report.checks[0]).toMatchObject({ check: 'config', ok: false });
+			expect(report.checks[0]!.detail).toMatch(
+				/postrender_target_unverified: no|check_failed: Error: api down/
+			);
+		}
+	});
+
+	it('a bus publish that fails is said, and the evict still lands', async () => {
+		const warn = warnings();
+		const s = store({
+			bus: {
+				publish: async () => {
+					throw new Error('bus down');
+				},
+				subscribe() {}
+			}
+		});
+		const a = app({ postrender: s });
+		await a.serve('/p');
+		await idle();
+		expect((await s.evict({ path: '/p' })).failed).toEqual([]);
+		await idle();
+		expect(said_codes(warn)).toContain('postrender_store_failed');
+		expect(said_codes(warn)).toContain('backend bus: publish failed');
+		expect(said(await a.serve('/p'))).toBe('stored');
+	});
+
+	it('a backend whose evict throws is reported failed, and said', async () => {
+		const warn = warnings();
+		const b = memory({ maxBytes: 1 << 20 });
+		const s = store({
+			backend: {
+				...b,
+				evict: async () => {
+					throw new Error('down');
+				}
+			}
+		});
+		const a = app({ postrender: s });
+		await a.serve('/p');
+		await idle();
+		const out = await s.evict({ path: '/p' });
+		expect(out.failed).toContainEqual(expect.objectContaining({ where: 'origin' }));
+		expect(said_codes(warn)).toContain('postrender_evict_failed');
+	});
+
+	it('the other stores failing a tag evict are reported failed, and said', async () => {
+		const warn = warnings();
+		const s = seen_app(store(), (a) => {
+			vi.spyOn(a.stores, 'evict').mockImplementation(async () => {
+				throw new Error('down');
+			});
+		});
+		const a = app({ postrender: s });
+		await a.serve('/p');
+		await idle();
+		const out = await s.evict({ tags: ['t1'] });
+		expect(out.failed).toContainEqual(expect.objectContaining({ where: 'origin', name: 'stores' }));
+		expect(said_codes(warn)).toContain('postrender_evict_failed');
+	});
+
+	it('an observer that throws is said once, and the page still answers', async () => {
+		const warn = warnings();
+		const a = app({
+			postrender: store({
+				observe: () => {
+					throw new Error('observer broke');
+				}
+			})
+		});
+		expect((await a.serve('/p')).response.status).toBe(200);
+		await idle();
+		expect((await a.serve('/p')).response.status).toBe(200);
+		expect(
+			warn.mock.calls.filter((c) => String(c[0]).includes('postrender_observe_failed'))
+		).toHaveLength(1);
+	});
+
+	it('a render whose response headers cannot change still carries the trace header', async () => {
+		const a = app({ postrender: store() }, () => Response.redirect('https://app.test/q', 302));
+		const r = await a.serve('/p');
+		expect(r.response.status).toBe(302);
+		expect(said(r)).not.toBeNull();
+	});
+
+	it('a 404 whose evict fails is said, and the 404 still answers', async () => {
+		const warn = warnings();
+		const b = memory({ maxBytes: 1 << 20 });
+		const s = store({
+			backend: {
+				...b,
+				evict: async () => {
+					throw new Error('down');
+				}
+			}
+		});
+		const a = app({ postrender: s }, () => new Response('gone', { status: 404 }));
+		expect((await a.serve('/p')).response.status).toBe(404);
+		expect(said_codes(warn)).toContain('postrender_evict_failed');
+	});
+
+	it('a deploy check the store cannot answer is said once, and pages still render', async () => {
+		const warn = warnings();
+		const b = memory({ maxBytes: 1 << 20 });
+		const s = store({
+			backend: {
+				...b,
+				meta: {
+					...b.meta,
+					get: async () => {
+						throw new Error('meta down');
+					}
+				}
+			}
+		});
+		const a = app({ postrender: s });
+		expect((await a.serve('/p')).response.status).toBe(200);
+		await idle();
+		expect(said_codes(warn)).toContain('deploy check failed');
+	});
+
+	it('the leaves this build wrote are merged into its list once a minute, and a list that does not parse is said, never thrown', async () => {
+		const mono = vi.spyOn(clock, 'mono').mockReturnValue(WRITTEN_FLUSH_MS);
+		const warn = warnings();
+		const b = memory({ maxBytes: 1 << 20 });
+		const a = app({ postrender: store({ backend: b }) });
+		await a.serve('/p');
+		await idle(20);
+		expect(JSON.parse((await b.meta.get(written_key(version)))!)).toMatchObject([{ id: '/p' }]);
+		await b.meta.put(written_key(version), 'not json', { ttl: 3600 });
+		mono.mockReturnValue(2 * WRITTEN_FLUSH_MS);
+		await a.serve('/q');
+		await idle(20);
+		expect(said_codes(warn)).toContain(`backend ${b.name}: meta failed`);
+	});
+
+	it('a previous build whose list of leaves does not parse fails the deploy check, said, and pages still render', async () => {
+		const warn = warnings();
+		const b = memory({ maxBytes: 1 << 20 });
+		await b.meta.put(MARKER_KEY, JSON.stringify({ build: 'b0', previous: null, sources: {} }), {
+			ttl: 60
+		});
+		await b.meta.put(written_key('b0'), 'not json', { ttl: 60 });
+		const a = app({ postrender: store({ backend: b }) });
+		expect((await a.serve('/p')).response.status).toBe(200);
+		await idle(20);
+		expect(said_codes(warn)).toContain('deploy check failed');
+	});
+
+	it('a private page whose devtools read the store fails is said once, and still renders', async () => {
+		const warn = warnings();
+		const b = memory({ maxBytes: 1 << 20 });
+		const s = store({
+			backend: {
+				...b,
+				keys: () => ({
+					[Symbol.asyncIterator]: () => ({ next: () => Promise.reject(new Error('index down')) })
+				})
+			}
+		});
+		const page = s.page!.bind(s);
+		s.page = (ctx) => {
+			ctx.facts.private = true;
+			return page(ctx);
+		};
+		const a = app({ postrender: s });
+		expect((await a.serve('/p')).response.status).toBe(200);
+		expect((await a.serve('/p')).response.status).toBe(200);
+		expect(warn.mock.calls.filter((c) => String(c).includes('devtools read failed'))).toHaveLength(
+			1
+		);
+	});
+
+	/** A near memory tier before a shared far one, behind a bus whose messages the test sends. */
+	const near_and_far = (near_evict?: () => Promise<void>) => {
+		const far = memory({ maxBytes: 1 << 20 });
+		const near = memory({ maxBytes: 1 << 20 });
+		const tiers = [
+			near_evict === undefined ? near : { ...near, evict: near_evict },
+			{ ...far, caps: { ...far.caps, shared: true } }
+		];
+		let heard: (message: string) => void = () => {};
+		const s = store({
+			backend: tiered(tiers),
+			bus: { publish: async () => {}, subscribe: (on) => void (heard = on) }
+		});
+		return { s, near, heard: (message: string) => heard(message) };
+	};
+
+	it('a bus message no ogygia process wrote is said, and empties the near tier, since what it evicted is unknown', async () => {
+		const warn = warnings();
+		const { s, near, heard } = near_and_far();
+		const a = app({ postrender: s });
+		await a.serve('/p');
+		await idle();
+		expect((await near.size!()).entries).toBeGreaterThan(0);
+		expect(() => heard('not json')).not.toThrow();
+		await idle();
+		expect((await near.size!()).entries).toBe(0);
+		expect(said_codes(warn)).toContain('bus message failed');
+	});
+
+	it('a near tier that fails an evict the bus asked for is said once', async () => {
+		const warn = warnings();
+		const { s, heard } = near_and_far(async () => {
+			throw new Error('near down');
+		});
+		app({ postrender: s });
+		heard('["/p"]');
+		heard('*');
+		await idle();
+		expect(warn.mock.calls.filter((c) => String(c).includes('evict failed'))).toHaveLength(1);
+	});
+
+	it('a route config that is not right fails the request in dev, and in production is said once and keeps nothing', async () => {
+		const warn = warnings();
+		const s = store();
+		const page = s.page!.bind(s);
+		s.page = (ctx) => {
+			ctx.routeConfig = () => ({ kept: true });
+			return page(ctx);
+		};
+		const a = app({ postrender: s });
+		expect(said(await a.serve('/p'))).not.toBe('stored');
+		expect(said(await a.serve('/p'))).not.toBe('hit');
+		expect(
+			warn.mock.calls.filter((c) => String(c).includes('postrender_route_config_invalid'))
+		).toHaveLength(1);
+		set_dev(true);
+		try {
+			const failed = await a.serve('/p').then(
+				(r) => `${r.response.status} ${r.body}`,
+				(e: unknown) => String(e)
+			);
+			expect(failed).toMatch(/unknown key `kept`/);
+		} finally {
+			set_dev(false);
+		}
+	});
+
+	it('a warm whose render fails skips that path, naming why', async () => {
+		const s = store();
+		const a = app({ postrender: s }, (event) => {
+			if (event.url.pathname === '/broken') throw new Error('render broke');
+			return html_page('ok');
+		});
+		await a.serve('/p');
+		const out = await s.warm({ from: ['/broken'], host: 'app.test' });
+		expect(out.rendered).toBe(0);
+		expect(out.skipped).toEqual([
+			{ path: '/broken', why: expect.stringContaining('render broke') }
+		]);
+	});
+});
+
+describe('a stitched page', () => {
+	it('a hole whose render throws keeps its block as stored, so its fallback ships', async () => {
+		const hole = '<ogygia-region stitch="serve" endpoint="/__og/r?id=a">fallback</ogygia-region>';
+		const html = `<main>${hole}</main>`;
+		expect(
+			await stitch_html(html, async () => {
+				throw new Error('render broke');
+			})
+		).toBe(html);
+		expect(await stitch_html(html, async () => '<b>fresh</b>')).toContain('<b>fresh</b>');
 	});
 });

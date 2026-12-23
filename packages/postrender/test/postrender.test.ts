@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORED_DOCUMENT_META } from '../../core/src/plugin/index.ts';
 import { postrender } from '../src/postrender.ts';
+import { REGION_POLICY } from '../src/defaults.ts';
 import { memory } from '../src/backends/memory.ts';
 import { app, html_page } from './harness.ts';
 
@@ -175,6 +176,32 @@ describe('the page store', () => {
 		const next = await a.serve('/p');
 		expect(next.response.headers.get('x-ogygia-postrender')).toBe('stored');
 		expect(a.renders).toBe(2);
+	});
+
+	it('a region whose evict keeps failing is given up once the region policy runs out, said, and reported as failed', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		let tries = 0;
+		const far = memory({ maxBytes: 1 << 20 });
+		const region = {
+			...far,
+			name: 'far',
+			evict: async () => {
+				tries++;
+				throw new Error('down');
+			}
+		};
+		const s = store({ regions: [region] });
+		const a = app({ postrender: s });
+		await a.serve('/p');
+		await idle();
+		vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const out = s.evict({ path: '/p' }, { wait: 'regions' });
+		await vi.advanceTimersByTimeAsync(2 * REGION_POLICY.deadline);
+		expect((await out).failed).toContainEqual(
+			expect.objectContaining({ where: 'region', name: 'far' })
+		);
+		expect(tries).toBe(REGION_POLICY.attempts);
+		expect(warn.mock.calls.flat().join(' ')).toContain('postrender_evict_failed');
 	});
 
 	it('a write to a page clears it', async () => {
