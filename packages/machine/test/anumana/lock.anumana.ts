@@ -5,6 +5,7 @@
  */
 import { always, can, eventually, model, notChecked, pick, reaches, state } from 'anumana';
 import { lock, type Lock, type LockToken } from '../../src/lock.ts';
+import { scope, type Scope } from '../../src/scope.ts';
 
 const OWNERS = ['o1', 'o2', 'o3'] as const;
 type Owner = (typeof OWNERS)[number];
@@ -56,6 +57,8 @@ class Watched {
 /** The real lock, three owners, and what each call gave. */
 class LockWorld {
 	#lock: Lock = lock();
+	/** Owns the timers that free each token handed out. */
+	#owner: Scope = scope();
 	#asks = new Map<Owner, Watched>();
 	seen = state({
 		held: false,
@@ -180,7 +183,7 @@ class LockWorld {
 		this.seen.tokens[o] = token;
 		this.seen.cur = token;
 		this.seen.held = this.#lock.held;
-		setTimeout(this.#free.bind(this, o), 1);
+		this.#owner.timeout(this.#free.bind(this, o), 1);
 	}
 
 	#free(o: Owner): void {
