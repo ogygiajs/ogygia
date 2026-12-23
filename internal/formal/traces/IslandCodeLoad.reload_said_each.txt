@@ -1,0 +1,96 @@
+IslandCodeLoad, with the planted bug reload_said_each: each file that gets stuck says the page needs a reload again, where one reload loads them all
+It breaks ReloadSaidOnce.
+
+1. It starts.
+     ld = <<"fresh", "fresh", "fresh">>
+     att = <<0, 0, 0>>
+     mk = 0
+     mp = "none"
+     cur = 1
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none", "none">>
+     del = {}
+     ev = <<0, 0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     rep = <<"none", "none">>
+     fl = <<"none", "none", "none">>
+     hurt = <<FALSE, FALSE>>
+     tg = <<1, 1>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE, FALSE>>
+     held = <<FALSE, FALSE>>
+     seen = <<0, 0>>
+2. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"load", "idle">>
+     asks: 0
+       -> 1
+     fl: <<"none", "none", "none">>
+       -> <<"first", "none", "none">>
+3. Deploys.
+     cur: 1
+       -> 2
+4. Owed by.
+     ld: <<"fresh", "fresh", "fresh">>
+       -> <<"failed", "fresh", "fresh">>
+     att: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     pl: <<"none", "none", "none">>
+       -> <<"drop", "none", "none">>
+     fl: <<"first", "none", "none">>
+       -> <<"again", "none", "none">>
+     hurt: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+5. Owed by.
+     ld: <<"failed", "fresh", "fresh">>
+       -> <<"stuck", "fresh", "fresh">>
+     mp: "none"
+       -> "out"
+     said: 0
+       -> 1
+     ph: <<"load", "idle">>
+       -> <<"map", "idle">>
+     fl: <<"again", "none", "none">>
+       -> <<"none", "none", "none">>
+     broken: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+6. Owed by.
+     mk: 0
+       -> 2
+     mp: "out"
+       -> "none"
+     ph: <<"map", "idle">>
+       -> <<"load", "idle">>
+     rep: <<"none", "none">>
+       -> <<"moved", "none">>
+     fl: <<"none", "none", "none">>
+       -> <<"none", "first", "none">>
+     tg: <<1, 1>>
+       -> <<2, 1>>
+     held: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     seen: <<0, 0>>
+       -> <<2, 0>>
+7. Owed by.
+     ld: <<"stuck", "fresh", "fresh">>
+       -> <<"stuck", "failed", "fresh">>
+     att: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     pl: <<"drop", "none", "none">>
+       -> <<"drop", "drop", "none">>
+     fl: <<"none", "first", "none">>
+       -> <<"none", "again", "none">>
+8. Owed by.
+     ld: <<"stuck", "failed", "fresh">>
+       -> <<"stuck", "stuck", "fresh">>
+     said: 1
+       -> 2
+     ph: <<"load", "idle">>
+       -> <<"head", "idle">>
+     fl: <<"none", "again", "none">>
+       -> <<"none", "none", "none">>
+     broken: <<TRUE, FALSE, FALSE>>
+       -> <<TRUE, TRUE, FALSE>>
