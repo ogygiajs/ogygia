@@ -8,7 +8,8 @@
 		"dev": "vite dev --port 3161",
 		"build": "vite build",
 		"edge": "node scripts/edge-local.ts",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsrs -p e2e",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsrs -p e2e && vitest run",
+		"test": "vitest run",
 		"e2e": "playwright test"
 	},
 	"dependencies": {
@@ -25,6 +26,7 @@
 		"svelte-check": "catalog:",
 		"tsrs": "catalog:",
 		"typescript": "catalog:",
-		"vite": "catalog:"
+		"vite": "catalog:",
+		"vitest": "catalog:"
 	}
 }

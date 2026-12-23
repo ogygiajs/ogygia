@@ -129,6 +129,12 @@
 	},
 	"peerDependencies": {
 		"@ogygia/compiler": "workspace:^",
-		"@ogygia/core": "workspace:^"
+		"@ogygia/core": "workspace:^",
+		"vitest": "catalog:peers"
+	},
+	"peerDependenciesMeta": {
+		"vitest": {
+			"optional": true
+		}
 	}
 }
