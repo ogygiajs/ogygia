@@ -73,6 +73,34 @@ test('a session decides every read under the members load it started, and the ne
 	await next.end();
 });
 
+test('a session that ends while its members load is out decides its read at once, and the load runs on for the next session', async () => {
+	let loads = 0;
+	const flags = instance(async () => {
+		loads++;
+		return { modules: { stuck: () => new Promise(() => {}) } };
+	});
+	const z = flags.flag('z', { control: 1, treat: 1 });
+	const t = testRequest(flags, { browser: 'browser-1' });
+	const read = flags.decisions(t.event, { z: z as never });
+	await vi.advanceTimersByTimeAsync(0);
+	expect(loads).toBe(1);
+	await t.end();
+	expect((await read).z).toBeDefined();
+	const next = testRequest(flags, { browser: 'browser-1' });
+	const later = flags.decisions(next.event, { z: z as never });
+	await vi.advanceTimersByTimeAsync(MEMBERS_BOUND_MS);
+	await later;
+	expect(loads).toBe(1);
+	await next.end();
+});
+
+test('an instance closed with its members load kept lets the load go, and a members ask after that settles as incomplete', async () => {
+	const flags = instance(async () => ({ modules: {} }));
+	expect(await instance_of(flags).members()).toEqual({ state: 'complete' });
+	instance_of(flags).scope.close();
+	expect(await instance_of(flags).members()).toEqual({ state: 'incomplete', pending: [] });
+});
+
 test('a member first declared after the members load completed is flags_member_unbuilt, thrown in dev', async () => {
 	const flags = instance(async () => ({
 		modules: {

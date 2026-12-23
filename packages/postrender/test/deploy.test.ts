@@ -101,6 +101,24 @@ describe('the deploy check', () => {
 		expect(await r.d.check('b2')).toBe('b1');
 		expect(r.steps.filter((s) => s.startsWith('evict')).length).toBe(1);
 	});
+
+	it('a check whose answer was not kept runs again on the next ask and answers the same build, evicting nothing twice', async () => {
+		// (no answer is kept, as a full cache keeps none: the simulator's buggify point)
+		const platform = globalThis as { buggify?: (point: string) => boolean };
+		platform.buggify = (point) => point === 'flights.not-kept';
+		try {
+			const r = rig();
+			await r.b.meta.put(MARKER_KEY, JSON.stringify({ build: 'b1', previous: null, sources: {} }), {
+				ttl: 60
+			});
+			expect(await r.d.check('b2')).toBe('b1');
+			expect(await r.d.check('b2')).toBe('b1');
+			expect(r.steps).toEqual(['leaves b1', 'evict b1', 'purge b1']);
+			expect((await r.holds())?.build).toBe('b2');
+		} finally {
+			delete platform.buggify;
+		}
+	});
 });
 
 describe('the deploy check tried again', () => {
