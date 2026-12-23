@@ -1,8 +1,8 @@
 import type { PostrenderEntry, PostrenderPutOptions, PostrenderStore } from '../types.ts';
 import { normalize_prefix, subtree_prefix } from '../key.ts';
 import { OgygiaError } from '../messages.ts';
-import { KEY_NS, evict_tag, put_indexed, script_fence, type RunScript } from './tag-index.ts';
-import { new_ticket, register_fence } from '../fence.ts';
+import { KEY_NS, evict_tag, fence_put, put_indexed, type RunScript } from './tag-index.ts';
+import { RETRACT, type Retracts } from '../ticket.ts';
 
 const GLOB_ACTIVE_G = /[*?[\]\\]/g;
 
@@ -104,7 +104,6 @@ export class ValkeyStore implements PostrenderStore {
 	constructor(client: ValkeyLike) {
 		this.#client = client;
 		this.#speak = is_node_redis(client) ? node_redis(client) : ordered(client);
-		register_fence(this, script_fence(this.#speak.eval, 'valkey'));
 	}
 
 	async get(key: string): Promise<PostrenderEntry | null> {
@@ -119,7 +118,16 @@ export class ValkeyStore implements PostrenderStore {
 	}
 
 	async put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions): Promise<void> {
-		await put_indexed(this.#speak.eval, 'valkey', key, entry, options, new_ticket(options.ttl));
+		await put_indexed(this.#speak.eval, 'valkey', key, entry, options);
+	}
+
+	// @why a take-back sets the put's fence first, then takes the page out through this store's own evict, so a subclass that keys its pages its own way is taken back too (test: test/postrender.test.ts › a subclass of the Valkey store that keeps its pages under its own keys has a failed put’s page taken back out under those keys (#3089))
+	static {
+		const retract: Retracts[typeof RETRACT] = async function (this: ValkeyStore, key, ticket) {
+			await fence_put(this.#speak.eval, 'valkey', ticket);
+			await this.evict(key);
+		};
+		Object.defineProperty(this.prototype, RETRACT, { value: retract });
 	}
 
 	async evict(key: string): Promise<void> {

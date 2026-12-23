@@ -39,7 +39,7 @@ import type { DevtoolsEventInput } from '@ogygia/core/plugin';
 import { sourceTag } from '@ogygia/core/plugin/utils';
 import { postrender_app } from './app.ts';
 import { OgygiaError, warn } from './messages.ts';
-import { fence_of, new_ticket, type Ticket } from './fence.ts';
+import { RETRACT, TICKET, new_ticket, retracts, type Ticket } from './ticket.ts';
 
 declare const __OGYGIA_RULES__: boolean | undefined;
 /** Dev and rules builds (a buggify point); folded out of any other. */
@@ -250,8 +250,8 @@ export function store_get(runtime: Runtime, key: string): Promise<PostrenderEntr
 /** Write `entry` under `key`: true when the store answered that it took it; false when the put
  *  failed, which may still have landed in whole or in part (a reply lost after the write, a page
  *  written before its tags), or may land later, so a render's page is taken back out after it
- *  (#3083, #3084, #3089). With a `ticket`, a store that fences its puts writes it as that ticket's,
- *  which its take-back can fence. Its failure is said, never thrown. */
+ *  (#3083, #3084, #3089). With a `ticket`, the put carries it on its options, where a store that
+ *  fences its puts reads it. Its failure is said, never thrown. */
 export function store_put(
 	runtime: Runtime,
 	key: string,
@@ -259,10 +259,8 @@ export function store_put(
 	options: PostrenderPutOptions,
 	ticket?: Ticket
 ): Promise<boolean> {
-	const fence = ticket && fence_of(runtime.store);
-	const put = (): Promise<void> =>
-		fence ? fence.put(key, entry, options, ticket!) : runtime.store.put(key, entry, options);
-	return guarded('put', key, () => put().then(() => true), false);
+	const sent = ticket ? { ...options, [TICKET]: ticket } : options;
+	return guarded('put', key, () => runtime.store.put(key, entry, sent).then(() => true), false);
 }
 
 type Taking = { evicts: Evicts; flight: null } | { evicts: { url: string }; flight: Flight };
@@ -333,9 +331,6 @@ async function write_render(
 // @why the take-back counts as an evict of the page while it is out, so no render stores under it (test: test/postrender.test.ts › a render of the same page for another host stores nothing while a failed put’s page is being taken back out (#3084))
 // @why a page another host stored before the take-back started is taken out with it, a lost cache entry and never a stale one (test: test/postrender.test.ts › a page another host stored while a failed put was out is taken out with it, a lost cache entry and never a stale one (#3084))
 // @why a put that fails may land after its take-back, so the take-back fences the put where the store can (test: test/postrender.test.ts › a put that fails and then lands after its take-back, for a render a publish made stale, leaves no page stored on Valkey (#3089))
-/** Take a render's page back out, and its put with it where the store fences puts; settles once
- *  the store took it out or gave up (it never rejects: a take-back given up on is said by
- *  `store_failed`). */
 async function take_back(runtime: Runtime, key: string, ticket: Ticket): Promise<void> {
 	const mark = store_health.now;
 	const taken = await taking_out(
@@ -537,8 +532,7 @@ export async function invalidateWhere(filter: { prefix: string }): Promise<void>
  *  2 s. The post's answer waits for it, so a store that is down costs the visitor that, not more. */
 const STORE_POLICY = policy({ attempts: 3, backoff: [50, 250], jitter: 0.2, deadline: 2000 });
 
-/** One page's stored copy to take out of one runtime's store; with the `ticket` of the render's
- *  put it takes back, which a store that fences its puts keeps from landing after. */
+/** One page's stored copy to take out of one runtime's store. */
 type Evict = { runtime: Runtime; key: string; ticket?: Ticket };
 
 /** A post's evicts: tried again, kept alive by the platform past the response when the post does
@@ -546,8 +540,8 @@ type Evict = { runtime: Runtime; key: string; ticket?: Ticket };
 const self_evicts = outbox<Evict>({
 	name: 'postrender self-evict',
 	send: (e) => {
-		const fence = e.ticket && fence_of(e.runtime.store);
-		return fence ? fence.retract(e.key, e.ticket!) : e.runtime.store.evict(e.key);
+		const { store } = e.runtime;
+		return e.ticket && retracts(store) ? store[RETRACT](e.key, e.ticket) : store.evict(e.key);
 	},
 	retry: STORE_POLICY,
 	giveUp: (e, error) => store_failed('evict', e.key, error),

@@ -43,6 +43,20 @@ export const POSTRENDER_ERRORS = {
 			stored. Pass a client that has \`eval\`, and allow the server's user to run scripts.
 		`
 	},
+	postrender_put_expired: {
+		text: (a: { client: string; key: string; ttl: number }): string =>
+			`${a.client} store: the page for ${a.key} had expired before the store got it, so it was not stored — the app's clock is behind the store's by at least the page's TTL (${a.ttl} s)`,
+		details: (): string => prose`
+			A stored page expires at a fixed time: the app's clock when it wrote the page, plus the
+			TTL. The store compares that time with its own clock, and this page's time had already
+			passed when the store got it, so nothing was stored. Every page with a TTL this short
+			renders fresh until it is fixed.
+
+			Either the app's clock is behind the store's by at least the TTL, or the write took that
+			long to reach the store. Keep the app's servers and the store in step with NTP, or raise
+			the TTL.
+		`
+	},
 	postrender_ttl_invalid: {
 		text: (a: { ttl: string }): string =>
 			`postrender({ ttl }): ${a.ttl} is not a number of seconds`,
