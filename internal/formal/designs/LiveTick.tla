@@ -26,15 +26,15 @@
 \* in, though live_hydrate still waits on the DOM, its load slot, the page's values and Kit's page
 \* before it mounts: a leave or a static value there is not a state of the design. The code drops
 \* that hydrate as it does one whose code has not landed (`ours()`, the live epoch), and the rig
-\* sees only its end. A tick handed
-\* to a region off the page only becomes its last value (its mailbox is closed). What the island's
-\* own code does is RegionWake's; here it returns. A value that never went through the store (a
-\* tick that takes a ticket of its own) is left out. So are answers with no data version at an
-\* address whose other answers have one: by arrival against one and by data against another, the
-\* order is not transitive, and a region put back can paint its last value over the answer the
-\* store moved on to (a value at data 2, then an answer with none, then one at data 1: the store
-\* keeps the last, and the put-back value is newer data than it: #3094, which decides the order
-\* there).
+\* sees only its end.
+\*
+\* A tick handed to a region off the page only becomes its last value (its mailbox is closed). What
+\* the island's own code does is RegionWake's; here it returns. A value that never went through the
+\* store (a tick that takes a ticket of its own) is left out. So are answers with no data version at
+\* an address whose other answers have one: by arrival against one and by data against another, the
+\* order is not transitive, and a region put back can paint its last value over the answer the store
+\* moved on to (a value at data 2, then an answer with none, then one at data 1: the store keeps the
+\* last, and the put-back value is newer data than it: #3094, which decides the order there).
 EXTENDS Prelude, Planted
 
 CONSTANTS Addresses, MaxData, MaxStamps, MaxVisits, MaxIslands

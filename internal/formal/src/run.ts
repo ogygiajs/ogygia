@@ -1483,6 +1483,13 @@ export function check_models(
 		for (const t of m.today)
 			if (!m.bugs.some((b) => b.name === t.bug))
 				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
+		if (m.rig !== undefined)
+			for (const field of ['unseen', 'hidden', 'bug_sizes'] as const)
+				for (const bug of Object.keys(m.rig[field] ?? {}))
+					if (!m.bugs.some((b) => b.name === bug))
+						failures.push(
+							`${m.name}: its rig's ${field} names ${bug}, which is not one of its planted bugs`
+						);
 		const why = too_small(m, least) ?? size_dodged(m, modules, least) ?? refused(m, modules, least);
 		if (why !== null) {
 			failures.push(why);

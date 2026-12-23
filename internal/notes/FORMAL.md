@@ -827,7 +827,7 @@ main before #3074: a static value at another address keeps its first subscriptio
 planted bug it must tell shows. One more, `old_listener_kept`, is `hidden`: with `live_url_kept` in
 `today` a static value at another address never starts a new visit, so the bug adds no step, and
 `test/walks.test.ts` fails the day it adds one (once #3074 takes `live_url_kept` out). Its walks
-take about 5 s in chromium on a quiet runner (the whole test about 13 s); its forks and walks told apart run in `formal-rig`.
+take minutes on a loaded runner (151 s and 181 s in chromium, 251 s in firefox, at a load near 33); its forks and walks told apart run in `formal-rig`.
 
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
@@ -1214,7 +1214,8 @@ to a rest, and the code must differ somewhere on the way. A bug no step of the r
 listed in the rig's `unseen`, with why; every other one the rig must tell, so a bug the code
 really has cannot sit outside `today`. A bug `today` hides (planted beside it, it adds no step) is
 listed in the rig's `hidden`, with why, and `test/walks.test.ts` fails the day it adds one, so it
-is told apart once `today` changes.
+is told apart once `today` changes. A key of `unseen`, `hidden` or `bug_sizes` that names no
+planted bug of the model fails the run, so a misspelled one never reads as told.
 
 The batch stream's rig, BatchStream, runs in Node beside KeptFacts' and walks the real client half
 (`streamFrames` in `packages/core/src/runtime/frame-nav.ts`, over the frame store's parts) against
@@ -1556,7 +1557,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   between). It does not say yet: answers with no data version at an address whose others have one
   (the order is not transitive there, and a put-back region can paint its last value over the
   store's answer, #3094; its counterexample takes three stamps, past the rig's two, so modelling
-  it needs `bug_sizes: { MaxStamps: '3' }`), a value that never went through the store (a tick that takes a ticket of
+  it needs `bug_sizes: { <bug>: { MaxStamps: '3' } }`), a value that never went through the store (a tick that takes a ticket of
   its own), an interactive value's own props pushed to a live island, a failed island, or what the
   island's code does (RegionWake's).
 - **PageRetry** (`designs/PageRetry.tla`, from `flows/holes.md`'s retrying and #2394): the page's

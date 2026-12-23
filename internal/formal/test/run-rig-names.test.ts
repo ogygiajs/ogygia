@@ -9,6 +9,7 @@ it('fails a rig that names, in unseen, hidden or bug_sizes, a bug its model does
 		[
 			{
 				...policy,
+				unrigged: undefined,
 				rig: {
 					...rig,
 					unseen: { ...rig.unseen, unseen_typo: 'a test: no such bug' },
