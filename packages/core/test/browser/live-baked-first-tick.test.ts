@@ -65,3 +65,17 @@ test('a baked held region whose value is the store’s answer keeps the server�
 	expect(el.hasAttribute('data-hydrated')).toBe(true);
 	expect(el.querySelector('[data-tick]'), 'the server’s nodes, not a repaint').toBe(node);
 });
+
+test('a baked held region whose first tick runs after it left says it is live once, when put back', async () => {
+	const el = baked();
+	let lives = 0;
+	el.addEventListener('ogygia:live', () => lives++);
+	el.remove();
+	await el.applyLive({ id: 'a', module: '', props: {}, html: SERVER, url: URL_A, version: 1 });
+	await new Promise((r) => setTimeout(r, 50));
+	document.body.append(el);
+	await expect.poll(() => el.hasAttribute('data-hydrated'), { timeout: 2_000 }).toBe(true);
+	await expect.poll(() => lives, { timeout: 2_000, message: 'one ogygia:live' }).toBe(1);
+	await new Promise((r) => setTimeout(r, 50));
+	expect(lives, 'exactly one ogygia:live').toBe(1);
+});
