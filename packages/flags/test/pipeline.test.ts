@@ -415,6 +415,32 @@ describe('a per-visitor decision and the answer cache headers', () => {
 	});
 });
 
+describe('flags the same for everyone', () => {
+	const config = new Map<string, boolean>([['pf-panel', true]]);
+	/** An adapter that answers from memory a config service keeps, reading nothing of the request. */
+	const platform = (extra: Record<string, unknown> = {}) =>
+		defineAdapter({
+			name: 'platform-flags',
+			decide: {
+				local: true,
+				request: false,
+				needs: 'none',
+				handles: { prefix: 'pf-' },
+				run: (qs) => Object.fromEntries(qs.map((q) => [q.name, config.get(q.name) ?? false])),
+				...extra
+			}
+		} as never);
+
+	test('a plain on/off flag every adapter of which says request: false leaves an app-public page as the app set it', async () => {
+		const flags = defineFlags({ id: 'shared-a', adapters: [platform()] });
+		const panel = flags.flag('pf-panel');
+		const t = testRequest(flags, { browser: 'browser-1' });
+		expect((await flags.read(t.event, { panel })).panel).toBe(true);
+		expect(t.varies().get('flag@shared-a:pf-panel')).toBe('on');
+		expect(t.headers().get('cache-control')).toBe('public, s-maxage=3600');
+	});
+});
+
 describe('views and exposures (§15)', () => {
 	test('exposures are still sent after the handle is made again, as a dev reload of the hooks does', async () => {
 		vi.useFakeTimers();
