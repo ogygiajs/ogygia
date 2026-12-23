@@ -1,0 +1,32 @@
+LiveTick, with the planted bug put_back_forgets: a region put back on the page does not take its last value again: it listens nowhere and shows what it showed when it left
+It breaks ShowsItsValue.
+
+1. It starts.
+     ord = [v |-> 0, d |-> 0, addr |-> "none"]
+     at = "none"
+     dom = "in"
+     val = [v |-> 0, d |-> 0, addr |-> "none", id |-> 0, kind |-> "none"]
+     store = [a1 |-> [v |-> 0, d |-> 0, id |-> 0], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+     code = "none"
+     visits = 1
+     island = FALSE
+     islands = 0
+     face = [v |-> 0, d |-> 0, addr |-> "empty", id |-> 0]
+     live = "idle"
+     subs = [a1 |-> 0, a2 |-> 0]
+     stamps = 0
+2. Leaves.
+     dom: "in"
+       -> "out"
+3. Tick.
+     val: [v |-> 0, d |-> 0, addr |-> "none", id |-> 0, kind |-> "none"]
+       -> [v |-> 1, d |-> 1, addr |-> "a1", id |-> 1, kind |-> "static"]
+     store: [a1 |-> [v |-> 0, d |-> 0, id |-> 0], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+       -> [a1 |-> [v |-> 1, d |-> 1, id |-> 1], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+     stamps: 0
+       -> 1
+4. Puts back.
+     dom: "out"
+       -> "in"
+     visits: 1
+       -> 2
