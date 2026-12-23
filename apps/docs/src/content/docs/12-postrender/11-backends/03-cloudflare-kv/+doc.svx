@@ -48,5 +48,6 @@ These come from the KV limits the code assumes:
 - A refresh lease holds per process, so two processes can each refresh the same page.
 - Other locations see an evict within the lag, so for up to a minute a location may still read a page you evicted. Put a CDN edge in front and evict by source, since the CDN purge doesn't wait on KV. Keep `ttl` short for pages nothing evicts.
 - A second write to one key within a second gets a 429. The backend takes that to mean another writer just won.
+- A page's old tag keys stay until they expire. If you store a page again from a render that no longer reads a source, evicting that source still evicts the page until then, and its next request renders it again.
 
 The index is kept as keys (`i:<id>` and `t:<tag>`), so an evict looks up by id or tag and never scans entries. An id longer than 400 characters is hashed in its index key, and an evict by id prefix then reaches it only by its whole id.

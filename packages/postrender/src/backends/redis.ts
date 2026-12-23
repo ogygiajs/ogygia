@@ -46,21 +46,36 @@ for i = 5, #KEYS do keep(KEYS[i]) end
 return 1
 `;
 
-/** Evicts the entries of the given id sets or tag sets (KEYS); ARGV[1] the backend's prefix.
- *  Returns the resource ids of the entries that were there. */
+/** Evicts the entries of the given id sets or tag sets (KEYS); ARGV[1] the backend's prefix, and
+ *  ARGV[i + 1] the tag KEYS[i] is the set of ('' for an id set). A tag set's member is deleted only
+ *  while its stored copy carries that tag: a put never takes its key out of the sets an earlier
+ *  copy was filed under, so the copy says what its render read (#3086). A copy that does not parse
+ *  or names no tags is deleted. Returns the resource ids of the entries it deleted. */
 export const EVICT_SETS_LUA: string = `
 local out = {}
 local seen = {}
-for _, set in ipairs(KEYS) do
+for i, set in ipairs(KEYS) do
+	local tag = ARGV[i + 1] or ''
 	for _, k in ipairs(redis.call('SMEMBERS', set)) do
 		local cur = redis.call('GET', k)
 		if cur then
 			local ok, kept = pcall(cjson.decode, cur)
-			if ok and kept.id and not seen[kept.id] then
-				seen[kept.id] = true
-				out[#out + 1] = kept.id
+			local its = tag == '' or not ok or type(kept) ~= 'table' or type(kept.tags) ~= 'table'
+			if not its then
+				for _, t in ipairs(kept.tags) do
+					if t == tag then
+						its = true
+						break
+					end
+				end
 			end
-			redis.call('DEL', k)
+			if its then
+				if ok and type(kept) == 'table' and kept.id and not seen[kept.id] then
+					seen[kept.id] = true
+					out[#out + 1] = kept.id
+				end
+				redis.call('DEL', k)
+			end
 		end
 	end
 	redis.call('DEL', set)
@@ -111,7 +126,8 @@ export interface RedisBackendOptions {
 	readonly now?: () => number;
 }
 
-type Kept<E> = { e: VaryEntry<E>; id: string };
+/** What the backend stores under an entry's key: the entry, its resource id and its tags. */
+type Kept<E> = { e: VaryEntry<E>; id: string; tags: readonly string[] };
 
 /** Whether a rejection from the server says nothing was written. */
 export const is_not_written_reply = (error: unknown): boolean =>
@@ -128,9 +144,11 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 	const k_idx = `${p}idx`;
 	const run = o.run;
 
-	const evict_sets = async (sets: string[]): Promise<string[]> => {
+	/** `tags`: the tag each of `sets` is the set of; none for id sets. */
+	const evict_sets = async (sets: string[], tags?: readonly string[]): Promise<string[]> => {
 		if (sets.length === 0) return [];
-		const out = (await run(EVICT_SETS_LUA, sets, [p])) as string[] | null;
+		const of = tags ?? sets.map(() => '');
+		const out = (await run(EVICT_SETS_LUA, sets, [p, ...of])) as string[] | null;
 		return out ?? [];
 	};
 
@@ -178,7 +196,7 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 					PUT_LUA,
 					[k_entry(key), k_id(opts.id), k_ids, k_idx, ...opts.tags.map(k_tag)],
 					[
-						JSON.stringify({ e: entry, id: opts.id } satisfies Kept<E>),
+						JSON.stringify({ e: entry, id: opts.id, tags: opts.tags } satisfies Kept<E>),
 						String(ttl),
 						opts.id,
 						opts.ifOlderThan === undefined ? '' : String(opts.ifOlderThan),
@@ -196,7 +214,7 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 			}
 		},
 		async evict(sel) {
-			if ('tags' in sel) return evict_sets(sel.tags.map(k_tag));
+			if ('tags' in sel) return evict_sets(sel.tags.map(k_tag), sel.tags);
 			if ('ids' in sel) {
 				const out = await evict_sets(sel.ids.map(k_id));
 				await run(UNINDEX_LUA, [k_ids, k_idx], [...sel.ids]);

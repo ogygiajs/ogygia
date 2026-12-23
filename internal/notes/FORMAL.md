@@ -394,7 +394,7 @@ state graph, and after each step compares what the code shows with the design's 
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
 | VaryTree          | `packages/core/test/formal-vary-tree.test.ts`                     | 2 requests, a cap of 2 renders, a ttl of 2 ticks       | 27858  | 53277 | 95945  | 28258 |
-| TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source          | 14893  | 40200 | 103570 | 31390 |
+| TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source          | 14841  | 40086 | 103334 | 31275 |
 | PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                        | 2573   | 9434  | 28126  | 11974 |
 | PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice         | 632    | 1422  | 2958   | 1161  |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
@@ -626,13 +626,13 @@ each clear's take and whether the clear answered, the evict again out, what the 
 sources' sets and whether the id's set hold the page, the tickets and the evicts running, and any
 warning but what a failed put says (`postrender_store_failed`, `vary_commit_unproved`). A put whose
 fence moved and that ends with its page landed is an answer or a failure alike in the design; the
-rig takes one or the other on alternate walks. Its walks (31390 walks, 464737 steps, about 3
+rig takes one or the other on alternate walks. Its walks (31275 walks, 462713 steps, about 3
 minutes) run in postrender's `check` on every pull request; its forks and its walks told apart
-(`formal-tag-index-forks.test.ts`, `formal-tag-index-apart.test.ts`: 6402 walks and 90332 steps
-from the forks, and seven planted bugs told apart, about 45 s) run in the `formal-rig` job's first
+(`formal-tag-index-forks.test.ts`, `formal-tag-index-apart.test.ts`: 6288 walks and 88298 steps
+from the forks, and eight planted bugs told apart, about 50 s) run in the `formal-rig` job's first
 part with StoredPage's. `publish_unanswered` and `back_unanswered` are `unseen`: each only takes an
 answer away, and the rig's own walks compare every clear's answer and the evicts running at every
-step. Its `today` holds one bug of main, walked planted: `take_ignores_copy` (below).
+step. Its `today` is empty.
 
 The content collection's rig, ContentCollection, runs in Node in the content package's own tests:
 the code it walks is `Collection` (`packages/content/src/collection-base.ts`), built in a module run
@@ -2543,16 +2543,17 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   keeps no page that read a source a clear has since replaced (`NotKept`), a stored page is filed
   under the source it read (`Filed`), a take deletes only pages whose stored render read its
   source (`OnlyItsPages`), every GET is answered (`Answered`) and every clear answers (`Settles`).
-  14841 states, ten planted bugs. One is main's, in `today`: the Valkey and Upstash take deletes
-  every page in its tag's set, and a put never takes a page out of the sets of sources an earlier
-  render read, so a clear of a source the stored page no longer reads clears it
-  (`take_ignores_copy`, the docs' "exactly",
-  [#3086](https://github.com/ogygiajs/ogygia/issues/3086); the Workers KV store keeps an earlier
-  render's index keys until they expire, as its page says). `no_retract_check` (a read served
-  while a ticket takes its write back) is new with the vary store. Two were main's until fixed: a
-  failed put of a stale render kept its page (`failed_put_kept`,
-  [#3083](https://github.com/ogygiajs/ogygia/issues/3083)), and the Workers KV store wrote the page
-  before its index keys (`page_before_tags`, [#3084](https://github.com/ogygiajs/ogygia/issues/3084)).
+  14841 states, ten planted bugs. `today` is empty. `no_retract_check` (a read served while a
+  ticket takes its write back) is new with the vary store. Three were main's until fixed: a failed
+  put of a stale render kept its page (`failed_put_kept`,
+  [#3083](https://github.com/ogygiajs/ogygia/issues/3083)), the Workers KV store wrote the page
+  before its index keys (`page_before_tags`, [#3084](https://github.com/ogygiajs/ogygia/issues/3084)),
+  and the Valkey and Upstash take deleted every page in its tag's set while a put never takes a
+  page out of an earlier render's sets, so a clear of a source the stored page no longer read
+  cleared it (`take_ignores_copy`, the docs' "exactly",
+  [#3086](https://github.com/ogygiajs/ogygia/issues/3086); the take now deletes a page only while
+  its stored copy carries the tag; the Workers KV store keeps an earlier render's index keys until
+  they expire, as its page says).
   `old_tags_kept` is gone: with the copy saying what it read, the take's check is the one
   `take_ignores_copy` breaks. It does not say: GETs at once (StoredPage), clears by path or prefix,
   keyed varies (VaryTree), a render that reads two sources, the tags every page carries (the

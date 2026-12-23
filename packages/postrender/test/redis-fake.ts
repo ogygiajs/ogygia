@@ -140,14 +140,17 @@ export function redisFake(now: () => number = Date.now): RedisFake {
 		],
 		[
 			EVICT_SETS_LUA,
-			(keys) => {
+			(keys, args) => {
 				const out: string[] = [];
 				const seen = new Set<string>();
-				for (const set of keys) {
+				for (const [i, set] of keys.entries()) {
+					const tag = args[i + 1] ?? '';
 					for (const k of SMEMBERS(set)) {
 						const cur = GET(k);
 						if (cur === null) continue;
 						const kept = decode(cur);
+						const tags = kept?.tags;
+						if (tag !== '' && Array.isArray(tags) && !tags.includes(tag)) continue;
 						const id = kept?.id;
 						if (typeof id === 'string' && !seen.has(id)) {
 							seen.add(id);
