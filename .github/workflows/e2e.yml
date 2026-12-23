@@ -14,6 +14,7 @@ on:
 #   plan ─┬─ check ─┬─ e2e (Chromium slices) ── e2e (Firefox and WebKit slices)
 #         │         └─ browsers (Firefox, WebKit, released Firefox)
 #         ├─ formal models (whenever check runs)
+#         ├─ anumana models (Node 26, whenever check runs)
 #         ├─ formal rig (Chromium, four parts: nightly, and when the formal area or a rig changes)
 #         └─ size
 #   lint: alone, on every head (no plan, no needs); required with no bypass
@@ -505,6 +506,37 @@ jobs:
           path: .formal-pass
           key: formal-pass-${{ needs.plan.outputs.check_hash }}
 
+  # The anumana models (packages/machine/test/anumana): @ogygia/machine's real code in every order
+  # of events, whenever `check` runs. A job of its own on Node 26: anumana needs 26.4 and every other
+  # job runs 22, so machine's vitest config leaves the models out unless `OGYGIA_ANUMANA=1`.
+  # One file at a time: anumana spreads each model over workers of its own.
+  anumana:
+    name: anumana models
+    needs: plan
+    if: needs.plan.outputs.check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.4'
+          cache: pnpm
+
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile
+
+      - name: The anumana models
+        working-directory: packages/machine
+        run: pnpm exec vitest run --project anumana --no-file-parallelism
+        env:
+          OGYGIA_ANUMANA: '1'
+
   # The formal rigs' long walks (internal/notes/FORMAL.md): the designs walked from where each
   # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR,
   # so they run in Chromium, nightly and when the formal area, a rig or the server rig's code
@@ -714,7 +746,8 @@ jobs:
   # job name can be required: a name the plan leaves out would wait forever.
   ci-ok:
     name: ci ok
-    needs: [plan, lint, check, formal, e2e-chromium, e2e-engines, browsers, size, formal-rig]
+    needs:
+      [plan, lint, check, formal, anumana, e2e-chromium, e2e-engines, browsers, size, formal-rig]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
