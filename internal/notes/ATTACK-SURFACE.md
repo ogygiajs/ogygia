@@ -7,7 +7,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-212 entries.
+211 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/core/src/server/region-endpoint.ts` | `reuse_known_region` | `headers.get('x-ogygia-known')` | 1 |
 | `packages/core/src/server/region-endpoint.ts` | `reuse_known_region` | `headers.get('x-ogygia-spa')` | 1 |
 | `packages/core/src/server/request-model.ts` | `answer` | `headers.get('cache-control')` | 2 |
-| `packages/core/src/server/request-model.ts` | `writable` | `headers.get('x-ogygia-probe')` | 1 |
+| `packages/core/src/server/request-model.ts` | `headers_writable_or_rebuilt` | `headers.get('x-ogygia-probe')` | 1 |
 | `packages/core/src/server/rules.ts` | `region_answer_unsafe` | `headers.get('cache-control')` | 1 |
 | `packages/core/src/server/rules.ts` | `region_answer_unsafe` | `headers.get('referrer-policy')` | 1 |
 | `packages/core/src/server/verdict.ts` | `vary_values` | `headers.get('vary')` | 1 |
@@ -138,7 +138,6 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/flags/src/overrides.ts` | `forcing_of` | `searchParams(LINK_PARAM)` | 1 |
 | `packages/flags/src/session.ts` | `#load_traits` | `headers.get('cookie')` | 1 |
 | `packages/flags/src/session.ts` | `#load_traits` | `headers.get(from.header)` | 1 |
-| `packages/flags/src/session.ts` | `io` | `headers.get('cookie')` | 1 |
 | `packages/flags/src/session.ts` | `jar` | `headers.get('cookie')` | 1 |
 | `packages/flags/src/testing.ts` | `adapterContract` | `headers.get('idempotency-key')` | 1 |
 | `packages/image/src/makers/binding.ts` | `open` | `headers.get('content-length')` | 1 |
@@ -226,7 +225,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-154 entries.
+155 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -252,6 +251,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/core/src/events/sinks.ts` | `ingest_server_events` | `JSON.parse` | 1 |
 | `packages/core/src/head-owners.ts` | `adopt_owner_record` | `JSON.parse` | 1 |
 | `packages/core/src/hooks.ts` | `decode_pathname` | `decodeURIComponent` | 1 |
+| `packages/core/src/internal-edge-key.ts` | `decode` | `decodeURIComponent` | 1 |
 | `packages/core/src/island-graph-read.ts` | `decode_island_graph` | `JSON.parse` | 1 |
 | `packages/core/src/island-graph-read.ts` | `decode_island_locations` | `JSON.parse` | 1 |
 | `packages/core/src/plugin/owners.ts` | `request_cookies` | `decodeURIComponent` | 1 |
@@ -334,7 +334,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/flags/src/testing.ts` | `cookie_lines` | `decodeURIComponent` | 1 |
 | `packages/flags/src/util.ts` | `cookie_of` | `decodeURIComponent` | 1 |
 | `packages/flags/src/util.ts` | `from_b64url` | `Buffer.from base64url` | 1 |
-| `packages/flags/src/vite.ts` | `read_snapshot` | `JSON.parse` | 1 |
+| `packages/flags/src/vite.ts` | `read_catalog_snapshot` | `JSON.parse` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `Buffer.from base64` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `decodeURIComponent` | 1 |
 | `packages/image/src/cards/read.ts` | `card_original` | `JSON.parse` | 1 |
@@ -365,7 +365,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/postrender/src/edge/record.ts` | `parseLogRecord` | `decodeURIComponent` | 1 |
 | `packages/postrender/src/edge/wire.ts` | `from_b64` | `atob` | 1 |
 | `packages/postrender/src/edge/wire.ts` | `node_of` | `JSON.parse` | 1 |
-| `packages/postrender/src/postrender.ts` | `build_leaves` | `JSON.parse` | 1 |
+| `packages/postrender/src/postrender.ts` | `build_leaves_still_indexed` | `JSON.parse` | 1 |
 | `packages/postrender/src/postrender.ts` | `note_written` | `JSON.parse` | 1 |
 | `packages/postrender/src/postrender.ts` | `run_refresh` | `JSON.parse` | 1 |
 | `packages/postrender/src/postrender.ts` | `trace` | `JSON.parse` | 1 |
