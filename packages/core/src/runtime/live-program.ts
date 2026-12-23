@@ -91,13 +91,14 @@ export type LiveLink = {
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
 
 type Stored = { v: number; d?: number | undefined; html: VerifiedHtml };
+type Shown = { address: string; order: FrameOrder; from: 'store' | 'own' } | null;
 
 // @why what a region shows is either the store's answer, named by its order, or HTML of its own the store never held, which stands at the order it came at; an order names an answer only within its address, so it keeps the address it was painted at, past the region leaving the page (test: test/browser/live-static-switch-address.test.ts › a held region switched to another address and back shows the first address again)
 class LiveState {
-	shown: { address: string; order: FrameOrder; from: 'store' | 'own' } | null = null;
+	shown: Shown = null;
 	ready = false;
 
-	at(address: string): LiveState['shown'] {
+	at(address: string): Shown {
 		return this.shown?.address === address ? this.shown : null;
 	}
 }
@@ -141,31 +142,27 @@ export async function apply_live(
 		const boot = boot_link();
 		const peek = boot[L_FRAMES_PEEK];
 		const ticket = boot[L_FRAMES_TICKET];
-		if (address === null || !peek || !ticket) {
-			st.shown = null;
-			await morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
-			return;
-		}
+		if (address === null || !peek || !ticket)
+			return morph_live(el, link.vouch_remote_answer(desc.html), null, turn, link);
 		// @why a static region put back listens at its address again, and the store's answer reaches it only if it moved past what the region shows; its last tick is not applied again, which would paint a value the store moved past (test: test/browser/live-put-back-store.test.ts › two held regions at one address show what the store holds after one is put back, when versioned and unversioned answers mix)
 		if (arrival === 'put back') return;
 		const stored = peek(address);
+		let shows: Shown;
 		if (desc.written) {
 			if (stored !== null) return show_stored(el, address, stored, st, turn, link);
 			// @why the store let the address go: a region that shows an answer there keeps it, and one that shows none yet paints the value's own HTML at the order the store judged it at (test: test/browser/region-orderings.test.ts › shows what it showed when it left, not its last tick)
 			if (st.at(address) !== null) return;
-			st.shown = { address, order: desc.written, from: 'store' };
+			shows = { address, order: desc.written, from: 'store' };
 		} else {
 			// @why a value that never went through the store is never written to it, so it can bring back no answer the store moved past; the region's first value stands before every answer there (it says nothing about when it was made), and a later one at the moment it came, so it shows over the answer it replaces (test: test/browser/live-value-judged.test.ts › a held value no decode wrote does not repaint an answer the store holds when it reaches a second region)
 			const order = { v: arrival === 'first' ? 0 : ticket(address), d: desc.version };
 			if (stored !== null && link.older_by(order, stored) !== null)
 				return show_stored(el, address, stored, st, turn, link);
-			st.shown = { address, order, from: 'own' };
+			shows = { address, order, from: 'own' };
 		}
-		await morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
-		return;
+		return morph_live(el, link.vouch_remote_answer(desc.html), shows, turn, link);
 	}
 
-	st.shown = null;
 	const s = live.now;
 	// Keep-alive: same interactive module, already mounted → reactive prop push, no DOM churn.
 	if (s.kind === 'live' && s.module === desc.module && s.app.set_props) {
@@ -178,7 +175,7 @@ export async function apply_live(
 		return;
 	}
 	if (s.kind === 'failed' && s.module === desc.module)
-		return morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
+		return morph_live(el, link.vouch_remote_answer(desc.html), null, turn, link);
 
 	const pending: { props: Record<string, unknown> | null } = { props: null };
 	live.$go('hydrating', { module: desc.module, pending });
@@ -196,6 +193,7 @@ export async function apply_live(
 	link.use_sheets(el, sheets);
 	link.settle_in(frag);
 	el.replaceChildren(frag);
+	st.shown = null;
 	if (HOOK_ANSWER_PLACED) hooks().answerPlaced!({ el });
 	link.init_shadow_registries(el);
 	await live_hydrate(el, desc.props, mine, desc.module, pending, turn, link);
@@ -235,13 +233,20 @@ function show_stored(
 			: link.older_by(stored, o.order) !== null)
 	)
 		return;
-	st.shown = { address, order: { v: stored.v, d: stored.d }, from: 'store' };
-	return morph_live(el, stored.html, turn, link);
+	return morph_live(
+		el,
+		stored.html,
+		{ address, order: { v: stored.v, d: stored.d }, from: 'store' },
+		turn,
+		link
+	);
 }
 
+// @why what a region shows is recorded in the step that paints it, so a paint that never lands (the region left mid-wait, or another paint took over) records nothing, and the answer it carried paints when it next reaches the region (test: test/browser/live-leave-ready-wait.test.ts › a static held region that leaves while an answer waits on its stylesheet paints that answer once put back)
 async function morph_live(
 	el: HTMLElement,
 	html: VerifiedHtml,
+	shows: Shown,
 	turn: Turn,
 	link: LiveLink
 ): Promise<void> {
@@ -251,6 +256,7 @@ async function morph_live(
 	// served with it and hydrated against it. Nothing to paint; later ticks morph as usual (by
 	// identity: Svelte's `{@html}` anchors stay among the children — ownership.ts `order_owner`).
 	if (!st.ready && el.hasAttribute(OG_BAKED)) {
+		st.shown = shows;
 		st.ready = true;
 		el.setAttribute('data-hydrated', '');
 		el.dispatchEvent(new CustomEvent('ogygia:live', { bubbles: true }));
@@ -265,6 +271,7 @@ async function morph_live(
 	paint.$go('idle');
 	link.use_sheets(el, sheets);
 	link.settle_in(frag);
+	st.shown = shows;
 	if (!st.ready) {
 		el.replaceChildren(frag);
 		st.ready = true;

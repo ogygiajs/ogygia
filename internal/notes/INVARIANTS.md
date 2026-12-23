@@ -255,6 +255,18 @@ a kept island’s live query then freezes and its next read throws (#817,
 
 ---
 
+## LIVE-ORDER — a static held region shows the frame store's answer, recorded as it paints
+
+**What:** A static held region (`packages/core/src/runtime/live-program.ts`) shows what the frame store holds at its address, as the store orders it, and records what it shows in the step that paints it: a paint that never lands (the region left while its answer waited on a stylesheet, or another paint took over) records nothing, so that answer paints when it next reaches the region (put back, or the next write).
+
+**Why:** The store's order is not transitive when versioned and unversioned answers mix, so a region follows the store instead of judging answers itself. A record written before its paint lands names an answer the page never got, and the region skips that answer until the store moves past it (#3100).
+
+**Known limit:** an orderless live value (made by hand, never decoded in the browser, so never written to the store) paints only its own region, and a first one never shows over an answer the store already holds at its address (`live-program.ts` `apply_live`: it stands before every answer there).
+
+**Enforced by:** `packages/core/test/browser/live-leave-ready-wait.test.ts > a static held region that leaves while an answer waits on its stylesheet paints that answer once put back`, `packages/core/test/browser/live-put-back-store.test.ts > a put-back does not repaint a tick the store dropped, when an answer asked before the tick lands after it`, `packages/core/test/browser/live-put-back-store.test.ts > a first tick no write judged does not beat newer data in the store`, `packages/core/test/browser/live-value-judged.test.ts > a held value no decode wrote does not repaint an answer the store holds when it reaches a second region`
+
+---
+
 ## PAGE-CSR — a page's csr is Kit's rule; a layout's world derives from its pages
 
 **What:** `compiler/kit.ts` computes every `+page.svelte` leaf's Kit-effective csr exactly the way Kit does — the option-file chain root → page dir (`+layout.*` then the page's own `+page.*`), deepest declaration wins — walked ONCE per routesDir and memoized (`page_worlds`). Every other csr decision DERIVES from that map:
