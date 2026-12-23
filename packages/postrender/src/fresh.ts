@@ -2,6 +2,8 @@
  * Freshness, one table at every tier (§6): a leaf is fresh for `ttl`, may be served stale for `swr`
  * while one refresh replaces it, and for `sie` while renders of it fail; every bound is counted
  * from `read` (when the render read its data) and capped by `until` (`changesAt`).
+ *
+ * @packageDocumentation
  */
 import { decisions, type Decisions } from '@ogygia/machine';
 import { DEFAULT_SIE_SEC, DEFAULT_SWR_SEC, DEFAULT_TTL_SEC, TTL_MAX_SEC } from './defaults.ts';
@@ -55,13 +57,16 @@ export function age_of(fresh: Required<Freshness>, read: number, until: number, 
 	return 'dead';
 }
 
-/** The windows of a life, one after another, so each is capped by what the earlier ones leave of
- *  `left` (seconds to `until`): no bound passes `changesAt` (`CappedByChange`). */
-function capped(ttl: number, swr: number, sie: number, left: number): Life {
+function windows_capped_in_turn_by(
+	ttl: number,
+	swr: number,
+	sie: number,
+	seconds_to_until: number
+): Life {
 	const cap = (n: number, room: number) => Math.floor(Math.max(0, Math.min(n, room)));
-	const t = cap(ttl, left);
-	const s = cap(swr, left - t);
-	return { ttl: t, swr: s, sie: cap(sie, left - t - s) };
+	const t = cap(ttl, seconds_to_until);
+	const s = cap(swr, seconds_to_until - t);
+	return { ttl: t, swr: s, sie: cap(sie, seconds_to_until - t - s) };
 }
 
 /** What remains of a leaf's life at `now`, aged from `read` (§6.6): a tier that stores it can
@@ -74,7 +79,7 @@ export function remaining(
 ): Life {
 	const a = Math.max(0, (now - read) / 1000);
 	const left = until === Infinity ? Infinity : Math.max(0, (until - now) / 1000);
-	return capped(
+	return windows_capped_in_turn_by(
 		fresh.ttl - a,
 		fresh.ttl + fresh.swr - Math.max(a, fresh.ttl),
 		fresh.ttl + fresh.swr + fresh.sie - Math.max(a, fresh.ttl + fresh.swr),
@@ -85,7 +90,7 @@ export function remaining(
 /** The leaf's whole life, capped by what remains to `until` (for a reader that ages from `read`). */
 export function absolute(fresh: Required<Freshness>, read: number, until: number): Life {
 	const left = until === Infinity ? Infinity : Math.max(0, (until - read) / 1000);
-	return capped(fresh.ttl, fresh.swr, fresh.sie, left);
+	return windows_capped_in_turn_by(fresh.ttl, fresh.swr, fresh.sie, left);
 }
 
 /** The freshness a target is granted: all of it to one whose refreshes are marked; to any other no

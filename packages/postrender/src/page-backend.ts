@@ -5,6 +5,8 @@
  * shows the store a leaf past what the asking request may be served as expired, so that request
  * renders under a ticket of its own, and keeps the stale leaf beside the request for a render that
  * fails (`stale-sie`). A leaf of another build is no leaf: every leaf is build-scoped.
+ *
+ * @packageDocumentation
  */
 import type { PageEntry, VaryBackend, VaryEntry } from './types.ts';
 

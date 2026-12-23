@@ -4,6 +4,8 @@
  * `[a-z0-9._~/-]`, at most 128 characters, lower case. `edge_tag` is the one function from one to
  * the other, used by the grant and by every purge, so a purge always names what the grant filed.
  * A hash collision costs an over-purge, never a missed one.
+ *
+ * @packageDocumentation
  */
 import { decisions, type Decisions } from '@ogygia/machine';
 import { PREFIX_TAG_DEPTH } from './defaults.ts';
@@ -58,9 +60,7 @@ export function edge_tag(index: string): string {
 	return index.startsWith('og.') && EDGE_TAG_RE.test(index) ? index : `og.s.${h36(index)}`;
 }
 
-/** Required: an evict, a deploy, `'all'` and a kill switch must reach the copy. */
 const REQUIRED_RE = /^og\.[rbov]\./;
-/** Optional, kept in this order: host, source, prefix. */
 const OPTIONAL_ORDER = ['og.h.', 'og.s.', 'og.p.'];
 
 export type TagsPlan =

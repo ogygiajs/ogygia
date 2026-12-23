@@ -3,6 +3,8 @@
  * collision costs an over-purge, never a missed one), SHA-256 for long keys (a visitor can choose a
  * cookie-sourced value, so a key hash must resist a crafted collision, §7.2). Pure, with no import,
  * so an edge bundle takes it as is.
+ *
+ * @packageDocumentation
  */
 
 /** FNV-1a over a string's UTF-16 code units, as core's `vary_tag` hashes a vary name, so an `og.v.`

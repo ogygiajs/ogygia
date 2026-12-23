@@ -2,6 +2,8 @@
  * What keeps a render from being kept (§5.2): one closed set of codes. `refused_before_body` reads
  * the headers and the facts, so a refused answer's body is never read; `refused_after_body` reads
  * the bytes.
+ *
+ * @packageDocumentation
  */
 import type { RefusalCode } from './messages.ts';
 
@@ -23,10 +25,8 @@ const CSP_HEADERS: readonly string[] = [
 	'content-security-policy',
 	'content-security-policy-report-only'
 ];
-/** A nonce in a policy: one visitor's nonce would be every visitor's. */
 const CSP_NONCE = "'nonce-";
-/** What each form keeps (a remote answer and a data answer are JSON). */
-const FORM_TYPE: Readonly<Record<BeforeBody['form'], string>> = {
+const CONTENT_TYPE_OF_FORM: Readonly<Record<BeforeBody['form'], string>> = {
 	document: 'text/html',
 	answer: 'text/html',
 	data: 'application/json',
@@ -46,19 +46,21 @@ export function refused_before_body(b: BeforeBody): { code: RefusalCode; vary?: 
 		return { code: 'app_cache_control' };
 	if (b.headers.has('set-cookie')) return { code: 'set_cookie' };
 	if (b.status !== 200 && !permanent_redirect(b.status, b.headers)) return { code: 'status' };
-	if (b.status === 200 && !(b.headers.get('content-type') ?? '').includes(FORM_TYPE[b.form]))
+	if (
+		b.status === 200 &&
+		!(b.headers.get('content-type') ?? '').includes(CONTENT_TYPE_OF_FORM[b.form])
+	)
 		return { code: 'not_html' };
 	if (b.streamed) return { code: 'streamed' };
 	if (CSP_HEADERS.some((h) => b.headers.get(h)?.includes(CSP_NONCE))) return { code: 'csp_nonce' };
 	return null;
 }
 
-/** Kit's own boot of streamed load promises: a body that declares it baked one settle's resolve
- *  scripts in, and is never kept. */
+// @why Kit's render writes `const deferred = new Map();` to boot a load's unawaited promises, and bakes one settle's resolve scripts in after it (test: test/comments-b-refuse.test.ts › a page carrying the streamed-load boot Kit's render writes is never kept)
 const KIT_DEFERRED_BOOT_RE = /const deferred = new Map\(\);/;
 
-/** Kit answers a failed `query` with status 200 and a body of `{ type: 'error', … }`. */
 function remote_failed(body: string): boolean {
+	// @why Kit answers a failed `query` with status 200 and a body of `{ type: 'error', … }` (test: test/forms.test.ts › a remote query that failed with Kit’s 200 error body is never kept)
 	try {
 		const v: unknown = JSON.parse(body);
 		return typeof v === 'object' && v !== null && (v as { type?: unknown }).type === 'error';

@@ -9,6 +9,8 @@
  *
  * "Once a deploy's check moved the marker, `warm` finds the build before's leaves in the snapshot,
  * and the drain purge reaches every copy an old instance stored while it drained."
+ *
+ * @packageDocumentation
  */
 import { flights, STALE, type Flights, type Stale } from '@ogygia/machine';
 import type { MetaStore, Resource } from './types.ts';
@@ -73,8 +75,7 @@ export interface Deploy {
 type Checked = { seen: string | undefined } | { failed: unknown };
 
 export function deploy(o: DeployOptions): Deploy {
-	/** What each check first read of the marker, per build, kept once heard. */
-	const heard = new Map<string, { seen: string | undefined }>();
+	const first_read_by_build = new Map<string, { seen: string | undefined }>();
 	const checks: Flights<string, Checked> = flights({
 		name: 'postrender deploy check',
 		keep: (checked) => ('failed' in checked ? DEPLOY_RETRY_MS : Infinity),
@@ -89,12 +90,11 @@ export function deploy(o: DeployOptions): Deploy {
 
 	async function run_check(build: string): Promise<string | undefined> {
 		const holds = read_marker(await o.meta.get(MARKER_KEY))?.build;
-		let first = heard.get(build);
-		if (first === undefined) heard.set(build, (first = { seen: holds }));
+		let first = first_read_by_build.get(build);
+		if (first === undefined) first_read_by_build.set(build, (first = { seen: holds }));
 		const { seen } = first;
 		if (seen === build || (holds !== undefined && holds !== seen)) return seen;
 		if (seen !== undefined) {
-			// the snapshot first: written after the evict, it would find nothing
 			await write_snapshot(seen);
 			await o.evict(seen);
 			o.purge(seen);
@@ -105,8 +105,6 @@ export function deploy(o: DeployOptions): Deploy {
 	}
 
 	async function write_snapshot(build: string): Promise<void> {
-		// (a check tried again after its evict landed finds no leaves: the snapshot written before
-		// that evict stands, never one taken after it)
 		if ((await o.meta.get(snapshot_key(build, 0))) !== null) return;
 		const leaves = await o.leaves(build);
 		const chunks: SnapshotLeaf[][] = [[]];

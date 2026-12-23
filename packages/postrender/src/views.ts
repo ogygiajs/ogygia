@@ -6,6 +6,8 @@
  * The record (`og1&…`, `edge/record.ts`) carries identity, never values: core recomputes each
  * view. The CDN's own fields give what the record leaves out (path, status, user agent, time),
  * except on Cloudflare, where the record is the only line.
+ *
+ * @packageDocumentation
  */
 import { clock } from '@ogygia/machine';
 import {
@@ -31,8 +33,6 @@ export interface CdnFields {
 	readonly id?: string;
 }
 
-/** An edge error that means the visitor never saw what the record names: a hole whose include
- *  threw kept its fallback, and an include outside the hole endpoint was refused. Never a view. */
 const NOT_SEEN: ReadonlySet<LogError> = new Set(['throw', 'include_refused']);
 
 /**
@@ -76,7 +76,7 @@ export function hit_of(record: string | null, cdn: CdnFields): ParsedLine {
 	};
 }
 
-/** Cloudflare's Worker subrequests, as `http_requests` names them (§22): never a view. */
+// @why Cloudflare's `http_requests` dataset names a Worker's own Cache API lookup and fetch by these `ClientRequestSource` values (§22, unverified) (test: test/views.test.ts › a Workers Cache API lookup record is never ingested)
 const CLOUDFLARE_SUBREQUESTS: ReadonlySet<string> = new Set([
 	'edgeWorkerCacheAPI',
 	'edgeWorkerFetch'
@@ -127,11 +127,10 @@ export const cloudflare_log: LogCaps = {
 	}
 };
 
-/** CloudFront's `x-edge-result-type` → the view's cache, or why it is none (§17.9 step 2). */
-function cloudfront_cache(result: string | undefined): CdnFields['cache'] | null {
+function cache_of_cloudfront_result(result: string | undefined): CdnFields['cache'] | null {
 	if (result === 'Hit') return 'hit';
 	if (result === 'Miss' || result === 'RefreshHit') return 'origin';
-	// (Error, LimitExceeded, CapacityExceeded, Redirect, and a stale serve's type, UNVERIFIED)
+	// @why CloudFront's other `x-edge-result-type` values are Error, LimitExceeded, CapacityExceeded, Redirect and a stale serve's type (unverified) (test: test/views.test.ts › a CloudFront real-time log line is one view, its fields from the log and its identity from the record)
 	return 'error';
 }
 
@@ -159,9 +158,9 @@ export function cloudfront_log(fields: readonly string[]): LogCaps {
 			const cols = line.split('\t');
 			const record = cols.find((c) => c.startsWith('og1')) ?? null;
 			if (record === null) return { ok: false, drop: 'no_record' };
-			const cache = cloudfront_cache(cols[i.result]);
+			const cache = cache_of_cloudfront_result(cols[i.result]);
 			if (cache === null) return { ok: false, drop: 'unparsed' };
-			// (timestamp: epoch seconds with milliseconds, `1700000000.123`)
+			// @why a CloudFront real-time log's `timestamp` is epoch seconds with milliseconds, `1700000000.123` (test: test/views.test.ts › a CloudFront real-time log line is one view, its fields from the log and its identity from the record)
 			const t = Number(cols[i.time]);
 			const ua = cols[i.ua];
 			return hit_of(record, {
@@ -185,8 +184,7 @@ const decodeURIComponent_safe = (s: string): string => {
 	}
 };
 
-/** DataStream 2's `cacheStatus` → the view's cache: `1` a hit, `0` origin, anything else an error. */
-function akamai_cache(status: string | undefined): CdnFields['cache'] {
+function cache_of_akamai_status(status: string | undefined): CdnFields['cache'] {
 	if (status === '1') return 'hit';
 	if (status === '0') return 'origin';
 	return 'error';
@@ -211,7 +209,7 @@ export const akamai_log: LogCaps = {
 		const t = Number(str('reqTimeSec'));
 		const path = str('reqPath');
 		return hit_of(record, {
-			cache: akamai_cache(str('cacheStatus')),
+			cache: cache_of_akamai_status(str('cacheStatus')),
 			...(str('reqId') ? { id: str('reqId')! } : {}),
 			...(path !== undefined ? { path: path.startsWith('/') ? path : `/${path}` } : {}),
 			...(str('reqHost') ? { host: str('reqHost')! } : {}),
@@ -222,8 +220,7 @@ export const akamai_log: LogCaps = {
 	}
 };
 
-/** The page record's id of a hole record's `<rid>.i<n>`, or null for a page record. */
-const page_of_hole = (id: string): string | null => {
+const page_rid_of_hole_rid = (id: string): string | null => {
 	const dot = id.lastIndexOf('.i');
 	return dot > 0 && /^\d+$/.test(id.slice(dot + 2)) ? id.slice(0, dot) : null;
 };
@@ -240,7 +237,7 @@ export function lost_of(
 	const pages = new Map<string, number | undefined>();
 	const holes = new Map<string, number>();
 	for (const r of found) {
-		const page = r.kind === 'hole' ? page_of_hole(r.rid) : null;
+		const page = r.kind === 'hole' ? page_rid_of_hole_rid(r.rid) : null;
 		if (page === null) pages.set(r.rid, r.n);
 		else holes.set(page, (holes.get(page) ?? 0) + 1);
 	}
@@ -263,14 +260,12 @@ export interface ReadBatch {
 export function read_log_batch(lines: readonly string[], log: LogCaps | undefined): ReadBatch {
 	const dropped: Partial<Record<ViewDrop, number>> = {};
 	const hits: EdgeHit[] = [];
-	// (the records found whole, viewed or dropped: a Cloudflare page record says how many hole
-	// records its invocation wrote)
-	const found: { rid: string; kind: 'page' | 'hole'; n?: number }[] = [];
+	const found_viewed_or_dropped: { rid: string; kind: 'page' | 'hole'; n?: number }[] = [];
 	for (const raw of lines) {
 		for (const line of log?.lines?.(raw) ?? [raw]) {
 			const rec = line.startsWith('og1') ? parseLogRecord(line) : null;
 			if (rec?.rid != null)
-				found.push({
+				found_viewed_or_dropped.push({
 					rid: normaliseRid(rec.rid),
 					kind: rec.kind,
 					...(rec.n === undefined ? {} : { n: rec.n })
@@ -280,7 +275,7 @@ export function read_log_batch(lines: readonly string[], log: LogCaps | undefine
 			else hits.push(parsed.hit);
 		}
 	}
-	return { hits, dropped, lost: lost_of(found) };
+	return { hits, dropped, lost: lost_of(found_viewed_or_dropped) };
 }
 
 /** Hands a batch to core's ingest: its hits, and what it lost, which the ingest says
@@ -332,7 +327,7 @@ export class LogGap {
 
 	#age(): void {
 		const now = clock.mono();
-		// (a Map keeps insertion order: the oldest rid is first)
+		// @why a Map iterates in insertion order, so the oldest rid is first (test: test/views.test.ts › the share of proved misses whose record arrived is measured once each leaves its window)
 		for (const [rid, r] of this.#rids) {
 			if (now - r.at < LOG_GAP_WINDOW_MS) break;
 			this.#rids.delete(rid);

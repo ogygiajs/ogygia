@@ -1,6 +1,8 @@
 /**
  * `defineEdge` (§11.2): an edge target as given, with its caps checked against the portable tag
  * alphabet's limits, so a target that cannot hold a required tag is refused where it is wired.
+ *
+ * @packageDocumentation
  */
 import { OgygiaError } from './messages.ts';
 import type { EdgeCaps, EdgeFreshness, EdgeTarget } from './types.ts';

@@ -7,6 +7,8 @@
  * `caps.purge.perSecond` counts objects (tags or paths) per second: a batch of n waits n /
  * perSecond before the next call. A CDN that limits calls (Cloudflare) states its rate times its
  * batch size.
+ *
+ * @packageDocumentation
  */
 import { clock, outbox, say, scope, type Outbox, type Scope } from '@ogygia/machine';
 import { PREFIX_TAG_DEPTH, PURGE_POLICY, SAY_MAX } from './defaults.ts';
@@ -108,8 +110,7 @@ export function purger(o: PurgerOptions): Purger {
 	const lanes = o.edges.map((edge) => {
 		const counts = { queued: 0, sent: 0, failed: 0, drains: 0 };
 		let next_at = 0;
-		/** Objects sent within the last `latencyMs`, for a CDN that caps purges in progress. */
-		const recent: { at: number; n: number }[] = [];
+		const in_progress: { at: number; n: number }[] = [];
 		const wait = (ms: number): Promise<void> =>
 			new Promise((r) => {
 				if (ms <= 0) r();
@@ -122,14 +123,15 @@ export function purger(o: PurgerOptions): Purger {
 			if (cap !== undefined) {
 				for (;;) {
 					const now = clock.mono();
-					while (recent.length && now - recent[0]!.at > edge.caps.purge.latencyMs) recent.shift();
-					const out = recent.reduce((s, r) => s + r.n, 0);
-					if (out + n <= cap || recent.length === 0) break;
-					await wait(recent[0]!.at + edge.caps.purge.latencyMs - now);
+					while (in_progress.length && now - in_progress[0]!.at > edge.caps.purge.latencyMs)
+						in_progress.shift();
+					const out = in_progress.reduce((s, r) => s + r.n, 0);
+					if (out + n <= cap || in_progress.length === 0) break;
+					await wait(in_progress[0]!.at + edge.caps.purge.latencyMs - now);
 				}
 			}
 			next_at = clock.mono() + (n / edge.caps.purge.perSecond) * 1000;
-			recent.push({ at: clock.mono(), n });
+			in_progress.push({ at: clock.mono(), n });
 			await edge.purge(item.purge);
 			counts.sent++;
 		};
@@ -154,7 +156,6 @@ export function purger(o: PurgerOptions): Purger {
 			for (const part of parts) {
 				counts.queued++;
 				track(box.put({ purge: part, round: 1 }));
-				// the second send, settledMs later: past every refill that began before the evict
 				const later = new Promise<void>((done) => {
 					life.timeout(
 						() => {
@@ -167,7 +168,6 @@ export function purger(o: PurgerOptions): Purger {
 				});
 				track(later);
 				if (drain_ms === undefined) continue;
-				// the drain's send: past every copy an old instance stored while it drained
 				counts.drains++;
 				track(
 					new Promise<void>((done) => {
