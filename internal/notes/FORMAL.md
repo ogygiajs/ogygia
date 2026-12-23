@@ -16,7 +16,7 @@ pnpm formal:write    # make the generated machine modules again, after a $machin
 pnpm lint            # includes the check that the generated modules match the code
 ```
 
-CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, a few minutes, so not in the root `pnpm check`; they never run every model again, which `pnpm formal` does just before them) in their own job (`formal models`, beside `check`), then fails when
+CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, a few minutes, so not in the root `pnpm check`; they never run every model again, which `pnpm formal` does just before them) in their own two jobs (`formal models` and `formal runner`, side by side and beside `check`; `formal pass` remembers the pass once both have passed), and the models job fails when
 the traces it wrote differ from the ones committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` runs the match check.
 
 ## What is where
