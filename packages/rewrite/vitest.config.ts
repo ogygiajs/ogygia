@@ -1,10 +1,16 @@
 import { defineConfig } from 'vitest/config';
-import { browser_runs, pluginTests, TEST_TIMEOUTS } from '@ogygia/config/vitest';
+import { anumana_project, browser_runs, pluginTests, TEST_TIMEOUTS } from '@ogygia/config/vitest';
 
 // The server half (the marks, the settle, the region splitter) runs in node; the restorer, which
 // moves real DOM, runs in real browsers (`test/browser`).
 const base = pluginTests();
 const browsers = await browser_runs();
+/** The anumana models: run only in the `anumana` job (e2e.yml), with `OGYGIA_ANUMANA=1`, on the
+ *  Node anumana needs (26.4), so other jobs never load it. */
+const ANUMANA_PROJECTS =
+	process.env.OGYGIA_ANUMANA === '1'
+		? [anumana_project((await import('anumana/vite')).anumana({ time: 300_000 }))]
+		: [];
 
 /** A browser project whose files run with some of the realm's chunks lost: `load` answers for a
  *  chunk by its file name (`restore.ts`, `messages.ts`). */
@@ -23,6 +29,7 @@ function chunks(name: string, load: (file: string) => Promise<never> | undefined
 		test: {
 			name,
 			include: [`test/${name}/**/*.test.ts`],
+			exclude: ['**/*.anumana.*'],
 			browser: {
 				enabled: true,
 				headless: true,
@@ -52,11 +59,13 @@ export default defineConfig({
 					environment: 'node'
 				}
 			},
+			...ANUMANA_PROJECTS,
 			{
 				extends: true,
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
+					exclude: ['**/*.anumana.*'],
 					browser: { enabled: true, headless: true, ...browsers }
 				}
 			},

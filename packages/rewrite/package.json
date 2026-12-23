@@ -73,6 +73,7 @@
 		"@sveltejs/kit": "catalog:",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
+		"anumana": "catalog:",
 		"happy-dom": "catalog:sim",
 		"jsdom": "catalog:",
 		"ogygia-internal-macros": "workspace:*",

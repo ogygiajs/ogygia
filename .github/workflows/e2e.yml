@@ -576,6 +576,28 @@ jobs:
         env:
           OGYGIA_ANUMANA: '1'
 
+      # content's and rewrite's models load @ogygia/core (and what it loads) as an app does: built
+      - name: Build what the content and rewrite models load
+        run: pnpm turbo run build --filter=@ogygia/content^... --filter=@ogygia/rewrite^...
+
+      - name: The anumana models of core
+        working-directory: packages/core
+        run: pnpm exec vitest run --project anumana --no-file-parallelism
+        env:
+          OGYGIA_ANUMANA: '1'
+
+      - name: The anumana models of content
+        working-directory: packages/content
+        run: pnpm exec vitest run --project anumana --no-file-parallelism
+        env:
+          OGYGIA_ANUMANA: '1'
+
+      - name: The anumana models of rewrite
+        working-directory: packages/rewrite
+        run: pnpm exec vitest run --project anumana --no-file-parallelism
+        env:
+          OGYGIA_ANUMANA: '1'
+
   # The formal rigs' long walks (internal/notes/FORMAL.md): the designs walked from where each
   # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR,
   # so they run in Chromium, nightly and when the formal area, a rig or the server rig's code

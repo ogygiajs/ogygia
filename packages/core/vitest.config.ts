@@ -3,6 +3,8 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import { REGION_GRID_FILES, region_grid_run } from './scripts/region-grid-files.ts';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import {
+	anumana_plugins,
+	anumana_project,
 	browser_runs,
 	package_sources_macros,
 	playwright_run,
@@ -287,6 +289,24 @@ const GRID = {
 	formal_rig_shard: process.env.OGYGIA_FORMAL_RIG_SHARD ?? '1/1'
 };
 
+/** The anumana models: run only in the `anumana` job (e2e.yml), with `OGYGIA_ANUMANA=1`, on the
+ *  Node anumana needs (26.4), so other jobs never load it. anumana loads a model with the config's
+ *  own plugins, so with the models on those take Svelte's (the server's lookups import components)
+ *  and stand-ins for `node:crypto` and `node:async_hooks`. */
+const ANUMANA = process.env.OGYGIA_ANUMANA === '1';
+const ANUMANA_PROJECTS = ANUMANA
+	? [anumana_project((await import('anumana/vite')).anumana({ time: 300_000 }))]
+	: [];
+const ANUMANA_PLUGINS = [
+	...anumana_plugins({
+		'node:crypto': fileURLToPath(new URL('./test/anumana/node-crypto.ts', import.meta.url)),
+		'node:async_hooks': fileURLToPath(
+			new URL('./test/anumana/node-async-hooks.ts', import.meta.url)
+		)
+	}),
+	...(ANUMANA ? [svelte()] : [])
+];
+
 /** Region's grid files, left out of every project unless this run is the grid's (core's `e2e`). */
 const NOT_GRID = [
 	...configDefaults.exclude,
@@ -332,6 +352,7 @@ export default defineConfig({
 	// heisenbench_record(): nothing, unless the measurement-source gate records the tests' inputs
 	// (internal/heisenbench/src/record.ts)
 	plugins: [
+		...ANUMANA_PLUGINS,
 		core_macros(),
 		...package_sources_macros(),
 		...heisenbench_record(),
@@ -368,6 +389,7 @@ export default defineConfig({
 					provide: { svelte_async: true, ...GRID }
 				}
 			},
+			...ANUMANA_PROJECTS,
 			{
 				extends: true,
 				// the region grid's server leg as an app without Svelte's async compile renders it
@@ -396,7 +418,7 @@ export default defineConfig({
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
-					exclude: NOT_GRID,
+					exclude: [...NOT_GRID, '**/*.anumana.*'],
 					globalSetup: ['./test/browser/setup.ts'],
 					provide: { svelte_async: true, ...GRID },
 					// a failing test prints its machine moves
@@ -432,7 +454,7 @@ export default defineConfig({
 					name: 'browser-no-async',
 					// (and the region grids, as an app without Svelte's async compile hydrates them)
 					include: ['test/browser-no-async/**/*.test.ts', 'test/browser/region-grid*.test.ts'],
-					exclude: NOT_GRID,
+					exclude: [...NOT_GRID, '**/*.anumana.*'],
 					provide: { svelte_async: false, ...GRID },
 					setupFiles: ['./test/browser/_history-budget.ts'],
 					resolveSnapshotPath: (path, extension) =>
