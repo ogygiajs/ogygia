@@ -1,7 +1,9 @@
-// THE HEAD WATCH FOR AN ISLAND FILE'S SHEETS SETTLES (#3080). A file's listed sheet that is not in
-// the head yet is watched for. The watch ends once every listed sheet has a stylesheet link,
-// whoever owns it, and with the page at the latest: a sheet that never comes (a dynamic import that
-// never runs) holds nothing past its page.
+// AN ISLAND FILE'S SHEETS PUT NO WATCH ON THE HEAD (#3080). A listed sheet in the head when the
+// file lands is claimed then; one that comes later (a dynamic import's) is claimed by the next
+// navigation, which is the only thing a claim is for. Nothing observes the head meanwhile: a sheet
+// that never comes, or that its code moves out of the head as it comes (the devtools dock moves its
+// styles into its own root), would keep an observer for the life of the page, and the dock's
+// "turned off, nothing of it is left" (#239) counts every observer on the head.
 import { afterEach, expect, it, vi } from 'vitest';
 import { note_code_sheets } from '../../src/runtime/region-sheets.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
@@ -40,14 +42,12 @@ it('an island file whose listed sheet the server already put in the head leaves 
 	expect(live.size).toBe(0);
 });
 
-it('a head watch for a listed sheet that never comes ends with the page', async () => {
+it('an island file whose listed sheet is not in the head yet puts no observer on the head', async () => {
 	window.MutationObserver = Counting;
 	await note_code_sheets(
 		'/test/browser/fixtures/watch-never.js',
 		Promise.resolve({ __og_css: ['./watch-never.css'] })
 	);
-	expect(live.size).toBeGreaterThan(0);
-	runtime_session.reset();
 	expect(live.size).toBe(0);
 });
 
