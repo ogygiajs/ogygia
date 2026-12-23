@@ -16,7 +16,8 @@ import {
 import { runtime_session, type PageVisit, type RuntimeSession } from './session.ts';
 import type { ScheduleArms } from '../contract/trigger.ts';
 import { warn } from '../messages/core.ts';
-import { OG_LAKE } from '../wire-markup.ts';
+import { OG_HOLE, OG_LAKE } from '../wire-markup.ts';
+import { frameAddress } from '../frame.ts';
 import { note_lake_restore } from './rules.ts';
 
 /** A lake an island's hydrate adopts in place, held by its key to find it again after. */
@@ -372,6 +373,37 @@ export function after_html_swap(
 		cachedAt: clock.mono(),
 		maxAgeMs: region_max_age_ms(region) || prev?.maxAgeMs || 0
 	});
+}
+
+/** A region whose answer a lake's kept copy holds: a lake, or a region inside one. */
+export function keeps_copy(region: Element): boolean {
+	return is_frozen(region) || region.parentElement?.closest(FROZEN_SELECTOR) != null;
+}
+
+/**
+ * A hole's answer (`answer`, a copy of it as the server sent it, for `address`) goes into the kept
+ * copy of every lake around the hole, in that hole's place. A copy is server HTML, so it holds the
+ * hole's fallback until then: the lake's refresh never enters a hole that has its answer, and a
+ * remount after the frame store let the frame go would paint the fallback.
+ */
+export function keep_hole_answer(hole: Element, address: string, answer: Node): void {
+	const id = hole.getAttribute(OG_HOLE);
+	for (
+		let lake = hole.parentElement?.closest(FROZEN_SELECTOR);
+		lake;
+		lake = lake.parentElement?.closest(FROZEN_SELECTOR)
+	) {
+		const kept = lake_state.lake_cache.peek(lake_key(lake));
+		if (!kept) continue;
+		for (const at of (kept.frag as ParentNode).querySelectorAll('ogygia-region')) {
+			const endpoint = at.getAttribute('endpoint');
+			const same =
+				endpoint !== null
+					? frameAddress(endpoint) === address
+					: id !== null && at.getAttribute(OG_HOLE) === id;
+			if (same) at.replaceChildren(answer.cloneNode(true));
+		}
+	}
 }
 
 export function after_fetch_exhausted(

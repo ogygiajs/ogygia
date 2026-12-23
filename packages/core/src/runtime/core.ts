@@ -513,7 +513,7 @@ class OgygiaRegion extends HTMLElement {
 	get #box(): Mailbox {
 		return this.#region.data.box;
 	}
-	#shown: { html: VerifiedHtml; address: string | null } | null = null;
+	#shown: { html: VerifiedHtml; address: string | null; kept: Node | null } | null = null;
 	#live_last: LiveTick | null = null;
 	#asleep: Life | null = null;
 	get #watching(): boolean {
@@ -1117,8 +1117,8 @@ class OgygiaRegion extends HTMLElement {
 		if (this.#frame_address !== at) return;
 		if (v !== undefined) note_shown(this, v);
 		use_sheets(this, sheets);
-		this.#shown = { html, address };
-		const kept = HAS & F_LAKES && is_frozen(this) ? frag.cloneNode(true) : null;
+		const kept = HAS & F_LAKES && lakes.keeps_copy(this) ? frag.cloneNode(true) : null;
+		this.#shown = { html, address, kept };
 		if (HAS & F_LAKES) {
 			lakes.settle_in(frag);
 			lakes.mark_frozen_settled(this);
@@ -1138,7 +1138,12 @@ class OgygiaRegion extends HTMLElement {
 		this.removeAttribute(OG_KEPT);
 		if (revalidate) this.setAttribute('data-revalidated', '');
 		else if (!is_awake(this)) this.setAttribute('data-hydrated', '');
-		if (HAS & F_LAKES) lakes.after_html_swap(this, kept, () => this.#wake_waiting_regions());
+		if (HAS & F_LAKES) {
+			lakes.after_html_swap(this, is_frozen(this) ? kept : null, () =>
+				this.#wake_waiting_regions()
+			);
+			this.#keep_answers();
+		}
 		if (holeAnswered && !revalidate && this.#fetch_started) {
 			const ep = this.getAttribute('endpoint');
 			const batch = HAS & F_FRAMES && ep ? frames.batch_times(ep) : undefined;
@@ -1163,6 +1168,17 @@ class OgygiaRegion extends HTMLElement {
 		this.#adopt_renewed();
 		this.dispatchEvent(new CustomEvent('ogygia:server', { bubbles: true }));
 		this.#arm_phase2();
+	}
+
+	/** This hole's answer, and the answers of the holes inside this region, go into the kept copy of
+	 *  every lake around them (a lake's refresh just took a new one, or a hole's answer just came). */
+	#keep_answers(): void {
+		for (const r of [this, ...this.querySelectorAll('ogygia-region')]) {
+			if (!(r instanceof OgygiaRegion) || is_frozen(r)) continue;
+			const shown = r.#shown;
+			if (shown?.kept && shown.address !== null && r.#answered_here())
+				lakes.keep_hole_answer(r, shown.address, shown.kept);
+		}
 	}
 
 	#renew(turn: Turn): Promise<void> | undefined {
