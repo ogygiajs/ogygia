@@ -224,8 +224,8 @@ async function render_alone(
  *
  * @param report told what happened: `hit` (served without rendering: the memo, or the render in
  *   flight it joined), `miss` (rendered and stored), `none` (not cached: a dynamic hole, a render
- *   too heavy to keep, a null render, a render that failed, a render that wrote a cookie, or a copy
- *   rendered because the joined render read what the key does not cover).
+ *   too heavy to keep, a null render, a render that failed, or a copy rendered because the joined
+ *   render read what the key does not cover). A render that wrote a cookie is `none` too.
  * @param signal aborts when this call's request has gone: it leaves the render, and gives up with
  *   the signal's reason.
  */
