@@ -57,6 +57,8 @@ playwright-results/
 # Vitest coverage (.github/scripts/test-report.ts writes the tests report's own copy)
 coverage/
 **/__screenshots__/
+# anumana's traces of a failing model run
+.anumana/
 # one-off screenshots taken while checking the devtools / profiler UI
 /anchors.png
 **/hub.png

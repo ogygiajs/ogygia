@@ -73,10 +73,15 @@ class LockWorld {
 		stale_free_worked: false,
 		holder_free_refused: false,
 		aborted_got: false,
-		wrong_reason: false
+		wrong_reason: false,
+		/** In this step, a waiter that asked while the lock was held got it from a free. */
+		handed_off: false,
+		/** In this step, a free came with a token that was no longer the holder's. */
+		stale_freed: false
 	});
 
 	take(): void {
+		this.#new_step();
 		const o = pick(...OWNERS);
 		if (!this.#idle(o) || this.seen.issued >= MAX_TOKENS) return;
 		const held = this.#lock.held;
@@ -88,6 +93,7 @@ class LockWorld {
 	}
 
 	seize(): void {
+		this.#new_step();
 		const o = pick(...OWNERS);
 		if (!this.#idle(o) || this.seen.issued >= MAX_TOKENS) return;
 		this.seen.issued++;
@@ -95,6 +101,7 @@ class LockWorld {
 	}
 
 	ask(): void {
+		this.#new_step();
 		const o = pick(...OWNERS);
 		if (!this.#idle(o) || this.seen.tickets >= MAX_ASKS) return;
 		const ask: Ask = {
@@ -106,13 +113,15 @@ class LockWorld {
 		const watched = new Watched(ask);
 		this.seen.asks[o] = ask;
 		this.#asks.set(o, watched);
+		const held = this.#lock.held;
 		this.#lock
 			.acquire(watched.ac.signal)
-			.then(this.#granted.bind(this, o, ask), this.#refused.bind(this, watched));
+			.then(this.#granted.bind(this, o, ask, held), this.#refused.bind(this, watched));
 		this.seen.held = this.#lock.held;
 	}
 
 	abort(): void {
+		this.#new_step();
 		const o = pick(...OWNERS);
 		const ask = this.seen.asks[o];
 		if (ask?.state === 'waiting' && !ask.aborted) this.#asks.get(o)?.abort();
@@ -164,11 +173,11 @@ class LockWorld {
 	}
 
 	handed_by_a_free(): boolean {
-		return this.seen.granted.length > 0;
+		return this.seen.handed_off;
 	}
 
 	stale_token_freed(): boolean {
-		return this.seen.issued >= 2 && !this.seen.held;
+		return this.seen.stale_freed;
 	}
 
 	#idle(o: Owner): boolean {
@@ -179,6 +188,12 @@ class LockWorld {
 		return Object.values(this.seen.asks).filter(LockWorld.#is_waiting).length;
 	}
 
+	/** The witnesses of `reaches` say what happened in this step only: kept, they would split every later state in two. */
+	#new_step(): void {
+		this.seen.handed_off = false;
+		this.seen.stale_freed = false;
+	}
+
 	#hand(o: Owner, token: LockToken): void {
 		this.seen.tokens[o] = token;
 		this.seen.cur = token;
@@ -187,10 +202,12 @@ class LockWorld {
 	}
 
 	#free(o: Owner): void {
+		this.#new_step();
 		const token = this.seen.tokens[o];
 		const holds = token === this.seen.cur;
 		const before = this.#lock.held;
 		this.seen.tokens[o] = 0;
+		if (!holds) this.seen.stale_freed = true;
 		const freed = this.#lock.free(token as LockToken);
 		if (holds && freed) this.seen.cur = 0;
 		else if (holds) this.seen.holder_free_refused = true;
@@ -198,10 +215,12 @@ class LockWorld {
 		this.seen.held = this.#lock.held;
 	}
 
-	#granted(o: Owner, ask: Ask, token: LockToken): void {
+	/** `queued`: the lock was held when it asked, so only a free can hand it over. */
+	#granted(o: Owner, ask: Ask, queued: boolean, token: LockToken): void {
 		ask.state = 'got';
 		if (ask.aborted) this.seen.aborted_got = true;
 		this.seen.granted.push(ask.ticket);
+		if (queued) this.seen.handed_off = true;
 		this.#hand(o, token);
 	}
 

@@ -40,6 +40,20 @@ function reach(s: string): string[] {
 	return [...out];
 }
 
+/** The fewest steps from `from` to `to`, or -1 if `to` is out of reach. */
+function distance(from: string, to: string): number {
+	let at = [from];
+	for (let d = 0; at.length > 0; d++) {
+		if (at.includes(to)) return d;
+		at = at.flatMap(steps_of);
+	}
+	return -1;
+}
+
+function steps_of(s: string): readonly string[] {
+	return STEPS[s]!;
+}
+
 interface Wait {
 	kind: string;
 	status: 'pending' | 'value' | 'stale';
@@ -57,19 +71,24 @@ class WaitsWorld {
 		waits: {} as Partial<Record<Waiter, Wait>>,
 		stale_too_soon: false,
 		moved_after_stop: false,
-		moved_from_elsewhere: false
+		moved_from_elsewhere: false,
+		/** In this step, a wait started three steps before its state got it. */
+		got_far: false
 	});
 
 	wait(): void {
+		this.#new_step();
 		const w = pick(...WAITERS);
 		const kind = pick(...STATES);
 		if (this.seen.waits[w] !== undefined) return;
 		const wait: Wait = { kind, status: 'pending', got: '' };
+		const far = distance(this.seen.state, kind) === 3;
 		this.seen.waits[w] = wait;
-		void this.#machine.$wait(kind).then(this.#settled.bind(this, wait));
+		void this.#machine.$wait(kind).then(this.#settled.bind(this, wait, far));
 	}
 
 	go(): void {
+		this.#new_step();
 		const to = pick(...TARGETS);
 		if (!STEPS[this.seen.state]!.includes(to)) return;
 		const was = this.seen.state;
@@ -78,6 +97,7 @@ class WaitsWorld {
 	}
 
 	move(): void {
+		this.#new_step();
 		const [from, to] = pick(...PAIRS).split('>') as [string, string];
 		const was = this.seen.state;
 		const moved = this.#machine.$move(from, to);
@@ -86,6 +106,7 @@ class WaitsWorld {
 	}
 
 	stop(): void {
+		this.#new_step();
 		this.seen.stopped = true;
 		this.#machine.stop();
 	}
@@ -111,7 +132,7 @@ class WaitsWorld {
 	}
 
 	got_three_steps_away(): boolean {
-		return Object.values(this.seen.waits).some(WaitsWorld.#got_committed);
+		return this.seen.got_far;
 	}
 
 	#moved(was: string): void {
@@ -120,7 +141,13 @@ class WaitsWorld {
 		this.seen.state = now;
 	}
 
-	#settled(wait: Wait, value: State | Stale): void {
+	/** The witnesses of `reaches` say what happened in this step only: kept, they would split every later state in two. */
+	#new_step(): void {
+		this.seen.got_far = false;
+	}
+
+	/** `far`: the wait started three steps before its state. */
+	#settled(wait: Wait, far: boolean, value: State | Stale): void {
 		if (value === STALE) {
 			wait.status = 'stale';
 			if (!this.seen.stopped && reach(this.seen.state).includes(wait.kind))
@@ -128,6 +155,7 @@ class WaitsWorld {
 		} else {
 			wait.status = 'value';
 			wait.got = value.kind;
+			if (far) this.seen.got_far = true;
 		}
 	}
 
@@ -140,10 +168,6 @@ class WaitsWorld {
 
 	static #got_its_kind(this: void, wait: Wait): boolean {
 		return wait.status !== 'value' || wait.got === wait.kind;
-	}
-
-	static #got_committed(this: void, wait: Wait): boolean {
-		return wait.status === 'value' && wait.kind === 'committed';
 	}
 }
 

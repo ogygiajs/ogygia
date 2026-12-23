@@ -30,7 +30,8 @@ class MovesWorld {
 	}
 
 	app_moves(): void {
-		this.#maybe_move(pick('b', 'c', 'a'));
+		if (this.seen.log.length >= MAX_MOVES) return;
+		this.#move(pick(...this.#legal()));
 	}
 
 	heard_in_order(): boolean {
@@ -57,18 +58,28 @@ class MovesWorld {
 
 	#hear(o: number, _: string, from: State, to: State | null): void {
 		this.seen.heard[o]!.push(`${from.kind}>${to?.kind ?? 'stop'}`);
-		this.#maybe_move(pick('none', 'a', 'b', 'c'));
+		this.#maybe_nest();
 	}
 
 	#clean(visit: number): void {
 		this.seen.ran[visit] = (this.seen.ran[visit] ?? 0) + 1;
-		this.#maybe_move(pick('none', 'a', 'b', 'c'));
+		this.#maybe_nest();
 	}
 
-	#maybe_move(to: string): void {
-		const from = String(this.#machine.$kind);
-		if (this.seen.log.length >= MAX_MOVES || !STEPS[from]!.includes(to)) return;
-		this.seen.log.push(`${from}>${to}`);
+	/** Once the bound is reached, no choice: a pick then only makes runs that end alike. */
+	#maybe_nest(): void {
+		if (this.seen.log.length >= MAX_MOVES) return;
+		const to = pick('none', ...this.#legal());
+		if (to !== 'none') this.#move(to);
+	}
+
+	/** The steps the machine can take from where it is now. */
+	#legal(): [string, ...string[]] {
+		return STEPS[String(this.#machine.$kind)] as [string, ...string[]];
+	}
+
+	#move(to: string): void {
+		this.seen.log.push(`${String(this.#machine.$kind)}>${to}`);
 		this.#machine.$go(to);
 		this.#keep_visit();
 	}

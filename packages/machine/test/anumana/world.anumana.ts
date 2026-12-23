@@ -65,7 +65,9 @@ class KeyedWorld {
 		/** The stamps `fresh(stamp)` is true of. */
 		whole: [] as number[],
 		backward: false,
-		empty_moved: false
+		empty_moved: false,
+		/** One keyed bump folded the moves of two different keys into the floor. */
+		folded_two: false
 	});
 
 	constructor() {
@@ -109,13 +111,15 @@ class KeyedWorld {
 	}
 
 	two_keys_folded(): boolean {
-		return this.#floor() > 0 && !this.seen.hist.some(KeyedWorld.#is_whole);
+		return this.seen.folded_two;
 	}
 
 	#bump(set: number): void {
 		const moved = set < 0 || SETS[set]!.length > 0;
 		if (moved && this.seen.hist.length >= MAX_MOVES) return;
 		const before = this.#answers();
+		const floor_before = this.#floor();
+		const hist_before = [...this.seen.hist];
 		const was = this.#world.stamp();
 		if (set < 0) this.#world.bump();
 		else this.#world.bump(REAL_SETS[set]!);
@@ -125,6 +129,8 @@ class KeyedWorld {
 			this.seen.hist.push({ all: set < 0, keys: [...(set < 0 ? KEYS : SETS[set]!)], at: now });
 		this.#read();
 		if (!moved && this.#answers() !== before) this.seen.empty_moved = true;
+		if (set >= 0 && KeyedWorld.#folded(hist_before, floor_before, this.#floor()) >= 2)
+			this.seen.folded_two = true;
 	}
 
 	#read(): void {
@@ -228,6 +234,17 @@ class KeyedWorld {
 	static #overlaps(this: void, a: readonly number[], b: readonly number[]): boolean {
 		for (const k of a) if (b.includes(k)) return true;
 		return false;
+	}
+
+	/** How many keys last moved after `from` and no later than `to`: the moves a floor raised from `from` to `to` folds. */
+	static #folded(this: void, hist: readonly Move[], from: number, to: number): number {
+		const last_whole = hist.findLastIndex(KeyedWorld.#is_whole);
+		let n = 0;
+		for (const k of KEYS) {
+			const last = KeyedWorld.#last_move(hist, last_whole, k);
+			if (last > from && last <= to) n++;
+		}
+		return n;
 	}
 
 	static #at_least(this: void, t: number, x: number): boolean {
