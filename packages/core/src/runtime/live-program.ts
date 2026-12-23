@@ -141,28 +141,29 @@ export async function apply_live(
 		const boot = boot_link();
 		const peek = boot[L_FRAMES_PEEK];
 		const ticket = boot[L_FRAMES_TICKET];
+		const baked = adopt_baked(el, st);
+		const own = (): Promise<void> | void =>
+			baked ? said_live(el) : morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
 		if (address === null || !peek || !ticket) {
 			st.shown = null;
-			await morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
-			return;
+			return own();
 		}
 		// @why a static region put back listens at its address again, and the store's answer reaches it only if it moved past what the region shows; its last tick is not applied again, which would paint a value the store moved past (test: test/browser/live-put-back-store.test.ts › two held regions at one address show what the store holds after one is put back, when versioned and unversioned answers mix)
 		if (arrival === 'put back') return;
 		const stored = peek(address);
-		if (desc.written) {
-			if (stored !== null) return show_stored(el, address, stored, st, turn, link);
-			// @why the store let the address go: a region that shows an answer there keeps it, and one that shows none yet paints the value's own HTML at the order the store judged it at (test: test/browser/region-orderings.test.ts › shows what it showed when it left, not its last tick)
-			if (st.at(address) !== null) return;
-			st.shown = { address, order: desc.written, from: 'store' };
-		} else {
-			// @why a value that never went through the store is never written to it, so it can bring back no answer the store moved past; the region's first value stands before every answer there (it says nothing about when it was made), and a later one at the moment it came, so it shows over the answer it replaces (test: test/browser/live-value-judged.test.ts › a held value no decode wrote does not repaint an answer the store holds when it reaches a second region)
-			const order = { v: arrival === 'first' ? 0 : ticket(address), d: desc.version };
-			if (stored !== null && link.older_by(order, stored) !== null)
-				return show_stored(el, address, stored, st, turn, link);
-			st.shown = { address, order, from: 'own' };
+		const from = desc.written ? 'store' : 'own';
+		// @why a value that never went through the store is never written to it, so it can bring back no answer the store moved past; the region's first value stands before every answer there (it says nothing about when it was made), and a later one at the moment it came, so it shows over the answer it replaces (test: test/browser/live-value-judged.test.ts › a held value no decode wrote does not repaint an answer the store holds when it reaches a second region)
+		const order = desc.written ?? { v: arrival === 'first' ? 0 : ticket(address), d: desc.version };
+		if (stored !== null && (desc.written || link.older_by(order, stored) !== null)) {
+			if (baked) st.shown = { address, order, from };
+			return (
+				show_stored(el, address, stored, st, turn, link) ?? (baked ? said_live(el) : undefined)
+			);
 		}
-		await morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
-		return;
+		// @why the store let the address go: a region that shows an answer there keeps it, and one that shows none yet paints the value's own HTML at the order the store judged it at (test: test/browser/region-orderings.test.ts › shows what it showed when it left, not its last tick)
+		if (desc.written && st.at(address) !== null) return;
+		st.shown = { address, order, from };
+		return own();
 	}
 
 	st.shown = null;
@@ -239,6 +240,18 @@ function show_stored(
 	return morph_live(el, stored.html, turn, link);
 }
 
+// @why BAKED (Region.svelte, PromiseRegionAwait): the page was served with the first value's HTML and hydrated against it, so the region shows that value already, at the order its tick gives it; an answer that differs morphs the server's nodes by identity, as a later tick does, so Svelte's `{@html}` anchors stay (ownership.ts `order_owner`) (test: test/browser/live-baked-first-tick.test.ts › a baked held region shows the store’s answer on its first tick, when the store moved past the value it was served with)
+function adopt_baked(el: HTMLElement, st: LiveState): boolean {
+	if (st.ready || !el.isConnected || !el.hasAttribute(OG_BAKED)) return false;
+	st.ready = true;
+	el.setAttribute('data-hydrated', '');
+	return true;
+}
+
+function said_live(el: HTMLElement): void {
+	el.dispatchEvent(new CustomEvent('ogygia:live', { bubbles: true }));
+}
+
 async function morph_live(
 	el: HTMLElement,
 	html: VerifiedHtml,
@@ -247,15 +260,6 @@ async function morph_live(
 ): Promise<void> {
 	if (!el.isConnected) return;
 	const st = state_of(el);
-	// BAKED (Region.svelte, PromiseRegionAwait): the first HTML is already here — the page was
-	// served with it and hydrated against it. Nothing to paint; later ticks morph as usual (by
-	// identity: Svelte's `{@html}` anchors stay among the children — ownership.ts `order_owner`).
-	if (!st.ready && el.hasAttribute(OG_BAKED)) {
-		st.ready = true;
-		el.setAttribute('data-hydrated', '');
-		el.dispatchEvent(new CustomEvent('ogygia:live', { bubbles: true }));
-		return;
-	}
 	const paint = link.paint(el);
 	paint.$go('painting');
 	const painting = paint.epoch;
