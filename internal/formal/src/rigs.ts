@@ -14,7 +14,8 @@ export interface Plan extends Graph {
 	readonly sizes: Readonly<Record<string, string>>;
 }
 
-/** `name`'s rig and `today`, its planted bugs, and the ones its rig cannot tell, by name. */
+/** `name`'s rig and `today`, its planted bugs, and the ones its rig cannot tell (`unseen`, and those
+ *  `today` hides), by name. */
 export function rig_of(name: string): {
 	rig: Rig;
 	today: string[];
@@ -27,7 +28,7 @@ export function rig_of(name: string): {
 		rig: model.rig,
 		today: model.today.map((t) => t.bug),
 		planted: model.bugs.map((b) => b.name),
-		unseen: Object.keys(model.rig.unseen)
+		unseen: [...Object.keys(model.rig.unseen), ...Object.keys(model.rig.hidden ?? {})]
 	};
 }
 

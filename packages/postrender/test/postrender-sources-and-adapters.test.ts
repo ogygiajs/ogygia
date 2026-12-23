@@ -327,6 +327,35 @@ describe('cloudflare KV store', () => {
 			await vi.waitFor(async () => expect(await store_get(runtime, '/p/')).toBeNull());
 			warn.mockRestore();
 		});
+
+		it('a failed put’s take-back deletes the page and keeps its tag keys', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const kv = fake_kv();
+			const store = new CloudflareKvStore({
+				...kv,
+				async put(key, value, opts) {
+					await kv.put(key, value, opts);
+					if (key === 'og:t:s:u:/p/') throw new Error('the put failed after its tag keys landed');
+				}
+			});
+			const evict_where = vi.spyOn(store, 'evictWhere');
+			const evict_by_tag = vi.spyOn(store, 'evictByTag');
+			const runtime = install({ store });
+			const flight = open('/p/');
+			expect(
+				await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t', 's:u'] }, flight)
+			).toBe('not-kept');
+			flight.settle({ stored: null });
+			await vi.waitFor(() => expect(kv.data.has('og:a:/p/')).toBe(false));
+			await new Promise((r) => setTimeout(r, 0));
+			expect(evict_where).not.toHaveBeenCalled();
+			expect(evict_by_tag).not.toHaveBeenCalled();
+			expect([...kv.data.keys()].filter((k) => k.startsWith('og:t:'))).toEqual([
+				'og:t:s:t:/p/',
+				'og:t:s:u:/p/'
+			]);
+			warn.mockRestore();
+		});
 	});
 
 	it('a publish of a source still clears a page whose earlier copy read it, as KV keeps tag keys until they expire', async () => {

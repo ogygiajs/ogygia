@@ -290,12 +290,18 @@ describe('pnpm formal', () => {
 
 	it('fails a design that owes nothing when its model does not say why', () => {
 		const lock = model('Lock');
+		const bugs = lock.bugs.filter((b) => b.breaks !== 'WaiterServed');
+		const kept = <T>(of: Readonly<Record<string, T>> = {}) =>
+			Object.fromEntries(Object.entries(of).filter(([bug]) => bugs.some((b) => b.name === bug)));
+		const rig = lock.rig!;
 		const out = check_models(
 			[
 				{
 					...lock,
 					liveness: [],
-					bugs: lock.bugs.filter((b) => b.breaks !== 'WaiterServed'),
+					bugs,
+					unrigged: undefined,
+					rig: { ...rig, bug_sizes: kept(rig.bug_sizes), unseen: kept(rig.unseen) },
 					unread: { 'LockPromise!Served': 'a test: its liveness property left out' }
 				}
 			],
