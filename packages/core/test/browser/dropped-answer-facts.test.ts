@@ -12,7 +12,7 @@ import type { NavLink } from '../../src/runtime/boot-link.ts';
 import { L_LOAD_DEVALUE } from '../../src/runtime/boot-link-index.ts';
 import { seed_page_once } from '../../src/runtime/seeds.ts';
 import { sheets_in_use } from '../../src/runtime/region-sheets.ts';
-import { page_state } from '../../src/shims/page-store.svelte.ts';
+import { page_state, set_page } from '../../src/shims/page-store.svelte.ts';
 import { _reset, stamp, write } from '../_frames.ts';
 import { frameAddress } from '../../src/frame.ts';
 import { hear, hear_none } from '../_hooks.ts';
@@ -31,6 +31,7 @@ afterEach(() => {
 	hear_none();
 	document.body.innerHTML = '';
 	_reset();
+	set_page({ data: {} });
 });
 
 const html = (body: string) =>
