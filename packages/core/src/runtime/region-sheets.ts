@@ -1,4 +1,4 @@
-import { registry, type Life, type Run } from '@ogygia/machine';
+import { registry, rootLife, type Life, type Run } from '@ogygia/machine';
 import { ISLAND_SHEETS_EXPORT } from '../contract/island-sheets.ts';
 import { connected_regions } from './connected.ts';
 import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
@@ -103,22 +103,25 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
 	return placed;
 }
 
+interface Want {
+	readonly hrefs: Set<string>;
+	readonly held: Life;
+}
+
 /**
  * The sheets island files' loads bring, by URL: what each module lists, the head link that stands
- * for each URL once claimed, what each region runs, and the URLs listed with no stylesheet link in
- * the head yet (a dynamic import's CSS comes when the import runs). Those are watched for while
- * there are any, for as long as something that wants them lives: the page a file loaded on, and
- * each region that runs the file, a kept one through every page it lives on (#3091). A URL whose
- * link comes, whoever owns it, is no longer wanted, and the watch for one that never comes ends
- * with the last of those.
+ * for each URL once claimed, what each region runs, and what each life still waits for (a dynamic
+ * import's CSS comes when the import runs). A life waits only for its own file's URLs: the page a
+ * file loaded on, and each region that runs the file, a kept one through every page it lives on
+ * (#3091). A URL whose link comes, whoever owns it, is no longer waited for. One head watch serves
+ * them all, open while any waits.
  */
 export class CodeSheets {
 	readonly #brought_by = new WeakMap<object, readonly string[]>();
 	readonly #links = new Map<string, Element>();
 	readonly #used_by = new WeakMap<Element, readonly string[]>();
-	readonly #wanted = new Set<string>();
-	/** The head watch each life that wants a sheet holds, by that life. */
-	readonly #watches = registry.keyed<Life, Life>();
+	readonly #wants = registry<Want>();
+	#watch: Life | null = null;
 
 	/** `module` (the island file at `file`) landed: note the sheets it lists and claim those in the
 	 *  head; the rest when the preloader adds them. */
@@ -126,14 +129,12 @@ export class CodeSheets {
 		const hrefs = listed_sheets(module, file);
 		if (hrefs.length === 0) return;
 		this.#brought_by.set(module as object, hrefs);
-		for (const href of hrefs) if (!this.#links.has(href)) this.#wanted.add(href);
-		this.#claim_wanted();
-		this.#watch_head(runtime_session.visit.scope);
+		this.#want(hrefs, runtime_session.visit.scope);
 	}
 
 	/** `region` runs `module` for as long as `life` (its lifetime in the page) lasts: it uses the
 	 *  sheets the module lists, one a navigation took out goes back, and one still to come is
-	 *  watched for while the region lives, on whatever page that is. */
+	 *  claimed when it comes while the region lives, on whatever page that is. */
 	use(region: Element, module: object, life: Life): void {
 		const hrefs = this.#brought_by.get(module);
 		if (hrefs === undefined) return;
@@ -142,8 +143,7 @@ export class CodeSheets {
 			const s = this.#links.get(href);
 			if (s !== undefined && !s.isConnected) this.#links.set(href, place_sheet(s, { href }));
 		}
-		this.#claim_wanted();
-		this.#watch_head(life);
+		this.#want(hrefs, life);
 	}
 
 	/** Add the head links `region` uses to `used`. */
@@ -156,29 +156,47 @@ export class CodeSheets {
 		}
 	}
 
-	#claim_wanted(): void {
+	/** `owner` waits for those of `hrefs` not claimed yet: the ones in the head now are claimed at
+	 *  once, the rest when they come, while `owner` lives. */
+	#want(hrefs: readonly string[], owner: Life): void {
+		if (owner.closed) return;
+		const missing = new Set<string>();
+		for (const href of hrefs) if (!this.#links.has(href)) missing.add(href);
+		if (missing.size === 0) return;
+		const held = owner.child();
+		this.#wants.add({ hrefs: missing, held }, held);
+		held.defer(() => this.#unwatch_if_done());
+		this.#claim();
+		if (this.#wants.size > 0 && this.#watch === null) {
+			const watch = (this.#watch = rootLife());
+			watch.watch(new MutationObserver(() => this.#claim())).observe(document.head, {
+				childList: true
+			});
+		}
+	}
+
+	#unwatch_if_done(): void {
+		if (this.#wants.size > 0 || this.#watch === null) return;
+		this.#watch.close();
+		this.#watch = null;
+	}
+
+	#claim(): void {
 		const session = runtime_session;
 		for (const n of document.head.children) {
+			if (n.localName !== 'link' || !STYLESHEET_REL_RE.test((n as HTMLLinkElement).rel)) continue;
 			const href = (n as HTMLLinkElement).href;
-			if (n.localName !== 'link' || !this.#wanted.has(href)) continue;
-			if (!STYLESHEET_REL_RE.test((n as HTMLLinkElement).rel)) continue;
-			this.#wanted.delete(href);
-			if (session.page_head.has(n) || session.island_head.has(n)) continue;
+			let wanted = false;
+			for (const want of this.#wants.snapshot()) {
+				if (!want.hrefs.delete(href)) continue;
+				wanted = true;
+				if (want.hrefs.size === 0) want.held.close();
+			}
+			if (!wanted || session.page_head.has(n) || session.island_head.has(n)) continue;
 			n.setAttribute(OGYGIA_REGION_CSS, '');
 			session.claim_page_head(n);
 			this.#links.set(href, n);
 		}
-		if (this.#wanted.size > 0) return;
-		for (const watch of this.#watches.values()) watch.close();
-	}
-
-	#watch_head(holder: Life): void {
-		if (this.#wanted.size === 0 || holder.closed || this.#watches.has(holder)) return;
-		const watch = holder.child();
-		watch
-			.watch(new MutationObserver(() => this.#claim_wanted()))
-			.observe(document.head, { childList: true });
-		this.#watches.set(holder, watch, watch);
 	}
 }
 
