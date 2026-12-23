@@ -5,7 +5,7 @@ import { redis_backend } from '../src/backends/redis.ts';
 import type { Backend, PageEntry, VaryEntry } from '../src/types.ts';
 import { redisFake } from './redis-fake.ts';
 
-function setup(): { b: Backend<PageEntry>; later(ms: number): void } {
+function setup(): { b: Backend<PageEntry>; later: (ms: number) => void } {
 	let t = Date.UTC(2026, 0, 1);
 	const fake = redisFake(() => t);
 	const b = redis_backend<PageEntry>({

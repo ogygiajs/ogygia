@@ -196,7 +196,7 @@ class Rig {
 			now: () => Date.now()
 		});
 		const kv = cloudflareKv<PageEntry>(ns, { prefix: 'og:', now: () => Date.now() });
-		return { ...valkey, put: kv.put };
+		return { ...valkey, put: (key, entry, opts) => kv.put(key, entry, opts) };
 	}
 
 	/** The rig's page: the source the design picked, at the version the clears of it make so far. */
