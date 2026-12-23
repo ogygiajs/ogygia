@@ -409,17 +409,17 @@ class Rig {
 			// this request's own work after its answer: an earlier one's, waiting on its FillLands,
 			// is not this request's to wait for
 			const mine: Promise<unknown>[] = [];
+			const holding = this.held.length;
 			const out = await this.half.fetch(
 				new Request(`https://${HOST}${PATH}`, { headers: { cookie: COOKIE, 'cf-ray': 'rig' } }),
 				{},
 				{ waitUntil: (q: Promise<unknown>) => void mine.push(q) }
 			);
-			const holding = this.held.length;
 			const body = await out.text();
 			this.ans = this.answer(out.status, body, before, within);
-			await flush();
-			// the edge's puts after the body ended (an own refresh's wait for its FillLands)
-			if (this.held.length === holding) await settled(Promise.all(mine), "the edge's puts");
+			// the edge's puts after the body ended, this step's (`settled` waits on the request), but
+			// for an own refresh it started, whose answer waits for the design's FillLands
+			if (this.held.length === holding) await Promise.all(mine);
 			else this.pending.push(...mine);
 			return;
 		}
@@ -738,14 +738,17 @@ export function rig_setup(): void {
 	});
 	vi.stubGlobal('fetch', async (input: Request) => {
 		const r = rig_now();
-		const res = await r.origin(input);
 		if (input.headers.get('x-ogygia-purpose') !== 'warm') {
+			const res = await r.origin(input);
 			r.visitor = res.clone();
 			return res;
 		}
-		// the edge's own refresh: origin answered now; the answer lands at FillLands
+		// the edge's own refresh: out from its start (origin's answer to it may still be hashing
+		// when the request that started it ends), and its answer lands at FillLands
 		const t0 = r.now;
-		await new Promise<void>((release) => r.held.push({ t0, release }));
+		const lands = new Promise<void>((release) => r.held.push({ t0, release }));
+		const res = await r.origin(input);
+		await lands;
 		return res;
 	});
 	vi.useFakeTimers({
