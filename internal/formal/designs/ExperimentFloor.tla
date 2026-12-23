@@ -16,9 +16,9 @@
 \*
 \* The app's steps: the clock passes the schedule's end; the weights or the traffic are ramped; the
 \* holdout's share or revision is raised; B is declared into A's lane (refused, `flags_layer_overlap`);
-\* a first visit reaches the edge or origin, with the consent cookie or without, under the mint rule
-\* (none, or consent required). After each, the decision of every key is made again: the floor's, the
-\* pure form's, and a request's for every person and browser id.
+\* a visit reaches the edge or origin, with an `og-vid` or without, with the consent cookie or
+\* without, under the mint rule (none, or consent required). After each, the decision of every key is
+\* made again: the floor's, the pure form's, and a request's for every person and browser id.
 \*
 \* Not modelled: `eligible`, `target` and `rule` (each makes a member impure; FlagDecide reads them),
 \* a member's `revision` (a ramp keeps it), more than one layer, stored entries (StoredAssignment's),
@@ -145,13 +145,17 @@ DeclareOverlap ==
     Becomes(IF Bug("lanes_overlap_ignored") THEN [prog EXCEPT !.lb = "overlap"] ELSE prog, now,
             [kind |-> "declare", said |-> ~Bug("lanes_overlap_ignored")])
 
-\* A first visit reaches the edge or origin with consent c: it mints `og-vid` when the rule holds,
-\* and the edge's record names it under the same rule.
-Visit(at, c) ==
+\* A visit reaches the edge or origin with consent c, carrying an `og-vid` (sent) or not. A first
+\* visit mints one when the rule holds; a sent one is the key only while the rule holds (with
+\* sent_vid_used_without_consent, always), and origin's answer deletes it when it does not (with
+\* withdrawn_vid_kept, never); the edge's record names the id under the same rule.
+Visit(at, c, sent) ==
     LET holds == rule = "open" \/ c = "yes" IN
     Becomes(prog, now,
-            [kind |-> "visit", at |-> at, holds |-> holds,
-             minted |-> holds \/ (at = "edge" /\ Bug("edge_mints_without_consent")),
+            [kind |-> "visit", at |-> at, holds |-> holds, sent |-> sent,
+             minted |-> ~sent /\ (holds \/ (at = "edge" /\ Bug("edge_mints_without_consent"))),
+             used |-> holds \/ (sent /\ Bug("sent_vid_used_without_consent")),
+             cleared |-> at = "origin" /\ sent /\ ~holds /\ ~Bug("withdrawn_vid_kept"),
              logged |-> at = "edge" /\ (holds \/ Bug("vid_logged_without_consent"))])
 
 App ==
@@ -160,7 +164,7 @@ App ==
     \/ RampTraffic
     \/ \E what \in {"pct", "rev"} : ChangeHoldout(what)
     \/ DeclareOverlap
-    \/ \E at \in Sites, c \in Consents : Visit(at, c)
+    \/ \E at \in Sites, c \in Consents, sent \in BOOLEAN : Visit(at, c, sent)
 
 Owers == {}
 Busy(o) == FALSE
@@ -188,6 +192,10 @@ UserAcrossBrowsers ==
 KeyIsEdgeKey == id = "browser" => \A s, v \in Keys : P!KeyIsEdgeKey(Asked(s, v), maps.pu[v])
 MintOnlyWithConsent == last.kind = "visit" => P!MintOnlyWithConsent(last.minted, last.holds)
 LogOnlyWithConsent == last.kind = "visit" => P!LogOnlyWithConsent(last.logged, last.holds)
+UseOnlyWithConsent == last.kind = "visit" => P!UseOnlyWithConsent(last.used, last.holds)
+WithdrawnIdDeleted ==
+    last.kind = "visit" /\ last.at = "origin" =>
+        P!WithdrawnIdDeleted(last.sent, last.holds, last.cleared)
 HoldoutChangeWarned == last.kind = "holdout" => P!HoldoutChangeWarned(last.running, last.said)
 TrafficIndependent ==
     \A a \in Arms :

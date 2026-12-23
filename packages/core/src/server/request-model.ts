@@ -86,7 +86,7 @@ export interface HandleModel {
 	readonly leave?: () => void;
 }
 
-type Vid = { value: string | undefined; minted: boolean };
+type Vid = { value: string | undefined; minted: boolean; withdrawn?: true };
 type Link = { parent: Request; kind: 'forward' | 'stranger'; hop?: Visitor };
 type AnswerStates = { open: {}; answered: {} };
 const answer_steps = { open: ['answered'], answered: [] } as const;
@@ -270,10 +270,11 @@ function vid_consented(root: Request, mint: VidMint): boolean {
 	return got !== undefined && (need.value === undefined || got === need.value);
 }
 
-/** The browser id of `request`'s chain, read unobserved: the root's `og-vid`, or one minted on this
- *  first ask when the chain is the browser's own (not a forward, a stranger's or a warm one) and
- *  the `VidMint` rule holds; undefined otherwise. Minted after its answer left, it is said
- *  (`state_after_answer`): the id serves this request but is not sent. */
+/** The browser id of `request`'s chain, read unobserved: the root's `og-vid` while the `VidMint`
+ *  rule's consent holds, or one minted on this first ask when the chain is the browser's own (not a
+ *  forward, a stranger's or a warm one) and the rule holds; undefined otherwise. A sent id without
+ *  consent is ignored, and the answer deletes it. Minted (or withdrawn) after its answer left, it
+ *  is said (`state_after_answer`): the id serves this request but is not sent (nor deleted). */
 export function browser_id(request: Request): string | undefined {
 	const model = slot.current;
 	const hop = nearest_hop_claims(request);
@@ -283,16 +284,19 @@ export function browser_id(request: Request): string | undefined {
 	const have = slot.vids.get(root);
 	if (have !== undefined) return have.value;
 	const sent = request_cookies(root).get(VID_COOKIE);
+	const consented = model === null || vid_consented(root, model.vid);
+	if (!consented && sent !== undefined) {
+		if (kind === 'stranger') return undefined;
+		slot.vids.set(root, { value: undefined, minted: false, withdrawn: true });
+		if (slot.answers.get(root)?.$kind === 'answered')
+			late_state(root, model!.registry.owner('browser:')!, 'og-vid withdrawn');
+		return undefined;
+	}
 	if (sent !== undefined && VID_SHAPE_RE.test(sent)) {
 		slot.vids.set(root, { value: sent, minted: false });
 		return sent;
 	}
-	if (
-		model === null ||
-		kind !== 'self' ||
-		page_store_warms(root) ||
-		!vid_consented(root, model.vid)
-	) {
+	if (model === null || kind !== 'self' || page_store_warms(root) || !consented) {
 		slot.vids.set(root, { value: undefined, minted: false });
 		return undefined;
 	}
@@ -303,7 +307,8 @@ export function browser_id(request: Request): string | undefined {
 	return value;
 }
 
-/** Core's `browser:` owner: it keeps `og-vid`, and persists an id minted for the answer's chain. */
+/** Core's `browser:` owner: it keeps `og-vid`, persists an id minted for the answer's chain, and
+ *  deletes one sent without the consent the `VidMint` rule names. */
 export function browser_owner(): VaryOwner {
 	return {
 		prefix: 'browser:',
@@ -311,6 +316,18 @@ export function browser_owner(): VaryOwner {
 		persist(request) {
 			const vid = slot.vids.get(request);
 			const model = slot.current;
+			if (vid?.withdrawn === true && model !== null)
+				return [
+					{
+						name: VID_COOKIE,
+						value: '',
+						maxAge: 0,
+						httpOnly: true,
+						sameSite: 'lax',
+						path: '/',
+						why: 'cleanup'
+					}
+				];
 			if (vid === undefined || !vid.minted || vid.value === undefined || model === null) return [];
 			return [
 				{

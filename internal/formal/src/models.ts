@@ -4569,7 +4569,9 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/server/request-model.ts',
 			'packages/postrender/src/edge/walk.ts'
 		],
-		states: 1460,
+		// 2036 (was 1460) since a visit may carry an `og-vid` the browser kept: the states it added
+		// are the visits whose sent id is used, or deleted, under the mint rule's consent.
+		states: 2036,
 		constants: { Sites: '{"edge", "origin"}' },
 		invariants: [
 			'LayerExclusive',
@@ -4580,6 +4582,8 @@ export const MODELS: readonly Model[] = [
 			'KeyIsEdgeKey',
 			'MintOnlyWithConsent',
 			'LogOnlyWithConsent',
+			'UseOnlyWithConsent',
+			'WithdrawnIdDeleted',
 			'HoldoutChangeWarned',
 			'TrafficIndependent'
 		],
@@ -4642,6 +4646,16 @@ export const MODELS: readonly Model[] = [
 				name: 'vid_logged_without_consent',
 				breaks: 'LogOnlyWithConsent',
 				what: "the edge's record names `og-vid` whatever the mint rule says, so a visitor who withdrew consent is still logged by id (F28)"
+			},
+			{
+				name: 'sent_vid_used_without_consent',
+				breaks: 'UseOnlyWithConsent',
+				what: 'an `og-vid` the browser sends is hashed whatever the mint rule says, so a visitor who withdrew consent is still bucketed by id, at origin and at the edge'
+			},
+			{
+				name: 'withdrawn_vid_kept',
+				breaks: 'WithdrawnIdDeleted',
+				what: "origin's answer leaves a withdrawn visitor's `og-vid` in the browser, so the id comes back on every request after consent is gone"
 			},
 			{
 				name: 'traffic_shares_split_salt',

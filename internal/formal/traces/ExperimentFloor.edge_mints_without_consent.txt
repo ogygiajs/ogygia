@@ -10,4 +10,4 @@ It breaks MintOnlyWithConsent.
      rule = "consent"
 2. Becomes.
      last: [kind |-> "none"]
-       -> [kind |-> "visit", at |-> "edge", holds |-> FALSE, minted |-> TRUE, logged |-> FALSE]
+       -> [kind |-> "visit", at |-> "edge", sent |-> FALSE, holds |-> FALSE, minted |-> TRUE, used |-> FALSE, cleared |-> FALSE, logged |-> FALSE]

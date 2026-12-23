@@ -10,4 +10,4 @@ It breaks LogOnlyWithConsent.
      rule = "consent"
 2. Becomes.
      last: [kind |-> "none"]
-       -> [kind |-> "visit", at |-> "edge", holds |-> FALSE, minted |-> FALSE, logged |-> TRUE]
+       -> [kind |-> "visit", at |-> "edge", sent |-> FALSE, holds |-> FALSE, minted |-> FALSE, used |-> FALSE, cleared |-> FALSE, logged |-> TRUE]

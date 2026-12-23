@@ -927,7 +927,9 @@ class OgygiaHandle {
 			const stored = await store.page?.(ctxs[at]!);
 			if (stored) return stored;
 		}
-		const answer = post ? await islands.render_batch(event) : await islands.render_region(event);
+		const answer = post
+			? await islands.render_batch(event)
+			: CookieCarry.send(event, await islands.render_region(event));
 		note_region_answer(event.url.pathname, answer, event.url.searchParams.has('smax'));
 		if (store === null) return answer;
 		const cc = answer.headers.get('cache-control');

@@ -355,7 +355,7 @@ function fields(r: Read): Omit<LogFields, 'rid' | 'kind'> {
 	return {
 		cache: r.cache,
 		depth: r.w.walk.length,
-		vid: r.w.vid?.consented ? r.w.vid.value : null,
+		vid: r.w.vid?.value ?? null,
 		purpose: r.purpose,
 		a: r.w.usedEntry ? r.a : null,
 		key: r.key,

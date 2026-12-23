@@ -6,6 +6,8 @@ import { trace_reads } from './read-trace.ts';
 import { vary_key } from './vary-key.ts';
 import { memory_backend } from './vary-memory.ts';
 import { app_stores } from './app-stores.ts';
+import { CookieCarry } from './cookie-carry.ts';
+import { live_event } from './live-event.ts';
 import { ticket_answer, type vary_stores, type CoreVaryStore } from './vary-store.ts';
 
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -110,12 +112,18 @@ export class RegionCache {
 		const { key, ttl } = cache;
 		const open_flight_render = (t: Ticket<RegionRender>, render_signal: AbortSignal): void => {
 			const work = (async () => {
+				const event = live_event();
+				const writes = CookieCarry.writes(event);
 				const { reads, value } = trace_reads(() => render_body(render_signal));
 				const html = await value;
 				const answer = html === null ? null : { html, ttl };
 				if (!ticket_answer(t, { value: answer })) return;
-				const kept = answer !== null && entry_weight(answer.html) <= MAX_BYTES ? answer : null;
-				const unkeyed = unkeyed_read(reads, key);
+				const wrote = CookieCarry.writes(event) > writes ? 'cookies.set' : null;
+				const kept =
+					answer !== null && wrote === null && entry_weight(answer.html) <= MAX_BYTES
+						? answer
+						: null;
+				const unkeyed = wrote ?? unkeyed_read(reads, key);
 				await t.settle(kept, { perVisitor: unkeyed, varies: reads.varies }, []);
 			})();
 			work.then(noop, (error: unknown) => ticket_answer(t, { error }));
@@ -200,7 +208,9 @@ async function render_alone(
  * no vary is one entry, kept for `ttl` seconds from its landing; one that read a keyed vary is kept
  * once per value of the varies it read, and served only to a call with those values. The cache is
  * bounded: 64 MB of HTML and 500 entries (each weighs at least its share of the bytes), least
- * recently used first out. A null render is shared while it flies and never kept.
+ * recently used first out. A null render is shared while it flies and never kept. A render that
+ * wrote a cookie (`cookies.set`) is its visitor's: never kept, and never shared with a call that
+ * joined it (that call renders on its own, and writes its own cookie).
  *
  * One render per key in flight (#244): a call for a key that is rendering joins that render. A
  * render that fails fails every call that joined it, and is not kept. Each call joins with its own
@@ -215,7 +225,7 @@ async function render_alone(
  * @param report told what happened: `hit` (served without rendering: the memo, or the render in
  *   flight it joined), `miss` (rendered and stored), `none` (not cached: a dynamic hole, a render
  *   too heavy to keep, a null render, a render that failed, or a copy rendered because the joined
- *   render read what the key does not cover).
+ *   render read what the key does not cover). A render that wrote a cookie is `none` too.
  * @param signal aborts when this call's request has gone: it leaves the render, and gives up with
  *   the signal's reason.
  */

@@ -83,7 +83,8 @@ const flush = async () => {
 
 /** A visitor's id: `k1` in lane 0, held at 50 %, split into the treatment; `k2` in lane 1, not
  *  held, split into the treatment. */
-/** A mint rule no rig request meets: a visitor with no `og-vid` gets none. */
+/** A mint rule no rig request without an `og-vid` meets: such a visitor gets none (a request with
+ *  one carries the consent that keeps it). */
 const NO_CONSENT = { days: 400, requires: { cookie: 'og-consent' } };
 
 const ID: Record<string, string> = (() => {
@@ -235,7 +236,10 @@ class Rig {
 				this.t = testRequest(this.world.flags, {
 					url: url.href,
 					...(ID[step.w] ? { browser: ID[step.w] } : {}),
-					cookies: og_a === undefined ? {} : { 'og-a': og_a },
+					cookies: {
+						...(ID[step.w] ? { 'og-consent': 'yes' } : {}),
+						...(og_a === undefined ? {} : { 'og-a': og_a })
+					},
 					now: this.past ? END : END - 60_000,
 					...(step.c === 'control' ? { hop: { [VARY]: 'control' } } : {})
 				});

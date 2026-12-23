@@ -47,6 +47,8 @@ Core keeps a list of what each render read, and one for the whole request. Plugi
 
 If one render reads the same vary twice and gets two different values, neither value describes the render. That vary becomes per-visitor, named `<vary> twice`.
 
+Your own code's reads of the request, such as `event.cookies.get`, a personal header, `locals` or the client address, are watched only where something might keep the render: a page, once a page store is wired, and a server island with a `maxAge`. Anywhere else nothing keeps the render, so those reads aren't noted, and `reads.perVisitor` doesn't name them. A vary an owner records, like a flag, is noted everywhere.
+
 ## Listed cookies and headers
 
 Most cookies are about one visitor, so a render that reads a cookie is per-visitor by default. Some aren't. A `locale` or `currency` cookie has a handful of values, and everyone with the same value should get the same page. List cookies like that in `vary.cookies`, and headers like that in `vary.headers`. A render that reads a listed one is kept once per value, and a request with the same value gets that copy.
@@ -200,6 +202,14 @@ og-vid=<id>; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax; Secure
 
 The `vid` option sets how long the cookie lives (`days`, 400 by default, the most a browser keeps a cookie) and the consent it needs. With `requires`, core mints an id only when that cookie is present, with that `value` if you give one. Without consent nothing is minted, and an owner that buckets by the browser id gets none.
 
+Consent counts on every request, not only the first. When a visitor withdraws it, their browser still sends the `og-vid` it was given. Core ignores that id, so `browserId` returns `undefined`, and the next response an owner asked for it on deletes the cookie with the same attributes it was set with:
+
+```txt
+og-vid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure
+```
+
+That response is `private, no-store`, like any response that sets a cookie. A response no owner asked for the id on leaves the cookie alone.
+
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
 
@@ -210,6 +220,8 @@ export const handle = ogygia.handle({
   }
 });
 ```
+
+Two first requests that leave the browser at the same time, such as a page and its server islands, each carry no `og-vid`, so each mints its own id, and the browser keeps whichever cookie arrives last. Every response is right about the id it was given, so a visitor may see one variant on their first view and another on the next. Only an id minted before the request reaches your server removes the race, which is what an edge function in front of it can do.
 
 An edge function that mints the id itself writes the same line with `vidLine(value, days)` from `ogygia/edge-cookie`. That module has no imports, so it fits in an edge bundle. `VID_COOKIE` is the cookie's name.
 

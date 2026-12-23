@@ -104,9 +104,6 @@ export interface Vid {
 	readonly value: string;
 	readonly minted: boolean;
 	readonly days: number;
-	/** The og-vid source's mint rule holds: no consent cookie named, or it equals its value. Only
-	 *  then may a log record name `value`. */
-	readonly consented: boolean;
 }
 
 export type EdgeCache = 'hit' | 'stale' | 'origin' | 'bypass' | 'error';
@@ -159,16 +156,17 @@ const consent_holds = (req: EdgeRequest, rule: MintRule | undefined): boolean =>
 	return got !== undefined && (need.value === undefined || got === need.value);
 };
 
-/** The cookie's id; else a fresh id when `rule` is given and its consent cookie matches; else
- *  null. Every og-vid member of one og-vary carries the same rule, so deciding at the first one
- *  decides for all. */
+/** Null unless the rule's consent cookie matches (or it names none); then the cookie's id, else a
+ *  fresh id when `rule` is given, else null. A sent id is ignored without consent, as origin
+ *  ignores it: its key is `''`, and no record names it. Every og-vid member of one og-vary carries
+ *  the same rule, so deciding at the first one decides for all. */
 export function vidOf(req: EdgeRequest, host: EdgeHost, rule?: MintRule): Vid | null {
-	const consented = consent_holds(req, rule);
+	if (!consent_holds(req, rule)) return null;
 	const sent = req.cookie(VID_COOKIE);
 	if (sent !== undefined && VID_RE.test(sent))
-		return { value: sent, minted: false, days: rule?.days ?? 0, consented };
-	if (rule === undefined || !consented) return null;
-	return { value: host.random(VID_BYTES), minted: true, days: rule.days, consented: true };
+		return { value: sent, minted: false, days: rule?.days ?? 0 };
+	if (rule === undefined) return null;
+	return { value: host.random(VID_BYTES), minted: true, days: rule.days };
 }
 
 /** The `og-fresh` entry for one resource: its `og.r.` hash. */
