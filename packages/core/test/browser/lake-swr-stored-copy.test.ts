@@ -6,7 +6,7 @@ import { afterEach, expect, inject, test } from 'vitest';
 import { from_b64 } from './b64.ts';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../../src/runtime/frame-store.ts';
-import { lake_state } from '../../src/runtime/lakes.ts';
+import { hold, lake_state, release } from '../../src/runtime/lakes.ts';
 
 const real_fetch = window.fetch;
 afterEach(() => {
@@ -138,3 +138,44 @@ test("a stored page's swr lake whose refresh answers keepFallback() after its is
 		'the kept copy is the markup the lake connected with, not the island that woke'
 	).toBe(false);
 });
+
+test.each([
+	['answers keepFallback()', 204],
+	['fails for good', 500]
+] as const)(
+	"a stored page's swr lake inside a sleeping host, whose refresh %s, keeps its server markup as its copy when the host wakes",
+	async (_, status) => {
+		const out: ((r: Response) => void)[] = [];
+		window.fetch = () => new Promise<Response>((resolve) => out.push(resolve));
+		stored();
+		const entry = `lake-swr-stored-hosted-${status}`;
+		// the host never wakes on its own (below the fold); the test plays its hydrate with hold/release
+		document.body.innerHTML = `<div style="height:20000px"></div><ogygia-region wake="visible" entry="/never-loaded-host.js" data-host>${lake(island(), entry)}</ogygia-region>`;
+		bootDev();
+		await expect.poll(() => out.length, { timeout: 5_000 }).toBe(1);
+		const inner = document.querySelector(`[entry="${entry}"] ${ISLAND}`)!;
+		// every try answers `status` (a 500 is tried again until the tries run out)
+		const answered = new Set<number>();
+		await expect
+			.poll(
+				() => {
+					out.forEach((reply, i) => {
+						if (answered.has(i)) return;
+						answered.add(i);
+						reply(new Response(status === 204 ? null : '', { status }));
+					});
+					return inner.hasAttribute('data-hydrated');
+				},
+				{ timeout: 15_000, message: 'the island wakes once the refresh ends without an answer' }
+			)
+			.toBe(true);
+		const host = document.querySelector('[data-host]')!;
+		release(host, hold(host));
+		const copy = copy_of(entry);
+		expect(copy?.querySelector(ISLAND), 'the lake keeps a copy with its island').toBeTruthy();
+		expect(
+			copy!.querySelector(ISLAND)!.hasAttribute('data-hydrated'),
+			'the kept copy is the markup the lake connected with, not the island that woke'
+		).toBe(false);
+	}
+);
