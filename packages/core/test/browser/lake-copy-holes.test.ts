@@ -4,10 +4,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../../src/runtime/frame-store.ts';
-import { hold, release } from '../../src/runtime/lakes.ts';
+import { hold, lake_state, release } from '../../src/runtime/lakes.ts';
 
 const real_fetch = window.fetch;
+/** Fetches a test left hanging, failed at its end so none holds a download slot into the next. */
+const hung: ((e: Error) => void)[] = [];
 afterEach(() => {
+	for (const fail of hung.splice(0)) fail(new TypeError('Failed to fetch'));
 	window.fetch = real_fetch;
 	document.body.innerHTML = '';
 	_reset();
@@ -26,7 +29,7 @@ function serve(hole_id: string) {
 		const url = String(input instanceof Request ? input.url : input);
 		if (url.includes(hole_id)) {
 			state.hole_fetches++;
-			if (state.hang) return new Promise<Response>(() => {});
+			if (state.hang) return new Promise<Response>((_, fail) => hung.push(fail));
 			return Promise.resolve(html(`<div data-testid="hole">FILLED${state.hole_fetches}</div>`));
 		}
 		return new Promise<Response>((r) => state.lake_out.push(r));
@@ -100,4 +103,51 @@ test("a hosted cache lake whose hole filled before its host woke paints the hole
 		box.querySelector(HOLE)?.textContent,
 		"the remount paints the hole's answer, not its fallback"
 	).toBe('FILLED1');
+});
+
+/** The lake's kept copy, in a detached element to query. */
+const copy_of = (entry: string): HTMLElement => {
+	const box = document.createElement('div');
+	box.append(lake_state.lake_cache.peek(entry)!.frag.cloneNode(true));
+	return box;
+};
+
+test("a hole inside a lake inside a lake puts its answer into both lakes' copies", async () => {
+	serve('copyhole03');
+	document.body.innerHTML = `<ogygia-region wake="none" remount="cache" entry="lake-copy-outer"><p>outer</p><ogygia-region wake="none" remount="cache" entry="lake-copy-inner">${hole_of('copyhole03')}</ogygia-region></ogygia-region>`;
+	bootDev();
+	await expect
+		.poll(() => document.querySelector('[data-testid="hole"]')?.textContent, { timeout: 5_000 })
+		.toBe('FILLED1');
+	expect(copy_of('lake-copy-inner').querySelector(HOLE)?.textContent, 'the inner copy').toBe(
+		'FILLED1'
+	);
+	expect(copy_of('lake-copy-outer').querySelector(HOLE)?.textContent, 'the outer copy').toBe(
+		'FILLED1'
+	);
+});
+
+test("a hole a lake's refresh drops is not in its copy", async () => {
+	const s = serve('copyhole04');
+	const entry = 'lake-copy-dropped';
+	const lake = (inner: string) =>
+		`<ogygia-region wake="none" remount="swr" when="load" entry="${entry}" endpoint="/__ogygia__?id=copylake04&props=W3t9XQ&exp=9999999999&sig=stub">${inner}</ogygia-region>`;
+	document.body.innerHTML = lake(`<p>server</p>${hole_of('copyhole04')}`);
+	bootDev();
+	await expect
+		.poll(() => document.querySelector('[data-testid="hole"]')?.textContent, { timeout: 5_000 })
+		.toBe('FILLED1');
+	document.body.innerHTML = '';
+	await new Promise((r) => setTimeout(r, 50));
+	const box = document.createElement('div');
+	box.innerHTML = lake('');
+	document.body.append(box);
+	await expect.poll(() => s.lake_out.length, { timeout: 5_000 }).toBe(1);
+	s.lake_out[0](html('<p>fresh</p>'));
+	await expect
+		.poll(() => box.firstElementChild!.hasAttribute('data-revalidated'), { timeout: 5_000 })
+		.toBe(true);
+	const copy = copy_of(entry);
+	expect(copy.querySelector('p')?.textContent, "the copy is the refresh's answer").toBe('fresh');
+	expect(copy.querySelector(HOLE), 'the dropped hole is not in the copy').toBeNull();
 });
