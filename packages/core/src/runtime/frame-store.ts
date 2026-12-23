@@ -12,7 +12,7 @@ import { plainFlights } from '@ogygia/machine';
 import { DISPOSE, rootLife } from '@ogygia/machine';
 import type { RunOf } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { older_by, stands_at, type DropWhy, type Frame } from '../frame.ts';
+import { older_by, stands_at, type DropWhy, type Frame, type FrameOrder } from '../frame.ts';
 import type { VerifiedHtml } from './html-sink.ts';
 import { watch, notify, watcher_count } from '../ref-watch.ts';
 
@@ -95,11 +95,17 @@ type Store = {
 	flights: FrameFlights;
 	answers: ReturnType<typeof answer_definition>;
 	parts: ReturnType<typeof part_definition>;
+	/** The page on screen's own stamp (`page_ticket`). */
+	page: { of: unknown; v: number } | null;
 };
 
 const STORE_KEY = '__ogygia_frame_store__';
+/** The page on screen, as the boot names it (./frames.ts `install`): the boot's, so it outlasts a
+ *  store and is one for every copy of this module. */
+const PAGE_KEY = '__ogygia_frame_page__';
 const store_host = (typeof globalThis !== 'undefined' ? globalThis : {}) as {
 	[STORE_KEY]?: Store;
+	[PAGE_KEY]?: () => unknown;
 };
 
 function store(): Store {
@@ -135,7 +141,8 @@ function make_store(): Store {
 		entries,
 		flights: frames,
 		answers: answer_definition(),
-		parts: part_definition()
+		parts: part_definition(),
+		page: null
 	};
 }
 
@@ -148,9 +155,47 @@ function shown_of(e: Entry): Shown | null {
  *  takes one when it is asked for, and a channel that writes from elsewhere (a streamed or mutation
  *  frame) when it writes. */
 export function stamp(): number {
-	const w = store().world;
-	w.bump();
-	return w.stamp();
+	const s = store();
+	page_ticket();
+	s.world.bump();
+	return s.world.stamp();
+}
+
+/** The boot names the page on screen, so the store knows where each page's stamps begin. */
+export function follow_page(page_of: () => unknown): void {
+	const s = store();
+	store_host[PAGE_KEY] = page_of;
+	// @why the stamps taken before the boot named the page (an answer decoded as the page loads) are that page's own, so the page it names first keeps their start (test: test/browser/live-put-back-store.test.ts › a held value that came with the page loses to a fetch the page asked before it reached its region)
+	if (s.page !== null && s.page.of === null) s.page.of = page_of();
+}
+
+/** The page on screen's own stamp, taken as it began: an answer that came with the page stands here,
+ *  after every answer of the pages before it and before any fetch this page asked. */
+function page_ticket(): number {
+	const s = store();
+	const of = store_host[PAGE_KEY]?.() ?? null;
+	if (s.page === null || s.page.of !== of) {
+		s.world.bump();
+		s.page = { of, v: s.world.stamp() };
+	}
+	return s.page.v;
+}
+
+/**
+ * Hands HTML that no write judged yet (a held value that came without one) to its address's store
+ * once, and returns the order it stands at. One that came with the page stands at the page's ticket,
+ * so a fetch the page asked beats it unless its data is older; one made since (a region's next value)
+ * takes a new ticket. Either way the store judges it as it judges any answer.
+ */
+export function judge(
+	a: string,
+	html: VerifiedHtml,
+	d: number | undefined,
+	came: 'with the page' | 'since'
+): FrameOrder {
+	const order = { v: came === 'since' ? ticket(a) : page_ticket(), d };
+	write({ a, ...order, html });
+	return order;
 }
 
 /** Where an answer asked for now stands at an address: a new stamp, its entry made. External

@@ -12,7 +12,10 @@ exports[`held baked value created fresh 1`] = `
     "h": 1
    },
    "html": "<b>baked</b>",
-   "url": "/__ogygia__?id=held-a"
+   "url": "/__ogygia__?id=held-a",
+   "written": {
+    "v": 1
+   }
   }
  ],
  "console": []
@@ -87,7 +90,10 @@ exports[`held live value with only children 1`] = `
     "h": 1
    },
    "html": "<b>live</b>",
-   "url": "/__ogygia__?id=held-a"
+   "url": "/__ogygia__?id=held-a",
+   "written": {
+    "v": 1
+   }
   }
  ],
  "console": []
@@ -129,7 +135,10 @@ exports[`held promise 1`] = `
     "h": 1
    },
    "html": "<b>late</b>",
-   "url": "/__ogygia__?id=held-a"
+   "url": "/__ogygia__?id=held-a",
+   "written": {
+    "v": 1
+   }
   }
  ],
  "console": []

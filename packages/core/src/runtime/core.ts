@@ -1511,6 +1511,14 @@ class OgygiaRegion extends HTMLElement {
 	 */
 	async applyLive(desc: LiveTick): Promise<void> {
 		if (!(HAS & F_FRAMES) || !(HAS & F_LIVE)) return say_program_missing(desc.id, 'live');
+		// @why a static tick shows what its address's store holds, so the store judges each tick once: one no write judged yet is handed to it now, as the region's first value (it came with the page) or a later one (made since), and a judged one never again, which would bring back an answer the store moved past or let go (test: test/browser/live-put-back-store.test.ts › every static held region at one address shows what the store holds once idle, whether its tick went through the store or not)
+		if (desc.url && !(desc.hydrate && desc.module) && !desc.written)
+			desc.written = (frames as unknown as SourceFrames).judge(
+				frameAddress(desc.url),
+				vouch_remote_answer(desc.html),
+				undefined,
+				this.#live_last === null ? 'with the page' : 'since'
+			);
 		this.#live_last = desc;
 		$await(this.#box.ask((turn) => this.#apply_live(desc, turn)));
 	}
@@ -1522,13 +1530,6 @@ class OgygiaRegion extends HTMLElement {
 	}
 
 	async #apply_live(desc: LiveTick, turn: Turn): Promise<void> {
-		if (HAS & F_FRAMES && desc.url && !(desc.hydrate && desc.module) && !desc.written) {
-			const a = frameAddress(desc.url);
-			const v = frames.ticket(a);
-			// @why a static tick shows what its address's store holds, so the store judges every tick once: one that never went through it is written now, and a judged one is never written again, which would bring back an answer the store moved past or let go (test: test/browser/live-put-back-store.test.ts › every static held region at one address shows what the store holds once idle, whether its tick went through the store or not)
-			(frames as unknown as SourceFrames).write({ a, v, html: vouch_remote_answer(desc.html) });
-			desc.written = { v };
-		}
 		let core = loaded_core;
 		if (core === null)
 			try {

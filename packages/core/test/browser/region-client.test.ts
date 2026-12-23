@@ -16,6 +16,7 @@ import { setInLake, setInLiveSnippet } from '../../src/context.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 import { publish_kit_hydrates } from '../../src/runtime/kit-boot.ts';
 import { mark_written } from '../../src/frame.ts';
+import { _reset } from '../../src/runtime/frame-store.ts';
 import RegionSet from '../_fixtures/RegionSet.svelte';
 import { normalize_hashes } from '../_normalize-hashes.ts';
 import { region_props } from '../_region-settings.ts';
@@ -96,6 +97,7 @@ afterAll(() => {
 afterEach(() => {
 	document.body.innerHTML = '';
 	lived.length = 0;
+	_reset();
 	runtime_session.kit_page = undefined;
 	vi.restoreAllMocks();
 });

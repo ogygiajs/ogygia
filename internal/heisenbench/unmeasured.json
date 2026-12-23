@@ -7921,6 +7921,10 @@
 			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
 		},
 		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > #order",
+			"reason": "browser only: the order a held live value stands at in its address's store, read once per value and judged by the store at most once (frame-store judge, benched in packages/core/bench/runtime.bench.ts); test/browser/live-value-judged.test.ts runs it"
+		},
+		{
 			"id": "packages/core/src/region-parts/plan.svelte.ts > RegionPlan > set arm",
 			"reason": "a setter Svelte writes for a $derived class field; Region only reads the field, never assigns it"
 		},
