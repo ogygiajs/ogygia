@@ -344,6 +344,77 @@ describe('the read (§5.2)', () => {
 	});
 });
 
+describe('a per-visitor decision and the answer cache headers', () => {
+	/** An adapter that decides from a visitor cookie, as an evaluator with consent logic would. */
+	function cookie_adapter(seen: string[] = []) {
+		return defineAdapter({
+			name: 'experiences',
+			cookies: ['app_vid', 'consent-cookie'],
+			decide: {
+				local: true,
+				needs: 'none',
+				handles: { prefix: 'exp-' },
+				run: (queries, _ctx, io) =>
+					Object.fromEntries(
+						queries.map((q) => {
+							const consent = io.cookie('consent-cookie');
+							seen.push(String(consent));
+							return [q.name, consent === 'yes' ? q.variants[1]! : q.variants[0]!];
+						})
+					)
+			}
+		});
+	}
+	const hero = (flags: ReturnType<typeof defineFlags>, sticky: boolean) =>
+		flags.assignment({
+			name: 'exp-hero',
+			sticky,
+			variants: [
+				{ id: 'control', weight: 100 },
+				{ id: 'treat', weight: 0 }
+			]
+		});
+
+	test('a non-sticky assignment decided from a visitor cookie makes an app-public page private', async () => {
+		const seen: string[] = [];
+		const flags = defineFlags({ id: 'pv-a', adapters: [cookie_adapter(seen)] });
+		const t = testRequest(flags, { browser: 'browser-1', cookies: { 'consent-cookie': 'yes' } });
+		expect((await flags.read(t.event, { x: hero(flags, false) })).x).toBe('treat');
+		expect(seen).toEqual(['yes']);
+		expect(t.varies().get('flag@pv-a:exp-hero')).toBeNull();
+		const cc = t.headers().get('cache-control')!;
+		expect(cc).toMatch(/^private\b/);
+		expect(cc).not.toMatch(/public|s-maxage/);
+	});
+
+	test('a per-visitor page stays private when a page store refused it', async () => {
+		const flags = defineFlags({ id: 'pv-b', adapters: [cookie_adapter()] });
+		const t = testRequest(flags, { browser: 'browser-1', cookies: { 'consent-cookie': 'yes' } });
+		await flags.read(t.event, { x: hero(flags, false) });
+		instance_of(flags).app.facts(t.event.request).grant = 'refused';
+		const cc = t.headers().get('cache-control')!;
+		expect(cc).toMatch(/^private\b/);
+		expect(cc).not.toMatch(/public|s-maxage/);
+	});
+
+	test('a QA override on a sticky assignment makes an app-public page private', async () => {
+		const flags = defineFlags({
+			id: 'pv-c',
+			adapters: [overrides({ secret: SECRET }), cookie_adapter()]
+		});
+		const a = hero(flags, true);
+		const t = testRequest(flags, {
+			browser: 'browser-1',
+			qa: { set: [{ name: 'exp-hero', variant: 'treat' } as never] }
+		});
+		expect((await flags.read(t.event, { x: a })).x).toBe('treat');
+		expect(t.decisions()[0]).toMatchObject({ by: 'override', recomputable: false });
+		const cc = t.headers().get('cache-control')!;
+		expect(cc).toMatch(/^private\b/);
+		expect(cc).not.toMatch(/public|s-maxage/);
+	});
+});
+
 describe('views and exposures (§15)', () => {
 	test('exposures are still sent after the handle is made again, as a dev reload of the hooks does', async () => {
 		vi.useFakeTimers();
