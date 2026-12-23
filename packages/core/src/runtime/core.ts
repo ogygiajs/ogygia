@@ -1122,6 +1122,10 @@ class OgygiaRegion extends HTMLElement {
 			this.#answered('kept', address);
 			if (!is_awake(this)) this.setAttribute('data-hydrated', '');
 			this.setAttribute(OG_KEPT, '');
+			if (HAS & F_LAKES) {
+				lakes.mark_frozen_settled(this);
+				lakes.after_html_swap(this, {}, () => this.#wake_waiting_regions());
+			}
 			this.#adopt_renewed();
 			this.dispatchEvent(new CustomEvent('ogygia:server', { bubbles: true }));
 			return;
@@ -1200,6 +1204,8 @@ class OgygiaRegion extends HTMLElement {
 			if (import.meta.env.DEV) {
 				warn('region_endpoint_foreign', { endpoint });
 			}
+			if (HAS & F_LAKES)
+				lakes.after_fetch_exhausted(this, { revalidate }, () => this.#wake_waiting_regions());
 			return;
 		}
 		if (!this.#fetch_started) this.#fetch_started = clock.mono();

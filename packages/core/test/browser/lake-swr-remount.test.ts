@@ -116,3 +116,65 @@ test('a remounted swr lake whose refresh fails after its address answered keepFa
 		})
 		.toBe(true);
 });
+
+test('the islands inside a remounted swr lake wake when its refresh answers keepFallback()', async () => {
+	const calls: string[] = [];
+	window.fetch = async (input) => {
+		calls.push(String(input));
+		return new Response(null, { status: 204 });
+	};
+	document.body.innerHTML = lake(island());
+	bootDev();
+	await expect
+		.poll(() => document.querySelector(`${ISLAND}[data-hydrated]`) !== null, { timeout: 5_000 })
+		.toBe(true);
+	document.body.innerHTML = '';
+	await new Promise((r) => setTimeout(r, 50));
+	const box = document.createElement('div');
+	box.innerHTML = lake('');
+	document.body.append(box);
+	const remounted = box.querySelector('ogygia-region')!;
+	await expect.poll(() => calls.length, { timeout: 5_000 }).toBe(1);
+	await expect.poll(() => remounted.hasAttribute('data-og-kept'), { timeout: 5_000 }).toBe(true);
+	expect(lake_state.lake_settled(remounted), 'the kept copy is what the lake shows').toBe(true);
+	const inner = remounted.querySelector(ISLAND)!;
+	expect(inner, 'the remounted lake shows its kept island').not.toBeNull();
+	await expect
+		.poll(() => inner.hasAttribute('data-hydrated'), {
+			timeout: 5_000,
+			message: 'the island inside woke once the kept answer settled the lake'
+		})
+		.toBe(true);
+});
+
+test('the islands inside a remounted swr lake wake when its refresh cannot be asked', async () => {
+	const calls: string[] = [];
+	window.fetch = async (input) => {
+		calls.push(String(input));
+		return new Response(island(), { status: 200, headers: { 'content-type': 'text/html' } });
+	};
+	const foreign = `https://elsewhere.example${ENDPOINT}`;
+	const foreign_lake = (inner: string) =>
+		`<ogygia-region wake="none" remount="swr" when="load" entry="lake-swr-foreign" endpoint="${foreign}">${inner}</ogygia-region>`;
+	document.body.innerHTML = foreign_lake(island());
+	bootDev();
+	await expect
+		.poll(() => document.querySelector(`${ISLAND}[data-hydrated]`) !== null, { timeout: 5_000 })
+		.toBe(true);
+	document.body.innerHTML = '';
+	await new Promise((r) => setTimeout(r, 50));
+	const box = document.createElement('div');
+	box.innerHTML = foreign_lake('');
+	document.body.append(box);
+	const remounted = box.querySelector('ogygia-region')!;
+	const inner = remounted.querySelector(ISLAND)!;
+	expect(inner, 'the remounted lake shows its kept island').not.toBeNull();
+	await expect
+		.poll(() => inner.hasAttribute('data-hydrated'), {
+			timeout: 5_000,
+			message: 'an endpoint off the page origin is never asked, so the lake settles on its copy'
+		})
+		.toBe(true);
+	expect(lake_state.lake_settled(remounted)).toBe(true);
+	expect(calls, 'nothing is fetched from another origin').toHaveLength(0);
+});
