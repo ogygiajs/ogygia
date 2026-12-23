@@ -1,0 +1,54 @@
+IslandCodeLoad, with the planted bug jumps_unasked: after a deploy, an island loads the current build's file without its own file failing first and without reading the map: it runs the new build's code on the old build's page, its own file never asked for
+It breaks OtherBuildOnlyNamed.
+
+1. It starts.
+     ld = <<"fresh", "fresh", "fresh">>
+     att = <<0, 0, 0>>
+     mk = 0
+     mp = "none"
+     cur = 1
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none", "none">>
+     del = {}
+     ev = <<0, 0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     rep = <<"none", "none">>
+     fl = <<"none", "none", "none">>
+     hurt = <<FALSE, FALSE>>
+     tg = <<1, 1>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE, FALSE>>
+     held = <<FALSE, FALSE>>
+     seen = <<0, 0>>
+2. Deploys.
+     cur: 1
+       -> 2
+     del: {}
+       -> 1..1
+3. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"load", "idle">>
+     asks: 0
+       -> 1
+     rep: <<"none", "none">>
+       -> <<"moved", "none">>
+     fl: <<"none", "none", "none">>
+       -> <<"none", "first", "none">>
+     tg: <<1, 1>>
+       -> <<2, 1>>
+4. Owed by.
+     ld: <<"fresh", "fresh", "fresh">>
+       -> <<"fresh", "loaded", "fresh">>
+     ph: <<"load", "idle">>
+       -> <<"woke", "idle">>
+     pl: <<"none", "none", "none">>
+       -> <<"none", "came", "none">>
+     ev: <<0, 0, 0>>
+       -> <<0, 1, 0>>
+     rep: <<"moved", "none">>
+       -> <<"woke", "none">>
+     fl: <<"none", "first", "none">>
+       -> <<"none", "none", "none">>
