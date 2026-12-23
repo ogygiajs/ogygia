@@ -56,7 +56,7 @@ export function stands_at(
 	return { v: over !== null && over.v > f.v ? over.v : f.v, d: f.d };
 }
 
-// @why a decoded value's order rides on the value as data, a symbol beside its brand, not beside it by identity: an app holds the value through a `$state` proxy or a copy, a new object that must still carry it; one key for every copy of this module, and never on the wire, as the encoder writes only the fields it names (test: test/browser/live-value-judged.test.ts › a decoded value put back through a $state proxy after the store moved past shows the store’s answer)
+// @why a decoded value's order rides on the value as data, a symbol beside its brand, not beside it by identity: an app holds the value through a `$state` proxy or a copy, a new object that must still carry it; one key for every copy of this module, and never on the wire, as the encoder writes only the fields it names (test: test/browser/live-value-judged.test.ts › after the store moved past shows the store’s answer)
 const WRITTEN: unique symbol = Symbol.for('ogygia.region.written') as never;
 
 /** Transport: `value`'s HTML was written to the frame store at `order`. */
