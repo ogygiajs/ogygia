@@ -10,7 +10,8 @@
 		"./sim": "./src/sim.ts",
 		"./html-fuzz": "./src/html-fuzz.ts",
 		"./html-fuzz/browser": "./src/html-fuzz-browser.ts",
-		"./macros-typed": "./src/macros-typed.ts"
+		"./macros-typed": "./src/macros-typed.ts",
+		"./anumana": "./src/anumana/server.ts"
 	},
 	"scripts": {
 		"check": "tsrs -p ."

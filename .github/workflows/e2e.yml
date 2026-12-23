@@ -545,9 +545,10 @@ jobs:
           path: .formal-pass
           key: formal-pass-${{ needs.plan.outputs.check_hash }}
 
-  # The anumana models (packages/machine/test/anumana): @ogygia/machine's real code in every order
-  # of events, whenever `check` runs. A job of its own on Node 26: anumana needs 26.4 and every other
-  # job runs 22, so machine's vitest config leaves the models out unless `OGYGIA_ANUMANA=1`.
+  # The anumana models (packages/{machine,postrender,router,image}/test/anumana): the real code in
+  # every order of events, whenever `check` runs. A job of its own on Node 26: anumana needs 26.4
+  # and every other job runs 22, so each package's vitest config leaves the models out unless
+  # `OGYGIA_ANUMANA=1`.
   # One file at a time: anumana spreads each model over workers of its own.
   anumana:
     name: anumana models
@@ -572,6 +573,28 @@ jobs:
 
       - name: The anumana models
         working-directory: packages/machine
+        run: pnpm exec vitest run --project anumana --no-file-parallelism
+        env:
+          OGYGIA_ANUMANA: '1'
+
+      # postrender's, router's and image's models load @ogygia/core's built entries
+      - name: Build core
+        run: pnpm turbo run build --filter=@ogygia/core...
+
+      - name: The anumana models of postrender
+        working-directory: packages/postrender
+        run: pnpm exec vitest run --project anumana --no-file-parallelism
+        env:
+          OGYGIA_ANUMANA: '1'
+
+      - name: The anumana models of router
+        working-directory: packages/router
+        run: pnpm exec vitest run --project anumana --no-file-parallelism
+        env:
+          OGYGIA_ANUMANA: '1'
+
+      - name: The anumana models of image
+        working-directory: packages/image
         run: pnpm exec vitest run --project anumana --no-file-parallelism
         env:
           OGYGIA_ANUMANA: '1'
