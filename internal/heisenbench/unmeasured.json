@@ -7181,6 +7181,18 @@
 			"reason": "browser only: one pass over the page's frozen regions to rank a lake among those sharing its identity, linear in frozen regions (a handful per page); lake-restore-count.test.ts runs it"
 		},
 		{
+			"id": "packages/core/src/runtime/lakes.ts > keeps_copy",
+			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth; proven in packages/core/test/browser/lake-copy-holes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/lakes.ts > keep_hole_answer",
+			"reason": "browser only: for each lake around a hole, one query of its kept copy's addressed regions and a clone of the hole's answer per match: lakes around the hole times regions in each copy; proven in packages/core/test/browser/lake-copy-holes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #keep_answers",
+			"reason": "browser only: after a lake's or hole's answer, each answered hole inside it fills the copies around it: holes inside times the regions in those copies; proven in packages/core/test/browser/lake-copy-holes.test.ts"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > page_reads_claimed > text",
 			"reason": "a build error's text, built once when two plugins claim seed shaping, then the build stops; constant work"
 		},
@@ -9783,14 +9795,6 @@
 		{
 			"id": "packages/core/src/runtime/live-program.ts > apply_live",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > listen_at",
-			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > LiveState > painted_at",
-			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and region-orderings.test.ts (#774)"
 		},
 		{
 			"id": "packages/core/src/runtime/live-program.ts > morph_live",
@@ -12427,6 +12431,14 @@
 		{
 			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
 			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > listen_at",
+			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > LiveState > painted_at",
+			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and region-orderings.test.ts (#774)"
 		}
 	]
 }
