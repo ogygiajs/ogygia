@@ -1,0 +1,57 @@
+---
+title: Valkey and Redis
+summary: 'valkey(client, { prefix? }) shares stored pages between processes on Valkey or Redis, through your own ioredis or node-redis client. valkeyBus(client, { name }) tells memory tiers about evicts.'
+related:
+  - postrender/stores
+  - postrender/recipes/multi-region
+---
+
+When several processes serve your app, they need one place to keep pages so an evict in one reaches all of them. If you already run Valkey or Redis, pass your client to `valkey()`:
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+import { valkey } from '@ogygia/postrender/valkey';
+import Redis from 'ioredis';
+import { env } from '$env/dynamic/private';
+
+export const store = postrender({
+  backend: valkey(new Redis(env.VALKEY_URL), { prefix: 'shop:' })
+});
+```
+
+ioredis and node-redis both work, and ogygia doesn't depend on either. The backend uses only `eval`. Every operation is one Lua script, so a conditional write and its index updates happen atomically.
+
+## Options {#options}
+
+| Option | Meaning |
+| --- | --- |
+| `prefix` | Put before every key it writes. Default `{og}:`. Change it when the database holds other data under that prefix. |
+
+Its caps are shared, atomic compare, strong, no lag, 512 MiB for the largest value, and native expiry. Valkey drops expired keys itself, and the store still checks `expires` on every read.
+
+Point it at one primary. A replica that answers reads lags behind the primary, and this backend doesn't declare a lag.
+
+## The bus {#bus}
+
+With a memory tier in each process in front of Valkey, an evict has to reach every process's memory. `valkeyBus(client, { name })` sends it over Valkey pub/sub, on the channel `og:bus:<name>`.
+
+```ts title=src/lib/server/postrender.ts
+import { memory, postrender, tiered } from '@ogygia/postrender';
+import { valkey, valkeyBus } from '@ogygia/postrender/valkey';
+import Redis from 'ioredis';
+import { env } from '$env/dynamic/private';
+
+const client = new Redis(env.VALKEY_URL);
+
+export const store = postrender({
+  name: 'shop',
+  backend: tiered([memory({ maxBytes: 32 * 1024 * 1024, ttl: 30 }), valkey(client)]),
+  +++bus: valkeyBus(client, { name: 'shop' })+++
+});
+```
+
+A connection in subscribe mode can't run anything else, so the bus opens a second one with `client.duplicate()` and closes it when the store closes.
+
+If subscribing fails, the store logs [`postrender_store_failed`](/e/postrender_store_failed). That process's memory tier then keeps evicted pages until their `ttl` ends, so keep that `ttl` short.
+
+The same backend can serve the [region render cache](/docs/core/vary-store#backends) too, so one Valkey covers both.

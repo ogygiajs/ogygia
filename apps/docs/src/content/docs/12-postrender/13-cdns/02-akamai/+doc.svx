@@ -1,0 +1,122 @@
+---
+title: Akamai
+summary: Serve your pages from Akamai with an EdgeWorker that puts each visitor's key in a PMUSER variable your property caches by. Origin grants with Edge-Control, purges by tag with Fast Purge, and proves each request with mTLS Edge Server to Origin.
+related:
+  - postrender/edges
+  - postrender/release-checklist
+---
+
+On Akamai, the edge half is an EdgeWorker. It works out which copy of a page this visitor should get and puts the key in `PMUSER_OG_KEY`. Your property includes that variable in the cache ID, so each copy is kept apart. On a miss the EdgeWorker forwards the key to origin as `og-key`, over mTLS Edge Server to Origin.
+
+To work out the key, the EdgeWorker reads nodes with sub-requests to a node URL under your islands endpoint, and Akamai caches those. Akamai's own ESI fills `stitch: 'edge'` server islands.
+
+## EdgeWorker {#edgeworker}
+
+```ts title=edgeworker/main.ts
+import { akamai } from '@ogygia/postrender/edge/akamai';
+import { decidePure, readEntry } from '@ogygia/flags/pure';
+
+const half = akamai({
+  tier: 'dynamic',
+  endpoint: '/__ogygia__',
+  programs: { flags: decidePure },
+  entries: { 'og-a': readEntry },
+  strip: ['utm_*', 'gclid']
+});
+
+export const onClientRequest = half.onClientRequest;
+export const onClientResponse = half.onClientResponse;
+```
+
+| Option | Meaning |
+| --- | --- |
+| `tier` | The EdgeWorkers resource tier: `'basic'`, `'dynamic'` or `'enterprise'`. Its sub-request count, 2, 4 or 10, is how many node lookups the EdgeWorker can make (`AKAMAI_SUBREQUESTS`). |
+| `endpoint` | The app's islands endpoint (`<base>/__ogygia__`). Origin answers node reads only under it. |
+| `programs`, `entries` | Interpreters and entry readers, as on [Cloudflare](/docs/postrender/cdns/cloudflare#worker). |
+| `strip` | Tracking parameters to leave out of the key. |
+
+The EdgeWorker sets these variables for your property to read:
+
+| Variable | Holds |
+| --- | --- |
+| `PMUSER_OG_KEY` | The key. Include it in the cache ID with `cacheKey.includeVariable`. |
+| `PMUSER_OG_BYPASS` | `1` when the request must skip the cache (an owner's bypass cookie, or `og-fresh`). |
+| `PMUSER_OG_SET` | The `og-vid` cookie line to set on the way out, when the EdgeWorker created one. |
+| `PMUSER_OG_DEPTH` | How many values the EdgeWorker read to build the key. |
+| `PMUSER_OG_VIEW` | The log record for DataStream 2, at most 1,000 bytes. |
+
+The key is at most 1,000 characters (`MAX_KEY_CHARS`). That's under Akamai's limit of 1,024 for a variable's name and value.
+
+Tracking parameters are left out of the key but still forwarded, because the EdgeWorker's query rewrite is UNVERIFIED. So a miss with `utm_source` reaches origin with a parameter you didn't list, and origin doesn't keep it. Nothing wrong is served. The next request without those parameters fills the edge.
+
+## Origin half {#origin}
+
+```ts title=src/lib/server/postrender.ts
+import { mtls, postrender } from '@ogygia/postrender';
+import { akamai } from '@ogygia/postrender/akamai';
+import { env } from '$env/dynamic/private';
+import { backend } from './backend';
+
+export const store = postrender({
+  backend,
+  edges: [
+    akamai({
+      purge: {
+        host: env.AKAMAI_HOST,
+        clientToken: env.AKAMAI_CLIENT_TOKEN,
+        clientSecret: env.AKAMAI_CLIENT_SECRET,
+        accessToken: env.AKAMAI_ACCESS_TOKEN
+      },
+      tier: 'dynamic',
+      cpCode: 123456,
+      +++maxFillMs: 120_000+++
+    })
+  ],
+  edgeOrigin: mtls({ pins: [env.AKAMAI_ORIGIN_CERT_PIN], via: 'socket' })
+});
+```
+
+| Option | Meaning |
+| --- | --- |
+| `purge` | EdgeGrid credentials for Fast Purge. They stay at origin. |
+| `tier` | The EdgeWorkers resource tier. |
+| `network` | `'production'` (default) or `'staging'`. |
+| `site` | The public site. |
+| `cpCode` | Also purged by CP code on `evict('all')` and on a deploy's build purge. Whether a tag purge reaches objects keyed by a variable set from sub-request content is UNVERIFIED. |
+| `maxFillMs` | Required. The longest the whole origin response can take, retries included. No API in this target's reach can read it, so you have to give it. |
+
+When origin lets Akamai keep an answer, it sends `edge-control: max-age=<seconds>` (with `, dca=esi` when the page has edge holes) and `edge-cache-tag`, with at most 128 tags of 128 bytes each. Akamai doesn't get either stale window from the page store.
+
+Purges go out 500 tags a call, 500 calls a minute.
+
+## Edge proof {#proof}
+
+Set up mTLS Edge Server to Origin with a certificate from your Keystore, and pin its SHA-256 in `edgeOrigin`.
+
+Run the EdgeWorker on every path that reaches that origin. Then no request arrives there with a client's own `og-*` headers.
+
+## Configuration checklist {#check}
+
+This target has no Akamai read API to work with, so its `check()` passes with `detail: 'checklist'`. Grants go to Akamai as soon as the store starts.
+
+That means you confirm the property settings yourself, with [`store.probe()`](/docs/postrender/debug#probe) and the [release checklist](/docs/postrender/release-checklist#akamai):
+
+- the cache ID includes `PMUSER_OG_KEY`;
+- `Edge-Control` takes precedence over the answer's `cache-control`;
+- the `Vary` header is removed before caching;
+- the node path refuses requests that aren't EdgeWorker sub-requests;
+- the log stream records every request, with no cookie field.
+
+## Views {#views}
+
+The record travels in `PMUSER_OG_VIEW`. Log it in a DataStream 2 custom field, and pass each batch of JSON lines to `store.views({ target: 'akamai', lines })`. A `cacheStatus` of `1` is an edge view, and `0` a trip to origin.
+
+The request id in each record is Akamai's own `reqId`, so a record can't be matched to origin's miss. That's why `stats().views.akamai.matched` is always `null`.
+
+The field names (`reqId`, `cacheStatus`, `reqPath`, `reqHost`, `statusCode`, `UA`, `reqTimeSec`, `customField`) are UNVERIFIED.
+
+## Limits
+
+- The basic tier allows only two node lookups.
+- There are no stale windows. A copy past its `max-age` is fetched again, and when origin is down, visitors see it.
+- A `stitch: 'edge'` hole that varies per visitor is cached once per value only where EdgeWorkers run on ESI fragments (UNVERIFIED). Elsewhere it's a small render at origin on each view.

@@ -256,8 +256,10 @@ const CONTENT_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/content/src/factory.ts'
 ]);
 
-/** The code postrender's rigs (EdgeWalk, KvsPublish) drive: the edge walk, the key grammar, the
- *  wire formats, origin's side of the edge, the purges and the KeyValueStore publisher. Their walks
+/** The code postrender's rigs (EdgeWalk, KvsPublish, StoredPage, PageFresh) and core's View rig
+ *  drive: the edge walk, the key grammar, the wire formats, origin's side of the edge, the purges,
+ *  the KeyValueStore publisher, the Cloudflare half, the page store's lookup, write and freshness
+ *  over core's vary store, and the log receiver with the record it reads. Their walks
  *  from where each planted bug forks and their walks told apart run only in `formal-rig`, so a
  *  change to it runs that job too. */
 const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
@@ -270,7 +272,13 @@ const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/postrender/src/purge.ts',
 	'packages/postrender/src/tags.ts',
 	'packages/postrender/src/kvs.ts',
-	'packages/postrender/src/targets/kvs-limits.ts'
+	'packages/postrender/src/targets/kvs-limits.ts',
+	'packages/postrender/src/edge/cloudflare-half.ts',
+	'packages/postrender/src/postrender.ts',
+	'packages/postrender/src/page-backend.ts',
+	'packages/postrender/src/fresh.ts',
+	'packages/postrender/src/views.ts',
+	'packages/postrender/src/edge/record.ts'
 ]);
 
 /** The code the late stream's rig (LateStream) drives: the router's streamed page, the router that

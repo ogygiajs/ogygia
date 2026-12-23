@@ -8,12 +8,15 @@ It breaks JoinOwnVariant.
      leaf = [a |-> -1, b |-> -1]
      fence = 0
      snap = <<-1, -1>>
+     by = [a |-> 0, b |-> 0, root |-> 0]
      on = <<0, 0>>
      w = <<"root", "root">>
      ph = <<"idle", "idle">>
      cleared = 0
+     pn = <<FALSE, FALSE>>
      ep = <<0, 0>>
      vec = <<"a", "a">>
+     pre = <<{}, {}>>
      fl = [a |-> 0, b |-> 0, root |-> 0]
      kept = [a |-> -1, b |-> -1]
      st = <<0, 0>>
@@ -48,6 +51,8 @@ It breaks JoinOwnVariant.
 6. Owed by.
      ph: <<"render", "get">>
        -> <<"put", "get">>
+     pn: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
      call: <<"none", "sent">>
        -> <<"sent", "sent">>
 7. Owed by.
@@ -60,6 +65,8 @@ It breaks JoinOwnVariant.
        -> TRUE
      leaf: [a |-> -1, b |-> -1]
        -> [a |-> 0, b |-> -1]
+     by: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 1, b |-> 0, root |-> 1]
      call: <<"sent", "landed">>
        -> <<"landed", "landed">>
 9. Owed by.

@@ -1,12 +1,24 @@
 /**
- * `@ogygia/postrender/testing` (§24.3): the conformance kit a backend runs in its own tests. It
- * registers vitest tests, so it is imported from a test file only.
+ * `@ogygia/postrender/testing` (§24.3, §18.7): the conformance kits a backend and an edge run in
+ * their own tests (they register vitest tests), the differential test, the emulator and its test
+ * certificate.
  *
  * @packageDocumentation
  */
 import { scope } from '@ogygia/machine';
 import { describe, expect, it } from 'vitest';
 import type { Backend, PageEntry, VaryEntry } from '../types.ts';
+
+export { TEST_EDGE_CERT, type TestCert } from './cert.ts';
+export { differential, type DifferentialOptions } from './differential.ts';
+export { edgeConformance, type EdgeConformanceOptions } from './edge-conformance.ts';
+export {
+	emulate,
+	type EmulateOptions,
+	type EmulatorProfile,
+	type FetchOrigin,
+	type NodeOrigin
+} from './emulate.ts';
 
 const leaf = (
 	value: string,

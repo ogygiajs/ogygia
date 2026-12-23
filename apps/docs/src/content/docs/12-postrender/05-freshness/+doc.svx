@@ -1,0 +1,95 @@
+---
+title: Freshness
+summary: 'How long a stored page is served as is (ttl), how long it can be served stale while one refresh runs (swr) or while renders fail (sie), and what each CDN is allowed to keep.'
+related:
+  - postrender/invalidate
+  - postrender/edges
+  - core/caching
+---
+
+A stored page can't stay forever. Some content changes without anyone evicting it, and you want visitors to see the new version within a time you choose. You also don't want a slow render or a failed deploy to show up as an error page when a copy from a minute ago would do.
+
+You set three windows for that. Each is counted from the moment the page's render read its data:
+
+| Window | Option | Default | What happens in it |
+| --- | --- | --- | --- |
+| Fresh | `ttl` | `3600` (an hour) | The stored copy is served as is. |
+| Stale while revalidate | `swr` | `0` (off) | The stale copy is served while one refresh replaces it. |
+| Stale if error | `sie` | `600` (ten minutes) | The page is rendered, and the stale copy is served only if that render fails. |
+
+Set them for the whole app, then narrow them for a route that changes more often:
+
+```ts title=src/lib/server/postrender.ts
+export const store = postrender({
+  fresh: { ttl: 600, swr: 60, sie: 600 }
+});
+```
+
+```ts title=src/routes/news/+page.server.ts
+export const config = {
+  postrender: { fresh: { +++ttl: 60+++ } }
+};
+```
+
+A route can set `ttl` and `sie` lower than the app's, never higher. It can set `swr` to anything. `ttl` is clamped between one second and a year (`TTL_MAX_SEC`).
+
+If you evict a page through its [data sources](/docs/postrender/invalidate#sources), it's correct at any `ttl`. The default only limits how stale content gets when nothing evicts it.
+
+## Stale while revalidate {#swr}
+
+With `swr` set, the first request for a page past its `ttl` gets the stale copy right away and starts one refresh in the background. Later requests get the same stale copy until the refresh lands.
+
+The refresh holds a lease in the backend's metadata for 60 seconds (`REFRESH_LEASE_SEC`). So one process in a region refreshes the page, even when every process saw it go stale. A backend without leases, such as `memory()`, refreshes once per process.
+
+Refreshes and `warm` share a cap, `refreshConcurrency`, four per process by default (`BACKGROUND_RENDERS`). Once the cap is reached, visitors still get the stale copy and no new render starts. You trade a little more staleness for less load on origin, and nothing wrong is ever served.
+
+A refresh request carries `x-ogygia-refresh` with this process's own token. That's how the store knows the render is its own refresh and lets it render past a copy it's still serving stale.
+
+## Stale if error {#sie}
+
+`sie` works on its own, without `swr`. A request for a page past `ttl` (and past `swr`) renders it as usual. If that render throws, answers a 5xx or is cut short, the visitor gets the stale copy instead, traced `stale-sie`, for up to `sie` seconds.
+
+A render that answers `404` or `410` hasn't failed. It evicts the page.
+
+The default of ten minutes is about how long it takes to roll back a failed deploy. Set `sie: 0` to turn it off.
+
+## Scheduled changes {#changes-at}
+
+Sometimes a page has to change at a set time with nothing else changing, like a sale that ends at noon. A vary's owner can say when its value changes, such as a flag's scheduled start or end ([`changesAt`](/docs/core/request-model#vary-owners)).
+
+The earliest `changesAt` among the varies a page read caps every window, at every tier. So a page that showed the sale isn't served at 12:00:01, fresh or stale.
+
+## At the edge {#edge}
+
+A CDN gets what's left of a copy's life and never more. That's the copy's own `ttl` minus its age, so a copy is aged once however many caches hold it. Each CDN takes the windows it can honour:
+
+| CDN | Fresh | `swr` | `sie` |
+| --- | --- | --- | --- |
+| Cloudflare | Yes, aged by the Worker from the read time. | Yes. The Worker marks its own refreshes. | Yes |
+| CloudFront | `s-maxage` | No | `stale-if-error` |
+| Akamai | `edge-control: max-age` | No | No |
+
+Stale-while-revalidate needs origin to tell a CDN's background refresh apart from a visitor's request. A CDN where it can't gets the fresh window alone, and its copies are refreshed by an ordinary miss.
+
+The browser always gets `private, max-age=0`, so it never holds a stored page past the next navigation.
+
+## Read your own writes {#read-your-writes}
+
+When a visitor posts a form, they expect to see their change on the next page, even though some edges may still hold the old copy for a moment.
+
+A write that clears its page ([Writes clear their page](/docs/postrender/invalidate#posts)) sets an `og-fresh` cookie on that visitor, naming the page. While the cookie lives, which is the slowest purge's delay plus a few seconds, that visitor's edge skips its cache for that page. Everyone else gets the purged edge as usual. `og-fresh` never counts as a credential.
+
+## Guarantees {#guarantees}
+
+The `PageFresh` model checks each of these:
+
+- No tier serves a page fresh past the time its render read its data plus `ttl`, however many caches are stacked.
+- Every tier serves a page fresh until its read plus `ttl` (or its `changesAt`, if sooner): a copy is aged once.
+- Once an evict and its purges have landed, no tier serves the page from before it, fresh or stale.
+- A stale page is refreshed once at a time: one refresh per page in a region whose backend holds the lease, one per process without it.
+- A refresh that started before an evict never writes its page back after it.
+- No page is served, fresh or stale, past the `changesAt` of what it read; during an outage past it, every tier answers the error.
+- A stale-if-error copy is served only when the render it stands in for failed.
+- Stale-if-error needs no stale-while-revalidate: a page past `ttl` and within `sie` is rendered, and served stale if that render fails.
+- A render that answers 404 or 410 evicts the page, so no outage brings it back stale.
+- Stale-while-revalidate goes only to an edge whose background refreshes origin can tell from visitors.

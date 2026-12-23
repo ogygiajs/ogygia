@@ -1,0 +1,87 @@
+---
+title: Messages
+summary: 'Every error and warning @ogygia/postrender logs or throws, grouped by when you meet it, each linking to its page with the cause and the fix.'
+related:
+  - postrender/debug
+  - postrender/what-gets-stored
+---
+
+When the page store throws or logs, the message carries a code. Find it here, then follow the link to its page, which explains why it happens and what to do. In dev and while prerendering you get the full words. In production and at every edge you get the link alone.
+
+## When the store is made
+
+These throw, so a mistake stops the module that made the store from loading.
+
+| Code | When |
+| --- | --- |
+| [`postrender_name_invalid`](/e/postrender_name_invalid) | `name` doesn't fit the tag alphabet. |
+| [`postrender_edge_origin_open`](/e/postrender_edge_origin_open) | `edges` without `edgeOrigin`. |
+| [`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store) | `edges` over a backend that isn't shared, with no `bus`. |
+| [`postrender_backend_caps_invalid`](/e/postrender_backend_caps_invalid) | A backend's caps can't be right. |
+| [`postrender_edge_caps_invalid`](/e/postrender_edge_caps_invalid) | An edge target's caps can't be right. |
+| [`postrender_kvs_needs_shared_lease`](/e/postrender_kvs_needs_shared_lease) | The CloudFront target's `lease` isn't shared and atomic. |
+| [`postrender_cloudfront_too_large`](/e/postrender_cloudfront_too_large) | A generated CloudFront Function is over 10 KB. |
+
+## When the app runs
+
+| Code | When |
+| --- | --- |
+| [`postrender_not_wired`](/e/postrender_not_wired) | `evict`, `warm` or `explain` ran before `ogygia.handle({ postrender })` opened the store. It throws. |
+| [`postrender_route_config_invalid`](/e/postrender_route_config_invalid) | A route's `config.postrender` is invalid. It throws in dev. In production it's logged once and the route keeps nothing. |
+| [`postrender_remote_unbound`](/e/postrender_remote_unbound) | A remote policy names a function with no remote id. |
+| [`postrender_memory_tier_without_bus`](/e/postrender_memory_tier_without_bus) | A memory tier over a shared backend, with no `bus`. |
+| [`postrender_name_clash`](/e/postrender_name_clash) | Two apps share a store name. |
+| [`postrender_vary_conflict`](/e/postrender_vary_conflict) | Two owners claim one vary. |
+| [`postrender_observe_failed`](/e/postrender_observe_failed) | `observe` threw. |
+| [`postrender_say_saturated`](/e/postrender_say_saturated) | Too many distinct messages. The rest are dropped. |
+
+## When a page isn't kept
+
+Each [refusal code](/docs/postrender/what-gets-stored#refusals) has its own message, `postrender_refused_<code>`. In dev it's logged once per route and code. They run from [`postrender_refused_per_visitor_vary`](/e/postrender_refused_per_visitor_vary) to [`postrender_refused_stream_kit_unreplayable`](/e/postrender_refused_stream_kit_unreplayable).
+
+| Code | When |
+| --- | --- |
+| [`postrender_tags_over_budget`](/e/postrender_tags_over_budget) | A required tag doesn't fit an edge's budget, so the page is kept at origin only. |
+| [`postrender_strip_conflict`](/e/postrender_strip_conflict) | The edge strips a parameter you list in `vary.query`. |
+| [`postrender_id_mismatch`](/e/postrender_id_mismatch) | A stored page answers another resource id. The store treats it as a miss. |
+
+## The backend
+
+| Code | When |
+| --- | --- |
+| [`postrender_store_failed`](/e/postrender_store_failed) | A backend call failed. It's logged once per run of failures. |
+| [`postrender_evict_failed`](/e/postrender_evict_failed) | An evict failed at origin after its retries. |
+| [`postrender_snapshot_capped`](/e/postrender_snapshot_capped) | The previous build's snapshot kept only its first leaves. |
+
+## Edges
+
+| Code | When |
+| --- | --- |
+| [`postrender_edge_unproven`](/e/postrender_edge_unproven) | A request carried `og-key` without the edge proof. |
+| [`postrender_edge_pin_unused`](/e/postrender_edge_pin_unused) | A pin matches no CDN's certificate. |
+| [`postrender_edge_cert_expiring`](/e/postrender_edge_cert_expiring) | A pinned certificate expires within 30 days. |
+| [`postrender_edge_disagrees`](/e/postrender_edge_disagrees) | An edge computed a vary differently from origin. |
+| [`postrender_edge_key_ignored`](/e/postrender_edge_key_ignored) | The CDN served a copy granted under another key. |
+| [`postrender_edge_failed`](/e/postrender_edge_failed) | The edge half's work after the answer threw. |
+| [`postrender_edge_cache_unavailable`](/e/postrender_edge_cache_unavailable) | The Worker runs where the Cache API doesn't (`workers.dev`). |
+| [`postrender_target_unverified`](/e/postrender_target_unverified) | A target whose vendor facts aren't confirmed yet. It gets no grants. |
+| [`postrender_cloudflare_config_unsafe`](/e/postrender_cloudflare_config_unsafe) | The Cloudflare zone check failed. |
+| [`postrender_cloudfront_config_unsafe`](/e/postrender_cloudfront_config_unsafe) | The CloudFront distribution check failed. |
+| [`postrender_cloudfront_config_unchecked`](/e/postrender_cloudfront_config_unchecked) | The CloudFront check couldn't run. |
+| [`postrender_log_config_unsafe`](/e/postrender_log_config_unsafe) | A log stream samples less than all requests, or logs cookies. |
+
+## Purges and publication
+
+| Code | When |
+| --- | --- |
+| [`postrender_purge_failed`](/e/postrender_purge_failed) | A purge was given up after its retries. |
+| [`postrender_prefix_purge_partial`](/e/postrender_prefix_purge_partial) | A deep prefix was purged only by the pages origin still held. |
+| [`postrender_publish_failed`](/e/postrender_publish_failed) | Node publication to the KeyValueStore failed after its retries. |
+| [`postrender_kvs_full`](/e/postrender_kvs_full) | The KeyValueStore is near its 5 MB limit, so node puts stopped. |
+| [`postrender_node_too_large`](/e/postrender_node_too_large) | A node is over the KeyValueStore's key or value limit. |
+
+## Views
+
+| Code | When |
+| --- | --- |
+| [`postrender_view_log_gap`](/e/postrender_view_log_gap) | Fewer than 99% of origin's proved misses had a log record. |

@@ -1,0 +1,137 @@
+---
+title: Personalization
+summary: 'Keep one copy of a page for everyone while a small part of it shows each visitor their own HTML. Pick between server islands, live lakes, edge stitching, origin stitching and held regions.'
+related:
+  - regions/server-islands
+  - regions/lakes
+  - postrender/what-gets-stored
+---
+
+Your product page is the same for everyone except the cart count in the header. If that count renders with the page, the page reads the visitor's session, and the page store won't keep it ([`per_visitor_vary`](/e/postrender_refused_per_visitor_vary)). One visitor's page can't be served to the next.
+
+Move the cart count into its own region. The page around it is then the same for everyone, so it's kept, and the region renders for each visitor on its own.
+
+| Way | Where the visitor's HTML comes from | First paint | The page |
+| --- | --- | --- | --- |
+| [Server island](#server-island) | origin, fetched by the browser | the fallback, then the visitor's | kept, at every tier |
+| [Live lake](#live-lake) | origin, fetched by the browser | the canonical HTML, then the visitor's | kept, at every tier |
+| [`stitch: 'edge'`](#stitch-edge) | the CDN's include, or the browser where the CDN has none | the visitor's, at an ESI CDN | kept, at every tier |
+| [`stitch: 'serve'`](#stitch-serve) | origin, on every serve | the visitor's | kept at origin; per visitor toward the CDN |
+
+Start with a server island. Use a live lake when the signed-out version is a fine first paint. When the first paint has to be the visitor's own, use `stitch: 'edge'` on a CDN that stitches, and `stitch: 'serve'` when you don't have one.
+
+## Server islands {#server-island}
+
+Mark the import `render: 'deferred'` to make it a [server island](/docs/regions/server-islands). The page keeps a *hole* where it goes. The stored page holds the hole's fallback and a signed URL, and when the page loads, the browser fetches the hole's HTML with the visitor's cookies.
+
+```svelte title=src/routes/products/[id]/+page.svelte
+<script>
+  import CartCount from '$lib/CartCount.svelte' with { +++render: 'deferred'+++ };
+  let { data } = $props();
+</script>
+
+<h1>{data.product.name}</h1>
+<CartCount>
+  {#snippet ogygiaFallback()}<span>Cart</span>{/snippet}
+</CartCount>
+```
+
+`CartCount` reads the visitor's cookie:
+
+```svelte title=src/lib/CartCount.svelte
+<script lang="ts">
+  import { requestEvent } from 'ogygia';
+  import type { RequestEvent } from '@sveltejs/kit';
+  import { countCart } from '$lib/cart';
+
+  const event = requestEvent<RequestEvent>();
+  const count = await countCart(event?.cookies.get('cart'));
+</script>
+
+<span>Cart ({count})</span>
+```
+
+The hole renders in its own request, so what it reads doesn't count against the page. The product page is kept once, and each visitor's `CartCount` renders for them. The top-level `await` needs Svelte's async mode ([Read the visitor's request](/docs/regions/server-islands#request-event)).
+
+### Holes are kept too {#holes}
+
+A hole's answer can be kept like a page. It's its own resource, of kind `hole`, and its id is the region id plus a hash of its props, the same thing its URL signs. So a hole that reads nothing personal is kept once, and a hole that reads a flag is kept once per arm. A hole that reads the session isn't kept, just as a page wouldn't be. One whose URL is sealed to a session is refused with [`session_capability`](/e/postrender_refused_session_capability).
+
+A hole has no route of its own, so it follows the app's default `routes`. With `routes: 'opt-in'`, holes are never kept.
+
+Keep `OGYGIA_SECRET` the same across deploys. A hole URL in a stored page is signed for a long time, so a stored copy never carries an expired one. A build with a new key, though, refuses the holes in copies a CDN still holds ([Keep holes valid across deploys](/docs/app/spa-router#ppr-secret)).
+
+## Live lakes {#live-lake}
+
+A server island shows its fallback first. Sometimes the version everyone gets is a fine first paint, like a header that shows "Sign in" until it knows who you are. For that, use a [live lake](/docs/regions/lakes#live), a lake marked `render: 'live'` inside an island.
+
+```svelte title=src/lib/Header.svelte
+<script>
+  import Account from '$lib/Account.svelte' with { +++render: 'live'+++, wake: 'load' };
+</script>
+
+<header>
+  <a href="/">Home</a>
+  <Account />
+</header>
+```
+
+The lake's HTML is rendered into the page and stored with it. Every stored copy carries a marker, whether it's served from origin, served stale or served from the edge. When the island first mounts the lake on a page with that marker, the lake fetches fresh HTML with the visitor's cookies. The request that rendered the page gets no marker, because its HTML is already fresh.
+
+If renders are failing and a copy is served stale, its live parts show fresh as soon as origin answers again. The live fetches themselves are never served stale.
+
+A live lake needs an island around it to mount it. One at the top level of a page never refreshes, and dev warns with [`live_region_no_host`](/e/live_region_no_host).
+
+## Edge stitching {#stitch-edge}
+
+Add `stitch: 'edge'` to a server island and the CDN fills the hole. The first paint is the visitor's own, and the page stays cached at the edge.
+
+```svelte title=src/routes/products/[id]/+page.svelte
+<script>
+  import AccountMenu from '$lib/AccountMenu.svelte' with {
+    render: 'deferred',
+    +++stitch: 'edge'+++
+  };
+</script>
+
+<AccountMenu>
+  {#snippet ogygiaFallback()}<a href="/login">Sign in</a>{/snippet}
+</AccountMenu>
+```
+
+When the page is stored, each `edge` hole is rewritten once into an ESI include of the hole's URL. Every tier gets the same bytes:
+
+```html title="the stored HTML"
+<esi:remove><ogygia-region endpoint="…">…fallback…</ogygia-region></esi:remove
+><esi:include src="/__ogygia__?…" onerror="continue" />
+```
+
+Who fills the hole depends on where the page is served:
+
+| Where the page is served | Who fills the hole |
+| --- | --- |
+| Akamai, with ESI on for the property | Akamai's ESI. The page is granted with `edge-control: dca=esi`. |
+| Cloudflare | The Worker, in process, from the page's request and cookies, so a hole that reads a flag sees the same `og-vid`. Up to four holes a page (`CLOUDFLARE_MAX_INCLUDES`); a fifth keeps its fallback. |
+| CloudFront, origin, dev | The browser. `<esi:remove>` is an unknown element, so its content shows. The include does nothing, and the hole fetches itself like any server island. |
+
+`onerror="continue"` means that at an ESI CDN, a failed include leaves the fallback's place empty.
+
+A hole that reads a flag is cached once per arm where the CDN runs ogygia's edge code on the include, which is Cloudflare. Elsewhere it's private, and each view costs one small render at origin.
+
+## Origin stitching {#stitch-serve}
+
+With `stitch: 'serve'`, origin fills the hole on every serve. The page renders once and is stored. Each hit then renders only the hole for this visitor and splices it into the stored bytes. The visitor's HTML is in the first answer, in view-source too, with no JavaScript.
+
+That makes every answer per visitor. It's sent `private, no-store` with no `etag`, since a `304` would skip the splice, and with no grant, so no CDN keeps it. One `serve` hole does this to the whole page, its `edge` holes included. A page whose stitched holes are all `edge` stays at the edge.
+
+If the hole's render fails, times out or is refused, it keeps its fallback and the browser fetches it.
+
+## Held regions {#held}
+
+A held region (`region()` on the server, `<Region of={…} />` on the page) renders into the page's own bytes. What it reads counts as the page's reads, and its source receipts join the page's tags. So it's kept, keyed and evicted as part of the page, and needs nothing of its own. A held region that reads the session makes the page per visitor. Make it a server island instead.
+
+## Limits
+
+- `stitch` needs `render: 'deferred'`. On any other import the build fails ([`region_import_invalid`](/e/region_import_invalid)).
+- Stitching happens on stored pages only. In dev, or on a route that keeps nothing, a stitched hole is an ordinary server island.
+- Every stitched serve renders the hole, so keep stitched parts small.

@@ -1,4 +1,5 @@
 // The two tables a request meets before and after its render (§5): every row listed.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { table, dead_fields } from '@ogygia/machine/testing';
 import { REQUEST } from '../src/request.ts';
@@ -39,6 +40,12 @@ describe('route policy', () => {
 		expect(route_problem({ keep: 'with-credentials', fresh: { swr: 30 }, forms: ['data'] })).toBe(
 			null
 		);
+	});
+	it('the package claims `postrender` in its manifest, so the build reads it from Kit pages', () => {
+		const manifest = JSON.parse(
+			readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+		) as { ogygia?: { routeConfig?: string[] } };
+		expect(manifest.ogygia?.routeConfig).toEqual(['postrender']);
 	});
 	it('a route that says nothing follows the app: all, or opt-in', () => {
 		expect(route_policy(undefined, 'all').route).toBe('on');

@@ -1,0 +1,127 @@
+// Streamed pages (§17.5): the first answer is never granted, the settled bytes of a stream that
+// closed whole are kept, and a stream whose visitor left is stopped and kept nowhere.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STORED_DOCUMENT_META } from '../../core/src/plugin/index.ts';
+import { stream_note } from '../../core/src/internal-server.ts';
+import { postrender, type PostrenderTrace } from '../src/postrender.ts';
+import { memory } from '../src/backends/memory.ts';
+import { app, type FakeEvent } from './harness.ts';
+
+const T0 = Date.UTC(2026, 0, 1);
+const idle = async (n = 8) => {
+	for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(T0);
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+
+/** A page whose headers leave before its late part: the shell, then `late` once `go` resolves. */
+function stream_page(
+	event: FakeEvent,
+	late: string,
+	o: { go?: Promise<void>; card?: boolean } = {}
+): Response {
+	stream_note(event.request);
+	const enc = new TextEncoder();
+	const body = new ReadableStream<Uint8Array>({
+		async start(c) {
+			c.enqueue(enc.encode('<!doctype html><html><head><title>t</title></head><body>shell '));
+			await o.go;
+			if (o.card) stream_note(event.request, 'stream_card');
+			c.enqueue(enc.encode(`${late}</body></html>`));
+			c.close();
+		}
+	});
+	return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
+const store = (o: Parameters<typeof postrender>[0] = {}) =>
+	postrender({ backend: memory({ maxBytes: 1 << 20 }), header: true, ...o });
+
+describe('streamed pages', () => {
+	it('a streamed page that closed whole is stored after its request scope ended, and its first answer is never granted', async () => {
+		let n = 0;
+		const traces: PostrenderTrace[] = [];
+		const a = app({ postrender: store({ observe: (t) => traces.push(t) }) }, (event) =>
+			stream_page(event, `late ${++n}`)
+		);
+		const first = await a.serve('/s');
+		expect(first.response.headers.get('x-ogygia-postrender')).toBe('refused:streamed');
+		expect(first.response.headers.get('cache-control') ?? '').not.toMatch(/public|s-maxage/);
+		expect(first.body).toContain('shell late 1');
+		expect(first.body).toContain(STORED_DOCUMENT_META);
+		await idle();
+		const second = await a.serve('/s');
+		expect(second.response.headers.get('x-ogygia-postrender')).toBe('hit');
+		expect(second.body).toBe(first.body);
+		expect(second.response.headers.get('content-length')).toBe(null);
+		expect(second.response.headers.get('etag')).toMatch(/^"/);
+		expect(n).toBe(1);
+		expect(traces.map((t) => t.outcome)).toEqual(['stored', 'hit']);
+	});
+
+	it('a stream an error card went out in is never kept', async () => {
+		let n = 0;
+		const a = app({ postrender: store() }, (event) =>
+			stream_page(event, `late ${++n}`, { card: true, go: new Promise((r) => setTimeout(r, 5)) })
+		);
+		await a.serve('/s');
+		await idle();
+		const again = await a.serve('/s');
+		expect(again.response.headers.get('x-ogygia-postrender')).toBe('refused:streamed');
+		expect(n).toBe(2);
+	});
+
+	it('a stream whose visitor left is stopped, and nothing is kept', async () => {
+		let n = 0;
+		const go = Promise.withResolvers<void>();
+		const traces: PostrenderTrace[] = [];
+		const a = app({ postrender: store({ observe: (t) => traces.push(t) }) }, (event) =>
+			stream_page(event, `late ${++n}`, n === 1 ? { go: go.promise } : {})
+		);
+		const left = await a.serve('/s', { unread: true });
+		const reader = left.response.body!.getReader();
+		await reader.read();
+		await reader.cancel();
+		go.resolve();
+		await idle();
+		expect(traces.map((t) => [t.outcome, t.code])).toEqual([['refused', 'stream_left']]);
+		const next = await a.serve('/s');
+		expect(next.response.headers.get('x-ogygia-postrender')).toBe('refused:streamed');
+		expect(n).toBe(2);
+	});
+
+	it('a streamed page whose leaf expired is stored again by the next whole stream', async () => {
+		let n = 0;
+		const a = app({ postrender: store({ fresh: { ttl: 10, sie: 0 } }) }, (event) =>
+			stream_page(event, `late ${++n}`)
+		);
+		await a.serve('/s');
+		await idle();
+		vi.setSystemTime(T0 + 11_000);
+		await a.serve('/s');
+		await idle();
+		const hit = await a.serve('/s');
+		expect(hit.response.headers.get('x-ogygia-postrender')).toBe('hit');
+		expect(hit.body).toContain('late 2');
+	});
+
+	it('a streamed page that read something per visitor after its headers left is not kept', async () => {
+		let n = 0;
+		const { facts_of } = await import('../../core/src/plugin/facts.ts');
+		const a = app({ postrender: store() }, (event) => {
+			const go = Promise.resolve().then(() => facts_of(event.request).reads.vary('cookie:who'));
+			return stream_page(event, `late ${++n}`, { go });
+		});
+		await a.serve('/s');
+		await idle();
+		await a.serve('/s');
+		expect(n).toBe(2);
+	});
+});

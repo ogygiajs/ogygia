@@ -17,7 +17,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - *Mark* (marked import): an import of a component with region attributes in its `with { … }` clause. The build turns the binding into a region. See [Regions](/docs/regions/overview).
 - *Client island* (island): a component that renders on the server and loads its JavaScript on the schedule its `wake` names. See [Client islands](/docs/regions/client-islands).
 - *Server island*: a component marked `render: 'deferred'`. The page ships a fallback in its place, and the browser fetches its HTML from your server after the page loads. It ships no JavaScript. See [Server islands](/docs/regions/server-islands).
-- *Hole*: the spot a server island leaves in the page, filled when its HTML arrives. "Server island" names the component; "hole" names the gap it fills.
+- *Hole*: the spot a server island leaves in the page, filled when its HTML arrives. "Server island" names the component; "hole" names the gap it fills. A page store keeps each hole's HTML as a separate stored copy. See [Holes are resources too](/docs/postrender/personal-parts#holes).
 - *Fallback* (`ogygiaFallback`): the snippet a server island shows until its HTML arrives. The component declares it in its props. See [Show a fallback](/docs/regions/server-islands#fallback).
 - *On-demand hole*: a server island marked `fetch: 'interaction'`. Nothing is fetched until the visitor hovers, focuses, touches or presses a key inside it. See [Load on demand](/docs/regions/server-islands#on-demand).
 - *Lake*: static server HTML inside an island, marked `wake: 'none'`. It ships no JavaScript though the island around it does. See [Lakes](/docs/regions/lakes).
@@ -37,7 +37,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - *`fetch`*: the schedule of a server island's HTML. A server island never takes `wake`.
 - *`prefetch`*: warms a server island's HTML ahead of its `fetch`, so the swap needs no request. See [Warm it before it swaps](/docs/regions/server-islands#prefetch).
 - *`keep`*: keeps a live island's DOM and state across SPA navigations instead of mounting it again. See [Keep an island alive](/docs/regions/client-islands#keep).
-- *`stitch`*: fills a server island into a stored page as it's served, at your server (`'serve'`) or at an ESI-capable CDN (`'edge'`). See [Personalization](/docs/postrender/personal-parts#stitch-serve).
+- *`stitch`*: fills a server island into a stored page as it's served, at your server (`'serve'`) or at the CDN (`'edge'`, with Akamai's ESI or the Cloudflare Worker). See [Personalization](/docs/postrender/personal-parts#stitch-edge).
 - *`preset`*: a named bundle of attributes and tuning options from `ogygia({ presets })`. See [presets](/docs/reference/api#ogygiavite-presets).
 - *`region: 'raw'`*: marks a component for held regions where the build can't see the `region()` call. It bakes no schedule. See [Choose how the component is imported](/docs/regions/held-regions#marks).
 - *Nesting rule*: the closest marked parent decides. An island inside an island hydrates with it; a lake between them gives the inner one its own schedule. See [Nest regions](/docs/regions/timing-nesting#nesting).
@@ -67,7 +67,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - *`requestEvent()`*: Kit's `RequestEvent` inside any component during the server render. See [Read the visitor's request](/docs/regions/server-islands#request-event).
 - *`keepFallback()`*: a server island saying the fallback is already right, so it sends nothing. See [Keep the fallback](/docs/regions/server-islands#keep-fallback).
 - *PPR* (partial prerendering): a prerendered page whose server islands fill per visitor. See [Partial prerendering](/docs/app/spa-router#ppr).
-- *Postrender* (stored page): a page rendered once on its first request, stored whole, and served as bytes until something clears it. See [Postrender](/docs/postrender/overview).
+- *Postrender* (stored page): a page rendered once for everyone who would get the same page, kept at origin and at the CDN, and served as bytes until it expires or is evicted. See [Postrender](/docs/postrender/overview).
 - *Rewrite*: your own pass over the HTML ogygia sends, such as a server render of web components. ogygia puts back whatever it moved before anything hydrates. See [Rewrite](/docs/rewrite/overview).
 - *Streamed page*: a server-router page that yields its parts as they're ready, on one response. See [Streaming](/docs/router/streaming).
 

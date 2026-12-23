@@ -152,7 +152,8 @@ describe('how long', () => {
 	it.each<[ProfileName, string, number]>([
 		['rfc', 'cdn-cache-control', 100],
 		['rfc', 'surrogate-control', 10],
-		['akamai', 'surrogate-control', 100],
+		['akamai', 'edge-control', 100],
+		['akamai', 'surrogate-control', 10],
 		['akamai', 'cdn-cache-control', 10],
 		['cloudflare', 'cdn-cache-control', 100],
 		['cloudflare', 'cloudflare-cdn-cache-control', 100],
@@ -296,8 +297,8 @@ describe('the key', () => {
 
 	it.each<[ProfileName, boolean]>([
 		['rfc', true],
-		['akamai', true],
 		['cloudfront', true],
+		['vcl', true],
 		['cloudflare', false],
 		['hostile', false]
 	])('%s keeps one copy per Vary header value: %s', async (profile, varies) => {
@@ -307,6 +308,22 @@ describe('the key', () => {
 		const en = await r.get('/a', { 'x-lang': 'en' });
 		expect(en.body).toBe(varies ? 'answer 2' : 'answer 1');
 		expect((await r.get('/a', { 'x-lang': 'fr' })).body).toBe('answer 1');
+	});
+
+	it('akamai keeps no answer that varies on anything but its encoding', async () => {
+		const r = rig('akamai');
+		r.origin.headers = { 'cache-control': 's-maxage=10', vary: 'og-key' };
+		expect(await r.kept()).toBe(false);
+		r.origin.headers = { 'cache-control': 's-maxage=10', vary: 'Accept-Encoding' };
+		expect(await r.kept('/b')).toBe(true);
+	});
+
+	it('cloudfront keys on the og-key its cache policy forwards, and nothing else', async () => {
+		const r = rig('cloudfront');
+		r.origin.headers = { 'cache-control': 's-maxage=10' };
+		await r.get('/a', { 'og-key': 'l.a', cookie: 'x=1' });
+		expect((await r.get('/a', { 'og-key': 'l.a', cookie: 'x=2' })).body).toBe('answer 1');
+		expect((await r.get('/a', { 'og-key': 'l.b' })).body).toBe('answer 2');
 	});
 
 	it('never keeps `Vary: *`', async () => {
@@ -367,18 +384,59 @@ describe('eviction and purge', () => {
 	it.each<[ProfileName, string | null]>([
 		['akamai', 'edge-cache-tag'],
 		['cloudflare', 'cache-tag'],
-		['cloudfront', null]
+		['cloudfront', 'x-og-cache-tag'],
+		['rfc', null]
 	])('%s purges by the tags in %s', async (profile, header) => {
 		expect(PROFILES[profile].tags).toBe(header);
 		const r = rig(profile);
 		r.origin.headers = {
 			'cache-control': 's-maxage=10',
 			'edge-cache-tag': 'news, home',
-			'cache-tag': 'news,home'
+			'cache-tag': 'news,home',
+			'x-og-cache-tag': 'news,home'
 		};
 		await r.get();
 		r.cdn.purge({ tag: 'home' });
 		expect(r.cdn.paths()).toHaveLength(header === null ? 1 : 0);
+	});
+
+	it('a tag out of the profile’s rules is dropped silently, so its purge reaches nothing', async () => {
+		const r = rig('akamai');
+		r.origin.headers = { 'cache-control': 's-maxage=10', 'edge-cache-tag': 'og:bad,good' };
+		await r.get();
+		r.cdn.purge({ tag: 'og:bad' });
+		expect(r.cdn.paths()).toHaveLength(1);
+		r.cdn.purge({ tag: 'good' });
+		expect(r.cdn.paths()).toHaveLength(0);
+	});
+
+	it('akamai keeps the first 128 tags of an object, and no tag past 128 bytes', async () => {
+		const r = rig('akamai');
+		const many = Array.from({ length: 130 }, (_, i) => `t${i}`);
+		r.origin.headers = {
+			'cache-control': 's-maxage=10',
+			'edge-cache-tag': [...many, 'x'.repeat(129)].join(',')
+		};
+		await r.get();
+		for (const tag of ['t128', 'x'.repeat(129)]) {
+			r.cdn.purge({ tag });
+			expect(r.cdn.paths(), tag.slice(0, 8)).toHaveLength(1);
+		}
+		r.cdn.purge({ tag: 't127' });
+		expect(r.cdn.paths()).toHaveLength(0);
+	});
+
+	it('cloudflare purges tags case-insensitively; akamai does not', async () => {
+		for (const [profile, header, gone] of [
+			['cloudflare', 'cache-tag', 0],
+			['akamai', 'edge-cache-tag', 1]
+		] as const) {
+			const r = rig(profile);
+			r.origin.headers = { 'cache-control': 's-maxage=10', [header]: 'News' };
+			await r.get();
+			r.cdn.purge({ tag: 'news' });
+			expect(r.cdn.paths(), profile).toHaveLength(gone);
+		}
 	});
 
 	it('a delayed purge keeps serving the old copy until it lands, and spares newer ones', async () => {
@@ -470,5 +528,39 @@ describe('a chain', () => {
 		outer.purge();
 		await get();
 		expect([asked, inner.hits]).toEqual([1, 1]);
+	});
+});
+
+describe('the profiles the postrender edge emulator reads (postrender spec §24.2)', () => {
+	it('each edge profile names the runtime its edge half runs in, and how it forms its key', () => {
+		expect(
+			Object.fromEntries(
+				Object.values(PROFILES).map((p) => [p.name, [p.runtime, JSON.stringify(p.key)]])
+			)
+		).toEqual({
+			none: ['none', '{"headers":[]}'],
+			rfc: ['none', '{"headers":[]}'],
+			akamai: ['edgeworkers', '{"variable":"PMUSER_OG_KEY"}'],
+			cloudfront: ['cloudfront', '{"headers":["og-key"]}'],
+			cloudflare: ['workers', '"function"'],
+			'cloudflare-workers-cache': ['workers', '"function"'],
+			vcl: ['vcl', '{"headers":[]}'],
+			'two-tier': ['cloudfront', '{"headers":["og-key"]}'],
+			hostile: ['none', '{"headers":[]}']
+		});
+	});
+
+	it('a profile with an edge runtime writes the log lines its CDN does', () => {
+		for (const p of Object.values(PROFILES))
+			expect(p.logs === null, p.name).toBe(p.runtime === 'none' || p.runtime === 'vcl');
+		expect(PROFILES.cloudflare.logs?.subrequests).toBe(true);
+		expect(PROFILES['cloudflare-workers-cache'].logs?.subrequests).toBe(false);
+	});
+
+	it('only the two-tier profile has a cache between the edge and the origin, behind a proxy', () => {
+		for (const p of Object.values(PROFILES))
+			expect([p.innerTier, p.tls], p.name).toEqual(
+				p.name === 'two-tier' ? ['rfc', 'proxy'] : [undefined, 'socket']
+			);
 	});
 });

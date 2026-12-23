@@ -124,6 +124,19 @@ export const CHECK_INTERVAL_MS = 21_600_000;
 export const LOG_GAP_MIN_RATIO = 0.99;
 /** Logs arrive minutes late; fifteen minutes hold enough misses to measure. */
 export const LOG_GAP_WINDOW_MS = 900_000;
+/** The most proved misses the gap window remembers: past it, a miss is not measured (the share
+ *  stays an estimate from the ones that were). */
+export const LOG_GAP_MAX_RIDS = 100_000;
+/** The CloudFront real-time log fields the views receiver reads, in the order the log
+ *  configuration lists them (`cloudfront({ logFields })` names another order). */
+export const CLOUDFRONT_LOG_FIELDS: readonly string[] = [
+	'timestamp',
+	'cs-host',
+	'cs-uri-stem',
+	'sc-status',
+	'cs-user-agent',
+	'x-edge-result-type'
+];
 /** The most distinct once-per-key messages a process says before one `postrender_say_saturated`. */
 export const SAY_MAX = 500;
 /** `postrender_edge_unproven` repeats at most once a minute: a misconfigured CDN causes it on every
@@ -140,3 +153,6 @@ export const PREFIX_TAG_DEPTH = 3;
 export const DEFAULT_MEMORY_BYTES = 67_108_864;
 /** Valid in the tag alphabet. Two apps on one zone, bus or backend must set `name`. */
 export const DEFAULT_APP_NAME = 'app';
+/** The most keys of one page devtools lists as its tree: enough for a page with a few varies and
+ *  their values, and bounded, as the list is read on a request with devtools on. */
+export const DEVTOOLS_TREE_MAX = 64;

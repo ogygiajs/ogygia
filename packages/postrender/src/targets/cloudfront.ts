@@ -11,7 +11,9 @@ import { OgygiaError } from '../messages.ts';
 import type { Backend, EdgeCheck, EdgeProof, EdgeTarget, KvOp } from '../types.ts';
 import { sigv4, sigv4a, type AwsCredentials } from './aws.ts';
 import { call, TargetError } from './http.ts';
-import { pem_sha256 } from './pem.ts';
+import { pem_cert } from './pem.ts';
+import { CLOUDFRONT_LOG_FIELDS } from '../defaults.ts';
+import { cloudfront_log } from '../views.ts';
 
 import { KVS_STORE_BYTES, type KvsState } from './kvs-limits.ts';
 
@@ -32,6 +34,9 @@ export interface CloudfrontTargetOptions {
 	/** Where the publish lease lives (its `meta`): shared and atomic, and the same in every region. */
 	readonly lease: Backend<unknown>;
 	readonly kvBytes?: number;
+	/** The real-time log configuration's fields, in its order: the views receiver reads each line
+	 *  by them. Default `CLOUDFRONT_LOG_FIELDS`; `check()` refuses a configuration that differs. */
+	readonly logFields?: readonly string[];
 }
 
 /** The KVS endpoint for an ARN (`<account>.cloudfront-kvs.global.api.aws`; UNVERIFIED, §24.5). */
@@ -146,6 +151,7 @@ export function cloudfront(o: CloudfrontTargetOptions): EdgeTarget<'cache-contro
 			stale: { sie: true, swr: 'none' },
 			esi: 'none',
 			views: 'log',
+			log: cloudfront_log(o.logFields ?? CLOUDFRONT_LOG_FIELDS),
 			prefixPurge: true,
 			kvBytes: o.kvBytes ?? KVS_STORE_BYTES
 		},
@@ -232,6 +238,7 @@ export async function check_distribution(
 	const origins = xml_blocks(xml_text(config, 'Origins') ?? '', 'Origin');
 	const origin_ids = new Set(chosen.map((b) => xml_text(b.xml, 'TargetOriginId')));
 	let fill_ms = 0;
+	const certs: { pin: string; notAfter: number }[] = [];
 	for (const id of origin_ids) {
 		const origin = origins.find((x) => xml_text(x, 'Id') === id);
 		if (origin === undefined)
@@ -250,8 +257,9 @@ export async function check_distribution(
 				code: 'postrender_cloudfront_config_unchecked',
 				detail: `acm:GetCertificate ${cert}`
 			};
-		if (!proof.pins.map((p) => p.toLowerCase()).includes(pin))
+		if (!proof.pins.map((p) => p.toLowerCase()).includes(pin.pin))
 			return unsafe('OriginMtlsConfig', `origin ${id}'s certificate is not in edgeOrigin.pins`);
+		certs.push(pin);
 		// every behaviour to the proved origin runs both functions (no client og-* header reaches it)
 		for (const b of behaviors.filter((x) => xml_text(x.xml, 'TargetOriginId') === id)) {
 			const events = xml_blocks(b.xml, 'EventType');
@@ -287,13 +295,23 @@ export async function check_distribution(
 		const fields = xml_blocks(xml_text(log, 'Fields') ?? '', 'Field');
 		if (fields.includes('cs-cookie') || fields.includes('cs-headers'))
 			return unsafe('Fields', 'the real-time log must not carry cs-cookie or cs-headers');
+		const want = o.logFields ?? CLOUDFRONT_LOG_FIELDS;
+		if (want.some((f, i) => fields[i] !== f))
+			return unsafe(
+				'Fields',
+				`the real-time log's fields must start ${want.join(', ')}, in that order (cloudfront({ logFields }) names another)`
+			);
 	}
 	derive(fill_ms);
-	return { ok: true, derived: { maxFillMs: fill_ms } };
+	return { ok: true, derived: { maxFillMs: fill_ms }, certs };
 }
 
-/** The pin of an ACM certificate (`acm:GetCertificate`, us-east-1). */
-async function acm_pin(creds: AwsCredentials, arn: string): Promise<string> {
+/** The pin and expiry of an ACM certificate (`acm:GetCertificate`, us-east-1); null when the
+ *  answer holds no certificate that parses. */
+async function acm_pin(
+	creds: AwsCredentials,
+	arn: string
+): Promise<{ pin: string; notAfter: number } | null> {
 	const url = new URL('https://acm.us-east-1.amazonaws.com/');
 	const body = JSON.stringify({ CertificateArn: arn });
 	const headers = sigv4(creds, 'us-east-1', {
@@ -308,5 +326,5 @@ async function acm_pin(creds: AwsCredentials, arn: string): Promise<string> {
 		now: clock.wall()
 	});
 	const res = await call('acm GetCertificate', url, { method: 'POST', headers, body });
-	return pem_sha256(((await res.json()) as { Certificate?: string }).Certificate ?? '');
+	return pem_cert(((await res.json()) as { Certificate?: string }).Certificate ?? '');
 }

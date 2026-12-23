@@ -1,0 +1,30 @@
+{
+	"name": "postrender-example-cloudflare",
+	"version": "0.0.0",
+	"private": true,
+	"description": "@ogygia/postrender behind a Cloudflare Worker over the Cache API, proved to origin by zone-level Authenticated Origin Pulls, run on this machine with emulate().",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev --port 3161",
+		"build": "vite build",
+		"edge": "node scripts/edge-local.ts",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsrs -p e2e",
+		"e2e": "playwright test"
+	},
+	"dependencies": {
+		"@ogygia/postrender": "workspace:*",
+		"ogygia": "workspace:*"
+	},
+	"devDependencies": {
+		"@ogygia/tooling": "workspace:*",
+		"@playwright/test": "catalog:",
+		"@sveltejs/adapter-node": "catalog:",
+		"@sveltejs/kit": "catalog:",
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"tsrs": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:"
+	}
+}

@@ -1,0 +1,106 @@
+---
+title: Backends
+summary: 'Where origin keeps its pages. Use one process''s memory, a shared store, a memory tier over a shared store with a bus, or one store per region, and see what happens when a backend fails.'
+related:
+  - core/vary-store
+  - postrender/backends/memory
+  - postrender/backends/custom
+---
+
+By default the page store keeps pages in the memory of the process that rendered them. That's fine for one server. Once you run two, each keeps its own copies and renders its own misses, and an evict in one leaves the other serving the old page.
+
+A *backend* is where origin keeps its stored pages. It's core's `VaryBackend` with a name, so one backend can also serve the region render cache and the federation peer cache.
+
+| Backend | Import | Shared | Atomic compare | Lag | Largest value |
+| --- | --- | --- | --- | --- | --- |
+| [`memory()`](/docs/postrender/backends/memory) | `@ogygia/postrender` | no | yes | 0 | 8 MiB |
+| [`valkey()`](/docs/postrender/backends/valkey) | `@ogygia/postrender/valkey` | yes | yes | 0 | 512 MiB |
+| [`upstash()`](/docs/postrender/backends/upstash) | `@ogygia/postrender/upstash` | yes | yes; no with `global` | 0; `global.lagMs` | 1 MB by default |
+| [`cloudflareKv()`](/docs/postrender/backends/cloudflare-kv) | `@ogygia/postrender/cloudflare-kv` | yes | no | 60 s | 25 MiB |
+| [your own](/docs/postrender/backends/custom) | `defineBackend()` | per its caps | | | |
+
+With no `backend`, the store uses `memory({ maxBytes: 67_108_864 })`, which is 64 MiB inside the process.
+
+## One process or many {#shared}
+
+`memory()` belongs to one process. Put two processes behind a load balancer and each keeps its own copies and renders its own misses. Worse, an evict drops only the copies in the process that ran it. The other process keeps serving the old page until its `ttl` ends.
+
+When more than one process serves the app, use a shared backend:
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+import { valkey } from '@ogygia/postrender/valkey';
+import Redis from 'ioredis';
+import { env } from '$env/dynamic/private';
+
+export const store = postrender({
+  name: 'shop',
+  backend: valkey(new Redis(env.VALKEY_URL))
+});
+```
+
+If you configure `edges` with a backend that isn't shared and pass no `bus`, the store throws [`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store). Otherwise an evict that reached one process would leave the others filling the CDN with the old page again.
+
+## A memory tier over a shared store {#bus}
+
+A shared store is a network call away. To serve hot pages from memory and still share them, put a memory tier in front with `tiered([a, b])`:
+
+```ts title=src/lib/server/postrender.ts
+import { memory, postrender, tiered } from '@ogygia/postrender';
+import { valkey, valkeyBus } from '@ogygia/postrender/valkey';
+import Redis from 'ioredis';
+import { env } from '$env/dynamic/private';
+
+const client = new Redis(env.VALKEY_URL);
+
+export const store = postrender({
+  name: 'shop',
+  backend: tiered([memory({ maxBytes: 32 * 1024 * 1024, ttl: 30 }), valkey(client)]),
+  +++bus: valkeyBus(client, { name: 'shop' })+++
+});
+```
+
+A read tries each tier in order, and a hit fills the tiers before it. A write goes to every tier, the last one first, and an evict reaches every tier. The last tier is the source of truth, so its caps are the backend's caps.
+
+An evict in one process reaches the shared tier at once. It reaches the other processes' memory tiers only through the `bus`. Without one, the store warns with [`postrender_memory_tier_without_bus`](/e/postrender_memory_tier_without_bus), and each process keeps an evicted page for as long as its memory tier's `ttl`.
+
+`valkeyBus` publishes on the channel `og:bus:<name>`. Any object with `publish(message)` and `subscribe(on, owner)` works as a bus.
+
+## Regions {#regions}
+
+When your app runs in several regions, each with its own backend, each region reads and writes its own backend. An evict has to reach all of them:
+
+```ts title=src/lib/server/postrender.ts
+export const store = postrender({
+  backend: valkey(local),
+  +++regions: [valkey(usEast), valkey(euWest)]+++
+});
+```
+
+Each evict goes to every region's backend through an outbox that retries for two minutes (`REGION_POLICY`). `evict(sel, { wait: 'regions' })` settles once every region has evicted or given up, and lists the ones that gave up in `failed`. [Multi-region](/docs/postrender/recipes/multi-region) has a full setup.
+
+## When the backend fails {#failures}
+
+A backend failure never fails a request:
+
+- A read that fails counts as a miss, and the page renders.
+- A write that fails keeps nothing ([`store_failed`](/e/postrender_refused_store_failed)). When a write's outcome is unknown, such as a timeout, the store evicts the key again, since the write may have landed.
+- An evict that fails at origin is returned in `failed` and logged as [`postrender_evict_failed`](/e/postrender_evict_failed). The CDN purge still goes out.
+
+Failures are logged once per streak, with the error, as [`postrender_store_failed`](/e/postrender_store_failed).
+
+## Caps {#caps}
+
+A backend's `caps` tell the store what it can rely on:
+
+| Cap | Meaning |
+| --- | --- |
+| `shared` | A write in one process is seen by the others. |
+| `atomicCompare` | A conditional write is atomic. Without it, two renders that overlap may both write. That's one extra write of an equal page, never a wrong page. A refresh lease then holds per process. |
+| `consistency`, `lagMs` | How long a write may stay unseen by another reader. 0 for strong. |
+| `maxValueBytes` | The largest entry. A larger page isn't kept ([`too_large`](/e/postrender_refused_too_large)). |
+| `maxKeyBytes` | The longest key. Longer keys are hashed, so no key is refused for its length. |
+| `keyWritesPerSec` | How many writes one key takes per second. |
+| `ttl` | `'native'` when the backend drops expired entries itself. Either way, every read checks `expires`. |
+
+Caps that can't be right, like a strong backend with a lag or a lag that isn't whole milliseconds, throw [`postrender_backend_caps_invalid`](/e/postrender_backend_caps_invalid).

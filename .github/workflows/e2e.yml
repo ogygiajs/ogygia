@@ -629,10 +629,17 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: postrender's rigs (EdgeWalk, KvsPublish) from where each planted bug forks, and told apart from each one
+      - name: postrender's rigs (EdgeWalk, KvsPublish, StoredPage) from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/postrender
-        run: pnpm exec vitest run formal-edge-walk-forks.test.ts formal-edge-walk-apart.test.ts formal-kvs-publish-forks.test.ts formal-kvs-publish-apart.test.ts
+        run: pnpm exec vitest run formal-edge-walk-forks.test.ts formal-edge-walk-apart.test.ts formal-kvs-publish-forks.test.ts formal-kvs-publish-apart.test.ts formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+
+      - name: The page freshness rig, its walks, from where each planted bug forks, and told apart from each one
+        if: ${{ matrix.shard == 3 }}
+        working-directory: packages/postrender
+        run: pnpm exec vitest run formal-page-fresh.test.ts formal-page-fresh-forks.test.ts formal-page-fresh-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 

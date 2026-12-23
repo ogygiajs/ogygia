@@ -1,0 +1,141 @@
+---
+title: CloudFront
+summary: Serve your pages from CloudFront with two generated CloudFront Functions. Origin publishes what the functions need to a KeyValueStore, purges with invalidations, and proves each request came through CloudFront with origin mTLS.
+related:
+  - postrender/edges
+  - postrender/release-checklist
+---
+
+On CloudFront, the edge half is two CloudFront Functions. The viewer-request function works out which copy of a page this visitor should get and puts that in the `og-key` header. CloudFront's cache policy includes `og-key` in the cache key, so each copy is kept apart. The viewer-response function strips the `og-*` headers and makes the browser's copy private.
+
+A CloudFront Function can't read CloudFront's cache. So origin publishes the nodes the function needs to a CloudFront KeyValueStore, and the function reads them from there. Misses go to origin over origin mTLS.
+
+## Functions {#functions}
+
+`cloudfrontFunction()` returns a function's source as one file, with no imports beyond the runtime's own. Write both files at build time and deploy them with your infrastructure code:
+
+```ts title=scripts/cloudfront-functions.ts
+import { writeFileSync } from 'node:fs';
+import { cloudfrontFunction } from '@ogygia/postrender/edge/cloudfront';
+import { decidePureSource, readEntrySource } from '@ogygia/flags/pure';
+
+writeFileSync(
+  'infra/viewer-request.js',
+  cloudfrontFunction({
+    event: 'viewer-request',
+    app: 'shop',
+    kvsArn: 'arn:aws:cloudfront::123456789012:key-value-store/0a1b2c3d-example',
+    programs: { flags: decidePureSource },
+    entries: { 'og-a': readEntrySource },
+    strip: ['utm_*', 'gclid']
+  })
+);
+writeFileSync('infra/viewer-response.js', cloudfrontFunction({ event: 'viewer-response', app: 'shop' }));
+```
+
+| Option | Meaning |
+| --- | --- |
+| `event` | `'viewer-request'` or `'viewer-response'`. |
+| `app` | The store's `name`. |
+| `kvsArn` | The KeyValueStore the request function reads nodes from. |
+| `programs`, `entries` | Interpreter and entry-reader *source text*, by kind and cookie name: flags' `decidePureSource` and `readEntrySource`. |
+| `strip` | Tracking parameters to delete before the lookup. |
+| `maxWalk` | How many node lookups the function makes for one page, each one a KeyValueStore read. Default 4 (`CLOUDFRONT_MAX_WALK`). |
+| `routes` | Kit's route list, for nodes kept per route. |
+
+A function's code can be at most 10 KB. If it's larger, `cloudfrontFunction()` throws [`postrender_cloudfront_too_large`](/e/postrender_cloudfront_too_large) and names its largest parts.
+
+The function doesn't set `og-vid` yet (`CLOUDFRONT_MINTS` is `false`). When a first-time visitor asks for a page that depends on the browser id, the request goes to origin, and origin sets it.
+
+## Origin half {#origin}
+
+```ts title=src/lib/server/postrender.ts
+import { mtls, postrender } from '@ogygia/postrender';
+import { cloudfront } from '@ogygia/postrender/cloudfront';
+import { valkey } from '@ogygia/postrender/valkey';
+import { env } from '$env/dynamic/private';
+import { client } from './valkey-client';
+
+const shared = valkey(client);
+
+export const store = postrender({
+  name: 'shop',
+  backend: shared,
+  edges: [
+    cloudfront({
+      distributionId: 'E1EXAMPLE',
+      credentials: { accessKeyId: env.AWS_ACCESS_KEY_ID, secretAccessKey: env.AWS_SECRET_ACCESS_KEY },
+      behaviors: ['*'],
+      tagHeader: 'x-cache-tags',
+      kvsArn: 'arn:aws:cloudfront::123456789012:key-value-store/0a1b2c3d-example',
+      +++lease: shared+++
+    })
+  ],
+  edgeOrigin: mtls({ pins: [env.CLOUDFRONT_CLIENT_PIN], via: 'socket' })
+});
+```
+
+| Option | Meaning |
+| --- | --- |
+| `distributionId` | The distribution. |
+| `credentials` | AWS credentials for invalidations, the KeyValueStore and the check's reads. They stay at origin. |
+| `behaviors` | The cache behaviours the store grants through, by path pattern (`'*'` is the default behaviour). |
+| `tagHeader` | The response header your distribution's tag configuration reads. |
+| `kvsArn` | The KeyValueStore origin publishes nodes to. |
+| `lease` | Where the publish lease lives. It must be a shared, atomic backend, the same one in every region. Otherwise the store throws [`postrender_kvs_needs_shared_lease`](/e/postrender_kvs_needs_shared_lease). |
+| `kvBytes` | The KeyValueStore's size. Default 5 MB. |
+| `logFields` | The real-time log configuration's fields, in order. Default `timestamp`, `cs-host`, `cs-uri-stem`, `sc-status`, `cs-user-agent`, `x-edge-result-type`. |
+
+When origin lets CloudFront keep an answer, core's verdict sets `cache-control: public, s-maxage=…`, with `stale-if-error` when `sie` is on. The tags go in `tagHeader`, up to 50 a copy. CloudFront doesn't get a stale-while-revalidate window from the page store.
+
+Purges are invalidations, up to 3,000 paths a call. A tag is sent as a `#<tag>` path item and a prefix as a wildcard. That tag path spelling is UNVERIFIED. An invalidation can take a minute to land, and the target assumes 60 seconds.
+
+## Node publishing {#publication}
+
+Origin learns nodes as it renders pages, and queues them per build. One process in one region holds the publish lease (`PUBLISH_LEASE_SEC`) and writes batches of up to 50 keys to the KeyValueStore, sending the store's ETag with each. A failed batch is retried for two minutes (`PUBLISH_POLICY`). If a node is still missing after that, the next request that needs it repairs it. Once all of a build's nodes are published, the build pointer moves to that build, and the previous build's nodes are swept after the deploy drain.
+
+These hold while it does that:
+
+- No node put the publisher counted as done is lost to a concurrent writer: every write carries the store's ETag, and a stale one is read again and retried.
+- One process in one region writes the store at a time while it holds the publish lease, so writers never retry against each other.
+- The old build's nodes are deleted after the deploy drain, and the sweep never reaches a node of the build the pointer names.
+- The pointer moves to a new build only after the nodes queued for that build before it are published.
+- A node an edge reads that disagrees with origin's walk is repaired on the request that shows it, whether the edge stopped short of origin's walk or went deeper.
+
+A key can be at most 512 bytes and a value 1 KB. A larger node isn't published ([`postrender_node_too_large`](/e/postrender_node_too_large)), so the function's lookup stops there and the page stays private at CloudFront.
+
+Puts stop 80 KB short of the store's 5 MB ([`postrender_kvs_full`](/e/postrender_kvs_full)). Deletes and the pointer still go through. When the publisher gives up on a batch, it logs [`postrender_publish_failed`](/e/postrender_publish_failed).
+
+`stats().published` is meant to show bytes and keys per target. It's empty today.
+
+The KeyValueStore endpoint (`<account>.cloudfront-kvs.global.api.aws`), its `TotalSizeInBytes` field and `ListKeys` by prefix are UNVERIFIED.
+
+## Configuration check {#check}
+
+`check()` reads the distribution. It refuses with [`postrender_cloudfront_config_unsafe`](/e/postrender_cloudfront_config_unsafe), naming the field, unless all of these hold:
+
+- the distribution has no continuous-deployment policy;
+- at least one of `behaviors` exists;
+- each of their origins sets a `ResponseCompletionTimeout`, which becomes this target's `maxFillMs`;
+- each origin has origin mTLS, and its certificate (read with `acm:GetCertificate`) is one of your pins;
+- every behaviour to that origin runs both viewer functions;
+- each behaviour's cache policy has `MinTTL` 0, includes `og-key` in its headers, and keys on no cookies;
+- each behaviour has a real-time log configuration at 100% sampling, without `cs-cookie` or `cs-headers`, whose fields start with `logFields` in order.
+
+If the check can't run at all (missing permissions, an API it can't reach), it logs [`postrender_cloudfront_config_unchecked`](/e/postrender_cloudfront_config_unchecked). Grants wait either way.
+
+The role needs `cloudfront:GetDistributionConfig`, the cache policy and real-time log reads, and `acm:GetCertificate`.
+
+The check doesn't look at other distributions that might reach the same origin. It reads `OriginMtlsConfig` and `ResponseCompletionTimeout` under the names the XML is expected to use, which is UNVERIFIED.
+
+## Views {#views}
+
+The viewer-request function writes its record with `cf.logCustomData()`. Send the real-time logs through Kinesis to an endpoint of your app, and pass each batch to `store.views({ target: 'cloudfront', lines })`. A `Hit` counts as an edge view. `Miss` and `RefreshHit` were trips to origin, and anything else isn't a view. Each record is at most 800 bytes.
+
+Two facts are UNVERIFIED: whether the custom data field arrives exactly as written, and which result type a stale-if-error serve gets.
+
+## Limits
+
+- The function makes four node lookups at most. A page that needs more stays private here.
+- There's no stale-while-revalidate and no ESI. The browser fetches `stitch: 'edge'` holes itself.
+- Until a new node is published, the pages that need it are misses.

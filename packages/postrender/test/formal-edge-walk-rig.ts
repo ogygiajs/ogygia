@@ -6,37 +6,42 @@
  * cache in front of origin kept a keyed page by URL, and a visitor's trips with the design's state
  * after each step.
  *
- * Real code: the inbound strip (`stripInbound`), the request and the walk (`fetch_edge_request`,
- * `walk`, with the walk's node reads through `readNodeAnswer`), the key (`edgeKey`, `boundKey`),
- * origin's side (`read_edge_headers`, `prove_key`, `node_answer`, `chain_header`, `keyed_vary`,
+ * Real code: the Cloudflare half end to end (below), and through it the inbound strip, the walk
+ * (its node reads through `readNodeAnswer`), the mint, the key (`edgeKey`, `boundKey`), egress
+ * and `learn`; origin's side (`read_edge_headers`, `prove_key`, `node_answer`, `chain_header`, `keyed_vary`,
  * read back with `parseChain`), the resource tag, and the purges (`evict_then_purge` over a real
  * `purger`, its second send `settledMs` later on the fake clock).
  *
  * Stand-ins, said here: core's verdict is a faithful stand-in (public exactly when `prove_key`
  * proves the key, on a connection whose edge proof held: `read_edge_headers` gives no key
- * otherwise), and so is origin's render and its vary tree (the page reads `v`, a program over the
- * visitor's cookie, then `w`, a cookie no visitor sends). The CDN is the emulator's contract: one
- * map of objects by key (node answers under `n.` keys, pages under `l.` keys), purged by tag, and
- * a cache in front of origin that keys by URL unless `Vary` names `og-key`. The page key and the
- * node keys share that one map, so only the key grammar (`l.` and `n.`) keeps them apart. The node the edge holds
- * is the design's: x1 and x2 are the chains origin's program before and after the deploy teaches;
- * forged claims the current hash with a flipped program; route is a CloudFront route node, the
- * current program's `v` and then the leaf (published per build, so the deploy republishes it);
- * none reads each node from origin's node answer. Which node an answer's `og-chain` teaches is
- * read from its root hash.
+ * otherwise), and so is origin's render and its vary tree (the page reads `v`, a program keyed on
+ * the visitor's `og-vid`, minted at the edge for a first visit, then `w`, a cookie no visitor
+ * sends). A request through the edge runs the real Cloudflare half (`cloudflare().fetch`): its
+ * strip, walk, mint, key, forward, egress, and what it keeps of an answer (the leaf put without
+ * `Set-Cookie`, the nodes `og-chain` teaches), over a Cache API that is the emulator's contract:
+ * one map of objects by key (node answers under `n.` keys, pages under `l.` keys), purged by tag,
+ * and a cache in front of origin that keys by URL unless `Vary` names `og-key`. The page key and
+ * the node keys share that one map, so only the key grammar (`l.` and `n.`) keeps them apart. The
+ * node the edge reads is the design's: x1 and x2 are the chains origin's program before and after
+ * the deploy teaches; forged claims the current hash with a flipped program; route is a CloudFront
+ * route node, the current program's `v` and then the leaf (published per build, so the deploy
+ * republishes it); none reads each node from origin's node answer. Which node the half learned is
+ * read from the root node it puts. An answer in flight is the visitor's response not yet read to
+ * its end: the half keeps what it learned only then (its `waitUntil`).
  */
 import { vi } from 'vitest';
-import { boundKey, edgeKey, parseKey, NO_CACHE } from '../src/edge/key.ts';
-import { fetch_edge_request } from '../src/edge/request.ts';
-import { stripInbound } from '../src/edge/strip.ts';
+import { cloudflare } from '../src/edge/cloudflare-half.ts';
+import { parseKey } from '../src/edge/key.ts';
+import type { EdgeNode, EdgeNodeSource, Interpreter, NodeRead } from '../src/edge/walk.ts';
 import {
-	walk,
-	type EdgeNode,
-	type EdgeNodeSource,
-	type EdgeOptions,
-	type NodeRead
-} from '../src/edge/walk.ts';
-import { member_hash, parseChain, readNodeAnswer } from '../src/edge/wire.ts';
+	member_hash,
+	parseChain,
+	readNodeAnswer,
+	serializeBypass,
+	serializeEdgeCache,
+	serializeMember
+} from '../src/edge/wire.ts';
+import { base64url } from '../src/hash.ts';
 import {
 	chain_header,
 	keyed_vary,
@@ -88,6 +93,7 @@ export type Plan = { states: State[]; walks: number[][]; sizes: Readonly<Record<
 const HOST = 'example.com';
 const PATH = '/p';
 const URL_OF = `https://${HOST}${PATH}`;
+const ORIGIN = 'https://origin.example.com';
 const CHOSEN_KEY = 'l.%2Fchosen';
 const CHOSEN_RID = 'chosen';
 const MAX_FILL_MS = 10;
@@ -96,12 +102,23 @@ const LAG_MS = 20;
 type Prog = { kind: 'split'; h: number; flip?: boolean };
 const val = (h: number, c: string): string => (h === 2 && c === 'b' ? 'B' : 'A');
 const other = (v: string): string => (v === 'A' ? 'B' : 'A');
-const split = (p: Prog, key: string): string => {
-	const v = val(p.h, key === 'b' ? 'b' : 'a');
+/** A returning visitor's `og-vid`, and the id the edge mints for a first visit (its random bytes
+ *  are the visitor's letter, so the program can tell whose it is). */
+const VID: Record<string, string> = { a: 'rigvisitora0000', b: 'rigvisitorb0000' };
+const MINT: Record<string, string> = {
+	a: base64url(new Uint8Array(16).fill(0x61)),
+	b: base64url(new Uint8Array(16).fill(0x62))
+};
+const visitor_of = (id: string): string => (id === VID.b || id === MINT.b ? 'b' : 'a');
+const split = (p: Prog, id: string): string => {
+	const v = val(p.h, visitor_of(id));
 	return p.flip ? other(v) : v;
 };
 const v_sources = (h: number, flip = false): EdgeNodeSource[] => [
-	{ pure: { kind: 'split', h, ...(flip ? { flip } : {}) }, key: { cookie: 'who' } }
+	{
+		pure: { kind: 'split', h, ...(flip ? { flip } : {}) },
+		key: { cookie: 'og-vid', mint: { days: 400 } }
+	}
 ];
 const W_SOURCES: EdgeNodeSource[] = [{ cookie: 'w' }];
 const HASH = { 1: member_hash('v', v_sources(1)), 2: member_hash('v', v_sources(2)) } as Record<
@@ -124,10 +141,21 @@ const W_NODE: EdgeNode = { name: 'w', sources: W_SOURCES, hash: W_HASH, bypass: 
 /** The model's keys, as `[val |-> "A", x |-> 1]`. */
 const slot_name = (v: string, x: number): string => `[val |-> "${v}", x |-> ${x}]`;
 
-const OPTS: EdgeOptions = {
-	programs: { split: (p, key) => split(p as unknown as Prog, key) },
-	maxWalk: 4
+const PROGRAMS: Readonly<Record<string, Interpreter>> = {
+	split: (p, key) => split(p as unknown as Prog, key)
 };
+
+/** A node read as the Cache API holds it: the half's own node object (its member, `x` as held). */
+function node_object(read: NodeRead): Response | undefined {
+	if (read === null) return undefined;
+	if (read === 'leaf') return new Response(null, { headers: { 'og-leaf': '1' } });
+	const headers = new Headers({
+		'og-node': '1',
+		'og-vary': serializeMember(read.name, read.sources).replace(/;x="[^"]*"$/, `;x="${read.hash}"`)
+	});
+	if (read.bypass.length) headers.set('og-bypass', serializeBypass(read.bypass));
+	return new Response(null, { headers });
+}
 
 const flush = async () => {
 	for (let i = 0; i < 8; i++) {
@@ -149,9 +177,14 @@ class Rig {
 	ver = 0;
 	readonly cdn = new Map<string, { copy: Copy; tags: string[]; cookie: boolean }>();
 	fill:
-		| { key: string; res: Answer; teach: boolean }
-		| { key: null; res: null; teach: false }
+		| { key: string; res: Answer; out: Response; pending: Promise<unknown>[] }
+		| { key: null; res: null }
 		| null = null;
+	readonly half = cloudflare({ origin: ORIGIN, programs: PROGRAMS, maxWalk: 4 });
+	/** The visitor whose request is out, and the key and answer origin gave it. */
+	asker = 'a';
+	calls = 0;
+	answered: { key: string | null; res: Answer } | null = null;
 	purged = 0;
 	seek = 'idle';
 	seeker = 'a';
@@ -174,7 +207,10 @@ class Rig {
 			grant: () => ({}),
 			purge: async (sel: { tags?: readonly string[] }) => {
 				for (const [k, o] of this.cdn)
-					if (o.tags.some((t) => sel.tags?.includes(t))) this.cdn.delete(k);
+					if (o.tags.some((t) => sel.tags?.includes(t))) {
+						this.cdn.delete(k);
+						this.stored.delete(k);
+					}
 				this.purged++;
 			}
 		} as unknown as EdgeTarget;
@@ -236,6 +272,7 @@ class Rig {
 	async origin(request: Request, proven: boolean, c: string): Promise<Answer> {
 		const e = read_edge_headers((n) => request.headers.get(n), proven);
 		if (e.key === CHOSEN_KEY || e.rid === CHOSEN_RID) this.honoured = true;
+		this.answered = null;
 		const o = this.origin_walk(c);
 		const proof = await prove_key(e.key, o);
 		const headers = new Headers({ 'content-type': 'text/html' });
@@ -250,13 +287,19 @@ class Rig {
 		if (proof.ok) {
 			headers.set('og-key-granted', e.key!);
 			headers.set('og-tags', resource_tag(HOST, PATH));
+			headers.set(
+				'og-edge-cache',
+				serializeEdgeCache({ ttl: 60, swr: 0, sie: 0, until: Infinity, read: Date.now() })
+			);
 			headers.set('vary', keyed_vary(null));
 			headers.set('cache-control', 'public, max-age=60');
 			this.note_bad(e.key!, c, proven);
 			// the cache in front of origin keys by URL unless Vary names og-key
 			if (!/(^|,)\s*og-key\s*(,|$)/i.test(headers.get('vary') ?? '')) this.urlkeyed = true;
 		} else headers.set('cache-control', 'private, no-store');
-		return { status: 200, headers, body: `${val(this.h, c)}|${this.h}|${this.ver}` };
+		const res = { status: 200, headers, body: `${val(this.h, c)}|${this.h}|${this.ver}` };
+		this.answered = { key: e.key, res };
+		return res;
 	}
 
 	/** What a granted key failed to prove (the design's Missing). */
@@ -273,7 +316,8 @@ class Rig {
 	/** A request from visitor `c`: through the edge half, or straight to origin. */
 	async ask(c: string, via: string, kind: string): Promise<'hit' | 'forwarded'> {
 		const headers = new Headers({
-			cookie: kind === 'new' ? `who=${c}` : `who=${c}; og-vid=rigvisitor${c}0000`
+			cookie: kind === 'new' ? `who=${c}` : `who=${c}; og-vid=${VID[c]}`,
+			'cf-ray': `rig${c}-ams`
 		});
 		if (kind === 'chose') {
 			headers.set('og-key', CHOSEN_KEY);
@@ -282,55 +326,97 @@ class Rig {
 		const request = new Request(URL_OF, { headers });
 		if (via === 'direct') {
 			await this.origin(request, false, c);
-			this.fill = { key: null, res: null, teach: false };
+			this.fill = { key: null, res: null };
 			return 'forwarded';
 		}
-		const inbound = stripInbound(request, []);
-		const req = fetch_edge_request(inbound);
-		const w = await walk(
-			req,
-			{
-				now: Date.now(),
-				random: () => 'rigminted00000000000000',
-				nodes: { get: async (k) => this.read_node(k) }
-			},
-			OPTS
-		);
-		const key = w.bypass ? NO_CACHE : await boundKey(edgeKey('l', req.resource, w.walk, w.hashes));
-		if (this.cdn.has(key)) return 'hit';
-		const forwarded = new Headers(inbound.headers);
-		forwarded.set('og-key', key);
-		forwarded.set('og-rid', 'rid-1');
-		const res = await this.origin(new Request(URL_OF, { headers: forwarded }), true, c);
-		this.fill = { key, res, teach: true };
+		this.asker = c;
+		this.calls = 0;
+		const pending: Promise<unknown>[] = [];
+		// the half mints from the platform's CSPRNG: its bytes here are the visitor's letter
+		const mint = vi
+			.spyOn(globalThis.crypto, 'getRandomValues')
+			.mockImplementation(<T extends ArrayBufferView | null>(a: T): T => {
+				if (a instanceof Uint8Array) a.fill(c.charCodeAt(0));
+				return a;
+			});
+		let out: Response;
+		try {
+			out = await this.half.fetch(request, {}, { waitUntil: (p) => void pending.push(p) });
+		} finally {
+			mint.mockRestore();
+		}
+		if (this.calls === 0) {
+			await out.text();
+			await Promise.all(pending);
+			return 'hit';
+		}
+		const answered = this.answered!;
+		this.fill = { key: answered.key ?? '', res: answered.res, out, pending };
 		return 'forwarded';
 	}
 
-	/** The forwarded answer lands: stored when granted under its key; its chain teaches the node. */
-	lands(): void {
+	/** The forwarded answer lands: the visitor's response is read to its end, and the half keeps
+	 *  what it learned (its leaf put when granted, the nodes of its `og-chain`). */
+	async lands(): Promise<void> {
 		const f = this.fill!;
 		this.fill = null;
 		if (f.key === null) return;
-		if (f.res.headers.get('og-key-granted') === f.key) {
-			const k = parseKey(f.key);
-			if (k && k !== 'bypass' && !('hashed' in k)) {
-				const [v, x, ver] = f.res.body.split('|');
-				this.cdn.set(f.key, {
-					copy: {
-						kv: k.walk[0]![1],
-						kx: x_of(k.hashes[0]),
-						v: v!,
-						x: Number(x),
-						ver: Number(ver),
-						kind: 'leaf'
-					},
-					tags: (f.res.headers.get('og-tags') ?? '').split(',').filter(Boolean),
-					cookie: f.res.headers.has('set-cookie')
-				});
-			}
+		await f.out.text();
+		await Promise.all(f.pending);
+	}
+
+	/** The fake origin fetch the half makes: origin over a proved connection. */
+	async origin_fetch(request: Request): Promise<Response> {
+		this.calls++;
+		const a = await this.origin(request, true, this.asker);
+		return new Response(a.body, { status: a.status, headers: a.headers });
+	}
+
+	/** The Cache API's match: a node read is the design's node; a page is the copy kept. */
+	async cache_match(url: string): Promise<Response | undefined> {
+		const u = new URL(url);
+		if (u.pathname === '/__og/node') return node_object(this.read_node(u.searchParams.get('k')!));
+		const o = this.stored.get(u.searchParams.get('__og') ?? '');
+		return o ? new Response(o.body, { status: o.status, headers: o.headers }) : undefined;
+	}
+
+	readonly stored = new Map<string, { status: number; headers: Headers; body: string }>();
+
+	/** The Cache API's put: a root node teaches the node the edge holds; a page is kept under its
+	 *  key, with its tags and whether it carries a `Set-Cookie`. */
+	async cache_put(url: string, res: Response): Promise<void> {
+		const u = new URL(url);
+		if (u.pathname === '/__og/node') {
+			const k = parseKey(u.searchParams.get('k')!);
+			const read = readNodeAnswer(204, (h) => res.headers.get(h));
+			if (k && k !== 'bypass' && !('hashed' in k) && k.walk.length === 0 && read && read !== 'leaf')
+				this.node = `x${x_of(read.hash)}`;
+			return;
 		}
-		const chain = parseChain(f.res.headers.get('og-chain') ?? '');
-		if (chain && chain.nodes[0]) this.node = `x${x_of(chain.nodes[0].node.hash)}`;
+		const key = u.searchParams.get('__og')!;
+		const k = parseKey(key);
+		const body = await res.text();
+		if (!k || k === 'bypass' || 'hashed' in k) return;
+		const [v, x, ver] = body.split('|');
+		this.stored.set(key, { status: res.status, headers: new Headers(res.headers), body });
+		this.cdn.set(key, {
+			copy: {
+				kv: k.walk[0]?.[1] ?? '-',
+				kx: x_of(k.hashes[0]),
+				v: v!,
+				x: Number(x),
+				ver: Number(ver),
+				kind: 'leaf'
+			},
+			tags: (res.headers.get('cache-tag') ?? '').split(',').filter(Boolean),
+			cookie: res.headers.has('set-cookie')
+		});
+	}
+
+	async cache_delete(url: string): Promise<boolean> {
+		const key = new URL(url).searchParams.get('__og') ?? '';
+		this.stored.delete(key);
+		return this.cdn.delete(key);
 	}
 
 	/** The answer in flight as the design's `fill`. */
@@ -513,7 +599,7 @@ async function apply(rig: Rig, step: Step): Promise<void> {
 			await rig.ask(step.c, step.via, step.how);
 			break;
 		case 'lands':
-			rig.lands();
+			await rig.lands();
 			break;
 		case 'retry': {
 			const got = await rig.ask(rig.seeker, 'edge', 'plain');
@@ -523,7 +609,7 @@ async function apply(rig: Rig, step: Step): Promise<void> {
 			} else {
 				if (rig.trips === 2) rig.seek = 'late';
 				else rig.trips++;
-				rig.lands();
+				await rig.lands();
 			}
 			break;
 		}
@@ -531,11 +617,19 @@ async function apply(rig: Rig, step: Step): Promise<void> {
 	await flush();
 }
 
+/** The rig walking now: the Worker's globals (its Cache API and its fetch) answer for it. */
+let current: Rig | null = null;
+
 async function walk_one(plan: Plan, path: number[]): Promise<string | null> {
 	const rig = new Rig();
-	const warn = vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+	current = rig;
+	const said = (...a: unknown[]) => {
 		rig.warns.push(a);
-	});
+	};
+	const warn = vi.spyOn(console, 'warn').mockImplementation(said);
+	const error = vi.spyOn(console, 'error').mockImplementation(said);
+	// the half's log records, one per request
+	const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 	try {
 		rig.start();
 		const first = plan.states[path[0]!]!;
@@ -552,6 +646,9 @@ async function walk_one(plan: Plan, path: number[]): Promise<string | null> {
 		return null;
 	} finally {
 		warn.mockRestore();
+		error.mockRestore();
+		log.mockRestore();
+		current = null;
 	}
 }
 
@@ -586,7 +683,20 @@ export const told = (): string[] => {
 	return planted.filter((b) => !today.includes(b) && !unseen.includes(b));
 };
 
+const rig_now = (): Rig => {
+	if (current === null) throw new Error('the edge walk rig: no rig is walking');
+	return current;
+};
+
 export function rig_setup(): void {
+	vi.stubGlobal('caches', {
+		default: {
+			match: (url: string) => rig_now().cache_match(url),
+			put: (url: string, res: Response) => rig_now().cache_put(url, res),
+			delete: (url: string) => rig_now().cache_delete(url)
+		}
+	});
+	vi.stubGlobal('fetch', (request: Request) => rig_now().origin_fetch(request));
 	vi.useFakeTimers({
 		toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']
 	});
@@ -594,4 +704,5 @@ export function rig_setup(): void {
 
 export function rig_teardown(): void {
 	vi.useRealTimers();
+	vi.unstubAllGlobals();
 }

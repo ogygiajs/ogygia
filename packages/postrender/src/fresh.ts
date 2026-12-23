@@ -55,8 +55,17 @@ export function age_of(fresh: Required<Freshness>, read: number, until: number, 
 	return 'dead';
 }
 
+/** The windows of a life, one after another, so each is capped by what the earlier ones leave of
+ *  `left` (seconds to `until`): no bound passes `changesAt` (`CappedByChange`). */
+function capped(ttl: number, swr: number, sie: number, left: number): Life {
+	const cap = (n: number, room: number) => Math.floor(Math.max(0, Math.min(n, room)));
+	const t = cap(ttl, left);
+	const s = cap(swr, left - t);
+	return { ttl: t, swr: s, sie: cap(sie, left - t - s) };
+}
+
 /** What remains of a leaf's life at `now`, aged from `read` (§6.6): a tier that stores it can
- *  never extend a leaf's life. Each value is also capped by `until`. */
+ *  never extend a leaf's life. */
 export function remaining(
 	fresh: Required<Freshness>,
 	read: number,
@@ -65,24 +74,30 @@ export function remaining(
 ): Life {
 	const a = Math.max(0, (now - read) / 1000);
 	const left = until === Infinity ? Infinity : Math.max(0, (until - now) / 1000);
-	const cap = (n: number) => Math.floor(Math.max(0, Math.min(n, left)));
-	const ttl = cap(fresh.ttl - a);
-	const swr = cap(fresh.ttl + fresh.swr - Math.max(a, fresh.ttl));
-	const sie = cap(fresh.ttl + fresh.swr + fresh.sie - Math.max(a, fresh.ttl + fresh.swr));
-	return { ttl, swr, sie };
+	return capped(
+		fresh.ttl - a,
+		fresh.ttl + fresh.swr - Math.max(a, fresh.ttl),
+		fresh.ttl + fresh.swr + fresh.sie - Math.max(a, fresh.ttl + fresh.swr),
+		left
+	);
 }
 
 /** The leaf's whole life, capped by what remains to `until` (for a reader that ages from `read`). */
 export function absolute(fresh: Required<Freshness>, read: number, until: number): Life {
 	const left = until === Infinity ? Infinity : Math.max(0, (until - read) / 1000);
-	const cap = (n: number) => Math.floor(Math.max(0, Math.min(n, left)));
-	return { ttl: cap(fresh.ttl), swr: cap(fresh.swr), sie: cap(fresh.sie) };
+	return capped(fresh.ttl, fresh.swr, fresh.sie, left);
+}
+
+/** The freshness a target is granted: all of it to one whose refreshes are marked; to any other no
+ *  `swr` (an unmarked background refresh would count its visitor twice), its span served stale only
+ *  if renders fail, so its stale-if-error ends where the leaf's does. */
+export function granted_fresh(fresh: Required<Freshness>, marked: boolean): Required<Freshness> {
+	return marked ? fresh : { ttl: fresh.ttl, swr: 0, sie: fresh.swr + fresh.sie };
 }
 
 /** The lifetime part of a target's grant, one kind per `caps.freshness` (§6.6, review-4 #123): a
  *  `'function'` target (it ages from `read`) gets the absolute life and `read`; any other gets what
- *  remains. `swr` goes only to a target whose refreshes are marked: an unmarked background refresh
- *  would count its visitor twice. */
+ *  remains, of what `granted_fresh` grants it. */
 export function grant_life<F extends EdgeFreshness>(
 	freshness: F,
 	swr: 'marked' | 'unmarked' | 'none',
@@ -91,7 +106,7 @@ export function grant_life<F extends EdgeFreshness>(
 	until: number,
 	now: number
 ): Pick<EdgeGrant<F>, 'aging' | 'life'> & { read?: number } {
-	const marked = swr === 'marked' ? fresh : { ...fresh, swr: 0 };
+	const marked = granted_fresh(fresh, swr === 'marked');
 	if (freshness === 'function')
 		return { aging: 'read', life: absolute(marked, read, until), read } as Pick<
 			EdgeGrant<F>,

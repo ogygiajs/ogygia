@@ -1,0 +1,45 @@
+---
+title: Upstash
+summary: 'upstash({ url, token, prefix?, global?, maxValueBytes?, fetch? }) runs the Valkey backend over Upstash''s REST API, for runtimes that can''t hold a TCP connection.'
+related:
+  - postrender/stores
+  - postrender/backends/valkey
+---
+
+A serverless or edge runtime often can't keep a TCP connection open, so a Redis client won't work there. `upstash()` talks to Upstash over HTTPS instead, with no client library:
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+import { upstash } from '@ogygia/postrender/upstash';
+import { env } from '$env/dynamic/private';
+
+export const store = postrender({
+  backend: upstash({ url: env.UPSTASH_URL, token: env.UPSTASH_TOKEN })
+});
+```
+
+It runs the same Lua scripts as [`valkey()`](/docs/postrender/backends/valkey), one HTTPS call per command.
+
+## Options {#options}
+
+| Option | Meaning |
+| --- | --- |
+| `url` | The REST endpoint, such as `https://usw1-example.upstash.io`. |
+| `token` | The REST token. |
+| `prefix` | Put before every key. Default `{og}:`. |
+| `global` | `{ lagMs }` for a global database: how long its read replicas may lag behind the primary. |
+| `maxValueBytes` | Your plan's largest request, in bytes. Default 1 MB. |
+| `fetch` | The `fetch` to call it with. |
+
+A database in one region is shared, atomic compare, strong, with no lag.
+
+## Global databases {#global}
+
+A global database copies reads to other regions. Whether a script is atomic across them is UNVERIFIED, so with `global` the backend declares no atomic compare, and declares eventual consistency with the lag you give. Upstash publishes no bound on replication, so measure `lagMs` yourself.
+
+Without an atomic compare, two overlapping renders may both write. That's one extra write of an equal page, never a wrong page.
+
+## Limits
+
+- The default `maxValueBytes` of 1 MB is the free plan's request limit as the code assumes it. Each paid plan's limit is UNVERIFIED, so set it to your plan's. A page larger than it isn't kept ([`too_large`](/e/postrender_refused_too_large)).
+- An error reply (`{ error }` with a 4xx or 5xx) is thrown as an `UpstashError` with its `status`, and handled like any backend failure ([When the backend fails](/docs/postrender/stores#failures)).

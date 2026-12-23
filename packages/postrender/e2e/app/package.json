@@ -2,21 +2,16 @@
 	"name": "postrender-e2e-app",
 	"version": "0.0.1",
 	"private": true,
-	"description": "@ogygia/postrender's e2e fixture app (the scenario deck's origin, behind the edge emulators; also the ESI demo's).",
+	"description": "@ogygia/postrender's e2e fixture app: the page store wired through ogygia's handle, built and run behind the emulated Cloudflare edge (scripts/edge-local.ts).",
 	"type": "module",
 	"scripts": {
-		"dev": "vite dev --port 3073",
 		"build": "vite build",
-		"preview": "vite preview --port 3073",
+		"edge": "node scripts/edge-local.ts",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
 	},
 	"dependencies": {
-		"@ogygia/datashake": "workspace:*",
-		"@ogygia/flags": "workspace:*",
 		"@ogygia/postrender": "workspace:*",
-		"@ogygia/router": "workspace:*",
-		"ogygia": "workspace:*",
-		"postrender-e2e-later-answer": "workspace:*"
+		"ogygia": "workspace:*"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-node": "catalog:",

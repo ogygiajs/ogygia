@@ -78,9 +78,11 @@ async function platform(): Promise<{ httpRequest: HttpRequest; logger: Logger }>
 	return { httpRequest: http.httpRequest, logger: log.logger };
 }
 
+/** The EdgeWorker's two event handlers: the bundle's main.js exports them as they are, so neither
+ *  reads `this`. */
 export function akamai(o: AkamaiEdgeOptions): {
-	onClientRequest(request: AkamaiRequest): Promise<void>;
-	onClientResponse(request: AkamaiRequest, response: AkamaiResponse): Promise<void>;
+	onClientRequest: (request: AkamaiRequest) => Promise<void>;
+	onClientResponse: (request: AkamaiRequest, response: AkamaiResponse) => Promise<void>;
 } {
 	const opts: EdgeOptions = { ...o, maxWalk: AKAMAI_SUBREQUESTS[o.tier] };
 	return {

@@ -17,6 +17,8 @@ packages:
   - 'examples/mfe/*'
   # The flags examples: each a SvelteKit app with its own browser suite.
   - 'examples/flags/*'
+  # The postrender examples: one app per CDN, run behind its emulated edge, each with a browser suite.
+  - 'examples/postrender/*'
 allowBuilds:
   # A transitive dep of sass-embedded (a devDependency, for compiling `<style lang="scss">` in tests).
   # Its native watcher build is not needed — sass compileString works without it — and CI's

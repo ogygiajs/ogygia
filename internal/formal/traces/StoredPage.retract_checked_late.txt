@@ -8,12 +8,15 @@ It breaks NotBefore.
      leaf = [a |-> -1, b |-> -1]
      fence = 0
      snap = <<-1, -1>>
+     by = [a |-> 0, b |-> 0, root |-> 0]
      on = <<0, 0>>
      w = <<"root", "root">>
      ph = <<"idle", "idle">>
      cleared = 0
+     pn = <<FALSE, FALSE>>
      ep = <<0, 0>>
      vec = <<"a", "a">>
+     pre = <<{}, {}>>
      fl = [a |-> 0, b |-> 0, root |-> 0]
      kept = [a |-> -1, b |-> -1]
      st = <<0, 0>>
@@ -41,6 +44,8 @@ It breaks NotBefore.
 5. Owed by.
      ph: <<"render", "idle">>
        -> <<"put", "idle">>
+     pn: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
      call: <<"none", "none">>
        -> <<"sent", "none">>
 6. Clear.
@@ -63,8 +68,6 @@ It breaks NotBefore.
 9. Get.
      ph: <<"put", "idle">>
        -> <<"put", "get">>
-     tainted: <<FALSE, FALSE>>
-       -> <<FALSE, TRUE>>
      since: <<0, 0>>
        -> <<0, 1>>
      call: <<"sent", "none">>
@@ -76,6 +79,8 @@ It breaks NotBefore.
        -> TRUE
      leaf: [a |-> -1, b |-> -1]
        -> [a |-> 0, b |-> -1]
+     by: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 1, b |-> 0, root |-> 1]
      call: <<"sent", "sent">>
        -> <<"landed", "sent">>
 11. Owed by.
@@ -90,6 +95,8 @@ It breaks NotBefore.
        -> <<-1, 0>>
      w: <<"root", "root">>
        -> <<"root", "a">>
+     tainted: <<FALSE, FALSE>>
+       -> <<FALSE, TRUE>>
      call: <<"sent", "sent">>
        -> <<"sent", "landed">>
 13. Owed by.
@@ -100,6 +107,8 @@ It breaks NotBefore.
      call: <<"sent", "landed">>
        -> <<"landed", "landed">>
 14. Owed by.
+     fence: 2
+       -> 3
      ph: <<"re", "get">>
        -> <<"done", "get">>
      got: <<-1, -1>>

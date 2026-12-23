@@ -19,7 +19,7 @@ const REFUSALS = {
 	status: 'the status is not one a page is kept with (200, 301, 308)',
 	not_html: 'the answer is not HTML',
 	cut: 'the render was cut short',
-	streamed: 'the page streamed a part that cannot be replayed',
+	streamed: 'the page streamed, so this first answer left before its reads ended',
 	stream_left: 'the visitor left before the stream ended',
 	stream_card: 'a streamed part settled into a fallback card',
 	csp_nonce: 'the page carries a CSP nonce, which must differ per answer',
@@ -41,6 +41,63 @@ const REFUSALS = {
 } as const;
 
 export type RefusalCode = keyof typeof REFUSALS;
+
+/** What each refusal means for the page and what to do about it: its `/e/` page. */
+const REFUSAL_FIXES: { readonly [C in RefusalCode]: string } = {
+	per_visitor_vary:
+		'The render read something only this visitor has: the signed-in user, an unlisted cookie, an `authorization` header. The trace and the header name it in `vary`.\nList a cookie or header in `ogygia.handle({ vary })` to keep one copy per value, move the personal part into a server island, or accept that the page is rendered per visitor.',
+	vary_conflict:
+		'The varies the render read disagree with the walk the request was opened under: a vary read in another order, or a value that changed during the render.\nRead the varies a page branches on first, in a fixed order, before anything depends on them.',
+	credentials:
+		"The request carried credentials (an `authorization` header, or a cookie no owner owns and the app neither lists nor marks inert), and the route keeps pages only from requests without them. A stored copy is still served to such a request; its render is never stored.\nSet `keep: 'with-credentials'` on the route when its render never depends on them, or list the cookie in `vary.inert`. Test with `curl` or a private window: a browser sends cookies.",
+	app_cache_control:
+		'The app set `private` or `no-store` on this answer, and the app has the last word.\nRemove the header if the page is the same for everyone who would get it.',
+	set_cookie:
+		'The answer sets a cookie, and a copy kept for others would set it for them too.\nSet the cookie on another request (an endpoint, a form action), or persist the state through a vary owner, which writes it at the answer without making the page personal.',
+	status:
+		'Only a 200, or a 301 or 308 with a `location`, is kept. A 404 or 410 evicts the page instead; any other status is sent and not kept.',
+	not_html:
+		"The answer's content type is not the form's own: `text/html` for a document, a hole or a router answer, `application/json` for Kit data and remote calls.",
+	cut: 'The render did not finish whole: it threw, timed out or was stopped. It went to its visitor and is never kept for another.\nFix what cut it; the trace names the cut.',
+	streamed:
+		"The page streamed: its headers left before its reads ended, so this first answer can't be granted to anyone else. Its bytes are still kept once the stream closes whole, and the next request is served the stored copy.\nNothing to do.",
+	stream_left:
+		'The visitor left before the stream closed, so the render stopped and there are no settled bytes to keep.\nNothing to do: the next streamed miss tries again.',
+	stream_card:
+		'A late part of the stream failed and sent its error card, and a page with an error card is never kept.\nFix the part that failed.',
+	csp_nonce:
+		"The answer carries a CSP nonce, which must differ for every answer, so a kept copy would hand one visitor's nonce to all.\nUse Kit's `csp.mode: 'hash'`.",
+	stale_flight:
+		"An evict ended the render's flight while it rendered, so its bytes may show what the evict removed.\nNothing to do: the requests waiting on it render again, together, and that render is stored.",
+	evict_out:
+		'An evict of this page was under way when the write would have started.\nNothing to do: the next request renders and stores the page.',
+	store_failed:
+		"The backend refused or threw on the write, so nothing was kept. Reads that fail are misses, so pages still render.\nSee the backend's own message, `postrender_store_failed`, said with the error.",
+	too_large:
+		"The page is larger than the backend's largest value (`caps.maxValueBytes`).\nMake the page smaller, or use a backend that keeps larger values.",
+	tags_over_budget:
+		"A tag an evict must reach (the page's resource, its build, the app, a vary) does not fit the smallest tag budget across the edges. The page is kept at origin and is private at the edge, so no edge copy could outlive an evict.\nRead fewer keyed varies on the page, or move them into a server island.",
+	late_vary:
+		'A keyed vary was read after the public headers had left, so the answer could not be keyed on it.\nRead it before the stream starts, in the load.',
+	personal:
+		"A vary owner persisted state on this answer (a recorded assignment, a minted browser id). An answer that sets state is one visitor's. The trace's `persisted` names the owner and why.\nNothing to do for a first visit: the next answer, which persists nothing, is kept.",
+	key_not_covered:
+		"The `og-key` the edge forwarded does not name a keyed vary the render read, or names another value or program hash than origin's; `vary` names it. The page is kept at origin and is private at the edge.\nExpected for a moment during a deploy that changed a vary's program. Otherwise the edge half is out of date: deploy it again.",
+	edge_unproven:
+		'The request carried `og-key` on a connection the edge proof did not prove, so the key is ignored and the answer is private.\nRoute the request through the CDN, and check that the CDN presents the client certificate whose pin is in `edgeOrigin`.',
+	changes_now:
+		'Something the page read changes on its own at this moment (a `changesAt`, such as a scheduled flag), so no copy could live a second.\nNothing to do: the change is at hand, and the next request is kept.',
+	session_capability:
+		"The server island's URL is sealed to the visitor's session, so its answer is that visitor's alone.\nNothing to do.",
+	edge_unchecked:
+		"The edge target's configuration check has not passed yet, so the page is kept at origin and is private at that CDN.\nSee the check's own message for what it found.",
+	strip_conflict:
+		"The edge strips a query parameter the app lists in `vary.query`, so it would key `/list` for `/list?page=2`. The page is kept at origin and is private at the edge.\nTake the parameter out of the edge's `strip` list.",
+	remote_error:
+		'The remote `query` failed: Kit answers that with status 200 and an error body, which is read and never kept.\nNothing to do: the next call runs the function again.',
+	stream_kit_unreplayable:
+		"A `load` returned a promise it did not await, and Kit's own streaming baked one settle's resolve scripts into the bytes, which a stored copy can't replay for others.\nAwait the promise in the `load`, or move the slow part into a streamed region."
+};
 
 /** The errors: `throw new OgygiaError(code, args)`. */
 export const POSTRENDER_ERRORS = {
@@ -130,8 +187,6 @@ export const POSTRENDER_ERRORS = {
 };
 
 const OWN_WARNINGS = {
-	postrender_route_config_invalid:
-		POSTRENDER_ERRORS.postrender_route_config_invalid as typeof POSTRENDER_ERRORS.postrender_route_config_invalid,
 	postrender_store_failed: {
 		text: (a: { backend: string; op: string }): string =>
 			`backend ${a.backend}: ${a.op} failed — a read is a miss, a write keeps nothing`,
@@ -143,7 +198,11 @@ const OWN_WARNINGS = {
 	postrender_evict_failed: {
 		text: (a: { what: string }): string => `evict ${a.what} failed at origin`,
 		details: (): string => prose`
-			The origin backend did not evict after its retries. Edges and peers were still told.
+			The backend did not evict after its retries, so copies at origin may stay until their
+			\`ttl\` ends. The edges were still purged and the peers still told; \`evict()\` lists the
+			failure in \`failed\`, with the error beside this message.
+
+			Check the backend's health, then run the same evict again: an evict is safe to repeat.
 		`
 	},
 	postrender_purge_failed: {
@@ -204,7 +263,12 @@ const OWN_WARNINGS = {
 		text: (a: { pin: string; days: number }): string =>
 			`edge certificate ${a.pin} expires in ${a.days} days`,
 		details: (): string => prose`
-			Renew the CDN's client certificate and add its pin before the old one expires.
+			A certificate a CDN presents to origin, whose pin is in \`edgeOrigin\`, expires soon. When
+			it does, the CDN's connections stop proving the edge, and every keyed page turns private
+			there.
+
+			Issue the new certificate, add its pin to \`edgeOrigin.pins\` beside the old one and deploy,
+			then switch the CDN to it, then remove the old pin.
 		`
 	},
 	postrender_cloudflare_config_unsafe: {
@@ -218,15 +282,24 @@ const OWN_WARNINGS = {
 		text: (a: { target: string; field: string }): string =>
 			`edge ${a.target}: log configuration ${a.field} is unsafe`,
 		details: (): string => prose`
-			The CDN's log stream must sample every request and must not log cookies.
+			Views at the edge are counted from the CDN's log stream, so it must carry a record for
+			every request (100% sampling), and it must not log cookies or request headers, which would
+			put visitors' sessions in your logs.
+
+			Fix the field the message names in the CDN's log configuration.
 		`
 	},
 	postrender_view_log_gap: {
 		text: (a: { target: string; ratio: number }): string =>
 			`edge ${a.target}: only ${a.ratio} of origin's misses had a log record`,
 		details: (): string => prose`
-			Views at the edge come from the CDN's logs only. Records are missing: check the log
-			stream's sampling and delivery.
+			Every miss the edge forwards carries the id of the log record it wrote, and origin
+			remembers those ids for 15 minutes. Fewer than 99% of them arrived through \`views()\`, so
+			the log stream is losing records, and views at the edge, and experiments counted from
+			them, are under-counted.
+
+			Check the log stream's sampling (it must be 100%), its delivery to your endpoint, and that
+			every batch reaches \`store.views()\`.
 		`
 	},
 	postrender_id_mismatch: {
@@ -238,21 +311,32 @@ const OWN_WARNINGS = {
 		`
 	},
 	postrender_remote_unbound: {
-		text: (a: { fn: string }): string => `remote policy ${a.fn} names no remote query`,
+		text: (a: { fn: string }): string =>
+			`the remote policy for ${a.fn} names a function with no remote id: its answers are not kept`,
 		details: (): string => prose`
-			A remote policy must name a remote \`query\` function.
+			A remote policy names the server-side remote \`query\` itself, imported from its
+			\`.remote\` module. Kit gives the function its id when it loads the module; a function that
+			still has none when a remote call arrives is not a remote \`query\` Kit serves (a wrapper,
+			a copy, or a function from another module), and nothing it answers is kept. Pass the
+			function the \`.remote\` module exports.
 		`
 	},
 	postrender_snapshot_capped: {
 		text: (a: { max: number }): string => `the warm snapshot kept its first ${a.max} leaves`,
 		details: (): string => prose`
-			The previous build's snapshot holds at most \`SNAPSHOT_MAX_LEAVES\` leaves.
+			A deploy writes down the previous build's pages for \`warm({ from: 'previous-build' })\`,
+			at most \`SNAPSHOT_MAX_LEAVES\` of them. The rest are not rendered ahead; their first
+			request renders them as usual.
 		`
 	},
 	postrender_name_clash: {
 		text: (a: { name: string }): string => `two apps share the page store name ${a.name}`,
 		details: (): string => prose`
-			Apps that share a CDN zone, a bus or a backend must use different \`name\`s.
+			The name scopes an app's tags (\`evict('all')\` purges \`og.o.<name>\`), its bus channel and
+			its KeyValueStore keys. Two apps with one name that share a CDN zone, a bus or a backend
+			evict each other's pages.
+
+			Give each app its own \`postrender({ name })\`.
 		`
 	},
 	postrender_say_saturated: {
@@ -323,9 +407,12 @@ const OWN_WARNINGS = {
 		text: (a: { why: string }): string =>
 			`cloudfront: the distribution check could not run (${a.why})`,
 		details: (): string => prose`
-			The app's role needs \`cloudfront:GetDistributionConfig\`, \`cloudfront:ListDistributions\`,
-			the policy and real-time log reads, \`acm:GetCertificate\` and \`acm:DescribeCertificate\`.
-			Grants stay refused until the check passes.
+			The check reads the distribution through the API with the target's credentials, and it
+			could not: a permission is missing, or the API did not answer. Grants to CloudFront stay
+			refused, and pages stay private there, until a check passes.
+
+			The role needs \`cloudfront:GetDistributionConfig\`, \`cloudfront:GetCachePolicy\`,
+			\`cloudfront:GetRealtimeLogConfig\` and \`acm:GetCertificate\` (in us-east-1).
 		`
 	},
 	postrender_tags_over_budget: {
@@ -339,20 +426,29 @@ const OWN_WARNINGS = {
 	postrender_observe_failed: {
 		text: (): string => 'observe() threw; traces keep going',
 		details: (): string => prose`
-			The \`observe\` callback threw. It is said once per streak.
+			The \`observe\` callback threw. Traces are delivered after the answer, so no visitor saw
+			it, and later traces still go to the callback. It is said once per streak, with the
+			error.
 		`
 	},
 	postrender_memory_tier_without_bus: {
 		text: (): string =>
 			'a memory tier without a bus: evicts in one process do not reach the others',
 		details: (): string => prose`
-			Give \`postrender\` a \`bus\` so every process drops its memory tier on an evict.
+			An evict reaches the shared tier at once, but another process's memory tier only through
+			a bus. Without one, every other process keeps serving an evicted page for as long as its
+			memory tier keeps it.
+
+			Pass \`bus\` (such as \`valkeyBus(client, { name })\`), or drop the memory tier.
 		`
 	},
 	postrender_vary_conflict: {
 		text: (a: { vary: string }): string => `two owners claim the vary ${a.vary}`,
 		details: (): string => prose`
-			Each vary has one owner. The answer was not kept.
+			Each vary has one owner, which alone computes its value. Two owners claimed this one, so
+			neither value can be trusted, and the answer was not kept.
+
+			Give the owners different prefixes, or list only one of them in \`vary.owners\`.
 		`
 	}
 };
@@ -370,7 +466,8 @@ const REFUSAL_WARNINGS: RefusalTable = Object.fromEntries(
 		`postrender_refused_${code}`,
 		{
 			text: (a: { route: string }): string => `route ${a.route}: not kept — ${why}`,
-			details: (): string => `The page store refused to keep this answer: ${why}.`
+			details: (): string =>
+				`The page store did not keep this answer: ${why}.\n${REFUSAL_FIXES[code as RefusalCode]}`
 		}
 	])
 ) as RefusalTable;

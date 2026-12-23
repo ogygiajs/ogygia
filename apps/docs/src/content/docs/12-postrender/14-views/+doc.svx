@@ -1,0 +1,88 @@
+---
+title: Views from CDN logs
+summary: Count the page views a CDN served without asking origin, by passing the CDN's log lines to store.views(). Your experiments then see every visitor, including those served from the edge.
+related:
+  - core/views
+  - flags/exposures
+---
+
+Once a CDN serves your pages, most views never reach origin. Origin can't count them, so an experiment running on those pages under-counts its arms. The CDN's own logs are the only record of those views.
+
+Each edge half writes one record per request (`og1&…`), and the CDN logs it. You pass the log lines to the store, and it turns them into views and exposures.
+
+That's the only way views at the edge are counted. Nothing on the request path feeds this, and no edge half sends anything to origin on the side.
+
+## Passing the lines {#ingest}
+
+Point the CDN's log delivery at an endpoint of your app, and pass each batch's lines to `store.views()`:
+
+```ts title=src/routes/api/cdn-logs/+server.ts
+import { error } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
+import { store } from '$lib/server/postrender';
+import type { RequestHandler } from './$types';
+
+export const POST: RequestHandler = async ({ request }) => {
+  if (request.headers.get('authorization') !== `Bearer ${env.LOG_PUSH_TOKEN}`) error(401);
+  const lines = (await request.text()).split('\n').filter(Boolean);
+  const out = await +++store.views({ target: 'cloudflare', lines })+++;
+  return Response.json(out);
+};
+```
+
+`target` is the edge target's name: `'cloudflare'`, `'cloudfront'` or `'akamai'`. Each target reads its own CDN's line format:
+
+| Target | Log stream | One line is |
+| --- | --- | --- |
+| Cloudflare | Workers Trace Events, through Logpush | one Worker invocation, whose `Logs` hold the page's record and then its holes' |
+| CloudFront | real-time logs, through Kinesis | one request, tab-separated, in `logFields` order |
+| Akamai | DataStream 2 | one request, as JSON, with the record in a custom field |
+
+`views` takes lines, so decompress and split the delivery yourself.
+
+## Return value {#result}
+
+```ts
+{ lines: 120, records: 96, exposed: 41, dropped: { origin: 18, subrequest: 6 }, lost: 0 }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `lines` | Lines you passed in. |
+| `records` | Records read as an edge view or a trip to origin. |
+| `exposed` | Exposures core produced from them. Each is an edge view of a page that read a flag, with the arm recomputed by the flag's owner. |
+| `dropped` | Lines that aren't views, by reason. |
+| `lost` | Records the CDN dropped. A page's record says how many hole records it wrote, and fewer arrived. Logged as `view_record_lost`. |
+
+| Reason | Why the line was dropped |
+| --- | --- |
+| `origin` | Origin answered it, and counted it then. |
+| `subrequest` | The edge half's own cache lookup or fetch. |
+| `no_record` | A line with no record, from a request the edge half didn't log. |
+| `unparsed` | A line or record that doesn't parse. |
+| `bypass` | A request that skipped the cache. |
+| `error` | An edge error, or a hole whose include failed, so the visitor never saw it. |
+| `core` | Core couldn't take this batch. Logged as `postrender_store_failed`. |
+
+Core decides each view itself. It rebuilds a request from the record's cookies and user agent, finds what the page depends on from the record's `og-key` (or from the store), and asks each owner to work out each value again. Core never takes a variant from the record on trust. A record id seen in the last hour isn't counted twice ([Edge hits](/docs/core/views#edge-hits)).
+
+## Missing log records {#gap}
+
+If the CDN samples less than every request, or a log delivery keeps failing, you'd under-count without knowing. The store watches for that.
+
+Every miss the edge forwards carries `og-rid`, the id of its log record. Origin remembers the ids of proved misses for 15 minutes (`LOG_GAP_WINDOW_MS`), and matches each origin trip that shows up in the logs against them. When fewer than 99% of those misses (`LOG_GAP_MIN_RATIO`) have a log record, the server logs [`postrender_view_log_gap`](/e/postrender_view_log_gap) with the share.
+
+`stats().views[target]` keeps the totals and the share:
+
+```ts
+store.stats().views.cloudflare;
+// { lines, records, exposed, dropped, lost, matched: 0.998, lastAt: 1766400000000 }
+```
+
+`matched` is `null` until a miss has been checked. It's always `null` on Akamai, whose records carry Akamai's own request id instead of the edge half's, so a record can't be matched to origin's miss.
+
+## Limits
+
+- A record is at most 2,000 bytes on Cloudflare, 800 on CloudFront and 1,000 on Akamai. A long user agent is clipped to 256 characters first. A path longer than 1,024 characters is marked truncated, and never clipped, so it can't turn into another page's path.
+- Each CDN's log field names are UNVERIFIED ([Release checklist](/docs/postrender/release-checklist)).
+- Logs arrive minutes late, so views at the edge are counted when they arrive.

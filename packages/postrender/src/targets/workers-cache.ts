@@ -9,6 +9,7 @@ import { CLOUDFLARE_MAX_FILL_MS } from '../defaults.ts';
 import { defineEdge } from '../define-edge.ts';
 import type { EdgeTarget } from '../types.ts';
 import { call } from './http.ts';
+import { cloudflare_log } from '../views.ts';
 
 export interface WorkersCacheOptions {
 	/** The purge hostname with mTLS on, e.g. `https://purge.example.com`. */
@@ -29,6 +30,7 @@ export function workers_cache(o: WorkersCacheOptions): EdgeTarget<'cache-control
 			stale: { sie: true, swr: 'none' },
 			esi: 'none',
 			views: 'log',
+			log: cloudflare_log,
 			prefixPurge: false
 		},
 		grant: (g) => ({ 'cache-tag': g.tags.join(',') }),
