@@ -61,6 +61,8 @@ class MailboxWorld {
 	#owner: Scope = scope();
 	#box: Mailbox = mailbox(this.#owner);
 	#turns: (Turn | null)[] = [];
+	/** The turn when the late work settled, until the box heard it. */
+	#before_late: string | null = null;
 	seen = state({
 		pc: [] as Pc[],
 		form: [] as Form[],
@@ -109,13 +111,12 @@ class MailboxWorld {
 		const done = this.seen.pc.flatMap(MailboxWorld.#if_done);
 		if (done.length === 0) return;
 		const n = pick(...(done as [number, ...number[]]));
-		const started = this.seen.started.length;
-		const running = this.#running();
+		const before = this.#turn_view();
 		this.seen.waits++;
 		this.seen.late = this.seen.closed ? 'stale' : 'waiting';
-		void this.#turns[n]!.wait(fetch(`/late/${n}`)).then(this.#late_heard.bind(this));
-		if (this.seen.started.length !== started || this.#running() !== running)
-			this.seen.late_took_turn = true;
+		const work = fetch(`/late/${n}`).then(this.#late_landed.bind(this));
+		void this.#turns[n]!.wait(work).then(this.#late_heard.bind(this));
+		if (this.#turn_view() !== before) this.seen.late_took_turn = true;
 	}
 
 	/** The box as the turns see it: who holds the turn, and what waits in its queue. */
@@ -281,8 +282,23 @@ class MailboxWorld {
 		this.seen.answer[n] = 'rejected';
 	}
 
+	/** The late work settles: the turn as it stands, to compare once the box heard it. */
+	#late_landed(response: Response): Response {
+		this.#before_late = this.#turn_view();
+		return response;
+	}
+
 	#late_heard(value: unknown): void {
 		this.seen.late = value === STALE ? 'stale' : 'value';
+		if (this.#before_late !== null && this.#turn_view() !== this.#before_late)
+			this.seen.late_took_turn = true;
+		this.#before_late = null;
+	}
+
+	/** Who holds the turn and who is queued, as TLA's LateTakesNoTurn compares them. */
+	#turn_view(): string {
+		const view = this.box_view() as { holder: number; queue: unknown };
+		return JSON.stringify([view.holder, view.queue]);
 	}
 
 	#said(): void {

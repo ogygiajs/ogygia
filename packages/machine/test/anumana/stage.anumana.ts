@@ -114,6 +114,8 @@ class StageWorld {
 		return !(this.seen.committed || this.#discarded()) || this.seen.aborted;
 	}
 
+	/** It cannot break while the machine's own guard stands: a commit() past the guard makes an
+	 *  illegal move, which throws, and `throws_on` sees that. */
 	commit_refused(): boolean {
 		return !this.seen.app_commit_refused;
 	}
@@ -122,12 +124,14 @@ class StageWorld {
 		return !this.seen.rethrow_lost;
 	}
 
-	ready_stale_once_closed(): boolean {
-		return !(this.seen.closed_before_land && this.seen.ready === 'value');
-	}
-
-	stale_gives_back(): boolean {
-		return this.seen.build !== 'stale' || this.seen.ready === 'stale';
+	/** As TLA's ReadyAnswers: STALE when the owner closed first or the build gave STALE, else
+	 *  the build's value or its rejection. */
+	ready_answers(): boolean {
+		const s = this.seen;
+		if (s.ready === 'pending') return true;
+		if (s.closed_before_land || s.build === 'stale') return s.ready === 'stale';
+		if (s.build === 'landed') return s.ready === 'value';
+		return s.build === 'threw' && s.ready === 'rejected';
 	}
 
 	ready_settles(): boolean {
@@ -311,12 +315,11 @@ function setup(): void {
 		"the app's commit runs once, only once the build landed and while the owner is open",
 		w.commit_refused.bind(w)
 	);
-	always("commit() throws what the app's commit threw", w.throws_on.bind(w));
+	always("commit() throws only what the app's commit threw", w.throws_on.bind(w));
 	always(
-		'ready never gives a value when the owner closed before the build landed',
-		w.ready_stale_once_closed.bind(w)
+		"ready is STALE when the owner closed before the build landed or the build gave STALE, else the build's value or its rejection",
+		w.ready_answers.bind(w)
 	);
-	always('a build that gives STALE makes ready STALE', w.stale_gives_back.bind(w));
 	eventually('once the stage is made, ready settles', w.ready_settles.bind(w));
 	reaches("a commit closes the owner from inside the app's commit", w.closed_by_its_commit.bind(w));
 	notChecked(

@@ -137,6 +137,8 @@ class OutboxWorld {
 		return Object.values(this.seen.puts).every(OutboxWorld.#one_answer);
 	}
 
+	/** It sees only deadlines that abort a try: a deadline that does nothing breaks
+	 *  `one_timer_per_send` instead. */
 	late_given_up(): boolean {
 		return this.seen.late.every(this.#all_false.bind(this));
 	}

@@ -325,7 +325,7 @@ function order(): void {
 	rules(w);
 	notChecked(
 		'weights above 1 and revalidating: the model of two keys has them',
-		'more than one caller, three keys, or two ticks'
+		'more than one caller, more than three keys, or more than two ticks'
 	);
 }
 

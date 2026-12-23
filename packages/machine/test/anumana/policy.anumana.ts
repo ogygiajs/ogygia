@@ -152,8 +152,21 @@ class PolicyWorld {
 		return this.seen.owed === 'none' || this.seen.answer === this.seen.owed;
 	}
 
-	never_other(): boolean {
-		return this.seen.answer !== 'other';
+	/** Each answer only when its cause holds, as TLA's Answers says. */
+	answers_its_cause(): boolean {
+		const s = this.seen;
+		switch (s.answer) {
+			case 'other':
+				return false;
+			case 'error':
+				return s.tries === ATTEMPTS;
+			case 'stale':
+				return s.left;
+			case 'timeout':
+				return s.answered_at >= DEADLINE || s.owed === 'timeout';
+			default:
+				return true;
+		}
 	}
 
 	wait_ends_on_time(): boolean {
@@ -252,8 +265,8 @@ function setup(): void {
 		w.answers_at_once.bind(w)
 	);
 	always(
-		"the run answers only the try's value, the last try's error, a TimeoutError or STALE",
-		w.never_other.bind(w)
+		"the run answers the last try's error only after every try, STALE only once the caller left, a TimeoutError only once out of time, and nothing else but the try's value",
+		w.answers_its_cause.bind(w)
 	);
 	always('the deadline never finds a wait past its time', w.wait_ends_on_time.bind(w));
 	eventually('the run answers', w.answered.bind(w));
