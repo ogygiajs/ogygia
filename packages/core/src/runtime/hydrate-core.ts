@@ -1189,7 +1189,8 @@ export type WakeLink = {
 	/** The island is in (or the hydrate step gave none): the element holds it, and lets its server
 	 *  copy and its sleep watch go. */
 	hydrated: (el: Element, app: IslandHandle | null) => void;
-	use_code_sheets: typeof import('./region-sheets.ts').use_code_sheets;
+	/** `region` runs `mod`, for as long as it lives in the page (region-sheets.ts `use_code_sheets`). */
+	use_code_sheets: (region: Element, mod: object) => void;
 	hydrate_turn: typeof import('./schedule.ts').hydrate_turn;
 	region_changed: typeof import('./drift-watch.ts').region_changed;
 	/** Dev: a Svelte hydration warning raised from here on is this island's. */

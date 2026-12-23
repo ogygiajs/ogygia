@@ -1,9 +1,10 @@
 // THE HEAD WATCH FOR AN ISLAND FILE'S SHEETS SETTLES (#3080). A file's listed sheet that is not in
 // the head yet is watched for. The watch ends once every listed sheet has a stylesheet link,
 // whoever owns it, and with the page at the latest: a sheet that never comes (a dynamic import that
-// never runs) holds nothing past its page.
+// never runs) holds nothing past its page, nor past the last region that runs the file.
+import { Life } from '@ogygia/machine';
 import { afterEach, expect, it, vi } from 'vitest';
-import { note_code_sheets } from '../../src/runtime/region-sheets.ts';
+import { note_code_sheets, use_code_sheets } from '../../src/runtime/region-sheets.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 
 const added: Element[] = [];
@@ -48,6 +49,18 @@ it('a head watch for a listed sheet that never comes ends with the page', async 
 	);
 	expect(live.size).toBeGreaterThan(0);
 	runtime_session.reset();
+	expect(live.size).toBe(0);
+});
+
+it('a head watch a region holds for a listed sheet that never comes outlives the page and ends with the region', async () => {
+	window.MutationObserver = Counting;
+	const module = { __og_css: ['./watch-region.css'] };
+	await note_code_sheets('/test/browser/fixtures/watch-region.js', Promise.resolve(module));
+	const region = new Life();
+	use_code_sheets(document.createElement('ogygia-region'), module, region);
+	runtime_session.reset();
+	expect(live.size).toBeGreaterThan(0);
+	region.close();
 	expect(live.size).toBe(0);
 });
 

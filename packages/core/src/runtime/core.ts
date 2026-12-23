@@ -1536,6 +1536,9 @@ class OgygiaRegion extends HTMLElement {
 		return core.apply_live?.(this, desc, turn, live);
 	}
 
+	static #use_code_sheets = (el: Element, mod: object): void =>
+		use_code_sheets(el, mod, (el as OgygiaRegion).#life);
+
 	static #wake_given: WakeLink | null = null;
 	static #live_given: LiveLink | null = null;
 
@@ -1550,7 +1553,7 @@ class OgygiaRegion extends HTMLElement {
 				r.#ssr_html = null;
 				r.#unwatch();
 			},
-			use_code_sheets,
+			use_code_sheets: OgygiaRegion.#use_code_sheets,
 			hydrate_turn,
 			region_changed,
 			hydrating: (el) => {
@@ -1587,7 +1590,7 @@ class OgygiaRegion extends HTMLElement {
 			},
 			absorb_page_facts_now,
 			use_sheets,
-			use_code_sheets,
+			use_code_sheets: OgygiaRegion.#use_code_sheets,
 			init_shadow_registries,
 			vouch_remote_answer,
 			frameAddress,

@@ -56,7 +56,8 @@ export type LiveLink = {
 	settle_in: (frag: DocumentFragment) => void;
 	absorb_page_facts_now: () => void;
 	use_sheets: typeof import('./region-sheets.ts').use_sheets;
-	use_code_sheets: typeof import('./region-sheets.ts').use_code_sheets;
+	/** `region` runs `mod`, for as long as it lives in the page (region-sheets.ts `use_code_sheets`). */
+	use_code_sheets: (region: Element, mod: object) => void;
 	init_shadow_registries: typeof import('./html-sink.ts').init_shadow_registries;
 	vouch_remote_answer: typeof import('./html-sink.ts').vouch_remote_answer;
 	frameAddress: typeof import('../frame.ts').frameAddress;

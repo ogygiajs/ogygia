@@ -1,4 +1,4 @@
-import type { Life, Run } from '@ogygia/machine';
+import { registry, type Life, type Run } from '@ogygia/machine';
 import { ISLAND_SHEETS_EXPORT } from '../contract/island-sheets.ts';
 import { connected_regions } from './connected.ts';
 import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
@@ -107,15 +107,18 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
  * The sheets island files' loads bring, by URL: what each module lists, the head link that stands
  * for each URL once claimed, what each region runs, and the URLs listed with no stylesheet link in
  * the head yet (a dynamic import's CSS comes when the import runs). Those are watched for while
- * there are any, by the page on screen: a URL whose link comes, whoever owns it, is no longer
- * wanted, and the watch for one that never comes ends with the page.
+ * there are any, for as long as something that wants them lives: the page a file loaded on, and
+ * each region that runs the file, a kept one through every page it lives on (#3091). A URL whose
+ * link comes, whoever owns it, is no longer wanted, and the watch for one that never comes ends
+ * with the last of those.
  */
 export class CodeSheets {
 	readonly #brought_by = new WeakMap<object, readonly string[]>();
 	readonly #links = new Map<string, Element>();
 	readonly #used_by = new WeakMap<Element, readonly string[]>();
 	readonly #wanted = new Set<string>();
-	#watch: Life | null = null;
+	/** The head watch each life that wants a sheet holds, by that life. */
+	readonly #watches = registry.keyed<Life, Life>();
 
 	/** `module` (the island file at `file`) landed: note the sheets it lists and claim those in the
 	 *  head; the rest when the preloader adds them. */
@@ -125,12 +128,13 @@ export class CodeSheets {
 		this.#brought_by.set(module as object, hrefs);
 		for (const href of hrefs) if (!this.#links.has(href)) this.#wanted.add(href);
 		this.#claim_wanted();
-		this.#watch_head();
+		this.#watch_head(runtime_session.visit.scope);
 	}
 
-	/** `region` runs `module`: it uses the sheets the module lists, one a navigation took out goes
-	 *  back, and one still to come is watched for on this page too. */
-	use(region: Element, module: object): void {
+	/** `region` runs `module` for as long as `life` (its lifetime in the page) lasts: it uses the
+	 *  sheets the module lists, one a navigation took out goes back, and one still to come is
+	 *  watched for while the region lives, on whatever page that is. */
+	use(region: Element, module: object, life: Life): void {
 		const hrefs = this.#brought_by.get(module);
 		if (hrefs === undefined) return;
 		this.#used_by.set(region, hrefs);
@@ -138,7 +142,8 @@ export class CodeSheets {
 			const s = this.#links.get(href);
 			if (s !== undefined && !s.isConnected) this.#links.set(href, place_sheet(s, { href }));
 		}
-		this.#watch_head();
+		this.#claim_wanted();
+		this.#watch_head(life);
 	}
 
 	/** Add the head links `region` uses to `used`. */
@@ -164,17 +169,16 @@ export class CodeSheets {
 			this.#links.set(href, n);
 		}
 		if (this.#wanted.size > 0) return;
-		this.#watch?.close();
-		this.#watch = null;
+		for (const watch of this.#watches.values()) watch.close();
 	}
 
-	#watch_head(): void {
-		if (this.#wanted.size === 0 || this.#watch?.closed === false) return;
-		const owner = runtime_session.visit.scope.child();
-		owner
+	#watch_head(holder: Life): void {
+		if (this.#wanted.size === 0 || holder.closed || this.#watches.has(holder)) return;
+		const watch = holder.child();
+		watch
 			.watch(new MutationObserver(() => this.#claim_wanted()))
 			.observe(document.head, { childList: true });
-		this.#watch = owner;
+		this.#watches.set(holder, watch, watch);
 	}
 }
 
@@ -222,12 +226,13 @@ export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T
 }
 
 /**
- * `region` runs `module`: it uses the sheets the module lists, and a navigation that took them out
- * (the module stays loaded, so its preloader never adds them again) puts them back, as a fresh load
- * of this page has them.
+ * `region` runs `module` while `life` (its lifetime in the page) lasts: it uses the sheets the
+ * module lists, a navigation that took them out (the module stays loaded, so its preloader never
+ * adds them again) puts them back, as a fresh load of this page has them, and one its code adds
+ * later is its own on any page it lives on (test/browser/nav-code-sheet-kept.test.ts).
  */
-export function use_code_sheets(region: Element, module: object): void {
-	code_sheets.use(region, module);
+export function use_code_sheets(region: Element, module: object, life: Life): void {
+	code_sheets.use(region, module, life);
 }
 
 /** The head nodes the regions on the page use, and the islands they are (fingerprints). */

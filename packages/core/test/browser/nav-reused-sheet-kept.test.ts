@@ -2,7 +2,7 @@
 // sheet, or a code sheet put back, that finds the same stylesheet already in the head uses the page's
 // own plain link. A navigation to a page that does not list that link keeps it while a region on
 // the page uses it, and takes it out once none does.
-import { scope } from '@ogygia/machine';
+import { Life, scope } from '@ogygia/machine';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { connected_regions } from '../../src/runtime/connected.ts';
@@ -81,7 +81,7 @@ test('a page link a code sheet comes back as stays through a navigation that kee
 	);
 	brought.remove();
 	const link = page_link('code');
-	use_code_sheets(kept_region(), module);
+	use_code_sheets(kept_region(), module, new Life());
 	await new SpaRouter().navigate(new URL('/nav-reused-sheet-next', location.href));
 	expect(link.isConnected).toBe(true);
 });

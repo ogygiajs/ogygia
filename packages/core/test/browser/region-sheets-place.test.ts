@@ -1,6 +1,7 @@
 // Region sheets go back into the head by one rule (#2583): an answer's region CSS keeps the
 // answer's order, as a fresh load of the page has it, and a code sheet a navigation took out comes
 // back as the same link the next page already lists, never as a second copy.
+import { Life } from '@ogygia/machine';
 import { afterEach, expect, it } from 'vitest';
 import { note_code_sheets, place_sheet, use_code_sheets } from '../../src/runtime/region-sheets.ts';
 
@@ -69,7 +70,7 @@ it('a code sheet a navigation took out comes back as the link the next page alre
 	document.head.appendChild(listed);
 	const region = document.createElement('ogygia-region');
 	added.push(region);
-	use_code_sheets(region, module);
+	use_code_sheets(region, module, new Life());
 	expect(
 		[...document.head.querySelectorAll('link[rel="stylesheet"]')].filter(
 			(l) => (l as HTMLLinkElement).href === href
@@ -95,7 +96,7 @@ it('an island file whose module lists no sheets, or lists them in another shape,
 		brought.remove();
 		const region = document.createElement('ogygia-region');
 		added.push(region);
-		use_code_sheets(region, module);
+		use_code_sheets(region, module, new Life());
 		expect(brought.isConnected).toBe(false);
 	}
 });
