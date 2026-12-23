@@ -638,6 +638,8 @@ export interface ExposureEvent extends FlagEventBase {
 	readonly variant: string;
 	readonly by: DecidedBy;
 	readonly adapter?: string;
+	/** The adapter's `reason` for its answer, as the decision has it. */
+	readonly reason?: string;
 	readonly vendorId?: string;
 	readonly queryMeta?: Readonly<Record<string, unknown>>;
 	readonly answerMeta?: Readonly<Record<string, unknown>>;

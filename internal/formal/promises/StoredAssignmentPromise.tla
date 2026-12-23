@@ -2,7 +2,7 @@
 \* What the stored assignments cookie (`og-a`) and the members catalog owe, from the flags docs
 \* (`15-flags`) and the JSDoc of `readEntry` and `decidePure` (packages/flags/src/pure.ts), with no
 \* mechanism. One signed cookie holds a visitor's recorded variants; an edge reads one entry of it,
-\* origin alone writes it, and its cleanup judges names against the app's whole catalog.
+\* origin alone writes it, and it drops no entry for a name the catalog lacks.
 EXTENDS Prelude
 
 \* "A cookie whose signature no listed secret verifies is ignored whole." A stored variant is used
@@ -37,9 +37,14 @@ PureSourceIsPure(source, function) == source = function
 \* entry in `og-a`.
 PureUnrecorded(recorded) == ~recorded
 
-\* "Cleanup drops an entry only when its name is not in the app's complete catalog, never because
-\* its route has not loaded yet." No entry of a declared name is dropped by cleanup.
+\* "`catalog()` and `changes` still need the whole catalog. To know it from the first request, the
+\* instance loads every module that declares flags before its first decision." No entry of a declared
+\* name is dropped by cleanup.
 CleanupIndependentOfLoadOrder(cleaned, declared) == cleaned \cap declared = {}
+
+\* "no entry is dropped just because no flag declares its name: a running assignment would lose its
+\* visitors." No entry of a name no module declares is dropped for being outside the catalog.
+AssignmentKept(cleaned, undeclared) == cleaned \cap undeclared = {}
 
 \* "`catalog()` awaited inside a declaring module's own evaluation throws
 \* `flags_catalog_in_declaration`." A `catalog()` the members load reached waits for nothing.

@@ -129,6 +129,30 @@ A slow flag service shouldn't make the page slow. The instance's `budget` (400 m
 
 An adapter that times out or throws gives no answer, and the read goes on down the order; an answer that lands after its timeout is dropped. A call still out when the request ends is aborted, and its answer decides nothing. Each call's `io.signal` aborts at its timeout and when the request ends, so a wait never hangs. Failures log [`flags_adapter_timeout`](/e/flags_adapter_timeout) and [`flags_adapter_failed`](/e/flags_adapter_failed) warnings, once until the adapter recovers.
 
+### When there's no answer
+
+A read that gets no answer from your adapter, because it failed or returned nothing for that flag, ends at the flag's own split. For an assignment, that's its weights: the visitor lands in whichever arm the weights pick, exactly as if your adapter didn't exist.
+
+That's fine for a plain split. It's wrong when your adapter owns who may join, for example by checking consent or an audience. If it throws, a visitor who never consented gets split like everyone else. So give an assignment like that weights that put everyone in control, and catch your own errors inside `run`:
+
+```ts title=src/lib/server/hero.ts
+import type { RequestEvent } from '@sveltejs/kit';
+import { flags } from '$lib/server/flags';
+
+export async function heroFor(event: RequestEvent): Promise<string> {
+  const hero = flags.assignment({
+    name: 'exp/hero',
+    variants: [
+      { id: 'control', weight: 100 },
+      { id: 'treat', weight: 0 }
+    ]
+  });
+  return (await flags.read(event, { hero })).hero;
+}
+```
+
+Now a visitor reaches `treat` only when your adapter says so. When it can't decide, have it answer `control` with a reason, such as `{ variant: 'control', reason: 'no-consent' }`, instead of throwing.
+
 ### Local adapters
 
 Some adapters answer from memory, such as rules that a `changes` stream keeps up to date. Declare those with `decide: { local: true, run }`. A local adapter has no I/O: it is never skipped by the budget, has no timeout and waits for no tick. Its `run` must return synchronously. A returned promise is [`flags_adapter_failed`](/e/flags_adapter_failed), and on the dev server it throws.
@@ -168,6 +192,10 @@ It runs only when a step needs traits ([Traits](/docs/flags/traits)). A key outs
 ## Record
 
 Some vendors keep their own cookie to remember a visitor's variant. `record.run(decision, io)` lets an adapter write it. It runs when the response headers are built, once for each decision the response keeps, before anything is sent. `io.setCookie(name, value, { maxAge, httpOnly?, sameSite?, path? })` adds a `Set-Cookie` line. The name must be in the adapter's `cookies`; otherwise it's [`flags_record_cookie_unowned`](/e/flags_record_cookie_unowned), and the dev server throws. Cookies default to `HttpOnly`, `SameSite=Lax`, `path=/`, and `Secure` outside dev.
+
+`record` runs for a sticky decision whose `og-a` entry is missing or has changed. Without [`stored()`](/docs/flags/caching#og-a) there's no entry to compare with, so it runs on every response that read the flag, including a server island's empty `204` response. Any cookie it sets makes that response `private, no-store`, so set one only when your vendor needs it.
+
+It never runs for a flag that isn't sticky, or for a decision that keeps the visitor out: a forced variant, a holdout, outside the schedule, outside a layer's lanes or the traffic split, not eligible, or no identity to decide for.
 
 ## Track
 

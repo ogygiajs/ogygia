@@ -14,4 +14,9 @@ ResponseConsistent(rendered, cookies_say) == rendered = {cookies_say}
 \* with them." A request sent after the browser heard a response mints nothing and renders what
 \* its cookies say.
 ConvergesAfterOne(minted, rendered, cookies_say) == ~minted /\ rendered = {cookies_say}
+
+\* "That's harmless when your adapter gives one visitor the same answer every time, for example by
+\* hashing their id." A request of the same `og-vid` sent after the browser received a response
+\* renders that response's arm of the flag.
+KeepsArm(shown, rendered) == rendered = shown
 ====

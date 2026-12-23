@@ -108,6 +108,19 @@ describe('declarations', () => {
 			})
 		).toThrow(/flags_assign_invalid/);
 	});
+	test('an assignment made before a module declared a flag of its name is flags_assign_conflict at its read', async () => {
+		const flags = defineFlags({ id: 'clash', adapters: [stored({ secret: SECRET })] });
+		const early = flags.assignment({
+			name: 'hero',
+			variants: [
+				{ id: 'control', weight: 50 },
+				{ id: 'bold', weight: 50 }
+			]
+		});
+		flags.flag('hero', { control: 50, bold: 50 });
+		const t = testRequest(flags, { browser: 'browser-clash-0001' });
+		await expect(flags.read(t.event, { early })).rejects.toThrow(/flags_assign_conflict/);
+	});
 	test('keep: a pure sticky flag is kept by hash, a vendor-covered one by record, a non-sticky one not at all', () => {
 		const { hero, search, maintenance, vip } = make();
 		expect(hero.keep).toBe('hash');
@@ -599,6 +612,26 @@ describe('views and exposures (§15)', () => {
 		} finally {
 			warned.mockRestore();
 		}
+	});
+
+	test('an exposure carries the reason the adapter gave for its answer', async () => {
+		const consent = defineAdapter({
+			name: 'consent',
+			decide: {
+				local: true,
+				needs: 'none',
+				handles: ['exp-hero'],
+				run: (qs) =>
+					Object.fromEntries(qs.map((q) => [q.name, { variant: 'control', reason: 'no-consent' }]))
+			}
+		});
+		const flags = defineFlags({ id: 'reason', adapters: [consent] });
+		const hero = flags.flag('exp-hero', { control: 50, bold: 50 });
+		const t = testRequest(flags, { browser: 'browser-reason-0001' });
+		await flags.read(t.event, { hero });
+		t.answer();
+		const [e] = await t.end();
+		expect(e).toMatchObject({ kind: 'exposure', adapter: 'consent', reason: 'no-consent' });
 	});
 
 	test('a prefetch view is flagged, a history refetch is no view', async () => {

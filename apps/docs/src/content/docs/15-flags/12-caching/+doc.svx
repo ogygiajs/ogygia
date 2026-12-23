@@ -71,6 +71,12 @@ An entry that's already there is written again only when its week stamp is old a
 
 A pure flag never gets an entry. Its variant comes from `og-vid` every time, so there's nothing to keep.
 
+### Parallel answers
+
+A page often loads several server islands at once, and each response that records an entry writes the whole `og-a`. The browser keeps whichever `og-a` arrives last. Say a returning visitor's page fetches two islands in parallel: one reads `hero` and records it, the other reads `banner` and records that. The second response's cookie doesn't hold `hero`, so if it lands last, the next request asks your adapter about `hero` again.
+
+That's harmless when your adapter gives one visitor the same answer every time, for example by hashing their id. An adapter that picks at random, or whose split changed in between, can put the visitor in the other arm. The same goes for two parallel requests that both read a flag the visitor has no entry for yet. So if a sticky flag is decided by your own adapter, make that adapter answer the same visitor the same way.
+
 How an entry is read:
 
 - A cookie whose signature no listed secret verifies is ignored whole. The server logs [`flags_cookie_forged`](/e/flags_cookie_forged) at most once a minute.
@@ -89,9 +95,9 @@ How it's bounded:
 
 An entry decided in this request is never dropped by the bound. When the bound drops one, the server logs [`flags_cookie_full`](/e/flags_cookie_full) once.
 
-Entries for flags you've deleted get cleaned up. Cleanup drops an entry only when its name is not in the app's complete catalog, never because its route has not loaded yet. To know the whole catalog from the first request, the instance loads every module that declares flags before its first decision.
+An entry for a flag you've deleted stays until it ages out. The cookie doesn't say whether a name was a declared flag or an assignment, and an assignment can take any name, `exp/hero` as much as `cms:hero`. So no entry is dropped just because no flag declares its name: a running assignment would lose its visitors. A deleted flag's entry is never stamped again, so it drops after `idleWeeks`, and before any other entry when the cookie is full.
 
-That load has two edge cases. `catalog()` awaited inside a declaring module's own evaluation throws `flags_catalog_in_declaration`. `catalog()` never hangs: a load that cannot finish settles at its bound and names the modules still evaluating.
+`catalog()` and `changes` still need the whole catalog. To know it from the first request, the instance loads every module that declares flags before its first decision. That load has two edge cases. `catalog()` awaited inside a declaring module's own evaluation throws `flags_catalog_in_declaration`. `catalog()` never hangs: a load that cannot finish settles at its bound and names the modules still evaluating.
 
 ## Pure flags: decided at an edge {#pure-flags}
 

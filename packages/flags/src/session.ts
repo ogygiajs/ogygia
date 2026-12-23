@@ -245,6 +245,8 @@ export class Session {
 		const had = this.decls.get(d.name);
 		if (had && had !== d && d.kind === 'assignment' && !same_assignment(had, d))
 			said('flags_assign_conflict', { name: d.name });
+		if (d.kind === 'assignment' && this.inst.declared(d.name) !== undefined)
+			said('flags_assign_conflict', { name: d.name });
 		if (this.decided.size >= MEMO_MAX && !this.decided.has(d.name))
 			MEMO_FULL.once('full', () => warn('flags_memo_full'));
 		if (!had) this.decls.set(d.name, d);
@@ -399,11 +401,11 @@ export class Session {
 
 	/** An `io` for an adapter call. */
 	io(signal: AbortSignal): AdapterIO {
-		const root = this.root;
+		const from = this.kind === 'stranger' ? this.event.request : this.root;
 		const io = {
 			event: this.event,
 			signal,
-			cookie: (name: string) => cookie_of(root.headers.get('cookie'), name),
+			cookie: (name: string) => cookie_of(Headers.prototype.get.call(from.headers, 'cookie'), name),
 			once: <R>(key: string, work: () => Promise<R>): Promise<R> =>
 				this.#once.get({ key, work }).then((r) => {
 					if (r === STALE) throw new Error('flags: the chain ended before io.once answered');
