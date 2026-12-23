@@ -3,7 +3,7 @@ import { commands } from 'vitest/browser';
 import { it_with_network_routes } from './_browsers.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
-import { runtime_session } from '../../src/runtime/session.ts';
+import { rootLife } from '@ogygia/machine';
 import { region_fragment } from './_html.ts';
 
 declare module 'vitest/browser' {
@@ -47,13 +47,14 @@ it_with_network_routes(
 );
 
 it_with_network_routes(
-	'a region sheet’s wait ends at once when the page it was for is left',
+	'a region sheet’s wait ends at once when the region it was for leaves',
 	async () => {
 		await commands.hold_downloads(SHEET);
-		const ready = settled(region_fragment(answer).ready);
+		const region = rootLife();
+		const ready = settled(region_fragment(answer, region).ready);
 		await vi.advanceTimersByTimeAsync(10);
 		expect(ready()).toBe(false);
-		runtime_session.reset();
+		region.close();
 		await expect.poll(ready).toBe(true);
 	}
 );

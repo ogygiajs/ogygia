@@ -7,8 +7,9 @@ import { note_visit } from './rules.ts';
  * THE PAGE VISIT: one per page the visitor is on, the document load, then each page a navigation
  * swaps in. It ends when the next page's swap takes over (`RuntimeSession.reset`). What the page
  * holds is its own and goes with it: on `scope`, its listeners, timers, observers and streams (the
- * router's link scan, the batch of its holes, the waits for the sheets its answers bring); in
- * `facts`, what its answers brought for its next hydrate.
+ * router's link scan, the batch of its holes); in `facts`, what the answers painted into it brought
+ * for its next hydrate. An answer's wait for its sheets is the region's, not the page's: a region
+ * the navigation keeps paints its answer into the next page (./core.ts `region_fragment`).
  *
  * A navigation makes the visit of the page it brings before its swap (`RuntimeSession.next_visit`):
  * what it starts for that page early, the batch of its holes, is that visit's. A navigation that
@@ -19,8 +20,8 @@ export type PageVisit = {
 	/** Closed when the visit ends. */
 	readonly scope: Life;
 	/** The page facts answers rendered with (server/render-page.ts), queued as a region paints the
-	 *  answer (`take_answer`) for the next hydrate to merge into the page store (seeds.ts). This page's
-	 *  only: the next page's visit starts with none (#269). */
+	 *  answer into this page (`take_answer`) for the next hydrate to merge into the page store
+	 *  (seeds.ts). This page's only: the next page's visit starts with none (#269). */
 	readonly facts: string[];
 	/** Its seeds are in the stores (seeds.ts, remote-seeds.ts): read once per page. */
 	readonly seeded: { page: boolean; remote: boolean };
