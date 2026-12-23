@@ -451,7 +451,9 @@ describe('a CDN set up wrong, and what it breaks', () => {
 	it('one that caches everything gives one visitor another’s cart: it ignores `private`', async () => {
 		const wrong = await failures([{ ...PROFILES.rfc, force_ttl: 3600 }], 'a private maxAge hole');
 		expect(wrong.join('\n')).toMatch(/dan .*got 200 <p>cart of carol/);
-		expect(wrong.join('\n')).toMatch(/bob .*got 200 <p>cart of alice/);
+		// (a signed-in visitor's cart is private to its browser: `private, no-store` and `Vary:
+		// Cookie`, which this CDN still keys by, so another visitor's request misses it)
+		expect(wrong.join('\n')).not.toMatch(/bob .*got 200 <p>cart of alice/);
 	});
 
 	it('one that caches everything gives one visitor another’s page', async () => {

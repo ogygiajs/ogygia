@@ -603,12 +603,21 @@ export function answer(event: RequestEvent, response: Response): Response {
 		keyed.push({ name, value, carrier, changesAt: owner?.changesAt?.(name, value) ?? Infinity });
 		from.push(...keyed_from(carrier));
 	}
+	if (reads.perVisitor !== null) per_visitor = true;
+	if (per_visitor) from.push({ kind: 'visitor' });
 	const url = event.url;
 	const query = registry.listedQuery(url);
 	const listed = query.listed.length > 0;
 	if (listed) from.push({ kind: 'query' });
 	const grant = facts.grant;
-	if (lines.length === 0 && keyed.length === 0 && !listed && grant === null && !facts.edgeTarget)
+	if (
+		lines.length === 0 &&
+		keyed.length === 0 &&
+		!per_visitor &&
+		!listed &&
+		grant === null &&
+		!facts.edgeTarget
+	)
 		return with_headers(response, added);
 
 	const recorded = facts.appCacheControl;
@@ -622,8 +631,8 @@ export function answer(event: RequestEvent, response: Response): Response {
 		unlisted: query.unlisted.length > 0
 	});
 	let varies: VerdictAsk['varies'] = 'none';
-	if (keyed.length > 0 || listed) varies = 'keyed';
-	else if (per_visitor || reads.perVisitor !== null) varies = 'per_visitor';
+	if (per_visitor) varies = 'per_visitor';
+	else if (keyed.length > 0 || listed) varies = 'keyed';
 	let granted: VerdictAsk['grant'] = 'grant';
 	if (grant === null) granted = 'null';
 	else if (grant === 'refused') granted = 'refused';
@@ -636,7 +645,13 @@ export function answer(event: RequestEvent, response: Response): Response {
 	});
 	if (row === 'unchanged' && lines.length === 0 && !facts.edgeTarget)
 		return with_headers(response, added);
-	if (RULES && row === 'private' && app !== null && /(^|,)\s*public\s*(,|$)/i.test(app))
+	if (
+		RULES &&
+		row === 'private' &&
+		(keyed.length > 0 || listed) &&
+		app !== null &&
+		/(^|,)\s*public\s*(,|$)/i.test(app)
+	)
 		note_keyed_public_narrowed(`${url.pathname}: cache-control: ${app}`);
 
 	let out = headers_writable_or_rebuilt(response);

@@ -55,4 +55,9 @@ ImmutableRebuilt(changes, immutable, rebuilt) == (changes /\ immutable) => rebui
 
 \* "An app with no varies, no persisted state and no page store gets its headers as it set them."
 UnchangedWithoutOptIn(opted, untouched) == ~opted => untouched
+
+\* "An answer that read a per-visitor vary is private, with or without a page store." "It keeps a
+\* `max-age` only when the app itself said `private`."
+PerVisitorNeverPublic(per_visitor, open, private, max_age, app_private) ==
+    per_visitor => (~open /\ private /\ (app_private \/ max_age = 0))
 ====

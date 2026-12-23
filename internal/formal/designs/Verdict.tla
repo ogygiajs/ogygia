@@ -10,13 +10,14 @@
 \* and whether `og-key` names that resource, what `og-key` says of the keyed vary (nothing, its
 \* value and source hash on a connection whose edge proof held, another value, another source hash,
 \* or its value and hash on a connection not proved: `facts.edgeProof`, mTLS), the page store's grant
-\* (none, a grant, or refused), the app's own `cache-control` (none, a `max-age`, or `public` with
-\* one), whether the proving edge reads a header of its own (Cloudflare's `og-edge-cache`, Akamai's
+\* (none, a grant, or refused), the app's own `cache-control` (none, a `max-age`, `public` with
+\* one, or `private` with one), whether the proving edge reads a header of its own (Cloudflare's `og-edge-cache`, Akamai's
 \* `Edge-Control`) or none (CloudFront), its response (headers that can change, immutable headers of
 \* a fetched `Response`, or a 304), and whether a keyed vary's owner says its value changes soon
 \* (`changesAt`). Core decides the verdict from the table, rebuilds the response when it must change
-\* immutable headers, and the stages after it run. Per-visitor beside a keyed vary, and state
-\* persisted beside one, are left out: the keyed vary or the persisted state decides the row alone.
+\* immutable headers, and the stages after it run. A per-visitor vary beside a listed query is in
+\* (it is private whatever the edge proved); per-visitor beside a keyed vary, and state persisted
+\* beside one, are left out: the per-visitor read or the persisted state decides the row alone.
 \*
 \* Lifetimes are numbers of seconds: the app's `max-age`, the grant's `s-maxage` and its
 \* `stale-if-error`, and the time left before the earliest `changesAt`.
@@ -37,7 +38,7 @@ Queries == {"none", "proved", "unproved"}
 \* another value, another source hash, or its value and hash on a connection not proved.
 EdgeSays == {"none", "equal", "value", "hash", "unproven"}
 Grants == {"null", "grant", "refused"}
-AppSets == {"none", "maxage", "public"}
+AppSets == {"none", "maxage", "public", "private"}
 \* The response: one whose headers can be changed, one whose cannot, or a 304.
 Responses == {"plain", "immutable", "notmod"}
 
@@ -77,6 +78,7 @@ AppCC(x) ==
     CASE x.app = "none" -> None
       [] x.app = "maxage" -> [None EXCEPT !.ma = AppAge]
       [] x.app = "public" -> [None EXCEPT !.vis = "public", !.ma = AppAge]
+      [] x.app = "private" -> [None EXCEPT !.vis = "private", !.ma = AppAge]
 AppHeaders(x) == H(AppCC(x), {}, -1)
 
 \* A keyed vary was read: one with a value its owner recomputes, or a listed query in the URL.
@@ -103,7 +105,11 @@ Proved(x) ==
     /\ x.edge # "unproven" \/ Bug("grant_without_edge_proof")
 
 \* The private keyed row: what the browser itself sends and its key covers keeps the app's max-age.
-BrowserCarried(x) == x.key \in {"nokey", "perv", "cookie"} \/ Bug("outside_input_browser_cached")
+\* A per-visitor read keeps it only when the app itself said `private`.
+BrowserCarried(x) ==
+    \/ x.key \in {"nokey", "cookie"}
+    \/ x.key = "perv" /\ x.app = "private"
+    \/ Bug("outside_input_browser_cached")
 PrivateKeyed(x) ==
     LET ma == IF ~BrowserCarried(x) THEN 0
               ELSE IF x.app # "none" /\ ~Bug("app_max_age_dropped") THEN AppAge
@@ -135,12 +141,13 @@ Granted(x) ==
 Table(x) ==
     CASE x.key = "personal" /\ ~(Bug("personal_kept_public") /\ x.grant = "grant") ->
              H(NoStore, {"Cookie"}, -1)
+      [] x.key = "perv" /\ ~Bug("per_visitor_public") -> PrivateKeyed(x)
       [] ~Keyed(x) /\ x.grant = "grant" -> Granted(x)
       [] ~Keyed(x) /\ x.grant = "null" ->
-             IF x.key = "perv" /\ Bug("per_visitor_marked") /\ x.app = "none"
+             IF x.key = "nokey" /\ Bug("unread_marked") /\ x.app = "none"
              THEN H(NoStore, {}, -1) ELSE AppHeaders(x)
       [] ~Keyed(x) -> IF x.app = "none" THEN H(NoStore, {}, -1) ELSE AppHeaders(x)
-      [] Keyed(x) /\ x.grant = "grant" /\ Proved(x) -> ProvedPublic(x)
+      [] Keyed(x) /\ x.grant = "grant" /\ Proved(x) /\ x.app # "private" -> ProvedPublic(x)
       [] OTHER -> PrivateKeyed(x)
 
 \* The headers the answer leaves with: the table's, unless they could not be written (immutable and
@@ -152,13 +159,18 @@ Leaves(x, v, rb) ==
              H([vis |-> "public", ma |-> -1, sma |-> GrantTtl, sie |-> GrantSie], v.vary, v.tgt)
       [] OTHER -> v
 
+\* Whether core writes the headers at all: every row but the one that leaves them as the app set
+\* them (an answer that read no vary, with no grant, or with a grant or a refusal the app's own
+\* `cache-control` wins over). A response it writes and cannot change is rebuilt, even when what it
+\* writes equals what was there.
+Rewrites(x) == Keyed(x) \/ x.key \in {"personal", "perv"} \/ (x.grant # "null" /\ x.app = "none")
+
 \* The answer leaves through `owned()`. (Persist lines are written into the headers too, so a
 \* personal answer always changes them.)
 Answer ==
     /\ ~done
     /\ LET v == Table(i)
-           changes == v # AppHeaders(i) \/ i.key = "personal"
-           rb == i.resp = "immutable" /\ changes /\ ~Bug("immutable_skipped") IN
+           rb == i.resp = "immutable" /\ Rewrites(i) /\ ~Bug("immutable_skipped") IN
        /\ done' = TRUE
        /\ verdict' = v
        /\ rebuilt' = rb
@@ -192,6 +204,9 @@ Proof(x) ==
     /\ x.key \notin VaryReads \/ (x.key # "bare" /\ x.edge = "equal")
     /\ x.query # "unproved"
     /\ x.edge # "unproven"
+\* What the docs let keep the app's `max-age` on a private answer: every keyed vary from a cookie
+\* or the listed query, and a per-visitor read only when the app itself said `private`.
+MaxAgeAllowed(x) == x.key \notin {"header", "bare"} /\ (x.key # "perv" \/ x.app = "private")
 \* The answer is keyed, not personal, and left private.
 KeptPrivate == done /\ Keyed(i) /\ i.key # "personal" /\ ~Open(final)
 
@@ -214,7 +229,7 @@ VaryNamesWhatWasRead ==
                                (IF i.key = "cookie" THEN {"Cookie"} ELSE {})
                                    \cup (IF i.key = "header" THEN {"x-h"} ELSE {}),
                                final.cc.ma > 0,
-                               i.key # "header" /\ i.key # "bare")
+                               MaxAgeAllowed(i))
 QueryResourceProved ==
     done => P!QueryResourceProved(i.query = "unproved", Open(final))
 PublicKeyedVariesOnProof ==
@@ -229,7 +244,7 @@ KeyedPrivateByDefault ==
                                 final.cc.vis = "private" \/ final.cc.vis = "nostore")
 AppMaxAgeKept ==
     KeptPrivate =>
-        P!AppMaxAgeKept(i.key # "header" /\ i.key # "bare", i.app # "none", final.cc.ma = AppAge)
+        P!AppMaxAgeKept(MaxAgeAllowed(i), i.app # "none", final.cc.ma = AppAge)
 PublicNoVaryCookie == done => P!PublicNoVaryCookie(Open(final), "Cookie" \in final.vary)
 ImmutableRebuilt ==
     done =>
@@ -237,6 +252,10 @@ ImmutableRebuilt ==
                            rebuilt)
 UnchangedWithoutOptIn ==
     done =>
-        P!UnchangedWithoutOptIn(Keyed(i) \/ i.key = "personal" \/ i.grant # "null",
+        P!UnchangedWithoutOptIn(Keyed(i) \/ i.key \in {"personal", "perv"} \/ i.grant # "null",
                                 final = AppHeaders(i) /\ ~rebuilt)
+PerVisitorNeverPublic ==
+    done =>
+        P!PerVisitorNeverPublic(i.key = "perv", Open(final), final.cc.vis = "private",
+                                final.cc.ma, i.app = "private")
 ====

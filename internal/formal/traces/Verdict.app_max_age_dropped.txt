@@ -4,7 +4,7 @@ It breaks AppMaxAgeKept.
 1. It starts.
      done = FALSE
      final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
-     i = [key |-> "cookie", query |-> "unproved", edge |-> "none", grant |-> "grant", app |-> "maxage", targeted |-> FALSE, resp |-> "immutable", soon |-> FALSE]
+     i = [key |-> "cookie", query |-> "unproved", edge |-> "none", grant |-> "grant", app |-> "private", targeted |-> FALSE, resp |-> "immutable", soon |-> FALSE]
      rebuilt = FALSE
      writers = {}
      verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]

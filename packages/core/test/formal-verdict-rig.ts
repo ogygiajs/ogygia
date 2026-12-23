@@ -15,7 +15,7 @@
  *   with the proving edge's own header (`og-edge-cache`) when it has one. The store caps that
  *   header at the stored copy's `until` itself: core cannot read a header it does not know;
  * - the app's `cache-control` (`facts.appCacheControl`, and on the response): none, `max-age=60`,
- *   or `public, max-age=60`;
+ *   `public, max-age=60`, or `private, max-age=60`;
  * - the response: plain, one whose headers throw on a write (a fetched `Response`), or a 304;
  * - whether the keyed vary's value changes in 30 s (`changesAt`, and the grant's `until`).
  *
@@ -47,7 +47,7 @@ type Input = {
 	query: 'none' | 'proved' | 'unproved';
 	edge: 'none' | 'equal' | 'value' | 'hash' | 'unproven';
 	grant: 'null' | 'grant' | 'refused';
-	app: 'none' | 'maxage' | 'public';
+	app: 'none' | 'maxage' | 'public' | 'private';
 	targeted: boolean;
 	resp: 'plain' | 'immutable' | 'notmod';
 	soon: boolean;
@@ -112,7 +112,8 @@ function install(): void {
 const APP_CC: Record<Input['app'], string | null> = {
 	none: null,
 	maxage: 'max-age=60',
-	public: 'public, max-age=60'
+	public: 'public, max-age=60',
+	private: 'private, max-age=60'
 };
 
 /** A response whose headers throw on a write, as a fetched one's do. */

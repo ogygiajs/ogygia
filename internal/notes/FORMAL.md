@@ -405,7 +405,7 @@ state graph, and after each step compares what the code shows with the design's 
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 names, 2 domains, 2 writes, 2 answers, 1 state       | 7917   | 15188 | 23340  | 13728 |
 | Vary              | `packages/core/test/formal-vary.test.ts`                          | 2 requests, 5 kinds of read, 1 or 2 owners             | 2524   | 14588 | 82140  | 21903 |
-| Verdict           | `packages/core/test/formal-verdict.test.ts`                       | every answer the design sets up, one step each         | 13608  | 6804  | 0      | 6804  |
+| Verdict           | `packages/core/test/formal-verdict.test.ts`                       | every answer the design sets up, one step each         | 18144  | 9072  | 0      | 9072  |
 | View              | `packages/core/test/formal-view.test.ts`                          | 1 request, its records delivered, lost or not          | 174    | 172   | 132    | 88    |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 11372 | 15946  | 13052 |
@@ -1936,7 +1936,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   source is a cookie, a header or none), a listed query parameter and whether `og-key` names that
   resource, what `og-key` says of the keyed vary (nothing, its value and source hash on a proved
   connection, another value, another hash, or its value and hash unproved), the page store's grant
-  (none, a grant, refused), the app's own `cache-control` (none, a `max-age`, or `public` with one),
+  (none, a grant, refused), the app's own `cache-control` (none, a `max-age`, `public` with one, or `private` with one),
   whether the proving edge reads a header of its own, its response (mutable, immutable, or a 304),
   and whether a keyed vary's `changesAt` comes soon. It says core alone writes `cache-control`
   (`OneWriter`), nothing after the verdict widens it (`NoWiden`), a keyed answer is public only with
@@ -1946,8 +1946,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   lifetime passes the earliest `changesAt` (`NoServePastChange`), a private keyed answer's `Vary`
   names what was read and keeps the app's `max-age` only for cookie and query sources
   (`VaryNamesWhatWasRead`, `AppMaxAgeKept`), persisted state is `private, no-store`
-  (`PersonalPrivate`), immutable headers are rebuilt (`ImmutableRebuilt`), and an app that opted
-  into nothing keeps its headers (`UnchangedWithoutOptIn`). 13608 states, 23 planted bugs; `today`
+  (`PersonalPrivate`), immutable headers are rebuilt (`ImmutableRebuilt`), an answer that read a
+  per-visitor vary is `private, max-age=0` with or without a page store (`PerVisitorNeverPublic`),
+  and an app that opted into nothing keeps its headers (`UnchangedWithoutOptIn`). 18144 states, 24
+  planted bugs; `today`
   is empty. It does not say: a second keyed vary (each is classified alone, the strictest wins), the
   RFC 9213 fields and `surrogate-control`, the `og-vary` header, the grant's tags, a keyed read after
   public headers left (`keyed_after_public_headers`), or an answer made outside `owned()` (the rule

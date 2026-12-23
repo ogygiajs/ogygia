@@ -4204,7 +4204,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Verdict',
 		code: ['packages/core/src/server/verdict.ts', 'packages/core/src/hooks.ts'],
-		states: 13608,
+		states: 18144,
 		constants: {},
 		invariants: [
 			'OneWriter',
@@ -4221,7 +4221,8 @@ export const MODELS: readonly Model[] = [
 			'AppMaxAgeKept',
 			'PublicNoVaryCookie',
 			'ImmutableRebuilt',
-			'UnchangedWithoutOptIn'
+			'UnchangedWithoutOptIn',
+			'PerVisitorNeverPublic'
 		],
 		properties: [],
 		liveness: [],
@@ -4339,9 +4340,14 @@ export const MODELS: readonly Model[] = [
 				what: "a fetched `Response`'s immutable headers are not rebuilt, so the verdict cannot be written and the app's public headers leave on a keyed answer"
 			},
 			{
-				name: 'per_visitor_marked',
+				name: 'unread_marked',
 				breaks: 'UnchangedWithoutOptIn',
-				what: 'an answer that read only per-visitor inputs, with no page store, is made `private, no-store`, so an app that opted into nothing gets other headers'
+				what: 'an answer that read nothing, with no page store, is made `private, no-store`, so an app that opted into nothing gets other headers'
+			},
+			{
+				name: 'per_visitor_public',
+				breaks: 'PerVisitorNeverPublic',
+				what: "an answer that read a per-visitor vary keeps the app's `public, s-maxage`, so a CDN serves one visitor's page to everyone"
 			}
 		],
 		today: [],

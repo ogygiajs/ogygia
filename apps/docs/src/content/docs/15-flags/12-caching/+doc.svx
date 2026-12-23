@@ -24,7 +24,7 @@ Before the page store serves a stored page, it asks the flags instance to decide
 | A non-sticky assignment | no: its spec exists only in the render |
 | A forced variant (`og-exp`, a QA link), and every read on an `og-as` request | no |
 
-A read that isn't keyed is *per visitor*: the page is that visitor's alone. It's sent with `private, no-store` and never stored.
+A read that isn't keyed is *per visitor*: the page is that visitor's alone. It's sent with `private, max-age=0`, whatever `cache-control` your page set, and it's never stored.
 
 A keyed read is decided again for every request, and it can come out differently. Say an adapter timed out this time and the flag's own split answered instead. Then the page store serves the copy for that value, or renders one if it has none.
 
