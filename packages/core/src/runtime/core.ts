@@ -866,8 +866,7 @@ class OgygiaRegion extends HTMLElement {
 							is_media_query(when) &&
 							(!this.#hole_armed() || on_media(when, fire, this.#hole, this.#sends_nothing))
 					: null,
-			fetch_revalidate: () => this.#box.post((turn) => this.#fetch_html(turn, true)),
-			wake_children: () => this.#wake_waiting_regions()
+			fetch_revalidate: () => this.#box.post((turn) => this.#fetch_html(turn, true))
 		};
 	}
 

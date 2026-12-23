@@ -26,10 +26,9 @@ export type HeldLake = {
 };
 
 /** Region schedule hooks lakes need without importing the custom element: a schedule's arms (null
- *  where the build left one out, contract/trigger.ts `ScheduleArms`), a revalidation, a wake. */
+ *  where the build left one out, contract/trigger.ts `ScheduleArms`) and a revalidation. */
 export type LakeArm = ScheduleArms & {
 	fetch_revalidate: () => void;
-	wake_children: () => void;
 };
 
 const LAKE_CACHE_MAX = 64;
@@ -118,8 +117,9 @@ export class LakeState {
 	}
 
 	/** The lake's content is in now (put back by its host, swapped in by a navigation, there as it
-	 *  stands, or kept after a refresh failed for good): every region in it runs. Ones that waited came
-	 *  back with the content (moved, they reconnect) or are woken by the caller. */
+	 *  stands, a kept copy shown on a remount, or kept after a refresh failed for good): every region in
+	 *  it runs. Ones that waited came back with the content (moved, they reconnect) or are woken by the
+	 *  caller. */
 	settle_lake(el: Element): void {
 		const m = this.#lake(el);
 		if (m.$kind !== 'settled') m.$go('settled');
@@ -309,15 +309,10 @@ export function on_frozen_connect(el: HTMLElement, arm: LakeArm): boolean {
 				return true;
 			}
 
-			if (policy === 'cache') {
-				lake_state.settle_lake(el);
-				el.appendChild(cached.frag.cloneNode(true));
-				return true;
-			}
+			lake_state.settle_lake(el);
 			el.appendChild(cached.frag.cloneNode(true));
+			if (policy === 'cache') return true;
 			if (!cached.endpoint) {
-				lake_state.settle_lake(el);
-				arm.wake_children();
 				if (import.meta.env.DEV) {
 					warn('live_region_no_endpoint', { id: el.getAttribute('entry') || id });
 				}
@@ -337,8 +332,8 @@ export function on_frozen_connect(el: HTMLElement, arm: LakeArm): boolean {
 /**
  * A region authored in an unsettled lake waits on it (session.ts `LAKE`: `waited`). The lake's
  * settling wakes the ones that waited, on every path it settles by: a refresh that MORPHS its
- * children in place reconnects none of them (a vacant swr remount's cached copy, refreshed), so
- * nothing else would.
+ * children in place reconnects none of them, so nothing else would. A vacant remount's kept copy
+ * never waits: the lake settles on it as it shows it, and a refresh that lands later morphs it.
  */
 export function wait_for_boundary(_el: HTMLElement, boundary: Element | null): boolean {
 	return !!boundary && is_frozen(boundary) && lake_state.wait_on_lake(boundary);
@@ -377,8 +372,8 @@ export function after_fetch_exhausted(
 	opts: { revalidate?: boolean },
 	wake_children: () => void
 ): void {
-	if (opts.revalidate && is_frozen(region) && region.isConnected) {
-		lake_state.settle_lake(region);
-		wake_children();
-	}
+	if (!opts.revalidate || !is_frozen(region) || !region.isConnected) return;
+	const waited = lake_state.wake_lake(region);
+	lake_state.settle_lake(region);
+	if (waited) wake_children();
 }

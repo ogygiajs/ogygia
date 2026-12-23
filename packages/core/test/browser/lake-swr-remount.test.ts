@@ -1,7 +1,8 @@
 // A SWR LAKE REMOUNTED VACANT (its host's `{#if}` came back, a navigation back): the lake repaints
-// from the copy the runtime kept of it, then refreshes from its endpoint. The islands inside that copy
-// wait for the lake to settle; the refresh settles it and morphs them in place — the same nodes, so
-// nothing reconnects them. Settling the lake must wake them, whichever way it settles.
+// from the copy the runtime kept of it, then refreshes from its endpoint. The lake settles on that copy
+// as it shows it, so the islands inside wake at once, whether the refresh is in flight, backing off
+// or waiting for the network (#3105); the refresh, when it lands, morphs them in place — the same
+// nodes, so nothing wakes them twice.
 import { afterEach, expect, inject, test } from 'vitest';
 import { from_b64 } from './b64.ts';
 import { bootDev } from '../../src/runtime/full.ts';
@@ -182,12 +183,12 @@ test('the islands inside a remounted swr lake wake when its refresh cannot be as
 /** Counts the times the runtime connects `el` again from now on (a second wake). */
 function count_reconnects(el: Element): { n: number } {
 	const seen = { n: 0 };
-	const own = (el as HTMLElement & { connectedCallback(): void }).connectedCallback;
+	const proto = Object.getPrototypeOf(el) as { connectedCallback: (this: Element) => void };
 	Object.defineProperty(el, 'connectedCallback', {
 		configurable: true,
-		value(this: HTMLElement) {
+		value(this: Element) {
 			seen.n++;
-			return own.call(this);
+			return proto.connectedCallback.call(this);
 		}
 	});
 	return seen;
