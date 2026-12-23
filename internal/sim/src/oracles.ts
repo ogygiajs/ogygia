@@ -8,6 +8,7 @@ import { boxes, on_screen, type Box } from './layout.ts';
 import { answer_key, FOREIGN_MARK, is_page_path, LOSSY_POINTS, type World } from './world.ts';
 import { EDGE_BAD, EDGE_GONE, EDGE_MOVED, MOUNT } from './gen.ts';
 import { written_page } from './happy.ts';
+import { island_throws_by_design } from '@ogygia/tooling/e2e/sim-observe.ts';
 
 /** `SIM_DUMP=<dir>`: an MPA difference writes both sides whole there (`<tab>-<path>-shown.txt`,
  *  `-fresh.txt`), to read past its first hunk. */
@@ -1676,23 +1677,6 @@ const UNHYDRATED_BY_DESIGN: ReadonlyArray<{ path: RegExp; why: string }> = [
 		why: 'a csr=true page that throws once while Kit hydrates it (Boom.svelte), so Kit mounts it anew and its holes must still fill (apps/palaestra/e2e/hole-kit-rebuild.spec.ts)'
 	}
 ];
-
-/** Pages of the test app with an island that throws as it hydrates, on purpose, each with what it
- *  says and its reason: that island stays asleep and says its error, which is what the page tests.
- *  Never add one for an island ogygia itself broke. */
-const ISLAND_THROWS_BY_DESIGN: ReadonlyArray<{ path: RegExp; said: RegExp; why: string }> = [
-	{
-		path: /^\/slot-markup\/failed\/?$/,
-		said: /this island never hydrates/,
-		why: 'its Breaks island throws as it hydrates, so the slot around it is rebuilt from the server markup (apps/palaestra/e2e/slot-markup.spec.ts)'
-	}
-];
-
-function island_throws_by_design(url: string) {
-	if (!URL.canParse(url)) return undefined;
-	const path = new URL(url).pathname;
-	return ISLAND_THROWS_BY_DESIGN.find((d) => d.path.test(path));
-}
 
 /** Whether `line`, said by the page at `url`, is a region not hydrating as sent on a page that
  *  serves such HTML on purpose (`UNHYDRATED_BY_DESIGN`). */
