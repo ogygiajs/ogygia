@@ -12395,6 +12395,14 @@
 		{
 			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
 			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > take_back",
+			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
+			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
 		}
 	]
 }

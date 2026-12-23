@@ -14,12 +14,15 @@
 \* ends while a clear of its source is out likewise. Any other puts its page, filed under its
 \* source and under no other (with old_tags_kept, it stays filed under the sources an earlier render
 \* read). A put writes in two parts: the source's tag first, then the page (with page_before_tags,
-\* the page first, as the Workers KV store writes it: its own call, then one per tag). Nothing else
+\* the page first, as the Workers KV store once did, #3084). Nothing else
 \* lands between the two (Valkey runs them as one script; the KV store's take between them is not
 \* modelled). A put answers, or fails: before it landed, between its two parts, or after (the
 \* connection drops after the script ran). A render a clear ended
 \* while its put was out takes its page back out once the put answers, whether it answered or
 \* failed (with failed_put_kept, a failed put is never taken back), and is sent to its visitor.
+\* A put that fails for a render no clear ended may have landed too: its GET is answered at once,
+\* and its page is taken back out after the GET (`take_back`); while that take-back is out, a render
+\* that ends stores nothing (it counts as an evict of the page).
 \*
 \* The store answers each take and take-back in two steps: the call lands, then its answer comes
 \* back; a put lands in its two parts, then answers. A get lands and answers in one step
@@ -54,10 +57,11 @@ NoAns == [via |-> "none", tag |-> NoTag, v |-> 0, came |-> 0]
 \* reads and the version it read; rcame: the version of that source the clears answered when it
 \* came; rstale: a clear ended its flight. page: what the store keeps (None: nothing). idx: the
 \* sources the page is filed under. ans: the last GET answered (how, the source and version it got,
-\* and the version of that source the clears answered when it came).
-VARIABLES ver, npubs, ptag, pv, pph, gets, rph, rcall, rtag, rv, rcame, rstale, page, idx, ans
+\* and the version of that source the clears answered when it came). bph: the take-back of a page
+\* whose put failed for a render no clear ended ("none", "sent", "landed").
+VARIABLES ver, npubs, ptag, pv, pph, gets, rph, rcall, rtag, rv, rcame, rstale, page, idx, ans, bph
 
-vars == <<ver, npubs, ptag, pv, pph, gets, rph, rcall, rtag, rv, rcame, rstale, page, idx, ans>>
+vars == <<ver, npubs, ptag, pv, pph, gets, rph, rcall, rtag, rv, rcame, rstale, page, idx, ans, bph>>
 
 P == INSTANCE TagIndexPromise
 
@@ -77,6 +81,7 @@ Init ==
     /\ page = None
     /\ idx = [t \in Tags |-> FALSE]
     /\ ans = NoAns
+    /\ bph = "none"
 
 \* The newest version of t a clear that answered made (0: none answered).
 Settled(t) ==
@@ -106,7 +111,7 @@ Hit ==
     /\ page # None
     /\ gets' = gets + 1
     /\ ans' = [via |-> "hit", tag |-> page.tag, v |-> page.v, came |-> Settled(page.tag)]
-    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, rph, rcall, rtag, rv, rcame, rstale, page, idx>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, rph, rcall, rtag, rv, rcame, rstale, page, idx, bph>>
 
 \* A GET comes, and the store has no page: it opens the flight and renders, reading t.
 Miss(t) ==
@@ -118,7 +123,7 @@ Miss(t) ==
     /\ rtag' = t
     /\ rv' = ver[t]
     /\ rcame' = Settled(t)
-    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, rcall, rstale, page, idx, ans>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, rcall, rstale, page, idx, ans, bph>>
 
 \* An editor publishes t: a clear of t starts. It ends the render in flight (with no_stale, it
 \* goes on), and sends its take.
@@ -131,23 +136,23 @@ Publish(t) ==
           /\ pph' = [pph EXCEPT ![p] = "sent"]
     /\ ver' = [ver EXCEPT ![t] = @ + 1]
     /\ rstale' = (rstale \/ (Flight /\ ~Bug("no_stale")))
-    /\ UNCHANGED <<gets, rph, rcall, rtag, rv, rcame, page, idx, ans>>
+    /\ UNCHANGED <<gets, rph, rcall, rtag, rv, rcame, page, idx, ans, bph>>
 
 App ==
     \/ Hit
     \/ \E t \in Tags : Miss(t)
     \/ \E t \in Tags : Publish(t)
 
-\* The render ends: one a clear ended, or one that ends while a clear of its source is out, is sent
-\* to its visitor; any other puts its page.
+\* The render ends: one a clear ended, or one that ends while a clear of its source or a failed put's
+\* take-back is out, is sent to its visitor; any other puts its page.
 Respond ==
     /\ rph = "render"
-    /\ IF rstale \/ Out(rtag)
+    /\ IF rstale \/ Out(rtag) \/ bph # "none"
        THEN Done("fresh")
        ELSE /\ rph' = "put"
             /\ rcall' = "sent"
             /\ UNCHANGED <<rtag, rv, rcame, rstale, ans>>
-    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, page, idx>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, page, idx, bph>>
 
 \* What the put files the page under: the source its render read and no other (with old_tags_kept,
 \* the ones it was filed under too; with unfiled, none new).
@@ -166,7 +171,7 @@ PutHalf ==
             /\ UNCHANGED idx
        ELSE /\ idx' = Filing
             /\ UNCHANGED page
-    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, rph, rtag, rv, rcame, rstale, ans>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, rph, rtag, rv, rcame, rstale, ans, bph>>
 
 \* Its second part lands: the page is stored (with page_before_tags, the page is filed).
 PutLands ==
@@ -178,7 +183,7 @@ PutLands ==
             /\ UNCHANGED page
        ELSE /\ page' = [tag |-> rtag, v |-> rv]
             /\ UNCHANGED idx
-    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, rph, rtag, rv, rcame, rstale, ans>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, rph, rtag, rv, rcame, rstale, ans, bph>>
 
 \* What follows the put's answer (`failed`: it failed): a render a clear ended takes its page back
 \* out (with stale_kept, one whose put answered stays; with failed_put_kept, one whose put failed
@@ -196,13 +201,14 @@ PutAnswers ==
     /\ rph = "put"
     /\ rcall = "landed"
     /\ After(FALSE)
-    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, page, idx>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, page, idx, bph>>
 
 \* The put fails: before it landed, between its parts, or after.
 PutFails ==
     /\ rph = "put"
     /\ rcall \in {"sent", "half", "landed"}
     /\ After(TRUE)
+    /\ bph' = IF rstale THEN bph ELSE "sent"
     /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, page, idx>>
 
 \* The take-back lands: the page is deleted (its tag sets keep it), then answers (with
@@ -212,14 +218,26 @@ BackLands ==
     /\ rcall = "sent"
     /\ rcall' = "landed"
     /\ page' = None
-    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, rph, rtag, rv, rcame, rstale, idx, ans>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, rph, rtag, rv, rcame, rstale, idx, ans, bph>>
 
 BackAnswers ==
     /\ rph = "back"
     /\ rcall = "landed"
     /\ ~Bug("back_unanswered")
     /\ Done("fresh")
-    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, page, idx>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, page, idx, bph>>
+
+\* A failed put's take-back lands: the page is deleted (its tag sets keep it), then answers.
+TakeBackLands ==
+    /\ bph = "sent"
+    /\ bph' = "landed"
+    /\ page' = None
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, rph, rcall, rtag, rv, rcame, rstale, idx, ans>>
+
+TakeBackAnswers ==
+    /\ bph = "landed"
+    /\ bph' = "none"
+    /\ UNCHANGED <<ver, npubs, ptag, pv, pph, gets, rph, rcall, rtag, rv, rcame, rstale, page, idx, ans>>
 
 \* Clear p's take lands, never between a put's two parts: every page filed under its tag is deleted (with take_keeps_pages, none
 \* is), then the tag's set. Then it answers (with publish_unanswered, never).
@@ -229,24 +247,25 @@ PubLands(p) ==
     /\ pph' = [pph EXCEPT ![p] = "landed"]
     /\ page' = IF idx[ptag[p]] /\ ~Bug("take_keeps_pages") THEN None ELSE page
     /\ idx' = [idx EXCEPT ![ptag[p]] = FALSE]
-    /\ UNCHANGED <<ver, npubs, ptag, pv, gets, rph, rcall, rtag, rv, rcame, rstale, ans>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, gets, rph, rcall, rtag, rv, rcame, rstale, ans, bph>>
 
 PubAnswers(p) ==
     /\ pph[p] = "landed"
     /\ ~Bug("publish_unanswered")
     /\ pph' = [pph EXCEPT ![p] = "done"]
-    /\ UNCHANGED <<ver, npubs, ptag, pv, gets, rph, rcall, rtag, rv, rcame, rstale, page, idx, ans>>
+    /\ UNCHANGED <<ver, npubs, ptag, pv, gets, rph, rcall, rtag, rv, rcame, rstale, page, idx, ans, bph>>
 
-\* The GET out is owed its render's end and its store calls; each clear, its take.
+\* The GET out is owed its render's end and its store calls, and a failed put's take-back after it
+\* was answered; each clear, its take.
 Owers == {<<"get", 0>>} \cup {<<"pub", p>> : p \in Pubs}
-Busy(o) == IF o[1] = "get" THEN P!Asked(rph) ELSE P!Out(pph[o[2]])
+Busy(o) == IF o[1] = "get" THEN P!Asked(rph) \/ bph # "none" ELSE P!Out(pph[o[2]])
 OwedBy(o) ==
     \/ o[1] = "get" /\ (Respond \/ PutHalf \/ PutLands \/ PutAnswers \/ PutFails)
-    \/ o[1] = "get" /\ (BackLands \/ BackAnswers)
+    \/ o[1] = "get" /\ (BackLands \/ BackAnswers \/ TakeBackLands \/ TakeBackAnswers)
     \/ o[1] = "pub" /\ (PubLands(o[2]) \/ PubAnswers(o[2]))
 
-\* Nothing is out: no GET and no clear.
-Quiet == rph = "idle" /\ \A p \in Pubs : ~P!Out(pph[p])
+\* Nothing is out: no GET, no clear and no take-back.
+Quiet == rph = "idle" /\ bph = "none" /\ \A p \in Pubs : ~P!Out(pph[p])
 
 NotBefore == P!NotBefore(ans.via # "none", ans.v, ans.came)
 NotKept == P!NotKept(page # None /\ page.v < ver[page.tag], Quiet)

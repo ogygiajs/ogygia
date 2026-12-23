@@ -247,8 +247,9 @@ export function store_get(runtime: Runtime, key: string): Promise<PostrenderEntr
 }
 
 /** Write `entry` under `key`: true when the store answered that it took it; false when the put
- *  failed, which may still have landed (a reply lost after the write), so a stale render's page is
- *  taken back out either way (#3083). Its failure is said, never thrown. */
+ *  failed, which may still have landed in whole or in part (a reply lost after the write, a page
+ *  written before its tags), so a render's page is taken back out after it (#3083, #3084). Its
+ *  failure is said, never thrown. */
 export function store_put(
 	runtime: Runtime,
 	key: string,
@@ -280,9 +281,11 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * the next render stores. An invalidation that starts while the write is out ends the render's
  * flight (it may have read what the invalidation changes), and its evict may run before the write
  * lands: the page is then taken back out, through the same tried-again evict a post waits for.
- * A put that fails may still have landed, so a stale render's page is taken back out whatever the
- * put answered (#3083). `'kept'` when it stays stored; `'evict-out'` when an evict of the page was
- * out; `'not-kept'` when its flight was stale or the put failed.
+ * A put that fails may still have landed, in whole or in part (a page without the tags a clear
+ * finds it by), so its page is taken back out too, stale or not (#3083, #3084); a render no
+ * publish made stale does not wait for that take-back (see {@link take_back}). `'kept'` when it
+ * stays stored; `'evict-out'` when an evict of the page was out; `'not-kept'` when its flight was
+ * stale or the put failed.
  *
  * From the moment its flight goes stale until that evict ends, the page is RETRACTING: what the
  * store holds for it may be the page from before the invalidation, so no hit is served from it
@@ -312,10 +315,27 @@ async function write_render(
 	flight: Flight
 ): Promise<boolean> {
 	const stored = await store_put(runtime, key, entry, options);
-	if (!flight.stale) return stored;
+	if (stored && !flight.stale) return true;
+	if (!flight.stale) {
+		take_back(runtime, key);
+		return false;
+	}
 	const mark = store_health.now;
 	if (await self_evicts.put({ runtime, key })) store_answered(mark, 'writes');
 	return false;
+}
+
+// @why a render no publish made stale has a fresh page, so its visitor does not wait for the take-back (test: test/postrender.test.ts › a failed put of a render no publish made stale answers without waiting for its page to be taken back out (#3084))
+// @why the take-back counts as an evict of the page while it is out, so no render stores under it (test: test/postrender.test.ts › a render of the same page for another host stores nothing while a failed put’s page is being taken back out (#3084))
+// @why a page another host stored before the take-back started is taken out with it, a lost cache entry and never a stale one (test: test/postrender.test.ts › a page another host stored while a failed put was out is taken out with it, a lost cache entry and never a stale one (#3084))
+function take_back(runtime: Runtime, key: string): void {
+	const mark = store_health.now;
+	// oxlint-disable-next-line ogygia/no-silent-failures -- the outbox never rejects: a take-back it gives up on is said by store_failed
+	void taking_out({ evicts: { url: key }, flight: null }, self_evicts.put({ runtime, key })).then(
+		(taken) => {
+			if (taken) store_answered(mark, 'writes');
+		}
+	);
 }
 
 /** A stale render's page is being taken back out of the store: a hit for it is a miss. */
