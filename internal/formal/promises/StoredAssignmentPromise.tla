@@ -42,7 +42,7 @@ PureUnrecorded(recorded) == ~recorded
 \* name is dropped by cleanup.
 CleanupIndependentOfLoadOrder(cleaned, declared) == cleaned \cap declared = {}
 
-\* "No entry is dropped just because no flag declares its name: a running assignment would lose its
+\* "no entry is dropped just because no flag declares its name: a running assignment would lose its
 \* visitors." No entry of a name no module declares is dropped for being outside the catalog.
 AssignmentKept(cleaned, undeclared) == cleaned \cap undeclared = {}
 

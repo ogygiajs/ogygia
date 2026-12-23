@@ -4433,9 +4433,12 @@ export const MODELS: readonly Model[] = [
 			'packages/flags/src/session.ts',
 			'packages/flags/src/instance.ts'
 		],
-		states: 31940,
+		// 55817 (was 31940) since each request's page reads one of two sticky flags, its answer writes
+		// the whole `og-a`, and the browser may start as a returning visitor, with or without an old
+		// entry (#F3: two parallel answers, the later `og-a` drops the earlier one's entry).
+		states: 55817,
 		constants: { MaxReqs: '3', MaxReads: '2' },
-		invariants: ['ResponseConsistent', 'ConvergesAfterOne'],
+		invariants: ['ResponseConsistent', 'ConvergesAfterOne', 'KeepsArm'],
 		properties: [],
 		liveness: [],
 		owes_nothing:
@@ -4455,6 +4458,11 @@ export const MODELS: readonly Model[] = [
 				name: 'entry_ignored',
 				breaks: 'ConvergesAfterOne',
 				what: 'a later request asks the vendor again instead of reading its `og-a` entry, so a visitor who already has an arm can get the other one'
+			},
+			{
+				name: 'vendor_not_per_visitor',
+				breaks: 'KeepsArm',
+				what: "the app's adapter answers one visitor differently on each ask: two answers sent in parallel each write the whole `og-a`, the browser keeps the later one, and the entry only the earlier one held is decided again, into the other arm"
 			}
 		],
 		today: [],
@@ -4463,7 +4471,10 @@ export const MODELS: readonly Model[] = [
 			rests: () => true,
 			test: 'packages/flags/test/formal-first-visit-race.test.ts',
 			apart: 'packages/flags/test/formal-first-visit-race-apart.test.ts',
-			unseen: {}
+			unseen: {
+				vendor_not_per_visitor:
+					"the vendor is the app's: the rig's answers each ask with the design's arm, so it takes the planted design's answers as readily as the clean one's, and at the rig's two requests no entry is lost. packages/flags/test/parallel-answers.test.ts walks the trace the planted bug gives in the code"
+			}
 		}
 	},
 	{
