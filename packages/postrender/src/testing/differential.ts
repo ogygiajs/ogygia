@@ -67,17 +67,20 @@ function inputs_read_by(sources: readonly EdgeNodeSource[]): {
 
 /** Registers the differential tests. */
 export function differential(o: DifferentialOptions): void {
+	if (!o.varies?.length)
+		throw new TypeError(
+			'differential: pass `varies`, the full names of the varies to compare (a vary owner does not list its own)'
+		);
+	const varies = o.varies.map((name) => {
+		const owner = o.owners.find((w) => name.startsWith(w.prefix));
+		if (!owner) throw new TypeError(`differential: no owner's prefix covers ${name}`);
+		return { name, owner };
+	});
 	describe('edge and origin differential', () => {
 		it("every vary's edge value equals its owner's recompute", async () => {
-			if (!o.varies?.length)
-				throw new TypeError(
-					'differential: pass `varies`, the full names of the varies to compare (a vary owner does not list its own)'
-				);
 			const r = seeded_mulberry32(o.seed);
 			const now = clock.wall();
-			for (const name of o.varies) {
-				const owner = o.owners.find((w) => name.startsWith(w.prefix));
-				if (!owner) throw new TypeError(`differential: no owner's prefix covers ${name}`);
+			for (const { name, owner } of varies) {
 				const sources = (owner.carrier?.(name)?.edge ?? []) as readonly EdgeNodeSource[];
 				if (sources.length === 0) continue;
 				const { cookies, headers } = inputs_read_by(sources);
