@@ -109,14 +109,24 @@ const flush = async () => {
 	}
 };
 
+/** How long, in real time, the rig gives work off the event loop (a response's hashing runs on
+ *  libuv's threadpool, behind whatever else holds it on a loaded machine) before a step that has
+ *  not settled counts: it is spent only on a step that is still waiting, which no walk of the
+ *  code or of a planted bug the rig tells apart takes. */
+const OFF_LOOP_MS = 10_000;
+
 /** `p`, or a difference when it is still waiting after every step of work the rig can run: what
- *  the design takes as one step never waits on another. */
+ *  the design takes as one step never waits on another. Only `p` ending settles it: the fake clock
+ *  stands still while the rig waits, so work off the event loop has its real time and a request
+ *  that waits on a timer is still waiting at the end. Then the clock moves, to say whether a timer
+ *  would have let it go on. */
 async function settled<T>(p: Promise<T>, what: string): Promise<T> {
 	let done = false;
 	const out = p.finally(() => {
 		done = true;
 	});
-	for (let i = 0; i < 40 && !done; i++) await flush();
+	const until = process.hrtime.bigint() + BigInt(OFF_LOOP_MS) * 1_000_000n;
+	while (!done && process.hrtime.bigint() < until) await flush();
 	if (!done) {
 		const timers = vi.getTimerCount();
 		let ms = 0;
@@ -125,7 +135,7 @@ async function settled<T>(p: Promise<T>, what: string): Promise<T> {
 			await flush();
 		}
 		throw new Waited(
-			`${what} is still waiting (timers ${timers}; ${done ? `went on after ${ms} ms` : 'stuck'})`
+			`${what} is still waiting after ${OFF_LOOP_MS} ms of real time (timers ${timers}; ${done ? `went on once the clock moved ${ms} ms` : 'stuck'})`
 		);
 	}
 	return out;
@@ -622,8 +632,9 @@ function differs(rig: Rig, t: State): string | null {
 	return null;
 }
 
-/** What still differs from `t` once the code had its time: a real second at most (a response's
- *  hashing runs off the event loop, slower on a loaded machine), and none when nothing differs. */
+/** What still differs from `t` once the code had its time: a real second at most (work a step
+ *  left running, its own promise settled), and none when nothing differs. Not `OFF_LOOP_MS`: a
+ *  planted bug differs for good, and each one the rig tells apart would spend it all. */
 async function settles_to(rig: Rig, t: State): Promise<string | null> {
 	let d = differs(rig, t);
 	const until = process.hrtime.bigint() + 1_000_000_000n;
