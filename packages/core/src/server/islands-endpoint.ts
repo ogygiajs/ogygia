@@ -44,6 +44,7 @@ import {
 } from './hole-view.ts';
 import { create_region_request, type RegionRequest } from './region-request.ts';
 import { render_cache_key, cached_render, type RenderKey } from './render-cache.ts';
+import { CookieCarry } from './cookie-carry.ts';
 import { render as render_policy } from '../policies.ts';
 import { B64Url } from './payload.ts';
 import { REF_WIRE_KEY, ref_reviver } from '../ref.ts';
@@ -289,21 +290,25 @@ export class IslandsEndpoint {
 			MAX_BATCH
 		);
 		for (const call of calls) this.#need_page_keys(call, event);
+		// @why a batch's headers leave before its holes render, so a hole's cookie write is refused, never dropped (test: test/batch-hole-cookie.test.ts › a cookie a batched hole sets is refused with cookie_after_answer, never dropped without a word)
+		const head = CookieCarry.send(
+			event,
+			region_response(null, {
+				status: 200,
+				headers: {
+					'content-type': 'text/html; charset=utf-8',
+					'cache-control': 'no-store',
+					'x-accel-buffering': 'no'
+				}
+			})
+		);
 		// (the stream's signal aborts when the visitor leaves: the holes not rendered yet never are)
 		const stream = batch_stream(
 			calls,
 			(endpoint, signal) => this.#render_capability(endpoint, event, true, signal, ip),
 			request_scope(event.request)
 		);
-
-		return region_response(stream, {
-			status: 200,
-			headers: {
-				'content-type': 'text/html; charset=utf-8',
-				'cache-control': 'no-store',
-				'x-accel-buffering': 'no'
-			}
-		});
+		return new Response(stream, head);
 	}
 
 	#need_page_keys(endpoint: string, event: RequestEvent): void {
