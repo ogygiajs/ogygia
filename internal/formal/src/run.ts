@@ -250,7 +250,9 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 		MaxTries: 2,
 		MaxArrivals: 1
 	},
+	LiveTick: { Addresses: { whole: 2 }, MaxData: 2, MaxStamps: 3, MaxVisits: 2, MaxIslands: 1 },
 	PageRetry: { N: 3, Attempts: 3, Budget: 2 },
+	IslandCodeLoad: { N: 2, MaxAsks: 2, Rounds: 2, MaxDeploys: 2 },
 	HydrateDrain: { N: 2 },
 	PageLookup: { N: 3, Max: 2 },
 	KeptFacts: { Visitors: { whole: 2 }, Writers: { whole: 2 }, MaxWrites: 1, MaxViews: 1, Keep: 2 },
@@ -275,6 +277,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	ImageBuildEnd: { MaxBuilds: 2, MaxEdits: 1 },
 	ContentCollection: { MaxVisits: 2, MaxEdits: 1, MaxFaults: 1, MaxFails: 1 },
 	StoredPage: { MaxReqs: 2, MaxClears: 1 },
+	TagIndex: { Tags: { whole: 2 }, MaxGets: 2, MaxPubs: 2 },
 	BatchStream: { MaxSlots: 2 },
 	LateStream: { MaxYields: 1, MaxRegions: 2 },
 	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 },
@@ -1481,6 +1484,13 @@ export function check_models(
 		for (const t of m.today)
 			if (!m.bugs.some((b) => b.name === t.bug))
 				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
+		if (m.rig !== undefined)
+			for (const field of ['unseen', 'hidden', 'bug_sizes'] as const)
+				for (const bug of Object.keys(m.rig[field] ?? {}))
+					if (!m.bugs.some((b) => b.name === bug))
+						failures.push(
+							`${m.name}: its rig's ${field} names ${bug}, which is not one of its planted bugs`
+						);
 		const why = too_small(m, least) ?? size_dodged(m, modules, least) ?? refused(m, modules, least);
 		if (why !== null) {
 			failures.push(why);
