@@ -51,7 +51,10 @@ type Last = {
 	said?: boolean;
 	at?: string;
 	holds?: boolean;
+	sent?: boolean;
 	minted?: boolean;
+	used?: boolean;
+	cleared?: boolean;
 	logged?: boolean;
 };
 type State = { id: string; rule: string; prog: Prog; now: number; maps: Maps; last: Last };
@@ -308,7 +311,7 @@ async function walk(
 		let said: boolean;
 		if (step.kind === 'visit') {
 			const d = await visit(t);
-			if (d !== null) return `step ${i}, a first visit at ${t.last.at}: ${d}`;
+			if (d !== null) return `step ${i}, a visit at ${t.last.at}: ${d}`;
 			said = false;
 		} else if (step.kind === 'declare') {
 			// Declaring `c` over both lanes into the instance as it is: refused, or taken.
@@ -330,10 +333,12 @@ async function walk(
 	return null;
 }
 
-// ── a first visit (the design's Sites): the mint rule and what an edge's record names ──────────
+// ── a visit (the design's Sites): the mint rule, the sent id, and what an edge's record names ──
 
 /** The consent cookie the design's `consent` rule names. */
 const CONSENT = 'og-consent';
+/** The `og-vid` a visit the design says carries one sends: an id the browser kept. */
+const SENT_VID = 'keptbythebrowser0000001';
 /** A pure member of its own instance: what makes origin ask core for a browser id, and the program
  *  an edge's `og-vid` source runs. */
 const MINTING = defineFlags({ id: 'mint', adapters: [] });
@@ -371,9 +376,21 @@ function event_for(request: Request): RequestEvent {
 	} as unknown as RequestEvent;
 }
 
-/** A first visit at origin: core's handle with the design's mint rule, a render that reads a pure
- *  member; whether its answer sets `og-vid`. */
-async function origin_mints(t: State): Promise<boolean> {
+/** The visit's cookie header: its consent cookie and its sent `og-vid`, as the design says. */
+function cookie_header(t: State): Record<string, string> {
+	const c = consent_of(t);
+	const parts = [
+		...(c === undefined ? [] : [`${CONSENT}=${c}`]),
+		...(t.last.sent ? [`og-vid=${SENT_VID}`] : [])
+	];
+	return parts.length === 0 ? {} : { cookie: parts.join('; ') };
+}
+
+type Seen = { minted: boolean; used: boolean; cleared: boolean; logged: boolean };
+
+/** A visit at origin: core's handle with the design's mint rule, a render that reads a pure member;
+ *  whether its answer sets `og-vid` or deletes it, and whether the member hashed an id. */
+async function origin_visit(t: State): Promise<Seen> {
 	const rule = rule_of(t.rule);
 	const h = handle({
 		vary: { owners: [MINTING.owner] },
@@ -381,24 +398,28 @@ async function origin_mints(t: State): Promise<boolean> {
 			? { days: rule.days, requires: { cookie: rule.consent.cookie, value: rule.consent.value } }
 			: { days: rule.days }
 	});
-	const c = consent_of(t);
-	const request = new Request('https://example.com/', {
-		headers: c === undefined ? {} : { cookie: `${CONSENT}=${c}` }
-	});
+	const request = new Request('https://example.com/', { headers: cookie_header(t) });
+	let by = '';
 	const res = await h({
 		event: event_for(request),
 		resolve: async (event) => {
-			await MINTING.read(event, { m: MINTED });
+			by = ((await MINTING.decisions(event, { m: MINTED })).m as Decision).by;
 			return new Response('');
 		}
 	});
 	await res.text();
-	return res.headers.getSetCookie().some((line) => line.startsWith('og-vid='));
+	const lines = res.headers.getSetCookie().filter((line) => line.startsWith('og-vid='));
+	return {
+		minted: lines.some((line) => !line.startsWith('og-vid=;')),
+		used: by !== 'no-identity',
+		cleared: lines.some((line) => line.startsWith('og-vid=;') && /Max-Age=0(;|$)/.test(line)),
+		logged: false
+	};
 }
 
-/** A first visit at an edge: the page store's edge walk over a node whose source is the pure
- *  member's program keyed on `og-vid` under the design's mint rule. */
-async function edge_visit(t: State): Promise<{ minted: boolean; logged: boolean }> {
+/** A visit at an edge: the page store's edge walk over a node whose source is the pure member's
+ *  program keyed on `og-vid` under the design's mint rule. An edge deletes no cookie. */
+async function edge_visit(t: State): Promise<Seen> {
 	const program = decl_of(MINTED).program!;
 	const node: EdgeNode = {
 		name: 'flag@mint:m',
@@ -413,7 +434,8 @@ async function edge_visit(t: State): Promise<{ minted: boolean; logged: boolean 
 			host: 'example.com',
 			path: '/',
 			resource: '/',
-			cookie: (name) => (name === CONSENT ? c : undefined),
+			cookie: (name) =>
+				name === CONSENT ? c : name === 'og-vid' && t.last.sent ? SENT_VID : undefined,
 			header: () => undefined
 		},
 		{
@@ -423,16 +445,23 @@ async function edge_visit(t: State): Promise<{ minted: boolean; logged: boolean 
 		},
 		{ programs: { [program.kind]: decidePure as never }, maxWalk: 4 }
 	);
-	// (each target's record names the walk's id only when its rule's consent held)
-	return { minted: w.vid?.minted === true, logged: w.vid !== null && w.vid.consented };
+	// (the walk's id is the one its program hashed, and the one each target's record names)
+	return {
+		minted: w.vid?.minted === true,
+		used: w.vid !== null,
+		cleared: false,
+		logged: w.vid !== null
+	};
 }
 
 async function visit(t: State): Promise<string | null> {
-	const at = t.last.at;
-	const got =
-		at === 'edge' ? await edge_visit(t) : { minted: await origin_mints(t), logged: false };
+	const got = t.last.at === 'edge' ? await edge_visit(t) : await origin_visit(t);
 	if (got.minted !== t.last.minted)
 		return `og-vid was ${got.minted ? '' : 'not '}minted, the design's ${t.last.minted}`;
+	if (got.used !== t.last.used)
+		return `the member ${got.used ? 'hashed' : 'did not hash'} a browser id, the design's ${t.last.used}`;
+	if (got.cleared !== t.last.cleared)
+		return `the answer ${got.cleared ? 'deleted' : 'did not delete'} og-vid, the design's ${t.last.cleared}`;
 	if (got.logged !== t.last.logged)
 		return `the record ${got.logged ? 'names' : 'does not name'} og-vid, the design's ${t.last.logged}`;
 	return null;

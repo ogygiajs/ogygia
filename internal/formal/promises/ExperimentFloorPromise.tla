@@ -46,6 +46,14 @@ MintOnlyWithConsent(minted, rule_holds) == minted => rule_holds
 \* "An edge log record names `og-vid` only under that same rule."
 LogOnlyWithConsent(logged, rule_holds) == logged => rule_holds
 
+\* "Once the consent cookie no longer says yes, a browser's `og-vid` is ignored, at origin and at
+\* the edge: hashed flags read control." A browser id is a request's key only under the rule.
+UseOnlyWithConsent(used, rule_holds) == used => rule_holds
+
+\* "Origin's answer deletes the `og-vid` the browser still sends once consent is withdrawn", and
+\* deletes none otherwise.
+WithdrawnIdDeleted(sent, rule_holds, deleted) == deleted = (sent /\ ~rule_holds)
+
 \* "A holdout change also warns with `flags_split_moved` while an experiment in its scope is
 \* running."
 HoldoutChangeWarned(running, said) == running => said
