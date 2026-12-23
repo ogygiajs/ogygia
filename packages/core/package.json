@@ -94,6 +94,10 @@
 			"svelte": "./dist/internal-reconcile.js",
 			"default": "./dist/internal-reconcile.js"
 		},
+		"./internal/edge-key": {
+			"types": "./dist/internal-edge-key.d.ts",
+			"default": "./dist/internal-edge-key.js"
+		},
 		"./server": {
 			"types": "./dist/hooks.d.ts",
 			"default": "./dist/hooks.js"
@@ -194,6 +198,10 @@
 				"types": "./dist/internal-reconcile.d.ts",
 				"svelte": "./dist/internal-reconcile.js",
 				"default": "./dist/internal-reconcile.js"
+			},
+			"./internal/edge-key": {
+				"types": "./dist/internal-edge-key.d.ts",
+				"default": "./dist/internal-edge-key.js"
 			},
 			"./server": {
 				"types": "./dist/hooks.d.ts",

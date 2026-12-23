@@ -1,6 +1,7 @@
 // VIEWS (server/view.ts): the VIEW table, the view an owner is told at the request scope's end,
 // the hole's `seen`, and the ingest of edge hits from the CDN's logs.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { check, dead_fields, table } from '@ogygia/machine/testing';
 import { facts_of } from '../src/plugin/facts.ts';
 import { OwnerRegistry } from '../src/plugin/owners.ts';
@@ -8,7 +9,6 @@ import { end_request_scope, request_scope } from '../src/plugin/request-scope.ts
 import type { EdgeHit, VaryOwner, View } from '../src/plugin/vary.ts';
 import { app_vary, browser_owner, request_origin } from '../src/server/request-model.ts';
 import {
-	key_varies,
 	note_seen,
 	note_served_from_store,
 	SEEN_MAX_BYTES,
@@ -22,6 +22,7 @@ import {
 	type IngestDeps
 } from '../src/server/view.ts';
 import { set_vary_keyed } from '../src/plugin/reads.ts';
+import { MAX_KEY_CHARS, NO_CACHE, edgeKey, parseKey } from '../src/internal-edge-key.ts';
 
 let warned: string[] = [];
 beforeEach(() => {
@@ -419,16 +420,65 @@ describe('edge hits from the CDN’s logs', () => {
 		expect(VIEW_ID_WINDOW_MS).toBe(3_600_000);
 		expect(VIEW_IDS_MAX).toBe(100_000);
 	});
+});
 
-	it('reads the og-key grammar the page store writes, and no other spelling', () => {
-		expect([...(key_varies('l.%2Fp&f%3Ahero;x1a=bold&g%3Ax;xzz=a%3Bb') ?? [])]).toEqual([
-			['f:hero', 'bold'],
-			['g:x', 'a;b']
-		]);
-		expect(key_varies('l.%2Fp')?.size).toBe(0);
-		expect(key_varies('l.~AAAAAAAAAAAAAAAAAAAAAA')).toBeNull();
-		expect(key_varies('x.%2Fp')).toBeNull();
-		expect(key_varies('l.%2Fp&bad')).toBeNull();
+describe('the og-key grammar (internal-edge-key.ts), which the page store writes and the ingest reads', () => {
+	it('reads back every key edgeKey writes, and no other spelling', () => {
+		const key = 'l.%2Fp&f%3Ahero;x1a=bold&g%3Ax;xzz=a%3Bb';
+		expect(
+			edgeKey(
+				'l',
+				'/p',
+				[
+					['f:hero', 'bold'],
+					['g:x', 'a;b']
+				],
+				['1a', 'zz']
+			)
+		).toBe(key);
+		expect(parseKey(key)).toEqual({
+			kind: 'l',
+			resource: '/p',
+			walk: [
+				['f:hero', 'bold'],
+				['g:x', 'a;b']
+			],
+			hashes: ['1a', 'zz']
+		});
+		expect(parseKey('n.%2Fp')).toEqual({ kind: 'n', resource: '/p', walk: [], hashes: [] });
+		expect(parseKey('l.~AAAAAAAAAAAAAAAAAAAAAA')).toEqual({
+			kind: 'l',
+			hashed: 'AAAAAAAAAAAAAAAAAAAAAA'
+		});
+		expect(parseKey(NO_CACHE)).toBe('bypass');
+		expect(parseKey('x.%2Fp')).toBeNull();
+		expect(parseKey('l.%2Fp&bad')).toBeNull();
+		expect(parseKey('l.~short')).toBeNull();
+		expect(parseKey('l.%2Fp&f%3Ahero;x1a=%E0%A4%A')).toBeNull();
+	});
+
+	it.each([
+		['a lower-case escape', 'l.%2fp&f%3Ahero;x1a=bold'],
+		['a hash outside [0-9a-z]{1,13}', 'l.%2Fp&f%3Ahero;xAB=bold'],
+		['an empty hash', 'l.%2Fp&f%3Ahero;x=bold'],
+		['a 14-character hash', 'l.%2Fp&f%3Ahero;x0123456789abcd=bold'],
+		['an empty resource', 'l.&f%3Ahero;x1a=bold'],
+		['an unescaped ; in a value', 'l.%2Fp&f%3Ahero;x1a=bo;ld']
+	])('refuses a key edgeKey never writes: %s', (_what, key) => {
+		expect(parseKey(key)).toBeNull();
+	});
+
+	it(`refuses a key longer than ${MAX_KEY_CHARS} characters, which a tier keeps only hashed`, () => {
+		const long = edgeKey('l', '/p', [['g:x', 'a'.repeat(MAX_KEY_CHARS)]], ['1a']);
+		expect(long.length).toBeGreaterThan(MAX_KEY_CHARS);
+		expect(parseKey(long)).toBeNull();
+		const fits = edgeKey('l', '/p', [['g:x', 'a'.repeat(MAX_KEY_CHARS - 20)]], ['1a']);
+		expect(parseKey(fits)).not.toBeNull();
+	});
+
+	it('imports nothing, so an edge bundle takes it without core’s server code', () => {
+		const src = readFileSync(new URL('../src/internal-edge-key.ts', import.meta.url), 'utf8');
+		expect(src).not.toMatch(/^\s*(?:import|export)\b[^;]*\bfrom\s*['"]/m);
 	});
 });
 
