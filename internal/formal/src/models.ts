@@ -3928,13 +3928,7 @@ export const MODELS: readonly Model[] = [
 				what: "a ticket's evict again never answers, so the ticket never ends and the page's reads stay refused"
 			}
 		],
-		today: [
-			{
-				bug: 'take_ignores_copy',
-				issue: 3086,
-				note: "the Valkey and Upstash take (redis.ts `EVICT_SETS_LUA`) deletes every member of the source's set, and their put (`PUT_LUA`) never takes a page out of the sets an earlier render's put filed it in"
-			}
-		],
+		today: [],
 		rig: {
 			sizes: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
 			rests: tag_index_rests,
