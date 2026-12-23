@@ -56,7 +56,7 @@ it('a clear by tag on Valkey and Upstash clears no page whose stored render stop
 	expect(await b.get('k/a/')).not.toBeNull();
 	expect(await b.get('k/b/')).not.toBeNull();
 	expect(await b.get('k/c/')).not.toBeNull();
-	expect((await b.evict({ tags: ['u'] })).sort()).toEqual(['/a/', '/b/']);
+	expect([...(await b.evict({ tags: ['u'] }))].sort()).toEqual(['/a/', '/b/']);
 	expect(await b.get('k/c/')).not.toBeNull();
 });
 
@@ -70,7 +70,7 @@ it('a page stored again on Valkey and Upstash after it expired is cleared by no 
 	await put(b, '/d/', ['t']);
 	later(1_100);
 	await put(b, '/c/', []);
-	expect((await b.evict({ tags: ['t'] })).sort()).toEqual(['/b/', '/d/']);
+	expect([...(await b.evict({ tags: ['t'] }))].sort()).toEqual(['/b/', '/d/']);
 	expect(await b.get('k/a/')).not.toBeNull();
 	expect(await b.get('k/c/')).not.toBeNull();
 });
