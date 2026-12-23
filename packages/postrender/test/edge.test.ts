@@ -175,7 +175,7 @@ describe('the walk', () => {
 		const p: EdgeNode = { name: 'f', sources: [pure], hash: 'h', bypass: [] };
 		const keys: string[] = [];
 		const seen = (_p: unknown, key: string) => (keys.push(key), split(_p, key));
-		for (const cookies of [
+		for (const cookies of <Record<string, string>[]>[
 			{ 'og-vid': 'kept-by-browser-b' },
 			{ 'og-vid': 'kept-by-browser-b', ok: 'no' }
 		]) {
