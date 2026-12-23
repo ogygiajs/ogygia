@@ -39,9 +39,7 @@ const value_of = (e: VaryEntry<PageEntry> | null): string | null =>
 
 const FAR = 8.64e15;
 
-/** Waits out a backend's per-key write rate (`caps.keyWritesPerSec`), so a second write to one
- *  key is not refused for its rate. */
-const pace = (b: Backend): Promise<void> =>
+const wait_out_key_write_rate = (b: Backend): Promise<void> =>
 	new Promise((r) => {
 		const rate = b.caps.keyWritesPerSec;
 		if (rate === undefined) r();
@@ -73,16 +71,16 @@ export function backendConformance(make: () => Backend): void {
 			const b = make();
 			const o = { ttl: 60_000, id: '/a', tags: [] };
 			await b.put('k', leaf('first', { written: 10, expires: FAR }), o);
-			await pace(b);
+			await wait_out_key_write_rate(b);
 			expect(
 				await b.put('k', leaf('late', { written: 20, expires: FAR }), { ...o, ifOlderThan: 5 })
 			).toBe(false);
 			expect(value_of((await b.get('k')) as VaryEntry<PageEntry> | null)).toBe('first');
-			await pace(b);
+			await wait_out_key_write_rate(b);
 			expect(
 				await b.put('k', leaf('newer', { written: 20, expires: FAR }), { ...o, ifOlderThan: 15 })
 			).toBe(true);
-			await pace(b);
+			await wait_out_key_write_rate(b);
 			expect(
 				await b.put('k', leaf('other build', { written: 30, expires: FAR, build: 'b2' }), {
 					...o,

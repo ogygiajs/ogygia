@@ -1,6 +1,8 @@
 /**
  * What a target's API call answers, as one error the purge and publish outboxes read: the status
  * says whether a retry may help (§12.4, §9.6).
+ *
+ * @packageDocumentation
  */
 import { net } from '@ogygia/machine';
 

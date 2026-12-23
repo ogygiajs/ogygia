@@ -8,6 +8,8 @@
  * `og-chain` `at`, the node key the member is filed under. Parameters are kept in order and may
  * repeat (two cookie sources are two `c`), which a generic RFC 8941 parser would collapse; this one
  * keeps them.
+ *
+ * @packageDocumentation
  */
 import { h36 } from '../hash.ts';
 import type { EdgeNode, EdgeNodeSource, MintRule, NodeRead } from './walk.ts';
@@ -42,7 +44,6 @@ const from_b64 = (s: string): string | null => {
 	}
 };
 
-/** One parameter value as read: a string, a number, a byte sequence, a token or a bare `true`. */
 type Bare =
 	| { t: 'str'; v: string }
 	| { t: 'num'; v: number }
@@ -124,9 +125,10 @@ export function parse_list(s: string): Item[] | null {
 	}
 }
 
-/** The canonical member: name and sources, no `x`, no `at`. Null when a value cannot be written
- *  (a non-ASCII name, a program over `PROGRAM_MAX_BYTES`): the vary then has no edge source. */
-function canonical(name: string, sources: readonly EdgeNodeSource[]): string | null {
+function canonical_member_without_hash(
+	name: string,
+	sources: readonly EdgeNodeSource[]
+): string | null {
 	const n = sf_string(name);
 	if (n === null) return null;
 	const out = [n];
@@ -171,19 +173,18 @@ function canonical(name: string, sources: readonly EdgeNodeSource[]): string | n
 
 /** The source hash `x`: base36(fnv1a32(the canonical member without `x`)). */
 export function member_hash(name: string, sources: readonly EdgeNodeSource[]): string {
-	return h36(canonical(name, sources) ?? sf_string(name) ?? name);
+	return h36(canonical_member_without_hash(name, sources) ?? sf_string(name) ?? name);
 }
 
 /** One `og-vary` member: the canonical member and its `x`. A vary whose sources cannot be written
  *  is sent bare (no edge source), so the edge stops there and the page is private at the edge. */
 export function serializeMember(name: string, sources: readonly EdgeNodeSource[]): string {
-	const c = canonical(name, sources);
+	const c = canonical_member_without_hash(name, sources);
 	if (c !== null) return `${c};x="${h36(c)}"`;
 	const bare = sf_string(name) ?? sf_string(encodeURIComponent(name))!;
 	return `${bare};x="${h36(bare)}"`;
 }
 
-/** Reads one parsed item as a node; null when it is not a member this grammar writes. */
 function node_of(item: Item, bypass: readonly string[]): { node: EdgeNode; at?: string } | null {
 	if (item.bare.t !== 'str') return null;
 	const name = item.bare.v;

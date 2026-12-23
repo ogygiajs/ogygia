@@ -2,6 +2,8 @@
  * The test certificates (§10.5): a CA, the client certificate the emulated CDN presents to origin,
  * and the certificate origin serves under the emulator. Fixed and public, marked TEST ONLY in each
  * subject: a pin of one proves nothing in production, where `check()` reports it.
+ *
+ * @packageDocumentation
  */
 
 /** A test CA, a client certificate signed by it, the certificate's key, and its pin. */

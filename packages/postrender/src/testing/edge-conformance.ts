@@ -3,6 +3,8 @@
  * CDN, held to the §7.9 contract row by row. Origin here is a stand-in built from the real origin
  * pieces (the edge proof, the key proof, node answers, `og-chain`, the target's grant): a page `/u`
  * that reads nothing, and a page `/p` that reads one vary from the cookie `v`.
+ *
+ * @packageDocumentation
  */
 import { clock } from '@ogygia/machine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,7 +47,6 @@ const V: readonly EdgeNodeSource[] = [{ cookie: 'v' }];
 const V_HASH = member_hash('v', V);
 const TTL = 60;
 
-/** The stand-in origin: what it was asked, and its answers. */
 function stand_in(target: EdgeTarget, endpoint: string) {
 	const proof = mtls({ pins: [TEST_EDGE_CERT.pin], via: 'socket' });
 	const seen: { path: string; key: string | null; proven: boolean }[] = [];
@@ -99,6 +100,18 @@ function stand_in(target: EdgeTarget, endpoint: string) {
 	return { origin, seen };
 }
 
+async function publish_as_origin_would(emu: Emulator, app: string): Promise<void> {
+	const b = build8('emulated');
+	emu.kvs.set(kvs_keys.pointer(app), b);
+	const host = new URL(emu.url).host;
+	const { serializeMember } = await import('../edge/wire.ts');
+	const p_node = await kvs_keys.resource(app, b, host, '/p', [], []);
+	emu.kvs.set(p_node, serializeMember('v', V));
+	for (const v of ['a', 'b'])
+		emu.kvs.set(await kvs_keys.resource(app, b, host, '/p', [['v', v]], [V_HASH]), 'leaf');
+	emu.kvs.set(await kvs_keys.resource(app, b, host, '/u', [], []), 'leaf');
+}
+
 /** Registers the §7.9 contract's tests for one edge half on its emulator profile. */
 export function edgeConformance(o: EdgeConformanceOptions): void {
 	const endpoint = o.endpoint ?? '/__ogygia__';
@@ -113,23 +126,11 @@ export function edgeConformance(o: EdgeConformanceOptions): void {
 				cert: TEST_EDGE_CERT,
 				...(o.profile === 'cloudfront' ? { tagHeader: o.target.caps.tags.header } : {})
 			});
-			if (o.profile === 'cloudfront') {
-				// what origin's publisher writes for /p: its node, then each value's leaf marker
-				const app = o.app ?? 'app';
-				const b = build8('emulated');
-				emu.kvs.set(kvs_keys.pointer(app), b);
-				const host = new URL(emu.url).host;
-				const { serializeMember } = await import('../edge/wire.ts');
-				emu.kvs.set(await kvs_keys.resource(app, b, host, '/p', [], []), serializeMember('v', V));
-				for (const v of ['a', 'b'])
-					emu.kvs.set(await kvs_keys.resource(app, b, host, '/p', [['v', v]], [V_HASH]), 'leaf');
-				emu.kvs.set(await kvs_keys.resource(app, b, host, '/u', [], []), 'leaf');
-			}
+			if (o.profile === 'cloudfront') await publish_as_origin_would(emu, o.app ?? 'app');
 		});
 		afterAll(() => emu?.close());
 
-		/** Asks until the edge answers from a copy, at most `n` times; the answers. */
-		const until_hit = async (path: string, cookie: string, n = 3): Promise<Response[]> => {
+		const ask_until_hit = async (path: string, cookie: string, n = 3): Promise<Response[]> => {
 			const out: Response[] = [];
 			for (let i = 0; i < n; i++) {
 				const res = await emu.fetch(path, { headers: { cookie } });
@@ -158,13 +159,13 @@ export function edgeConformance(o: EdgeConformanceOptions): void {
 		});
 
 		it('a page that reads nothing is served from the edge within two trips', async () => {
-			const got = await until_hit('/u', '');
+			const got = await ask_until_hit('/u', '');
 			expect(got.at(-1)!.headers.get('x-og-emulator')).toBe('hit');
 		});
 
 		it('a keyed page is kept once per value, and each value is served its own copy', async () => {
 			for (const v of ['a', 'b']) {
-				const got = await until_hit('/p', `v=${v}`);
+				const got = await ask_until_hit('/p', `v=${v}`);
 				expect(got.at(-1)!.headers.get('x-og-emulator')).toBe('hit');
 				expect(await got.at(-1)!.text()).toBe(`<p>/p v=${v}</p>`);
 			}

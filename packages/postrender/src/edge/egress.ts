@@ -1,6 +1,8 @@
 /**
  * Egress (§7.8): what every response gets on its way to the browser, hits included. After the
  * cache, never before: what the CDN stores is origin's verdict row verbatim.
+ *
+ * @packageDocumentation
  */
 import { decisions, type Decisions } from '@ogygia/machine';
 import { vidLine } from '@ogygia/core/edge-cookie';

@@ -1,6 +1,8 @@
 /**
  * A certificate's pin: the SHA-256 of its DER bytes, lower-case hex (§10.1). One function, so a
  * pin `check()` compares and one origin proves are the same.
+ *
+ * @packageDocumentation
  */
 import { createHash, X509Certificate } from 'node:crypto';
 

@@ -16,6 +16,8 @@
  * process's `fetch` while the emulator runs (./vendor-api.ts), so an origin that runs in this
  * process (adapter-node's `handler`, imported after `listen()`) purges the emulated CDN and passes
  * its target's check. So one emulator with an edge half runs at a time.
+ *
+ * @packageDocumentation
  */
 import { Buffer } from 'node:buffer';
 import { createHash, webcrypto } from 'node:crypto';
@@ -81,9 +83,7 @@ export interface Emulator {
 }
 
 const EMULATOR_HEADER = 'x-og-emulator';
-/** The response header whose tags a purge matches, per CDN: Cloudflare's put sets `Cache-Tag`,
- *  Akamai reads `Edge-Cache-Tag`, and the emulated CloudFront distribution's tag configuration
- *  names the header the postrender spec's examples give `cloudfront({ tagHeader })` (§11.2). */
+// @why Cloudflare purges by a copy's `Cache-Tag` and Akamai by its `Edge-Cache-Tag`; CloudFront's names the header its tag configuration gives (§11.2) (test: src/testing/edge-conformance.ts › one tag purge of the page's resource tag reaches every variant)
 const DEFAULT_TAG_HEADER: Readonly<Record<EmulatorProfile, string>> = {
 	cloudflare: 'cache-tag',
 	'cloudflare-workers-cache': 'cache-tag',
@@ -95,7 +95,6 @@ const DEFAULT_TAG_HEADER: Readonly<Record<EmulatorProfile, string>> = {
 
 let active: string | null = null;
 
-/** The request a CDN sends origin for `request`, at `url` with `headers`: its body goes along. */
 function forwarded(request: Request, url: string | URL, headers: Headers): Request {
 	return request.body === null
 		? new Request(url, { method: request.method, headers })
@@ -107,11 +106,9 @@ function forwarded(request: Request, url: string | URL, headers: Headers): Reque
 			} as RequestInit);
 }
 
-/** Whether a CDN may answer `request` from its cache, or keep the answer: a read, never a write. */
 const cacheable = (request: Request): boolean =>
 	request.method === 'GET' || request.method === 'HEAD';
 
-/** Reads a Node request as a Fetch request at `url`. */
 function to_request(req: IncomingMessage, url: string): Request {
 	const headers = new Headers();
 	for (let i = 0; i < req.rawHeaders.length; i += 2)
@@ -129,8 +126,7 @@ function to_request(req: IncomingMessage, url: string): Request {
 	} as RequestInit);
 }
 
-/** Writes a Fetch response to a Node response. */
-async function write(res: ServerResponse, answer: Response): Promise<void> {
+async function write_response(res: ServerResponse, answer: Response): Promise<void> {
 	const headers: Record<string, string | string[]> = {};
 	for (const [k, v] of answer.headers) if (k !== 'set-cookie') headers[k] = v;
 	const cookies = answer.headers.getSetCookie();
@@ -156,7 +152,6 @@ const closed = (server: http.Server): Promise<void> =>
 		server.close(() => resolve());
 	});
 
-/** Origin behind `node:https` that asks for (and does not require) a client certificate. */
 function origin_server(o: EmulateOptions): https.Server {
 	return https.createServer(
 		{
@@ -176,7 +171,7 @@ function origin_server(o: EmulateOptions): https.Server {
 			}
 			const url = `https://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`;
 			(o.origin as FetchOrigin)(to_request(req, url), { req })
-				.then((answer) => write(res, answer))
+				.then((answer) => write_response(res, answer))
 				.catch((error: unknown) => {
 					console.error('emulate: the origin handler threw', error);
 					if (!res.headersSent) res.writeHead(500);
@@ -234,7 +229,6 @@ export function to_origin(
 	});
 }
 
-/** The Workers globals an edge bundle sees (§24.2: nothing Node's). */
 function worker_globals(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
 	caches: unknown,
@@ -268,7 +262,6 @@ function worker_globals(
 	};
 }
 
-/** A Worker bundle's text, run in a VM context: its default export. */
 function worker_of(source: string, globals: Record<string, unknown>): unknown {
 	const body = source
 		.replace(/\bexport\s+default\s+/, 'return ')
@@ -307,8 +300,6 @@ export async function start_emulator(
 	},
 	port = 0
 ): Promise<Emulator> {
-	// Everything this process's code reaches through `fetch` is in place before the first await:
-	// an app whose handler is imported right after `listen()` calls the CDN's API at its setup.
 	const origin = origin_server(o);
 	let origin_port = 0;
 	const lines: string[] = [];
@@ -321,9 +312,7 @@ export async function start_emulator(
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a listen error is thrown by this function; each API call that awaits the address rejects with it too
 	bound.promise.catch(() => {});
 	const api = vendor_api(o.profile, { store, kvs, cert: o.cert, host: () => bound.promise });
-	/** A request this process sends out: the CDN's API answered here, the rest to the network. */
 	const outward = (request: Request): Promise<Response> => api?.(request) ?? real_fetch(request);
-	// (the console as it is now: an in-realm Worker's `console.log` is this one, installed below)
 	const log = console.log.bind(console);
 	const console_ = {
 		log: (...a: unknown[]) => {
@@ -350,8 +339,6 @@ export async function start_emulator(
 		}
 	})();
 
-	/** The CDN's API in this process's fetch, then the edge's own globals (a Worker's fetch, which
-	 *  answers the API too, replaces it). */
 	const install_api = (): (() => void) => {
 		const g = globalThis as { fetch: typeof fetch };
 		const saved = g.fetch;
@@ -388,7 +375,7 @@ export async function start_emulator(
 	const edge = http.createServer((req, res) => {
 		const url = `http://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`;
 		handle(to_request(req, url))
-			.then((answer) => write(res, answer))
+			.then((answer) => write_response(res, answer))
 			.catch((error: unknown) => {
 				console.error('emulate: the edge failed', error);
 				if (!res.headersSent) res.writeHead(502);
@@ -448,8 +435,6 @@ export function emulate(o: EmulateOptions): {
 	};
 }
 
-// ── Cloudflare: the Workers globals, the Cache API, the zone's purge API ──────────────────────
-
 function cloudflare_platform(
 	edge: unknown,
 	store: EdgeStore,
@@ -475,8 +460,6 @@ function cloudflare_platform(
 		}
 	};
 	const caches = { default: cache };
-	/** The Worker's fetch: the half's origin fetch (it carries `og-key`) over the zone's AOP
-	 *  certificate; the zone's API answered here; anything else, the network. */
 	const worker_fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
 		const request = new Request(input, init);
 		if (request.headers.has('og-key')) return proved(request);
@@ -523,8 +506,6 @@ function cloudflare_platform(
 	};
 }
 
-// ── Akamai: EdgeWorkers objects, node sub-requests, the key variable, Edge-Control ────────────
-
 const AKAMAI_PLATFORM = Symbol.for('ogygia.edge.akamai');
 
 function akamai_platform(
@@ -542,7 +523,6 @@ function akamai_platform(
 			'emulate: an Akamai edge is an EdgeWorker, `{ onClientRequest, onClientResponse }`'
 		);
 	let base = '';
-	/** A node sub-request: through this CDN, cached as its answer says. */
 	const httpRequest = async (url: string) => {
 		const at = new URL(url, base).toString();
 		let k = store.get(`sub ${at}`);
@@ -624,7 +604,7 @@ function akamai_platform(
 			removeHeader: (n) => out.delete(n)
 		};
 		await ew.onClientResponse(req, resp);
-		// DataStream's custom field: the record the half set (§17.9)
+		// @why Akamai's DataStream logs the custom field the EdgeWorker set (§17.9) (test: src/testing/edge-conformance.ts › each request writes one log record origin can read)
 		const view = vars.get('PMUSER_OG_VIEW');
 		if (view !== undefined) lines.push(view);
 		return { res: new Response(res.body, { status: res.status, headers: out }), note };
@@ -641,8 +621,6 @@ function akamai_platform(
 		}
 	};
 }
-
-// ── CloudFront: the functions' runtime, the KeyValueStore, the cache policy's og-key ──────────
 
 type CfFunction = (event: unknown) => unknown;
 
@@ -693,8 +671,8 @@ function cloudfront_platform(
 				...(all.length > 1 ? { multiValue: all.map((value) => ({ value })) } : {})
 			};
 		}
-		// a viewer request always names its host
 		const viewer = header_record(request.headers);
+		// @why a CloudFront viewer request always names its host (test: src/testing/edge-conformance.ts › a page that reads nothing is served from the edge within two trips)
 		viewer.host ??= { value: url.host };
 		const event = {
 			request: { uri: url.pathname, headers: viewer, querystring: qs },
@@ -708,7 +686,7 @@ function cloudfront_platform(
 		target.search = search.toString();
 		const headers = new Headers();
 		for (const [k, v] of Object.entries(r.headers)) if (v) headers.set(k, v.value);
-		// the distribution's cache policy keys on og-key (§8.3)
+		// @why the distribution's cache policy keys on og-key (§8.3) (test: src/testing/edge-conformance.ts › a keyed page is kept once per value, and each value is served its own copy)
 		const key = `${target.pathname}${target.search} ${headers.get('og-key') ?? ''}`;
 		let res: Response;
 		let note = 'miss';
@@ -736,8 +714,6 @@ function cloudfront_platform(
 	};
 	return { run };
 }
-
-// ── A URL-keyed tier with no edge half (`rfc`, `hostile`) ─────────────────────────────────────
 
 function tier_platform(
 	profile: 'rfc' | 'hostile',

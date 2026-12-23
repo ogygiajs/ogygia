@@ -10,6 +10,8 @@
  * end the records are written (the page's first, with `n`), and only then, under `waitUntil`
  * registered before the response returned, the puts run fill by fill, each chain root-down then
  * its leaf.
+ *
+ * @packageDocumentation
  */
 import { clock, random, say } from '@ogygia/machine';
 import {
@@ -62,8 +64,11 @@ export type CloudflareEdgeOptions = Omit<EdgeOptions, 'maxWalk'> & {
 	header?: boolean;
 } & (
 		| { esi?: false; endpoint?: never }
-		/** `endpoint`: `<base><islands_endpoint()>` of the app: the only path an include may name. */
-		| { esi: true; endpoint: string }
+		| {
+				esi: true;
+				/** `<base><islands_endpoint()>` of the app: the only path an include may name. */
+				endpoint: string;
+		  }
 	);
 
 /** Running out of the request's Cache API and subrequest budget: a value, never a throw. */
@@ -76,7 +81,6 @@ export interface Reads {
 	fetch(f: () => Promise<Response>, purse?: 'reserve'): Promise<Response | Over>;
 }
 
-/** One put (or delete) of a fill. */
 type Put = { readonly url: string; readonly res: Response | null };
 /** A fill: its chain's node puts (root first) and its leaf put. */
 export interface Fill {
@@ -115,7 +119,6 @@ export function budget(total: number, reserve: number): { reads: Reads; puts(): 
 				let room = total - used;
 				for (const f of fills) {
 					const need = f.nodes.length + (f.leaf ? 1 : 0);
-					// per fill, chain first: a leaf whose chain did not fit is never put (#130)
 					const nodes = f.nodes.slice(0, room);
 					out.push(...nodes);
 					room -= nodes.length;
@@ -223,7 +226,6 @@ export function includeRequest(
 	return new Request(url, { method: 'GET', headers });
 }
 
-/** One read: the walk, its key, how it was served, and the answer (null: none). */
 interface Read {
 	readonly req: EdgeRequest;
 	readonly w: EdgeWalk;
@@ -238,18 +240,14 @@ interface Read {
 
 const failed = (res: Response): boolean => res.status >= 500;
 
-/** A grant for this target: `og-edge-cache` and `og-key-granted` equal to the key it was read
- *  under. */
 const granted_for = (res: Response, key: string): EdgeCacheField | null => {
 	if (res.headers.get('og-key-granted') !== key) return null;
 	return parseEdgeCache(res.headers.get('og-edge-cache'));
 };
 
-/** Where a kept copy holds origin's own `cache-control`: the Cache API reads `cache-control` as the
- *  copy's lifetime, and the browser is sent origin's verdict, never that lifetime (§7.8). */
+// @why the Cache API reads a kept copy's `cache-control` as how long it keeps it (test: test/emulate.test.ts › a hit carries the cache-control origin sent, never how long the edge keeps its copy)
 const ORIGIN_CACHE_CONTROL = 'og-origin-cache-control';
 
-/** A kept copy as the visitor is sent it: origin's own `cache-control` back in place. */
 function as_origin_sent(kept: Response): Response {
 	const headers = new Headers(kept.headers);
 	const own = headers.get(ORIGIN_CACHE_CONTROL);
@@ -259,8 +257,6 @@ function as_origin_sent(kept: Response): Response {
 	return new Response(kept.body, { status: kept.status, statusText: kept.statusText, headers });
 }
 
-/** The put response of a granted answer: no Set-Cookie, `cache-control` public for what remains
- *  of its life from `read` (origin's own kept beside it), and `cache-tag` from `og-tags`. */
 function put_response(
 	res: Response,
 	body: ArrayBuffer,
@@ -282,7 +278,6 @@ function put_response(
 	return new Response(body, { status: res.status, headers });
 }
 
-/** The node put of one learned chain node. */
 function node_response(read: NodeRead, max_age: number, tags: string | null): Response {
 	const headers = new Headers({ 'cache-control': `public, max-age=${max_age}` });
 	if (read === 'leaf') headers.set('og-leaf', '1');
@@ -317,7 +312,6 @@ export async function learn(
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a body that fails to read stores nothing; the visitor's response is the original
 	const body = await Promise.race([res.arrayBuffer().catch(() => null), late]);
 	clearTimeout(timer);
-	// (at the deadline itself the second purge may already have gone: a fill that old is not kept)
 	if (body === null || clock.wall() >= deadline) {
 		// oxlint-disable-next-line ogygia/no-silent-failures -- cancelling a body already read or broken has nothing left to report
 		void res.body?.cancel().catch(() => undefined);
@@ -355,7 +349,6 @@ export async function learn(
 	return { nodes, leaf };
 }
 
-/** A record's fields when no read happened (the walk threw). */
 const NO_READ = { depth: 0, vid: null, a: null, key: null, error: null } as const;
 
 function fields(r: Read): Omit<LogFields, 'rid' | 'kind'> {
@@ -402,7 +395,6 @@ function edge_trace(first: LogFields, host: string): EdgeTrace {
 	};
 }
 
-/** The one owner of a visitor request's order (#115, #116, #124, #129, #130, #140). */
 function invocation(
 	ctx: WaitUntil,
 	rid: string,
@@ -433,7 +425,6 @@ function invocation(
 		fill: (f) => void fills.push(f.catch(() => null)),
 		end(res, page) {
 			let ended!: (e: { readonly first: LogFields; readonly puts: Puts }) => void;
-			// registered now, while the handler runs (#140)
 			ctx.waitUntil(
 				new Promise<{ readonly first: LogFields; readonly puts: Puts }>((r) => (ended = r))
 					.then(async ({ first, puts }) => {
@@ -469,7 +460,6 @@ export function cloudflare(o: CloudflareEdgeOptions): {
 	const maxWalk = o.maxWalk ?? CLOUDFLARE_MAX_WALK;
 	const opts: EdgeOptions = { ...o, maxWalk };
 
-	/** One read of a page or a hole: the walk, the leaf, at most one origin fetch. */
 	async function read(inbound: Request, rid: string, inv: Invocation): Promise<Read> {
 		const t0 = clock.wall();
 		const req = fetch_edge_request(inbound);

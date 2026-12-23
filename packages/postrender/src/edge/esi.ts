@@ -3,6 +3,8 @@
  * streaming parser the Cloudflare half stitches it with. The parser reads only this markup (a
  * string parser, not an HTML one), works on chunks, and runs each include when it reaches it, in
  * document order, one at a time: the first byte never waits for a hole.
+ *
+ * @packageDocumentation
  */
 import { line } from '../messages.ts';
 
@@ -21,8 +23,7 @@ export const esi_markup = (region: string, src: string): string =>
 /** What an include gives: a response whose body replaces the hole, or null to keep its fallback. */
 export type Include = (src: string, n: number) => Promise<Response | null>;
 
-/** The length of the longest suffix of `s` that is a prefix of `marker`. */
-function partial_tail(s: string, marker: string): number {
+function length_of_marker_start_at_end(s: string, marker: string): number {
 	for (let n = Math.min(marker.length - 1, s.length); n > 0; n--)
 		if (marker.startsWith(s.slice(s.length - n))) return n;
 	return 0;
@@ -41,8 +42,7 @@ export function esi(res: Response, include: Include): Response {
 			for (;;) {
 				const open = buf.indexOf(REMOVE_OPEN);
 				if (open < 0) {
-					// nothing to stitch in the buffer: send all but a tail that may start a marker
-					const keep = done ? 0 : partial_tail(buf, REMOVE_OPEN);
+					const keep = done ? 0 : length_of_marker_start_at_end(buf, REMOVE_OPEN);
 					const out = buf.slice(0, buf.length - keep);
 					buf = buf.slice(buf.length - keep);
 					if (out) {
@@ -74,7 +74,6 @@ export function esi(res: Response, include: Include): Response {
 						return;
 					}
 					if (done) {
-						// markup the store did not write whole: sent as it is
 						ctl.enqueue(enc.encode(buf));
 						buf = '';
 						return;

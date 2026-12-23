@@ -8,6 +8,8 @@
  *
  * The index is kept as keys: `i:<id>\0<h>` and `t:<tag>\0<h>`, each holding the entry's key, so an
  * evict lists by resource id or tag (`list({ prefix })`), never scans entry keys.
+ *
+ * @packageDocumentation
  */
 import { clock, scope, type Scope } from '@ogygia/machine';
 import { h36 } from '../hash.ts';
@@ -40,9 +42,7 @@ export const KV_META_WINDOWS = 3;
 
 const STATUS_429_RE = /\b429\b/;
 const STATUS_4XX_RE = /\b4\d\d\b/;
-/** The longest id kept whole in an index key; a longer one is hashed (and an id-prefix evict then
- *  reaches it only by its whole id). */
-const ID_MAX_CHARS = 400;
+const INDEX_ID_MAX_CHARS = 400;
 
 /** What a KV write's rejection says (§29.4): `rate` (429: a write to the key just landed), `refused`
  *  (other 4xx: nothing written), or `unknown`. */
@@ -74,13 +74,13 @@ export function cloudflareKv<E = PageEntry>(
 	const life = o.owner ?? scope();
 	const k_entry = (key: string): string => `${p}e:${key}`;
 	const k_meta = (key: string): string => `${p}m:${key}`;
-	const id_part = (id: string): string => (id.length > ID_MAX_CHARS ? `~${h36(id)}` : id);
+	// @why a KV key is at most 512 bytes, so an id longer than the cap is hashed in its index key (test: test/comments-a-backends.test.ts › a Workers KV entry whose resource id is too long for a key is still evicted by that id)
+	const id_part = (id: string): string => (id.length > INDEX_ID_MAX_CHARS ? `~${h36(id)}` : id);
 	const k_id = (id: string, key: string): string => `${p}i:${id_part(id)}\0${h36(key)}`;
 	const k_tag = (tag: string, key: string): string => `${p}t:${tag}\0${h36(key)}`;
 	const ttl_sec = (ms: number): number => Math.max(KV_MIN_TTL_SEC, Math.ceil(ms / 1000));
 	const window_ms = 1000 / KV_KEY_WRITES_PER_SEC;
-	/** When this process last wrote each `meta` key (ms), so its next write waits for the window. */
-	const last_write = new Map<string, number>();
+	const last_meta_write_at = new Map<string, number>();
 	const sleep = (ms: number): Promise<void> =>
 		new Promise((r) => {
 			life.timeout(r, ms);
@@ -119,8 +119,7 @@ export function cloudflareKv<E = PageEntry>(
 		}
 	};
 
-	/** Evicts the entries the index keys under `prefixes` name; their resource ids. */
-	const evict_index = async (prefixes: readonly string[]): Promise<string[]> => {
+	const evict_by_index_prefixes = async (prefixes: readonly string[]): Promise<string[]> => {
 		const ids = new Set<string>();
 		for (const prefix of prefixes) {
 			for (const index_key of await list_all(prefix)) {
@@ -136,18 +135,13 @@ export function cloudflareKv<E = PageEntry>(
 		return [...ids];
 	};
 
-	/**
-	 * A `meta` write within the key's write rate (#153): it waits until a window has passed since
-	 * this process's last write to the key, and a 429 (another process wrote it in that second)
-	 * waits one more window, up to `KV_META_WINDOWS`. So two marks one evict writes back to back
-	 * both land, about a second apart, where retries 50 and 250 ms apart would all meet the 429.
-	 */
-	const meta_write = async (key: string, value: string, ttl: number): Promise<void> => {
+	// @why a KV key takes one write per second and answers a second one with a 429 (test: test/comments-a-backends.test.ts › a Workers KV meta write another process just made waits a window and lands, and gives up after KV_META_WINDOWS)
+	const meta_write_in_key_rate = async (key: string, value: string, ttl: number): Promise<void> => {
 		for (let n = 1; ; n++) {
-			const since = now() - (last_write.get(key) ?? -Infinity);
+			const since = now() - (last_meta_write_at.get(key) ?? -Infinity);
 			if (since < window_ms) await sleep(window_ms - since);
 			try {
-				last_write.set(key, now());
+				last_meta_write_at.set(key, now());
 				await ns.put(k_meta(key), JSON.stringify({ v: value, exp: now() + ttl * 1000 }), {
 					expirationTtl: ttl_sec(ttl * 1000)
 				});
@@ -176,7 +170,7 @@ export function cloudflareKv<E = PageEntry>(
 		get: meta_read,
 		async put(key, value, m) {
 			if (m.ifAbsent && (await meta_read(key)) !== null) return false;
-			await meta_write(key, value, m.ttl);
+			await meta_write_in_key_rate(key, value, m.ttl);
 			return true;
 		},
 		async delete(key, if_value) {
@@ -207,8 +201,7 @@ export function cloudflareKv<E = PageEntry>(
 			)
 				return false;
 			const keep = ttl_sec(Math.min(opts.ttl, entry.expires - now()));
-			// the index keys first: one that names no entry costs nothing, an entry no index key
-			// names could not be evicted. A 429 on one is another writer's write of the same value.
+			// @why a 429 on a KV key means another write to it just landed, here the same entry key (test: test/comments-a-backends.test.ts › a Workers KV put writes its index keys before its entry, and an index key another writer just wrote does not fail it)
 			await Promise.all(
 				[k_id(opts.id, key), ...opts.tags.map((t) => k_tag(t, key))].map((k) =>
 					ns.put(k, key, { expirationTtl: keep }).catch((error: unknown) => {
@@ -231,9 +224,10 @@ export function cloudflareKv<E = PageEntry>(
 			return true;
 		},
 		async evict(sel) {
-			if ('ids' in sel) return evict_index(sel.ids.map((id) => `${p}i:${id_part(id)}\0`));
-			if ('tags' in sel) return evict_index(sel.tags.map((t) => `${p}t:${t}\0`));
-			return evict_index([`${p}i:${sel.idPrefix}`]);
+			if ('ids' in sel)
+				return evict_by_index_prefixes(sel.ids.map((id) => `${p}i:${id_part(id)}\0`));
+			if ('tags' in sel) return evict_by_index_prefixes(sel.tags.map((t) => `${p}t:${t}\0`));
+			return evict_by_index_prefixes([`${p}i:${sel.idPrefix}`]);
 		},
 		async *keys(id) {
 			for (const index_key of await list_all(`${p}i:${id_part(id)}\0`)) {

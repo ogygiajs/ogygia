@@ -4,6 +4,8 @@
  * authenticated route the front worker serves on a separate hostname. Its vendor facts are
  * unverified (§24.5), so its `check()` refuses and no grant goes to it. Not exported: it fits
  * `EdgeTarget` unchanged, and ships once the release checklist passes.
+ *
+ * @packageDocumentation
  */
 import { CLOUDFLARE_MAX_FILL_MS } from '../defaults.ts';
 import { defineEdge } from '../define-edge.ts';
@@ -36,7 +38,7 @@ export function workers_cache(o: WorkersCacheOptions): EdgeTarget<'cache-control
 		grant: (g) => ({ 'cache-tag': g.tags.join(',') }),
 		async purge(sel) {
 			if (!('tags' in sel)) throw new TypeError('workers cache: no prefix purge');
-			// origin presents its client certificate on this connection (the platform's TLS stack)
+			// @why the platform's TLS stack presents origin's client certificate on this connection (test: test/comments-a-targets.test.ts › a Workers Cache purge goes to the purge hostname with no credential of its own)
 			await call('workers cache purge', `${o.purgeOrigin}${o.endpoint}/postrender/purge`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },

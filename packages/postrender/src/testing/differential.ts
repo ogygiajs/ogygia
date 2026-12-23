@@ -3,6 +3,8 @@
  * seeded generated requests: each vary's edge value (the walk's `valueOf` over the owner's edge
  * sources) equals the owner's `recompute`; a key the edge makes parses back to its walk and is the
  * key origin's proof accepts; and the edge's `og-vid` line is core's.
+ *
+ * @packageDocumentation
  */
 import { VID_COOKIE, vidLine } from '@ogygia/core/edge-cookie';
 import type { VaryOwner } from '@ogygia/core/plugin';
@@ -23,8 +25,7 @@ export interface DifferentialOptions {
 	readonly n: number;
 }
 
-/** A seeded generator (mulberry32): the same seed draws the same requests. */
-function rng(seed: number): () => number {
+function seeded_mulberry32(seed: number): () => number {
 	let a = seed >>> 0;
 	return () => {
 		a = (a + 0x6d2b79f5) >>> 0;
@@ -50,8 +51,10 @@ const vid = (r: () => number): string => {
 	return s;
 };
 
-/** The cookies and headers an edge source of `sources` reads. */
-function inputs_of(sources: readonly EdgeNodeSource[]): { cookies: string[]; headers: string[] } {
+function inputs_read_by(sources: readonly EdgeNodeSource[]): {
+	cookies: string[];
+	headers: string[];
+} {
 	const cookies: string[] = [];
 	const headers: string[] = [];
 	for (const s of sources) {
@@ -70,14 +73,14 @@ export function differential(o: DifferentialOptions): void {
 				throw new TypeError(
 					'differential: pass `varies`, the full names of the varies to compare (a vary owner does not list its own)'
 				);
-			const r = rng(o.seed);
+			const r = seeded_mulberry32(o.seed);
 			const now = clock.wall();
 			for (const name of o.varies) {
 				const owner = o.owners.find((w) => name.startsWith(w.prefix));
 				if (!owner) throw new TypeError(`differential: no owner's prefix covers ${name}`);
 				const sources = (owner.carrier?.(name)?.edge ?? []) as readonly EdgeNodeSource[];
 				if (sources.length === 0) continue;
-				const { cookies, headers } = inputs_of(sources);
+				const { cookies, headers } = inputs_read_by(sources);
 				for (let i = 0; i < o.n; i++) {
 					const jar = cookies
 						.filter(() => r() < 0.8)
@@ -114,7 +117,7 @@ export function differential(o: DifferentialOptions): void {
 		});
 
 		it("a key the edge makes parses back to its walk, and origin's proof accepts it", async () => {
-			const r = rng(o.seed ^ 0x9e3779b9);
+			const r = seeded_mulberry32(o.seed ^ 0x9e3779b9);
 			for (let i = 0; i < o.n; i++) {
 				const resource = `/${encodeURIComponent(text(r, 30))}`;
 				const walk_: [string, string][] = [];
@@ -137,7 +140,7 @@ export function differential(o: DifferentialOptions): void {
 		});
 
 		it("the edge's og-vid line is core's persist line, byte for byte", () => {
-			const r = rng(o.seed ^ 0x5bd1e995);
+			const r = seeded_mulberry32(o.seed ^ 0x5bd1e995);
 			for (let i = 0; i < Math.min(o.n, 1000); i++) {
 				const id = vid(r);
 				const days = 1 + Math.floor(r() * 400);

@@ -2,6 +2,8 @@
  * The log record (§7.9, §17.9): one bounded line per visitor request, written by each edge half
  * into its CDN's log field and read back by the views ingest. The only path from an edge hit to a
  * view: no edge half sends anything to origin out of band.
+ *
+ * @packageDocumentation
  */
 import { LOG_PATH_CHARS, LOG_UA_CHARS } from '../defaults.ts';
 import type { EdgeCache } from './walk.ts';
@@ -110,7 +112,6 @@ export function logRecord(f: LogFields, maxBytes: number): string {
 		out = join(build());
 	}
 	if (out.length <= maxBytes) return out;
-	// the last step: drop trailing fields that are not rid, kind or vid, then cut whole fields
 	t = true;
 	const keep = new Set(['rid', 'kind', 'vid', 't']);
 	const fields = build();
@@ -121,7 +122,6 @@ export function logRecord(f: LogFields, maxBytes: number): string {
 	}
 	out = join(fields);
 	if (out.length <= maxBytes) return out;
-	// rid, kind and vid alone are over the cap (a cap below ~100 bytes): cut, never past it
 	const cut = out.slice(0, Math.max(0, maxBytes));
 	return cut.replace(/%[0-9A-F]?$/, '');
 }

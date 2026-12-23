@@ -2,6 +2,8 @@
  * The walk at the edge (§7.3): no recursion, one node read per step, each value from the node's
  * first source that answers. Every edge half runs this function (the CloudFront generator emits
  * the same steps as source text, tested against it).
+ *
+ * @packageDocumentation
  */
 import { VID_COOKIE } from '@ogygia/core/edge-cookie';
 import { h36 } from '../hash.ts';
@@ -182,7 +184,6 @@ export function freshCookieNames(req: EdgeRequest, host: string, path: string): 
 export async function walk(req: EdgeRequest, host: EdgeHost, o: EdgeOptions): Promise<EdgeWalk> {
 	const w: [string, string][] = [];
 	const hashes: string[] = [];
-	// decided once, at the first og-vid source (all carry origin's one rule)
 	const vid = once((rule) => vidOf(req, host, rule));
 	const used = { entry: false };
 	const end = (complete: boolean, why: EdgeWalk['why'], bypass = false): EdgeWalk => ({
@@ -224,21 +225,17 @@ function value_of(
 				used.entry = true;
 				return v;
 			}
-			// an absent entry falls through to the next source
 			continue;
 		}
 		if ('pure' in s) {
 			const run = o.programs[s.pure.kind];
-			// no interpreter wired: forward, private
 			if (!run) return undefined;
-			// og-vid: the cookie, else minted under the rule; '' → control, exactly as origin
 			const key =
 				s.key.cookie === VID_COOKIE
 					? (vid.get(s.key.mint)?.value ?? '')
 					: (req.cookie(s.key.cookie) ?? '');
 			return run(s.pure, key, now);
 		}
-		// '' when absent, as core's recompute
 		if ('cookie' in s) return req.cookie(s.cookie) ?? '';
 		return req.header(s.header) ?? '';
 	}

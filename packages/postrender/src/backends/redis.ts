@@ -4,6 +4,8 @@
  * resource id (a set per id, and one sorted set of ids for prefix evicts by `ZRANGEBYLEX`) and by
  * tag (a set per tag): no key scans. Every key of one backend is under one hash tag, so a cluster
  * keeps a script's keys in one slot.
+ *
+ * @packageDocumentation
  */
 import { clock } from '@ogygia/machine';
 import type { Backend, BackendCaps, MetaStore, PageEntry, VaryEntry } from '../types.ts';
@@ -12,12 +14,11 @@ import { defineBackend, expired, not_written } from './define.ts';
 /** Runs one script: `keys` and `args` as `EVAL` takes them. */
 export type RunScript = (script: string, keys: string[], args: string[]) => Promise<unknown>;
 
-/** Error replies sent before a script's first write: nothing was written (§29.4). */
-const NOT_WRITTEN_RE = /^(?:OOM|READONLY|NOSCRIPT|NOPERM|BUSY|MASTERDOWN|LOADING|MISCONF)\b/;
-/** How many ids one evict script handles before the caller runs it again. */
-const EVICT_BATCH = 256;
-/** How many ended ids one put clears from the id index. */
-const SWEEP = 32;
+// @why Valkey sends these error replies before a script runs, so nothing was written (test: test/comments-a-backends.test.ts › a Valkey write refused before its script runs is a write that kept nothing; another error is not)
+const REFUSED_BEFORE_SCRIPT_RE =
+	/^(?:OOM|READONLY|NOSCRIPT|NOPERM|BUSY|MASTERDOWN|LOADING|MISCONF)\b/;
+const IDS_PER_EVICT_SCRIPT = 256;
+const ENDED_IDS_SWEPT_PER_PUT = 32;
 
 export const PUT_LUA: string = `
 local cur = redis.call('GET', KEYS[1])
@@ -37,7 +38,7 @@ keep(KEYS[2])
 redis.call('ZADD', KEYS[3], 0, ARGV[3])
 local s = redis.call('ZSCORE', KEYS[4], ARGV[3])
 if not s or tonumber(s) < tonumber(ARGV[7]) then redis.call('ZADD', KEYS[4], ARGV[7], ARGV[3]) end
-local ended = redis.call('ZRANGEBYSCORE', KEYS[4], '-inf', ARGV[8], 'LIMIT', 0, ${SWEEP})
+local ended = redis.call('ZRANGEBYSCORE', KEYS[4], '-inf', ARGV[8], 'LIMIT', 0, ${ENDED_IDS_SWEPT_PER_PUT})
 for _, id in ipairs(ended) do
 	redis.call('ZREM', KEYS[3], id)
 	redis.call('ZREM', KEYS[4], id)
@@ -126,12 +127,11 @@ export interface RedisBackendOptions {
 	readonly now?: () => number;
 }
 
-/** What the backend stores under an entry's key: the entry, its resource id and its tags. */
 type Kept<E> = { e: VaryEntry<E>; id: string; tags: readonly string[] };
 
 /** Whether a rejection from the server says nothing was written. */
 export const is_not_written_reply = (error: unknown): boolean =>
-	error instanceof Error && NOT_WRITTEN_RE.test(error.message);
+	error instanceof Error && REFUSED_BEFORE_SCRIPT_RE.test(error.message);
 
 export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E> {
 	const p = o.prefix ?? '{og}:';
@@ -144,10 +144,12 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 	const k_idx = `${p}idx`;
 	const run = o.run;
 
-	/** `tags`: the tag each of `sets` is the set of; none for id sets. */
-	const evict_sets = async (sets: string[], tags?: readonly string[]): Promise<string[]> => {
+	const evict_sets = async (
+		sets: string[],
+		tag_of_each_set?: readonly string[]
+	): Promise<string[]> => {
 		if (sets.length === 0) return [];
-		const of = tags ?? sets.map(() => '');
+		const of = tag_of_each_set ?? sets.map(() => '');
 		const out = (await run(EVICT_SETS_LUA, sets, [p, ...of])) as string[] | null;
 		return out ?? [];
 	};
@@ -222,12 +224,12 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 			}
 			const out: string[] = [];
 			for (;;) {
-				const ids = ((await run(IDS_LUA, [k_ids], [sel.idPrefix, String(EVICT_BATCH)])) ??
+				const ids = ((await run(IDS_LUA, [k_ids], [sel.idPrefix, String(IDS_PER_EVICT_SCRIPT)])) ??
 					[]) as string[];
 				if (ids.length === 0) return out;
 				out.push(...(await evict_sets(ids.map(k_id))));
 				await run(UNINDEX_LUA, [k_ids, k_idx], ids);
-				if (ids.length < EVICT_BATCH) return [...new Set(out)];
+				if (ids.length < IDS_PER_EVICT_SCRIPT) return [...new Set(out)];
 			}
 		},
 		async *keys(id) {

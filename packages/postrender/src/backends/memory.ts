@@ -2,6 +2,8 @@
  * `memory({ maxBytes, ttl? })` (§11.1): one process's backend, bounded by bytes, least recently
  * used first out. Its compare is in the same synchronous step as its write, so `ifOlderThan` is
  * atomic and `Once` holds. Entries end on read (`expires`), never by a timer.
+ *
+ * @packageDocumentation
  */
 import { cache, clock, type Cache } from '@ogygia/machine';
 import type { Backend, BackendCaps, MetaStore, PageEntry, VaryEntry } from '../types.ts';
@@ -63,8 +65,7 @@ export function may_replace(
 	return old.written < if_older_than;
 }
 
-/** The memory cache's weight scale: an entry weighs its share of `maxBytes` in millionths. */
-const SHARES = 1_000_000;
+const MAX_BYTES_IN_MILLIONTHS = 1_000_000;
 
 export function memory<E = PageEntry>(o: MemoryOptions): Backend<E> {
 	const now = o.now ?? (() => clock.wall());
@@ -72,9 +73,8 @@ export function memory<E = PageEntry>(o: MemoryOptions): Backend<E> {
 	const by_tag = new KeyIndex();
 	const entries: Cache<string, Kept<E>> = cache<string, Kept<E>>({
 		name: 'postrender memory backend',
-		// the build reads `max` (its runtime check folds away), so `maxBytes` is a share of it
-		max: SHARES,
-		weigh: (k) => Math.ceil((k.bytes * SHARES) / o.maxBytes),
+		max: MAX_BYTES_IN_MILLIONTHS,
+		weigh: (k) => Math.ceil((k.bytes * MAX_BYTES_IN_MILLIONTHS) / o.maxBytes),
 		onEvict: (key, kept) => {
 			by_id.remove(kept.id, key);
 			for (const t of kept.tags) by_tag.remove(t, key);
@@ -140,7 +140,6 @@ export function memory<E = PageEntry>(o: MemoryOptions): Backend<E> {
 				for (const t of old.tags) by_tag.remove(t, key);
 			}
 			if (!entries.set(key, { entry: kept_entry, id: p.id, tags: p.tags, bytes })) {
-				// what the key held stays: so does its index
 				if (old !== undefined) {
 					by_id.add(old.id, key);
 					for (const t of old.tags) by_tag.add(t, key);

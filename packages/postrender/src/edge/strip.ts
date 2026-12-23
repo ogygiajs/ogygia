@@ -2,6 +2,8 @@
  * An edge half's first step (§7.2, §7.7): every inbound `og-*` header goes, so a client cannot
  * choose a key, a kind or a bypass; then the declared tracking parameters go, before keying and
  * forwarding. Never every unlisted parameter: a search page reads `?q=` without keeping it.
+ *
+ * @packageDocumentation
  */
 
 /** Whether `name` is covered by one strip pattern (`utm_*` is a prefix). */
@@ -35,7 +37,7 @@ export function stripInbound(request: Request, patterns: readonly string[]): Req
 	});
 }
 
-/** A request with a body needs `duplex: 'half'` to be rebuilt in Node and Workers alike. */
+// @why Node and Workers rebuild a request with a body only when it says `duplex: 'half'` (test: test/comments-a-edge.test.ts › an inbound request with a body keeps its body once its og- headers are stripped)
 const duplex = (request: Request): Record<string, string> =>
 	request.body === null ? {} : { duplex: 'half' };
 

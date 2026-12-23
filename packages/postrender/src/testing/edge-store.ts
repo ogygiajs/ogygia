@@ -2,6 +2,8 @@
  * The emulator's CDN (§23.3, §24.2): a key-value cache that obeys the lifetime it is given, the key
  * the platform forms, and tag purges. One store per emulated edge; the platform runners decide
  * what forms the key (the Cache API's URL, Akamai's variable, CloudFront's cache policy headers).
+ *
+ * @packageDocumentation
  */
 
 /** A kept answer. */

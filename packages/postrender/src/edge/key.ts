@@ -3,6 +3,8 @@
  * these functions only, so a key one tier makes is the key every other tier compares. The grammar
  * itself (`edgeKey`, `parseKey`) is core's, which reads the keys a CDN logs; this module adds the
  * resource a request names and the bounds a tier puts on a key.
+ *
+ * @packageDocumentation
  */
 import { MAX_KEY_CHARS } from '@ogygia/core/internal/edge-key';
 import { sha256_b64url } from '../hash.ts';

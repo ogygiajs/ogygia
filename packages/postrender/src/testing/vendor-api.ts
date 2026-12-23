@@ -16,14 +16,14 @@
  * Each request is answered by its wire shape (host and path), as the vendor's API is, once its
  * signature has the shape that API's signing gives (a Cloudflare token, EdgeGrid, SigV4, SigV4A);
  * the emulator holds no secret to check more. Anything else goes on to the network.
+ *
+ * @packageDocumentation
  */
 import { CLOUDFRONT_LOG_FIELDS } from '../defaults.ts';
 import type { TestCert } from './cert.ts';
 import type { EdgeStore } from './edge-store.ts';
 
-/** The distribution's origin completion timeout, in seconds: the target derives `maxFillMs`. */
 const CLOUDFRONT_COMPLETION_TIMEOUT_SEC = 30;
-/** The origin hostname the emulated Cloudflare zone guards, as the origin certificate names it. */
 const EMULATED_ORIGIN_HOST = 'localhost';
 
 const CF_ZONE_RE = /^\/client\/v4\/zones\/([^/]+)\/(.+)$/;
@@ -32,7 +32,6 @@ const CLOUDFRONT_API_RE = /^\/2020-05-31\/(.+)$/;
 const KVS_HOST_RE = /^\d{12}\.cloudfront-kvs\.global\.api\.aws$/;
 const KVS_PATH_RE = /^\/key-value-stores\/[^/]+(\/keys)?$/;
 const PATH_ITEM_RE = /<Path>([^<]*)<\/Path>/g;
-// Each API's signature, checked for its structure (the emulator holds no account's secret)
 const BEARER_RE = /^Bearer \S+$/;
 const EDGEGRID_RE =
 	/^EG1-HMAC-SHA256 client_token=[^;]+;access_token=[^;]+;timestamp=\d{8}T\d\d:\d\d:\d\d\+0000;nonce=[0-9a-f-]{36};signature=[A-Za-z0-9+/=]+$/;
@@ -56,8 +55,7 @@ const xml = (body: string): Response =>
 	new Response(`<?xml version="1.0" encoding="UTF-8"?>${body}`, {
 		headers: { 'content-type': 'text/xml' }
 	});
-/** The vendor's refusal of a request whose signature is not of its shape, or null. */
-const unsigned = (request: Request, re: RegExp): Response | null =>
+const refused_unless_signed_as = (request: Request, re: RegExp): Response | null =>
 	re.test(request.headers.get('authorization') ?? '')
 		? null
 		: Response.json({ message: 'the request is not signed as this API signs' }, { status: 403 });
@@ -69,7 +67,6 @@ const unescape_xml = (s: string): string =>
 		.replace(/&quot;/g, '"')
 		.replace(/&amp;/g, '&');
 
-/** Cloudflare's zone API: the purge, and what `check()` reads. */
 function cloudflare_api(w: VendorWorld): VendorApi {
 	return (request) => {
 		const url = new URL(request.url);
@@ -79,7 +76,7 @@ function cloudflare_api(w: VendorWorld): VendorApi {
 		const [, zone, rest] = m;
 		const ok = (result: unknown) => Response.json({ success: true, errors: [], result });
 		return (async () => {
-			const refused = unsigned(request, BEARER_RE);
+			const refused = refused_unless_signed_as(request, BEARER_RE);
 			if (refused !== null) return refused;
 			switch (rest) {
 				case 'purge_cache': {
@@ -114,14 +111,13 @@ function cloudflare_api(w: VendorWorld): VendorApi {
 	};
 }
 
-/** Akamai's Fast Purge (EdgeGrid-signed): by tag, and by CP code (everything). */
 function akamai_api(w: VendorWorld): VendorApi {
 	return (request) => {
 		const url = new URL(request.url);
 		const m = AKAMAI_PURGE_RE.exec(url.pathname);
 		if (m === null || request.method !== 'POST') return null;
 		return (async () => {
-			const refused = unsigned(request, EDGEGRID_RE);
+			const refused = refused_unless_signed_as(request, EDGEGRID_RE);
 			if (refused !== null) return refused;
 			const { objects } = (await request.json()) as { objects?: (string | number)[] };
 			if (m[1] === 'tag') w.store.purge((objects ?? []).map(String));
@@ -131,7 +127,6 @@ function akamai_api(w: VendorWorld): VendorApi {
 	};
 }
 
-/** CloudFront's API, ACM's `GetCertificate`, and one KeyValueStore. */
 function cloudfront_api(w: VendorWorld): VendorApi {
 	let etag = 0;
 	const config = `<DistributionConfig><ContinuousDeploymentPolicyId></ContinuousDeploymentPolicyId><Origins><Quantity>1</Quantity><Items><Origin><Id>origin</Id><DomainName>${EMULATED_ORIGIN_HOST}</DomainName><ResponseCompletionTimeout>${CLOUDFRONT_COMPLETION_TIMEOUT_SEC}</ResponseCompletionTimeout><OriginMtlsConfig><ClientCertificateArn>arn:aws:acm:us-east-1:000000000000:certificate/emulated</ClientCertificateArn></OriginMtlsConfig></Origin></Items></Origins><DefaultCacheBehavior><TargetOriginId>origin</TargetOriginId><CachePolicyId>emulated</CachePolicyId><RealtimeLogConfigArn>arn:aws:cloudfront::000000000000:realtime-log-config/emulated</RealtimeLogConfigArn><FunctionAssociations><Quantity>2</Quantity><Items><FunctionAssociation><EventType>viewer-request</EventType></FunctionAssociation><FunctionAssociation><EventType>viewer-response</EventType></FunctionAssociation></Items></FunctionAssociations></DefaultCacheBehavior></DistributionConfig>`;
@@ -183,19 +178,20 @@ function cloudfront_api(w: VendorWorld): VendorApi {
 		const url = new URL(request.url);
 		if (url.host === 'acm.us-east-1.amazonaws.com')
 			return Promise.resolve(
-				unsigned(request, SIGV4_RE) ?? Response.json({ Certificate: w.cert.cert.trim() })
+				refused_unless_signed_as(request, SIGV4_RE) ??
+					Response.json({ Certificate: w.cert.cert.trim() })
 			);
 		if (KVS_HOST_RE.test(url.host)) {
 			const m = KVS_PATH_RE.exec(url.pathname);
 			if (m === null) return null;
-			return Promise.resolve(unsigned(request, SIGV4A_RE)).then(
+			return Promise.resolve(refused_unless_signed_as(request, SIGV4A_RE)).then(
 				(refused) => refused ?? kvs(request, m[1] !== undefined)
 			);
 		}
 		if (url.host !== 'cloudfront.amazonaws.com') return null;
 		const rest = CLOUDFRONT_API_RE.exec(url.pathname)?.[1];
 		if (rest === undefined) return null;
-		const refused = unsigned(request, SIGV4_RE);
+		const refused = refused_unless_signed_as(request, SIGV4_RE);
 		if (refused !== null) return Promise.resolve(refused);
 		if (rest.endsWith('/invalidation') && request.method === 'POST') return invalidate(request);
 		if (rest.startsWith('distribution/') && rest.endsWith('/config'))
