@@ -5677,10 +5677,6 @@
 			"reason": "a slot's maker: builds the slot's empty starting value, once per process, constant work"
 		},
 		{
-			"id": "packages/core/src/plugin/routes.ts > shared:0~6275d5 > make",
-			"reason": "a slot's maker: builds the slot's empty starting value, once per process, constant work"
-		},
-		{
 			"id": "packages/core/src/server/kit-context.ts > shared:0~04506e > make",
 			"reason": "a slot's maker: builds the slot's empty starting value, once per process, constant work"
 		},
@@ -5707,18 +5703,6 @@
 		{
 			"id": "packages/core/src/plugin/server.ts > shared:0~f8205a > make",
 			"reason": "a slot's maker: builds the slot's empty starting value, once per process, constant work"
-		},
-		{
-			"id": "packages/core/src/plugin/server.ts > LivePlugins > #start > app > observeReads",
-			"reason": "hands a live RequestEvent (not cloneable) and its request's read set to observe_reads, constant work of its own; observe_reads is measured on its own"
-		},
-		{
-			"id": "packages/core/src/plugin/server.ts > LivePlugins > #start > app > warn",
-			"reason": "a plugin's dev warning: one say().once per message, printed through console.warn (not replayable), constant work"
-		},
-		{
-			"id": "packages/core/src/plugin/server.ts > LivePlugins > #start > app > warn > once:1~c9a4aa",
-			"reason": "prints a plugin's warning once through console.warn (not replayable), constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > adopt_response",
@@ -5909,16 +5893,8 @@
 			"reason": "browser only, dev and e2e builds: one regex over an uncaught error's stack, once per failure (10 at most); proven in packages/core/test/browser/rules-uncoded-own-code.test.ts"
 		},
 		{
-			"id": "packages/core/src/hooks.ts > start_app_plugins:1~728add > charge",
-			"reason": "a plugin's signed hole asks the handle that serves its request to charge it: one WeakMap read over a RequestEvent (not cloneable), constant work; proven in packages/core/test/plugin-hole-budgets.test.ts"
-		},
-		{
 			"id": "packages/core/src/hooks.ts > OgygiaHandle > charge_hole",
 			"reason": "one rate-limit check over a RequestEvent (not cloneable): the probe or render bucket the region hole already pays, constant work; proven in packages/core/test/plugin-hole-budgets.test.ts"
-		},
-		{
-			"id": "packages/core/src/hooks.ts > OgygiaHandle > handle",
-			"reason": "with plugins, notes which handle serves the request (one WeakMap set) and runs the handle, whose own work the server benches count; a Kit hook input is not cloneable; proven in packages/core/test/plugin-hole-budgets.test.ts"
 		},
 		{
 			"id": "packages/core/src/plugin/capability.ts > plugin_signer > plain > sign",
@@ -6087,10 +6063,6 @@
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > plugin_not_listed > text",
 			"reason": "a message's one line for the build warning: a template over its detail, printed once per unlisted plugin"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > config~09030a > handler > map:0~364fcf#3",
-			"reason": "config only, once per Vite config resolve: a map over the listed plugins, a handful"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > #scan > once:1~8ca9a8",
@@ -8647,10 +8619,6 @@
 		{
 			"id": "packages/core/src/runtime/rules.ts > transition_names_unique",
 			"reason": "browser only, dev and e2e builds: one selector query over inline view-transition names per rule check; proven in packages/core/test/browser/transition-name-unique.test.ts"
-		},
-		{
-			"id": "packages/core/src/plugin/server.ts > LivePlugins > #start > app > deny",
-			"reason": "constant work: the signer's refusal response (a 403 with two headers), on a refusal only"
 		},
 		{
 			"id": "packages/image/src/server.ts > no_encoder",
