@@ -24,8 +24,8 @@
  * With `--base`, the gate runs only what can change its verdict (./scope.ts): the inventories
  * first; then the bench files whose module graph reads a changed file (one that writes no report,
  * or a case that throws, fails the gate) or runs the file of a function it checks (each new function
- * no exemption names and every contracted function); then the node tests of the packages whose graph runs those files, recording
- * those functions alone; then the gate step, always. A change the graph cannot place (the lockfile,
+ * no exemption names and every contracted function); then the node tests of the packages whose
+ * graph runs those files, recording those functions alone; then the gate step, always. A change the graph cannot place (the lockfile,
  * a root config) or one to a file the gate's own run loads runs everything, and so does `--full`,
  * which also lists every function that was unmeasured before (every push to main, the weekly run and
  * the workflow's manual run). Bench files and packages run side by side, as many as the machine has
@@ -576,6 +576,16 @@ function failures_of(runs: BenchRuns): { md: string; any: boolean } {
 	};
 }
 
+/** The gate's exit status: 1 when its step failed, an exemption names no function, a bench file
+ *  wrote no report or a case threw. */
+function verdict(
+	gate_status: number,
+	view: { unmatched: number },
+	failures: { any: boolean }
+): 0 | 1 {
+	return gate_status !== 0 || view.unmatched > 0 || failures.any ? 1 : 0;
+}
+
 /** Writes gate.md (and the job summary) and ends with `status`. */
 function finish(md: string, status: number): never {
 	writeFileSync(join(out, 'gate.md'), md);
@@ -744,8 +754,7 @@ if (scope && 'benches' in scope) {
 	const view = gate_view(true);
 	const took = Math.round((Date.now() - t0) / 1000);
 	const head = `Scoped run (${picked.benches.length} bench file${picked.benches.length === 1 ? '' : 's'}, the node tests of ${packages.length ? packages.join(', ') : 'no package'}, ${took} s). What was unmeasured before is listed by the full run (\`--full\`).\n\n`;
-	const status = gate_status !== 0 || view.unmatched > 0 || threw.any ? 1 : 0;
-	finish(`${head}${view.md}${threw.md}`, status);
+	finish(`${head}${view.md}${threw.md}`, verdict(gate_status, view, threw));
 }
 
 // The full run: every bench file, every package's node tests
@@ -791,4 +800,4 @@ if (values.base) gate_args.push('--base-inventory', await base_inventory_of(valu
 const gate_status = heisenbench_cli(gate_args);
 const view = gate_view(false);
 const threw = failures_of(runs);
-finish(view.md + threw.md, gate_status !== 0 || view.unmatched > 0 || threw.any ? 1 : 0);
+finish(view.md + threw.md, verdict(gate_status, view, threw));
