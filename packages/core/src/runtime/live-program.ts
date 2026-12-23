@@ -55,7 +55,7 @@ export type LiveLink = {
 	region_fragment: typeof import('./core.ts').region_fragment;
 	settle_in: (frag: DocumentFragment) => void;
 	absorb_page_facts_now: () => void;
-	use_sheets: typeof import('./region-sheets.ts').use_sheets;
+	take_answer: typeof import('./core.ts').take_answer;
 	use_code_sheets: typeof import('./region-sheets.ts').use_code_sheets;
 	init_shadow_registries: typeof import('./html-sink.ts').init_shadow_registries;
 	vouch_remote_answer: typeof import('./html-sink.ts').vouch_remote_answer;
@@ -174,15 +174,15 @@ export async function apply_live(
 	paint.$go('painting');
 	const painting = paint.epoch;
 	st.ready = true;
-	const { frag, ready, sheets } = link.region_fragment(link.vouch_remote_answer(desc.html));
+	const answer = link.region_fragment(link.vouch_remote_answer(desc.html));
 	// stylesheet before paint — an interactive held region has CSS too (no FOUC). (STALE: the
 	// region left the page meanwhile; another tick took over: it paints)
-	$await(turn.wait(ready));
+	$await(turn.wait(answer.ready));
 	if (live.epoch !== mine) return;
 	if (paint.epoch === painting) paint.$go('idle');
-	link.use_sheets(el, sheets);
-	link.settle_in(frag);
-	el.replaceChildren(frag);
+	link.take_answer(el, answer);
+	link.settle_in(answer.frag);
+	el.replaceChildren(answer.frag);
 	if (HOOK_ANSWER_PLACED) hooks().answerPlaced!({ el });
 	link.init_shadow_registries(el);
 	await live_hydrate(el, desc.props, mine, desc.module, pending, turn, link);
@@ -208,11 +208,12 @@ async function morph_live(
 	const paint = link.paint(el);
 	paint.$go('painting');
 	const painting = paint.epoch;
-	const { frag, ready, sheets } = link.region_fragment(html);
-	$await(turn.wait(ready));
+	const answer = link.region_fragment(html);
+	$await(turn.wait(answer.ready));
 	if (paint.epoch !== painting) return;
 	paint.$go('idle');
-	link.use_sheets(el, sheets);
+	link.take_answer(el, answer);
+	const frag = answer.frag;
 	link.settle_in(frag);
 	if (!st.ready) {
 		el.replaceChildren(frag);
