@@ -1,5 +1,6 @@
 // Streamed pages (§17.5): the first answer is never granted, the settled bytes of a stream that
 // closed whole are kept, and a stream whose visitor left is stopped and kept nowhere.
+import { pbkdf2 } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORED_DOCUMENT_META } from '../../core/src/plugin/index.ts';
 import { stream_note } from '../../core/src/internal-server.ts';
@@ -39,6 +40,21 @@ function stream_page(
 		}
 	});
 	return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
+/** Runs `f` while more hashing jobs than the threadpool has threads keep it full, as on a loaded runner. */
+async function on_busy_threadpool<T>(f: () => Promise<T>): Promise<T> {
+	let busy = true;
+	const hog = () =>
+		pbkdf2('x', 'y', 100_000, 32, 'sha256', () => {
+			if (busy) hog();
+		});
+	for (let i = 0; i < 16; i++) hog();
+	try {
+		return await f();
+	} finally {
+		busy = false;
+	}
 }
 
 const store = (o: Parameters<typeof postrender>[0] = {}) =>
@@ -110,6 +126,23 @@ describe('streamed pages', () => {
 		const hit = await a.serve('/s');
 		expect(hit.response.headers.get('x-ogygia-postrender')).toBe('hit');
 		expect(hit.body).toContain('late 2');
+	});
+
+	it('on a busy threadpool, a streamed page whose leaf expired is stored again by the next whole stream', async () => {
+		let n = 0;
+		const a = app({ postrender: store({ fresh: { ttl: 10, sie: 0 } }) }, (event) =>
+			stream_page(event, `late ${++n}`)
+		);
+		await on_busy_threadpool(async () => {
+			await a.serve('/s');
+			await idle();
+			vi.setSystemTime(T0 + 11_000);
+			await a.serve('/s');
+			await idle();
+			const hit = await a.serve('/s');
+			expect(hit.response.headers.get('x-ogygia-postrender')).toBe('hit');
+			expect(hit.body).toContain('late 2');
+		});
 	});
 
 	it('a streamed page that read something per visitor after its headers left is not kept', async () => {
