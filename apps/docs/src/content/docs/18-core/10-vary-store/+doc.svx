@@ -173,5 +173,6 @@ A server island with a `maxAge` ([Caching](/docs/regions/server-islands#cache)) 
 ## Limits
 
 - When an evict on a shared backend overlaps one from another process, its "running" mark can stay until its 60 seconds run out. Until then, commits of that resource are refused. Nothing stale is stored, but nothing new is stored either.
+- A render that started before an evict is never stored after it in the same process. On a backend shared by processes, another process can still store it for a short time: at most twice `COMMIT_TIMEOUT_MS`, the render deadline.
 - A store in memory belongs to its process. A new build starts empty, and an evict in one process doesn't reach another's memory.
 - [`postrender_vary_conflict`](/e/postrender_vary_conflict) means a leaf was rendered under other varies than its node names, because the render's read order changes from request to request. That request renders without a flight.
