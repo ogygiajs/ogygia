@@ -1,10 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { READ as CORE_READ } from '@ogygia/core/server';
-import { carried, defineAdapter, defineFlags, overrides, stored } from '../src/index.ts';
-import { fakeAdapter, signedFor, splitOf, testRequest } from '../src/testing.ts';
+import { createHmac } from 'node:crypto';
+import {
+	carried,
+	defineAdapter,
+	defineFlags,
+	overrides,
+	stored,
+	type FlagMetric
+} from '../src/index.ts';
+import { checkCatalogs, fakeAdapter, signedFor, splitOf, testRequest } from '../src/testing.ts';
 import { decode } from '../src/stored.ts';
 import { instance_of } from '../src/instance.ts';
+import { parse_as, sign_qa, verify_qa } from '../src/overrides.ts';
+import { b64url } from '../src/util.ts';
 import { dev_server } from './dev-server.ts';
 
 const SECRET = 'test-secret';
@@ -212,6 +222,42 @@ describe('the read (§5.2)', () => {
 			CORE_READ
 		]!(t.event);
 		expect(v).toBe((await flags.read(t.event, { search })).search);
+	});
+
+	test('testRequest refuses a request kind only core or a federation hop makes', () => {
+		const { flags } = make();
+		expect(() => testRequest(flags, { kind: 'hole' })).toThrow(/made by core's islands endpoint/);
+		expect(() => testRequest(flags, { kind: 'fragment' })).toThrow(TypeError);
+	});
+
+	test("a test request's event.fetch goes to the network the app's own fetch does", async () => {
+		const { flags } = make();
+		const asked: string[] = [];
+		vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+			asked.push(String(input));
+			return new Response('from the network');
+		});
+		try {
+			const t = testRequest(flags, { browser: 'browser-1' });
+			const res = await t.event.fetch('https://api.example.com/segments');
+			expect(await res.text()).toBe('from the network');
+			expect(asked).toEqual(['https://api.example.com/segments']);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	test('a read of something that is no member of a flags instance throws a TypeError naming it', async () => {
+		const { flags } = make();
+		const t = testRequest(flags, { browser: 'browser-1' });
+		await expect(flags.read(t.event, { x: {} as never })).rejects.toThrow(
+			/not a member of a flags instance/
+		);
+	});
+
+	test('an instance no handle wired has no app: asking for it throws', () => {
+		const flags = defineFlags({ id: 'unwired', adapters: [] });
+		expect(() => instance_of(flags).app).toThrow(/the instance is not wired/);
 	});
 
 	test('testRequest refuses exactly the browser ids core would replace with a mint', async () => {
@@ -673,6 +719,39 @@ describe('views and exposures (§15)', () => {
 		expect(events[0]!.id).toMatch(/^[0-9a-z]+$/);
 	});
 
+	test('a sink that throws while it takes an exposure is said as flags_exposure_failed, and the request ends', async () => {
+		const sink = fakeAdapter('sink', { local: true });
+		const flags = defineFlags({ id: 'sink-throws', adapters: [sink] });
+		const hero = flags.flag('hero', { control: 50, bold: 50 });
+		vi.spyOn(instance_of(flags).sinks[0]!, 'put').mockImplementation(() => {
+			throw new Error('the sink is full');
+		});
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const t = testRequest(flags, { browser: 'browser-1' });
+			await flags.read(t.event, { hero });
+			t.answer();
+			await t.end();
+			expect(warn.mock.calls.flat().join(' ')).toMatch(/\(viewed\)[\s\S]*flags_exposure_failed/);
+		} finally {
+			vi.restoreAllMocks();
+		}
+	});
+
+	test('a track naming an assignment of no instance is said as flags_exposure_failed, and never rejects', async () => {
+		const { flags } = make();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const t = testRequest(flags, { browser: 'browser-1' });
+			await expect(
+				flags.track(t.event, 'purchase', { assignments: [{} as never] })
+			).resolves.toBeUndefined();
+			expect(warn.mock.calls.flat().join(' ')).toMatch(/\(track\)[\s\S]*flags_exposure_failed/);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	test('a retried batch carries the same idempotency key and event ids', async () => {
 		const sends: { key: string; ids: string[] }[] = [];
 		let fail = true;
@@ -763,6 +842,70 @@ describe('batching, budget and failure (§5.5, §5.7)', () => {
 		warn.mockRestore();
 	});
 
+	test("a scripted adapter with a delay rejects its call as soon as its signal aborts, with the signal's reason", async () => {
+		const slow = fakeAdapter('slow', { answers: { a: 'on' }, delay: 60_000 });
+		const decide = slow.decide as unknown as {
+			run(q: readonly unknown[], c: unknown, io: { signal: AbortSignal }): Promise<unknown>;
+		};
+		const ac = new AbortController();
+		const call = decide.run([], {}, { signal: ac.signal });
+		const reason = new Error('the chain ended');
+		ac.abort(reason);
+		await expect(call).rejects.toBe(reason);
+	});
+
+	test('in dev, a local adapter that returns a promise gives no answer, and its call is a failed one', async () => {
+		const metrics: FlagMetric[] = [];
+		const lazy = defineAdapter({
+			name: 'lazy',
+			decide: { local: true, run: (async () => ({ a: 'on' })) as never }
+		});
+		const flags = defineFlags({
+			id: 'lazy',
+			adapters: [lazy],
+			metrics: (m) => void metrics.push(m)
+		});
+		const a = flags.flag('a');
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const t = testRequest(flags, { browser: 'browser-1' });
+			expect((await flags.read(t.event, { a })).a).toBe(false);
+			expect(warn.mock.calls.flat().join(' ')).toMatch(/flags_adapter_failed/);
+			expect(metrics).toContainEqual(
+				expect.objectContaining({ kind: 'adapter', adapter: 'lazy', outcome: 'failed' })
+			);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	test('an adapter whose changes feed fails is said as flags_adapter_failed, and is watched again after a backoff', async () => {
+		vi.useFakeTimers();
+		let watches = 0;
+		const feed = defineAdapter({
+			name: 'feed',
+			changes: {
+				async *watch() {
+					watches++;
+					if (watches === 1) throw new Error('the change feed dropped');
+					yield* [];
+				}
+			}
+		});
+		const flags = defineFlags({ id: 'feed', adapters: [feed] });
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			testRequest(flags, { browser: 'browser-1' });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(watches).toBe(1);
+			expect(warn.mock.calls.flat().join(' ')).toMatch(/"feed"[\s\S]*flags_adapter_failed/);
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(watches).toBe(2);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	test('a throwing adapter is flags_adapter_failed, once per streak, and the read never rejects', async () => {
 		const flags = defineFlags({
 			id: 'fails',
@@ -807,6 +950,59 @@ describe('QA, explain, catalog (§16, §17)', () => {
 		const opened = testRequest(flags, { browser: 'browser-9', url: url!.href });
 		expect((await flags.read(opened.event, { hero })).hero).toBe('bold');
 		expect(opened.answer()['og-exp']).toMatch(/^1\./);
+	});
+
+	test('a QA link signed with another secret forces nothing', () => {
+		const now = Date.parse('2030-01-01T00:00Z');
+		const link = sign_qa({ e: { hero: 'bold' }, x: now + 60_000 }, 'another-secret');
+		expect(verify_qa(link, [SECRET], now)).toBeNull();
+		expect(verify_qa(link, [SECRET, 'another-secret'], now)).toEqual({
+			e: { hero: 'bold' },
+			x: now + 60_000
+		});
+	});
+
+	test('a QA payload that is not JSON forces nothing, even signed with the secret', () => {
+		const payload = 'hero=bold';
+		const sig = createHmac('sha256', SECRET)
+			.update(`flags:qa\0${payload}`)
+			.digest()
+			.subarray(0, 16);
+		const link = `1.${b64url(new TextEncoder().encode(payload))}.${b64url(sig)}`;
+		expect(verify_qa(link, [SECRET], 0)).toBeNull();
+	});
+
+	test('og-as traits are JSON when they parse, and text when they do not', () => {
+		expect(parse_as('traits.segments:["vip"],traits.tier:gold,traits.age:30')).toEqual({
+			traits: { segments: ['vip'], tier: 'gold', age: 30 }
+		});
+	});
+
+	test('a catalog adapter that throws is an adapter-failed drift, never a pass', async () => {
+		const vendor = defineAdapter({
+			name: 'vendor',
+			catalog: {
+				run: async () => {
+					throw new Error('the catalog endpoint is down');
+				}
+			}
+		});
+		const flags = defineFlags({ id: 'drift', adapters: [vendor] });
+		flags.flag('hero', { control: 50, bold: 50 });
+		expect(await checkCatalogs(flags)).toEqual([
+			expect.objectContaining({ adapter: 'vendor', kind: 'adapter-failed' })
+		]);
+	});
+
+	test('an explain after its chain ended still decides, over empty traits', async () => {
+		const flags = defineFlags({ id: 'late-explain', adapters: [] });
+		const plain = flags.flag('plain');
+		const gold = flags.flag('gold', (c) => ('tier' in c.traits ? true : undefined));
+		const t = testRequest(flags, { browser: 'browser-1' });
+		await flags.read(t.event, { plain });
+		await t.end();
+		const ex = await flags.explain(t.event, { gold });
+		expect(ex!.gold).toMatchObject({ name: 'gold', variant: 'off' });
 	});
 
 	test('explain returns trails and notes nothing', async () => {
