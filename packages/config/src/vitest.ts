@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { defaultClientConditions, defaultServerConditions } from 'vite';
+import { defaultClientConditions, defaultServerConditions, type Plugin } from 'vite';
 import type { ViteUserConfig } from 'vitest/config';
 import { core_macros } from '../../core/macros.config.ts';
 import { package_macros } from '../../../internal/macros/src/plugin.ts';
@@ -192,9 +192,74 @@ export function package_sources_macros(): ReturnType<typeof package_macros>[] {
  */
 export const TEST_TIMEOUTS = { testTimeout: 30_000, hookTimeout: 30_000 } as const;
 
+const VITE_CLIENT_RE = /\/vite\/dist\/client\/client\.mjs$/;
+const ANUMANA_ENVIRONMENT = 'anumana';
+
+function load_vite_client(id: string): string | undefined {
+	return VITE_CLIENT_RE.test(id) ? 'export const injectQuery = (url) => url;' : undefined;
+}
+
+function in_anumana(environment: { name: string }): boolean {
+	return environment.name === ANUMANA_ENVIRONMENT;
+}
+
+/**
+ * What anumana needs from a package's own config, with `OGYGIA_ANUMANA=1` only: anumana loads a
+ * model with the config file's own plugins (not a project's), in an environment of its own.
+ *
+ * - Vite's client: anumana loads a model as Vite serves a browser in dev, so a module with an
+ *   `import()` of a computed URL (the runtime's code-origins) would load Vite's client, which
+ *   reaches for a WebSocket while modules load. It gets Vite's `injectQuery` alone, which leaves a
+ *   URL as it is.
+ * - `stand_ins`: a Node module (`node:crypto`) by the file that stands for it, in anumana's
+ *   environment only (anumana loads no Node module that no plugin stands for).
+ */
+export function anumana_plugins(stand_ins: Readonly<Record<string, string>> = {}): Plugin[] {
+	if (process.env.OGYGIA_ANUMANA !== '1') return [];
+	const stand_in: Plugin = {
+		name: 'ogygia:anumana-stand-ins',
+		enforce: 'pre',
+		applyToEnvironment: in_anumana,
+		resolveId: stand_in_of.bind(undefined, stand_ins)
+	};
+	return [
+		{
+			name: 'ogygia:anumana-vite-client',
+			enforce: 'pre',
+			applyToEnvironment: in_anumana,
+			load: load_vite_client
+		},
+		...(Object.keys(stand_ins).length === 0 ? [] : [stand_in])
+	];
+}
+
+function stand_in_of(stand_ins: Readonly<Record<string, string>>, id: string): string | undefined {
+	return stand_ins[id];
+}
+
+/** A package's `anumana` project: its models, `test/anumana/*.anumana.ts`, with anumana's Vite
+ *  plugin (`anumana`). */
+export function anumana_project(anumana: Plugin): {
+	extends: true;
+	plugins: Plugin[];
+	test: { name: string; include: string[]; environment: 'node' };
+} {
+	return {
+		extends: true,
+		plugins: [anumana],
+		test: { name: 'anumana', include: ['test/anumana/*.anumana.ts'], environment: 'node' }
+	};
+}
+
 export function pluginTests(): ViteUserConfig {
 	return {
-		plugins: [core_macros(), ...package_sources_macros(), svelte(), ...heisenbench_record()],
+		plugins: [
+			...anumana_plugins(),
+			core_macros(),
+			...package_sources_macros(),
+			svelte(),
+			...heisenbench_record()
+		],
 		define: sim_define(process.env),
 		resolve: { alias: stub_aliases(), conditions: ['ogygia-source', ...defaultClientConditions] },
 		ssr: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } },
