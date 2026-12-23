@@ -13,6 +13,7 @@ import type {
 import { bootDev } from '../../src/runtime/full.ts';
 import { region_now } from '../../src/runtime/rules.ts';
 import { give_turn, hold_turns, turn_loading, turn_waiting } from '../../src/runtime/schedule.ts';
+import { give_slot, hold_slots, slots_of } from '../../src/runtime/load-scheduler.ts';
 import { rig_arrival, rig_gate, rig_on_call, type AppCode } from './fixtures/rig-hooks.ts';
 import { say_took, tick, told_here as told_of, type Plan, type State } from './formal-rig-plans.ts';
 
@@ -25,7 +26,8 @@ declare module 'vitest/browser' {
 export const NAME = 'RegionWake';
 /** Each lifetime's island entry, by its gate's name: a module of its own, served as written
  *  (vitest.config.ts `formal_rig_entries`). */
-const entry_of = (gate: string): string => `/@formal-rig/${gate}.js`;
+const ENTRIES = '/@formal-rig/';
+const entry_of = (gate: string): string => `${ENTRIES}${gate}.js`;
 /** How long a step may take to settle as the design does (a step that settles waits only until it
  *  does). It times the runtime's own work: a step where island code lands first waits for that
  *  code's download ({@link ARRIVE_MS}), which the design does not model. */
@@ -151,7 +153,9 @@ const REALMS = [
  *  wake ends with no live island or its teardown ends it); `hooked`: the region's mounts told less
  *  its unmounts told, over every lifetime, the design's own `hooked`. `markup`: what the region
  *  holds, the design's `markup` ({@link markup_of}); a region not yet on the page holds nothing
- *  (`gone`). */
+ *  (`gone`). `slots` and `places`, once the code has settled: how many of each lifetime's slots
+ *  wait in the downloads line (its wake's, or one its ended lifetime left there), and how many
+ *  places of the line it holds (from its slot's start until it gives it back). */
 type Seen = {
 	dom: string;
 	life: string;
@@ -159,6 +163,8 @@ type Seen = {
 	app: boolean;
 	queued: boolean;
 	loading?: boolean;
+	slots?: number[];
+	places?: number[];
 	visit: number;
 	ends: number[];
 	mounts: number[];
@@ -252,7 +258,13 @@ class Region {
 			wake: now?.wake ?? 'cold',
 			app: now?.live ?? false,
 			queued: turn_waiting(this.el),
-			...(settled ? { loading: turn_loading(this.el) } : {}),
+			...(settled
+				? {
+						loading: turn_loading(this.el),
+						slots: entries.map((entry) => slots_of(entry).waiting),
+						places: entries.map((entry) => slots_of(entry).out)
+					}
+				: {}),
 			visit: this.visit,
 			ends: [...this.ends],
 			mounts: [...this.mounts],
@@ -405,6 +417,9 @@ function along(plan: Plan, path: number[], names: string[], visits: number) {
 /** The design's state of `r`, as the rig compares it. */
 function wanted(s: State, at: Along, r: string, settled: boolean): Seen {
 	const run = field(s, 'run', r) as string;
+	const run_of = field(s, 'run_of', r) as number;
+	const late_slot = field(s, 'late_slot', r) as number[];
+	const places = field(s, 'places', r) as number[];
 	const said = field(s, 'said', r) as string[];
 	return {
 		dom: field(s, 'dom', r) as string,
@@ -412,7 +427,16 @@ function wanted(s: State, at: Along, r: string, settled: boolean): Seen {
 		wake: field(s, 'wake', r) as string,
 		app: field(s, 'app', r) as boolean,
 		queued: run === 'queued',
-		...(settled ? { loading: ['loading', 'landed', 'broke', 'queued'].includes(run) } : {}),
+		...(settled
+			? {
+					loading: ['loading', 'landed', 'broke', 'queued'].includes(run),
+					slots: said.map(
+						(_, v) =>
+							(run === 'slot' && run_of === v + 1 ? 1 : 0) + (late_slot.includes(v + 1) ? 1 : 0)
+					),
+					places: said.map((_, v) => (places.includes(v + 1) ? 1 : 0))
+				}
+			: {}),
 		visit: field(s, 'visit', r) as number,
 		ends: field(s, 'ends', r) as number[],
 		mounts: field(s, 'mounts', r) as number[],
@@ -468,6 +492,7 @@ type Step =
 	| { kind: 'app'; run: () => void }
 	| { kind: 'lands'; r: string; v: number }
 	| { kind: 'turn'; r: string; v: number }
+	| { kind: 'slot'; r: string; v: number }
 	| { kind: 'starts'; code: AppCode; r: string; v: number; n: number }
 	| { kind: 'again' }
 	| { kind: 'returns'; ok: boolean }
@@ -493,6 +518,15 @@ function step_of(s: State, t: State, regions: Map<string, Region>): Step {
 		return { kind: 'returns', ok };
 	}
 	const names = [...regions.keys()];
+	for (const r of names) {
+		const left = (field(s, 'late_slot', r) as number[]).filter(
+			(v) => !(field(t, 'late_slot', r) as number[]).includes(v)
+		);
+		if (left.length > 0 && a.kind === 'none' && b.kind === 'none')
+			return { kind: 'slot', r, v: left[0]! };
+		if (field(s, 'run', r) === 'slot' && field(t, 'run', r) === 'asking')
+			return { kind: 'slot', r, v: field(s, 'run_of', r) as number };
+	}
 	const moved = names.filter((r) => field(s, 'dom', r) !== field(t, 'dom', r));
 	if (moved.length > 0)
 		return {
@@ -660,6 +694,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 					return `${label(i)}: the island's code ${entry_of(gate)} was asked for but never arrived in ${ARRIVE_MS / 1000} s (lost in its download)`;
 				rig_gate(gate).resolve();
 			} else if (act.kind === 'turn') give_turn(regions.get(act.r)!.el);
+			else if (act.kind === 'slot') give_slot(entry_of(regions.get(act.r)!.gate(act.v)));
 			else throw new Error(`formal rig: ${label(i)} is no step the rig takes`);
 			await tick();
 			const until = performance.now() + SETTLE_MS;
@@ -743,7 +778,8 @@ export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[
 	return out;
 }
 
-/** Hears the console and the window, holds the drain's turns, and boots the runtime. */
+/** Hears the console and the window, holds the drain's turns and the downloads line's slots, and
+ *  boots the runtime. */
 export function rig_setup(): void {
 	addEventListener('error', (e) => {
 		uncaught.push(e.error ?? e.message);
@@ -756,11 +792,13 @@ export function rig_setup(): void {
 	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => hears(args));
 	vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => void warnings.push(args));
 	hold_turns(true);
+	hold_slots((label) => label?.startsWith(ENTRIES) === true);
 	subscribe_realms(REALMS);
 	bootDev(REALMS);
 }
 
 export function rig_teardown(): void {
 	hold_turns(false);
+	hold_slots(null);
 	vi.restoreAllMocks();
 }

@@ -1,0 +1,136 @@
+IslandCodeLoad, with the planted bug last_round_waits: an island whose map could not be read in the rollover's last round waits for another round instead of failing: while the map stays unreadable it never wakes or fails
+It breaks Settles.
+
+1. It starts.
+     ld = <<"fresh", "fresh", "fresh">>
+     att = <<0, 0, 0>>
+     mk = 0
+     mp = "none"
+     cur = 1
+     said = 0
+     ph = <<"idle", "idle">>
+     pl = <<"none", "none", "none">>
+     del = {}
+     ev = <<0, 0, 0>>
+     rd = <<1, 1>>
+     asks = 0
+     rep = <<"none", "none">>
+     fl = <<"none", "none", "none">>
+     hurt = <<FALSE, FALSE>>
+     tg = <<1, 1>>
+     lost = FALSE
+     reused = FALSE
+     broken = <<FALSE, FALSE, FALSE>>
+     held = <<FALSE, FALSE>>
+     seen = <<0, 0>>
+2. Asks.
+     ph: <<"idle", "idle">>
+       -> <<"load", "idle">>
+     asks: 0
+       -> 1
+     fl: <<"none", "none", "none">>
+       -> <<"first", "none", "none">>
+3. Asks.
+     ph: <<"load", "idle">>
+       -> <<"load", "load">>
+     asks: 1
+       -> 2
+4. Deploys.
+     cur: 1
+       -> 2
+     del: {}
+       -> 1..1
+5. Deploys.
+     cur: 2
+       -> 3
+     del: 1..1
+       -> {1, 2}
+6. Owed by.
+     ld: <<"fresh", "fresh", "fresh">>
+       -> <<"failed", "fresh", "fresh">>
+     att: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     pl: <<"none", "none", "none">>
+       -> <<"drop", "none", "none">>
+     fl: <<"first", "none", "none">>
+       -> <<"again", "none", "none">>
+     hurt: <<FALSE, FALSE>>
+       -> <<TRUE, TRUE>>
+7. Owed by.
+     mp: "none"
+       -> "out"
+     ph: <<"load", "load">>
+       -> <<"map", "map">>
+     fl: <<"again", "none", "none">>
+       -> <<"none", "none", "none">>
+8. Owed by.
+     mp: "out"
+       -> "none"
+     ph: <<"map", "map">>
+       -> <<"pause", "pause">>
+9. Pause ends.
+     mp: "none"
+       -> "out"
+     ph: <<"pause", "pause">>
+       -> <<"pause", "map">>
+     rd: <<1, 1>>
+       -> <<1, 2>>
+10. Owed by.
+     att: <<1, 0, 0>>
+       -> <<2, 0, 0>>
+     mk: 0
+       -> 1
+     mp: "out"
+       -> "none"
+     ph: <<"pause", "map">>
+       -> <<"pause", "load">>
+     rep: <<"none", "none">>
+       -> <<"none", "moved">>
+     fl: <<"none", "none", "none">>
+       -> <<"first", "none", "none">>
+     held: <<FALSE, FALSE>>
+       -> <<FALSE, TRUE>>
+     seen: <<0, 0>>
+       -> <<0, 1>>
+11. Owed by.
+     att: <<2, 0, 0>>
+       -> <<3, 0, 0>>
+     fl: <<"first", "none", "none">>
+       -> <<"again", "none", "none">>
+12. Owed by.
+     ph: <<"pause", "load">>
+       -> <<"pause", "head">>
+     fl: <<"again", "none", "none">>
+       -> <<"none", "none", "none">>
+13. Head lands.
+     mk: 1
+       -> 0
+     ph: <<"pause", "head">>
+       -> <<"pause", "failed">>
+     rep: <<"none", "moved">>
+       -> <<"none", "failed">>
+     held: <<FALSE, TRUE>>
+       -> <<FALSE, FALSE>>
+14. Pause ends.
+     mp: "none"
+       -> "out"
+     ph: <<"pause", "failed">>
+       -> <<"map", "failed">>
+     rd: <<1, 2>>
+       -> <<2, 2>>
+15. Owed by.
+     mp: "out"
+       -> "none"
+     ph: <<"map", "failed">>
+       -> <<"pause", "failed">>
+16. Pause ends.
+     mp: "none"
+       -> "out"
+     ph: <<"pause", "failed">>
+       -> <<"map", "failed">>
+17. Owed by.
+     mp: "out"
+       -> "none"
+     ph: <<"map", "failed">>
+       -> <<"pause", "failed">>
+Then it goes back to step 14, and round again for ever.

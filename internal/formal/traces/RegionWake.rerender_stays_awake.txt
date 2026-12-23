@@ -12,6 +12,7 @@ It breaks FailureSaid.
      fx = [r1 |-> FALSE, r2 |-> FALSE]
      call = [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      checks = [r1 |-> 0, r2 |-> 0]
+     late_slot = [r1 |-> {}, r2 |-> {}]
      owed_say = [r1 |-> {}, r2 |-> {}]
      said = [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
      life = [r1 |-> "detached", r2 |-> "detached"]
@@ -21,6 +22,7 @@ It breaks FailureSaid.
      rr = [r1 |-> "none", r2 |-> "none"]
      hooked = [r1 |-> 0, r2 |-> 0]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     places = [r1 |-> {}, r2 |-> {}]
      dom = [r1 |-> "out", r2 |-> "out"]
      visit = [r1 |-> 0, r2 |-> 0]
      ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
@@ -39,29 +41,36 @@ It breaks FailureSaid.
      run_of: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
      run: [r1 |-> "none", r2 |-> "none"]
-       -> [r1 |-> "asking", r2 |-> "none"]
+       -> [r1 |-> "slot", r2 |-> "none"]
      hooked: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
-4. Asks.
+4. Slot comes.
+     run: [r1 |-> "slot", r2 |-> "none"]
+       -> [r1 |-> "asking", r2 |-> "none"]
+     places: [r1 |-> {}, r2 |-> {}]
+       -> [r1 |-> {1}, r2 |-> {}]
+5. Asks.
      run: [r1 |-> "asking", r2 |-> "none"]
        -> [r1 |-> "loading", r2 |-> "none"]
-5. Lands.
+6. Lands.
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
-6. Evaluated.
+7. Evaluated.
      call: [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      run: [r1 |-> "loading", r2 |-> "none"]
        -> [r1 |-> "landed", r2 |-> "none"]
-7. Takes.
+8. Takes.
      run: [r1 |-> "landed", r2 |-> "none"]
        -> [r1 |-> "queued", r2 |-> "none"]
-8. Gets turn.
+     places: [r1 |-> {1}, r2 |-> {}]
+       -> [r1 |-> {}, r2 |-> {}]
+9. Gets turn.
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]
      run: [r1 |-> "queued", r2 |-> "none"]
        -> [r1 |-> "mounting", r2 |-> "none"]
-9. Mounts.
+10. Mounts.
      app_of: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
      app: [r1 |-> FALSE, r2 |-> FALSE]
@@ -74,34 +83,34 @@ It breaks FailureSaid.
        -> [r1 |-> "island", r2 |-> "server"]
      run: [r1 |-> "mounting", r2 |-> "none"]
        -> [r1 |-> "returned", r2 |-> "none"]
-10. Effects run.
+11. Effects run.
      fx: [r1 |-> TRUE, r2 |-> FALSE]
        -> [r1 |-> FALSE, r2 |-> FALSE]
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r1", kind |-> "effects", v |-> 1, n |-> 1]
      mounts: [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
        -> [r1 |-> <<1, 0>>, r2 |-> <<0, 0>>]
-11. Effects return.
+12. Effects return.
      call: [r |-> "r1", kind |-> "effects", v |-> 1, n |-> 1]
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
-12. Settles.
+13. Settles.
      wake: [r1 |-> "waking", r2 |-> "cold"]
        -> [r1 |-> "awake", r2 |-> "cold"]
      run_of: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 0, r2 |-> 0]
      run: [r1 |-> "returned", r2 |-> "none"]
        -> [r1 |-> "none", r2 |-> "none"]
-13. Updates.
+14. Updates.
      renders: 0
        -> 1
      rr: [r1 |-> "none", r2 |-> "none"]
        -> [r1 |-> "queued", r2 |-> "none"]
-14. Renders.
+15. Renders.
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r1", kind |-> "render", v |-> 1, n |-> 1]
      rr: [r1 |-> "queued", r2 |-> "none"]
        -> [r1 |-> "none", r2 |-> "none"]
-15. Rendered.
+16. Rendered.
      broke: [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
        -> [r1 |-> <<TRUE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
      call: [r |-> "r1", kind |-> "render", v |-> 1, n |-> 1]
@@ -110,7 +119,7 @@ It breaks FailureSaid.
        -> [r1 |-> "gone", r2 |-> "server"]
      rr: [r1 |-> "none", r2 |-> "none"]
        -> [r1 |-> "caught", r2 |-> "none"]
-16. Caught.
+17. Caught.
      app: [r1 |-> TRUE, r2 |-> FALSE]
        -> [r1 |-> FALSE, r2 |-> FALSE]
      said: [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
