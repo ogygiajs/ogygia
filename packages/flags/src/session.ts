@@ -124,8 +124,6 @@ const BATCH = $machine<BATCH_STATES>()({
 });
 
 type Outcome = Extract<Step, { adapter: string }>['outcome'];
-/** What one adapter call answered a query: `read` names the request read a `request: false`
- *  adapter made in it, or is null. */
 type Called = { answer: Answer | undefined; outcome: Outcome; ms: number; read: string | null };
 
 /** A query waiting in a batch, and how it settles. */
@@ -134,8 +132,6 @@ export type Asked = {
 	settle: (r: Called) => void;
 };
 
-/** A `request: false` adapter's view of a call: its context and `io`, each read of the request
- *  noted in `read` (the first one named) and refused by `flags_adapter_read_request`. */
 type Guarded = { readonly ctx: EvalContext<never>; readonly io: AdapterIO; read: string | null };
 
 /** One batch: its machine and the queries it carries. */
