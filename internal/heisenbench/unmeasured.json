@@ -12459,6 +12459,14 @@
 		{
 			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
 			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > listen_at",
+			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > LiveState > painted_at",
+			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and region-orderings.test.ts (#774)"
 		}
 	]
 }
