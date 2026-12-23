@@ -187,9 +187,10 @@ export function hold(parent: Element): HeldLake[] {
 	return hosted_lakes_of(parent).map((lake) => ({ id: lake_key(lake), lake }));
 }
 
-/** After the hydrate: each lake `parent` holds now is settled and remembered, and the regions that
- *  waited on it run. A lake the hydrate created fresh (Svelte threw the server DOM away) takes the
- *  content of the one it held under that key. */
+/** After the hydrate: each lake `parent` holds now is settled, and the regions that waited on it run
+ *  (its kept copy was taken when it first connected, {@link on_frozen_connect}). A lake the hydrate
+ *  created fresh (Svelte threw the server DOM away) takes the content of the one it held under that
+ *  key. */
 export function release(parent: Element, held: HeldLake[]): void {
 	const by_key = new Map(held.map((h) => [h.id, h.lake]));
 	let found = 0;
@@ -206,11 +207,6 @@ export function release(parent: Element, held: HeldLake[]): void {
 			if (endpoint && !lake.getAttribute('endpoint')) lake.setAttribute('endpoint', endpoint);
 			while (was.firstChild) lake.appendChild(was.firstChild);
 		}
-		remember(lake, id, {
-			endpoint: lake.getAttribute('endpoint') || '',
-			when: lake.getAttribute('when') || 'load',
-			maxAgeMs: region_max_age_ms(lake)
-		});
 		if (!moved)
 			for (const r of lake.querySelectorAll('ogygia-region'))
 				(r as HTMLElement & { connectedCallback?(): void }).connectedCallback?.();
@@ -262,16 +258,15 @@ export function on_frozen_connect(el: HTMLElement, arm: LakeArm): boolean {
 		) {
 			warn('live_region_no_host', { id: el.getAttribute('entry') || id });
 		}
+		if (!region_is_vacant(el))
+			remember(el, id, {
+				endpoint: el.getAttribute('endpoint') || '',
+				when: el.getAttribute('when') || 'load',
+				maxAgeMs: region_max_age_ms(el)
+			});
 		if (unhosted(el)) {
 			lake_state.settle_lake(el);
-			if (!region_is_vacant(el)) {
-				remember(el, id, {
-					endpoint: el.getAttribute('endpoint') || '',
-					when: el.getAttribute('when') || 'load',
-					maxAgeMs: region_max_age_ms(el)
-				});
-				lake_state.initialized_lakes.add(id);
-			}
+			if (!region_is_vacant(el)) lake_state.initialized_lakes.add(id);
 		}
 		return true;
 	}

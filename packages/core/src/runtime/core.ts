@@ -1170,8 +1170,6 @@ class OgygiaRegion extends HTMLElement {
 		this.#arm_phase2();
 	}
 
-	/** This hole's answer, and the answers of the holes inside this region, go into the kept copy of
-	 *  every lake around them (a lake's refresh just took a new one, or a hole's answer just came). */
 	#keep_answers(): void {
 		for (const r of [this, ...this.querySelectorAll('ogygia-region')]) {
 			if (!(r instanceof OgygiaRegion) || is_frozen(r)) continue;

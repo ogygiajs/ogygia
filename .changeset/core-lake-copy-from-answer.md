@@ -2,4 +2,4 @@
 '@ogygia/core': patch
 ---
 
-A `remount="swr"` lake now keeps its refresh's server HTML as the copy its next remount paints, not its live DOM, so an island that woke before the refresh no longer makes that remount fail to hydrate.
+A `remount="swr"` or `remount="cache"` lake's kept copy is now always server HTML, its first markup or its refresh's answer with its holes' answers filled in, so a remount after an island inside it woke no longer fails to hydrate.
