@@ -182,6 +182,35 @@ describe('the answer path', () => {
 		);
 	});
 
+	it("an owner's inputs that throws is said, and the value gets no inputs", async () => {
+		const { owner, app } = header_owner();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		let inputs: unknown = 'not asked';
+		await serve(
+			{
+				vary: {
+					owners: [
+						ownerHandle({
+							...owner,
+							inputs: () => {
+								throw new Error('down');
+							}
+						})
+					]
+				}
+			},
+			() => {
+				inputs = app().inputs('t:x', 'a');
+			}
+		);
+		const said = warn.mock.calls.map((c) => String(c[0]));
+		warn.mockRestore();
+		expect(inputs).toBeUndefined();
+		expect(said.some((s) => s.includes('plugin_hook_failed') && s.includes('t: inputs'))).toBe(
+			true
+		);
+	});
+
 	it('a keyed vary read after public headers left is said, naming the vary and the cache-control', async () => {
 		const { owner, app } = header_owner();
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -225,5 +254,12 @@ describe('the answer path', () => {
 		const a = ownerHandle({ prefix: 'x:' });
 		const b = ownerHandle({ prefix: 'x:y' });
 		expect(() => handle({ vary: { owners: [a, b] } })).toThrow(/vary_owner_twice/);
+	});
+
+	it('an owner not made with ownerHandle is refused when the handle is made, naming its prefix', () => {
+		const copied = { ...ownerHandle({ prefix: 'x:' }) };
+		expect(() => handle({ vary: { owners: [copied] } })).toThrow(
+			/vary_owner_unknown.*x:|x:.*vary_owner_unknown/s
+		);
 	});
 });

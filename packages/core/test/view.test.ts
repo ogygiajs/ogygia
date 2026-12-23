@@ -380,6 +380,21 @@ describe('edge hits from the CDN’s logs', () => {
 		expect(await ingest.ingest([hit({ cookies: cookie_f('bold') })])).toBe(0);
 	});
 
+	it('an owner whose recompute throws exposes nothing of its vary, is said once, and the ingest goes on', async () => {
+		const told: Told[] = [];
+		const down: VaryOwner = {
+			...owner(told),
+			recompute: () => {
+				throw new Error('the owner is down');
+			}
+		};
+		const { ingest } = ingest_with(told, { owners: [down] });
+		const hits = [hit({ cookies: cookie_f('bold') }), hit({ cookies: cookie_f('bold') })];
+		expect(await ingest.ingest(hits)).toBe(0);
+		expect(told).toHaveLength(0);
+		expect(said('plugin_hook_failed')).toBe(1);
+	});
+
 	it('a record the CDN dropped is counted and said with view_record_lost, never a silent zero', async () => {
 		const { ingest } = ingest_with([]);
 		await ingest.ingest([], { lost: 2 });

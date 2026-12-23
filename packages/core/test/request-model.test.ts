@@ -3,7 +3,7 @@
 // (server/request-model.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { facts_of } from '../src/plugin/facts.ts';
-import { OwnerRegistry, ownerHandle, owner_of } from '../src/plugin/owners.ts';
+import { OwnerRegistry, ownerHandle, owner_of, request_cookies } from '../src/plugin/owners.ts';
 import { ReadSet, set_vary_keyed } from '../src/plugin/reads.ts';
 import type { VaryOwner } from '../src/plugin/vary.ts';
 import { vidLine } from '../src/edge-cookie.ts';
@@ -120,6 +120,12 @@ describe('the owner registry', () => {
 		expect(handle.prefix).toBe('p:');
 		expect(owner_of({ prefix: 'p:' } as never)).toBeUndefined();
 	});
+
+	it('a cookie whose value does not decode is read as it came, as Kit reads it', () => {
+		const cookies = request_cookies(req('https://app.test/p', { cookie: 'a=100%; b=%41' }));
+		expect(cookies.get('a')).toBe('100%');
+		expect(cookies.get('b')).toBe('A');
+	});
 });
 
 describe("the read set's varies", () => {
@@ -189,6 +195,19 @@ describe('the verdict', () => {
 			const res = answer(event, new Response('page'));
 			expect(res.headers.get('cache-control')).toBe('private, no-store');
 		}
+	});
+
+	it('a second answer to the same request goes out as it was: only the first carries the verdict', () => {
+		model();
+		const request = req();
+		app_vary(request, 'u:x');
+		const event = { request, url: new URL(request.url) } as unknown as RequestEvent;
+		expect(answer(event, new Response('page')).headers.get('cache-control')).toBe(
+			'private, max-age=0'
+		);
+		const again = new Response('again', { headers: { 'cache-control': 'public, s-maxage=3600' } });
+		expect(answer(event, again)).toBe(again);
+		expect(again.headers.get('cache-control')).toBe('public, s-maxage=3600');
 	});
 
 	it('a per-visitor answer the app made public leaves private, max-age=0, its targeted fields dropped', () => {

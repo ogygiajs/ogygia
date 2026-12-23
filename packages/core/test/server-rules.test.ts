@@ -6,7 +6,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flights, scope } from '@ogygia/machine';
 import { install_server_rules, note_response_end, server_rules } from '../src/server/rules.ts';
-import { own_response } from '../src/plugin/request-scope.ts';
+import { end_request_scope, own_response, request_scope } from '../src/plugin/request-scope.ts';
+import { OwnerRegistry } from '../src/plugin/owners.ts';
+import { set_vary_keyed } from '../src/plugin/reads.ts';
+import { app_vary, browser_owner } from '../src/server/request-model.ts';
 import { note_per_visitor } from '../src/plugin/facts.ts';
 import { inRequest } from '../src/plugin/testing.ts';
 import { cached_render, render_cache_get, render_cache_key } from '../src/server/render-cache.ts';
@@ -92,5 +95,30 @@ describe('server rules', () => {
 		expect(html).toBe('<p>b</p>');
 		expect(render_cache_get(render_cache_key('rule', '{}', ''))).toBe(null);
 		expect(server_rules.broken()).toEqual([]);
+	});
+
+	it('a request that read a keyed vary and ended unanswered breaks the rule, unless its visitor left', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		new OwnerRegistry({
+			owners: [{ prefix: 'f:', recompute: () => 'a' }],
+			browser: browser_owner(),
+			opted: true
+		}).install();
+		const leaving = new AbortController();
+		const left = new Request('https://app.test/left', { signal: leaving.signal });
+		app_vary(left, 'f:x', 'a');
+		request_scope(left);
+		leaving.abort();
+		await tick(5);
+		expect(server_rules.broken().map((b) => b.code)).not.toContain('rule_answer_not_owned');
+		const unanswered = new Request('https://app.test/unanswered');
+		app_vary(unanswered, 'f:x', 'a');
+		end_request_scope(request_scope(unanswered));
+		await tick(5);
+		expect(server_rules.broken()).toContainEqual({
+			code: 'rule_answer_not_owned',
+			detail: '/unanswered read f:x'
+		});
+		set_vary_keyed(null);
 	});
 });

@@ -12,11 +12,18 @@ const VIEW = 'x-ogygia-view';
 /** Each request the page made, with the view id it carried (`null`: none). */
 const asked: Array<{ path: string; method: string; view: string | null }> = [];
 let pages: Record<string, string> = {};
+/** While true, each request fails in the network. */
+let failing = false;
 const real_fetch = window.fetch;
 window.fetch = async (input, init) => {
 	const request = new Request(input, init);
 	const url = new URL(request.url);
 	asked.push({ path: url.pathname, method: request.method, view: request.headers.get(VIEW) });
+	if (failing) {
+		// (a network that fails a moment later, as a dropped connection does)
+		await new Promise((r) => setTimeout(r, 20));
+		throw new TypeError('Failed to fetch');
+	}
 	const page = pages[url.pathname];
 	if (page !== undefined)
 		return new Response(
@@ -33,7 +40,8 @@ const { start_hole } = await import('../../src/runtime/hole-fetch.ts');
 const { streamFrames } = await import('../../src/runtime/frame-nav.ts');
 const { early_holes_head } = await import('../../src/early-holes-head.ts');
 const { adopt_early_holes } = await import('../../src/runtime/early-holes.ts');
-const { _reset } = await import('../_frames.ts');
+const { _reset, ensure } = await import('../_frames.ts');
+const { frameAddress } = await import('../../src/frame.ts');
 init(link_boot());
 const nav = await import('../../src/runtime/router-nav.ts');
 const { SpaRouter } = await import('../../src/runtime/router.ts');
@@ -146,4 +154,30 @@ test('a prefetch carries a view id of its own and leaves the view shown now as i
 	expect(view_link().id()).toBe(now);
 	await start_hole(ep('p1'));
 	expect(asked.at(-1)!.view).toBe(now);
+});
+
+test("a hole's fetch that fails in the network carries the view, and its failure is its caller's", async () => {
+	failing = true;
+	try {
+		await expect(start_hole(ep('f1'))).rejects.toThrow('Failed to fetch');
+	} finally {
+		failing = false;
+	}
+	expect(asked.at(-1)!.view).toBe(view_link().id());
+});
+
+test('a hole the head starts whose request fails hands that failure to the hole that joins it', async () => {
+	failing = true;
+	const visit = scope();
+	try {
+		start_early([ep('f2')]);
+		adopt_early_holes(lifeOf(visit));
+		const own = vi.fn(async () => 'own');
+		const err = await ensure(frameAddress(ep('f2')), own).catch((e: unknown) => e);
+		expect(String(err)).toMatch(/Failed to fetch/);
+		expect(own).not.toHaveBeenCalled();
+	} finally {
+		failing = false;
+		visit.close();
+	}
 });
