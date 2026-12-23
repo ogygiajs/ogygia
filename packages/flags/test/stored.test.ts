@@ -47,7 +47,7 @@ describe('og-a (§9.2)', () => {
 		expect(kept.map((x) => x.name)).toEqual(['b', 'c']);
 	});
 
-	test('a jar writes once, ages entries out and cleans names the complete catalog lacks', () => {
+	test('a jar writes once, ages entries out and keeps names no flag declares', () => {
 		const now = 2900 * 7 * 86_400_000;
 		const week = week_of(now);
 		const c = stored_config({ secret: 's' });
@@ -63,22 +63,16 @@ describe('og-a (§9.2)', () => {
 		const jar = new Jar(c, raw);
 		jar.set('hero', 'bold', 0, week);
 		const metric = vi.fn();
-		const line = jar.line(now, new Set(['hero', 'keep']), new Map([['hero', 0]]), true, metric);
+		const line = jar.line(now, new Map([['hero', 0]]), true, metric);
 		expect(line).not.toBeNull();
 		const p = decode(line!.value, ['s']);
-		expect(p.state === 'ok' && [...p.entries.keys()].sort()).toEqual(['cms:a1', 'hero', 'keep']);
+		expect(p.state === 'ok' && [...p.entries.keys()].sort()).toEqual([
+			'cms:a1',
+			'gone',
+			'hero',
+			'keep'
+		]);
 		expect(metric).toHaveBeenCalledOnce();
-	});
-
-	test('cleanup drops nothing while the catalog is incomplete (#110)', () => {
-		const now = 2900 * 7 * 86_400_000;
-		const week = week_of(now);
-		const c = stored_config({ secret: 's' });
-		const jar = new Jar(c, encode([e('unvisited', 'x', week)], 's'));
-		jar.set('hero', 'bold', 0, week);
-		const line = jar.line(now, null, new Map(), true, () => {});
-		const p = decode(line!.value, ['s']);
-		expect(p.state === 'ok' && p.entries.has('unvisited')).toBe(true);
 	});
 
 	test('an entry recorded in this request is never dropped by the bound, even on a tie it would lose by name', () => {
@@ -87,14 +81,14 @@ describe('og-a (§9.2)', () => {
 		const c = stored_config({ secret: 's', maxEntries: 2 });
 		const jar = new Jar(c, encode([e('b', 'treat', week), e('x', 'treat', week)], 's'));
 		jar.set('a', 'control', 0, week);
-		const line = jar.line(now, null, new Map([['a', 0]]), true, () => {});
+		const line = jar.line(now, new Map([['a', 0]]), true, () => {});
 		const p = decode(line!.value, ['s']);
 		expect(p.state === 'ok' && [...p.entries.keys()].sort()).toEqual(['a', 'x']);
 	});
 
 	test('no record, no line', () => {
 		const jar = new Jar(stored_config({ secret: 's' }), undefined);
-		expect(jar.line(0, null, new Map(), true, () => {})).toBeNull();
+		expect(jar.line(0, new Map(), true, () => {})).toBeNull();
 	});
 
 	test('stored() without a defined secret is flags_secret_missing', () => {

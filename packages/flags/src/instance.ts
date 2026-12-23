@@ -467,14 +467,6 @@ export class FlagsInstance implements Inst {
 			if (!this.tracked.has(m)) warn('flags_metric_untracked', { metric: m });
 	}
 
-	/** The complete catalog's names, or null while the members load is incomplete. */
-	async complete_names(): Promise<ReadonlySet<string> | null> {
-		const m = await this.members();
-		return m.state === 'complete' ? new Set(this.decls.keys()) : null;
-	}
-
-	#complete_now: ReadonlySet<string> | null = null;
-
 	async read_decisions(
 		event: { request: Request },
 		members: Readonly<Record<string, object | undefined>>,
@@ -524,8 +516,7 @@ export class FlagsInstance implements Inst {
 			warn('flags_read_after_end', { id: this.id });
 			return decls.map((d) => s.peek(d.name) ?? s.floor_only(d));
 		}
-		const m = await s.members();
-		this.#complete_now = m.state === 'complete' ? new Set(this.decls.keys()) : null;
+		await s.members();
 		const got = await Promise.all(decls.map((d) => s.decide(d)));
 		for (const d of decls)
 			if (d.kind === 'assignment') {
@@ -726,7 +717,7 @@ export class FlagsInstance implements Inst {
 			}
 			jar?.set(name, d.variant, d.revision, week);
 		}
-		const line = jar?.line(s.now, this.#complete_now, decided_rev, this.dev, (bytes, entries) =>
+		const line = jar?.line(s.now, decided_rev, this.dev, (bytes, entries) =>
 			this.metric({ kind: 'cookie', bytes, entries })
 		);
 		if (line) lines.push(line);

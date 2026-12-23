@@ -67,9 +67,9 @@ How it's bounded:
 
 An entry decided in this request is never dropped by the bound. When the bound drops one, the server logs [`flags_cookie_full`](/e/flags_cookie_full) once.
 
-Entries for flags you've deleted get cleaned up. Cleanup drops an entry only when its name is not in the app's complete catalog, never because its route has not loaded yet. To know the whole catalog from the first request, the instance loads every module that declares flags before its first decision.
+An entry for a flag you've deleted stays until it ages out. The cookie doesn't say whether a name was a declared flag or an assignment, and an assignment can take any name, `exp/hero` as much as `cms:hero`. So no entry is dropped just because no flag declares its name: a running assignment would lose its visitors. A deleted flag's entry is never stamped again, so it drops after `idleWeeks`, and before any other entry when the cookie is full.
 
-That load has two edge cases. `catalog()` awaited inside a declaring module's own evaluation throws `flags_catalog_in_declaration`. `catalog()` never hangs: a load that cannot finish settles at its bound and names the modules still evaluating.
+`catalog()` and `changes` still need the whole catalog. To know it from the first request, the instance loads every module that declares flags before its first decision. That load has two edge cases. `catalog()` awaited inside a declaring module's own evaluation throws `flags_catalog_in_declaration`. `catalog()` never hangs: a load that cannot finish settles at its bound and names the modules still evaluating.
 
 ## Pure flags: decided at an edge {#pure-flags}
 

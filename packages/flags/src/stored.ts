@@ -179,13 +179,11 @@ export class Jar {
 		this.#sets.set(name, { name, variant, revision, week });
 	}
 
-	/** The `og-a` line, if the payload changed. `catalog`: the instance's complete catalog (null
-	 *  while incomplete: cleanup drops nothing). `decided`: names decided this chain, by revision.
-	 *  "Cleanup drops an entry only when its name is not in the app's complete catalog, never because
-	 *  its route has not loaded yet." */
+	/** The `og-a` line, if the payload changed. `decided`: names decided this chain, by revision.
+	 *  No entry drops for its name: `og-a` holds no kind, and an assignment may take any entry name,
+	 *  so a deleted flag's entry ages out like any other. */
 	line(
 		now: number,
-		catalog: ReadonlySet<string> | null,
 		decided: ReadonlyMap<string, number>,
 		dev: boolean,
 		metric: (bytes: number, entries: number) => void
@@ -198,9 +196,7 @@ export class Jar {
 		for (const [name, e] of this.#sets) next.set(name, e);
 		const week = week_of(now);
 		for (const [name, e] of next) {
-			const declared = !name.includes(':');
-			if (declared && catalog !== null && !catalog.has(name)) next.delete(name);
-			else if (decided.has(name) && decided.get(name) !== e.revision) next.delete(name);
+			if (decided.has(name) && decided.get(name) !== e.revision) next.delete(name);
 			else if (week - e.week > this.config.idleWeeks) next.delete(name);
 		}
 		const kept = bound([...next.values()], this.config, new Set(this.#sets.keys()));

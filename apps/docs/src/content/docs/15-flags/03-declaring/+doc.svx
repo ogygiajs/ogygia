@@ -195,7 +195,7 @@ A namespace is `[a-z0-9@._/-]`, up to 64 characters, and it has `layer` too. A `
 
 `await flags.catalog()` lists every member the app declares on the instance, each as a `FlagInfo`. A `FlagInfo` has the member's name, vary name, kind, variants, revision, `sticky`, `keep`, identity, layer lanes, schedule, traffic, weights, holdouts, metrics, whether it's pure, and its description and owner.
 
-The catalog is complete from the very first request, whichever routes the process has loaded so far. The flags plugin finds every module that declares members and serves one module that imports them all, and the instance loads it before its first decision. That's what lets `og-a` cleanup, `changes` and the [catalog checks](/docs/flags/testing#catalog-checks) see every flag. It also means two rules:
+The catalog is complete from the very first request, whichever routes the process has loaded so far. The flags plugin finds every module that declares members and serves one module that imports them all, and the instance loads it before its first decision. That's what lets `changes` and the [catalog checks](/docs/flags/testing#catalog-checks) see every flag. It also means two rules:
 
 - Declare members at a module's top level. A member declared where the plugin can't see it, such as inside a function called later, fails with [`flags_member_unbuilt`](/e/flags_member_unbuilt). The dev server throws, and production warns.
 - Don't await `catalog()` at the top level of a declaring module, because it would wait for itself. It throws [`flags_catalog_in_declaration`](/e/flags_catalog_in_declaration) instead, naming the modules still loading.
