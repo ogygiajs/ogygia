@@ -53,6 +53,9 @@ import type {
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan, told_in_part } =
 	await import('../../../internal/formal/src/rigs.ts');
+/** A plan as the browser rigs' worker gets it: read from its disk cache when the formal area is
+ *  unchanged, drawn and kept there when not. */
+export const { plan_for } = await import('../../../internal/formal/src/rig-worker.ts');
 
 export const NAME = 'VaryTree';
 /** One tick of the design, in ms. */

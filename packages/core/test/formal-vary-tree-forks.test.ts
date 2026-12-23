@@ -1,13 +1,15 @@
 /**
  * The design VaryTree walked from where each planted bug forks, at that bug's sizes: too long for
- * one run, so the `formal-rig` job (e2e.yml) walks it in parts, each the forks of every `n`th
- * planted bug (`OGYGIA_FORMAL_RIG_SHARD`, `<i>/<n>`; one run walks them all): most of a part's time
- * is drawing its bugs' graphs.
+ * one run, so the `formal-vary-tree-rig` job (e2e.yml) walks it in parts, each the forks of every
+ * `n`th planted bug (`OGYGIA_FORMAL_RIG_SHARD`, `<i>/<n>`; one run walks them all). Each bug is its
+ * own test with its own budget; together they walk every fork the bugs of the part add. Drawing a
+ * bug's graph is most of its time, so each plan is kept on disk (`plan_for`) and a run over an
+ * unchanged formal area draws none.
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
 	NAME,
-	rig_clean_plans,
+	plan_for,
 	rig_setup,
 	rig_teardown,
 	told_in_part,
@@ -20,14 +22,11 @@ afterAll(rig_teardown);
 
 const BUGS = told_in_part(NAME, process.env.OGYGIA_FORMAL_RIG_SHARD ?? '1/1');
 
-it.runIf(BUGS.length > 0)(
-	"the code takes every step of the design at each planted bug's sizes, from where the bugs fork",
-	async () => {
-		const plans = rig_clean_plans(NAME, BUGS) as unknown as Plan[];
+for (const bug of BUGS)
+	it(`the code takes every step of the design from where ${bug} forks, at its sizes`, async () => {
+		const plans = plan_for({ name: NAME, clean: [bug] }) as Plan[];
 		expect(plans.length).toBeGreaterThan(0);
 		const differed: string[] = [];
 		for (const plan of plans) differed.push(...(await walks(plan, true)));
 		expect(differed).toEqual([]);
-	},
-	1_800_000
-);
+	}, 600_000);
