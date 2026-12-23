@@ -175,10 +175,11 @@ describe('the walk', () => {
 		const p: EdgeNode = { name: 'f', sources: [pure], hash: 'h', bypass: [] };
 		const keys: string[] = [];
 		const seen = (_p: unknown, key: string) => (keys.push(key), split(_p, key));
-		for (const cookies of <Record<string, string>[]>[
+		const rows: Record<string, string>[] = [
 			{ 'og-vid': 'kept-by-browser-b' },
 			{ 'og-vid': 'kept-by-browser-b', ok: 'no' }
-		]) {
+		];
+		for (const cookies of rows) {
 			const w = await walk(request(cookies), tree({ 0: p, 1: 'leaf' }), {
 				programs: { split: seen },
 				maxWalk: 4
