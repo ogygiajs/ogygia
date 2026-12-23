@@ -86,7 +86,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 Some content shows up on many pages: a promo banner, a pricing table, the site's footer links. Listing every path that shows it is brittle. Instead, declare the function that loads it as a *data source* with `import.meta.og.source()`, and clear by the function and its arguments.
 
-The macro wraps the function and gives it back unchanged to its callers. Each time a render that may be stored calls it, the page notes a receipt for that function and those arguments. `postrender.invalidate(getDoc, ['promo'])` then clears exactly the pages whose render called `getDoc('promo')`, at the store and at every edge, however many there are.
+The macro wraps the function and gives it back unchanged to its callers. Each time a render that may be stored calls it, the page notes a receipt for that function and those arguments. `postrender.invalidate(getDoc, ['promo'])` then clears exactly the pages whose render called `getDoc('promo')`, at the store and at every edge, however many there are. The Workers KV store is the one exception: it can also clear a page whose earlier render called `getDoc('promo')` and whose latest one didn't, until that page's TTL ends.
 
 ```ts title=src/lib/server/cms.ts
 export type Doc = { title: string; html: string };

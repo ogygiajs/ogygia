@@ -137,6 +137,12 @@ function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
 	return s.cph === 'idle' && ph.every((p) => p === 'idle' || p === 'done');
 }
 
+/** TagIndex: no GET out and no clear's take out. */
+function tag_index_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const pph = s.pph as string[];
+	return s.rph === 'idle' && pph.every((p) => p === 'idle' || p === 'done');
+}
+
 /** QueueRules: every job pushed, no start running and no resume due at once: nothing of the
  *  queue's is half done, and a drain a planted bug left running is seen at a push. */
 function queue_rules_rests(s: Readonly<Record<string, unknown>>): boolean {
@@ -3489,6 +3495,88 @@ export const MODELS: readonly Model[] = [
 			test: 'packages/postrender/test/formal-stored-page.test.ts',
 			apart: 'packages/postrender/test/formal-stored-page-apart.test.ts',
 			unseen: {}
+		}
+	},
+	{
+		name: 'TagIndex',
+		code: [
+			'packages/postrender/src/registry.ts',
+			'packages/postrender/src/server.ts',
+			'packages/postrender/src/adapters/tag-index.ts',
+			'packages/postrender/src/adapters/cloudflare-kv.ts'
+		],
+		states: 8967,
+		constants: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
+		invariants: ['NotBefore', 'NotKept', 'Filed', 'OnlyItsPages'],
+		properties: [],
+		liveness: ['Answered', 'Settles'],
+		bugs: [
+			{
+				name: 'failed_put_kept',
+				breaks: 'NotKept',
+				what: 'a render a clear by source ended while its put was out keeps its page stored when the put fails after it landed (the connection drops after the script ran): nothing takes it back out, and a GET after the clear answered is served the page from before it'
+			},
+			{
+				name: 'old_tags_kept',
+				breaks: 'OnlyItsPages',
+				what: 'a put files the page under the sources its render read and leaves it in the tag sets of the sources an earlier render read, so a clear of a source the stored page no longer reads clears it'
+			},
+			{
+				name: 'page_before_tags',
+				breaks: 'Filed',
+				what: "a put writes the page before it files it under its source's tag, so a put that fails between the two leaves a page no clear of that source reaches, served after the clear answered"
+			},
+			{
+				name: 'unfiled',
+				breaks: 'Filed',
+				what: 'a put stores the page without filing it under the source its render read, so a clear of that source misses it'
+			},
+			{
+				name: 'no_stale',
+				breaks: 'NotBefore',
+				what: 'a clear by source leaves the render in flight open, so it stores the page from before the clear once the clear answered, and the next GET is served that'
+			},
+			{
+				name: 'stale_kept',
+				breaks: 'NotKept',
+				what: 'a render a clear by source ended while its put was out keeps its page stored once the put answers, instead of taking it back out'
+			},
+			{
+				name: 'take_keeps_pages',
+				breaks: 'NotBefore',
+				what: "a clear's take deletes the tag's set and leaves the pages filed under it stored, so a GET after the clear answered is served the page from before it"
+			},
+			{
+				name: 'publish_unanswered',
+				breaks: 'Settles',
+				what: 'a clear by source never answers once its take answered'
+			},
+			{
+				name: 'back_unanswered',
+				breaks: 'Answered',
+				what: "a render's take-back never answers, so the GET that rendered it is never answered"
+			}
+		],
+		today: [
+			{ bug: 'failed_put_kept', issue: 3083 },
+			{ bug: 'old_tags_kept', issue: 3086 },
+			{
+				bug: 'page_before_tags',
+				issue: 3084,
+				note: "the Workers KV store's put (cloudflare-kv.ts): the rig's store puts through a real CloudflareKvStore over a namespace of the rig's own, and gets, takes and takes back through the ValkeyStore over the same keys, so the Valkey store's one-script put is not walked"
+			}
+		],
+		rig: {
+			sizes: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
+			rests: tag_index_rests,
+			test: 'packages/postrender/test/formal-tag-index.test.ts',
+			apart: 'packages/postrender/test/formal-tag-index-apart.test.ts',
+			unseen: {
+				publish_unanswered:
+					"it only takes the clear's answer away; the rig's own walks compare every clear's answer at every step",
+				back_unanswered:
+					"it only takes the take-back's answer away; the rig's own walks compare the GET's answer at every step"
+			}
 		}
 	},
 	{
