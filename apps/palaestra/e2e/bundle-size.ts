@@ -508,8 +508,8 @@ async function answering(url: string, said: () => string): Promise<void> {
 	throw new Error(`bundle-size: ${url} never answered\n${said()}`);
 }
 
-/** Builds the app in the working folder: `vite build` with `strip()` (./_build-app.ts). */
-const BUILD_APP = fileURLToPath(new URL('./_build-app.ts', import.meta.url));
+/** The size pages' Vite config: the app's own, plus `strip()` (./_size-vite.config.ts). */
+const SIZE_CONFIG = fileURLToPath(new URL('./_size-vite.config.ts', import.meta.url));
 
 async function measure_page(
 	app: string,
@@ -519,7 +519,11 @@ async function measure_page(
 ): Promise<{ total: Size; responses: number; hash: string }> {
 	const env = { ...process.env, ...build_env };
 	delete env.OGYGIA_E2E_OUT_DIR;
-	const built = spawnSync(process.execPath, [BUILD_APP], { cwd: app, env, encoding: 'utf8' });
+	const built = spawnSync('pnpm', ['exec', 'vite', 'build', '--config', SIZE_CONFIG], {
+		cwd: app,
+		env,
+		encoding: 'utf8'
+	});
 	if (built.status !== 0)
 		throw new Error(`bundle-size: ${app} did not build:\n${built.stdout}${built.stderr}`);
 	const port = await free_port();
