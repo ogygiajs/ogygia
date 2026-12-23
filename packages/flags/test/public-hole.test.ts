@@ -28,7 +28,7 @@ vi.mock('ogygia:server/server-manifest', () => ({
 		regions: {
 			[HOLE]: async () => {
 				const { get_request_event } = (await import('ogygia:server' as string)) as {
-					get_request_event(): unknown;
+					get_request_event: () => unknown;
 				};
 				return {
 					default: ($$renderer: { push(s: string): void }) => {
@@ -48,10 +48,16 @@ vi.mock('ogygia:server/server-manifest', () => ({
 }));
 
 const { with_request_store } = (await import('@sveltejs/kit/internal/server' as string)) as {
-	with_request_store<T>(store: unknown, fn: () => T): T;
+	with_request_store: <T>(store: unknown, fn: () => T) => T;
 };
 const { mint_server_region } = (await import(`${CORE}/region-endpoint.ts`)) as {
-	mint_server_region(id: string, props: object, ttl: number, wakes: boolean, smax: number): string;
+	mint_server_region: (
+		id: string,
+		props: object,
+		ttl: number,
+		wakes: boolean,
+		smax: number
+	) => string;
 };
 
 afterEach(() => {
