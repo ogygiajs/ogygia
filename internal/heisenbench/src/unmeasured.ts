@@ -17,7 +17,7 @@
  *
  * An exemption is `{ "id": "packages/core/src/x.ts > fn", "reason": "why nothing can measure it" }`.
  * One whose id names no function any more fails the gate too, and so do two with one id (Heisenbench's
- * rule; ./stale.ts `unmatched_exemptions`). An id names a function, its place, or the call or class it
+ * rule, its report's `exemptions.unmatched`). An id names a function, its place, or the call or class it
  * sits in, never a file alone.
  *
  * With `--base`, the gate runs only what can change its verdict (./scope.ts): the inventories

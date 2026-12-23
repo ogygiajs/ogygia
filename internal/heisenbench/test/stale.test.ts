@@ -3,7 +3,8 @@
 // place it piles up. The gate lists them and fails until they are taken out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gate_markdown, ids_gate, unmatched_exemptions, type GateReport } from '../src/stale.ts';
+import { gate } from '../src/coverage.ts';
+import { gate_markdown, ids_gate, type GateReport } from '../src/stale.ts';
 
 /** A function as `inventory` lists it, at `line` of its module. */
 const at = (id: string, line = 1) => {
@@ -80,8 +81,8 @@ test('an exemption of the call a new function sits in covers it', () => {
 	assert.deepEqual(new_ids(['a.ts > table:0~3fa9c2 > run'], [], [ex('a.ts > table:0')]), []);
 });
 
-/** A gate report (gate.json) over `ids`, the ones in `measured` measured by a bench, with `exempt`
- *  sorted as Heisenbench 0.6 sorts them. */
+/** A gate report (gate.json) over `ids`, the ones in `measured` measured by a bench, as Heisenbench's
+ *  own gate makes it. */
 function report_of(
 	ids: string[],
 	measured: string[],
@@ -89,32 +90,11 @@ function report_of(
 ): GateReport {
 	const all = ids.map((id, i) => ({
 		...at(id, i + 1),
-		sources: measured.includes(id) ? (['bench'] as const).slice() : [],
+		sources: measured.includes(id) ? (['bench'] as ('bench' | 'recorded')[]) : [],
 		reason: measured.includes(id) ? null : ('never ran' as const),
 		test_calls: 0
 	}));
-	const unmeasured = all.filter((f) => f.reason !== null);
-	const named = new Set(ids);
-	const used = exempt.filter((e) =>
-		unmeasured.some((f) => f.id === e.id || f.id.startsWith(`${e.id} > `))
-	);
-	const rest = exempt.filter((e) => !used.includes(e));
-	return {
-		functions: all.length,
-		measured: all.length - unmeasured.length,
-		new_unmeasured: [],
-		old_unmeasured: unmeasured.filter((f) => !used.some((e) => f.id.startsWith(e.id))),
-		exempted: [],
-		exemptions: {
-			measured: rest.filter((e) => named.has(e.id)),
-			unmatched: rest.filter((e) => !named.has(e.id)),
-			unknown: []
-		},
-		unreadable: [],
-		unmeasured_contracts: [],
-		pass: true,
-		all
-	};
+	return { ...gate(all, null, exempt), all };
 }
 
 test('an exemption of the call a function sits in, every function under it measured, is measured now: never one that names nothing', () => {
@@ -123,18 +103,13 @@ test('an exemption of the call a function sits in, every function under it measu
 		['a.ts > trustedFlights:0~3fa9c2 > run'],
 		[ex('a.ts > trustedFlights:0'), ex('a.ts > gone')]
 	);
-	// (what Heisenbench 0.6 itself says: both name nothing)
+	const view = gate_markdown(g, false);
 	assert.deepEqual(
-		g.exemptions.unmatched.map((e) => e.id),
-		['a.ts > trustedFlights:0', 'a.ts > gone']
-	);
-	const { unmatched, measured } = unmatched_exemptions(g);
-	assert.deepEqual(
-		unmatched.map((e) => e.id),
+		view.unmatched.map((e) => e.id),
 		['a.ts > gone']
 	);
 	assert.deepEqual(
-		measured.map((e) => e.id),
+		g.exemptions.measured.map((e) => e.id),
 		['a.ts > trustedFlights:0']
 	);
 });

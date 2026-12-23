@@ -261,8 +261,8 @@ catalogs:
       specifier: ^4.10.2
       version: 4.10.2
     heisenbench:
-      specifier: ^0.6.0
-      version: 0.6.0
+      specifier: ^0.6.1
+      version: 0.6.1
     jsdom:
       specifier: 30.1.3
       version: 30.1.3
@@ -1201,7 +1201,7 @@ importers:
         version: 26.1.2
       heisenbench:
         specifier: 'catalog:'
-        version: 0.6.0(playwright@1.62.1)(svelte@5.57.3)(typescript@6.0.3)
+        version: 0.6.1(playwright@1.62.1)(svelte@5.57.3)(typescript@6.0.3)
       svelte:
         specifier: 'catalog:'
         version: 5.57.3
@@ -6237,8 +6237,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  heisenbench@0.6.0:
-    resolution: {integrity: sha512-hqBbXAbQlYhYNLMHaS0qCfbXFhhAQMV2uGO/THc8T0FeOdw1V3p9u/YLetv9bnQn8QYaDjP2K8NmPOod4VjCag==}
+  heisenbench@0.6.1:
+    resolution: {integrity: sha512-XKC1CDkCNlIdVvj5G/eY1cIYM6G9K1WZsS2q6UK2yD2lr5XLAWu9qhIPxVTrPM1KMud4ItWGbrWKzBsLCe0gAA==}
     engines: {node: '>=26.4'}
     hasBin: true
     peerDependencies:
@@ -11288,7 +11288,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  heisenbench@0.6.0(playwright@1.62.1)(svelte@5.57.3)(typescript@6.0.3):
+  heisenbench@0.6.1(playwright@1.62.1)(svelte@5.57.3)(typescript@6.0.3):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@jridgewell/trace-mapping': 0.3.31
