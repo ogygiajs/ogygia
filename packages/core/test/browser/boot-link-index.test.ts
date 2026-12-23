@@ -9,7 +9,7 @@ import * as index from '../../src/runtime/boot-link-index.ts';
 import { morph_children, sync_attributes } from '../../src/runtime/morph.ts';
 import { hold, release, settle_in } from '../../src/runtime/lakes.ts';
 import { arm_form_restore, snapshot_forms } from '../../src/runtime/form-continuity.ts';
-import { peek, stream, subscribe } from '../../src/runtime/frames.ts';
+import { peek, stream, subscribe, ticket } from '../../src/runtime/frames.ts';
 import { fragment_target, jump_to_hash } from '../../src/runtime/router.ts';
 import { resolve_address } from '../../src/runtime/interaction.ts';
 import { wire_codec } from '../../src/runtime/wire-on-use.ts';
@@ -125,6 +125,7 @@ test('each place in the boot link holds the helper its number names', () => {
 		L_FORMS_RESTORE: arm_form_restore,
 		L_FRAMES_SUBSCRIBE: subscribe,
 		L_FRAMES_PEEK: peek,
+		L_FRAMES_TICKET: ticket,
 		L_FRAMES_STREAM: stream,
 		L_ROUTER: 1,
 		L_JUMP_TO_HASH: jump_to_hash,

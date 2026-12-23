@@ -12,7 +12,7 @@ import {
 } from '@ogygia/machine';
 import { plainFlights, say } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
-import { frameAddress } from '../frame.ts';
+import { frameAddress, older_by } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
 import {
 	OG_FP,
@@ -101,7 +101,7 @@ import {
 	region_hydrate_schedule,
 	region_schedule
 } from './region-attrs.ts';
-import type { LiveLink, LiveTick } from './live-program.ts';
+import type { LiveArrival, LiveLink, LiveTick } from './live-program.ts';
 import type { WakeLink } from './hydrate-core.ts';
 import {
 	frames,
@@ -1511,25 +1511,18 @@ class OgygiaRegion extends HTMLElement {
 	 */
 	async applyLive(desc: LiveTick): Promise<void> {
 		if (!(HAS & F_FRAMES) || !(HAS & F_LIVE)) return say_program_missing(desc.id, 'live');
-		// @why a static tick shows what its address's store holds, so the store judges each tick once: one no write judged yet is handed to it now, as the region's first value (it came with the page) or a later one (made since), and a judged one never again, which would bring back an answer the store moved past or let go (test: test/browser/live-put-back-store.test.ts › every static held region at one address shows what the store holds once idle, whether its tick went through the store or not)
-		if (desc.url && !(desc.hydrate && desc.module) && !desc.written)
-			desc.written = (frames as unknown as SourceFrames).judge(
-				frameAddress(desc.url),
-				vouch_remote_answer(desc.html),
-				undefined,
-				this.#live_last === null ? 'with the page' : 'since'
-			);
+		const arrival = this.#live_last === null ? 'first' : 'next';
 		this.#live_last = desc;
-		$await(this.#box.ask((turn) => this.#apply_live(desc, turn)));
+		$await(this.#box.ask((turn) => this.#apply_live(desc, arrival, turn)));
 	}
 
 	#live_put_back(turn: Turn): Promise<void> | undefined {
 		const last = this.#live_last;
 		if (last === null || this.#live.$kind !== 'idle') return;
-		return this.#apply_live(last, turn);
+		return this.#apply_live(last, 'put back', turn);
 	}
 
-	async #apply_live(desc: LiveTick, turn: Turn): Promise<void> {
+	async #apply_live(desc: LiveTick, arrival: LiveArrival, turn: Turn): Promise<void> {
 		let core = loaded_core;
 		if (core === null)
 			try {
@@ -1539,7 +1532,7 @@ class OgygiaRegion extends HTMLElement {
 				return;
 			}
 		const live = (OgygiaRegion.#live_given ??= OgygiaRegion.#live_link());
-		return core.apply_live?.(this, desc, turn, live);
+		return core.apply_live?.(this, desc, arrival, turn, live);
 	}
 
 	static #wake_given: WakeLink | null = null;
@@ -1597,6 +1590,7 @@ class OgygiaRegion extends HTMLElement {
 			init_shadow_registries,
 			vouch_remote_answer,
 			frameAddress,
+			older_by,
 			island_entry_of,
 			viewport_class,
 			LoadSlot,

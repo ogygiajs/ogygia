@@ -764,28 +764,3 @@ bench(
 		}
 	}
 );
-
-bench(
-	'frame store: held values no write judged, each judged once, at its page’s ticket or a new one, over pages',
-	({ n }) => {
-		frames._reset();
-		let page = {};
-		frames.follow_page(() => page);
-		let kept = 0;
-		for (let i = 0; i < n; i++) {
-			const a = `held${i % 16}|p`;
-			if (i % 32 === 31) page = {};
-			if (i % 3 === 0) frames.write({ a, v: frames.stamp(), d: i % 7, html: html(`<p>${i}</p>`) });
-			const order = frames.judge(
-				a,
-				html(`<p>held ${i}</p>`),
-				i % 2 === 0 ? i % 5 : undefined,
-				i % 4 === 0 ? 'with the page' : 'since'
-			);
-			if (frames.peek(a)?.v === order.v) kept++;
-		}
-		frames._reset();
-		return kept;
-	},
-	{ setup: () => ({ n: 200 }), scale: (_ctx, k) => ({ n: 200 * k }) }
-);

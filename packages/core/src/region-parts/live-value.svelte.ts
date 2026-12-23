@@ -1,8 +1,6 @@
 import type { Snippet } from 'svelte';
 import { BROWSER } from 'esm-env';
-import { frameAddress, mark_written, written_order, type FrameOrder } from '../frame.ts';
-import { judge } from '../runtime/frame-store.ts';
-import { vouch_remote_answer } from '../runtime/html-sink.ts';
+import { written_order } from '../frame.ts';
 import { OG_BAKED } from '../wire-markup.ts';
 import type { DeferredRegion } from '../region.ts';
 import { adopt_region } from './adopt.ts';
@@ -26,25 +24,8 @@ export class LiveValue {
 		}
 	);
 
-	/** The last value handed to an element: the next one was made since it. */
-	#handed: DeferredRegion | null = null;
-
 	constructor(rp: RegionPlan) {
 		this.#rp = rp;
-	}
-
-	// @why a static held value shows what its address's store holds, so each value is judged by the store once, whatever the number of elements or attaches that show it: one no decode wrote is handed to the store with its data version, at the page's ticket if it is the region's first value and a new one if it was made since (test: test/browser/live-put-back-store.test.ts › a held value no decode wrote is judged once, so a second region showing it after the store moved past shows the store's answer)
-	#order(f: DeferredRegion): FrameOrder | undefined {
-		const known = written_order(f);
-		if (known || !BROWSER || !f.url || f.html == null || (f.hydrate && f.module)) return known;
-		const order = judge(
-			frameAddress(f.url),
-			vouch_remote_answer(f.html),
-			f.version,
-			this.#handed === null ? 'with the page' : 'since'
-		);
-		mark_written(f, order);
-		return order;
 	}
 
 	#value(): DeferredRegion {
@@ -54,8 +35,6 @@ export class LiveValue {
 	/** Hands the region's value, as it is now, to the element that shows it. */
 	attach = (node: LiveElement): void => {
 		const f = this.#value();
-		const written = node.applyLive ? this.#order(f) : undefined;
-		this.#handed = f;
 		node.applyLive?.({
 			id: f.id,
 			module: f.module,
@@ -64,7 +43,8 @@ export class LiveValue {
 			url: f.url,
 			hydrate: f.hydrate,
 			hydrateMargin: f.hydrateMargin,
-			written
+			version: f.version,
+			written: written_order(f)
 		});
 	};
 }
