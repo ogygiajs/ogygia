@@ -21,7 +21,11 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { E2E_BUILD_ENV } from '@ogygia/tooling/e2e/build.ts';
 import type { Observed, Seen, TabSeen } from '@ogygia/tooling/e2e/sim-observe.ts';
+
+// @why the browsers' server holds its secret to a production build's floor, 16 UTF-8 bytes
+const BROWSER_SECRET = 'sim-secret-for-browsers';
 
 /** One way the simulator's run and a browser's differ. */
 export interface Difference {
@@ -332,7 +336,18 @@ function main(): void {
 		if (plans.length === 0) failed.push(`the simulator wrote no plan (differ.log)`);
 		// (a generated app's spec serves its own rules build; the palaestra's the one on disk)
 		const generated = existsSync(join(app, 'src', 'lib', 'gen', 'plan.json'));
-		for (const b of browsers) {
+		// @why the browsers' server is the e2e build, in its own folder: the build in `.svelte-kit` is the simulator's
+		if (plans.length > 0) {
+			console.log(`[differ] building ${basename(app)} for the browsers`);
+			if (
+				!sh(app, 'node node_modules/vite/bin/vite.js build', {
+					...E2E_BUILD_ENV,
+					OGYGIA_SECRET: BROWSER_SECRET
+				})
+			)
+				failed.push(`the build the browsers play on failed (differ.log)`);
+		}
+		for (const b of failed.length > 0 ? [] : browsers) {
 			console.log(`[differ] ${b}: ${plans.length} plans`);
 			const ok = sh(
 				app,
@@ -341,7 +356,7 @@ function main(): void {
 					SIM_PLANS: plans.join(','),
 					SIM_OBSERVE: out,
 					E2E_NO_BUILD: '1',
-					OGYGIA_SECRET: 'sim-secret',
+					OGYGIA_SECRET: BROWSER_SECRET,
 					PORT: String(arg('--port') ?? 3151)
 				}
 			);
