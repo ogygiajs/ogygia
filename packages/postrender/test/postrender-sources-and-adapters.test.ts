@@ -22,6 +22,7 @@ import {
 } from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import { UpstashStore } from '../src/adapters/upstash.ts';
+import { TICKET, new_ticket, type Ticketed } from '../src/ticket.ts';
 import { PUT_SCRIPT, TAKE_TAG_SCRIPT } from '../src/adapters/tag-index.ts';
 import { eval_args, run_script, type Call } from './lua-fake.ts';
 import { CloudflareEdge } from '../src/adapters/cloudflare.ts';
@@ -131,6 +132,27 @@ describe('upstash store (REST command shapes)', () => {
 		expect(keys).toEqual(['/fr/fr/a']);
 		expect(calls).toEqual([['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1', 'og:a:', 'og:g:']]);
 		expect(await store.get('/fr/fr/a')).toBeNull();
+	});
+
+	it('a page that has expired by the server’s clock when the put arrives is not stored, and the put says the app’s clock is behind (#3089)', async () => {
+		const store = new UpstashStore({ url: 'https://x.upstash.io', token: 't' });
+		const ticket = new_ticket(120);
+		const expired = Object.defineProperty(new_ticket(120), 'until', { value: Date.now() - 1 });
+		await expect(
+			store.put('/fr/fr/a', page_entry(), {
+				ttl: 120,
+				tags: ['s:x#f:1'],
+				[TICKET]: ticket
+			} as Ticketed)
+		).resolves.toBeUndefined();
+		await expect(
+			store.put('/fr/fr/b', page_entry(), {
+				ttl: 120,
+				tags: ['s:x#f:1'],
+				[TICKET]: expired
+			} as Ticketed)
+		).rejects.toMatchObject({ code: 'postrender_put_expired' });
+		expect(await store.get('/fr/fr/b')).toBeNull();
 	});
 
 	it('only ever extends a tag set’s expiry', async () => {

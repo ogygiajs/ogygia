@@ -116,6 +116,7 @@ export function reset_for_tests(): void {
 	slot.handled = new WeakMap();
 	slot.fallback = null;
 	replica_blindspot.ok(BLINDSPOT);
+	unfenced_said = new WeakSet();
 	store_health = $machine.$run(health_def);
 	renders.drop(() => true);
 	taking_life.close();
@@ -321,8 +322,9 @@ async function write_render(
 ): Promise<boolean> {
 	const ticket = new_ticket(options.ttl);
 	const stored = await store_put(runtime, key, entry, options, ticket);
+	const fence = fence_for(runtime.store, ticket, stored);
 	if (stored && !flight.stale) return true;
-	const taken = take_back(runtime, key, ticket);
+	const taken = take_back(runtime, key, fence);
 	if (flight.stale) await taken;
 	return false;
 }
@@ -331,13 +333,26 @@ async function write_render(
 // @why the take-back counts as an evict of the page while it is out, so no render stores under it (test: test/postrender.test.ts › a render of the same page for another host stores nothing while a failed put’s page is being taken back out (#3084))
 // @why a page another host stored before the take-back started is taken out with it, a lost cache entry and never a stale one (test: test/postrender.test.ts › a page another host stored while a failed put was out is taken out with it, a lost cache entry and never a stale one (#3084))
 // @why a put that fails may land after its take-back, so the take-back fences the put where the store can (test: test/postrender.test.ts › a put that fails and then lands after its take-back, for a render a publish made stale, leaves no page stored on Valkey (#3089))
-async function take_back(runtime: Runtime, key: string, ticket: Ticket): Promise<void> {
+async function take_back(runtime: Runtime, key: string, ticket?: Ticket): Promise<void> {
 	const mark = store_health.now;
 	const taken = await taking_out(
 		{ evicts: { url: key }, flight: null },
 		self_evicts.put({ runtime, key, ticket })
 	);
 	if (taken) store_answered(mark, 'writes');
+}
+
+let unfenced_said = new WeakSet<PostrenderStore>();
+
+// @why only a ticket the store's put claimed is fenced, so a put an override sent with other options keeps its own TTL and is taken back as on a store without fences (test: test/postrender.test.ts › a subclass whose put passes on another TTL keeps that TTL, unfenced, and is told once to pass its options through (#3089))
+// @why a store that fences puts and stored a render's put without its ticket was given an override that drops it, which leaves its failed puts unfenced: said once per store (test: test/postrender.test.ts › a subclass whose put drops the options it was given is told once that its puts are not fenced, and its failed put is still taken back out (#3089))
+function fence_for(store: PostrenderStore, ticket: Ticket, stored: boolean): Ticket | undefined {
+	if (ticket.claimed) return ticket;
+	if (stored && retracts(store) && !unfenced_said.has(store)) {
+		unfenced_said.add(store);
+		warn('postrender_put_unfenced', { store: store.constructor.name });
+	}
+	return undefined;
 }
 
 /** A stale render's page is being taken back out of the store: a hit for it is a miss. */

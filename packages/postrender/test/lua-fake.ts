@@ -4,9 +4,10 @@
 // at the first command that throws, as a Lua error does.
 //
 // Each script's copy is one function below, and is refused unless its own `call(...)` sites name
-// the same commands, in the same order, as the script text's `redis.call(...)` sites: a command
-// added to, dropped from or moved in either one fails every test that runs the script here. What
-// that cannot see stays the copy's own: a changed condition, argument, or KEYS/ARGV index (#3088).
+// the same commands, in the same order, as the script text's `redis.call(...)` sites, both read as
+// code: comments are skipped, and a call written inside a string is no call. A command added to,
+// dropped from or moved in either one fails every test that runs the script here. What that cannot
+// see stays the copy's own: a changed condition, argument, or KEYS/ARGV index (#3088).
 import { FENCE_SCRIPT, PUT_SCRIPT, TAKE_TAG_SCRIPT } from '../src/adapters/tag-index.ts';
 
 /** One command on the fake server, answered at once. */
@@ -67,10 +68,53 @@ const COPIES = new Map<string, Copy>([
 	[TAKE_TAG_SCRIPT, take_copy]
 ]);
 
-const SCRIPT_CALL_G = /redis\.call\(\s*'([A-Z]+)'/g;
-const COPY_CALL_G = /\bcall\(\s*["'`]([A-Z]+)["'`]/g;
-const commands = (text: string, re: RegExp): string =>
-	[...text.matchAll(re)].map((m) => m[1]).join(' ');
+/** How a language writes its comments: a line comment's start, and a block comment's ends. */
+type Comments = { line: string; block: readonly [string, string] };
+const LUA: Comments = { line: '--', block: ['--[[', ']]'] };
+const JS: Comments = { line: '//', block: ['/*', '*/'] };
+
+/** `text` as code: comments out, each string literal swapped for `\0<n>\0`, the n-th of `strings`. */
+function as_code(text: string, comments: Comments): { code: string; strings: string[] } {
+	const strings: string[] = [];
+	const code: string[] = [];
+	let i = 0;
+	while (i < text.length) {
+		if (text.startsWith(comments.block[0], i)) {
+			const end = text.indexOf(comments.block[1], i + comments.block[0].length);
+			i = end < 0 ? text.length : end + comments.block[1].length;
+		} else if (text.startsWith(comments.line, i)) {
+			const end = text.indexOf('\n', i);
+			i = end < 0 ? text.length : end;
+		} else if (text[i] === "'" || text[i] === '"' || text[i] === '`') {
+			const quote = text[i];
+			const value: string[] = [];
+			for (i++; i < text.length && text[i] !== quote; i++)
+				value.push(text[i] === '\\' ? text[++i] : text[i]);
+			i++;
+			code.push(`\0${strings.push(value.join('')) - 1}\0`);
+		} else code.push(text[i++]);
+	}
+	return { code: code.join(''), strings };
+}
+
+const SCRIPT_CALL_G = /\bredis\.call\(\s*\0(\d+)\0/g;
+const COPY_CALL_G = /(?<![.\w$])call\(\s*\0(\d+)\0/g;
+
+/** The commands `text`'s call sites name, in order, read as code in `comments`' language. */
+function commands(text: string, comments: Comments, re: RegExp): string {
+	const { code, strings } = as_code(text, comments);
+	return [...code.matchAll(re)].map((m) => strings[Number(m[1])]).join(' ');
+}
+
+/** Throws unless `copy`'s own call sites name the commands `script`'s text calls, in order. */
+export function same_calls(script: string, copy: { name: string; toString(): string }): void {
+	const called = commands(script, LUA, SCRIPT_CALL_G);
+	const copied = commands(copy.toString(), JS, COPY_CALL_G);
+	if (called !== copied)
+		throw new Error(
+			`lua-fake: the script calls ${called}, its copy ${copy.name} ${copied}; make the copy do what the script does`
+		);
+}
 
 /** Runs `script` with `keys` and `args` on the fake server `call` speaks to. */
 export function run_script(call: Call, script: string, keys: string[], args: string[]): unknown {
@@ -79,12 +123,7 @@ export function run_script(call: Call, script: string, keys: string[], args: str
 		throw new Error(
 			`lua-fake: a script it does not know; teach run_script what it does:\n${script}`
 		);
-	const called = commands(script, SCRIPT_CALL_G);
-	const copied = commands(copy.toString(), COPY_CALL_G);
-	if (called !== copied)
-		throw new Error(
-			`lua-fake: the script calls ${called}, its copy ${copy.name} ${copied}; make the copy do what the script does`
-		);
+	same_calls(script, copy);
 	return copy(call, keys, args);
 }
 

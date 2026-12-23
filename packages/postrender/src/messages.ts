@@ -45,7 +45,7 @@ export const POSTRENDER_ERRORS = {
 	},
 	postrender_put_expired: {
 		text: (a: { client: string; key: string; ttl: number }): string =>
-			`${a.client} store: the page for ${a.key} had expired before the store got it, so it was not stored — the app's clock is behind the store's by at least the page's TTL (${a.ttl} s)`,
+			`${a.client} store: the page for ${a.key} had expired before the store got it, so it was not stored — the app's clock is behind the store's, or the write took longer than the page's TTL (${a.ttl} s)`,
 		details: (): string => prose`
 			A stored page expires at a fixed time: the app's clock when it wrote the page, plus the
 			TTL. The store compares that time with its own clock, and this page's time had already
@@ -85,6 +85,21 @@ export const POSTRENDER_WARNINGS = {
 
 			Give \`postrender.handle()\` a shared \`store\` when the app runs on more than one
 			instance.
+		`
+	},
+	postrender_put_unfenced: {
+		text: (a: { store: string }): string =>
+			`${a.store}: its put does not pass on the options it was given, so a put that fails cannot be kept from landing after its page is taken back out — pass \`{ ...options }\` through to the store's own put`,
+		details: (): string => prose`
+			The Valkey and Upstash stores fence a render's put: when the put fails, postrender takes
+			the page back out, and the put can no longer land after that, even one still on its way.
+			The fence rides on the options postrender passes to \`put\`, so it only works when the
+			store's own \`put\` gets them as they were given.
+
+			This store's \`put\` (a subclass's override, say) passed on other options, or another
+			TTL, so its puts are not fenced: a put that fails and lands after its take-back can keep
+			a page from before a publish until its TTL ends. Pass \`{ ...options }\` through
+			unchanged, adding to it if you need to.
 		`
 	},
 	postrender_store_no_evict_by_tag: {

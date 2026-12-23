@@ -47,6 +47,10 @@ const page_entry = (html = '<html>x</html>'): PostrenderEntry => ({
 	created: Date.now()
 });
 
+/** A render's ticket whose page had already expired when it was made (the app's clock behind). */
+const expired_ticket = (ttl: number): Ticket =>
+	Object.defineProperty(new_ticket(ttl), 'until', { value: Date.now() - 1 });
+
 /** Put options carrying a render's ticket, as the registry sends them. */
 const ticketed = (ttl: number, tags: string[], ticket: Ticket) => ({ ttl, tags, [TICKET]: ticket });
 
@@ -402,7 +406,7 @@ describe('valkey over node-redis v4', () => {
 describe('valkey tag index lifetime', () => {
 	it('a put that lands after its fence expired stores nothing (#3089)', async () => {
 		const store = new ValkeyStore(fake_valkey());
-		const expired = { id: 'expired', until: Date.now() - 1 };
+		const expired = expired_ticket(10);
 		await expect(
 			store.put('/old/', page_entry(), ticketed(10, ['t'], expired))
 		).rejects.toMatchObject({ code: 'postrender_put_expired' });
@@ -414,7 +418,7 @@ describe('valkey tag index lifetime', () => {
 		const store = new ValkeyStore(fake_valkey());
 		await store.put('/b/', page_entry(), { ttl: 60, tags: ['t'] });
 		await store.put('/b/', page_entry(), { ttl: 60, tags: ['u'] });
-		const expired = { id: 'expired', until: Date.now() - 1 };
+		const expired = expired_ticket(60);
 		await expect(
 			store.put('/b/', page_entry(), ticketed(60, ['v'], expired))
 		).rejects.toMatchObject({ code: 'postrender_put_expired' });
@@ -557,12 +561,12 @@ describe.skipIf(!REDIS_URL)('store contract: valkey (REAL server via REDIS_URL)'
 			const store = new ValkeyStore(client);
 			await store.put('/contract/old/', page_entry(), { ttl: 30, tags: ['contract-p'] });
 			await store.put('/contract/old/', page_entry(), { ttl: 30, tags: ['contract-q'] });
-			const expired = { id: 'contract-expired', until: Date.now() - 1 };
+			const expired = expired_ticket(30);
 			await expect(
 				store.put('/contract/old/', page_entry(), ticketed(30, ['contract-o'], expired))
 			).rejects.toMatchObject({ code: 'postrender_put_expired' });
 			expect(await client.command('EXISTS', 'og:t:contract-o')).toBe(0);
-			expect(await client.command('EXISTS', 'og:f:contract-expired')).toBe(0);
+			expect(await client.command('EXISTS', `og:f:${expired.id}`)).toBe(0);
 			expect(await store.evictByTag!('contract-p')).toEqual([]);
 			expect(await store.evictByTag!('contract-q')).toEqual(['/contract/old/']);
 		} finally {
@@ -958,6 +962,89 @@ describe('postrender/registry', () => {
 		flight.settle({ stored: null });
 		await vi.waitFor(() => expect(server.data.has('og:a:tenant:/p/')).toBe(false));
 		expect([...server.data.keys()].some((key) => key.startsWith('og:f:'))).toBe(true);
+		warn.mockRestore();
+	});
+
+	/** A fake server whose put script lands, and then loses its reply, while `lose` is set. */
+	const losing_server = () => {
+		const server = fake_valkey();
+		const client = {
+			...server,
+			lose: false,
+			async eval(script: string, ...rest: unknown[]) {
+				const out = await server.eval!(script, ...rest);
+				if (client.lose && script === PUT_SCRIPT) throw new Error('the reply was lost');
+				return out;
+			}
+		};
+		return { server, client };
+	};
+	const unfenced_said = (warn: { mock: { calls: unknown[][] } }) =>
+		warn.mock.calls.filter((args) => String(args[0]).includes('postrender_put_unfenced')).length;
+
+	it('a subclass whose put drops the options it was given is told once that its puts are not fenced, and its failed put is still taken back out (#3089)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		class DroppingStore extends ValkeyStore {
+			override put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions) {
+				return super.put(key, entry, { ttl: options.ttl, tags: options.tags });
+			}
+		}
+		const { server, client } = losing_server();
+		const runtime = install({ store: new DroppingStore(client) });
+		const before = Date.now();
+		for (const key of ['/a/', '/b/']) {
+			const flight = open(key);
+			expect(
+				await store_render(runtime, key, page_entry(), { ttl: 10, tags: ['s:t'] }, flight)
+			).toBe('kept');
+			flight.settle({ stored: null });
+		}
+		expect(unfenced_said(warn)).toBe(1);
+		expect(String(warn.mock.calls.find((a) => String(a[0]).includes('unfenced'))![0])).toContain(
+			'DroppingStore'
+		);
+		const at = server.expiry.get('og:a:/a/')!;
+		expect(at - before).toBeGreaterThanOrEqual(10_000);
+		expect(Date.now() + 10_000 - at).toBeGreaterThanOrEqual(0);
+		client.lose = true;
+		const flight = open('/c/');
+		expect(
+			await store_render(runtime, '/c/', page_entry(), { ttl: 10, tags: ['s:t'] }, flight)
+		).toBe('not-kept');
+		flight.settle({ stored: null });
+		await vi.waitFor(() => expect(server.data.has('og:a:/c/')).toBe(false));
+		expect([...server.data.keys()].some((key) => key.startsWith('og:f:'))).toBe(false);
+		expect(unfenced_said(warn)).toBe(1);
+		warn.mockRestore();
+	});
+
+	it('a subclass whose put passes on another TTL keeps that TTL, unfenced, and is told once to pass its options through (#3089)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		class ShortStore extends ValkeyStore {
+			override put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions) {
+				return super.put(key, entry, { ...options, ttl: 5 });
+			}
+		}
+		const { server, client } = losing_server();
+		const runtime = install({ store: new ShortStore(client) });
+		const before = Date.now();
+		const flight = open('/a/');
+		expect(
+			await store_render(runtime, '/a/', page_entry(), { ttl: 30, tags: ['s:t'] }, flight)
+		).toBe('kept');
+		flight.settle({ stored: null });
+		const at = server.expiry.get('og:a:/a/')!;
+		expect(at - before).toBeGreaterThanOrEqual(5_000);
+		expect(Date.now() + 5_000 - at).toBeGreaterThanOrEqual(0);
+		expect(unfenced_said(warn)).toBe(1);
+		client.lose = true;
+		const failed = open('/b/');
+		expect(
+			await store_render(runtime, '/b/', page_entry(), { ttl: 30, tags: ['s:t'] }, failed)
+		).toBe('not-kept');
+		failed.settle({ stored: null });
+		await vi.waitFor(() => expect(server.data.has('og:a:/b/')).toBe(false));
+		expect([...server.data.keys()].some((key) => key.startsWith('og:f:'))).toBe(false);
 		warn.mockRestore();
 	});
 
