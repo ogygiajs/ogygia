@@ -1,0 +1,45 @@
+LiveTick, with the planted bug live_url_kept: a static value at another address stays in its visit: it keeps listening at its first address and never listens at the new one, so a refresh of the old address paints over the new region and the new one never updates (#3067)
+It breaks ListensWhereItShows. Main still has this bug: #3067.
+
+1. It starts.
+     ord = [v |-> 0, d |-> 0, addr |-> "none"]
+     at = "none"
+     dom = "in"
+     val = [v |-> 0, d |-> 0, addr |-> "none", id |-> 0, kind |-> "none"]
+     store = [a1 |-> [v |-> 0, d |-> 0, id |-> 0], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+     code = "none"
+     visits = 1
+     island = FALSE
+     islands = 0
+     face = [v |-> 0, d |-> 0, addr |-> "empty", id |-> 0]
+     live = "idle"
+     subs = [a1 |-> 0, a2 |-> 0]
+     stamps = 0
+2. Tick.
+     ord: [v |-> 0, d |-> 0, addr |-> "none"]
+       -> [v |-> 1, d |-> 1, addr |-> "a1"]
+     at: "none"
+       -> "a1"
+     val: [v |-> 0, d |-> 0, addr |-> "none", id |-> 0, kind |-> "none"]
+       -> [v |-> 1, d |-> 1, addr |-> "a1", id |-> 1, kind |-> "static"]
+     store: [a1 |-> [v |-> 0, d |-> 0, id |-> 0], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+       -> [a1 |-> [v |-> 1, d |-> 1, id |-> 1], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+     face: [v |-> 0, d |-> 0, addr |-> "empty", id |-> 0]
+       -> [v |-> 1, d |-> 1, addr |-> "a1", id |-> 1]
+     live: "idle"
+       -> "static"
+     subs: [a1 |-> 0, a2 |-> 0]
+       -> [a1 |-> 1, a2 |-> 0]
+     stamps: 0
+       -> 1
+3. Tick.
+     ord: [v |-> 1, d |-> 1, addr |-> "a1"]
+       -> [v |-> 2, d |-> 1, addr |-> "a2"]
+     val: [v |-> 1, d |-> 1, addr |-> "a1", id |-> 1, kind |-> "static"]
+       -> [v |-> 2, d |-> 1, addr |-> "a2", id |-> 2, kind |-> "static"]
+     store: [a1 |-> [v |-> 1, d |-> 1, id |-> 1], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+       -> [a1 |-> [v |-> 1, d |-> 1, id |-> 1], a2 |-> [v |-> 2, d |-> 1, id |-> 2]]
+     face: [v |-> 1, d |-> 1, addr |-> "a1", id |-> 1]
+       -> [v |-> 2, d |-> 1, addr |-> "a2", id |-> 2]
+     stamps: 1
+       -> 2
