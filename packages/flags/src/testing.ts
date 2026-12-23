@@ -62,6 +62,8 @@ export interface TestRequestOptions<T> {
 	viewId?: string;
 	/** For a hole: the vary names its capability says the document saw. */
 	seen?: readonly string[];
+	/** A public hole's render, as core's islands endpoint makes it: the request read with carries
+	 *  none of the visitor's cookies, while its chain's root (the visitor's request) does. */
 	stranger?: boolean;
 	building?: boolean;
 }
@@ -203,8 +205,10 @@ export function testRequest<T extends Record<string, unknown>, I extends string>
 	if (opts.secPurpose) headers.set('sec-purpose', opts.secPurpose);
 	if (opts.purpose) headers.set('x-ogygia-purpose', opts.purpose);
 	const url = opts.url ?? 'https://example.com/';
-	const request = new Request(url, { headers });
-	const event = fake_event(request, cookies, parts.flags);
+	const own = new Headers(headers);
+	if (opts.stranger) own.delete('cookie');
+	const request = new Request(url, { headers: own });
+	const event = fake_event(request, opts.stranger ? {} : cookies, parts.flags);
 	const root = opts.hop || opts.stranger ? new Request(url, { headers }) : request;
 	const visitor = opts.hop
 		? { ...opts.visitor, vid: opts.browser, vary: opts.hop }

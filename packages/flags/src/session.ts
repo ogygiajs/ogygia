@@ -397,11 +397,11 @@ export class Session {
 
 	/** An `io` for an adapter call. */
 	io(signal: AbortSignal): AdapterIO {
-		const root = this.root;
+		const from = this.kind === 'stranger' ? this.event.request : this.root;
 		const io = {
 			event: this.event,
 			signal,
-			cookie: (name: string) => cookie_of(root.headers.get('cookie'), name),
+			cookie: (name: string) => cookie_of(Headers.prototype.get.call(from.headers, 'cookie'), name),
 			once: <R>(key: string, work: () => Promise<R>): Promise<R> =>
 				this.#once.get({ key, work }).then((r) => {
 					if (r === STALE) throw new Error('flags: the chain ended before io.once answered');

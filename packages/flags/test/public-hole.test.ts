@@ -7,6 +7,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { handle } from '@ogygia/core/server';
 import { defineAdapter, defineFlags } from '../src/index.ts';
 import { instance_of } from '../src/instance.ts';
+import { testRequest } from '../src/testing.ts';
 
 vi.mock('ogygia:server/sign', () => import('../../core/src/server/hmac.ts'));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
@@ -110,4 +111,33 @@ test("an adapter reading cookies or its event in a public hole's render sees non
 	});
 	expect({ seen, headers }).toEqual({ seen: [undefined], headers: [null] });
 	expect(got.banner).toBe('control');
+});
+
+test("a stranger test request reads the way core's public hole does: no visitor cookie", async () => {
+	const seen: (string | undefined)[] = [];
+	const consent = defineAdapter({
+		name: 'consent',
+		cookies: ['consent-cookie'],
+		decide: {
+			local: true,
+			needs: 'none',
+			run: (queries, _ctx, io) =>
+				Object.fromEntries(
+					queries.map((q) => {
+						seen.push(io.cookie('consent-cookie'));
+						return [q.name, 'control'];
+					})
+				)
+		}
+	});
+	const flags = defineFlags({ id: 'public-hole-test', adapters: [consent] });
+	const banner = flags.flag('banner', { control: 100, treat: 0 });
+	const t = testRequest(flags, {
+		browser: 'browser-public-0002',
+		cookies: { 'consent-cookie': 'yes' },
+		stranger: true
+	});
+	await flags.read(t.event, { banner });
+	expect(seen).toEqual([undefined]);
+	expect(t.event.cookies.get('consent-cookie')).toBeUndefined();
 });

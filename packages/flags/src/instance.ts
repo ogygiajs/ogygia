@@ -386,7 +386,10 @@ export class FlagsInstance implements Inst {
 		const o = app.requestOrigin(event.request);
 		let s = this.#sessions.get(o.root);
 		if (!s) {
-			const ev = app.eventOf(o.root) ?? (event as RequestEvent);
+			const ev =
+				o.kind === 'stranger'
+					? (event as RequestEvent)
+					: (app.eventOf(o.root) ?? (event as RequestEvent));
 			s = new Session(this, o.root, o.kind, o.id, ev);
 			if (this.#answered.has(o.root)) s.life.$go('answered');
 			this.#sessions.set(o.root, s);
