@@ -5,6 +5,7 @@ import { plainFlights } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { graph } from '@ogygia/machine';
 import { passQueue } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
@@ -301,7 +302,7 @@ export function unregister_region(el: Element): void {
 	in_viewport.delete(el);
 	stop_loading(el);
 	const list = P.turns_of.get(el);
-	if (list) {
+	if (!bug('leave_keeps_turn') && list) {
 		for (const turn of list.slice().reverse()) {
 			retire(turn);
 			turn.resolve();
@@ -351,7 +352,7 @@ export function hydrate_turn(el: Element): Promise<void> {
 		if (list) list.push(turn);
 		else P.turns_of.set(el, [turn]);
 		if (!in_viewport.has(el)) P.unsnapped.push(turn);
-		schedule_drain();
+		if (!bug('ask_no_drain')) schedule_drain();
 	});
 }
 
@@ -367,7 +368,7 @@ function schedule_drain(): void {
 function drain_after(ms: number): void {
 	const at = now() + Math.max(1, ms);
 	drainer.$go('waiting', { at });
-	drainer.visit().later(schedule_drain, Math.max(1, ms));
+	if (!bug('hold_forever')) drainer.visit().later(schedule_drain, Math.max(1, ms));
 }
 
 function first_unsnapped(t: number): Turn | undefined {
@@ -427,7 +428,11 @@ function drain(): void {
 			const p = first_unsnapped(t);
 			if (p) return drain_after(SNAPSHOT_WAIT_MS - (t - p.queued_at));
 		}
-		turn = (heap_top(P.heap_vis, true) ?? heap_top(P.heap_rest, false))!;
+		turn = (
+			bug('rest_first')
+				? (heap_top(P.heap_rest, false) ?? heap_top(P.heap_vis, true))
+				: (heap_top(P.heap_vis, true) ?? heap_top(P.heap_rest, false))
+		)!;
 		if (!hidden && !turn.vis && L.on_screen.size) {
 			const left = HOLD_FOR_VIEWPORT_MS - (t - turn.queued_at);
 			if (left > 0) return drain_after(left);
@@ -438,6 +443,14 @@ function drain(): void {
 	stop_loading(turn.el);
 	stop_snapshot(turn.el);
 	turn.resolve();
+	if (bug('two_per_task')) {
+		const next = heap_top(P.heap_vis, true) ?? heap_top(P.heap_rest, false);
+		if (next) {
+			heap_pop(next.vis ? P.heap_vis : P.heap_rest);
+			retire(next);
+			next.resolve();
+		}
+	}
 	if (P.count) schedule_drain();
 }
 

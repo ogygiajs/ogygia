@@ -19,6 +19,7 @@
  * for this visitor, now.
  */
 import type { RequestEvent } from '@sveltejs/kit';
+import { bug } from 'anumana/code';
 import { devalue_text } from './devalue-text.ts';
 import {
 	clock,
@@ -270,7 +271,7 @@ class Lookups {
 
 	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed | Differs> {
 		const places = this.#places;
-		if (this.#all_given_up()) {
+		if (!bug('stuck_queues') && this.#all_given_up()) {
 			this.#stuck.once('stuck', () =>
 				warn('outside_page_lookups_stuck', {
 					at_once: PAGE_LOOKUPS_AT_ONCE,
@@ -293,8 +294,9 @@ class Lookups {
 				if (done) return;
 				done = true;
 				if (hold) {
-					this.#given_up.add(hold);
-					stop.close();
+					if (bug('deadline_frees_place')) hold.close();
+					else this.#given_up.add(hold);
+					if (!bug('give_up_no_abort')) stop.close();
 				}
 				call.close();
 				resolve(answer);
@@ -307,20 +309,24 @@ class Lookups {
 						place.release();
 						if (!this.#all_given_up()) this.#stuck.ok('stuck');
 					});
-					held.timeout(() => {
-						warn('outside_page_lookup_written_off', {
-							path: ask.page.pathname,
-							s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
-						});
-						held.close();
-					}, PAGE_LOOKUP_WRITE_OFF_MS);
+					if (!bug('no_write_off'))
+						held.timeout(() => {
+							warn('outside_page_lookup_written_off', {
+								path: ask.page.pathname,
+								s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
+							});
+							held.close();
+						}, PAGE_LOOKUP_WRITE_OFF_MS);
 					const id = lookup_opened(held);
-					call.timeout(
-						() => settle({ miss: `the data request took longer than ${ms} ms` }),
-						Math.max(0, deadline - clock.mono())
-					);
+					if (!bug('no_deadline'))
+						call.timeout(
+							() => settle({ miss: `the data request took longer than ${ms} ms` }),
+							Math.max(0, deadline - clock.mono())
+						);
 					// oxlint-disable-next-line ogygia/no-silent-failures -- load() never rejects: a rejection is its miss
 					void load(ask, owner, { id, signal: stop.signal }).then((answer) => {
+						if (bug('abort_on_answer') || (bug('abort_on_failure') && 'miss' in answer))
+							stop.close();
 						hold = null;
 						settle(answer);
 						lookup_fetched(id);

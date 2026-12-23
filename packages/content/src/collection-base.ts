@@ -24,6 +24,7 @@ import {
 	type Scope,
 	type World
 } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import { GRAPH } from './graph.ts';
 import { parseSchema } from './schema.ts';
 import { OgygiaError } from './messages/runtime.ts';
@@ -167,7 +168,11 @@ export class Collection<
 	readonly #init = flights({
 		name: 'content-collection init',
 		run: async () => {
-			await this.#source.init?.();
+			if (bug('init_failure_kept'))
+				await ((this as unknown as { __init?: Promise<void> }).__init ??= this.#source.init?.());
+			else if (bug('init_failure_hangs'))
+				await this.#source.init?.()?.catch(() => new Promise<void>(() => {}));
+			else await this.#source.init?.();
 		}
 	});
 	readonly #life: CollectionLife = $machine.$run(collection_life);
@@ -367,7 +372,7 @@ export class Collection<
 				if (kept && !next.some((e) => e.id === kept.id)) next.push(kept);
 			}
 		}
-		if (!this.#visits.fresh(visit.stamp)) return;
+		if (!bug('stale_lands') && !this.#visits.fresh(visit.stamp)) return;
 		this.#catalog.clear();
 		for (const e of next) this.#catalog.set(e.id, e);
 		this.#backlinkIndex = null;
@@ -399,11 +404,15 @@ export class Collection<
 	/** The source started, read in full, and (a live source) followed for as long as the collection
 	 *  stays in this visit to `running`. */
 	async #begin(visit: Running): Promise<void> {
-		await this.#init.get();
+		await (bug('init_each_start') ? this.#source.init?.() : this.#init.get());
 		// the live connection opens BEFORE the first read starts: a source that announces a change
 		// only to whoever listens at that moment would tell nobody about one made during the read (#191)
 		const follow = this.#source.live && this.#life.now === visit;
-		await (follow ? this.#follow(visit, () => this.#reload(visit), 0) : this.#reload(visit));
+		if (bug('late_subscribe')) {
+			await this.#reload(visit);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- the planted bug late_subscribe: it subscribes after the read, as the plant did
+			if (follow) void this.#follow(visit, () => Promise.resolve(), 0);
+		} else await (follow ? this.#follow(visit, () => this.#reload(visit), 0) : this.#reload(visit));
 	}
 
 	/**
@@ -434,7 +443,7 @@ export class Collection<
 				// failing fails the start instead, and the next read starts it (and this) again.
 				if (reconnecting && following()) {
 					console.error(new OgygiaError('content_live_source_failed'), err);
-					this.#reconnect(visit, attempt);
+					if (!bug('gives_up')) this.#reconnect(visit, attempt);
 				}
 				return;
 			}
@@ -444,6 +453,7 @@ export class Collection<
 					const step = await connection.pending;
 					if (!following()) return;
 					if (step.done) {
+						if (bug('end_reconnects')) throw new Error('ended');
 						this.#connection = null;
 						return;
 					}
@@ -459,7 +469,7 @@ export class Collection<
 			} catch (err) {
 				if (!following()) return;
 				this.#connection = null;
-				console.error(new OgygiaError('content_live_source_failed'), err);
+				if (!bug('drop_unsaid')) console.error(new OgygiaError('content_live_source_failed'), err);
 				this.#reconnect(visit, failures);
 			}
 		})();
@@ -486,14 +496,27 @@ export class Collection<
 	#reconnect(visit: Running, attempt: number): void {
 		const wait = backoffAfter(LIVE_RECONNECT, attempt + 1);
 		// (only ever called in that visit; a server shutting down does not wait for a reconnect)
-		this.#life.visit().later(() => {
-			// (a failed read is reported, and retried, by #follow; the connection listens first)
-			void this.#follow(visit, () => this.#reload(visit, true), attempt + 1, true).catch(ignore);
-		}, wait);
+		if (bug('dispose_keeps_retry'))
+			// oxlint-disable-next-line ogygia/ports, ogygia/owned-effects -- the planted bug dispose_keeps_retry: a raw timer the dispose does not clear
+			setTimeout(() => {
+				void this.#follow(visit, () => this.#reload(visit, true), attempt + 1, true).catch(ignore);
+			}, wait);
+		else
+			this.#life.visit().later(() => {
+				if (bug('retry_never_fires')) return;
+				// (a failed read is reported, and retried, by #follow; the connection listens first)
+				void this.#follow(
+					visit,
+					bug('no_reread_on_reconnect') ? () => Promise.resolve() : () => this.#reload(visit, true),
+					attempt + 1,
+					true
+				).catch(ignore);
+			}, wait);
 	}
 
 	/** One change the live connection brought: the ids it names, else everything. */
 	async #apply(visit: Running, change: unknown): Promise<void> {
+		if (bug('change_ignored')) return;
 		if (Array.isArray(change) && change.every((x) => typeof x === 'string'))
 			await this.#reloadIds(visit, change as string[]);
 		else await this.#reload(visit, true);
@@ -505,15 +528,28 @@ export class Collection<
 		this.#awake();
 		if (this.#life.now.kind !== 'running') {
 			this.#visits.bump();
-			this.#life.$go('running', {
-				stamp: this.#visits.stamp(),
-				start: flights({
-					name: 'content-collection start',
-					world: this.#visits,
-					run: () => this.#begin(this.#life.now as Running)
-				})
-			});
-			this.#life.visit().defer(() => this.#stop_following());
+			if (bug('start_failure_kept'))
+				this.#life.$go('running', {
+					stamp: this.#visits.stamp(),
+					start: flights({
+						name: 'content-collection start',
+						world: this.#visits,
+						run: () =>
+							((this as unknown as { __start?: Promise<void> }).__start ??= this.#begin(
+								this.#life.now as Running
+							))
+					})
+				});
+			else
+				this.#life.$go('running', {
+					stamp: this.#visits.stamp(),
+					start: flights({
+						name: 'content-collection start',
+						world: this.#visits,
+						run: () => this.#begin(this.#life.now as Running)
+					})
+				});
+			if (!bug('dispose_keeps_connection')) this.#life.visit().defer(() => this.#stop_following());
 		}
 		const start = await (this.#life.now as Running).start.get();
 		return start === STALE ? this.#loaded() : start;
