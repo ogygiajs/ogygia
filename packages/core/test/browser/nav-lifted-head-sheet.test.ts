@@ -10,6 +10,7 @@ import { bootDev } from '../../src/runtime/full.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
 import { subscribe_realms } from '../_hooks.ts';
 import type { ClientRealm } from '../../src/runtime/client-plugins.ts';
+import { record_server_body } from '../../src/runtime/ownership.ts';
 
 const ENDPOINT = '/__ogygia__?id=abcabc2577aa&props=W3t9XQ&exp=9999999999&sig=stub';
 const PAGE_SHEET = '<style data-og-head="page.lift-2577">.lift-2577{color:rgb(255, 0, 0)}</style>';
@@ -143,6 +144,7 @@ function kept_region(gate: Promise<void>, endpoint: string): void {
 		}
 	];
 	document.body.innerHTML = `<div data-ogygia-keep="kept-2579"><ogygia-region render="defer" when="load" endpoint="${endpoint}"><p data-fallback>…</p></ogygia-region></div>`;
+	record_server_body(document.body, document.body, Array.from(document.body.childNodes));
 	subscribe_realms(held);
 	bootDev(held);
 }
@@ -255,17 +257,38 @@ test('a region that left the page before its answer landed keeps none of its she
 		css: 1
 	});
 	document.querySelector('[data-ogygia-keep]')!.remove();
-	gate.resolve();
-	await new Promise((r) => setTimeout(r, 300));
 	await new SpaRouter().navigate(new URL('/nav-lifted-gone-next', location.href));
 	expect(kept_sheets(), 'no region uses them: the navigation takes them out').toEqual({
 		page: 0,
 		css: 0
 	});
-	await new Promise((r) => setTimeout(r, 300));
-	expect(kept_sheets(), 'the dropped answer puts none back').toEqual({ page: 0, css: 0 });
 	const next = document.querySelector('[data-page="/nav-lifted-gone-next"]');
 	expect(next).not.toBeNull();
+	gate.resolve();
+	await new Promise((r) => setTimeout(r, 300));
+	expect(kept_sheets(), 'the answer of the region that left puts none back').toEqual({
+		page: 0,
+		css: 0
+	});
+	expect(getComputedStyle(next!).color).not.toBe('rgb(255, 0, 0)');
+});
+
+test('a region a navigation swaps out while its answer is still being placed leaves its sheets to that navigation, and puts none back', async () => {
+	const gate = await in_flight(
+		'/__ogygia__?id=abcabc2579d2&props=W3t9XQ&exp=9999999999&sig=stub',
+		page_with('', false)
+	);
+	await new SpaRouter().navigate(new URL('/nav-lifted-swapped', location.href));
+	expect(document.querySelector('[data-ogygia-keep]'), 'the swap took the region out').toBeNull();
+	expect(kept_sheets(), 'no region on the next page uses them').toEqual({ page: 0, css: 0 });
+	const next = document.querySelector('[data-page="/nav-lifted-swapped"]');
+	expect(next).not.toBeNull();
+	gate.resolve();
+	await new Promise((r) => setTimeout(r, 300));
+	expect(kept_sheets(), 'the answer of the region that left puts none back').toEqual({
+		page: 0,
+		css: 0
+	});
 	expect(getComputedStyle(next!).color).not.toBe('rgb(255, 0, 0)');
 });
 

@@ -14,6 +14,7 @@ import { SpaRouter } from '../../src/runtime/router.ts';
 import { seed_page_once } from '../../src/runtime/seeds.ts';
 import { page_state, set_page } from '../../src/shims/page-store.svelte.ts';
 import { _reset } from '../_frames.ts';
+import { record_server_body } from '../../src/runtime/ownership.ts';
 
 declare module 'vitest/browser' {
 	interface BrowserCommands {
@@ -39,8 +40,9 @@ function response(body: string, url: string): Response {
 	return res;
 }
 
-/** The page has the layout hole at `endpoint`; the next page has it too, around other content. */
-function serve(endpoint: string, key: string): void {
+/** The page has the layout hole at `endpoint`; the next page has it too, around other content,
+ *  unless `next_keeps` is false. */
+function serve(endpoint: string, key: string, next_keeps: boolean): void {
 	window.fetch = async (input) => {
 		const url = String(input);
 		if (url.includes('__ogygia__')) {
@@ -48,7 +50,7 @@ function serve(endpoint: string, key: string): void {
 			return response(answer(key), endpoint);
 		}
 		return response(
-			`<!doctype html><html><head><meta name="ogygia-router" content="plain"><title>next</title></head><body>${layout(endpoint)}<main><p data-next>next</p></main></body></html>`,
+			`<!doctype html><html><head><meta name="ogygia-router" content="plain"><title>next</title></head><body>${next_keeps ? layout(endpoint) : ''}<main><p data-next>next</p></main></body></html>`,
 			url
 		);
 	};
@@ -63,12 +65,18 @@ async function page_data(): Promise<Record<string, unknown>> {
 	return page_state.data as Record<string, unknown>;
 }
 
-/** The layout hole's answer came in on the first page, and its sheet is still loading. */
-async function answer_waits_on_first_page(endpoint: string, key: string): Promise<HTMLElement> {
+/** The layout hole's answer came in on the first page, and its sheet is still loading, when the
+ *  visitor goes to the next page. */
+async function answer_waits_across_navigation(
+	endpoint: string,
+	key: string,
+	next_keeps: boolean
+): Promise<HTMLElement> {
 	await commands.hold_downloads(SHEET);
 	vi.stubEnv('DEV', false);
-	serve(endpoint, key);
+	serve(endpoint, key, next_keeps);
 	document.body.innerHTML = `${layout(endpoint)}<main><p>first</p></main>`;
+	record_server_body(document.body, document.body, Array.from(document.body.childNodes));
 	const hole = document.querySelector('ogygia-region') as HTMLElement;
 	bootDev();
 	await expect.poll(() => sheets().length, { timeout: 5_000 }).toBe(1);
@@ -76,6 +84,12 @@ async function answer_waits_on_first_page(endpoint: string, key: string): Promis
 	vi.unstubAllEnvs();
 	await new SpaRouter().navigate(new URL('/layout-hole-sheet-nav-next', location.href));
 	expect(document.querySelector('[data-next]'), 'the next page is in').not.toBeNull();
+	return hole;
+}
+
+/** The layout hole's answer waits on the first page, and the next page keeps the hole. */
+async function answer_waits_on_first_page(endpoint: string, key: string): Promise<HTMLElement> {
+	const hole = await answer_waits_across_navigation(endpoint, key, true);
 	expect(document.querySelector('ogygia-region'), 'the layout hole stayed on screen').toBe(hole);
 	expect(sheets(), 'the sheet its answer waits for stays in the head').toHaveLength(1);
 	return hole;
@@ -132,5 +146,18 @@ it_with_network_routes(
 		expect(asked, 'the hole asked once').toBe(1);
 		const data = await page_data();
 		expect(data.layout_facts, 'the painted answer’s page facts are in page.data').toBe(true);
+	}
+);
+
+it_with_network_routes(
+	'a hole the navigation takes out while its answer waits for its sheet leaves that sheet to the navigation, and paints nothing',
+	async () => {
+		const hole = await answer_waits_across_navigation(ep('layoutnav003'), 'layout_left', false);
+		expect(hole.isConnected, 'the swap took the hole out').toBe(false);
+		expect(sheets(), 'no region on the next page uses its sheet: it is taken out').toHaveLength(0);
+		await commands.keep_downloads(SHEET);
+		await new Promise((r) => setTimeout(r, 300));
+		expect(hole.querySelector('[data-served]'), 'a hole that left paints nothing').toBeNull();
+		expect(sheets(), 'nor puts its sheet back').toHaveLength(0);
 	}
 );
