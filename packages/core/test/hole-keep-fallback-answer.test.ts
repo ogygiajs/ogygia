@@ -29,7 +29,7 @@ const event = (url: string) => {
 		url: u,
 		request: new Request(u),
 		getClientAddress: () => '1.2.3.4',
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,

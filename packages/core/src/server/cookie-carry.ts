@@ -196,6 +196,13 @@ export class CookieCarry {
 			};
 	}
 
+	/** How many cookie writes `event`'s request has recorded so far (0 when nothing records them):
+	 *  a render that adds one is that visitor's, and is never kept for another call. */
+	static writes(event: unknown): number {
+		const cookies = (event as { cookies?: Cookies } | null)?.cookies;
+		return cookies ? (records.get(cookies)?.length ?? 0) : 0;
+	}
+
 	/** Marks `res` as the app's own answer to `event`, when `event` is a sub-request Kit's fetch
 	 *  serves in process: the one answer whose cookies Kit copies into the request that fetched it.
 	 *  Returns `res`. */

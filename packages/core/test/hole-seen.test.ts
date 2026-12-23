@@ -43,7 +43,7 @@ function event(url: URL) {
 		url,
 		request: new Request(url),
 		getClientAddress: () => '203.0.113.7',
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,
