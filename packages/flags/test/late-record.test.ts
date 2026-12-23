@@ -26,15 +26,14 @@ function recording_adapter() {
 	});
 }
 
-const sticky = (flags: ReturnType<typeof defineFlags>, name: string) =>
-	flags.assignment({
-		name,
-		sticky: true,
-		variants: [
-			{ id: 'control', weight: 100 },
-			{ id: 'treat', weight: 0 }
-		]
-	});
+const sticky = (name: string) => ({
+	name,
+	sticky: true,
+	variants: [
+		{ id: 'control', weight: 100 },
+		{ id: 'treat', weight: 0 }
+	]
+});
 
 function warnings(): string[] {
 	const said: string[] = [];
@@ -47,7 +46,7 @@ test('a sticky assignment first read after the answer left, recorded only by an 
 	const flags = defineFlags({ id: 'late-record-a', adapters: [recording_adapter()] });
 	const t = testRequest(flags, { browser: 'browser-late-0001' });
 	const lines = t.answer();
-	const { d } = await flags.decisions(t.event, { d: sticky(flags, 'exp/hero') });
+	const { d } = await flags.decisions(t.event, { d: flags.assignment(sticky('exp/hero')) });
 	expect(d.variant).toBe('treat');
 	expect(lines['app_exp.hero']).toBeUndefined();
 	expect(said.join('\n')).toMatch(/state_after_answer/);
@@ -61,7 +60,7 @@ test('a sticky assignment first read after the answer left, with stored() and no
 	});
 	const t = testRequest(flags, { browser: 'browser-late-0002' });
 	const lines = t.answer();
-	await flags.decisions(t.event, { d: sticky(flags, 'exp/hero') });
+	await flags.decisions(t.event, { d: flags.assignment(sticky('exp/hero')) });
 	expect(lines['og-a']).toBeUndefined();
 	expect(said.join('\n')).toMatch(/state_after_answer/);
 });
@@ -70,9 +69,9 @@ test('a sticky assignment read after the answer left, recorded only by an adapte
 	const said = warnings();
 	const flags = defineFlags({ id: 'late-record-c', adapters: [recording_adapter()] });
 	const t = testRequest(flags, { browser: 'browser-late-0003' });
-	await flags.decisions(t.event, { e: sticky(flags, 'exp/early') });
+	await flags.decisions(t.event, { e: flags.assignment(sticky('exp/early')) });
 	t.answer();
-	await flags.decisions(t.event, { d: sticky(flags, 'exp/hero') });
+	await flags.decisions(t.event, { d: flags.assignment(sticky('exp/hero')) });
 	expect(said.join('\n')).toMatch(/state_after_answer/);
 });
 

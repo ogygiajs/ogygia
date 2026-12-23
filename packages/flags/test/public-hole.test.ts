@@ -2,14 +2,17 @@
 // stranger: a request with none of the visitor's cookies. Flags read in that render must not see
 // them either, through core's real islands endpoint.
 import { afterEach, expect, test, vi } from 'vitest';
-import { with_request_store } from '@sveltejs/kit/internal/server';
 import type { RequestEvent } from '@sveltejs/kit';
 import { handle } from '@ogygia/core/server';
 import { defineAdapter, defineFlags } from '../src/index.ts';
 import { instance_of } from '../src/instance.ts';
 import { testRequest } from '../src/testing.ts';
 
-vi.mock('ogygia:server/sign', () => import('../../core/src/server/hmac.ts'));
+// (core's own source, by a path the test typecheck does not follow: it needs core's build types)
+const { CORE } = vi.hoisted(() => ({
+	CORE: new URL('../../core/src/server', import.meta.url).pathname
+}));
+vi.mock('ogygia:server/sign', () => import(`${CORE}/hmac.ts`));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 vi.mock('ogygia:server/session-cookie', () => ({ session_cookie: 'session' }));
@@ -24,7 +27,9 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	load_server_regions: async () => ({
 		regions: {
 			[HOLE]: async () => {
-				const { get_request_event } = await import('ogygia:server');
+				const { get_request_event } = (await import('ogygia:server' as string)) as {
+					get_request_event(): unknown;
+				};
 				return {
 					default: ($$renderer: { push(s: string): void }) => {
 						hole.render(get_request_event());
@@ -42,7 +47,12 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	route_page_nodes: null
 }));
 
-const { mint_server_region } = await import('../../core/src/server/region-endpoint.ts');
+const { with_request_store } = (await import('@sveltejs/kit/internal/server' as string)) as {
+	with_request_store<T>(store: unknown, fn: () => T): T;
+};
+const { mint_server_region } = (await import(`${CORE}/region-endpoint.ts`)) as {
+	mint_server_region(id: string, props: object, ttl: number, wakes: boolean, smax: number): string;
+};
 
 afterEach(() => {
 	vi.unstubAllEnvs();
