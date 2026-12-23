@@ -1544,12 +1544,6 @@
 			"name": "with no region above to wait for, the hold ends a frame after the put-back and the browser anchors again"
 		},
 		{
-			"site": "packages/core/src/runtime/region-sheets.ts > CodeSheets > watch_head > observer:0",
-			"reason": "a sheet an island file's dynamic import adds after the file loaded is claimed when it lands: the random app's islands bring no CSS by a dynamic import; proved by hand: the head watch never started turns the test red in Chromium, Firefox and WebKit",
-			"test": "packages/core/test/browser/nav-code-sheet-late.test.ts",
-			"name": "a sheet an island file’s dynamic import adds after it loaded leaves with the page that ran it"
-		},
-		{
 			"site": "packages/core/src/runtime/router-nav.ts > hold_scroll > observer:0",
 			"reason": "the put-back on a page that grows after a Back: the sim's layout never scrolls; proved: the ResizeObserver removed turns the test red",
 			"test": "packages/core/test/browser/scroll-hold.test.ts",
@@ -4005,25 +3999,25 @@
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:1",
-			"reason": "`throw this.#not_plain(`Cannot define a getter or setter (property: ${\u2026`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot define a getter or setter (property: ${…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "a getter defined over an existing field throws the membrane error and changes nothing"
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:2",
-			"reason": "`throw this.#not_plain(`Cannot define a read-only property (property: \u2026`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot define a read-only property (property: …`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "a %s define throws the membrane error and changes nothing"
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:3",
-			"reason": "`throw this.#not_plain(`Cannot define a non-configurable property (pro\u2026`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot define a non-configurable property (pro…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "a %s define throws the membrane error and changes nothing"
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > leaf > throw:0",
-			"reason": "`throw this.#not_plain(`Cannot detach a stored ArrayBuffer (${String(p)})\u2026`: transfer would detach the store's bytes from every view on them: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot detach a stored ArrayBuffer (${String(p)})…`: transfer would detach the store's bytes from every view on them: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "transferring a stored ArrayBuffer throws the membrane error and leaves the store's bytes"
 		},
@@ -4047,7 +4041,7 @@
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > shut > refuse > throw:0",
-			"reason": "`throw new TypeError(`Cannot change a frozen copy of shared state '${name}'\u2026`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw new TypeError(`Cannot change a frozen copy of shared state '${name}'…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "%s written to get() throws and changes nothing"
 		},

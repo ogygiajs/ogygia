@@ -35,7 +35,7 @@ test('a sheet an island file’s dynamic import adds after it loaded leaves with
 		.poll(() => document.querySelector(HYDRATED) !== null, { timeout: 10_000 })
 		.toBe(true);
 	preload_sheet('late');
-	await expect.poll(() => late()?.hasAttribute('data-ogygia-region-css')).toBe(true);
+	expect(late()).not.toBeNull();
 
 	await new SpaRouter().navigate(new URL('/nav-code-sheet-late-about', location.href));
 	expect(document.querySelector('[data-about]')).not.toBeNull();

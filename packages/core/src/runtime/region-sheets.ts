@@ -1,4 +1,4 @@
-import type { Life, Run } from '@ogygia/machine';
+import type { Run } from '@ogygia/machine';
 import { ISLAND_SHEETS_EXPORT } from '../contract/island-sheets.ts';
 import { connected_regions } from './connected.ts';
 import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
@@ -106,30 +106,30 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
 /**
  * The sheets island files' loads bring, by URL: what each module lists, the head link that stands
  * for each URL once claimed, what each region runs, and the URLs listed with no stylesheet link in
- * the head yet (a dynamic import's CSS comes when the import runs). Those are watched for while
- * there are any, by the page on screen: a URL whose link comes, whoever owns it, is no longer
- * wanted, and the watch for one that never comes ends with the page.
+ * the head yet (a dynamic import's CSS comes when the import runs). Those are claimed when a
+ * navigation reads the head, the only time a claim counts, so nothing watches the head between: a
+ * sheet that never comes, or that its code moves out of the head as it comes, holds nothing
+ * (test/browser/region-sheets-watch.test.ts). A URL whose link comes, whoever owns it, is no longer
+ * wanted.
  */
 export class CodeSheets {
 	readonly #brought_by = new WeakMap<object, readonly string[]>();
 	readonly #links = new Map<string, Element>();
 	readonly #used_by = new WeakMap<Element, readonly string[]>();
 	readonly #wanted = new Set<string>();
-	#watch: Life | null = null;
 
 	/** `module` (the island file at `file`) landed: note the sheets it lists and claim those in the
-	 *  head; the rest when the preloader adds them. */
+	 *  head; the rest at the first navigation after the preloader adds them. */
 	note(module: unknown, file: string): void {
 		const hrefs = listed_sheets(module, file);
 		if (hrefs.length === 0) return;
 		this.#brought_by.set(module as object, hrefs);
 		for (const href of hrefs) if (!this.#links.has(href)) this.#wanted.add(href);
-		this.#claim_wanted();
-		this.#watch_head();
+		this.claim();
 	}
 
-	/** `region` runs `module`: it uses the sheets the module lists, one a navigation took out goes
-	 *  back, and one still to come is watched for on this page too. */
+	/** `region` runs `module`: it uses the sheets the module lists, and one a navigation took out
+	 *  goes back. */
 	use(region: Element, module: object): void {
 		const hrefs = this.#brought_by.get(module);
 		if (hrefs === undefined) return;
@@ -138,7 +138,6 @@ export class CodeSheets {
 			const s = this.#links.get(href);
 			if (s !== undefined && !s.isConnected) this.#links.set(href, place_sheet(s, { href }));
 		}
-		this.#watch_head();
 	}
 
 	/** Add the head links `region` uses to `used`. */
@@ -151,7 +150,8 @@ export class CodeSheets {
 		}
 	}
 
-	#claim_wanted(): void {
+	/** Claim the unowned stylesheet links in the head whose URL a loaded island file lists. */
+	claim(): void {
 		const session = runtime_session;
 		for (const n of document.head.children) {
 			const href = (n as HTMLLinkElement).href;
@@ -163,18 +163,6 @@ export class CodeSheets {
 			session.claim_page_head(n);
 			this.#links.set(href, n);
 		}
-		if (this.#wanted.size > 0) return;
-		this.#watch?.close();
-		this.#watch = null;
-	}
-
-	#watch_head(): void {
-		if (this.#wanted.size === 0 || this.#watch?.closed === false) return;
-		const owner = runtime_session.visit.scope.child();
-		owner
-			.watch(new MutationObserver(() => this.#claim_wanted()))
-			.observe(document.head, { childList: true });
-		this.#watch = owner;
 	}
 }
 
@@ -203,7 +191,7 @@ const code_sheets = new CodeSheets();
  * Note the stylesheets the island file at `url` brings, once `loading` (its load) lands: the URLs
  * its module lists under `__og_css` (contract/island-sheets.ts: the build lists every CSS file the
  * file's chunks preload, dynamic imports included). A head link with one of those URLs that no one
- * else owns becomes a page-owned region sheet, now or when the preloader adds it later, for the
+ * else owns becomes a page-owned region sheet, now or, added later, at the next navigation, for the
  * regions that run the module: in while one of them is on the page, out after a navigation that
  * leaves none (#966). A link with another URL is not this file's, whatever loads at the same time
  * (#3068). A module that lists none (dev, whose CSS is no link; a peer's build from before the
@@ -236,11 +224,13 @@ export interface SheetsInUse {
 	readonly owners: ReadonlySet<string>;
 }
 
-/** What the regions on the page use and own, read for a navigation's release of the head nodes it
- *  left (./head-release.ts). "On the page" is read from the document: a region the swap took out
+/** What the regions on the page use and own, read for a navigation's merge and release of the head
+ *  nodes it left (./head-release.ts), after claiming the sheets island files' code added since the
+ *  last read (`CodeSheets`). "On the page" is read from the document: a region the swap took out
  *  leaves `connected_regions` only at its teardown, a microtask later, and uses no sheet from the
  *  moment it left (#799, test/browser/nav-region-sheet-left.test.ts). */
 export function sheets_in_use(): SheetsInUse {
+	code_sheets.claim();
 	const used = new Set<Element>();
 	const owners = new Set<string>();
 	for (const region of connected_regions) {
