@@ -511,7 +511,7 @@ type Step =
 
 /** The design's step from `s` to `t`. A request is the step that changes only what a request
  *  can; one that leaves the state as it was is a request too (no other step does). */
-function step_of(s: State, t: State): Step {
+export function step_of(s: State, t: State): Step {
 	if (t.mode !== s.mode) return { kind: 'mode', m: t.mode };
 	if (t.ver !== s.ver) return { kind: 'evict' };
 	if (s.purge2 !== 0 && t.purge2 === 0) return { kind: 'purges' };

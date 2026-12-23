@@ -1,9 +1,11 @@
+import { pbkdf2 } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
 	NAME,
 	rig_plan,
 	rig_setup,
 	rig_teardown,
+	step_of,
 	walks,
 	type Plan
 } from './formal-page-fresh-rig.ts';
@@ -15,4 +17,58 @@ it('a page’s freshness at origin and at the edge takes every step of the desig
 	const plan = rig_plan(NAME) as unknown as Plan;
 	expect(plan.walks.length).toBeGreaterThan(0);
 	expect(await walks(plan, true)).toEqual([]);
+}, 1_200_000);
+
+/** The walk CI's loaded runner reported as a request still waiting: its step 13 is the walk's
+ *  first page rendered, whose hashing runs on libuv's threadpool, off the event loop. */
+const FIRST_RENDER_LATE = [
+	'tick',
+	'mode fail',
+	'req p1',
+	'mode gone',
+	'req p1',
+	'tick',
+	'mode fail',
+	'req p1',
+	'tick',
+	'req p1',
+	'mode gone',
+	'mode ok',
+	'req p1',
+	'evict',
+	'mode gone',
+	'req p1',
+	'purges',
+	'mode fail',
+	'req p1',
+	'mode ok'
+].join(';');
+
+it('the rig waits out a page’s hashing on a busy threadpool and does not count it as a request still waiting', async () => {
+	const plan = rig_plan(NAME) as unknown as Plan;
+	const name = (s: ReturnType<typeof step_of>) =>
+		s.kind === 'mode' ? `mode ${s.m}` : 'p' in s ? `${s.kind} ${s.p}` : s.kind;
+	const path = plan.walks.find(
+		(w) =>
+			plan.states[w[0]!]!.swr === 0 &&
+			plan.states[w[0]!]!.aging === 'read' &&
+			w
+				.slice(1)
+				.map((x, i) => name(step_of(plan.states[w[i]!]!, plan.states[x]!)))
+				.join(';') === FIRST_RENDER_LATE
+	);
+	expect(path).toBeDefined();
+	// more jobs than the threadpool has threads (4 unless UV_THREADPOOL_SIZE says), each started
+	// again as it ends: the page's digest waits behind them, as on a loaded runner
+	let busy = true;
+	const hog = () =>
+		pbkdf2('x', 'y', 100_000, 32, 'sha256', () => {
+			if (busy) hog();
+		});
+	for (let i = 0; i < 16; i++) hog();
+	try {
+		expect(await walks({ ...plan, walks: [path!] }, true)).toEqual([]);
+	} finally {
+		busy = false;
+	}
 }, 1_200_000);
