@@ -4635,10 +4635,10 @@ export const MODELS: readonly Model[] = [
 			'packages/flags/src/pure-core.ts',
 			'packages/flags/src/instance.ts'
 		],
-		// 11104 (was 12600) since a request writes `og-a` only when it records, and decides under the
-		// members load it started (§4.3 item 4, §9.2): the states it lost rewrote a cookie no record
-		// changed, or decided under another session's incomplete load.
-		states: 11104,
+		// 10928 (was 11104) since no write drops an entry for its name being outside the catalog (an
+		// assignment's name may have no `:`, and `og-a` holds no kind): the states it lost were
+		// cookies with x cleaned up.
+		states: 10928,
 		constants: {
 			Keys: '{0, 1, 2}',
 			Changes: '{"rotate", "revise", "week"}',
@@ -4654,6 +4654,7 @@ export const MODELS: readonly Model[] = [
 			'PureSourceIsPure',
 			'PureUnrecorded',
 			'CleanupIndependentOfLoadOrder',
+			'AssignmentKept',
 			'CatalogThrowsInLoad'
 		],
 		properties: [],
@@ -4703,6 +4704,11 @@ export const MODELS: readonly Model[] = [
 				name: 'pure_recorded',
 				breaks: 'PureUnrecorded',
 				what: 'a pure decision is written to `og-a`, so the cookie grows with entries no one reads and every pure flag costs a persist'
+			},
+			{
+				name: 'cleanup_by_colon',
+				breaks: 'AssignmentKept',
+				what: "cleanup takes a name with no `:` for a declared member's and drops it when the catalog lacks it, so an assignment named `exp/hero` is never kept and every visitor is assigned again on each answer"
 			},
 			{
 				name: 'cleanup_by_loaded',

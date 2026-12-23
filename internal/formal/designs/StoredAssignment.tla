@@ -4,13 +4,14 @@
 \* and their source-text forms; packages/flags/src/session.ts: the members load).
 \*
 \* Two declaring modules, A and B, declare the sticky members a and b; x is a name no module
-\* declares any more, and p is a pure flag. The visitor's `og-a` starts holding b and x, signed by
-\* the first secret or forged. Each request (the app's step) runs on route A or B: its module is
-\* evaluated if it has not run, then the request decides its route's member and the pure flag, and,
-\* when it records (a new variant or revision for its member: a forged cookie and an entry to clean
-\* up wait for a record, §9.2), writes `og-a`: signed with the current secret, the entry, cleanup
-\* (names not in the complete catalog, only once the members load is complete), then the bound
-\* (oldest stamp first, ties by name; never the entry decided now). The edge, seeing the same
+\* declares: an assignment's (`flags.assignment` takes a name with no `:`), or a member's no module
+\* declares any more. `og-a` holds no kind, so the two read alike. p is a pure flag. The visitor's
+\* `og-a` starts holding b and x, signed by the first secret or forged. Each request (the app's
+\* step) runs on route A or B: its module is evaluated if it has not run, then the request decides
+\* its route's member and the pure flag, and, when it records (a new variant or revision for its
+\* member: a forged cookie waits for a record, §9.2), writes `og-a`: signed with the current secret,
+\* the entry, then the bound (oldest stamp first, ties by name; never the entry decided now). No
+\* entry drops for its name being outside the catalog: an assignment's would. The edge, seeing the same
 \* request, extracts the member's entry with `readEntry` and decides the pure flag with
 \* `decidePure`'s source form. Between requests the secrets rotate (the old one is still listed), a
 \* member's revision moves, and a week passes.
@@ -88,13 +89,20 @@ SourceOf(k) == IF Bug("source_form_drifts") /\ k = 1 THEN "treat" ELSE PureOf(k)
 \* The members the load lists (with members_from_transformed, the modules run so far).
 Members == IF Bug("members_from_transformed") THEN {m \in Modules : mods[m] = "done"} ELSE Modules
 
-\* The catalog cleanup judges against, and whether cleanup acts at all (with cleanup_by_loaded, the
-\* members the process has loaded; with cleanup_on_incomplete, an incomplete load's).
+\* The planted bugs bring back cleanup by the catalog: a write drops each entry whose name has no
+\* `:` and is not in the catalog, judged against the catalog each names (cleanup_by_colon, the
+\* complete one; cleanup_by_loaded, the members the process has loaded; members_from_transformed,
+\* the members list of the modules run so far; cleanup_on_incomplete, an incomplete load's).
+Cleans ==
+    \/ Bug("cleanup_by_colon")
+    \/ Bug("cleanup_by_loaded")
+    \/ Bug("members_from_transformed")
+    \/ Bug("cleanup_on_incomplete")
 Catalog ==
     IF Bug("cleanup_by_loaded") THEN {NameOf(m) : m \in {q \in Modules : mods[q] = "done"}}
     ELSE IF ld = "incomplete" THEN {NameOf(m) : m \in settled}
     ELSE {NameOf(m) : m \in mlist}
-Acts == ld = "complete" \/ (ld = "incomplete" /\ Bug("cleanup_on_incomplete"))
+Acts == Cleans /\ (ld = "complete" \/ (ld = "incomplete" /\ Bug("cleanup_on_incomplete")))
 
 \* The bound over entries es, with n decided now: the oldest stamp drops first, ties by name, never
 \* n (with drops_active, by name alone, n with the rest; with stamps_unbounded, no bound).
@@ -256,6 +264,7 @@ EntryParseIsRecompute == P!EntryParseIsRecompute(last.ext, last.org)
 PureSourceIsPure == P!PureSourceIsPure(last.ps, last.pf)
 PureUnrecorded == \A m \in PureNames : P!PureUnrecorded(ck.es[m].on)
 CleanupIndependentOfLoadOrder == P!CleanupIndependentOfLoadOrder(last.cleaned, Declared)
+AssignmentKept == P!AssignmentKept(last.cleaned, Names \ (Declared \cup PureNames))
 CatalogThrowsInLoad == P!CatalogThrowsInLoad(wt = "load")
 CatalogNeverHangs == ~P!Settled(wt \in {"route", "load"}) ~> P!Settled(wt \in {"route", "load"})
 ====

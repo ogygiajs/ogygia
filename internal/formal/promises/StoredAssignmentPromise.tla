@@ -41,6 +41,10 @@ PureUnrecorded(recorded) == ~recorded
 \* its route has not loaded yet." No entry of a declared name is dropped by cleanup.
 CleanupIndependentOfLoadOrder(cleaned, declared) == cleaned \cap declared = {}
 
+\* "Any name `flags.assignment` takes is kept in `og-a`, with a `:` or without." No entry of a name
+\* no module declares is dropped for being outside the catalog.
+AssignmentKept(cleaned, undeclared) == cleaned \cap undeclared = {}
+
 \* "`catalog()` awaited inside a declaring module's own evaluation throws
 \* `flags_catalog_in_declaration`." A `catalog()` the members load reached waits for nothing.
 CatalogThrowsInLoad(waits_in_load) == ~waits_in_load
