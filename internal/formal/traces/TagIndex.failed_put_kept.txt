@@ -1,9 +1,10 @@
 TagIndex, with the planted bug failed_put_kept: a render a clear by source ended while its put was out keeps its page stored when the put fails after it landed (the connection drops after the script ran): nothing takes it back out, and a GET after the clear answered is served the page from before it
-It breaks NotKept. Main still has this bug: #3083.
+It breaks NotKept.
 
 1. It starts.
      rcall = "none"
      rcame = 0
+     bph = "none"
      rstale = FALSE
      pph = <<"idle", "idle">>
      pv = <<0, 0>>
