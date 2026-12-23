@@ -2,4 +2,4 @@
 '@ogygia/core': patch
 ---
 
-A remounted `remount="swr"` lake now wakes the islands in its kept copy at once, even offline or while its refresh retries; the refresh still lands later and updates them in place.
+A remounted `remount="swr"` lake whose refresh fails, offline or while it retries, now wakes the islands in its kept copy at once instead of when the network returns or the tries run out.

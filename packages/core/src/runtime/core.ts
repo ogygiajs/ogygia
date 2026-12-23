@@ -1181,8 +1181,8 @@ class OgygiaRegion extends HTMLElement {
 			if (import.meta.env.DEV) {
 				warn('region_endpoint_foreign', { endpoint });
 			}
-			if (HAS & F_LAKES)
-				lakes.after_fetch_exhausted(this, { revalidate }, () => this.#wake_waiting_regions());
+			if (HAS & F_LAKES && revalidate)
+				lakes.after_refresh_failed(this, () => this.#wake_waiting_regions());
 			return;
 		}
 		if (!this.#fetch_started) this.#fetch_started = clock.mono();
@@ -1235,6 +1235,8 @@ class OgygiaRegion extends HTMLElement {
 		attempts: number,
 		denied_before: number
 	): Promise<void> {
+		if (HAS & F_LAKES && revalidate)
+			lakes.after_refresh_failed(this, () => this.#wake_waiting_regions());
 		const refused = err instanceof RegionAnswerRefused;
 		const deny = refused && err.reason === 'forbidden' ? err.deny || 'no reason given' : undefined;
 		const other_build = deny !== undefined && OTHER_BUILD_DENIALS.has(deny.split(':', 1)[0]);
@@ -1253,7 +1255,7 @@ class OgygiaRegion extends HTMLElement {
 		if (!shared) {
 			retries.failed(this);
 			this.#said_failed(err, endpoint, attempts, final, deny, other_build);
-			if (final || answered) return this.#gave_up(revalidate);
+			if (final || answered) return this.#gave_up();
 		}
 		let go = true;
 		if (offline) {
@@ -1282,7 +1284,7 @@ class OgygiaRegion extends HTMLElement {
 			);
 			if (shared) this.#said_failed(err, endpoint, attempts, !go, deny, other_build);
 		}
-		if (!go) return this.#gave_up(revalidate);
+		if (!go) return this.#gave_up();
 		// @why a hole that had an answer spent its schedule (#336), so its retry asks at once: through #connect it reached #put_back, which asks nothing while bound (test: packages/core/test/browser/hole-lifecycle.test.ts › a re-minted hole put back, whose new address errs, tries again and settles)
 		if (revalidate || this.#answer.$kind !== 'none') return this.#fetch_html(turn, revalidate);
 		return this.#connect(turn);
@@ -1293,10 +1295,8 @@ class OgygiaRegion extends HTMLElement {
 		return a.kind !== 'none' && a.address === this.#frame_address;
 	}
 
-	#gave_up(revalidate: boolean): void {
+	#gave_up(): void {
 		this.#hole.$go(this.#answered_here() ? 'idle' : 'failed');
-		if (HAS & F_LAKES)
-			lakes.after_fetch_exhausted(this, { revalidate }, () => this.#wake_waiting_regions());
 	}
 
 	#said_failed(
