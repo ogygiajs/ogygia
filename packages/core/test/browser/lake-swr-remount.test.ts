@@ -22,18 +22,16 @@ afterEach(() => {
 /** The Counter island as a page carries it (shell + props sidecar). */
 const island = () => from_b64(inject('counter_ssr_b64'));
 const ENDPOINT = '/__ogygia__?id=lakeswr00001&props=W3t9XQ&exp=9999999999&sig=stub';
-const lake = (inner: string) =>
-	`<ogygia-region wake="none" remount="swr" when="load" entry="lake-swr-remount" endpoint="${ENDPOINT}">${inner}</ogygia-region>`;
+/** A swr lake; `entry` names its kept copy, which lives as long as the page visit, so each test has its own. */
+const lake = (inner: string, entry: string) =>
+	`<ogygia-region wake="none" remount="swr" when="load" entry="${entry}" endpoint="${ENDPOINT}">${inner}</ogygia-region>`;
 const ISLAND = 'ogygia-region[entry$="Counter.svelte"]';
 
 test('the islands inside a remounted swr lake wake once its refresh lands', async () => {
-	const calls: string[] = [];
-	window.fetch = async (input) => {
-		calls.push(String(input));
-		return new Response(island(), { status: 200, headers: { 'content-type': 'text/html' } });
-	};
+	const out: ((r: Response) => void)[] = [];
+	window.fetch = () => new Promise<Response>((resolve) => out.push(resolve));
 	// first mount: the server's lake, its island wakes, the runtime keeps a copy of the lake
-	document.body.innerHTML = lake(island());
+	document.body.innerHTML = lake(island(), 'lake-swr-lands');
 	bootDev();
 	await expect
 		.poll(() => document.querySelector(`${ISLAND}[data-hydrated]`) !== null, { timeout: 5_000 })
@@ -42,10 +40,18 @@ test('the islands inside a remounted swr lake wake once its refresh lands', asyn
 	await new Promise((r) => setTimeout(r, 50));
 	// the remount: the lake comes back EMPTY (a lake is server HTML, the client has none to render)
 	const box = document.createElement('div');
-	box.innerHTML = lake('');
+	box.innerHTML = lake('', 'lake-swr-lands');
 	document.body.append(box);
 	const remounted = box.querySelector('ogygia-region')!;
-	await expect.poll(() => calls.length, { timeout: 5_000 }).toBe(1);
+	await expect.poll(() => out.length, { timeout: 5_000 }).toBe(1);
+	const copy = remounted.querySelector(ISLAND)!;
+	expect(copy, 'the remounted lake shows its copy').not.toBeNull();
+	await new Promise((r) => setTimeout(r, 300));
+	expect(
+		copy.hasAttribute('data-hydrated'),
+		'the island waits while the refresh is in flight'
+	).toBe(false);
+	out[0](new Response(island(), { status: 200, headers: { 'content-type': 'text/html' } }));
 	await expect
 		.poll(() => remounted.hasAttribute('data-revalidated'), { timeout: 5_000 })
 		.toBe(true);
@@ -58,6 +64,69 @@ test('the islands inside a remounted swr lake wake once its refresh lands', asyn
 		})
 		.toBe(true);
 });
+
+test('an island inside a remounted swr lake wakes on the props its refresh brings', async () => {
+	const fresh = () => island().replace('[{"start":1},3]', '[{"start":1},7]').replace('>3<', '>7<');
+	expect(fresh(), 'the fresh answer carries other props').not.toBe(island());
+	window.fetch = async () => {
+		await new Promise((r) => setTimeout(r, 400));
+		return new Response(fresh(), { status: 200, headers: { 'content-type': 'text/html' } });
+	};
+	document.body.innerHTML = lake(island(), 'lake-swr-props');
+	bootDev();
+	await expect
+		.poll(() => document.querySelector(`${ISLAND}[data-hydrated]`) !== null, { timeout: 5_000 })
+		.toBe(true);
+	document.body.innerHTML = '';
+	await new Promise((r) => setTimeout(r, 50));
+	const box = document.createElement('div');
+	box.innerHTML = lake('', 'lake-swr-props');
+	document.body.append(box);
+	const remounted = box.querySelector('ogygia-region')!;
+	await expect
+		.poll(() => remounted.hasAttribute('data-revalidated'), { timeout: 5_000 })
+		.toBe(true);
+	const inner = remounted.querySelector(ISLAND)!;
+	await expect.poll(() => inner.hasAttribute('data-hydrated'), { timeout: 5_000 }).toBe(true);
+	await new Promise((r) => setTimeout(r, 100));
+	expect(
+		remounted.querySelector('[data-testid="count"]')?.textContent,
+		'the island shows the props of the refresh'
+	).toBe('7');
+	// the next remount's copy is what the refresh brought, as server HTML
+	document.body.innerHTML = '';
+	await new Promise((r) => setTimeout(r, 50));
+	const box2 = document.createElement('div');
+	box2.innerHTML = lake('', 'lake-swr-props');
+	document.body.append(box2);
+	const again = box2.querySelector(ISLAND)!;
+	expect(again.hasAttribute('data-hydrated'), 'a kept copy is server HTML, not a live island').toBe(
+		false
+	);
+});
+
+test.each(['idle', 'visible'])(
+	"a stored page's swr lake (when: %s) whose endpoint is off the page origin connects its island once (#3104)",
+	async (when) => {
+		window.fetch = async () => new Response('', { status: 500 });
+		bootDev();
+		const meta = document.createElement('meta');
+		meta.name = 'ogygia-stored';
+		document.head.append(meta);
+		try {
+			const foreign = `https://elsewhere.example${ENDPOINT}`;
+			document.body.innerHTML = `<ogygia-region wake="none" remount="swr" when="${when}" entry="lake-swr-stored-${when}" endpoint="${foreign}">${island()}</ogygia-region>`;
+			const inner = document.querySelector(ISLAND)!;
+			const again = count_reconnects(inner);
+			await expect.poll(() => inner.hasAttribute('data-hydrated'), { timeout: 5_000 }).toBe(true);
+			await new Promise((r) => setTimeout(r, 300));
+			expect(lake_state.lake_settled(document.querySelector('ogygia-region')!)).toBe(true);
+			expect(again.n, 'the refused refresh connects the island no second time').toBe(0);
+		} finally {
+			meta.remove();
+		}
+	}
+);
 
 test.each([
 	['(min-width: 1px)', 1],
@@ -124,7 +193,7 @@ test('the islands inside a remounted swr lake wake when its refresh answers keep
 		calls.push(String(input));
 		return new Response(null, { status: 204 });
 	};
-	document.body.innerHTML = lake(island());
+	document.body.innerHTML = lake(island(), 'lake-swr-kept-wake');
 	bootDev();
 	await expect
 		.poll(() => document.querySelector(`${ISLAND}[data-hydrated]`) !== null, { timeout: 5_000 })
@@ -132,7 +201,7 @@ test('the islands inside a remounted swr lake wake when its refresh answers keep
 	document.body.innerHTML = '';
 	await new Promise((r) => setTimeout(r, 50));
 	const box = document.createElement('div');
-	box.innerHTML = lake('');
+	box.innerHTML = lake('', 'lake-swr-kept-wake');
 	document.body.append(box);
 	const remounted = box.querySelector('ogygia-region')!;
 	await expect.poll(() => calls.length, { timeout: 5_000 }).toBe(1);
@@ -195,8 +264,8 @@ function count_reconnects(el: Element): { n: number } {
 }
 
 /** First mount, then the host's `{#if}` drops the lake and puts it back vacant. */
-async function remount_lake(): Promise<Element> {
-	document.body.innerHTML = lake(island());
+async function remount_lake(entry: string): Promise<Element> {
+	document.body.innerHTML = lake(island(), entry);
 	bootDev();
 	await expect
 		.poll(() => document.querySelector(`${ISLAND}[data-hydrated]`) !== null, { timeout: 5_000 })
@@ -204,7 +273,7 @@ async function remount_lake(): Promise<Element> {
 	document.body.innerHTML = '';
 	await new Promise((r) => setTimeout(r, 50));
 	const box = document.createElement('div');
-	box.innerHTML = lake('');
+	box.innerHTML = lake('', entry);
 	document.body.append(box);
 	return box.querySelector('ogygia-region')!;
 }
@@ -223,7 +292,7 @@ test('offline, the islands inside a remounted swr lake wake on its copy, once, a
 			});
 		};
 		online = false;
-		const remounted = await remount_lake();
+		const remounted = await remount_lake('lake-swr-offline');
 		await expect.poll(() => calls, { timeout: 5_000 }).toBe(1);
 		const inner = remounted.querySelector(ISLAND)!;
 		expect(inner, 'the remounted lake shows its copy').not.toBeNull();
@@ -259,7 +328,7 @@ test('the islands inside a remounted swr lake wake on its copy while its refresh
 		if (calls++ > 0) await gate;
 		throw new TypeError('Failed to fetch');
 	};
-	const remounted = await remount_lake();
+	const remounted = await remount_lake('lake-swr-backoff');
 	await expect.poll(() => calls, { timeout: 5_000 }).toBe(1);
 	const inner = remounted.querySelector(ISLAND)!;
 	expect(inner, 'the remounted lake shows its copy').not.toBeNull();
