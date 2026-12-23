@@ -23,7 +23,7 @@ export default cloudflare({
 });
 ```
 
-On the first request the Worker doesn't know the page depends on `hero`. It forwards with the key `l./`, and origin answers with the page and its `og-chain` header, which names `flag@main:hero` and its program. The Worker files that node.
+On the first request the Worker doesn't know the page depends on `hero`. It forwards with the key `l./`, and origin answers with the page and its `og-chain` header, which names `flag@main:hero` and its program. The Worker keeps that node in its cache.
 
 From then on, the Worker reads the node and runs `decidePure` over the visitor's `og-vid`. If the visitor has no `og-vid` and the handle's `vid` rule allows it, the Worker mints one. Then it looks up `l./&flag%40main%3Ahero;x<hash>=bold`. Two copies serve everyone.
 

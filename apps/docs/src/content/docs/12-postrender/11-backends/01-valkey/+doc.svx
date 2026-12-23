@@ -27,7 +27,7 @@ ioredis and node-redis both work, and ogygia doesn't depend on either. The backe
 | --- | --- |
 | `prefix` | Put before every key it writes. Default `{og}:`. Change it when the database holds other data under that prefix. |
 
-Its caps are shared, atomic compare, strong, no lag, 512 MiB for the largest value, and native expiry. Valkey drops expired keys itself, and the store still checks `expires` on every read.
+It's shared between processes, its conditional writes are atomic, a write is seen at once, and the largest value is 512 MiB. Valkey drops expired keys itself, and the store still checks `expires` on every read.
 
 Point it at one primary. A replica that answers reads lags behind the primary, and this backend doesn't declare a lag.
 

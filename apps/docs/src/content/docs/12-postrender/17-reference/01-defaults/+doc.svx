@@ -22,7 +22,7 @@ import { DEFAULT_TTL_SEC, PREFIX_TAG_DEPTH } from '@ogygia/postrender/defaults';
 | `DEFAULT_SIE_SEC` | 600 | `fresh.sie` | Ten minutes covers a failed deploy's rollback. |
 | `BACKGROUND_RENDERS` | 4 | `refreshConcurrency` | Refreshes and `warm` renders at once per process. Past it, the stale copy is served and no render runs. |
 | `STREAM_RENDERS_PER_KEY` | 4 | fixed | Renders of one page at once per process, so a hot page's expiry costs at most four renders. |
-| `REFRESH_LEASE_SEC` | 60 | fixed | It bounds cost. A slower refresh lets one more start, and never serves a wrong page. |
+| `REFRESH_LEASE_SEC` | 60 | fixed | It bounds cost. A slower refresh lets a second one start, which costs one more render and serves the same page. |
 | `CUT_TTL_SEC` | 60 | `cutTtl` | A copy whose optional tags were cut is no staler than a purged one. |
 | `DEFAULT_DEPLOY_DRAIN_MS` | 600,000 | `deployDrainMs` | The longest an old instance answers after a deploy. It's never below an edge's `settledMs`. |
 | `SNAPSHOT_MAX_LEAVES` | 10,000 | fixed | Bounds the previous build's snapshot for `warm` (about 10 MB). |

@@ -393,7 +393,7 @@ state graph, and after each step compares what the code shows with the design's 
 | PageFresh         | `packages/postrender/test/formal-page-fresh.test.ts`              | 2 processes, 1 edge of each aging, 1 change, 3 ticks   | 7620   | 34442 | 147238 | 40553 |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
-| VaryTree          | `packages/core/test/formal-vary-tree.test.ts`                     | 2 requests, a cap of 2 renders, a ttl of 2 ticks       | 27650  | 52753 | 94737  | 27930 |
+| VaryTree          | `packages/core/test/formal-vary-tree.test.ts`                     | 2 requests, a cap of 2 renders, a ttl of 2 ticks       | 27858  | 53277 | 95945  | 28258 |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                           | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 names, 2 domains, 2 writes, 2 answers, 1 state       | 7917   | 15188 | 23340  | 13728 |
 | Vary              | `packages/core/test/formal-vary.test.ts`                          | 2 requests, 5 kinds of read, 1 or 2 owners             | 2524   | 14588 | 82140  | 21903 |
@@ -408,10 +408,10 @@ state graph, and after each step compares what the code shows with the design's 
 | DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation     | 358    | 864   | 2006   | 594   |
 | ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights        | 307    | 901   | 2336   | 1152  |
 | RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                    | 3476   | 6851  | 12571  | 5305  |
-| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 313    | 1285  | 2424   | 1485  |
+| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks           | 343    | 1405  | 3204   | 1940  |
 | PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST       | 1612   | 6805  | 23616  | 11827 |
 | ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                       | 741    | 1937  | 5496   | 1437  |
-| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 676    | 1147  | 1749   | 550   |
+| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                     | 893    | 1445  | 2115   | 550   |
 | PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)   | 253    | 313   | 415    | 227   |
 | PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                              | 241    | 254   | 253    | 127   |
 | Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                        | 554    | 1133  | 2392   | 900   |

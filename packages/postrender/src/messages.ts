@@ -47,7 +47,7 @@ const REFUSAL_FIXES: { readonly [C in RefusalCode]: string } = {
 	per_visitor_vary:
 		'The render read something only this visitor has: the signed-in user, an unlisted cookie, an `authorization` header. The trace and the header name it in `vary`.\nList a cookie or header in `ogygia.handle({ vary })` to keep one copy per value, move the personal part into a server island, or accept that the page is rendered per visitor.',
 	vary_conflict:
-		'The varies the render read disagree with the walk the request was opened under: a vary read in another order, or a value that changed during the render.\nRead the varies a page branches on first, in a fixed order, before anything depends on them.',
+		'The varies the render read don’t match the stored tree this request was looked up in. Either a vary was read in another order, or a value changed during the render.\nRead the varies a page branches on first, in a fixed order, before anything depends on them.',
 	credentials:
 		"The request carried credentials (an `authorization` header, or a cookie no owner owns and the app neither lists nor marks inert), and the route keeps pages only from requests without them. A stored copy is still served to such a request; its render is never stored.\nSet `keep: 'with-credentials'` on the route when its render never depends on them, or list the cookie in `vary.inert`. Test with `curl` or a private window: a browser sends cookies.",
 	app_cache_control:
@@ -68,7 +68,7 @@ const REFUSAL_FIXES: { readonly [C in RefusalCode]: string } = {
 	csp_nonce:
 		"The answer carries a CSP nonce, which must differ for every answer, so a kept copy would hand one visitor's nonce to all.\nUse Kit's `csp.mode: 'hash'`.",
 	stale_flight:
-		"An evict ended the render's flight while it rendered, so its bytes may show what the evict removed.\nNothing to do: the requests waiting on it render again, together, and that render is stored.",
+		'An evict reached the page while it rendered, so its bytes may show what the evict removed.\nNothing to do. The requests waiting on it render again, together, and that render is stored.',
 	evict_out:
 		'An evict of this page was under way when the write would have started.\nNothing to do: the next request renders and stores the page.',
 	store_failed:
@@ -76,13 +76,13 @@ const REFUSAL_FIXES: { readonly [C in RefusalCode]: string } = {
 	too_large:
 		"The page is larger than the backend's largest value (`caps.maxValueBytes`).\nMake the page smaller, or use a backend that keeps larger values.",
 	tags_over_budget:
-		"A tag an evict must reach (the page's resource, its build, the app, a vary) does not fit the smallest tag budget across the edges. The page is kept at origin and is private at the edge, so no edge copy could outlive an evict.\nRead fewer keyed varies on the page, or move them into a server island.",
+		"A tag an evict must reach (the page's resource, its build, the app, a vary) does not fit the smallest tag budget across the edges. The page is kept at origin and is private at the edge, so no edge copy could outlive an evict.\nHave the page read fewer cookies, headers or flags, or move those reads into a server island.",
 	late_vary:
-		'A keyed vary was read after the public headers had left, so the answer could not be keyed on it.\nRead it before the stream starts, in the load.',
+		'The page read a cookie, header or flag it is stored by after its public headers had gone out, so the stored copy couldn’t be told apart by it.\nRead it before the stream starts, in the load.',
 	personal:
 		"A vary owner persisted state on this answer (a recorded assignment, a minted browser id). An answer that sets state is one visitor's. The trace's `persisted` names the owner and why.\nNothing to do for a first visit: the next answer, which persists nothing, is kept.",
 	key_not_covered:
-		"The `og-key` the edge forwarded does not name a keyed vary the render read, or names another value or program hash than origin's; `vary` names it. The page is kept at origin and is private at the edge.\nExpected for a moment during a deploy that changed a vary's program. Otherwise the edge half is out of date: deploy it again.",
+		"The `og-key` the edge forwarded leaves out a vary the render read, or names another value or program hash than origin's; `vary` names it. The page is kept at origin and is private at the edge.\nExpected for a moment during a deploy that changed a vary's program. Otherwise the edge half is out of date: deploy it again.",
 	edge_unproven:
 		'The request carried `og-key` on a connection the edge proof did not prove, so the key is ignored and the answer is private.\nRoute the request through the CDN, and check that the CDN presents the client certificate whose pin is in `edgeOrigin`.',
 	changes_now:
@@ -192,7 +192,7 @@ const OWN_WARNINGS = {
 			`backend ${a.backend}: ${a.op} failed — a read is a miss, a write keeps nothing`,
 		details: (): string => prose`
 			A backend call failed. Reads that fail are misses, so pages render; writes that fail keep
-			nothing. It is said once per streak of failures, with the error beside it.
+			nothing. It is said once per run of failures, with the error beside it.
 		`
 	},
 	postrender_evict_failed: {
@@ -264,8 +264,8 @@ const OWN_WARNINGS = {
 			`edge certificate ${a.pin} expires in ${a.days} days`,
 		details: (): string => prose`
 			A certificate a CDN presents to origin, whose pin is in \`edgeOrigin\`, expires soon. When
-			it does, the CDN's connections stop proving the edge, and every keyed page turns private
-			there.
+			it does, the CDN's connections stop proving the edge, and every page stored per cookie, header
+			or flag turns private there.
 
 			Issue the new certificate, add its pin to \`edgeOrigin.pins\` beside the old one and deploy,
 			then switch the CDN to it, then remove the old pin.
@@ -382,7 +382,7 @@ const OWN_WARNINGS = {
 		text: (): string => 'the edge half failed after the answer; the visitor was not affected',
 		details: (): string => prose`
 			Work after the response (the puts, the trace) threw. It is in the invocation's exceptions;
-			a skipped put costs a later miss, never a wrong copy.
+			a skipped put only costs a later miss, and no visitor gets a wrong copy.
 		`
 	},
 	postrender_edge_cache_unavailable: {
@@ -427,8 +427,8 @@ const OWN_WARNINGS = {
 		text: (): string => 'observe() threw; traces keep going',
 		details: (): string => prose`
 			The \`observe\` callback threw. Traces are delivered after the answer, so no visitor saw
-			it, and later traces still go to the callback. It is said once per streak, with the
-			error.
+			it, and later traces still go to the callback. It is said once per run of failures, with
+			the error.
 		`
 	},
 	postrender_memory_tier_without_bus: {
@@ -440,15 +440,6 @@ const OWN_WARNINGS = {
 			memory tier keeps it.
 
 			Pass \`bus\` (such as \`valkeyBus(client, { name })\`), or drop the memory tier.
-		`
-	},
-	postrender_vary_conflict: {
-		text: (a: { vary: string }): string => `two owners claim the vary ${a.vary}`,
-		details: (): string => prose`
-			Each vary has one owner, which alone computes its value. Two owners claimed this one, so
-			neither value can be trusted, and the answer was not kept.
-
-			Give the owners different prefixes, or list only one of them in \`vary.owners\`.
 		`
 	}
 };

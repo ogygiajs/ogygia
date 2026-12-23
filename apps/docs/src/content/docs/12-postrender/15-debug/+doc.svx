@@ -121,7 +121,7 @@ If your callback throws, the store logs [`postrender_observe_failed`](/e/postren
 
 ## In devtools {#devtools}
 
-Sometimes you want to see what the store holds for the page you're looking at. Open the [devtools](/docs/devtools) dock on that page and go to the Wire tab. Its page store table shows, for each page:
+Sometimes you want to see what the store holds for the page you're looking at. Open the [devtools](/docs/devtools/overview) dock on that page and go to the Wire tab. Its page store table shows, for each page:
 
 - what the store did, such as `hit`, `stale`, `stored` or `refused`, with the refusal code;
 - the values the page depends on, with yours;
@@ -129,7 +129,7 @@ Sometimes you want to see what the store holds for the page you're looking at. O
 - how many tags it has (hover to see them), and its keys in the backend (hover the page);
 - what the last edge request's key proved, when you have edges.
 
-With devtools on, your browser always gets its own render, never the stored copy, because the page carries your devtools data. So the store looks up the page without serving it, and tells devtools what it found. Nothing is written, and no one else's copy changes.
+With devtools on, your browser always gets its own render instead of the stored copy, because the page carries your devtools data. So the store looks up the page without serving it, and tells devtools what it found. Nothing is written, and no one else's copy changes.
 
 The same events reach devtools when an evict or a purge runs during a request you're looking at.
 

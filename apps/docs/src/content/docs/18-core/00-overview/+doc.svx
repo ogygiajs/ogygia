@@ -9,7 +9,7 @@ related:
 
 `@ogygia/core` holds ogygia's browser runtime, its server handle, and the plugin API that every other ogygia package is built on. `@ogygia/compiler` holds the build side, including `definePlugin`. Apps don't install either one themselves: they install [`ogygia`](/docs/start/install), which depends on both and re-exports them subpath for subpath, so `ogygia/server` and `@ogygia/core/server` are the same module, and so are `ogygia/vite` and `@ogygia/compiler/vite`.
 
-This section is for people who write a plugin, or want to read how the packages work. Content, flags, postrender, federation, the server router, devtools and testing are all plugins on this API: a Vite plugin the app lists beside `ogygia()`, a server half that runs inside `ogygia.handle()`, and a browser half that boots with the page's runtime.
+This section is for people who write a plugin, or want to read how the packages work. Content, flags, postrender, federation, the server router, devtools and testing are all plugins on this API: a Vite plugin the app lists beside `ogygia()`, a server half that runs inside `ogygia.handle()`, and a browser half that boots with the page's runtime. Postrender is the one without a Vite plugin: its server half is the store you pass to `ogygia.handle({ postrender })`.
 
 ::: warning Early adopters
 

@@ -1,8 +1,8 @@
 // THE OLD-AGAINST-NEW CHECK: a change that should not alter what an app gets is proved byte-identical
-// against its base (AGENTS.md "Real conditions"). The base and then this checkout (its files as they
-// are now, uncommitted ones included) are put, one after the other, in one worktree (.oldnew/tree),
-// installed and built there the same way, so no path differs between them. For every fixture app below
-// it compares:
+// against its base (CONTRIBUTING.md "Verifying a change"). The base and then this checkout (its
+// files as they are now, uncommitted ones included) are put, one after the other, in one worktree
+// (.oldnew/tree), installed and built there the same way, so no path differs between them. For every
+// fixture app below it compares:
 //   - Kit's whole output (`client`, `server`, `prerendered`), file by file;
 //   - every module after every transform of the build (Svelte's, the compiler's, barrels'), recorded by
 //     old-new-vite.config.ts: the compiler's output over each app's every file;

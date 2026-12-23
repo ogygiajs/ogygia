@@ -31,15 +31,15 @@ It runs the same Lua scripts as [`valkey()`](/docs/postrender/backends/valkey), 
 | `maxValueBytes` | Your plan's largest request, in bytes. Default 1 MB. |
 | `fetch` | The `fetch` to call it with. |
 
-A database in one region is shared, atomic compare, strong, with no lag.
+A database in one region is shared, its conditional writes are atomic, and a write is seen at once.
 
 ## Global databases {#global}
 
-A global database copies reads to other regions. Whether a script is atomic across them is UNVERIFIED, so with `global` the backend declares no atomic compare, and declares eventual consistency with the lag you give. Upstash publishes no bound on replication, so measure `lagMs` yourself.
+A global database copies reads to other regions. Nobody has verified yet whether a script is atomic across them, so with `global` the backend declares no atomic compare, and declares eventual consistency with the lag you give. Upstash publishes no bound on replication, so measure `lagMs` yourself.
 
-Without an atomic compare, two overlapping renders may both write. That's one extra write of an equal page, never a wrong page.
+Without an atomic compare, two overlapping renders may both write. The worst case is one extra write of an identical page.
 
 ## Limits
 
-- The default `maxValueBytes` of 1 MB is the free plan's request limit as the code assumes it. Each paid plan's limit is UNVERIFIED, so set it to your plan's. A page larger than it isn't kept ([`too_large`](/e/postrender_refused_too_large)).
+- The default `maxValueBytes` of 1 MB is the free plan's request limit as the code assumes it. Each paid plan's limit isn't verified yet, so set it to your plan's. A page larger than it isn't kept ([`too_large`](/e/postrender_refused_too_large)).
 - An error reply (`{ error }` with a 4xx or 5xx) is thrown as an `UpstashError` with its `status`, and handled like any backend failure ([When the backend fails](/docs/postrender/stores#failures)).

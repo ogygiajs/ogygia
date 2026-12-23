@@ -87,7 +87,7 @@ A backend failure never fails a request:
 - A write that fails keeps nothing ([`store_failed`](/e/postrender_refused_store_failed)). When a write's outcome is unknown, such as a timeout, the store evicts the key again, since the write may have landed.
 - An evict that fails at origin is returned in `failed` and logged as [`postrender_evict_failed`](/e/postrender_evict_failed). The CDN purge still goes out.
 
-Failures are logged once per streak, with the error, as [`postrender_store_failed`](/e/postrender_store_failed).
+Failures in a row are logged once, with the error, as [`postrender_store_failed`](/e/postrender_store_failed).
 
 ## Caps {#caps}
 
@@ -96,7 +96,7 @@ A backend's `caps` tell the store what it can rely on:
 | Cap | Meaning |
 | --- | --- |
 | `shared` | A write in one process is seen by the others. |
-| `atomicCompare` | A conditional write is atomic. Without it, two renders that overlap may both write. That's one extra write of an equal page, never a wrong page. A refresh lease then holds per process. |
+| `atomicCompare` | A conditional write is atomic. Without it, two renders that overlap may both write. The worst case is one extra write of an identical page. A refresh lease then holds per process. |
 | `consistency`, `lagMs` | How long a write may stay unseen by another reader. 0 for strong. |
 | `maxValueBytes` | The largest entry. A larger page isn't kept ([`too_large`](/e/postrender_refused_too_large)). |
 | `maxKeyBytes` | The longest key. Longer keys are hashed, so no key is refused for its length. |

@@ -10,7 +10,7 @@ If you're on Cloudflare today, use the [Cloudflare](/docs/postrender/cdns/cloudf
 
 A second Cloudflare target is designed on Workers Cache. A front Worker would work out each visitor's key. Behind it, an inner Worker would sit behind Workers Cache, keyed by the front Worker's props. Purges would go through a route the front Worker serves on a separate hostname with mutual TLS.
 
-It isn't exported yet, because some of what it relies on is UNVERIFIED:
+It isn't exported yet, because some of what it relies on isn't verified yet:
 
 - the `request.cf.tlsClientAuth` fields on a purge hostname with mTLS on;
 - whether a certificate from another CA verifies there;

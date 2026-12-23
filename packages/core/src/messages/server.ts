@@ -239,9 +239,9 @@ export const SERVER_WARNINGS = {
 		details: (): string => prose`
 			Edge hits are counted from the CDN's logs. The page store's receiver found fewer hole
 			records than the page record said its edge wrote (a CDN log budget, shared by a page and
-			its holes), or a hole record whose page record never came. Those views are lost, not zero:
-			bound what the edge logs (fewer edge-assembled holes on the page, shorter records), or
-			accept the undercount. Said once per run of deliveries that lost records.
+			its holes), or a hole record whose page record never came. Those views are missing from
+			the count. Have the edge log less (fewer edge-assembled holes on the page, shorter
+			records), or accept the undercount. Said once per run of deliveries that lost records.
 		`
 	},
 	view_record_truncated: {
@@ -270,8 +270,8 @@ export const SERVER_WARNINGS = {
 		text: (a: { path: string }): string =>
 			`an edge log record for ${a.path} has no \`og-key\`, and the page store has no node for it, so its view was not counted.`,
 		details: (): string => prose`
-			A record without the edge's key is read by walking the page store for the path. The store
-			has nothing for this path (it was never stored at origin, or it was evicted). Log
+			A record without the edge's key is matched by looking its path up in the page store. The
+			store has nothing for this path (it was never stored at origin, or it was evicted). Log
 			\`og-key\` in the edge's records, or let the path be stored at origin. Said once per run of
 			such records.
 		`
@@ -290,9 +290,10 @@ export const SERVER_WARNINGS = {
 		text: (a: { vary: string; cacheControl: string; route: string }): string =>
 			`${a.route} read the keyed vary \`${a.vary}\` after its answer left with \`cache-control: ${a.cacheControl}\`.`,
 		details: (): string => prose`
-			A keyed answer is private unless an edge proved its key, but this vary was read after the
-			headers had gone out (a late region, a later part of a streamed page), so they could not be
-			made private: a shared cache may keep this visitor's render for others. Read the vary
+			An answer that read a listed cookie, a listed header or a flag stays private unless an edge
+			proved the key it was stored under. This one was read after the headers had gone out (a
+			late region, a later part of a streamed page), so core couldn't make them private, and a
+			shared cache may keep this visitor's render for others. Read the vary
 			before the stream starts, or drop the \`setHeaders\` that made the answer public. Said once
 			per route.
 		`
@@ -300,8 +301,9 @@ export const SERVER_WARNINGS = {
 	visitor_failed: {
 		text: (): string => "the app's `visitor` function threw, so the request has no visitor —",
 		details: (): string => prose`
-			\`ogygia.handle({ visitor })\` names who a request is, once per request chain. It threw,
-			so the chain is read as having no visitor (anonymous). The error follows the message. Said
+			\`ogygia.handle({ visitor })\` names who a request is, once for the request and the
+			requests made on its behalf (a federation forward, for example). It threw,
+			so they all read as having no visitor (anonymous). The error follows the message. Said
 			once per run of failures.
 		`
 	},
@@ -319,8 +321,8 @@ export const SERVER_WARNINGS = {
 		text: (a: { detail: string }): string =>
 			`rule broken, the app made a keyed answer no edge proved public: ${a.detail}`,
 		details: (): string => prose`
-			Dev and e2e builds only. The answer read a keyed vary, and no edge in front proved the key it
-			was stored under, so core made it private whatever \`cache-control\` the app set. The app
+			Dev and e2e builds only. The answer read a listed cookie, a listed header or a flag, and no
+			edge in front proved the key it was stored under, so core made it private whatever \`cache-control\` the app set. The app
 			had set it public. Remove that \`public\`, or put an edge function in front that proves the
 			key (the page store's edges).
 		`
@@ -330,8 +332,8 @@ export const SERVER_WARNINGS = {
 			`rule broken, an answer that read a keyed vary left without core's answer path: ${a.detail}`,
 		details: (): string => prose`
 			Dev and e2e builds only (a rule ogygia checks on itself). Every answer core serves passes
-			one path that asks the vary owners to persist and writes the cache verdict. This request
-			read a keyed vary, and its answer left without that path: a plugin answered outside
+			one path that asks the vary owners to persist and writes the cache headers. This request
+			read a listed cookie, a listed header or a flag, and its answer left without that path: a plugin answered outside
 			\`ogygia.handle\`. A bug in that plugin: please report it.
 		`
 	},
@@ -726,8 +728,8 @@ export const SERVER_WARNINGS = {
 			Dev and e2e builds only (a rule ogygia checks on itself). A cached hole's render is kept
 			for every later caller with the same key and the same value of each vary its leaf names.
 			One that read something per visitor (a flag, a cookie, a header, \`locals\`) for an
-			anonymous visitor, \`page.data\` with no page in its key, or a keyed vary its leaf does
-			not name, was kept anyway, so other visitors get this visitor's answer. An ogygia bug,
+			anonymous visitor, \`page.data\` with no page in its key, or a vary its stored copy is
+			not told apart by, was kept anyway, so other visitors get this visitor's answer. An ogygia bug,
 			please report it.
 		`
 	},
@@ -790,8 +792,8 @@ export const SERVER_WARNINGS = {
 		details: (): string => prose`
 			A commit writes nothing when an evict reached its resource since its render began (a
 			bulk evict, by tags, prefix or vary, reaches every ticket of the store). When bulk
-			evicts arrive faster than renders finish, no render is ever stored. Said once per streak
-			(a stored commit ends it). Batch the evicts, or evict by resource.
+			evicts arrive faster than renders finish, no render is ever stored. Said once per run of
+			refused commits (a stored commit ends it). Batch the evicts, or evict by resource.
 		`
 	},
 	rule_region_answer_shared: {
