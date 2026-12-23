@@ -99,9 +99,9 @@ export const FRESH_COOKIE_SLACK_SEC = 5;
 /** KVS puts stop this far below its 5 MB cap, so one more full batch (50 × (512 B + 1 KB)) always
  *  fits: deletes and the pointer move are what that batch is for. */
 export const KVS_HEADROOM_BYTES = 81_920;
-/** Akamai caps a `PMUSER` name plus value at 1,024 characters; `PMUSER_OG_KEY` is 13 of them, and
- *  1,000 leaves margin. One length rule for every tier. */
-export const MAX_KEY_CHARS = 1_000;
+/** The longest key any tier keeps whole (Akamai's `PMUSER` cap, less margin): core's, with the
+ *  rest of the key grammar it reads CDN logs by. */
+export { MAX_KEY_CHARS } from '@ogygia/core/internal/edge-key';
 /** The vendors' caps on the field a log record rides in. Cloudflare's 16,384 characters are per
  *  invocation, shared by 1 + `CLOUDFLARE_MAX_INCLUDES` records and the exceptions. */
 export const LOG_RECORD_BYTES: {

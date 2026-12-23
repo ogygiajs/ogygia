@@ -24,6 +24,7 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { cache, clock, decisions, say, slot as shared, type Decisions } from '@ogygia/machine';
+import { parseKey } from '../internal-edge-key.ts';
 import { warn } from '../messages/server.ts';
 import { facts_of } from '../plugin/facts.ts';
 import type { OwnerRegistry } from '../plugin/owners.ts';
@@ -310,26 +311,12 @@ export interface IngestDeps {
 	readonly resource: (url: URL) => string;
 }
 
-/** An `og-key`'s varies, with the values the edge keyed on; null when it is not a key this grammar
- *  makes (`<kind>.<resource>&<name>;x<hash>=<value>…`, the page store's), or a hashed one, which
- *  names none. */
-export function key_varies(key: string): Map<string, string> | null {
-	if (key.length < 3 || (key[0] !== 'n' && key[0] !== 'l') || key[1] !== '.' || key[2] === '~')
-		return null;
-	const out = new Map<string, string>();
-	const parts = key.slice(2).split('&');
-	try {
-		for (const part of parts.slice(1)) {
-			const semi = part.indexOf(';x');
-			const eq = part.indexOf('=', semi);
-			if (semi <= 0 || eq < 0) return null;
-			out.set(decodeURIComponent(part.slice(0, semi)), decodeURIComponent(part.slice(eq + 1)));
-		}
-		// oxlint-disable-next-line ogygia/no-silent-failures -- a malformed escape is no key this grammar made: the caller walks the record instead, and says it when the walk cannot name it
-	} catch {
-		return null;
-	}
-	return out;
+/** An `og-key`'s varies, with the values the edge keyed on; null when it names none: no key, the
+ *  bypass key, a hashed one, or one the grammar never makes. */
+function key_varies(key: string | undefined): Map<string, string> | null {
+	const parsed = key ? parseKey(key) : null;
+	if (parsed === null || parsed === 'bypass' || 'hashed' in parsed) return null;
+	return new Map(parsed.walk);
 }
 
 const same_names = (a: readonly string[], b: readonly string[]): boolean =>
@@ -404,7 +391,7 @@ export class ViewIngest {
 			ended: 'body'
 		});
 		if (row === 'none') return 0;
-		const keyed = hit.ogKey ? key_varies(hit.ogKey) : null;
+		const keyed = key_varies(hit.ogKey);
 		const walk = await this.#deps.walk(
 			{ kind: hit.kind, id: this.#deps.resource(url), host: hit.host ?? '' },
 			request
