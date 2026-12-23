@@ -16,7 +16,6 @@ import {
 } from './region-endpoint-url.ts';
 import { vouch_region_answer, type VerifiedHtml } from './html-sink.ts';
 import { VIEW_HEADER, view_id } from './view-id.ts';
-// views (runtime/view-id.ts): on only when a plugin asked at build time; off, this folds out
 const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
 const RULES =

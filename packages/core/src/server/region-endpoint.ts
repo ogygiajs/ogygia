@@ -137,9 +137,7 @@ export function reuse_known_region(fp: string): boolean {
 	return true;
 }
 
-/** The varies the page being rendered has read, for its holes' `seen`: only when it read a keyed
- *  vary and an owner keeps views; '' otherwise, so the capability is as it was. */
-function minted_seen(): string {
+function seen_of_page_rendering(): string {
 	const registry = current_registry();
 	if (registry === null || !registry.opted || !registry.owners.some((o) => o.viewed !== undefined))
 		return '';
@@ -194,7 +192,7 @@ export function mint_region_capability(
 		render,
 		wakes: wakes ? '1' : '',
 		smax: shared ? String(Math.floor(s_max_age)) : '',
-		seen: minted_seen()
+		seen: seen_of_page_rendering()
 	};
 	const sig = region_sign(key.secret, islands_endpoint(), exp, claim);
 	if (DEVTOOLS)

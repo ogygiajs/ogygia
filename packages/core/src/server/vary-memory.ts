@@ -1,13 +1,14 @@
 /**
  * The vary store's in-memory backend: one process's, bounded, least recently used first out. Its
  * compare is in the same synchronous step as its write, so `ifOlderThan` is atomic and `Once` holds.
+ *
+ * @packageDocumentation
  */
 import { cache, type Cache } from '@ogygia/machine';
 import type { BackendCaps, MetaStore, NotWritten, VaryBackend, VaryEntry } from '../plugin/vary.ts';
 
 type Kept<E> = { entry: VaryEntry<E>; id: string; tags: readonly string[] };
 
-/** A refusal the backend knows it did not write. */
 function not_written(message: string): NotWritten {
 	return Object.assign(new Error(message), { written: false as const });
 }
@@ -28,7 +29,6 @@ export function memory_backend<E>(o: MemoryOptions<E> = {}): VaryBackend<E> & {
 	peek(key: string): VaryEntry<E> | null;
 	clear(): void;
 } {
-	// (read when asked, as the store reads it: a clock a test sets is the one it reads)
 	// oxlint-disable-next-line ogygia/ports -- the vary store's own clock (`StoresOptions.now`'s default): entries' times are on it
 	const now = o.now ?? (() => Date.now());
 	const by_id = new Map<string, Set<string>>();

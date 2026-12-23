@@ -382,13 +382,11 @@ set_current_request(() => live_event()?.request);
 set_source_recorder((tag) => {
 	current_facts()?.sources?.push(tag);
 });
-// (the keys the build read them for: a plugin that reads another on a Kit page is told nobody claimed it)
-set_page_route_config(
-	route_config,
+const route_config_keys_the_build_read =
 	typeof __OGYGIA_ROUTE_CONFIG_KEYS__ !== 'undefined'
 		? __OGYGIA_ROUTE_CONFIG_KEYS__.split(',').filter(Boolean)
-		: undefined
-);
+		: undefined;
+set_page_route_config(route_config, route_config_keys_the_build_read);
 // PLUGINS (listed beside `ogygia()`): each one's server half, live — its app made, its shared hooks
 // registered, its `setup` run — once, when this module loads. A run of this module again (dev) makes
 // the plugins of the run before leave first.
@@ -493,8 +491,6 @@ function owned(inner: Handle, first_use: () => void): Handle {
 			end_request_scope(owner);
 			throw error;
 		}
-		// THE ANSWER PATH (server/request-model.ts): every answer passes it once, after the plugins'
-		// `response` stage
 		response = answer(input.event, response);
 		return CookieCarry.served(input.event, own_response(owner, response, input.event.request));
 	};
@@ -511,9 +507,7 @@ class OgygiaHandle {
 	readonly #handoff_said = say({ max: 2 });
 	readonly #islands: IslandsEndpoint | null;
 	readonly #unbuilt_said = say({ max: 1 });
-	/** The app's plugins, with the page store's (`postrender`) last when it was given. */
 	readonly #plugins: readonly LivePlugin[];
-	/** The page store's place in `#plugins`, or -1 when none was given. */
 	readonly #store_at: number;
 	readonly #registry: OwnerRegistry;
 
@@ -553,8 +547,6 @@ class OgygiaHandle {
 			throw new OgygiaError('handle_secret_too_short', { min: MIN_SECRET_BYTES });
 		}
 		configure_signing_secret(options.secret);
-		// THE REQUEST MODEL (server/request-model.ts): the vary owners, the visitor, the mint rule.
-		// An app that gives none of these options gets every answer as before.
 		const store = options.postrender;
 		const live = store
 			? new LivePlugins(
@@ -565,7 +557,6 @@ class OgygiaHandle {
 			: null;
 		this.#plugins = live === null ? plugins : [...plugins, ...live.plugins];
 		this.#store_at = live === null ? -1 : this.#plugins.length - 1;
-		// (every vary store's entries are written for this build and valid only in it)
 		set_store_build(version);
 		const owners = (options.vary?.owners ?? []).map((handle) => {
 			const owner = owner_of(handle);
@@ -876,33 +867,27 @@ class OgygiaHandle {
 			// plugin sees the one before it left (a plugin may store it and send its copy instead). A
 			// replaced response is final: it goes out as the plugins left it.
 			if (bag.deferred && bag.deferred.length) facts.streamed = true;
-			// (the app's own `cache-control`, before a plugin's stage: the verdict reads it. Kit stamps
-			// every remote answer `private, no-store`, and a remote function cannot set headers: that is
-			// Kit's default, not the app's word)
+			// @why Kit stamps every remote answer `private, no-store` and a remote function cannot set headers, so that stamp is not the app's word (test: test/request-model-handle.test.ts › a remote call's Kit no-store stamp does not refuse a page store's grant)
 			facts.appCacheControl = event.isRemoteRequest
 				? KIT_DEFAULT
 				: response.headers.get('cache-control');
-			// with a page store wired, a streamed page reaches the plugins' stage whole (its document,
-			// then a resolve script per promise as it settles): the store keeps the bytes that went out
-			// once the stream closed whole. Without one, the stream is made after the stage, as before
-			const streams = HAS & F_PAGE && bag.deferred !== null && bag.deferred.length > 0;
-			const first =
-				streams && this.#store_at !== -1
-					? stream_page_deferred(
-							request_scope(event.request),
-							response,
-							bag.deferred!,
-							bag.defer_next_id,
-							bag.seed_reducers ?? undefined,
-							event.url.pathname,
-							facts
-						)
-					: response;
+			const streamed_page = HAS & F_PAGE && bag.deferred !== null && bag.deferred.length > 0;
+			const page_store_gets_whole_stream = streamed_page && this.#store_at !== -1;
+			const first = page_store_gets_whole_stream
+				? stream_page_deferred(
+						request_scope(event.request),
+						response,
+						bag.deferred!,
+						bag.defer_next_id,
+						bag.seed_reducers ?? undefined,
+						event.url.pathname,
+						facts
+					)
+				: response;
 			let out = first;
 			for (let i = 0; i < ctxs.length; i++)
 				out = (await this.#plugins[i].def.response?.(ctxs[i], out)) ?? out;
-			// (its headers leave now: a store's flight lets its joiners go, each to render for itself)
-			if (streams) app_stores().headers_left(event.request);
+			if (streamed_page) app_stores().headers_left(event.request);
 			if (out !== response) return out;
 			// Stream captured `$page.data` promises into islands (csr=false, real browser load). The doc
 			// — with the pending seed + resolve-global bootstrap — is fully built now (transformPageChunk
@@ -935,8 +920,6 @@ class OgygiaHandle {
 		const islands = this.#islands;
 		if (!islands) return this.#unbuilt();
 		const post = event.request.method.toUpperCase() === 'POST';
-		// a hole (one GET) passes the page store's stages, with request kind `hole`: only when a page
-		// store is wired, so an app without one gets the same answer
 		const at = post ? -1 : this.#store_at;
 		const store = at === -1 ? null : this.#plugins[at]!.def;
 		if (store !== null) {
@@ -947,7 +930,6 @@ class OgygiaHandle {
 		const answer = post ? await islands.render_batch(event) : await islands.render_region(event);
 		note_region_answer(event.url.pathname, answer, event.url.searchParams.has('smax'));
 		if (store === null) return answer;
-		// (a hole's fixed `no-store` is core's stamp, not the app's word: the verdict decides)
 		const cc = answer.headers.get('cache-control');
 		facts.appCacheControl = cc === 'no-store' ? null : cc;
 		return (await store.response?.(ctxs[at]!, answer)) ?? answer;

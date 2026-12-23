@@ -6,6 +6,8 @@
  *
  * One global slot: a plugin package and core may load two copies of this module, and both must open
  * their stores in the one set.
+ *
+ * @packageDocumentation
  */
 import { slot as shared } from '@ogygia/machine';
 import { facts_of } from '../plugin/facts.ts';
@@ -18,7 +20,6 @@ type Stores = ReturnType<typeof vary_stores>;
 
 interface StoresSlot {
 	stores: Stores | null;
-	/** The build entries are written for: the app's Kit version, once the handle module ran. */
 	build: string;
 }
 const slot = shared<StoresSlot>({
@@ -35,8 +36,8 @@ export function app_stores(): Stores {
 		note: (request, walk, resource) => {
 			const reads = facts_of(request).reads;
 			for (const [name, value] of walk) note_vary(reads, name, value);
-			// (a region's leaf is a part of the page; a page's, hole's or remote call's is the answer)
-			if (resource.kind !== 'region' && resource.kind !== 'peer') note_served_from_store(request);
+			const part_of_a_page = resource.kind === 'region' || resource.kind === 'peer';
+			if (!part_of_a_page) note_served_from_store(request);
 		}
 	}));
 }

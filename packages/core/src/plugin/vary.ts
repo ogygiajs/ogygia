@@ -7,6 +7,8 @@
  *
  * Times are epoch milliseconds, and so is every entry's `ttl`; only `MetaStore.put`'s `ttl` is in
  * seconds, as a lease's is.
+ *
+ * @packageDocumentation
  */
 import type { Scope, Stale } from '@ogygia/machine';
 import type { ServerApp } from './index.ts';
@@ -82,12 +84,20 @@ export interface Carrier {
 
 /** One way a shared cache derives a vary's value from the request alone. */
 export type EdgeSource =
-	/** the whole cookie value */
-	| { readonly cookie: string }
-	/** the whole header value */
-	| { readonly header: string }
-	/** one entry of a stored cookie, only at this revision */
-	| { readonly cookie: string; readonly entry: string; readonly revision: number }
+	| {
+			/** The whole cookie value. */
+			readonly cookie: string;
+	  }
+	| {
+			/** The whole header value. */
+			readonly header: string;
+	  }
+	| {
+			/** One entry of a stored cookie, only at this revision. */
+			readonly entry: string;
+			readonly cookie: string;
+			readonly revision: number;
+	  }
 	| {
 			/** A self-contained program run by an interpreter the edge entry registers by `kind`.
 			 *  ≤ 512 bytes serialized. */
@@ -224,13 +234,22 @@ export type Resource = {
 };
 
 export type Got<E> =
-	/** A stored leaf of the request's own values. */
-	| { hit: E; walk: Walk }
-	/** This request renders; it settles the ticket. */
-	| { open: Ticket<E>; walk: Walk }
-	/** Render without a flight: a final miss or a released joiner may still write (a ticket); null
-	 *  when the opener's render was not storable. */
-	| { alone: Ticket<E> | null; walk: Walk };
+	| {
+			/** A stored leaf of the request's own values. */
+			hit: E;
+			walk: Walk;
+	  }
+	| {
+			/** This request renders; it settles the ticket. */
+			open: Ticket<E>;
+			walk: Walk;
+	  }
+	| {
+			/** Render without a flight: a final miss or a released joiner may still write (a ticket);
+			 *  null when the opener's render was not storable. */
+			alone: Ticket<E> | null;
+			walk: Walk;
+	  };
 
 export interface Ticket<E> {
 	/** Writes the nodes and the leaf, then (after the puts resolve) records them as the flight's
@@ -327,20 +346,30 @@ export interface BackendCaps {
 }
 
 export type VaryEntry<E> =
-	/** `expires`: `written + ttl`, the put's own cap (a `changesAt` included); valid checks now <
-	 *  expires on every read, on every backend. */
-	| { kind: 'node'; name: string; build: string; host: string; written: number; expires: number }
-	/** `read`: the ticket's `started`, when the render read its data; every freshness age counts
-	 *  from it. `written`: the put time; only `ifOlderThan` compares it (`Once`). Named `written`,
-	 *  not `created`, so nothing ages from it. */
+	| {
+			kind: 'node';
+			name: string;
+			build: string;
+			host: string;
+			written: number;
+			/** `written + ttl`, the put's own cap (a `changesAt` included); valid checks now <
+			 *  expires on every read, on every backend. */
+			expires: number;
+	  }
 	| {
 			kind: 'leaf';
 			varies: Walk;
 			value: E;
 			build: string;
 			host: string;
+			/** The ticket's `started`, when the render read its data; every freshness age counts from
+			 *  it. */
 			read: number;
+			/** The put time; only `ifOlderThan` compares it (`Once`). Named `written`, not `created`,
+			 *  so nothing ages from it. */
 			written: number;
+			/** `written + ttl`, the put's own cap (a `changesAt` included); valid checks now <
+			 *  expires on every read, on every backend. */
 			expires: number;
 	  };
 

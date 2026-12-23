@@ -135,6 +135,12 @@ describe('cookies and headers the app lists in vary', () => {
 		event.cookies.get('theme');
 		expect([...reads.varies]).toEqual([['cookie:theme', 'dark']]);
 		expect(reads.perVisitor).toBeNull();
+		const absent = event_with({});
+		const absent_reads = new ReadSet();
+		observe_reads(absent as never, absent_reads);
+		absent.cookies.get('theme');
+		expect([...absent_reads.varies]).toEqual([['cookie:theme', '']]);
+		expect(absent_reads.perVisitor).toBeNull();
 	});
 
 	it('a listed header read is a vary with its value', () => {

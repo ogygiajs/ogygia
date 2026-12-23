@@ -10,6 +10,8 @@
  * The handle made last is the app's: its registry tells the read set which varies are keyed and
  * which cookies and headers it lists, and the one before it closes (a dev reload makes the handle
  * again). One global slot: a plugin package and core may load two copies of this module.
+ *
+ * @packageDocumentation
  */
 import { scope, say, slot as shared, type Scope } from '@ogygia/machine';
 import { OgygiaError, warn } from '../messages/server.ts';
@@ -84,13 +86,11 @@ export interface RegistryOptions {
 	readonly opted: boolean;
 }
 
-/** A cookie pattern: a name, or a prefix ending in `*`. */
-function matches(pattern: string, name: string): boolean {
+function cookie_pattern_matches(pattern: string, name: string): boolean {
 	return pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : pattern === name;
 }
 
-/** Two cookie patterns that some name matches both of. */
-function overlap(a: string, b: string): boolean {
+function cookie_patterns_overlap(a: string, b: string): boolean {
 	const ap = a.endsWith('*') ? a.slice(0, -1) : null;
 	const bp = b.endsWith('*') ? b.slice(0, -1) : null;
 	if (ap !== null && bp !== null) return ap.startsWith(bp) || bp.startsWith(ap);
@@ -99,7 +99,6 @@ function overlap(a: string, b: string): boolean {
 	return a === b;
 }
 
-/** Query pairs in one order: by name, then by value (code units, as `URLSearchParams.sort`). */
 function by_name_then_value(a: readonly [string, string], b: readonly [string, string]): number {
 	if (a[0] !== b[0]) return a[0] < b[0] ? -1 : 1;
 	if (a[1] === b[1]) return 0;
@@ -197,7 +196,7 @@ export class OwnerRegistry {
 					throw new OgygiaError('vary_owner_twice', { prefix: a, other: b, what: 'prefix' });
 				for (const ca of owners[i]!.cookies ?? [])
 					for (const cb of owners[j]!.cookies ?? [])
-						if (overlap(ca, cb))
+						if (cookie_patterns_overlap(ca, cb))
 							throw new OgygiaError('vary_owner_twice', { prefix: ca, other: cb, what: 'cookie' });
 			}
 		this.owners = owners;
@@ -230,8 +229,8 @@ export class OwnerRegistry {
 		if (Headers.prototype.has.call(request.headers, 'authorization')) return true;
 		for (const name of request_cookies(request).keys()) {
 			if (this.#cookies.has(name)) continue;
-			if (this.#owned.some((p) => matches(p, name))) continue;
-			if (this.#inert.some((p) => matches(p, name))) continue;
+			if (this.#owned.some((p) => cookie_pattern_matches(p, name))) continue;
+			if (this.#inert.some((p) => cookie_pattern_matches(p, name))) continue;
 			return true;
 		}
 		return false;
@@ -260,7 +259,7 @@ export class OwnerRegistry {
 	readonly listed: Listed = {
 		cookie: (name) => this.#cookies.has(name),
 		header: (name) => this.#headers.has(name),
-		inert: (name) => this.#inert.some((p) => matches(p, name)),
+		inert: (name) => this.#inert.some((p) => cookie_pattern_matches(p, name)),
 		inert_read: (name) =>
 			this.#inert_said.once(name, () => warn('inert_cookie_read', { cookie: name }))
 	};
@@ -277,7 +276,6 @@ export class OwnerRegistry {
 	install(): void {
 		const before = slot.current;
 		slot.current = this;
-		// (an app that opted into nothing reads as before: nothing keyed, nothing listed)
 		set_vary_keyed(this.opted ? (name) => this.keyed(name) : null);
 		set_listed_reads(this.opted ? this.listed : null);
 		if (before !== null && before !== this) before.close();

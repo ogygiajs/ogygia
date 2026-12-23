@@ -2,6 +2,8 @@
  * The commit's plan: every put of a commit, whole, before the first is issued. A module of its own,
  * so the brand that marks a planned put is private to it: the commit's body can only put what
  * `plan()` made, and a frozen plan cannot gain a tag later.
+ *
+ * @packageDocumentation
  */
 import { vary_key, vary_tag } from './vary-key.ts';
 import type { PutOptions, Resource, VaryEntry, Walk } from '../plugin/vary.ts';

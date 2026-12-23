@@ -2,7 +2,6 @@ import type { BootLink } from './boot-link.ts';
 import type { ViewLink } from './view-id.ts';
 import type { L_VIEW } from './boot-link-index.ts';
 
-/** The view's place in the link (./boot-link-index.ts `L_VIEW`; its type pins the number). */
 const VIEW_PLACE: typeof L_VIEW = 68;
 
 let link: BootLink | null = null;

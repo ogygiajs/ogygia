@@ -191,6 +191,25 @@ describe('the verdict', () => {
 		expect(h.has('cdn-cache-control')).toBe(false);
 	});
 
+	it("a private keyed answer drops every targeted cache field, a named CDN's own included", () => {
+		const h = new Headers({
+			'cache-control': 'public, max-age=60',
+			'cdn-cache-control': 'max-age=600',
+			'example-cdn-cache-control': 'max-age=600',
+			'x-cdn-cache-control-note': 'kept'
+		});
+		write_verdict(h, {
+			row: 'private',
+			keyed: [{ kind: 'cookie' }],
+			grant: null,
+			app: 'public, max-age=60',
+			cap: Infinity
+		});
+		expect(h.has('cdn-cache-control')).toBe(false);
+		expect(h.has('example-cdn-cache-control')).toBe(false);
+		expect(h.get('x-cdn-cache-control-note')).toBe('kept');
+	});
+
 	it("a private keyed answer's Vary names what its keyed varies were read from, and nothing else", () => {
 		const h = new Headers();
 		write_verdict(h, {

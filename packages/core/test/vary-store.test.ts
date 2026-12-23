@@ -15,6 +15,7 @@ import {
 import type {
 	EvictSel,
 	Got,
+	MetaStore,
 	PutOptions,
 	Resource,
 	Ticket,
@@ -274,6 +275,20 @@ describe('the walk, the flight and the store', () => {
 		expect(t.store.running(RES, [])).toBe(0);
 	});
 
+	it('final misses that all arrive at once never run more than STREAM_RENDERS_PER_KEY renders of the key', async () => {
+		const t = store();
+		await stored(t, 'a');
+		const calls = Array.from({ length: STREAM_RENDERS_PER_KEY + 2 }, () => t.get(visit()));
+		await flush();
+		expect(t.store.running(RES, [])).toBe(STREAM_RENDERS_PER_KEY);
+		const opened: Ticket<string>[] = [];
+		for (const call of calls.slice(0, STREAM_RENDERS_PER_KEY)) opened.push(ticket(await call));
+		for (const tk of opened) await tk.settle(null, reads('a'), []);
+		for (const call of calls.slice(STREAM_RENDERS_PER_KEY))
+			await ticket(await call).settle(null, reads('a'), []);
+		expect(t.store.running(RES, [])).toBe(0);
+	});
+
 	it('the render count returns to 0 when a render throws, its visitor cancels, or its commit hangs', async () => {
 		const thrown = store();
 		const tk = ticket(await thrown.get(visit('a')));
@@ -475,6 +490,80 @@ describe('the fence and the evict', () => {
 		await app;
 		expect(await marks()).toEqual(['d']);
 		await tk.settle(null, reads('a'), []);
+	});
+
+	/** A shared backend whose evict marks end by `now`, as a backend's own ttl ends them. */
+	const clocked_marks = (now: () => number): VaryBackend<string> => {
+		const mem = memory_backend<string>({ now });
+		const marks = new Map<string, { value: string; until: number }>();
+		const meta: MetaStore = {
+			get: async (key) => {
+				const m = marks.get(key);
+				return m !== undefined && now() < m.until ? m.value : null;
+			},
+			put: async (key, value, o) => {
+				marks.set(key, { value, until: now() + o.ttl * 1000 });
+				return true;
+			},
+			delete: async (key) => marks.delete(key)
+		};
+		return { ...mem, meta, caps: { ...mem.caps, shared: true } };
+	};
+
+	it('an evict whose process died fences the other processes for a minute, then stops', async () => {
+		let now = 1_000_000;
+		const backend = clocked_marks(() => now);
+		const dying = store({ backend: { ...backend, evict: () => new Promise(() => {}) } });
+		void dying.store.evict({ resource: RES });
+		await flush();
+		const other = store({ backend, now: () => now });
+		now += 30_000;
+		const fenced = ticket(await other.get(visit('a')));
+		await fenced.settle('A', reads('a'), []);
+		expect(ticket_stored(fenced)).toBe(false);
+		now += 31_000;
+		const free = ticket(await other.get(visit('a')));
+		await free.settle('A', reads('a'), []);
+		expect(ticket_stored(free)).toBe(true);
+	});
+
+	it("a render open across the day an evict's done mark is kept stores nothing", async () => {
+		const day = 86_400_000;
+		let now = 1_000_000;
+		const backend = clocked_marks(() => now);
+		const t = store({ backend, now: () => now, ttl: 3 * day });
+		await t.store.evict({ resource: RES });
+		const within = ticket(await t.get(visit('a')));
+		now += day - 1_000;
+		await within.settle('A', reads('a'), []);
+		expect(ticket_stored(within)).toBe(true);
+		await t.store.evict({ resource: RES });
+		const across = ticket(await t.get(visit('a')));
+		now += day + 1_000;
+		await across.settle('A', reads('a'), []);
+		expect(ticket_stored(across)).toBe(false);
+	});
+
+	it('an evict never ends a running mark another evict wrote since it began', async () => {
+		const mem = memory_backend<string>();
+		const held: (() => void)[] = [];
+		const holding = (): VaryBackend<string> => ({
+			...mem,
+			caps: { ...mem.caps, shared: true },
+			evict: (sel) => new Promise((r) => held.push(() => void mem.evict(sel).then(r)))
+		});
+		const first = store({ backend: holding() });
+		const second = store({ backend: holding() });
+		const mark = async () => (await mem.meta.get('og.ev.page\0h\0/p'))?.[0];
+		const a = first.store.evict({ resource: RES });
+		await flush();
+		const b = second.store.evict({ resource: RES });
+		await flush();
+		held[0]!();
+		await a;
+		expect(await mark()).toBe('r');
+		held[1]!();
+		await b;
 	});
 
 	it('an evict whose mark write fails rejects after evicting', async () => {

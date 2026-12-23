@@ -139,7 +139,6 @@ export const claim_fields = (c: RegionClaim): string[] => [
 	c.ttl,
 	c.render,
 	c.wakes,
-	// (`seen` follows a `smax` field, empty or not, so the two never read as each other)
 	...(c.smax || c.seen ? [c.smax ?? ''] : []),
 	...(c.seen ? [c.seen] : [])
 ];

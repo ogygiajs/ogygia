@@ -43,8 +43,7 @@ export interface CapabilityLifetime {
 	readonly renew_window: number;
 }
 
-/** The render running now read a keyed vary (a value its owner recomputes). */
-function read_keyed(): boolean {
+function render_read_keyed_vary(): boolean {
 	const registry = current_registry();
 	if (registry === null || !registry.opted) return false;
 	const varies = current_facts()?.reads.varies;
@@ -65,7 +64,7 @@ export function capability_lifetime(app: LifetimeSettings): CapabilityLifetime {
 					session,
 					shared: stored || session !== '' ? 0 : document_shared_lifetime(app.request()),
 					region_ttl: app.region_ttl,
-					keyed: read_keyed()
+					keyed: render_read_keyed_vary()
 				})
 			);
 		},

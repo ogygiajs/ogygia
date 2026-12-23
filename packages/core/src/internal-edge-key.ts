@@ -22,7 +22,6 @@ const SEMI_G = /;/g;
 const HASH_RE = /^[0-9a-z]{1,13}$/;
 const HASHED_RE = /^[A-Za-z0-9_-]{22}$/;
 
-/** `encodeURIComponent`, plus `;` → `%3B`, so `;` only ever separates a vary's hash. */
 const enc = (s: string): string => encodeURIComponent(s).replace(SEMI_G, '%3B');
 
 /** `kind + '.' + enc(resource)`, then `'&' + enc(name) + ';x' + hash + '=' + enc(value)` per vary. */
@@ -83,7 +82,6 @@ export function parseKey(key: string): EdgeKey | null {
 		walk.push([name, value]);
 		hashes.push(hash);
 	}
-	// a key whose re-encoding differs was not made by `edgeKey`: two spellings never name one copy
 	if (edgeKey(kind, resource, walk, hashes) !== key) return null;
 	return { kind, resource, walk, hashes };
 }

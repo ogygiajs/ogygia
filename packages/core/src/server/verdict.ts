@@ -25,6 +25,8 @@
  *
  * No stage after the verdict makes a private answer public. It is the last thing written. An
  * answer whose headers cannot be changed is rebuilt before core writes its headers.
+ *
+ * @packageDocumentation
  */
 import { decisions, type Decisions } from '@ogygia/machine';
 import type { EdgeKey, Grant } from '../plugin/facts.ts';
@@ -59,7 +61,6 @@ export const VERDICT: Decisions<VerdictAsk, VerdictRow> = decisions({
 		if (i.varies === 'keyed')
 			return i.grant === 'grant' && i.proved && i.app !== 'closed' ? 'proved' : 'private';
 		if (i.grant === 'null') return 'unchanged';
-		// (the app's own `cache-control` wins over a grant or a refusal)
 		if (i.grant === 'grant') return i.app === 'none' ? 'granted' : 'unchanged';
 		return i.app === 'none' ? 'no_store' : 'unchanged';
 	}
@@ -95,8 +96,6 @@ export function keyed_from(carrier: Carrier | undefined): KeyedFrom[] {
 
 export { source_hash, vary_member, vary_member_bare } from './vary-member.ts';
 
-// ── the headers ──────────────────────────────────────────────────────────────────────────────────
-
 type Directive = readonly [name: string, value: string | undefined];
 
 function directives(cc: string | null | undefined): Directive[] {
@@ -126,7 +125,6 @@ export function app_said(cc: string | null | undefined): 'none' | 'set' | 'close
 	return ds.some(([n]) => n === 'private' || n === 'no-store') ? 'closed' : 'set';
 }
 
-/** The app's `max-age`, or null. */
 function app_max_age(cc: string | null | undefined): string | null {
 	for (const [n, v] of directives(cc)) if (n === 'max-age' && v !== undefined) return v;
 	return null;
@@ -158,11 +156,10 @@ function add_vary(headers: Headers, add: readonly string[]): void {
 	set_vary(headers, have);
 }
 
-/** RFC 9213 targeted fields (`CDN-Cache-Control`, `<CDN>-CDN-Cache-Control`). */
+// @why RFC 9213 targeted cache fields are `CDN-Cache-Control` and `<CDN>-CDN-Cache-Control` (test: test/request-model.test.ts › a private keyed answer drops every targeted cache field, a named CDN's own included)
 const CDN_FIELD = /^(?:[a-z0-9-]+-)?cdn-cache-control$/i;
 
-/** The fields only the answer path writes: the verdict's, the persist lines', the edge contract's. */
-const CORE_FIELDS: ReadonlySet<string> = new Set([
+const ANSWER_PATH_FIELDS: ReadonlySet<string> = new Set([
 	'cache-control',
 	'set-cookie',
 	'vary',
@@ -174,7 +171,7 @@ const CORE_FIELDS: ReadonlySet<string> = new Set([
 /** Whether `name` (lowercase) is a field core writes on an answer with `grant`: an owner's header
  *  may not be one. */
 export function core_writes(name: string, grant: Grant | null): boolean {
-	if (CORE_FIELDS.has(name) || CDN_FIELD.test(name)) return true;
+	if (ANSWER_PATH_FIELDS.has(name) || CDN_FIELD.test(name)) return true;
 	return grant !== null && Object.keys(grant.headers).some((k) => k.toLowerCase() === name);
 }
 
@@ -260,8 +257,6 @@ export function write_verdict(headers: Headers, v: VerdictInput): void {
 	}
 }
 
-/** A grant's lifetimes for every shared cache: `public`, `max-age=0` on a keyed answer (a browser
- *  never keeps a keyed copy fresh), `s-maxage` and the stale windows, each capped at `cap`. */
 function public_lifetimes(g: Grant, cap: number, keyed: boolean): Directive[] {
 	const min = (n: number) => String(Math.min(n, cap));
 	const out: Directive[] = [['public', undefined]];

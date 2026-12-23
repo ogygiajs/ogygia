@@ -2,6 +2,8 @@
  * One `Set-Cookie` line, its bytes fixed here: what core writes for the state an owner persists
  * at the answer, and what an edge writes for the `og-vid` it mints (`ogygia/edge-cookie`), so the
  * two agree byte for byte. No imports: an edge bundle carries it whole.
+ *
+ * @packageDocumentation
  */
 
 /** What a line is made of: a vary owner's `PersistLine`, without its reason. */

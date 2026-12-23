@@ -129,6 +129,98 @@ describe('the answer path', () => {
 		warn.mockRestore();
 	});
 
+	it("an owner's persist that throws is said, and the answer goes out without its line", async () => {
+		const { owner } = header_owner();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const res = await serve({
+			vary: {
+				owners: [
+					ownerHandle({
+						...owner,
+						persist: () => {
+							throw new Error('down');
+						}
+					})
+				]
+			}
+		});
+		const said = warn.mock.calls.map((c) => String(c[0]));
+		warn.mockRestore();
+		expect(res.status).toBe(200);
+		expect(res.headers.has('set-cookie')).toBe(false);
+		expect(said.some((s) => s.includes('plugin_hook_failed') && s.includes('t: persist'))).toBe(
+			true
+		);
+	});
+
+	it("an owner's changesAt that throws is said, and its value reads as ending now, so no store keeps it", async () => {
+		const { owner, app } = header_owner();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		let ends = Infinity;
+		await serve(
+			{
+				vary: {
+					owners: [
+						ownerHandle({
+							...owner,
+							changesAt: () => {
+								throw new Error('down');
+							}
+						})
+					]
+				}
+			},
+			() => {
+				ends = app().changesAt('t:x', 'a');
+			}
+		);
+		const said = warn.mock.calls.map((c) => String(c[0]));
+		warn.mockRestore();
+		expect(ends).toBe(0);
+		expect(said.some((s) => s.includes('plugin_hook_failed') && s.includes('t: changesAt'))).toBe(
+			true
+		);
+	});
+
+	it('a keyed vary read after public headers left is said, naming the vary and the cache-control', async () => {
+		const { owner, app } = header_owner();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const event = event_for('/after-public');
+		const response = await handle({ vary: { owners: [ownerHandle(owner)] } })({
+			event: event as never,
+			resolve: async () => {
+				// (a page store granted the page to shared caches)
+				facts_of(event.request).grant = { sMaxage: 600, headers: {}, tags: [] };
+				return new Response('{}', { headers: { 'content-type': 'application/json' } });
+			}
+		});
+		app().vary(event.request, 't:x', 'a');
+		await response.text();
+		const said = warn.mock.calls.map((c) => String(c[0]));
+		warn.mockRestore();
+		expect(response.headers.get('cache-control')).toMatch(/^public, .*s-maxage=600/);
+		const line = said.find((s) => s.includes('keyed_after_public_headers'));
+		expect(line).toMatch(/t:x/);
+		expect(line).toMatch(/s-maxage=600/);
+	});
+
+	it("a remote call's Kit no-store stamp does not refuse a page store's grant", async () => {
+		const event = { ...event_for('/_app/remote/h1/price'), isRemoteRequest: true };
+		const response = await handle({ vary: { owners: [ownerHandle(header_owner().owner)] } })({
+			event: event as never,
+			resolve: async () => {
+				// (a page store granted the answer to shared caches)
+				facts_of(event.request).grant = { sMaxage: 300, headers: {}, tags: [] };
+				return new Response('{}', {
+					headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' }
+				});
+			}
+		});
+		await response.text();
+		expect(response.headers.get('cache-control')).toMatch(/s-maxage=300/);
+		expect(response.headers.get('cache-control')).not.toMatch(/no-store/);
+	});
+
 	it('two owners that claim one vary are refused when the handle is made', () => {
 		const a = ownerHandle({ prefix: 'x:' });
 		const b = ownerHandle({ prefix: 'x:y' });

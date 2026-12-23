@@ -1,6 +1,8 @@
 /**
  * A vary's `og-vary` member (RFC 8941) and its source hash: pure, with no request and no state, so
  * the verdict, a page store teaching its edge (`og-chain`) and a test compute the same bytes.
+ *
+ * @packageDocumentation
  */
 import { fnv1a32 } from '../contract/hash.ts';
 import type { Carrier, EdgeSource } from '../plugin/vary.ts';

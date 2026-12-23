@@ -7,6 +7,7 @@ import { scope } from '@ogygia/machine';
 import { facts_of } from '../src/plugin/facts.ts';
 import { own_response } from '../src/plugin/request-scope.ts';
 import { stream_note } from '../src/internal-server.ts';
+import { stream_page_deferred } from '../src/server/page-stream.ts';
 
 /** A streamed body of two chunks, the second held until `go`. */
 function held_body() {
@@ -64,5 +65,23 @@ describe('a streamed answer that did not close whole', () => {
 		await reader.cancel();
 		expect(facts_of(request).ended).toBe('cancelled');
 		expect(facts_of(request).cut).toBeNull();
+	});
+
+	it('a streamed page whose promise failed is cut as stream_card', async () => {
+		const facts = facts_of(new Request('https://app.test/p'));
+		const document = new Response('<html><body><p>page</p></body></html>', {
+			headers: { 'content-type': 'text/html' }
+		});
+		const res = stream_page_deferred(
+			scope(),
+			document,
+			[{ id: 0, promise: Promise.reject(new Error('the data is down')) }],
+			1,
+			undefined,
+			'/p',
+			facts
+		);
+		await res.text();
+		expect(facts.cut).toBe('stream_card');
 	});
 });

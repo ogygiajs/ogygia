@@ -128,7 +128,6 @@ export function own_response(owner: Scope, response: Response, request: Request)
 		const facts = facts_of(request);
 		if (facts.ended !== null) return;
 		facts.ended = how;
-		// (a streamed render stops when its body does: what it had not sent is undone)
 		if (how === 'cancelled' && facts.streamed) cut_render(facts, 'stream_left');
 	};
 	if (body === null || owner.closed) {
