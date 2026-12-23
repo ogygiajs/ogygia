@@ -60,6 +60,7 @@ test('a lake its island gives back keeps the copy taken first: a later hydrate o
 		'[data-lake]'
 	);
 	const island = lk.parentElement!;
+	on_frozen_connect(lk, arms().arm);
 	release(island, hold(island));
 	lk.innerHTML = '<p>changed on the client</p>';
 	release(island, hold(island));
@@ -79,6 +80,7 @@ test('a lake that comes back empty (remount="empty") keeps no copy; one that rep
 			'[data-lake]'
 		);
 		const island = lk.parentElement!;
+		on_frozen_connect(lk, arms().arm);
 		release(island, hold(island));
 		expect(lake_state.lake_cache.has(id), policy).toBe(kept);
 	}
