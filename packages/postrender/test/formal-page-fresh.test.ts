@@ -47,6 +47,12 @@ const LOADED = [
 		swr: 1,
 		aging: 'put',
 		steps: ['req p1', 'tick', 'req p1', 'tick', 'refresh_ends p1']
+	},
+	{
+		what: 'a request after its edge refresh is out hands that refresh to FillLands before origin answered it',
+		swr: 1,
+		aging: 'read',
+		steps: ['req p1', 'tick', 'req p2', 'evict', 'fill_lands', 'req p1']
 	}
 ] as const;
 
