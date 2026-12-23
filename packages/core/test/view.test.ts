@@ -389,6 +389,25 @@ describe('edge hits from the CDN’s logs', () => {
 		expect(said('view_key_mismatch')).toBe(2);
 	});
 
+	it.each([
+		['a lower-case escape', 'l.%2fp&f%3Ahero;x1a=bold'],
+		['a hash outside [0-9a-z]{1,13}', 'l.%2Fp&f%3Ahero;xAB=bold'],
+		['an empty hash', 'l.%2Fp&f%3Ahero;x=bold'],
+		['a 14-character hash', 'l.%2Fp&f%3Ahero;x0123456789abcd=bold'],
+		['an empty resource', 'l.&f%3Ahero;x1a=bold'],
+		['an unescaped ; in a value', 'l.%2Fp&f%3Ahero;x1a=bo;ld'],
+		['a key past MAX_KEY_CHARS', `l.%2Fp&f%3Ahero;x1a=bold&g%3Ax;x1a=${'a'.repeat(1_000)}`]
+	])(
+		'an og-key the page store never writes (%s) is no key: the record is read by origin’s walk',
+		async (_what, ogKey) => {
+			const told: Told[] = [];
+			const { ingest } = ingest_with(told);
+			expect(await ingest.ingest([hit({ ogKey, cookies: cookie_f('bold') })])).toBe(0);
+			expect(told).toEqual([]);
+			expect(said('view_unwalkable')).toBe(1);
+		}
+	);
+
 	it('an include an edge assembled is a hole view', async () => {
 		const told: Told[] = [];
 		const { ingest } = ingest_with(told);
