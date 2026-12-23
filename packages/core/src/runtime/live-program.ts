@@ -144,17 +144,23 @@ export async function apply_live(
 		const ticket = boot[L_FRAMES_TICKET];
 		const baked = adopt_baked(el, st);
 		const own = (shows: Shown): Promise<void> | void =>
-			baked ? said_live(el) : morph_live(el, link.vouch_remote_answer(desc.html), shows, turn, link);
+			baked
+				? said_live(el)
+				: morph_live(el, link.vouch_remote_answer(desc.html), shows, turn, link);
 		if (address === null || !peek || !ticket) {
 			if (baked) st.shown = null;
 			return own(null);
 		}
 		// @why a static region put back listens at its address again, and the store's answer reaches it only if it moved past what the region shows; its last tick is not applied again, which would paint a value the store moved past (test: test/browser/live-put-back-store.test.ts › two held regions at one address show what the store holds after one is put back, when versioned and unversioned answers mix)
-		if (arrival === 'put back') return;
+		// @why a baked region adopted at put-back never had its first tick applied (that turn ended with the lifetime it left), so its first tick runs now and says it is live (test: test/browser/live-baked-first-tick.test.ts › a baked held region whose first tick runs after it left says it is live once, when put back)
+		if (arrival === 'put back' && !baked) return;
 		const stored = peek(address);
 		const from = desc.written ? 'store' : 'own';
 		// @why a value that never went through the store is never written to it, so it can bring back no answer the store moved past; the region's first value stands before every answer there (it says nothing about when it was made), and a later one at the moment it came, so it shows over the answer it replaces (test: test/browser/live-value-judged.test.ts › a held value no decode wrote does not repaint an answer the store holds when it reaches a second region)
-		const order = desc.written ?? { v: arrival === 'first' ? 0 : ticket(address), d: desc.version };
+		const order = desc.written ?? {
+			v: arrival === 'first' || baked ? 0 : ticket(address),
+			d: desc.version
+		};
 		if (stored !== null && (desc.written || link.older_by(order, stored) !== null)) {
 			if (baked) st.shown = { address, order, from };
 			return (
