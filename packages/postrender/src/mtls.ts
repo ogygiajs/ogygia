@@ -3,6 +3,8 @@
  * certificate is one of the pins. `'socket'`: this process terminates TLS and asked for client
  * certificates (the platform hands it the socket). `{ header }`: a proxy you run verifies the
  * certificate and always overwrites `header` with the leaf's SHA-256 or an `x-forwarded-client-cert`.
+ *
+ * @packageDocumentation
  */
 import type { EdgeProof, EdgeProven } from './types.ts';
 
@@ -15,14 +17,13 @@ interface PeerSocket {
 	getPeerCertificate?(): { fingerprint256?: string } | null;
 }
 
-/** The TLS socket of a request, on platforms that hand it over (`platform.req.socket`). */
-function socket_of(platform: unknown): PeerSocket | null {
+function tls_socket_from_platform(platform: unknown): PeerSocket | null {
 	const p = platform as { req?: { socket?: PeerSocket } } | null | undefined;
 	return p?.req?.socket ?? null;
 }
 
-/** An `x-forwarded-client-cert` element's `Hash=` (the first element: the proxy nearest origin). */
-function xfcc_hash(value: string): string | null {
+function first_xfcc_element_hash(value: string): string | null {
+	// @why a verifying proxy set to overwrite `x-forwarded-client-cert` writes its own element first (test: test/comments-b-mtls.test.ts › an XFCC header proves the edge by its first element only)
 	const first = value.split(',')[0] ?? '';
 	for (const part of first.split(';')) {
 		const [k, v] = part.split('=');
@@ -46,7 +47,7 @@ export function mtls(o: {
 		prove(request, platform): EdgeProven {
 			try {
 				if (o.via === 'socket') {
-					const socket = socket_of(platform);
+					const socket = tls_socket_from_platform(platform);
 					if (socket === null || socket.encrypted !== true) return { ok: false, why: 'no_tls' };
 					const fp = socket.getPeerCertificate?.()?.fingerprint256;
 					if (!fp) return { ok: false, why: 'no_cert' };
@@ -55,7 +56,7 @@ export function mtls(o: {
 				}
 				const value = request.headers.get(o.via.header);
 				if (value === null || value === '') return { ok: false, why: 'no_proxy_header' };
-				const fp = o.via.format === 'xfcc' ? xfcc_hash(value) : value;
+				const fp = o.via.format === 'xfcc' ? first_xfcc_element_hash(value) : value;
 				return fp === null ? { ok: false, why: 'no_cert' } : pinned(fp);
 				// oxlint-disable-next-line ogygia/no-silent-failures -- `prove` never throws (§3.1): a socket that cannot be read proves nothing, and the request is answered as unproven
 			} catch {

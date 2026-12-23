@@ -1,6 +1,8 @@
 /**
  * What a request may do before its render (§5.1): one `decisions()` table, every row listed and
  * snapshotted (test/request.test.ts).
+ *
+ * @packageDocumentation
  */
 import { decisions, type Decisions } from '@ogygia/machine';
 

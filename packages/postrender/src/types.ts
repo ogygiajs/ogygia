@@ -1,6 +1,8 @@
 /**
  * The page store's types that do not need the request model: freshness, the stored entry, the
  * backend, the edge target and its grant, the bus (spec §3.1, §3.6, §11.1, §11.2, §15).
+ *
+ * @packageDocumentation
  */
 import type { Scope } from '@ogygia/machine';
 import type {
@@ -140,7 +142,10 @@ export interface Life {
 	readonly swr: number;
 	readonly sie: number;
 }
-interface GrantBase {
+/** One kind of lifetime per target, chosen by its `caps.freshness`: a reader that ages from `read`
+ *  gets the leaf's absolute `life` and `read`; a cache that ages from its own put gets what
+ *  remains. */
+export type EdgeGrant<F extends EdgeFreshness = EdgeFreshness> = {
 	readonly resource: Resource;
 	/** Epoch ms, Infinity when no changesAt. */
 	readonly until: number;
@@ -150,14 +155,9 @@ interface GrantBase {
 	readonly node: boolean;
 	/** The leaf has edge holes (Akamai's dca=esi). */
 	readonly esi: boolean;
-}
-/** One kind of lifetime per target, chosen by its `caps.freshness`: a reader that ages from `read`
- *  gets the leaf's absolute `life` and `read`; a cache that ages from its own put gets what
- *  remains. */
-export type EdgeGrant<F extends EdgeFreshness = EdgeFreshness> = GrantBase &
-	(F extends 'function'
-		? { readonly aging: 'read'; readonly life: Life; readonly read: number }
-		: { readonly aging: 'put'; readonly life: Life });
+} & (F extends 'function'
+	? { readonly aging: 'read'; readonly life: Life; readonly read: number }
+	: { readonly aging: 'put'; readonly life: Life });
 export type KvOp = { readonly put: string; readonly value: string } | { readonly delete: string };
 export type EdgeCheck =
 	| {

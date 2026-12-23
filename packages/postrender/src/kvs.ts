@@ -8,6 +8,8 @@
  *
  * Keys, all in the target's one store and under the app's name: `<app>.b` (the build pointer),
  * `<app>.n.<build8>.r.<k>` (route nodes), `<app>.n.<build8>.p.<k>` (per-resource exceptions).
+ *
+ * @packageDocumentation
  */
 import { backoffAfter, clock, random, say, scope, type Run, type Scope } from '@ogygia/machine';
 import {
@@ -146,6 +148,8 @@ export interface Publisher {
 	idle(): Promise<void>;
 }
 
+const LEASE_TAKEN_RETRY_MS = PUBLISH_ATTEMPT_MS / 3;
+
 export const LEASE_KEY = (app: string): string => `og.kvs.${app}`;
 
 /**
@@ -184,8 +188,7 @@ export function publisher(o: PublisherOptions): Publisher {
 	const settle_idle = (): void => {
 		if (queue.length === 0 && token === null) for (const w of idle_waiters.splice(0)) w();
 	};
-	/** "One process … writes the store at a time": the release deletes only its own token. */
-	const release = async (): Promise<void> => {
+	const release_own_token = async (): Promise<void> => {
 		const mine = token;
 		token = null;
 		if (mine !== null) await o.lease.delete(lease_key, mine).catch((e: unknown) => failed(e));
@@ -195,8 +198,7 @@ export function publisher(o: PublisherOptions): Publisher {
 		streak.once('publish', () => warn('postrender_publish_failed', { target: o.name }, error));
 	};
 
-	/** The next batch: at most `KVS_BATCH_KEYS` keys and `KVS_BATCH_BYTES`, ops checked first. */
-	const next_batch = (): QueuedOp[] => {
+	const next_batch_within_limits = (): QueuedOp[] => {
 		const out: QueuedOp[] = [];
 		let bytes = 0;
 		for (const op of queue) {
@@ -211,9 +213,10 @@ export function publisher(o: PublisherOptions): Publisher {
 		}
 		return out;
 	};
-	/** The batch's ops as the store takes them: a sweep listed into deletes; puts dropped when the
-	 *  store is near full (deletes and the pointer always go). */
-	const expand = async (batch: readonly QueuedOp[], state: KvsState): Promise<KvOp[]> => {
+	const ops_the_store_takes = async (
+		batch: readonly QueuedOp[],
+		state: KvsState
+	): Promise<KvOp[]> => {
 		const ops: KvOp[] = [];
 		for (const op of batch) {
 			if ('sweep' in op) {
@@ -229,8 +232,7 @@ export function publisher(o: PublisherOptions): Publisher {
 		full.once('full', () => warn('postrender_kvs_full', { target: o.name }));
 		return ops.filter((op) => !('put' in op) || op.put === pointer);
 	};
-	/** Drops the sent ops from the queue (a newer value queued since stays). */
-	const sent = (batch: readonly QueuedOp[]): void => {
+	const drop_batch_keeping_newer_values = (batch: readonly QueuedOp[]): void => {
 		const done = new Set(batch);
 		queue = queue.filter((op) => !done.has(op));
 	};
@@ -250,8 +252,7 @@ export function publisher(o: PublisherOptions): Publisher {
 						failed(error);
 					}
 					if (!got) {
-						// another process holds it: try again once a little of its lease has passed
-						await tick(PUBLISH_ATTEMPT_MS / 3);
+						await tick(LEASE_TAKEN_RETRY_MS);
 						continue;
 					}
 					token = mine;
@@ -259,27 +260,25 @@ export function publisher(o: PublisherOptions): Publisher {
 					run.$go('has');
 					continue;
 				}
-				// holding the lease: one turn before each decision, so ops queued meanwhile join
 				await tick();
 				if (queue.length === 0) {
-					await release();
+					await release_own_token();
 					return;
 				}
-				const batch = next_batch();
+				const batch = next_batch_within_limits();
 				run.$go('sending');
 				let state: KvsState;
 				let ops: KvOp[];
 				try {
 					state = await o.store.describe();
-					// before each attempt: enough of the lease is left, else let it go and take it again
 					if (lease_left() !== 'long') {
-						await release();
+						await release_own_token();
 						continue;
 					}
-					ops = await expand(batch, state);
+					ops = await ops_the_store_takes(batch, state);
 				} catch (error) {
 					run.$go('has');
-					await gave_up(batch, error);
+					await wait_out_or_give_up(batch, error);
 					continue;
 				}
 				let outcome: 'ok' | 'stale';
@@ -287,15 +286,14 @@ export function publisher(o: PublisherOptions): Publisher {
 					outcome = ops.length === 0 ? 'ok' : await o.store.update(ops, state.etag);
 				} catch (error) {
 					run.$go('has');
-					await gave_up(batch, error);
+					await wait_out_or_give_up(batch, error);
 					continue;
 				}
 				run.$go('has');
-				// a 409: the ETag moved; read again and retry, never counted done
 				if (outcome === 'stale') continue;
 				failures = 0;
 				streak.ok('publish');
-				sent(batch);
+				drop_batch_keeping_newer_values(batch);
 			}
 		} finally {
 			looping = false;
@@ -303,9 +301,7 @@ export function publisher(o: PublisherOptions): Publisher {
 		}
 	}
 
-	/** A failed attempt: waited out by `PUBLISH_POLICY`, or given up (said; the next request that
-	 *  shows the node repairs it). True when given up. */
-	async function gave_up(batch: readonly QueuedOp[], error: unknown): Promise<boolean> {
+	async function wait_out_or_give_up(batch: readonly QueuedOp[], error: unknown): Promise<void> {
 		if (failures === 0) failing_since = now();
 		failures++;
 		const wait = backoffAfter(PUBLISH_POLICY, failures);
@@ -315,11 +311,10 @@ export function publisher(o: PublisherOptions): Publisher {
 		) {
 			failed(error);
 			failures = 0;
-			sent(batch);
-			return true;
+			drop_batch_keeping_newer_values(batch);
+			return;
 		}
 		await tick(wait);
-		return false;
 	}
 
 	const start = (): void => {
@@ -343,13 +338,9 @@ export function publisher(o: PublisherOptions): Publisher {
 			start();
 		},
 		deploy(build8, nodes) {
-			// "The pointer moves to a new build only after the nodes queued for that build before it
-			// are published": they are queued first, and the queue is sent in order.
 			this.queue([...nodes, { put: kvs_keys.pointer(o.app), value: build8 }]);
 		},
 		sweep(old_build8) {
-			// "The old build's nodes are deleted after the deploy drain, and the sweep never reaches
-			// a node of the build the pointer names": keys are scoped by build8, a hash.
 			this.queue([{ sweep: kvs_keys.nodes(o.app, old_build8) }]);
 		},
 		repair(key, edge, origin) {

@@ -2,14 +2,15 @@
  * A stored page (§3.6, §6.4): one byte sequence per leaf, with the stored marker in it, its etag
  * over the bytes and the tags, and `last-modified` at its read. A conditional request is answered
  * from the leaf.
+ *
+ * @packageDocumentation
  */
 import { STORED_DOCUMENT_META } from '@ogygia/core/plugin';
 import { head_end } from '@ogygia/core/internal/server';
 import { sha256_b64url } from './hash.ts';
 import type { Freshness, PageEntry } from './types.ts';
 
-/** The response headers that belong to one answer, never to a stored page. */
-const PER_RESPONSE: ReadonlySet<string> = new Set([
+const HEADERS_OF_ONE_RESPONSE: ReadonlySet<string> = new Set([
 	'age',
 	'connection',
 	'content-length',
@@ -27,7 +28,7 @@ const PER_RESPONSE: ReadonlySet<string> = new Set([
 export function shared_headers(headers: Headers): Record<string, string> {
 	const out: Record<string, string> = {};
 	headers.forEach((value, name) => {
-		if (!PER_RESPONSE.has(name) && !name.startsWith('og-')) out[name] = value;
+		if (!HEADERS_OF_ONE_RESPONSE.has(name) && !name.startsWith('og-')) out[name] = value;
 	});
 	return out;
 }

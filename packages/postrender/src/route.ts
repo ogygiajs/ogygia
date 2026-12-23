@@ -2,6 +2,8 @@
  * A route's page-store policy (§3.3): `export const config = { postrender: { keep, fresh, forms } }`
  * on a Kit page or layout, or a router table's `config`. An invalid value throws in dev and is said
  * once per route in production, where the route keeps nothing (fail closed).
+ *
+ * @packageDocumentation
  */
 import type { Freshness } from './types.ts';
 

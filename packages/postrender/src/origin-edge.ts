@@ -5,6 +5,8 @@
  *
  * "The edge deletes every `og-` header a request comes with, and origin reads `og-key` and
  * `og-rid` only on a connection whose edge proof held."
+ *
+ * @packageDocumentation
  */
 import { NO_CACHE, boundKey, edgeKey, parseKey, type Walk } from './edge/key.ts';
 import { parseStrip, nodeAnswerHeaders, serializeChain, serializeMember } from './edge/wire.ts';

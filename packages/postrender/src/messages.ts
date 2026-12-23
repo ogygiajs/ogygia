@@ -1,6 +1,8 @@
 /**
  * The page store's message codes (§21.2). Each prints its `ogygiajs.dev/e/<code>` link; the
  * wording is printed in dev and while prerendering, the link alone otherwise and at every edge.
+ *
+ * @packageDocumentation
  */
 import {
 	define_messages,
@@ -9,8 +11,7 @@ import {
 	type MessagesOf
 } from '@ogygia/core/internal/messages';
 
-/** Why a refusal kept a page from the edge (§5.2), one line each: the refusal's message. */
-const REFUSALS = {
+const REFUSAL_WHY_LINES = {
 	per_visitor_vary: 'the render read a per-visitor vary, so the page is one visitor’s',
 	vary_conflict: 'two owners claimed the same vary with different values',
 	credentials: 'the request carried credentials and the route keeps pages without them',
@@ -40,9 +41,8 @@ const REFUSALS = {
 	stream_kit_unreplayable: 'Kit streamed data that cannot be replayed from a stored copy'
 } as const;
 
-export type RefusalCode = keyof typeof REFUSALS;
+export type RefusalCode = keyof typeof REFUSAL_WHY_LINES;
 
-/** What each refusal means for the page and what to do about it: its `/e/` page. */
 const REFUSAL_FIXES: { readonly [C in RefusalCode]: string } = {
 	per_visitor_vary:
 		'The render read something only this visitor has: the signed-in user, an unlisted cookie, an `authorization` header. The trace and the header name it in `vary`.\nList a cookie or header in `ogygia.handle({ vary })` to keep one copy per value, move the personal part into a server island, or accept that the page is rendered per visitor.',
@@ -451,9 +451,8 @@ type RefusalTable = {
 	};
 };
 
-/** One refusal message per `RefusalCode` (R: in the trace and the dev header). */
 const REFUSAL_WARNINGS: RefusalTable = Object.fromEntries(
-	Object.entries(REFUSALS).map(([code, why]) => [
+	Object.entries(REFUSAL_WHY_LINES).map(([code, why]) => [
 		`postrender_refused_${code}`,
 		{
 			text: (a: { route: string }): string => `route ${a.route}: not kept — ${why}`,
@@ -470,7 +469,7 @@ export const POSTRENDER_WARNINGS: typeof OWN_WARNINGS & RefusalTable = {
 };
 
 type Own = MessagesOf<typeof POSTRENDER_ERRORS, typeof POSTRENDER_WARNINGS>;
-// @why plain Node and edge runtimes have no `import.meta.env`, so it is read with `?.`
+// @why plain Node and edge runtimes have no `import.meta.env`, so it is read with `?.` (test: test/comments-b-messages.test.ts › the messages module loads in plain Node, where import.meta.env is undefined)
 const own: Own = /* @__PURE__ */ define_messages(
 	import.meta.env?.DEV || import.meta.env?.SSR ? POSTRENDER_ERRORS : null,
 	import.meta.env?.DEV || import.meta.env?.SSR ? POSTRENDER_WARNINGS : null,
