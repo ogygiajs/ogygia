@@ -2,6 +2,8 @@
  * `cloudflare({ zoneId, apiToken, plan?, site, origin })` (§8.1, §11.2), the origin half from
  * `@ogygia/postrender/cloudflare`: the grant headers the Worker reads (`og-tags`, `og-edge-cache`),
  * tag purge through the zone API, and the zone check (§10.3). The token stays at origin.
+ *
+ * @packageDocumentation
  */
 import { CLOUDFLARE_MAX_FILL_MS } from '../defaults.ts';
 import { defineEdge } from '../define-edge.ts';
@@ -51,7 +53,7 @@ export function cloudflare(o: CloudflareTargetOptions): EdgeTarget<'function'> {
 			purge: {
 				perCall: CLOUDFLARE_TAGS_PER_CALL,
 				perSecond: CLOUDFLARE_PURGE_RATE[o.plan ?? 'free'] * CLOUDFLARE_TAGS_PER_CALL,
-				// typical time to effect; Cloudflare states no bound (unverified, §24.5)
+				// @why Cloudflare states no bound on a purge's time to effect; 5 s is typical, unverified (§24.5) (test: test/comments-a-targets.test.ts › the Cloudflare target counts a purge as landed 5 s after it is sent)
 				latencyMs: 5_000
 			},
 			maxFillMs: CLOUDFLARE_MAX_FILL_MS,
@@ -82,7 +84,7 @@ export function cloudflare(o: CloudflareTargetOptions): EdgeTarget<'function'> {
 				code: 'postrender_cloudflare_config_unsafe',
 				detail: `${field}: ${detail}`
 			});
-			// field names and shapes are UNVERIFIED against the live API (§24.5)
+			// @why the zone API's field names and shapes are unverified against the live API (§24.5) (test: test/emulate.test.ts › a Cloudflare zone passes its check and purges by tag, from this process)
 			const settings = await get<{ enabled?: boolean }>(
 				`/zones/${o.zoneId}/origin_tls_client_auth/settings`
 			);

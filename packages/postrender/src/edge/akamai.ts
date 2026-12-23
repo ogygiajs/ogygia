@@ -62,12 +62,10 @@ type HttpRequest = (
 }>;
 type Logger = { log(format: string, ...args: unknown[]): void };
 
-/** The platform's modules (`http-request`, `log`). The emulator installs them under this symbol;
- *  on EdgeWorkers they are imported. */
-const PLATFORM = Symbol.for('ogygia.edge.akamai');
+const EMULATED_PLATFORM_MODULES = Symbol.for('ogygia.edge.akamai');
 
 async function platform(): Promise<{ httpRequest: HttpRequest; logger: Logger }> {
-	const given = (globalThis as Record<symbol, unknown>)[PLATFORM] as
+	const given = (globalThis as Record<symbol, unknown>)[EMULATED_PLATFORM_MODULES] as
 		| { httpRequest: HttpRequest; logger: Logger }
 		| undefined;
 	if (given) return given;
@@ -116,12 +114,12 @@ export function akamai(o: AkamaiEdgeOptions): {
 			request.setHeader('og-key', key);
 			if (w.bypass) request.setVariable('PMUSER_OG_BYPASS', '1');
 			if (w.vid?.minted) {
-				// UNVERIFIED: the cookie header is writable here (§24.5)
+				// @why an EdgeWorker may rewrite the cookie header in onClientRequest, unverified (§24.5) (test: test/comments-a-akamai-edge.test.ts › an EdgeWorker that mints an og-vid sends it to origin in the request's cookie header)
 				request.setHeader('cookie', cookie_with(header('cookie'), 'og-vid', w.vid.value));
 				request.setVariable('PMUSER_OG_SET', vidLine(w.vid.value, w.vid.days));
 			}
 			request.setVariable('PMUSER_OG_DEPTH', String(w.walk.length));
-			// the custom log field holds request information only, so the record is set now
+			// @why Akamai's custom log field holds request information only (test: test/comments-a-akamai-edge.test.ts › an EdgeWorker sets its log record while it handles the request, from the request's fields alone)
 			request.setVariable(
 				'PMUSER_OG_VIEW',
 				logRecord(
@@ -158,7 +156,7 @@ export function akamai(o: AkamaiEdgeOptions): {
 			if (vary === null) response.removeHeader('vary');
 			else response.setHeader('vary', vary);
 			if (plan.browser !== 'as-is') response.setHeader('cache-control', plan.browser);
-			// needs the pass-set-cookie-policy metadata tag (§22)
+			// @why an EdgeWorker's Set-Cookie reaches the browser only with the pass-set-cookie-policy metadata tag (§22) (test: test/comments-a-akamai-edge.test.ts › an EdgeWorker that minted an og-vid adds its Set-Cookie to the response the browser gets)
 			if (plan.setVid && set !== undefined) response.addHeader('set-cookie', set);
 			if (plan.error) logger.log('og1e&e=%s', plan.error);
 		}

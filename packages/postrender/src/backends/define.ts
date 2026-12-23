@@ -2,6 +2,8 @@
  * `defineBackend` (§11.1): a backend as given, with its caps checked and every call watched. A
  * failed read is a miss; a failed write or evict keeps its rejection (core reads what it means,
  * §29.4) and is said. Either way the failure is said once per streak of failures, by operation.
+ *
+ * @packageDocumentation
  */
 import { say } from '@ogygia/machine';
 import { SAY_MAX } from '../defaults.ts';

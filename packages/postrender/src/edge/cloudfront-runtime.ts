@@ -4,6 +4,8 @@
  * others here by name, and the names the generator's preamble declares (`CFG`, `KVS`, `HASH`).
  * Tests run the emitted text against the TypeScript walk, key and record (one behaviour, two
  * spellings, checked equal).
+ *
+ * @packageDocumentation
  */
 /* oxlint-disable ogygia/ports -- this code runs inside CloudFront Functions, whose Date is the platform's fixed per-run clock */
 /* oxlint-disable ogygia/no-silent-failures -- a KVS read or value that fails is a cold node here: the walk stops and the page is private at CloudFront, which the record's depth shows */
@@ -200,7 +202,7 @@ export async function og_walk(
 		try {
 			node = og_member(v);
 		} catch {
-			// a value this grammar did not write: the walk stops, the page is private here
+			node = null;
 		}
 		if (node === null) return out(false);
 		let value: string | undefined;
@@ -222,7 +224,6 @@ export async function og_walk(
 				if (!run) break;
 				let key = og_cookie(h, s.key as string) ?? '';
 				if (s.key === 'og-vid') {
-					// no mint at CloudFront (CLOUDFRONT_MINTS); a malformed id reads as none
 					if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) key = '';
 					const consent =
 						s.mc === undefined ||
@@ -347,7 +348,7 @@ export function og_viewer_response(event: {
 		.filter((v) => v && v.toLowerCase() !== 'og-key');
 	if (rest.length) h.vary = { value: rest.join(', ') };
 	else delete h.vary;
-	// a request whose own og-key is not readable here (UNVERIFIABLE, §22) cannot tell a mismatch
+	// @why a CloudFront viewer-response function may not see the og-key its viewer-request set, unverifiable (§22) (test: test/comments-a-cloudfront-edge.test.ts › a CloudFront viewer response that sees no og-key on its request leaves a granted answer's cache-control alone)
 	if (granted !== null && sent !== null && granted !== sent)
 		h['cache-control'] = { value: 'no-store' };
 	else if (keyed) h['cache-control'] = { value: 'private, max-age=0' };

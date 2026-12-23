@@ -4,6 +4,8 @@
  * grant, tag and wildcard invalidations, KeyValueStore publication (`publish`, `list`; the ETag
  * CAS is here, the lease and the outbox in `kvs.ts`), and the distribution check, which derives
  * `maxFillMs` from the origin's response completion timeout. AWS credentials stay at origin.
+ *
+ * @packageDocumentation
  */
 import { clock, random } from '@ogygia/machine';
 import { defineEdge } from '../define-edge.ts';
@@ -19,9 +21,7 @@ import { KVS_STORE_BYTES, type KvsState } from './kvs-limits.ts';
 
 const API_VERSION = '2020-05-31';
 const CF_HOST = 'cloudfront.amazonaws.com';
-/** How many times one `publish` re-reads the ETag after a 409 before it gives the batch back to
- *  its outbox. */
-const ETAG_RETRIES = 5;
+const ETAG_READS_PER_PUBLISH = 5;
 
 export interface CloudfrontTargetOptions {
 	readonly distributionId: string;
@@ -115,7 +115,6 @@ export function cloudfront(o: CloudfrontTargetOptions): EdgeTarget<'cache-contro
 		const body = (await res.json()) as { TotalSizeInBytes?: number };
 		return { etag: res.headers.get('etag') ?? '', bytes: body.TotalSizeInBytes ?? 0 };
 	};
-	/** One `UpdateKeys` with `If-Match: etag`: 'stale' on a 409 (another writer moved the ETag). */
 	const update = async (ops: readonly KvOp[], etag: string): Promise<'ok' | 'stale'> => {
 		const body = JSON.stringify({
 			Puts: ops.flatMap((op) => ('put' in op ? [{ Key: op.put, Value: op.value }] : [])),
@@ -143,7 +142,6 @@ export function cloudfront(o: CloudfrontTargetOptions): EdgeTarget<'cache-contro
 			nodes: 'kv',
 			tags: { header: o.tagHeader, max: 50, maxTagBytes: 256, maxHeaderBytes: 8192 },
 			purge: { perCall: 3000, perSecond: 150, inProgress: 3000, latencyMs: 60_000 },
-			// derived by check() from ResponseCompletionTimeout; grants wait for it (§8.3)
 			get maxFillMs() {
 				return derived_fill_ms ?? 1;
 			},
@@ -157,17 +155,15 @@ export function cloudfront(o: CloudfrontTargetOptions): EdgeTarget<'cache-contro
 		},
 		grant: (g) => ({ [o.tagHeader]: g.tags.join(',') }),
 		async purge(sel) {
-			// a tag is a `#tag` path item (§11.2; UNVERIFIED wire spelling, §24.5); a prefix a wildcard
+			// @why CloudFront invalidates by tag through a `#tag` path item, an unverified wire spelling (§24.5) (test: test/emulate.test.ts › a CloudFront distribution passes its check, takes KeyValueStore writes and purges by #tag path)
 			if ('tags' in sel) await invalidate(sel.tags.map((t) => `#${t}`));
 			else await invalidate([`${sel.prefix.replace(/\/+$/, '')}*`]);
 		},
-		/** One batch under the lease the caller holds: `If-Match` with the store's ETag; a 409 (a
-		 *  stale ETag) is read again and retried, so no put is lost to a concurrent writer. */
 		async publish(ops) {
 			for (let n = 1; ; n++) {
 				const { etag } = await describe();
 				if ((await update(ops, etag)) === 'ok') return;
-				if (n >= ETAG_RETRIES)
+				if (n >= ETAG_READS_PER_PUBLISH)
 					throw new TargetError('cloudfront kvs UpdateKeys', 409, 'the ETag kept moving');
 			}
 		},
@@ -260,7 +256,6 @@ export async function check_distribution(
 		if (!proof.pins.map((p) => p.toLowerCase()).includes(pin.pin))
 			return unsafe('OriginMtlsConfig', `origin ${id}'s certificate is not in edgeOrigin.pins`);
 		certs.push(pin);
-		// every behaviour to the proved origin runs both functions (no client og-* header reaches it)
 		for (const b of behaviors.filter((x) => xml_text(x.xml, 'TargetOriginId') === id)) {
 			const events = xml_blocks(b.xml, 'EventType');
 			if (!events.includes('viewer-request') || !events.includes('viewer-response'))
@@ -306,8 +301,7 @@ export async function check_distribution(
 	return { ok: true, derived: { maxFillMs: fill_ms }, certs };
 }
 
-/** The pin and expiry of an ACM certificate (`acm:GetCertificate`, us-east-1); null when the
- *  answer holds no certificate that parses. */
+// @why CloudFront takes its certificates from ACM in us-east-1 (test: test/comments-a-targets.test.ts › a CloudFront check asks ACM in us-east-1 for the origin certificate, and is unchecked when ACM gives none that parses)
 async function acm_pin(
 	creds: AwsCredentials,
 	arn: string

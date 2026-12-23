@@ -1,6 +1,8 @@
 /**
  * The CloudFront Functions generator (§8.3): one file, no imports beyond the runtime's own
  * `cloudfront` and `crypto` modules, at most `CLOUDFRONT_CODE_BYTES`.
+ *
+ * @packageDocumentation
  */
 import { CLOUDFRONT_MAX_WALK, LOG_RECORD_BYTES } from '../defaults.ts';
 import { route_group } from '../kvs.ts';
@@ -23,7 +25,7 @@ import {
 	og_walk
 } from './cloudfront-runtime.ts';
 
-/** CloudFront's function code limit (§22). */
+// @why CloudFront Functions take at most 10 KB of code (§22) (test: test/cloudfront-function.test.ts › a function over 10 KB is refused, naming its largest parts)
 const CLOUDFRONT_CODE_BYTES = 10_240;
 
 export interface CloudfrontFunctionOptions {
@@ -60,8 +62,6 @@ const REQUEST_PARTS = {
 
 const escape_re = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** A route group's matcher source: `(group)` segments erased, `[]` one segment, `[[]]` an optional
- *  one, `[...]` any rest. Matched in order, so static routes go first. */
 function route_matcher(group: string): string {
 	const parts: string[] = [];
 	for (const seg of group.split('/').filter((s) => s !== '' && !/^\(.*\)$/.test(s))) {

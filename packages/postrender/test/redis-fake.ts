@@ -16,7 +16,7 @@ import {
 	type RunScript
 } from '../src/backends/redis.ts';
 
-/** How many ended ids one put clears from the id index (redis.ts `SWEEP`). */
+/** How many ended ids one put clears from the id index (redis.ts `ENDED_IDS_SWEPT_PER_PUT`). */
 const SWEEP = 32;
 
 type Str = { kind: 'str'; value: string; until: number };

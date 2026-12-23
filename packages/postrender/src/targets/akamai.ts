@@ -3,6 +3,8 @@
  * from `@ogygia/postrender/akamai`: one `Edge-Control` value per grant (`max-age`, plus `dca=esi`
  * when the leaf has edge holes), `Edge-Cache-Tag`, and Fast Purge by tag, signed with EdgeGrid.
  * Akamai has no read API in scope, so `check()` answers `checklist` (§10.3).
+ *
+ * @packageDocumentation
  */
 import { createHash, createHmac } from 'node:crypto';
 import { clock, random } from '@ogygia/machine';
@@ -31,8 +33,7 @@ export interface AkamaiTargetOptions {
 	readonly maxFillMs: number;
 }
 
-/** Tags whose purge also sends the CP-code purge: the app (`'all'`) and a build. */
-const CP_CODE_TAG_RE = /^og\.[ob]\./;
+const APP_OR_BUILD_TAG_RE = /^og\.[ob]\./;
 
 const b64_hmac = (key: string, data: string): string =>
 	createHmac('sha256', key).update(data).digest('base64');
@@ -107,7 +108,7 @@ export function akamai(o: AkamaiTargetOptions): EdgeTarget<'targeted'> {
 		async purge(sel) {
 			if (!('tags' in sel)) throw new TypeError('akamai: no prefix purge (caps.prefixPurge)');
 			await post(`/ccu/v3/invalidate/tag/${network}`, sel.tags);
-			if (o.cpCode !== undefined && sel.tags.some((t) => CP_CODE_TAG_RE.test(t)))
+			if (o.cpCode !== undefined && sel.tags.some((t) => APP_OR_BUILD_TAG_RE.test(t)))
 				await post(`/ccu/v3/invalidate/cpcode/${network}`, [o.cpCode]);
 		},
 		check: async () => ({ ok: true, detail: 'checklist' })

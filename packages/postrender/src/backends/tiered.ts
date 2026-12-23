@@ -3,6 +3,8 @@
  * to every tier, last first; evicts reach every tier. The last tier is the truth: its caps are the
  * backend's, and its outcome is the put's (§29.4). An earlier tier's failure is that tier's
  * back-fill, never the put's.
+ *
+ * @packageDocumentation
  */
 import { cache, say } from '@ogygia/machine';
 import { SAY_MAX } from '../defaults.ts';
@@ -14,18 +16,17 @@ import { defineBackend } from './define.ts';
  *  are not shared, this process's own, and from no shared tier. */
 export const LOCAL_EVICT: unique symbol = Symbol.for('ogygia.postrender.local-evict');
 
-/** Where a back-fill's id and tags come from: the write that made the entry, kept per key. An
- *  entry carries neither, so a tier is back-filled only with what this process wrote (or filled),
- *  and never unindexed: an entry an evict could not reach is not kept. */
 type Filed = { id: string; tags: readonly string[] };
-/** How many keys' id and tags a process remembers for back-fills. */
-const FILED_MAX = 10_000;
+const BACKFILL_INDEX_MAX_KEYS = 10_000;
 
 export function tiered<E = PageEntry>(tiers: readonly Backend<E>[]): Backend<E> {
 	if (tiers.length === 0) throw new TypeError('tiered(): give at least one backend');
 	const last = tiers[tiers.length - 1]!;
 	const streak = say({ max: SAY_MAX });
-	const filed = cache<string, Filed>({ name: 'postrender tiered index', max: FILED_MAX });
+	const filed = cache<string, Filed>({
+		name: 'postrender tiered index',
+		max: BACKFILL_INDEX_MAX_KEYS
+	});
 	const caps: BackendCaps = Object.freeze({
 		ttl: tiers.every((t) => t.caps.ttl === 'native') ? 'native' : 'on-read',
 		atomicCompare: last.caps.atomicCompare,

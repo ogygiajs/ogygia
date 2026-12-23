@@ -3,6 +3,8 @@
  * each tag, writes under a condition expression (`ifOlderThan`), the table's native TTL on an
  * `expires` attribute in epoch seconds, and a conditional-write string table for `meta`. The app
  * hands it its table's calls; the backend reaches no AWS API itself.
+ *
+ * @packageDocumentation
  */
 import { clock } from '@ogygia/machine';
 import type { Backend, MetaStore, PageEntry, VaryEntry } from '../types.ts';
@@ -48,7 +50,7 @@ export function dynamo(table: DynamoTable): Backend<PageEntry> {
 		},
 		async get(key) {
 			const e = (await table.get(key))?.entry ?? null;
-			// (the table's TTL deletes lazily, within days: every read checks `expires`)
+			// @why DynamoDB's TTL deletes an expired item lazily, up to days later (test: test/comments-a-backends.test.ts › a DynamoDB item past its expires reads as none while the table still holds it)
 			return e === null || expired(e, clock.wall()) ? null : e;
 		},
 		put(key, entry, o) {

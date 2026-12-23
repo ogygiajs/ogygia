@@ -3,6 +3,8 @@
  * CloudFront API (invalidations, distribution reads) and SigV4A for KeyValueStore writes, whose
  * ECDSA P-256 key is derived from the secret (NIST SP 800-108 counter-mode HMAC KDF), as AWS's
  * own signers do. Tested against AWS's published SigV4A test suite (aws-c-auth `get-vanilla`).
+ *
+ * @packageDocumentation
  */
 import {
 	createECDH,

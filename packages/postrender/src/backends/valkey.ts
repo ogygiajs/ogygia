@@ -2,6 +2,8 @@
  * `valkey(client, { prefix? })` and `valkeyBus(client, { name })` (§11.1, §15), from
  * `@ogygia/postrender/valkey`. The app passes its own client (ioredis or node-redis: both fit
  * {@link ValkeyLike}); ogygia takes no Redis dependency.
+ *
+ * @packageDocumentation
  */
 import type { Scope } from '@ogygia/machine';
 import type { Backend, Bus, PageEntry } from '../types.ts';
@@ -92,9 +94,7 @@ export function valkeyBus(client: ValkeyBusClient, o: { name: string }): Bus {
 				void started
 					.then(() => sub.unsubscribe?.(channel))
 					.then(() => sub.quit?.())
-					.catch(() => {
-						// closing a subscriber that failed to start: nothing is left to close
-					});
+					.catch(() => undefined);
 			});
 		}
 	};

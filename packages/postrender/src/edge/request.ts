@@ -1,6 +1,8 @@
 /**
  * An `EdgeRequest` over a request's parts, the cookie header rewritten with a minted id, and the
  * fields a record reads: the pieces every edge half builds from its own platform's request.
+ *
+ * @packageDocumentation
  */
 import { VID_COOKIE } from '@ogygia/core/edge-cookie';
 import { resourceKey, store_key } from './key.ts';

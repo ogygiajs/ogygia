@@ -6,6 +6,8 @@
  * whether a script is atomic across them is unverified (§24.5), so a global database declares no
  * atomic compare (`Once` becomes `WritesBounded`, §29.4) and the app gives its replication bound
  * as `global.lagMs`, which no documented figure supplies.
+ *
+ * @packageDocumentation
  */
 import { net } from '@ogygia/machine';
 import type { Backend, PageEntry } from '../types.ts';
