@@ -496,6 +496,12 @@
 			"name": "sends one frame and stalls: the hole it carried has it, the others fail and fetch on their own"
 		},
 		{
+			"step": "live-region: static -> static",
+			"reason": "new with #3067: a static held region whose next tick comes at another frame address (its value switched to another region, or a live query's new props); the sweep's reach of it is not measured yet, and a real browser test takes it",
+			"test": "packages/core/test/browser/live-static-switch-address.test.ts",
+			"name": "a held region switched to another address shows only the new address updates"
+		},
+		{
 			"step": "live-region: failed -> idle",
 			"reason": "a live region whose island file failed to load, then taken off the page: the standard sweep reached it only by luck (gone since the builds became one world, #1548)",
 			"test": "packages/core/test/browser/live-region-failed-file.test.ts",

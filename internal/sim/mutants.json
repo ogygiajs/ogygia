@@ -391,7 +391,7 @@
 		"id": "live-held-equal-ticket",
 		"file": "packages/core/src/runtime/live-program.ts",
 		"in": "apply_live",
-		"code": "st.painted = link.stands_at(held && held.v > (st.painted?.v ?? 0) ? held : st.painted, mine);",
+		"code": "const order = link.stands_at(held && held.v > (last?.v ?? 0) ? held : last, mine);",
 		"operator": "relational",
 		"from": "> ",
 		"to": ">= ",

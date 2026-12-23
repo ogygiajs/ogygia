@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { dedent } from '../../core/src/contract/dedent.ts';
 import {
 	eager_waits_for,
+	judge_errors,
 	judge_perf,
 	unplayable,
 	type BrowserPlan,
@@ -166,5 +167,32 @@ describe('an eager press, at the moment of the load the simulator pressed at', (
 
 	it('at once, in a plan with nothing seen', () => {
 		expect(eager_waits_for(plan('/apps/palaestra'), 0)).toBe(null);
+	});
+});
+
+describe('what a page said, judged as the simulator judges it', () => {
+	const thrown =
+		'[ogygia] https://ogygiajs.dev/e/island_hydrate_failed?entry=%2F_app%2Fogygia%2Fog-region.9066c49bdd40.js\nError: this island never hydrates';
+	const none = () => false;
+
+	it('excuses the error of an island that throws on purpose, on its own page', () => {
+		const said = [{ tab: 0, url: 'http://localhost:3151/slot-markup/failed', line: thrown }];
+		expect(judge_errors(said, none)).toEqual({ judged: [], excused: [`tab 0: ${thrown}`] });
+	});
+
+	it('judges the same error on any other page', () => {
+		const said = [{ tab: 0, url: 'http://localhost:3151/about', line: thrown }];
+		expect(judge_errors(said, none).judged).toEqual([`tab 0: ${thrown}`]);
+	});
+
+	it("judges another error on the throwing island's page", () => {
+		const line = '[ogygia] https://ogygiajs.dev/e/region_rerender_failed';
+		const said = [{ tab: 0, url: 'http://localhost:3151/slot-markup/failed', line }];
+		expect(judge_errors(said, none).judged).toEqual([`tab 0: ${line}`]);
+	});
+
+	it('excuses what a tab the network failed said', () => {
+		const said = [{ tab: 1, url: 'http://localhost:3151/about', line: 'TypeError: x' }];
+		expect(judge_errors(said, (tab) => tab === 1).excused).toEqual(['tab 1: TypeError: x']);
 	});
 });

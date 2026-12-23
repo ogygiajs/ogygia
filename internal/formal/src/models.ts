@@ -52,6 +52,9 @@ interface Unrigged {
  * - `unseen`: the planted bugs no step of the rig can tell from the design, each with why. Every
  *   other planted bug the rig must tell: walked along the graph of the design with that bug
  *   planted, the code differs from it at some step.
+ * - `hidden`: the planted bugs `today` hides, each with why: planted beside `today`, the bug adds no
+ *   step the design takes, so no walk can tell it. `test/walks.test.ts` holds each to that, so a
+ *   bug stops being hidden (and its rig must tell it) the day `today` changes.
  */
 export interface Rig {
 	readonly sizes: Readonly<Record<string, string>>;
@@ -60,6 +63,7 @@ export interface Rig {
 	readonly apart: string;
 	readonly bug_sizes?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 	readonly unseen: Readonly<Record<string, string>>;
+	readonly hidden?: Readonly<Record<string, string>>;
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
@@ -2366,6 +2370,88 @@ export const MODELS: readonly Model[] = [
 					"the hole's capability is the server's mint, which the rig writes itself, and the runtime sends what it holds: the view id stays out of it on the server (test/hole-seen.test.ts › a hole minted on a page that read no keyed vary carries the capability it did before), and the view the server takes is the browser's header (test/view.test.ts › a hole's view leaves out the varies its capability's seen names, and carries the browser's view id)",
 				seen_dropped:
 					"the hole's `seen` is in the capability the server mints, which the rig writes itself: held by test/hole-seen.test.ts › a hole minted after a keyed read carries seen, signed, and its view leaves those varies out"
+			}
+		}
+	},
+	{
+		name: 'LiveTick',
+		code: [
+			'packages/core/src/runtime/live-program.ts',
+			'packages/core/src/runtime/core.ts',
+			'packages/core/src/runtime/frame-store.ts'
+		],
+		states: 25558,
+		constants: {
+			Addresses: '{"a1", "a2"}',
+			MaxData: '2',
+			MaxStamps: '4',
+			MaxVisits: '2',
+			MaxIslands: '1'
+		},
+		invariants: ['ShowsItsValue', 'ListensWhereItShows'],
+		properties: ['KeepsNewest'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'live_url_kept',
+				breaks: 'ListensWhereItShows',
+				what: 'a static value at another address stays in its visit: it keeps listening at its first address and never listens at the new one, so a refresh of the old address paints over the new region and the new one never updates (#3067)'
+			},
+			{
+				name: 'order_shared',
+				breaks: 'ShowsItsValue',
+				what: "what is on screen keeps one order for every address, so a value at another address with an older data version, or its answers, are dropped as older than the old address's answer"
+			},
+			{
+				name: 'old_listener_kept',
+				breaks: 'ListensWhereItShows',
+				what: 'a static value at another address listens at the new one, but the subscription at the old one is not ended with the old visit'
+			},
+			{
+				name: 'leave_keeps_listener',
+				breaks: 'ListensWhereItShows',
+				what: 'a static region taken off the page keeps its visit, so its subscription outlives it'
+			},
+			{
+				name: 'island_keeps_listener',
+				breaks: 'ListensWhereItShows',
+				what: "an interactive value after a static one keeps the static visit's subscription, so a refresh of the old address morphs over the island"
+			},
+			{
+				name: 'tick_unordered',
+				breaks: 'KeepsNewest',
+				what: 'a static value paints its own HTML without comparing its order, over a newer answer at its address'
+			},
+			{
+				name: 'put_back_forgets',
+				breaks: 'ShowsItsValue',
+				what: 'a region put back on the page does not take its last value again: it listens nowhere and shows what it showed when it left'
+			},
+			{
+				name: 'island_never_mounts',
+				breaks: 'Settles',
+				what: "an island's code lands, but the region hydrating it never mounts it: it stays hydrating"
+			}
+		],
+		today: [
+			{ bug: 'live_url_kept', issue: 3067 },
+			{ bug: 'order_shared', issue: 3067 }
+		],
+		rig: {
+			sizes: {
+				Addresses: '{"a1", "a2"}',
+				MaxData: '2',
+				MaxStamps: '2',
+				MaxVisits: '2',
+				MaxIslands: '1'
+			},
+			rests: (s) => s.code !== 'asked',
+			test: 'packages/core/test/browser/formal-live-tick.test.ts',
+			apart: 'packages/core/test/browser/formal-live-tick-apart.test.ts',
+			unseen: {},
+			hidden: {
+				old_listener_kept:
+					'with live_url_kept in today, a static value at another address never starts a new visit, so no old subscription is ever ended or kept'
 			}
 		}
 	},

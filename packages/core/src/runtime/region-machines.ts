@@ -199,7 +199,7 @@ type LiveStates = {
 
 const live_steps = {
 	idle: ['static', 'hydrating'],
-	static: ['idle', 'hydrating'],
+	static: ['idle', 'static', 'hydrating'],
 	hydrating: ['idle', 'static', 'hydrating', 'live', 'failed'],
 	live: ['idle', 'static', 'hydrating', 'failed'],
 	failed: ['idle', 'static', 'hydrating']
@@ -213,12 +213,12 @@ const live_definition = $machine<LiveStates>()({
 
 /** A live region, driven by `applyLive`. `idle`: no tick yet, or its island could not hydrate (the
  *  next tick starts over). `static`: the frame store's frames morph into it (`bound`: its
- *  subscription at its address, held by the visit). `hydrating`: an interactive tick's HTML is in;
- *  its island loads and hydrates (`pending`: the props a same-module tick brought meanwhile, pushed
- *  once it is live). `live`: its island is live; a tick
- *  of the same module pushes props, and leaving disposes it. `failed`: its island's file could not
- *  load, or, live, a render threw (#2296; said once, coded); a tick of the same module shows its
- *  HTML and loads nothing, another module or a static tick starts afresh (#942). */
+ *  address, whose subscription the visit holds; a tick at another address is a new visit).
+ *  `hydrating`: an interactive tick's HTML is in; its island loads and hydrates (`pending`: the
+ *  props a same-module tick brought meanwhile, pushed once it is live). `live`: its island is
+ *  live; a tick of the same module pushes props, and leaving disposes it. `failed`: its island's
+ *  file could not load, or, live, a render threw (#2296; said once, coded); a tick of the same
+ *  module shows its HTML and loads nothing, another module or a static tick starts afresh (#942). */
 export type Live = Run<LiveStates, typeof live_steps>;
 
 /** A live region's machine, before its first tick. */
