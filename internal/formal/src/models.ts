@@ -140,7 +140,7 @@ function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
 /** TagIndex: no GET out and no clear's take out. */
 function tag_index_rests(s: Readonly<Record<string, unknown>>): boolean {
 	const pph = s.pph as string[];
-	return s.rph === 'idle' && pph.every((p) => p === 'idle' || p === 'done');
+	return s.rph === 'idle' && s.bph === 'none' && pph.every((p) => p === 'idle' || p === 'done');
 }
 
 /** QueueRules: every job pushed, no start running and no resume due at once: nothing of the
@@ -3505,7 +3505,7 @@ export const MODELS: readonly Model[] = [
 			'packages/postrender/src/adapters/tag-index.ts',
 			'packages/postrender/src/adapters/cloudflare-kv.ts'
 		],
-		states: 8967,
+		states: 12567,
 		constants: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
 		invariants: ['NotBefore', 'NotKept', 'Filed', 'OnlyItsPages'],
 		properties: [],
@@ -3558,12 +3558,10 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [
-			{ bug: 'failed_put_kept', issue: 3083 },
-			{ bug: 'old_tags_kept', issue: 3086 },
 			{
-				bug: 'page_before_tags',
-				issue: 3084,
-				note: "the Workers KV store's put (cloudflare-kv.ts): the rig's store puts through a real CloudflareKvStore over a namespace of the rig's own, and gets, takes and takes back through the ValkeyStore over the same keys, so the Valkey store's one-script put is not walked"
+				bug: 'old_tags_kept',
+				issue: 3086,
+				note: "the Workers KV store's put keeps the tag keys an earlier render wrote until they expire (KV over-clears, as the docs say; Valkey and Upstash are exact): the rig's store puts through a real CloudflareKvStore over a namespace of the rig's own, and gets, takes and takes back through the ValkeyStore over the same keys, so the Valkey store's one-script put is not walked"
 			}
 		],
 		rig: {

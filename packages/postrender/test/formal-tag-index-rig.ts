@@ -2,19 +2,19 @@
  * THE TAG INDEX RIG (internal/notes/FORMAL.md, "Rigs"): postrender's real server half
  * (packages/postrender/src/server.ts `page`, `response` and `done`) and its clears by source
  * (registry.ts `invalidate_tags`, over `store_render`, `store_hit` and the self-evict outbox), over
- * a store whose put is a real `CloudflareKvStore`'s (adapters/cloudflare-kv.ts: the page, then one
- * key per tag) and whose get, take and take-back are a real `ValkeyStore`'s (adapters/tag-index.ts),
+ * a store whose put is a real `CloudflareKvStore`'s (adapters/cloudflare-kv.ts: one key per tag,
+ * then the page) and whose get, take and take-back are a real `ValkeyStore`'s (adapters/tag-index.ts),
  * both over one keyspace of the rig's own (a KV tag key `og:t:<tag>:<path>` is the member `<path>`
  * of the set `og:t:<tag>`), driven along every step of the design TagIndex
  * (internal/formal/designs/TagIndex.tla), comparing the store calls out, how each GET stands and is
  * answered, the clears answered, what the store keeps and what each source's tag set holds with the
- * design's state after each step. The design's `today` plants `page_before_tags`, the KV put's
- * order, so the Valkey store's one-script put is not walked.
+ * design's state after each step. The design's `today` plants `old_tags_kept`, the KV put's keeping
+ * of an earlier render's tag keys, so the Valkey store's one-script put is not walked.
  *
- * Each walk installs a fresh store. The put's writes of the page, its source's key and its build's
- * key, a take of a source's tag and a take-back of the page are held: the rig lands each and
- * answers it, or fails it, at the design's own step (the page's write is the put's first part, the
- * source's key its second, the build's key its answer). A get of the page, and every call for any
+ * Each walk installs a fresh store. The put's writes of its source's key and of the page, a take of
+ * a source's tag and a take-back of the page (a stale render's, or a failed put's) are held: the
+ * rig lands each and answers it, or fails it, at the design's own step (the source's key is the
+ * put's first part, the page its second, and the page's answer the put's). A get of the page, and every call for any
  * other key (the deploy check's build marker), runs and answers at once. A take runs through
  * `lua-fake.ts`, which knows the take script by identity and runs its own copy of what the script
  * does, never the script's text: a change to the exported script's text passes the rig (known limit,
@@ -49,6 +49,7 @@ type State = {
 	page: Page;
 	idx: Record<string, boolean>;
 	ans: { via: string; tag: string; v: number };
+	bph: string;
 };
 export type Plan = { states: State[]; walks: number[][]; sizes: Readonly<Record<string, string>> };
 
@@ -64,7 +65,18 @@ const jar = { get: () => undefined, getAll: () => [], set: () => {}, delete: () 
 
 /** The step from `s` to `t`, by what it changed. */
 type Step =
-	| { kind: 'hit' | 'respond' | 'half' | 'lands' | 'answers' | 'fails' | 'refused' }
+	| {
+			kind:
+				| 'hit'
+				| 'respond'
+				| 'half'
+				| 'lands'
+				| 'answers'
+				| 'fails'
+				| 'refused'
+				| 'back-lands'
+				| 'back-answers';
+	  }
 	| { kind: 'miss' | 'publish'; tag: string }
 	| { kind: 'take-lands' | 'take-answers'; p: number };
 
@@ -76,6 +88,8 @@ function step_of(s: State, t: State): Step {
 		if (s.pph[p] === 'sent' && t.pph[p] === 'landed') return { kind: 'take-lands', p };
 		if (s.pph[p] === 'landed' && t.pph[p] === 'done') return { kind: 'take-answers', p };
 	}
+	if (s.bph === 'sent' && t.bph === 'landed') return { kind: 'back-lands' };
+	if (s.bph === 'landed' && t.bph === 'none') return { kind: 'back-answers' };
 	if (s.rph === 'render') return { kind: 'respond' };
 	if (s.rcall === 'sent' && t.rcall === 'half') return { kind: 'half' };
 	if ((s.rcall === 'sent' || s.rcall === 'half') && t.rcall === 'landed') return { kind: 'lands' };
@@ -118,6 +132,8 @@ class World {
 	readonly calls: Call[] = [];
 	/** The GET's call out (its put, or its take-back). */
 	call: Call | null = null;
+	/** A failed put's take-back, out after its GET was answered. */
+	back: Call | null = null;
 	/** Each clear's take, by clear. */
 	readonly takes: (Call | null)[] = [];
 	readonly answered: boolean[] = [];
@@ -152,7 +168,10 @@ class World {
 				case 'SMEMBERS':
 					return [...(this.sets.get(k!) ?? [])];
 				case 'TTL':
+				case 'PTTL':
 					return this.pages.has(k!) || this.sets.has(k!) ? -1 : -2;
+				case 'SISMEMBER':
+					return this.sets.get(k!)?.has(rest[0]!) ? 1 : 0;
 				case 'EXPIRE':
 					return 1;
 				default:
@@ -185,7 +204,7 @@ class World {
 		const kv: KvNamespaceLike = {
 			get: async (k) => this.pages.get(k) ?? null,
 			put: (k, v) =>
-				k === PAGE_KEY || (k.startsWith('og:t:') && k.endsWith(`:${PATH}`))
+				k === PAGE_KEY || (k.startsWith('og:t:s:') && k.endsWith(`:${PATH}`))
 					? (held('put', () => write(k, v)) as Promise<void>)
 					: Promise.resolve(write(k, v)),
 			delete: async (k) => void command('DEL', [k]),
@@ -248,13 +267,14 @@ const quiet = async (): Promise<void> => {
 	for (let i = 0; i < 6; i++) await new Promise<void>((resolve) => setImmediate(resolve));
 };
 
-/** The call `step` sends in the design, and to whom: the GET (-1) or a clear. */
+/** The call `step` sends in the design, and to whom: the GET (-1), a failed put's take-back (-2)
+ *  or a clear. */
 function sent(s: State, t: State, step: Step): { what: Call['what']; to: number } | null {
 	if (step.kind === 'publish') return { what: 'take', to: t.npubs - 1 };
 	if (step.kind === 'respond' && t.rph === 'put') return { what: 'put', to: -1 };
-	if (step.kind === 'half' || (step.kind === 'lands' && s.rph === 'put'))
-		return { what: 'put', to: -1 };
+	if (step.kind === 'half') return { what: 'put', to: -1 };
 	if (s.rph === 'put' && t.rph === 'back') return { what: 'back', to: -1 };
+	if (s.bph === 'none' && t.bph === 'sent') return { what: 'back', to: -2 };
 	return null;
 }
 
@@ -279,10 +299,12 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 			break;
 		case 'half':
 		case 'lands':
-		case 'take-lands': {
-			const call = step.kind === 'take-lands' ? w.takes[step.p] : w.call;
+		case 'take-lands':
+		case 'back-lands': {
+			const call =
+				step.kind === 'take-lands' ? w.takes[step.p] : step.kind === 'back-lands' ? w.back : w.call;
 			if (!call || call.landed) return 'the code has no call out to land';
-			if (call.what === 'put') {
+			if (step.kind === 'half') {
 				call.run();
 				w.call = null;
 				call.resolve(undefined);
@@ -295,15 +317,22 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 		case 'answers':
 		case 'fails':
 		case 'refused':
-		case 'take-answers': {
-			const call = step.kind === 'take-answers' ? w.takes[step.p] : w.call;
+		case 'take-answers':
+		case 'back-answers': {
+			const call =
+				step.kind === 'take-answers'
+					? w.takes[step.p]
+					: step.kind === 'back-answers'
+						? w.back
+						: w.call;
 			if (!call) return 'the code has no call out to answer';
 			if ((step.kind === 'refused') === call.landed)
 				return `the code's call has ${call.landed ? '' : 'not '}landed`;
 			if (step.kind === 'take-answers') w.takes[step.p] = null;
+			else if (step.kind === 'back-answers') w.back = null;
 			else w.call = null;
-			if (step.kind === 'answers' && call.what === 'put') call.run();
-			if (step.kind === 'answers' || step.kind === 'take-answers') call.resolve(call.reply);
+			if (step.kind === 'answers' || step.kind === 'take-answers' || step.kind === 'back-answers')
+				call.resolve(call.reply);
 			else call.reject(new Error('ERR connection reset'));
 			break;
 		}
@@ -318,8 +347,8 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 	if (want) {
 		if (fresh[0]!.what !== want.what)
 			return `the code sent a ${fresh[0]!.what}, the design a ${want.what}`;
-		if (step.kind === 'lands') fresh[0]!.landed = true;
 		if (want.to === -1) w.call = fresh[0]!;
+		else if (want.to === -2) w.back = fresh[0]!;
 		else w.takes[want.to] = fresh[0]!;
 	}
 	return null;
@@ -343,6 +372,10 @@ function world_differs(w: World, t: State): string | null {
 		return `the GET's ${w.call.what} ${w.call.landed ? 'landed' : 'is out'}, the design ${t.rcall}`;
 	if (t.rph === 'render' && (w.read.tag !== t.rtag || w.read.v !== t.rv))
 		return `the GET renders ${w.read.tag} at ${w.read.v}, the design ${t.rtag} at ${t.rv}`;
+	if ((t.bph !== 'none') !== (w.back !== null))
+		return `a failed put's take-back is ${w.back ? '' : 'not '}out, the design ${t.bph}`;
+	if (w.back && w.back.landed !== (t.bph === 'landed'))
+		return `a failed put's take-back ${w.back.landed ? 'landed' : 'is out'}, the design ${t.bph}`;
 	for (let p = 0; p < t.pph.length; p++) {
 		const ph = t.pph[p]!;
 		const take = w.takes[p] ?? null;
