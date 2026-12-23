@@ -4239,6 +4239,11 @@ export const MODELS: readonly Model[] = [
 			"one answer's cache headers: what it read and was told is set as it is made, and it leaves through `owned()` in the app's one step; the verdict is a function of those, so nothing waits on it",
 		bugs: [
 			{
+				name: 'per_visitor_seen_loosened',
+				breaks: 'PerVisitorNeverPublic',
+				what: 'a per-visitor answer a page store saw, with no `cache-control` of the app, leaves `private, max-age=0` where it was `private, no-store`, so a browser may keep it on disk'
+			},
+			{
 				name: 'two_writers',
 				breaks: 'OneWriter',
 				what: "the page store's response stage writes its grant into `cache-control` itself, so the header that survives depends on which stage ran last"

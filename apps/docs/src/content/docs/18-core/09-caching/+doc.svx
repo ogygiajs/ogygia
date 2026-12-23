@@ -47,9 +47,9 @@ One table, `VERDICT`, turns those into a row:
 | --- | --- | --- |
 | personal | The response persists state. | `private, no-store`, and `Cookie` added to `Vary`. |
 | proved | It read a keyed vary, a grant was given, the edge proved the key, and the app didn't say `private` or `no-store`. | `public, max-age=0, s-maxage=…`, the grant's stale windows and headers, and `Vary: og-key`. |
-| private | It read a per-visitor vary, or it read a keyed vary and any of the above is missing. | `private`, the app's `max-age` when allowed, and `Vary` naming what was read. |
+| private | It read a per-visitor vary and isn't a no store, or it read a keyed vary and any of the above is missing. | `private`, the app's `max-age` when allowed, and `Vary` naming what was read. |
 | granted | It read nothing keyed, a grant was given, and the app set no `cache-control`. | `public, s-maxage=…`, the grant's stale windows and headers, capped at a [shared vary](#shared-varies)'s `changesAt`. |
-| no store | It read nothing keyed, the page store refused it, and the app set no `cache-control`. | `private, no-store`. |
+| no store | It read nothing keyed or something per visitor, a page store saw it, and the app set no `cache-control`. | `private, no-store`. |
 | unchanged | Anything else. | As the app set them. |
 
 On a response that read no vary at all, the app's own `cache-control` wins over a grant or a refusal.
@@ -71,6 +71,8 @@ cache-control: private, max-age=0
 ```
 
 Core rewrites the headers the same way it does for a [keyed answer](#keyed-answers): `public`, `s-maxage` and `proxy-revalidate` come out, every other directive you set stays, and the RFC 9213 fields are deleted. `max-age` is `0` because no `Vary` can name what the page read, so the browser has to ask again too. It keeps a `max-age` only when the app itself said `private`, as a server island of the visitor's own with a `maxAge` does: `private, max-age=60` stays as you set it.
+
+One a page store saw, where the app set no `cache-control`, is `private, no-store`, as a page the store refused always is.
 
 ## Shared varies
 

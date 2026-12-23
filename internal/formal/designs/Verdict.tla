@@ -154,7 +154,9 @@ Granted(x) ==
 Table(x) ==
     CASE x.key = "personal" /\ ~(Bug("personal_kept_public") /\ x.grant = "grant") ->
              H(NoStore, {"Cookie"}, -1)
-      [] x.key = "perv" /\ ~Bug("per_visitor_public") -> PrivateKeyed(x)
+      [] x.key = "perv" /\ ~Bug("per_visitor_public") ->
+             IF x.grant # "null" /\ x.app = "none" /\ ~Bug("per_visitor_seen_loosened")
+             THEN H(NoStore, {}, -1) ELSE PrivateKeyed(x)
       [] ~CountedKeyed(x) /\ x.grant = "grant" -> Granted(x)
       [] ~CountedKeyed(x) /\ x.grant = "null" ->
              IF x.key = "nokey" /\ Bug("unread_marked") /\ x.app = "none"
@@ -269,8 +271,10 @@ UnchangedWithoutOptIn ==
                                 final = AppHeaders(i) /\ ~rebuilt)
 PerVisitorNeverPublic ==
     done =>
-        P!PerVisitorNeverPublic(i.key = "perv", Open(final), final.cc.vis = "private",
-                                final.cc.ma, i.app = "private")
+        P!PerVisitorNeverPublic(i.key = "perv", Open(final),
+                                final.cc.vis \in {"private", "nostore"}, final.cc.ma,
+                                i.app = "private", i.grant # "null" /\ i.app = "none",
+                                final.cc.vis = "nostore")
 SameVaryShared ==
     done /\ i.query = "none" =>
         P!SameVaryShared(i.key = "same" /\ i.grant = "grant" /\ i.app # "private", Open(final))

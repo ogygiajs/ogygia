@@ -9,8 +9,9 @@
  * - An answer that persists state is `private, no-store`.
  * - An app with no varies, no persisted state and no page store gets its headers as it set them.
  * - An answer that read a per-visitor vary is private, with or without a page store. It keeps a
- *   `max-age` only when the app itself said `private`; otherwise it is `private, max-age=0`. It
- *   loses every targeted cache field, since no cache can key what it read.
+ *   `max-age` only when the app itself said `private`; otherwise it is `private, max-age=0`. One
+ *   a page store saw, where the app set no `cache-control`, is `private, no-store`. It loses every
+ *   targeted cache field, since no cache can key what it read.
  * - A vary that is the same for every request is neither keyed nor per-visitor (its carrier says
  *   `same`). An answer that read only such varies takes the row of an answer that read none, and
  *   a grant's lifetimes stop at their earliest `changesAt`.
@@ -65,7 +66,8 @@ export const VERDICT: Decisions<VerdictAsk, VerdictRow> = decisions({
 	} as const,
 	decide: (i): VerdictRow => {
 		if (i.personal) return 'personal';
-		if (i.varies === 'per_visitor') return 'private';
+		if (i.varies === 'per_visitor')
+			return i.grant !== 'null' && i.app === 'none' ? 'no_store' : 'private';
 		if (i.varies === 'keyed')
 			return i.grant === 'grant' && i.proved && i.app !== 'closed' ? 'proved' : 'private';
 		if (i.grant === 'null') return 'unchanged';

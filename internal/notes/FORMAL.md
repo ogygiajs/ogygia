@@ -1950,10 +1950,11 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   vary beside them keeps it too)
   (`VaryNamesWhatWasRead`, `AppMaxAgeKept`), persisted state is `private, no-store`
   (`PersonalPrivate`), immutable headers are rebuilt (`ImmutableRebuilt`), an answer that read a
-  per-visitor vary is `private, max-age=0` with or without a page store (`PerVisitorNeverPublic`),
+  per-visitor vary is `private, max-age=0` with or without a page store, and `private, no-store`
+  when a page store saw it and the app set nothing (`PerVisitorNeverPublic`),
   a page store's grant of an answer that read only a vary the same for every request is shared
   (`SameVaryShared`), and an app that opted into nothing keeps its headers (`UnchangedWithoutOptIn`).
-  19872 states, 26 planted bugs; `today`
+  19872 states, 27 planted bugs; `today`
   is empty. It does not say: a second keyed vary (each is classified alone, the strictest wins), the
   RFC 9213 fields and `surrogate-control`, the `og-vary` header, the grant's tags, a keyed read after
   public headers left (`keyed_after_public_headers`), or an answer made outside `owned()` (the rule
