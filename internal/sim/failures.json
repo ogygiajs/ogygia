@@ -952,12 +952,6 @@
 			"name": "outside any Kit request every reader answers null, and recording throws nothing"
 		},
 		{
-			"site": "packages/flags/src/prescan.ts > Inventory > written > catch:0",
-			"reason": "a manifest that cannot be written never fails the build; proved by hand: the catch made to rethrow turns the test red",
-			"test": "packages/flags/test/inventory-build.test.ts",
-			"name": "a root the manifest cannot be written under never fails the build"
-		},
-		{
 			"site": "packages/config/src/sim.ts > SimStream > constructor > pull > stream:0",
 			"reason": "a simulated stream hands its reader each chunk; proved by hand: the enqueue removed turns the test red",
 			"test": "packages/core/test/sim/request-scope.test.ts",
@@ -1094,30 +1088,6 @@
 			"reason": "a component the build refuses is a scan error with its code, and its marks are still listed",
 			"test": "packages/compiler/test/inspect-scan.test.ts",
 			"name": "scanRegions: a component the build refuses is an error with its code, and its marks still listed"
-		},
-		{
-			"site": "packages/flags/src/inventory-files.ts > walk_flag_files > catch:0",
-			"reason": "a folder that cannot be read adds no files, and the rest of src/ is still read",
-			"test": "packages/flags/test/flag-inventory.test.ts",
-			"name": "a folder that cannot be read and a file that is gone are left out, and the rest is read"
-		},
-		{
-			"site": "packages/flags/src/inventory-files.ts > read_flags_manifest > catch:0",
-			"reason": "before a build there is no manifest: the inventory reads the source alone, manifest null",
-			"test": "packages/flags/test/flag-inventory.test.ts",
-			"name": "lists the flags of src/ by name with their sites, and no manifest before a build"
-		},
-		{
-			"site": "packages/flags/src/inventory-files.ts > read_flags_manifest > parse:0",
-			"reason": "a manifest that is not JSON rejects, never reads as no build",
-			"test": "packages/flags/test/flag-inventory.test.ts",
-			"name": "a manifest that is not JSON rejects instead of reading as no build"
-		},
-		{
-			"site": "packages/flags/src/flag-inventory.ts > flagInventory > catch:0",
-			"reason": "a file gone since the walk (a link to nothing) is left out of the inventory",
-			"test": "packages/flags/test/flag-inventory.test.ts",
-			"name": "a folder that cannot be read and a file that is gone are left out, and the rest is read"
 		},
 		{
 			"site": "packages/devtools/src/profiler/profile-page.ts > busy_holder > catch:0",
@@ -4054,54 +4024,6 @@
 			"name": "a graph that is not an object passes through as it came"
 		},
 		{
-			"site": "packages/flags/src/index.ts > ask_source > stale:0",
-			"reason": "`out === STALE`: proved: the STALE check made never true turns the test red, twice",
-			"test": "packages/flags/test/source-failed.test.ts",
-			"name": "a source that never answers holds no request: past its deadline the flags fall to their native rule, and it is said"
-		},
-		{
-			"site": "packages/flags/src/index.ts > ask_source > catch:0",
-			"reason": "`catch (error) { set_prime(c, { kind: 'resolved', map: {} }); // sourc…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/flags/test/flags.test.ts",
-			"name": "a throwing source degrades every flag to native, never the request"
-		},
-		{
-			"site": "packages/flags/src/ofrep.ts > ofrep > not-ok:0",
-			"reason": "`!res.ok`: proved: the !ok check made never true turns the test red, twice",
-			"test": "packages/flags/test/sources.test.ts",
-			"name": "throws on an error answer with a JSON body, so the flags fall to their native rule and it is said"
-		},
-		{
-			"site": "packages/flags/src/ofrep.ts > ofrep > throw:0",
-			"reason": "`throw new Error(`OFREP ${endpoint} answered ${res.status}`);`: proved: the throw removed turns the test red, twice",
-			"test": "packages/flags/test/sources.test.ts",
-			"name": "throws on an error answer with a JSON body, so the flags fall to their native rule and it is said"
-		},
-		{
-			"site": "packages/flags/src/ofrep.ts > ofrep > catch:0",
-			"reason": "`catch (error) { if (ended.aborted) return out; throw error; }`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/flags/test/sources.test.ts",
-			"name": "stops asking when the request ends first, and reports no failure"
-		},
-		{
-			"site": "packages/flags/src/ofrep.ts > ofrep > abort:0",
-			"reason": "`ended.aborted`: proved: .aborted made always false turns the test red, twice",
-			"test": "packages/flags/test/sources.test.ts",
-			"name": "stops asking when the request ends first, and reports no failure"
-		},
-		{
-			"site": "packages/flags/src/ofrep.ts > ofrep > throw:1",
-			"reason": "`throw error;`: proved: the throw removed turns the test red, twice",
-			"test": "packages/flags/test/source-failed.test.ts",
-			"name": "an OFREP endpoint that answers 500"
-		},
-		{
-			"site": "packages/flags/src/openfeature.ts > openfeature > catch:0",
-			"reason": "`catch (error) { source_failed(error); }`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/flags/test/source-failed.test.ts",
-			"name": "an OpenFeature flag whose evaluation throws: said, and the other flags keep the source's answer"
-		},
-		{
 			"site": "packages/insights/src/fp-drift.ts > props_diff > catch:0",
 			"reason": "`catch { // ok: neither lane parsed: the text is compared, with the id…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/insights/test/devtools-fp-drift.test.ts",
@@ -6832,12 +6754,6 @@
 			"name": "answers an error and keeps no id; the retry with the same id is applied"
 		},
 		{
-			"site": "packages/flags/src/index.ts > ask_source > timer:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
-			"test": "packages/flags/test/source-failed.test.ts",
-			"name": "a source that never answers holds no request: past its deadline the flags fall to their native rule, and it is said"
-		},
-		{
 			"site": "packages/testing/src/index.ts > Ogygia > wait > timer:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
 			"test": "packages/testing/test/driver-engine.test.ts",
@@ -8166,11 +8082,6 @@
 		"packages/federation/src/wire.ts > claims_of > catch:0",
 		"packages/federation/src/wire.ts > verify_signed_request > catch:0",
 		"packages/federation/src/wire.ts > pin_graph > parse:0",
-		"packages/flags/src/index.ts > (module) > policy:0",
-		"packages/flags/src/index.ts > send > refused:0",
-		"packages/flags/src/index.ts > now > catch:0",
-		"packages/flags/src/inventory.ts > collect_from_source > not-ok:0",
-		"packages/flags/src/ofrep.ts > ofrep > timer:0",
 		"packages/insights/src/cpu.ts > host_of > catch:0",
 		"packages/insights/src/fp-drift.ts > props_diff > parse:0",
 		"packages/insights/src/fp-drift.ts > props_diff > parse:1",
