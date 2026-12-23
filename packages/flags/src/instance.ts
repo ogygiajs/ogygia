@@ -241,6 +241,8 @@ export class FlagsInstance implements Inst {
 	/** Track names seen (dev, `flags_metric_untracked`). */
 	readonly tracked: Set<string> = new Set();
 	readonly #sessions = new WeakMap<Request, Session>();
+	/** The roots whose answer left before any read made their session. */
+	readonly #answered = new WeakSet<Request>();
 	readonly #vendor_handles: readonly (Handles | undefined)[];
 	readonly #ratio: Map<
 		string,
@@ -386,6 +388,7 @@ export class FlagsInstance implements Inst {
 		if (!s) {
 			const ev = app.eventOf(o.root) ?? (event as RequestEvent);
 			s = new Session(this, o.root, o.kind, o.id, ev);
+			if (this.#answered.has(o.root)) s.life.$go('answered');
 			this.#sessions.set(o.root, s);
 		}
 		return s;
@@ -534,15 +537,34 @@ export class FlagsInstance implements Inst {
 		return got;
 	}
 
+	/** "A decision that would record after its answer left is said (`state_after_answer`)", whether
+	 *  it records through `og-a` or an adapter's `record` step. */
 	#late(s: Session, decls: Decl[], got: Decision[]): void {
-		const jar = s.jar();
+		const recorder = s.jar() !== undefined || this.adapters.some((a) => a.record !== undefined);
+		if (!recorder) return;
+		const shared = this.app.reads(s.root).perVisitor === null;
 		decls.forEach((d, i) => {
-			const dn = got[i]!;
-			if (!dn.sticky || d.keep !== 'record' || !jar) return;
-			const e = jar.entry(d.name);
-			if (e && e.variant === dn.variant && e.revision === dn.revision) return;
-			if (!records(dn.by)) return;
-			this.app.lateState(s.root, this.owner, d.name);
+			if (this.#records(s, got[i]!, d, shared)) this.app.lateState(s.root, this.owner, d.name);
+		});
+	}
+
+	/** Whether the answer records `d` (§9.1): its `og-a` entry and every adapter's `record` step. */
+	#records(s: Session, d: Decision, decl: Decl, shared: boolean): boolean {
+		const e = s.jar()?.entry(d.name);
+		const week = s.week();
+		const changed = !e || e.variant !== d.variant || e.revision !== d.revision;
+		const week_stale = !changed && e!.week < week;
+		const near_idle = week_stale && week - e!.week > (this.stored?.idleWeeks ?? 8) - 1;
+		const by = s.qa() ? 'override' : d.by;
+		return RECORD.decide({
+			sticky: d.sticky,
+			pure: decl.pure && !changed_by_adapter(by),
+			by,
+			chain: s.kind,
+			changed,
+			week_stale,
+			answer_shared: shared,
+			near_idle
 		});
 	}
 
@@ -681,6 +703,7 @@ export class FlagsInstance implements Inst {
 		if (!app) return [];
 		const o = app.requestOrigin(request);
 		const s = this.#sessions.get(o.root);
+		if (!s && o.kind === 'self') this.#answered.add(o.root);
 		if (!s || s.kind !== 'self') return [];
 		if (s.life.$kind === 'open') s.life.$go('answered');
 		const reads = app.reads(request);
@@ -688,7 +711,6 @@ export class FlagsInstance implements Inst {
 		const lines: PersistLine[] = [];
 		const jar = s.jar();
 		const week = s.week();
-		const qa = s.qa();
 		const decided_rev = new Map<string, number>();
 		for (const [vary] of reads.varies) {
 			if (!vary.startsWith(this.prefix) || vary.endsWith('~v')) continue;
@@ -697,22 +719,7 @@ export class FlagsInstance implements Inst {
 			const decl = s.decls.get(name);
 			if (!d || !decl) continue;
 			decided_rev.set(name, d.revision);
-			const e = jar?.entry(name);
-			const changed = !e || e.variant !== d.variant || e.revision !== d.revision;
-			const week_stale = !changed && e!.week < week;
-			const near_idle = week_stale && week - e!.week > (this.stored?.idleWeeks ?? 8) - 1;
-			const by = qa ? 'override' : d.by;
-			const write = RECORD.decide({
-				sticky: d.sticky,
-				pure: decl.pure && !changed_by_adapter(by),
-				by,
-				chain: s.kind,
-				changed,
-				week_stale,
-				answer_shared: shared,
-				near_idle
-			});
-			if (!write) continue;
+			if (!this.#records(s, d, decl, shared)) continue;
 			for (const a of this.adapters) {
 				const rec = (a as { record?: { run(d: Decision, io: RecordIO): void } }).record;
 				if (rec) rec.run(d, this.#record_io(s, a, lines));
@@ -1102,18 +1109,6 @@ function strip_view(view: View): Omit<View, 'request'> {
 
 function changed_by_adapter(by: Decision['by']): boolean {
 	return by === 'adapter' || by === 'stored' || by === 'carried' || by === 'override';
-}
-
-function records(by: Decision['by']): boolean {
-	return ![
-		'override',
-		'schedule',
-		'holdout',
-		'layer',
-		'traffic',
-		'eligibility',
-		'no-identity'
-	].includes(by);
 }
 
 function keep_of(sticky: boolean, pure: boolean): Keep {
