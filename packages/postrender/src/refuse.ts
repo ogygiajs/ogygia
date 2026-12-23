@@ -62,8 +62,8 @@ function remote_failed(body: string): boolean {
 	try {
 		const v: unknown = JSON.parse(body);
 		return typeof v === 'object' && v !== null && (v as { type?: unknown }).type === 'error';
+		// oxlint-disable-next-line ogygia/no-silent-failures -- not JSON, so not Kit's answer to a query: refused like a failed one, with that refusal's reason
 	} catch {
-		// (not JSON: not Kit's answer to a query, and not kept either)
 		return true;
 	}
 }

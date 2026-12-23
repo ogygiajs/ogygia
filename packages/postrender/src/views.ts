@@ -185,6 +185,13 @@ const decodeURIComponent_safe = (s: string): string => {
 	}
 };
 
+/** DataStream 2's `cacheStatus` → the view's cache: `1` a hit, `0` origin, anything else an error. */
+function akamai_cache(status: string | undefined): CdnFields['cache'] {
+	if (status === '1') return 'hit';
+	if (status === '0') return 'origin';
+	return 'error';
+}
+
 /**
  * Akamai DataStream 2 (JSON lines): `cacheStatus` `1` a hit, `0` origin; `reqId` the id (no
  * EdgeWorker reads a request id, so the record has none); the record in the custom field that logs
@@ -201,11 +208,10 @@ export const akamai_log: LogCaps = {
 		const record = custom.split(/[\s;]/).find((s) => s.startsWith('og1')) ?? null;
 		const str = (k: string) =>
 			typeof j[k] === 'string' || typeof j[k] === 'number' ? String(j[k]) : undefined;
-		const status = str('cacheStatus');
 		const t = Number(str('reqTimeSec'));
 		const path = str('reqPath');
 		return hit_of(record, {
-			cache: status === '1' ? 'hit' : status === '0' ? 'origin' : 'error',
+			cache: akamai_cache(str('cacheStatus')),
 			...(str('reqId') ? { id: str('reqId')! } : {}),
 			...(path !== undefined ? { path: path.startsWith('/') ? path : `/${path}` } : {}),
 			...(str('reqHost') ? { host: str('reqHost')! } : {}),

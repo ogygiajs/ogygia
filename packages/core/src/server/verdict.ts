@@ -162,7 +162,7 @@ function add_vary(headers: Headers, add: readonly string[]): void {
 const CDN_FIELD = /^(?:[a-z0-9-]+-)?cdn-cache-control$/i;
 
 /** The fields only the answer path writes: the verdict's, the persist lines', the edge contract's. */
-const CORE_FIELDS = new Set([
+const CORE_FIELDS: ReadonlySet<string> = new Set([
 	'cache-control',
 	'set-cookie',
 	'vary',

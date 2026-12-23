@@ -24,6 +24,7 @@ import https from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { createContext, runInContext } from 'node:vm';
+import { dedent } from '@ogygia/core/contract';
 import { clock } from '@ogygia/machine';
 import type { AkamaiRequest, AkamaiResponse } from '../edge/akamai.ts';
 import type { WaitUntil } from '../edge/cloudflare-half.ts';
@@ -274,7 +275,14 @@ function worker_of(source: string, globals: Record<string, unknown>): unknown {
 		.replace(/\bexport\s*\{\s*([\w$]+)\s+as\s+default\s*\};?/, 'return $1;');
 	const ctx = createContext({ ...globals, globalThis: undefined });
 	runInContext('globalThis = this;', ctx);
-	return runInContext(`(function () {\n${body}\n})()`, ctx);
+	return runInContext(
+		dedent`
+			(function () {
+			${body}
+			})()
+		`,
+		ctx
+	);
 }
 
 type Runner = (request: Request) => Promise<{ res: Response; note: string }>;
@@ -425,10 +433,16 @@ export function emulate(o: EmulateOptions): {
 	let running: Emulator | null = null;
 	return {
 		listen(port) {
-			void start_emulator(o, port).then((e) => {
-				running = e;
-				console.log(`emulate: ${o.profile} edge on ${e.url}, origin on ${e.originUrl}`);
-			});
+			start_emulator(o, port).then(
+				(e) => {
+					running = e;
+					console.log(`emulate: ${o.profile} edge on ${e.url}, origin on ${e.originUrl}`);
+				},
+				(error: unknown) => {
+					console.error(`emulate: the ${o.profile} edge could not start on port ${port}`, error);
+					process.exitCode = 1;
+				}
+			);
 		},
 		logs: () => running?.logs() ?? []
 	};
@@ -569,9 +583,15 @@ function akamai_platform(
 			getHeader: (n) => (headers.has(n) ? [headers.get(n)!] : null),
 			setHeader: (n, v) => headers.set(n, v),
 			removeHeader: (n) => headers.delete(n),
-			setVariable: (n, v) => void vars.set(n, v),
+			setVariable: (n, v) => {
+				vars.set(n, v);
+			},
 			getVariable: (n) => vars.get(n),
-			cacheKey: { includeVariable: (n) => void keyed.push(n) }
+			cacheKey: {
+				includeVariable: (n) => {
+					keyed.push(n);
+				}
+			}
 		};
 		await ew.onClientRequest(req);
 		const key = `${url.pathname}${url.search} ${keyed.map((n) => vars.get(n) ?? '').join(' ')}`;
@@ -636,7 +656,9 @@ function cloudfront_function(
 			get: async (k: string) =>
 				kvs.has(k) ? kvs.get(k)! : Promise.reject(new Error(`the key ${k} is not in the store`))
 		}),
-		logCustomData: (s: string) => void lines.push(s)
+		logCustomData: (s: string) => {
+			lines.push(s);
+		}
 	};
 	const body = source.replace(/^import .*$/gm, '');
 	const ctx = createContext({ cf, crypto: { createHash }, Buffer, console });
