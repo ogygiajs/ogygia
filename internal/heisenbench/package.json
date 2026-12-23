@@ -13,12 +13,9 @@
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
+		"heisenbench": "catalog:",
 		"svelte": "catalog:",
 		"tsrs": "catalog:",
 		"vitest": "catalog:"
-	},
-	"heisenbench": {
-		"repo": "https://github.com/ogygiajs/bench.git",
-		"ref": "0b954da0ddfd891c9a002f835bbe93f3c1040128"
 	}
 }
