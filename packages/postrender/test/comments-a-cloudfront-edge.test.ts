@@ -84,6 +84,40 @@ it('CloudFront reads a malformed og-vid as none and never mints one', async () =
 	}
 });
 
+it('CloudFront ignores an og-vid whose consent was withdrawn: its key is empty and its record names none', async () => {
+	const sources: readonly EdgeNodeSource[] = [
+		{
+			pure: { kind: 'echo' },
+			key: {
+				cookie: 'og-vid',
+				mint: { days: 400, consent: { cookie: 'consent-cookie', value: 'yes' } }
+			}
+		}
+	];
+	const kv = new Map([[kvs_keys.pointer(APP), B]]);
+	kv.set(
+		await kvs_keys.resource(APP, B, 'example.com', '/p', [], []),
+		serializeMember('who', sources)
+	);
+	const text = cloudfrontFunction({
+		event: 'viewer-request',
+		app: APP,
+		programs: { echo: `function echo(p, key) { return key === '' ? 'none' : 'id'; }` }
+	});
+	const hash = member_hash('who', sources);
+	for (const [cookie, value] of [
+		['og-vid=aaaaaaaaaaaa', 'none'],
+		['og-vid=aaaaaaaaaaaa; consent-cookie=no', 'none'],
+		['og-vid=aaaaaaaaaaaa; consent-cookie=yes', 'id']
+	] as const) {
+		const { req, logs } = await run(text, kv, cookie);
+		expect(req.headers['og-key']!.value, cookie).toBe(
+			await boundKey(edgeKey('l', '/p', [['who', value]], [hash]))
+		);
+		expect(parseLogRecord(logs[0]!)?.vid ?? null).toBe(value === 'id' ? 'aaaaaaaaaaaa' : null);
+	}
+});
+
 it("a CloudFront viewer response that sees no og-key on its request leaves a granted answer's cache-control alone", () => {
 	const respond = (sent: string | null) => {
 		const res = {

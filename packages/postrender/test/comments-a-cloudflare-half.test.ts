@@ -1,7 +1,17 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { budget, cacheUrl, cloudflare, learn, type Fill } from '../src/edge/cloudflare-half.ts';
+import {
+	budget,
+	cacheUrl,
+	cloudflare,
+	learn,
+	nodeUrl,
+	type Fill
+} from '../src/edge/cloudflare-half.ts';
 import { boundKey, edgeKey } from '../src/edge/key.ts';
+import { parseLogRecord } from '../src/edge/record.ts';
+import type { EdgeNodeSource } from '../src/edge/walk.ts';
 import { serializeEdgeCache } from '../src/edge/wire.ts';
+import { node_answer } from '../src/origin-edge.ts';
 
 const T0 = Date.UTC(2026, 0, 1);
 
@@ -141,4 +151,50 @@ it('a hit on a copy whose origin sent no cache-control reaches the browser with 
 	const res = await half.fetch(inbound, {}, { waitUntil: () => undefined });
 	expect(await res.text()).toBe('<p>kept</p>');
 	expect(res.headers.get('cache-control')).toBeNull();
+});
+
+it('the half ignores an og-vid whose consent was withdrawn: origin is asked under the key of a request with none, and the record names none', async () => {
+	const sources: readonly EdgeNodeSource[] = [
+		{
+			pure: { kind: 'echo' },
+			key: {
+				cookie: 'og-vid',
+				mint: { days: 400, consent: { cookie: 'consent-cookie', value: 'yes' } }
+			}
+		}
+	];
+	const seen: { key: string | null; vid: string | null }[] = [];
+	for (const cookie of ['consent-cookie=no', 'og-vid=aaaaaaaaaaaa; consent-cookie=no']) {
+		const kept = stub_cache();
+		const node = node_answer({ name: 'who', sources });
+		kept.set(
+			nodeUrl('app.test', await boundKey(edgeKey('n', '/p', [], []))),
+			new Response(null, { headers: node.headers })
+		);
+		let key: string | null = null;
+		vi.stubGlobal('fetch', async (req: Request) => {
+			key = req.headers.get('og-key');
+			return new Response('<p>page</p>', { headers: { 'content-type': 'text/html' } });
+		});
+		const lines: string[] = [];
+		const log = vi.spyOn(console, 'log').mockImplementation((l: string) => void lines.push(l));
+		const half = cloudflare({
+			origin: 'https://origin.test',
+			programs: { echo: (_p: unknown, id: string) => (id === '' ? 'none' : 'id') }
+		});
+		const waits: Promise<unknown>[] = [];
+		const res = await half.fetch(
+			new Request('https://app.test/p', { headers: { 'cf-ray': 'r', cookie } }),
+			{},
+			{ waitUntil: (p) => void waits.push(p) }
+		);
+		await res.text();
+		await Promise.all(waits);
+		log.mockRestore();
+		const record = lines.map(parseLogRecord).find((r) => r !== null);
+		seen.push({ key, vid: record?.vid ?? null });
+	}
+	expect(seen[0]!.key).not.toBeNull();
+	expect(seen[1]).toEqual(seen[0]);
+	expect(seen[1]!.vid).toBeNull();
 });

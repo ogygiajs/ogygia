@@ -171,6 +171,29 @@ describe('the walk', () => {
 		});
 		expect(yes.vid).toMatchObject({ minted: true, consented: true });
 	});
+	it('a sent og-vid is ignored once the consent the mint rule names no longer holds: its key is empty', async () => {
+		const p: EdgeNode = { name: 'f', sources: [pure], hash: 'h', bypass: [] };
+		const keys: string[] = [];
+		const seen = (_p: unknown, key: string) => (keys.push(key), split(_p, key));
+		for (const cookies of [
+			{ 'og-vid': 'kept-by-browser-b' },
+			{ 'og-vid': 'kept-by-browser-b', ok: 'no' }
+		]) {
+			const w = await walk(request(cookies), tree({ 0: p, 1: 'leaf' }), {
+				programs: { split: seen },
+				maxWalk: 4
+			});
+			expect(w.vid).toBeNull();
+		}
+		expect(keys).toEqual(['', '']);
+		const yes = await walk(
+			request({ 'og-vid': 'kept-by-browser-b', ok: 'yes' }),
+			tree({ 0: p, 1: 'leaf' }),
+			{ programs: { split: seen }, maxWalk: 4 }
+		);
+		expect(yes.vid).toMatchObject({ value: 'kept-by-browser-b', minted: false });
+		expect(keys.at(-1)).toBe('kept-by-browser-b');
+	});
 	it('a program with no interpreter wired stops the walk: forward, private', async () => {
 		const p: EdgeNode = { name: 'f', sources: [pure], hash: 'h', bypass: [] };
 		const w = await walk(request({}), tree({ 0: p }), { programs: {}, maxWalk: 4 });
