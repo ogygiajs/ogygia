@@ -247,11 +247,8 @@ async function serve_expose(fed: Federation, event: RequestEvent): Promise<Respo
 	const fwd = new Request(target, { method: request.method, headers: request.headers, body });
 	fwd.headers.delete(USER_HEADER_NAME); // the raw header never counts as identity
 	fwd.headers.set('traceparent', trace.traceparent);
-	// the forward is made on the shell's behalf: core's visitor of it is the verified claims, and
-	// the owners recompute the carried varies from them
 	const app = fed_app();
 	app?.linkRequest(fwd, request, 'forward', claims ?? {});
-	// a fragment of the page at its path: a view of its own kind
 	note_fragment(request, fed.base + path);
 
 	const capture = new SourceCapture(request);
@@ -263,8 +260,6 @@ async function serve_expose(fed: Federation, event: RequestEvent): Promise<Respo
 		capture.end();
 	}
 
-	// what the render read, its forward's and its request's own: the shell notes it, and this
-	// answer is keyed on it as a page would be
 	const reads = app ? reads_of(app, fwd, request) : {};
 	for (const [name, value] of Object.entries(reads))
 		if (value === null) app?.vary(request, name);
@@ -380,8 +375,6 @@ async function serve_hole(fed: Federation, event: RequestEvent): Promise<Respons
 		return hole_html(got.html, opened.headers);
 	}
 
-	// the hop's claims are built HERE, server-side, from this request's visitor and the varies
-	// carried to the peer: never from the browser
 	// (a renewal's answer carries the fresh capability, which the runtime adopts for later fetches)
 	const answer = (html: string, status = 200) => hole_html(html, opened.headers, status);
 	try {

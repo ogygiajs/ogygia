@@ -19,7 +19,6 @@ export type PeerSlot = Peer | Readable<Peer>;
 const is_readable = (v: unknown): v is Readable<unknown> =>
 	typeof v === 'object' && v !== null && READ in v;
 
-/** The peer `target` gives for the request `c`: a `Readable` is read with `c`, and awaited. */
 async function resolve_peer(target: PeerSlot, c: Ctx): Promise<Peer> {
 	if (!is_readable(target)) return target;
 	const got = (await target[READ](c)) as Peer | null | undefined;
@@ -79,10 +78,9 @@ function mount_fn(
 		});
 	}
 
-	// the load's document, by the request it was read for: the page slot shows it
-	const shown = new WeakMap<Request, FragmentDocument>();
+	const doc_of_request = new WeakMap<Request, FragmentDocument>();
 	const mounted_view = readable((e) => {
-		const doc = shown.get(e.request)!;
+		const doc = doc_of_request.get(e.request)!;
 		return {
 			__oghtml: true as const,
 			html: doc.body,
@@ -103,7 +101,7 @@ function mount_fn(
 			const hop_ms = Math.round((clock.mono() - t0) * 10) / 10;
 			if (doc.location) redirect(doc.status as 301 | 302 | 303 | 307 | 308, doc.location);
 			c.setHeaders?.(server_timing(peer, hop_ms, doc));
-			shown.set(c.request, doc);
+			doc_of_request.set(c.request, doc);
 			return { doc };
 		},
 		actions: { default: mount_action(target) }

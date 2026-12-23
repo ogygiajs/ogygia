@@ -82,19 +82,16 @@ const readable = (res: Response, kind: 'page' | 'widget'): boolean =>
  *  successful answer that is not a redirect. */
 const cacheable = (doc: FragmentDocument): boolean => !doc.location && doc.status < 400;
 
-/** What the document cache keeps: a document, and its peer's ttl (ms). */
 type Kept = { readonly doc: FragmentDocument; readonly ttl: number };
 
 /** The most documents the cache keeps, across every peer (the least recently used go first). */
 export const PEER_DOCS_MAX = 500;
 
-/** The document cache, opened on the app's stores on first use: one per process. */
 let docs_store: { app: ServerApp; store: CoreVaryStore<Kept> } | null = null;
 function peer_docs(app: ServerApp): CoreVaryStore<Kept> {
 	if (docs_store?.app !== app)
 		docs_store = {
 			app,
-			// (the app's stores are core's: a store it opens shares a flight's render)
 			store: app.stores.open<Kept>({
 				name: 'peers',
 				backend: memory_backend<Kept>({ max: PEER_DOCS_MAX }),
@@ -104,13 +101,9 @@ function peer_docs(app: ServerApp): CoreVaryStore<Kept> {
 	return docs_store.store;
 }
 
-/** How many fetches one page read opens, each let go by an evict, before it gives up with a 504. */
 const DROPPED_READS = 16;
 
-/** The signal of a read made outside any request: it never aborts. */
-const NEVER: AbortSignal = new AbortController().signal;
-/** The request a read made outside any request walks the cache with: no owner recomputes a vary
- *  for it, so only a document that read none is kept or found. */
+const NEVER_ABORTS: AbortSignal = new AbortController().signal;
 const NO_REQUEST = new Request('http://peer-docs.invalid/');
 
 type SignedInit = Pick<Hop, 'method' | 'headers' | 'body'>;
@@ -163,12 +156,12 @@ export class PeerHandle implements Peer {
 		traceparent?: string
 	): Promise<FragmentDocument> {
 		const app = fed_app();
-		// (read before any wait: the running request is the caller's only until its first await)
+		// @why Without AsyncLocalStorage, Kit's getRequestEvent() finds the running request only until the caller's first await (test: test/hop-carry.test.ts › take the visitor from the running request, read before the first await)
 		const asking = request ?? current_request();
 		// the request reading it: once it ends it waits no more
 		const owner: Scope | null =
 			asking === undefined ? null : (app?.requestScope(asking) ?? current_request_scope());
-		const leave = owner?.signal ?? NEVER;
+		const leave = owner?.signal ?? NEVER_ABORTS;
 		const claims = await this.claims(asking);
 		const carried = carried_of(claims);
 		const fetch_doc = async (signal: AbortSignal): Promise<FragmentDocument> => {
@@ -191,14 +184,10 @@ export class PeerHandle implements Peer {
 			id: JSON.stringify([this.name, path, search]),
 			host: ''
 		};
-		// the fetch of the read that opens the flight, with the flight's signal (it aborts once no
-		// read waits on it): answered to every read it is the same for, then kept or not
-		// (the fetches this read opened: an evict lets a flight go, and the store opens the next)
-		let fetches = 0;
+		let fetches_this_read = 0;
 		const run = (t: Ticket<Kept>, signal: AbortSignal): void => {
 			const work = (async () => {
-				// a page whose sources move during every fetch of it is not fetched forever (#1792)
-				if (++fetches > DROPPED_READS) {
+				if (++fetches_this_read > DROPPED_READS) {
 					warn('federation_peer_read_dropped', { peer: this.name, path, reads: DROPPED_READS });
 					error(504, 'This section is temporarily unavailable.');
 				}
@@ -217,23 +206,17 @@ export class PeerHandle implements Peer {
 					[...this.#adopt_tags(doc)]
 				);
 			})();
-			// a failure is the fetch's answer: every read it answers fails with it
 			work.then(noop, (e: unknown) => ticket_answer(t, { error: e }));
 		};
-		// (outside a request: a fragment that read no vary is still kept, and one that did never is)
 		const walker = asking ?? NO_REQUEST;
-		// (an evict, a thaw or a mutation, lets the flight a read waits on go: what it fetched may be
-		// the page from before, so the store reads again, with every read let go with it)
 		for (;;) {
 			const got = await store.share(resource, walker, leave, run);
 			if (got === STALE) {
 				if (leave.aborted) throw leave.reason;
 				continue;
 			}
-			// (a kept copy: the store noted its walk's varies into the request's read set)
 			if ('hit' in got) return this.#used(got.hit.doc);
 			if ('shared' in got && got.shared !== null) return answered(got.shared.doc);
-			// the fetch it waited on read something per visitor: its own
 			return answered(await fetch_doc(leave));
 		}
 	}
@@ -251,7 +234,7 @@ export class PeerHandle implements Peer {
 		content_type: string,
 		traceparent?: string
 	): Promise<FragmentDocument> {
-		// (read before any wait: the running request is the caller's only until its first await)
+		// @why Without AsyncLocalStorage, Kit's getRequestEvent() finds the running request only until the caller's first await (test: test/hop-carry.test.ts › take the visitor from the running request, read before the first await)
 		const asking = request ?? current_request();
 		const claims = await this.claims(asking);
 		await this.drop('all');
@@ -282,7 +265,7 @@ export class PeerHandle implements Peer {
 		props: Record<string, string> = {},
 		traceparent?: string
 	): Promise<WidgetDocument> {
-		// (read before any wait: the running request is the caller's only until its first await)
+		// @why Without AsyncLocalStorage, Kit's getRequestEvent() finds the running request only until the caller's first await (test: test/hop-carry.test.ts › take the visitor from the running request, read before the first await)
 		const asking = request ?? current_request();
 		// (the request asking: its end aborts the fetch)
 		const app = fed_app();

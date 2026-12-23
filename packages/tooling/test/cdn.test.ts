@@ -439,6 +439,43 @@ describe('eviction and purge', () => {
 		}
 	});
 
+	it.each<[ProfileName, number, number]>([
+		['cloudflare', 1000, 1024],
+		['cloudfront', 50, 256],
+		['akamai', 128, 128]
+	])(
+		'%s keeps the first %i tags of an object, each up to %i bytes',
+		async (profile, max, bytes) => {
+			const r = rig(profile);
+			const header = PROFILES[profile].tags!;
+			const kept = ['y'.repeat(bytes), ...Array.from({ length: max - 1 }, (_, i) => `t${i}`)];
+			r.origin.headers = {
+				'cache-control': 's-maxage=10',
+				[header]: ['x'.repeat(bytes + 1), ...kept, 'over'].join(',')
+			};
+			await r.get();
+			for (const tag of ['over', 'x'.repeat(bytes + 1)]) {
+				r.cdn.purge({ tag });
+				expect(r.cdn.paths(), tag.slice(0, 8)).toHaveLength(1);
+			}
+			r.cdn.purge({ tag: 'y'.repeat(bytes) });
+			expect(r.cdn.paths()).toHaveLength(0);
+		}
+	);
+
+	it('cloudflare and cloudfront keep any printable ASCII tag, colons included, and drop one with a byte outside it', async () => {
+		for (const profile of ['cloudflare', 'cloudfront'] as const) {
+			const r = rig(profile);
+			const header = PROFILES[profile].tags!;
+			r.origin.headers = { 'cache-control': 's-maxage=10', [header]: 'caf\u00e9,og:a' };
+			await r.get();
+			r.cdn.purge({ tag: 'caf\u00e9' });
+			expect(r.cdn.paths(), profile).toHaveLength(1);
+			r.cdn.purge({ tag: 'og:a' });
+			expect(r.cdn.paths(), profile).toHaveLength(0);
+		}
+	});
+
 	it('a delayed purge keeps serving the old copy until it lands, and spares newer ones', async () => {
 		const r = rig('rfc', { purge_delay: 5000 });
 		await r.get('/a');
@@ -555,6 +592,25 @@ describe('the profiles the postrender edge emulator reads (postrender spec §24.
 			expect(p.logs === null, p.name).toBe(p.runtime === 'none' || p.runtime === 'vcl');
 		expect(PROFILES.cloudflare.logs?.subrequests).toBe(true);
 		expect(PROFILES['cloudflare-workers-cache'].logs?.subrequests).toBe(false);
+	});
+
+	it('each edge runtime carries the limits its vendor sets, and only Workers runs again on an ESI include', () => {
+		expect(
+			Object.fromEntries(
+				Object.values(PROFILES)
+					.filter((p) => p.runtime !== 'none' && p.runtime !== 'vcl')
+					.map((p) => [p.name, [p.limits, p.esiRunsFunction]])
+			)
+		).toEqual({
+			akamai: [
+				{ 'subrequests.basic': 2, 'subrequests.dynamic': 4, 'subrequests.enterprise': 10 },
+				false
+			],
+			cloudfront: [{ networkCalls: 1, codeBytes: 10_240 }, false],
+			cloudflare: [{ requestBudget: 50 }, true],
+			'cloudflare-workers-cache': [{ requestBudget: 50 }, true],
+			'two-tier': [{ networkCalls: 1, codeBytes: 10_240 }, false]
+		});
 	});
 
 	it('only the two-tier profile has a cache between the edge and the origin, behind a proxy', () => {

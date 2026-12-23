@@ -23,8 +23,7 @@ export interface OfrepOptions {
 	poll?: number;
 }
 
-/** One flag in an OFREP bulk response. */
-interface OfrepFlag {
+interface OfrepBulkFlag {
 	readonly key: string;
 	readonly value?: unknown;
 	readonly reason?: string;
@@ -41,8 +40,7 @@ function default_context(c: EvalContext<Record<string, unknown>>): Record<string
 	return { ...c.traits, ...(key ? { targetingKey: key } : {}) };
 }
 
-/** Maps one OFREP flag to an answer for `q` (`OF_ANSWER`). */
-function ofrep_answer(f: OfrepFlag | undefined, q: Query): Answers[string] {
+function ofrep_answer(f: OfrepBulkFlag | undefined, q: Query): Answers[string] {
 	if (!f) return undefined;
 	const boolean = q.kind === 'boolean';
 	let value: 'boolean' | 'declared' | 'other' = 'other';
@@ -85,7 +83,7 @@ export function ofrep(opts: OfrepOptions): Adapter {
 		});
 		if (res.status === 304) return { changed: false as const, etag };
 		if (!res.ok) throw new Error(`ofrep: ${res.status} from ${opts.url}`);
-		const body = (await res.json()) as { flags?: readonly OfrepFlag[] };
+		const body = (await res.json()) as { flags?: readonly OfrepBulkFlag[] };
 		return {
 			changed: true as const,
 			etag: res.headers.get('etag') ?? undefined,
@@ -131,7 +129,7 @@ async function* poll(
 		etag: string | undefined
 	) => Promise<
 		| { changed: false; etag?: string }
-		| { changed: true; etag?: string; flags: Map<string, OfrepFlag> }
+		| { changed: true; etag?: string; flags: Map<string, OfrepBulkFlag> }
 	>
 ): AsyncIterable<readonly string[]> {
 	let etag: string | undefined;

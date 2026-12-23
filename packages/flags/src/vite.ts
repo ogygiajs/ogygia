@@ -15,12 +15,8 @@ import { line } from './messages.ts';
 import { INVENTORY_FILE, MEMBERS_KEY, MEMBERS_MODULE } from './members-id.ts';
 
 const RESOLVED = `\0${MEMBERS_MODULE}`;
-/** What a module that defines an instance gains: the members module's import, where the instance
- *  finds it (`MEMBERS_KEY`). Appended, so the module's lines and its map stay as they were. */
-const REGISTER = `globalThis[Symbol.for(${JSON.stringify(MEMBERS_KEY)})] = () => import(${JSON.stringify(MEMBERS_MODULE)});`;
-/** The committed catalog snapshot (`checkSplit`'s), under the app's root: dev checks the split
- *  against it once per dev-server start (§17.4). */
-const SNAPSHOT_FILE = 'flags.catalog.json';
+const REGISTER_MEMBERS_IMPORT = `globalThis[Symbol.for(${JSON.stringify(MEMBERS_KEY)})] = () => import(${JSON.stringify(MEMBERS_MODULE)});`;
+const CATALOG_SNAPSHOT_FILE = 'flags.catalog.json';
 
 /** The flags plugin. */
 export function flags(): OgygiaPlugin {
@@ -34,7 +30,6 @@ export function flags(): OgygiaPlugin {
 			routes = b.routesDir;
 			dev = b.dev;
 			b.definers('@ogygia/flags', ['defineFlags']);
-			// exposures carry the browser's view id on the fetches its runtime makes (§2.6, §15.1)
 			b.views();
 		}
 	});
@@ -55,7 +50,7 @@ export function flags(): OgygiaPlugin {
 			return members_code(
 				root,
 				list.map((m) => m.file),
-				dev ? read_snapshot(root) : undefined
+				dev ? read_catalog_snapshot(root) : undefined
 			);
 		},
 		transform(code: string, id: string, opts?: { ssr?: boolean }) {
@@ -68,10 +63,8 @@ export function flags(): OgygiaPlugin {
 				throw new Error(
 					line('flags_read_while_prerendering', { where: path.relative(root, file) })
 				);
-			// The members module's import goes in the app's code, which Vite compiles: the package
-			// never imports a virtual module, so Node can load it outside Vite (`ssr.external`).
 			if (!defining || !f.defines) return null;
-			return { code: `${code}\n${REGISTER}\n`, map: null };
+			return { code: `${code}\n${REGISTER_MEMBERS_IMPORT}\n`, map: null };
 		},
 		configureServer(server: {
 			watcher: { on(ev: string, fn: (file: string) => void): void };
@@ -94,9 +87,8 @@ function write_inventory(root: string, routes: string, src: string): void {
 	fs.writeFileSync(file, `${JSON.stringify(inventory_of(root, routes, src), null, '\t')}\n`);
 }
 
-/** The committed snapshot's text, parsed to check it is JSON; undefined when the app has none. */
-function read_snapshot(root: string): unknown {
-	const file = path.join(root, SNAPSHOT_FILE);
+function read_catalog_snapshot(root: string): unknown {
+	const file = path.join(root, CATALOG_SNAPSHOT_FILE);
 	if (!fs.existsSync(file)) return undefined;
 	return JSON.parse(fs.readFileSync(file, 'utf8'));
 }

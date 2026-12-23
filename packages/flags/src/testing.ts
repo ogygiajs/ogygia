@@ -92,22 +92,15 @@ export interface TestRequest {
 /** The answer a test builds: a page the app marked shareable for an hour, so core's verdict has a
  *  lifetime to narrow (private when keyed and unproved, capped at `changesAt`). */
 export const TEST_CACHE_CONTROL = 'public, s-maxage=3600';
-/** What core takes as a browser id (`og-vid`); any other cookie value is replaced by a mint. */
-const VID_RE = /^[A-Za-z0-9_-]{8,64}$/;
-/** Core's default mint rule (`ogygia.handle({ vid })` absent): what a proving edge hashes by. */
-const TEST_VID = { days: 400 } as const;
+const CORE_KEPT_VID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const CORE_DEFAULT_MINT = { days: 400 } as const;
 
 type TestHandle = ReturnType<typeof handle>;
-/** The visitor a test request's root claims (the handle's `visitor` option reads it). */
-const VISITORS = new WeakMap<Request, Visitor | undefined>();
+const VISITOR_OF_ROOT = new WeakMap<Request, Visitor | undefined>();
 const LOADERS = new WeakSet<FlagsInstance>();
 
-/** Each test request's answer, built once (core's answer path runs once per request). */
-const ANSWERED = new WeakMap<Request, Response>();
+const ANSWER_OF_REQUEST = new WeakMap<Request, Response>();
 
-/** A handle of core's with `owner` as its one vary owner. Each test request makes its own: the
- *  handle made last is the app's, so one made before it (another test's, another instance's) no
- *  longer answers as the app. */
 function handle_for(inst: FlagsInstance, owner: VaryOwnerHandle): TestHandle {
 	if (!LOADERS.has(inst)) {
 		LOADERS.add(inst);
@@ -115,13 +108,11 @@ function handle_for(inst: FlagsInstance, owner: VaryOwnerHandle): TestHandle {
 	}
 	return handle({
 		vary: { owners: [owner] },
-		visitor: (event) => VISITORS.get(event.request),
+		visitor: (event) => VISITOR_OF_ROOT.get(event.request),
 		...(inst.test_mint ? { vid: inst.test_mint } : {})
 	});
 }
 
-/** The request kinds core tells by the event (`VIEW`'s `kind`); a hole and a fragment need the
- *  islands endpoint's capability or a federation hop, which a test request has not. */
 function kind_parts(kind: NonNullable<TestRequestOptions<never>['kind']>): {
 	flags: Partial<Record<'isDataRequest' | 'isRemoteRequest' | 'isSubRequest', true>>;
 	headers: Record<string, string>;
@@ -177,7 +168,6 @@ function fake_event(
 	return event as unknown as RequestEvent;
 }
 
-/** The `name=value` of each Set-Cookie line, by name. */
 function cookie_lines(headers: Headers): Record<string, string> {
 	const out: Record<string, string> = {};
 	for (const line of headers.getSetCookie()) {
@@ -198,7 +188,7 @@ export function testRequest<T extends Record<string, unknown>, I extends string>
 ): TestRequest {
 	const inst = instance_of(flags);
 	const parts = kind_parts(opts.kind ?? 'document');
-	if (opts.browser !== undefined && !VID_RE.test(opts.browser))
+	if (opts.browser !== undefined && !CORE_KEPT_VID_RE.test(opts.browser))
 		throw new TypeError(
 			`testRequest: browser ${JSON.stringify(opts.browser)} is not an og-vid core keeps (8 to 64 of A-Z, a-z, 0-9, _ and -): core would mint another`
 		);
@@ -215,13 +205,11 @@ export function testRequest<T extends Record<string, unknown>, I extends string>
 	const url = opts.url ?? 'https://example.com/';
 	const request = new Request(url, { headers });
 	const event = fake_event(request, cookies, parts.flags);
-	// (a forward's root is the shell's request, whose visitor is the hop's claims; a stranger's is
-	// the page whose public hole it renders)
 	const root = opts.hop || opts.stranger ? new Request(url, { headers }) : request;
 	const visitor = opts.hop
 		? { ...opts.visitor, vid: opts.browser, vary: opts.hop }
 		: (opts.visitor ?? undefined);
-	VISITORS.set(root, visitor);
+	VISITOR_OF_ROOT.set(root, visitor);
 	const qa = opts.qa;
 	TEST_INPUTS.set(root, {
 		...(opts.now !== undefined ? { now: opts.now } : {}),
@@ -240,15 +228,13 @@ export function testRequest<T extends Record<string, unknown>, I extends string>
 	});
 	const h = handle_for(inst, flags.owner);
 	const gate = Promise.withResolvers<Response>();
-	// (the handle wires the instance and opens the request's owner before it resolves; the test's
-	// reads happen while it waits, as a render's would)
 	const served = Promise.resolve(h({ event, resolve: () => gate.promise }));
 	const app = inst.app;
 	if (opts.building === true && !app.building())
 		inst.owner.wire?.(Object.create(app, { building: { value: () => true } }), scope());
 	if (root !== request) app.linkRequest(request, root, opts.stranger ? 'stranger' : 'forward');
 	const answer = (status = 200, edge?: Parameters<TestRequest['headers']>[0]): Response => {
-		const answered = ANSWERED.get(request);
+		const answered = ANSWER_OF_REQUEST.get(request);
 		if (answered !== undefined) return answered;
 		if (edge?.edge) {
 			const facts = app.facts(request);
@@ -257,7 +243,7 @@ export function testRequest<T extends Record<string, unknown>, I extends string>
 				[...varies.keys()].map((name) => [
 					name,
 					edge.edge!.sources?.[name] ??
-						sourceHash(name, inst.owner.carrier?.(name), inst.test_mint ?? TEST_VID)
+						sourceHash(name, inst.owner.carrier?.(name), inst.test_mint ?? CORE_DEFAULT_MINT)
 				])
 			);
 			facts.edgeProof = true;
@@ -270,7 +256,7 @@ export function testRequest<T extends Record<string, unknown>, I extends string>
 				headers: { 'cache-control': edge === undefined ? 'private, no-store' : TEST_CACHE_CONTROL }
 			})
 		);
-		ANSWERED.set(request, out);
+		ANSWER_OF_REQUEST.set(request, out);
 		return out;
 	};
 	return {
@@ -294,8 +280,7 @@ export function testRequest<T extends Record<string, unknown>, I extends string>
 			const events: FlagEvent[] = [];
 			inst.events_hook = (e) => events.push(e);
 			try {
-				gate.resolve(ANSWERED.get(request) ?? new Response('', { status: 200 }));
-				// (reading the body to its end ends the request's owner: core decides the view then)
+				gate.resolve(ANSWER_OF_REQUEST.get(request) ?? new Response('', { status: 200 }));
 				await (await served).text();
 			} finally {
 				inst.events_hook = null;
@@ -685,8 +670,6 @@ export function adapterContract<T extends Record<string, unknown>>(
 					keys.push(req.headers.get('idempotency-key'));
 					return sink(req);
 				};
-				// (an adapter made with its own fetch is made again with this one; else the global
-				// one is this one for the test's run)
 				const tr = cases.withFetch ? track_of(cases.withFetch(fetch)) : track_of(adapter);
 				if (!cases.withFetch) vi.stubGlobal('fetch', fetch);
 				try {

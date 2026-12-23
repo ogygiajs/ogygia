@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { READ as CORE_READ } from '@ogygia/core/server';
 import { carried, defineAdapter, defineFlags, overrides, stored } from '../src/index.ts';
 import { fakeAdapter, signedFor, splitOf, testRequest } from '../src/testing.ts';
 import { decode } from '../src/stored.ts';
@@ -190,14 +192,47 @@ describe('the read (§5.2)', () => {
 		expect(Object.isFrozen(got)).toBe(true);
 	});
 
-	test('a member is a Readable of its own value', async () => {
+	test('a member is a Readable of its own value, under core’s own READ key', async () => {
 		const { flags, search } = make();
 		const t = testRequest(flags, { browser: 'browser-1' });
-		const READ = Symbol.for('ogygia.read');
-		const v = await (search as unknown as Record<symbol, (e: unknown) => Promise<boolean>>)[READ]!(
-			t.event
-		);
+		const v = await (search as unknown as Record<symbol, (e: unknown) => Promise<boolean>>)[
+			CORE_READ
+		]!(t.event);
 		expect(v).toBe((await flags.read(t.event, { search })).search);
+	});
+
+	test('testRequest refuses exactly the browser ids core would replace with a mint', async () => {
+		const ids = [
+			'short',
+			'browser-1',
+			'a'.repeat(64),
+			'a'.repeat(65),
+			'has space1',
+			'dots.not.ok',
+			'under_s-ok'
+		];
+		for (const id of ids) {
+			const { flags, hero } = make();
+			let refused = false;
+			try {
+				testRequest(flags, { browser: id });
+			} catch {
+				refused = true;
+			}
+			const t = testRequest(flags, { cookies: { 'og-vid': id } });
+			await flags.read(t.event, { hero });
+			const vid = t.answer()['og-vid'];
+			expect(vid !== undefined && vid !== id, id).toBe(refused);
+		}
+	});
+
+	test('the instance module takes only types from core’s server module, so it never loads it', () => {
+		const source = readFileSync(new URL('../src/instance.ts', import.meta.url), 'utf8');
+		const imports = [
+			...source.matchAll(/^import (type )?[^;]*? from '@ogygia\/core\/server';$/gms)
+		];
+		expect(imports.length).toBeGreaterThan(0);
+		expect(imports.filter((m) => m[1] === undefined).map((m) => m[0])).toEqual([]);
 	});
 
 	test('a page stored before a flag starts is not served after it', async () => {
@@ -323,6 +358,27 @@ describe('views and exposures (§15)', () => {
 		}
 		await vi.advanceTimersByTimeAsync(10_000);
 		expect(sink.tracked.map((e) => e.identity.vid)).toEqual(['browser-r1', 'browser-r2']);
+	});
+
+	test('a test request after another instance’s still answers as the app', async () => {
+		vi.useFakeTimers();
+		const sink = fakeAdapter('sink', { local: true });
+		const first = defineFlags({ id: 'first-app', adapters: [sink] });
+		const hero = first.flag('hero', { control: 50, bold: 50 });
+		const second = defineFlags({ id: 'second-app', adapters: [] });
+		const promo = second.flag('promo');
+		for (const browser of ['browser-i1', 'browser-i2']) {
+			const t = testRequest(first, { browser });
+			await first.read(t.event, { hero });
+			t.answer();
+			await t.end();
+			const o = testRequest(second, { browser });
+			await second.read(o.event, { promo });
+			o.answer();
+			await o.end();
+		}
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(sink.tracked.map((e) => e.identity.vid)).toEqual(['browser-i1', 'browser-i2']);
 	});
 
 	test('a first visit whose every read is forced mints og-vid with its answer, and its exposure names it', async () => {

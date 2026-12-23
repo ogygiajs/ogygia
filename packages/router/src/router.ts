@@ -117,7 +117,6 @@ export function is_readable<T>(v: unknown): v is Readable<T> {
 	return (typeof v === 'object' || typeof v === 'function') && v !== null && READ in v;
 }
 
-/** A gate's answer for `c`: a `Readable` is read with `c`, a predicate called; both awaited. */
 async function open_gate(gate: Gate, c: Ctx): Promise<boolean> {
 	return is_readable<boolean>(gate) ? gate[READ](c) : gate(c);
 }

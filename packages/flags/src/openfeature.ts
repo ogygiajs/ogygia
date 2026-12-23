@@ -158,7 +158,7 @@ async function* changes_of(
 	const queue: (readonly string[])[] = [];
 	let wake: (() => void) | null = null;
 	const handler = (details?: unknown) => {
-		const names = flags_changed(details);
+		const names = changed_flag_names(details);
 		if (names.length) queue.push(names);
 		wake?.();
 	};
@@ -177,8 +177,7 @@ async function* changes_of(
 	}
 }
 
-/** The flag names a configuration-changed event's details carry: its `flagsChanged` strings. */
-function flags_changed(details: unknown): readonly string[] {
+function changed_flag_names(details: unknown): readonly string[] {
 	const list =
 		details !== null && typeof details === 'object'
 			? (details as { flagsChanged?: unknown }).flagsChanged

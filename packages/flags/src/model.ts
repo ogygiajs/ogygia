@@ -144,7 +144,6 @@ export function purity(
 	vendor_handles: readonly (Handles | undefined)[]
 ): { pure: true } | { pure: false; why: string } {
 	if (d.kind === 'assignment') return { pure: false, why: 'assignment' };
-	// "An `identity: 'user'` member hashes `sub`, which no edge sees, so it is never pure."
 	if (d.identity === 'user') return { pure: false, why: 'identity-user' };
 	if (d.rule || d.eligible || d.shape.t === 'target') return { pure: false, why: 'function' };
 	if (vendor_handles.some((h) => covers(h, d.name))) return { pure: false, why: 'adapter' };
@@ -240,7 +239,6 @@ export function floor(d: Decl, input: FloorInput, trail: Step[] | null): Floor {
 		return { variant: control, by: 'default' };
 	if (d.traffic !== undefined && d.traffic < 100) {
 		if (key === '') return no_identity(control, trail, 'traffic');
-		// Its own salt: "raising traffic adds visitors without moving anyone already in".
 		const at = pct(`\0t${d.name}~${d.revision}:${key}`);
 		const line = Math.round(d.traffic * 100);
 		trail?.push({

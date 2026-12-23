@@ -4,6 +4,8 @@
  * never served from the store, so the store reports what it holds for the page instead: its tree
  * (the keys the backend holds), the walk, the leaf's freshness and tags, and the result of the last
  * key an edge forwarded.
+ *
+ * @packageDocumentation
  */
 import type { DevtoolsEvent } from '@ogygia/core/events';
 

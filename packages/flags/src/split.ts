@@ -42,7 +42,12 @@ export function split_moves(
 		const s1 = info.schedule?.start;
 		if (s0 !== undefined && s0 <= now && (s1 === undefined ? false : s1 > s0))
 			moved('start moved later while running');
-		if (info.sticky && was.weights && info.weights && !monotone(was.weights, info.weights))
+		if (
+			info.sticky &&
+			was.weights &&
+			info.weights &&
+			!moves_only_control(was.weights, info.weights)
+		)
 			moved('weights changed');
 		if (running(info, now) && holdout_raised(was.holdouts ?? [], info.holdouts ?? []))
 			moved('holdout raised');
@@ -50,22 +55,17 @@ export function split_moves(
 	return out;
 }
 
-/** A ramp that moves only control visitors: every treatment but the last-declared keeps its
- *  weight, and the last's does not fall (a two-arm split's one treatment is its last). */
-function monotone(was: readonly number[], now: readonly number[]): boolean {
+function moves_only_control(was: readonly number[], now: readonly number[]): boolean {
 	if (was.length !== now.length) return false;
 	for (let i = 1; i < now.length - 1; i++) if (now[i] !== was[i]) return false;
 	return now.length < 2 || now.at(-1)! >= was.at(-1)!;
 }
 
-/** The member's schedule holds `now` (no schedule: it always runs). */
 function running(info: FlagInfo, now: number): boolean {
 	const s = info.schedule;
 	return (s?.start === undefined || s.start <= now) && (s?.end === undefined || now < s.end);
 }
 
-/** A holdout in scope now holds more visitors, or draws them again: its share or its revision rose,
- *  or it is new. */
 function holdout_raised(
 	was: NonNullable<FlagInfo['holdouts']>,
 	now: NonNullable<FlagInfo['holdouts']>

@@ -7,13 +7,15 @@
  * @packageDocumentation
  */
 
-/** What forms the cache key beyond the URL. */
+/**
+ * What forms the cache key beyond the URL: `headers`, request headers (a CloudFront cache policy's
+ * `HeadersConfig`); `variable`, a variable the edge runtime sets and the key includes (Akamai's
+ * `includeVariable`); or `'function'`, the edge function's own keys (the Cloudflare Cache API: the
+ * function puts and matches).
+ */
 export type CacheKey =
-	/** request headers (a CloudFront cache policy's `HeadersConfig`) */
 	| { readonly headers: readonly string[] }
-	/** a variable the edge runtime sets and the key includes (Akamai's `includeVariable`) */
 	| { readonly variable: string }
-	/** the edge function's own keys (the Cloudflare Cache API: the function puts and matches) */
 	| 'function';
 
 /** Which tags a cache keeps on an object. A tag out of the alphabet or past `maxTagBytes` is dropped
@@ -104,10 +106,9 @@ const RFC: Profile = {
 	tls: 'socket'
 };
 
-/** Akamai's `Edge-Cache-Tag` alphabet: letters, digits and `!#$%&'+./^_|~-` (no `:`, no space). */
+// @why Akamai's Edge-Cache-Tag alphabet is letters, digits and !#$%&'+./^_|~- (no colon, no space) (test: test/cdn.test.ts › a tag out of the profile’s rules is dropped silently, so its purge reaches nothing)
 const AKAMAI_TAG_RE = /^[A-Za-z0-9!#$%&'+./^_|~-]+$/;
-/** A tag a header list can carry: printable ASCII with no comma or space (UNVERIFIED for
- *  Cloudflare and CloudFront beyond that). */
+// @why Cloudflare and CloudFront tags are what a header list can carry, printable ASCII with no comma or space (UNVERIFIED beyond that) (test: test/cdn.test.ts › cloudflare and cloudfront keep any printable ASCII tag, colons included, and drop one with a byte outside it)
 const PRINTABLE_TAG_RE = /^[\x21-\x2b\x2d-\x7e]+$/;
 
 export type ProfileName =
@@ -128,15 +129,15 @@ const CLOUDFLARE: Profile = {
 	collapse: true,
 	tags: 'cache-tag',
 	key: 'function',
-	// 1,000 tags of 1,024 bytes (postrender spec §8.4); case-insensitive purge (UNVERIFIED)
+	// @why Cloudflare keeps 1,000 tags of 1,024 bytes (postrender spec §8.4) and purges them case-insensitively (UNVERIFIED) (test: test/cdn.test.ts › %s keeps the first %i tags of an object, each up to %i bytes)
 	tagRules: { max: 1000, maxTagBytes: 1024, alphabet: PRINTABLE_TAG_RE, caseSensitive: false },
 	runtime: 'workers',
-	// Cache API calls and fetch() subrequests share one per-request quota: Free 50 (§22)
+	// @why Workers' Cache API calls and fetch() subrequests share one per-request quota, 50 on Free (postrender spec §22) (test: test/cdn.test.ts › each edge runtime carries the limits its vendor sets, and only Workers runs again on an ESI include)
 	limits: { requestBudget: 50 },
 	esiRunsFunction: true,
 	varyMode: 'ignores',
 	purgeLatencyMs: 5_000,
-	// the Worker's record, and the Cache API's own subrequest records beside it (§17.9)
+	// @why Workers logs the Worker's record, and the Cache API's own subrequest records beside it (postrender spec §17.9) (test: test/cdn.test.ts › a profile with an edge runtime writes the log lines its CDN does)
 	logs: { format: 'workers-trace', subrequests: true, lossRate: 0 }
 };
 
@@ -145,14 +146,13 @@ const CLOUDFRONT: Profile = {
 	name: 'cloudfront',
 	targeted: [],
 	collapse: true,
-	// the distribution's tag configuration names the header (`cloudfront({ tagHeader })`); this is
-	// the one the postrender spec's examples set (§11.2)
+	// @why CloudFront has no tag header of its own: the distribution names one (`cloudfront({ tagHeader })`), here the postrender spec's (§11.2) (test: test/cdn.test.ts › %s purges by the tags in %s)
 	tags: 'x-og-cache-tag',
 	key: { headers: ['og-key'] },
-	// 50 tags of 256 characters, 8 KB in all (§8.4; the alphabet is UNVERIFIED)
+	// @why CloudFront keeps 50 tags of 256 characters, 8 KB in all (postrender spec §8.4; the alphabet is UNVERIFIED) (test: test/cdn.test.ts › %s keeps the first %i tags of an object, each up to %i bytes)
 	tagRules: { max: 50, maxTagBytes: 256, alphabet: PRINTABLE_TAG_RE, caseSensitive: true },
 	runtime: 'cloudfront',
-	// one network call per function, 10 KB of code (§24.2)
+	// @why CloudFront Functions make one network call per function, in 10 KB of code (postrender spec §24.2) (test: test/cdn.test.ts › each edge runtime carries the limits its vendor sets, and only Workers runs again on an ESI include)
 	limits: { networkCalls: 1, codeBytes: 10_240 },
 	purgeLatencyMs: 60_000,
 	logs: { format: 'cloudfront-rt', subrequests: false, lossRate: 0 }
@@ -173,12 +173,12 @@ export const PROFILES: Readonly<Record<ProfileName, Profile>> = {
 		esi: true,
 		tags: 'edge-cache-tag',
 		key: { variable: 'PMUSER_OG_KEY' },
-		// 128 tags of 128 characters (§8.4); case-sensitive (UNVERIFIED)
+		// @why Akamai keeps 128 tags of 128 characters (postrender spec §8.4) and purges them case-sensitively (UNVERIFIED) (test: test/cdn.test.ts › akamai keeps the first 128 tags of an object, and no tag past 128 bytes)
 		tagRules: { max: 128, maxTagBytes: 128, alphabet: AKAMAI_TAG_RE, caseSensitive: true },
 		runtime: 'edgeworkers',
-		// sub-requests per handler, by resource tier (§22)
+		// @why EdgeWorkers allow these sub-requests per handler, by resource tier (postrender spec §22) (test: test/cdn.test.ts › each edge runtime carries the limits its vendor sets, and only Workers runs again on an ESI include)
 		limits: { 'subrequests.basic': 2, 'subrequests.dynamic': 4, 'subrequests.enterprise': 10 },
-		// EdgeWorkers run on ESI fragments only with PMUSER_ENABLE_EW_ESI_FRAG (§8.4)
+		// @why EdgeWorkers run on ESI fragments only with PMUSER_ENABLE_EW_ESI_FRAG (postrender spec §8.4) (test: test/cdn.test.ts › each edge runtime carries the limits its vendor sets, and only Workers runs again on an ESI include)
 		esiRunsFunction: false,
 		varyMode: 'refuses',
 		purgeLatencyMs: 5_000,
