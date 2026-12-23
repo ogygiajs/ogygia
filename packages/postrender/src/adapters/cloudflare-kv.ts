@@ -27,7 +27,9 @@ export interface KvNamespaceLike {
  * old copy for about a minute at far locations), a TTL under 60 seconds is raised to 60, KV's
  * floor, and a clear is not exact: a page stays filed under a tag its earlier copy read until that
  * tag key expires, since KV has no compare-and-set to take it out without racing a put of the same
- * page from another isolate.
+ * page from another isolate. For the same reason a take-back is not exact: a put that fails but
+ * lands after its page was taken back out keeps that page until its TTL ends, or until a source it
+ * read is cleared.
  *
  *   import { env } from 'cloudflare:workers';
  *   postrender.handle({ store: new CloudflareKvStore(env.PAGES) })

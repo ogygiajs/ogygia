@@ -2,7 +2,8 @@ import { net } from '@ogygia/machine';
 import type { PostrenderEntry, PostrenderPutOptions, PostrenderStore } from '../types.ts';
 import { normalize_prefix, subtree_prefix } from '../key.ts';
 import { OgygiaError } from '../messages.ts';
-import { KEY_NS, evict_tag, put_indexed, type RunScript } from './tag-index.ts';
+import { KEY_NS, evict_tag, put_indexed, script_fence, type RunScript } from './tag-index.ts';
+import { new_ticket, register_fence } from '../fence.ts';
 
 const GLOB_ACTIVE_G = /[*?[\]\\]/g;
 const TRAILING_SLASHES_RE = /\/+$/;
@@ -34,6 +35,7 @@ export class UpstashStore implements PostrenderStore {
 	constructor(config: UpstashConfig) {
 		this.#base = config.url.replace(TRAILING_SLASHES_RE, '');
 		this.#token = config.token;
+		register_fence(this, script_fence(this.#eval, 'upstash'));
 	}
 
 	async get(key: string): Promise<PostrenderEntry | null> {
@@ -48,7 +50,7 @@ export class UpstashStore implements PostrenderStore {
 	}
 
 	async put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions): Promise<void> {
-		await put_indexed(this.#eval, 'upstash', key, entry, options);
+		await put_indexed(this.#eval, 'upstash', key, entry, options, new_ticket(options.ttl));
 	}
 
 	async evict(key: string): Promise<void> {

@@ -7,7 +7,11 @@ import { STALE } from '@ogygia/machine';
 import { store_key, normalize_prefix, prefix_tags, PREFIX_TAG_DEPTH } from '../src/key.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import { ValkeyStore, type ValkeyLike } from '../src/adapters/valkey.ts';
+import { UpstashStore } from '../src/adapters/upstash.ts';
+import { PUT_SCRIPT } from '../src/adapters/tag-index.ts';
 import { eval_args, run_script, type Call } from './lua-fake.ts';
+import { resp_client } from './resp-client.ts';
+import { fence_of, new_ticket } from '../src/fence.ts';
 import { AkamaiEdge } from '../src/adapters/akamai.ts';
 import { CloudFrontEdge } from '../src/adapters/cloudfront.ts';
 import {
@@ -211,10 +215,13 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 			if (!alive_set(key) && !alive(key)) return -2;
 			const at = expiry.get(key);
 			return at === undefined ? -1 : at - now();
-		} else if (cmd === 'EXPIRE') expiry.set(key, now() + Number(a[0]) * 1000);
+		} else if (cmd === 'PEXPIREAT') {
+			if (!alive_set(key) && !alive(key)) return 0;
+			expiry.set(key, Number(a[0]));
+		} else if (cmd === 'EXISTS') return alive_set(key) || alive(key) ? 1 : 0;
 		else if (cmd === 'SET') {
 			data.set(key, a[0]);
-			expiry.set(key, now() + Number(a[2]) * 1000);
+			expiry.delete(key);
 		} else if (cmd === 'DEL') {
 			data.delete(key);
 			sets.delete(key);
@@ -382,6 +389,29 @@ describe('valkey over node-redis v4', () => {
 });
 
 describe('valkey tag index lifetime', () => {
+	it('a put that lands after its fence expired stores nothing (#3089)', async () => {
+		const store = new ValkeyStore(fake_valkey());
+		await fence_of(store)!.put(
+			'/old/',
+			page_entry(),
+			{ ttl: 10, tags: ['t'] },
+			{ id: 'expired', until: Date.now() - 1 }
+		);
+		expect(await store.get('/old/')).toBeNull();
+		expect(await store.evictByTag!('t')).toEqual([]);
+	});
+
+	it('a put whose take-back landed first stores nothing, and another put of the page still does (#3089)', async () => {
+		const store = new ValkeyStore(fake_valkey());
+		const fence = fence_of(store)!;
+		const ticket = new_ticket(10);
+		await fence.retract('/p/', ticket);
+		await fence.put('/p/', page_entry(), { ttl: 10, tags: ['t'] }, ticket);
+		expect(await store.get('/p/')).toBeNull();
+		await fence.put('/p/', page_entry(), { ttl: 10, tags: ['t'] }, new_ticket(10));
+		expect(await store.get('/p/')).not.toBeNull();
+	});
+
 	it('a short-lived entry never shortens the tag set of a long-lived one', async () => {
 		const client = fake_valkey();
 		const store = new ValkeyStore(client);
@@ -437,37 +467,36 @@ describe('valkey client families and glob paths', () => {
 			}
 		});
 		await store.put('/x/', page_entry(), { ttl: 60, tags: ['t'] });
-		expect(evals).toEqual([[3, 'og:a:/x/', 'og:g:/x/', 'og:t:t', '/x/', '60', expect.any(String)]]);
+		expect(evals).toEqual([
+			[
+				4,
+				'og:a:/x/',
+				'og:g:/x/',
+				expect.stringMatching(/^og:f:./),
+				'og:t:t',
+				'/x/',
+				expect.stringMatching(/^\d+$/),
+				expect.any(String)
+			]
+		]);
 		expect(await store.get('/x/')).not.toBeNull();
 	});
 });
 
 const REDIS_URL = process.env.REDIS_URL;
 describe.skipIf(!REDIS_URL)('store contract: valkey (REAL server via REDIS_URL)', () => {
-	// Lane 2: identical spec against a live server. Loaded lazily so the suite has no redis dep.
+	// Lane 2: identical spec against a live server, through a client of the test's own (no
+	// client package), so the store scripts' own text runs.
 	it('runs the shared contract', async () => {
-		// a variable specifier: the typecheck never needs redis installed either
-		const redis = 'redis';
-		const { createClient } = (await import(/* @vite-ignore */ redis)) as {
-			createClient: (options: { url?: string }) => {
-				connect(): Promise<unknown>;
-				quit(): Promise<unknown>;
-				set(key: string, value: string): Promise<unknown>;
-				get(key: string): Promise<string | null>;
-				del(keys: string[]): Promise<unknown>;
-				ttl(key: string): Promise<number>;
-			};
-		};
-		const client = createClient({ url: REDIS_URL });
-		await client.connect();
+		const client = await resp_client(REDIS_URL!);
 		try {
 			await client.set('contract-foreign', 'kept');
-			const store = new ValkeyStore(client as unknown as ValkeyLike);
+			const store = new ValkeyStore(client);
 			await store.put('/contract/x/', page_entry(), { ttl: 30, tags: ['contract-t'] });
 			await store.put('/contract/y/', page_entry(), { ttl: 10, tags: ['contract-t'] });
 			expect((await store.get('/contract/x/'))?.kind).toBe('page');
-			expect(await client.ttl('og:a:/contract/x/')).toBeGreaterThan(0);
-			expect(await client.ttl('og:t:contract-t')).toBeGreaterThan(20);
+			expect(await client.command('TTL', 'og:a:/contract/x/')).toBeGreaterThan(0);
+			expect(await client.command('TTL', 'og:t:contract-t')).toBeGreaterThan(20);
 			await store.evictWhere({ prefix: '/contract/x' });
 			expect(await store.get('/contract/x/')).toBeNull();
 			expect(await client.get('contract-foreign')).toBe('kept');
@@ -480,7 +509,44 @@ describe.skipIf(!REDIS_URL)('store contract: valkey (REAL server via REDIS_URL)'
 			expect(await store.get('/contract/z/')).not.toBeNull();
 			expect(await store.evictByTag!('contract-new')).toEqual(['/contract/z/']);
 		} finally {
-			await client.del(['contract-foreign']);
+			await client.del('contract-foreign', 'og:a:/contract/z/');
+			await client.quit();
+		}
+	});
+
+	it('a put that lands after its take-back stores nothing, on a real server (#3089)', async () => {
+		const client = await resp_client(REDIS_URL!);
+		try {
+			const store = new ValkeyStore(client);
+			const fence = fence_of(store)!;
+			const ticket = new_ticket(30);
+			await fence.retract('/contract/late/', ticket);
+			await fence.put('/contract/late/', page_entry(), { ttl: 30, tags: ['contract-l'] }, ticket);
+			expect(await store.get('/contract/late/')).toBeNull();
+			expect(await store.evictByTag!('contract-l')).toEqual([]);
+			const other = new_ticket(30);
+			await fence.put('/contract/late/', page_entry(), { ttl: 30, tags: ['contract-l'] }, other);
+			expect(await store.get('/contract/late/')).not.toBeNull();
+			expect(await store.evictByTag!('contract-l')).toEqual(['/contract/late/']);
+		} finally {
+			await client.quit();
+		}
+	});
+
+	it('a put that lands after its fence expired stores nothing, on a real server (#3089)', async () => {
+		const client = await resp_client(REDIS_URL!);
+		try {
+			const store = new ValkeyStore(client);
+			const ticket = { id: 'contract-expired', until: Date.now() - 1 };
+			await fence_of(store)!.put(
+				'/contract/old/',
+				page_entry(),
+				{ ttl: 30, tags: ['contract-o'] },
+				ticket
+			);
+			expect(await store.get('/contract/old/')).toBeNull();
+			expect(await client.command('EXISTS', 'og:t:contract-o')).toBe(0);
+		} finally {
 			await client.quit();
 		}
 	});
@@ -722,12 +788,12 @@ describe('postrender/registry', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const server = fake_valkey();
 		const landing = Promise.withResolvers<void>();
-		let late: Promise<unknown> | null = null;
+		const late: { put?: Promise<unknown> } = {};
 		const store = new ValkeyStore({
 			...server,
 			async eval(script, ...rest) {
-				if (late !== null) return server.eval!(script, ...rest);
-				late = landing.promise.then(() => server.eval!(script, ...rest));
+				if (late.put) return server.eval!(script, ...rest);
+				late.put = landing.promise.then(() => server.eval!(script, ...rest));
 				throw new Error('the client timed out; the put is still on its way to the server');
 			}
 		});
@@ -738,9 +804,93 @@ describe('postrender/registry', () => {
 		expect(await write).toBe('not-kept');
 		flight.settle({ stored: null });
 		landing.resolve();
-		await late;
+		await late.put;
 		expect(await store_get(runtime, '/p/')).toBeNull();
 		warn.mockRestore();
+	});
+
+	/** A Valkey or Upstash store over one fake server whose first put fails on the client and lands
+	 *  on the server only once `land()` is called; every other call runs at once. */
+	const late_put_store = (kind: 'valkey' | 'upstash') => {
+		const server = fake_valkey();
+		const landing = Promise.withResolvers<void>();
+		const late: { put?: Promise<unknown> } = {};
+		const run_eval = (script: string, ...rest: unknown[]): Promise<unknown> => {
+			if (late.put || script !== PUT_SCRIPT) return server.eval!(script, ...rest);
+			late.put = landing.promise.then(() => server.eval!(script, ...rest));
+			return Promise.reject(new Error('the client timed out; the put is still on its way'));
+		};
+		const land = async () => {
+			landing.resolve();
+			await late.put;
+		};
+		const fenced = () => [...server.data.keys()].some((key) => key.startsWith('og:f:'));
+		if (kind === 'valkey')
+			return { store: new ValkeyStore({ ...server, eval: run_eval }), land, fenced };
+		vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+			const [cmd, ...a] = JSON.parse(String(init?.body)) as string[];
+			try {
+				let result: unknown = 'OK';
+				if (cmd === 'GET') result = await server.get(a[0]);
+				else if (cmd === 'DEL') await server.del(...a);
+				else if (cmd === 'SCAN') result = await server.scan(a[0], ...a.slice(1));
+				else if (cmd === 'EVAL') result = await run_eval(a[0], ...a.slice(1));
+				else throw new Error(`ERR unknown command '${cmd}'`);
+				return Response.json({ result });
+			} catch (error) {
+				return Response.json({ error: (error as Error).message }, { status: 500 });
+			}
+		});
+		return { store: new UpstashStore({ url: 'https://kv.example.com', token: 't' }), land, fenced };
+	};
+
+	const CLEARS: [string, (runtime: ReturnType<typeof install>) => Promise<unknown>][] = [
+		['a clear of a source it read', (runtime) => invalidate_tags(['s:t'], runtime)],
+		['a clear of its URL', () => invalidate('/p/')],
+		['a clear of a prefix above it', () => invalidateWhere({ prefix: '/p' })]
+	];
+
+	describe.each(['valkey', 'upstash'] as const)('on %s', (kind) => {
+		afterEach(() => vi.unstubAllGlobals());
+
+		it.each(CLEARS)(
+			'a put that fails and lands after its take-back stores nothing, after %s made the render stale (#3089)',
+			async (_clear, clear) => {
+				const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+				const { store, land } = late_put_store(kind);
+				const runtime = install({ store });
+				const flight = open('/p/');
+				const write = store_render(
+					runtime,
+					'/p/',
+					page_entry(),
+					{ ttl: 10, tags: ['s:t'] },
+					flight
+				);
+				await clear(runtime);
+				expect(await write).toBe('not-kept');
+				flight.settle({ stored: null });
+				await land();
+				expect(await store_get(runtime, '/p/')).toBeNull();
+				warn.mockRestore();
+			}
+		);
+
+		it('a put that fails and lands after its take-back and a later clear, for a render no publish made stale, stores nothing (#3089)', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const { store, land, fenced } = late_put_store(kind);
+			const runtime = install({ store });
+			const flight = open('/p/');
+			expect(
+				await store_render(runtime, '/p/', page_entry(), { ttl: 10, tags: ['s:t'] }, flight)
+			).toBe('not-kept');
+			flight.settle({ stored: null });
+			await vi.waitFor(() => expect(fenced()).toBe(true));
+			await invalidate_tags(['s:t'], runtime);
+			await land();
+			expect(await store_get(runtime, '/p/')).toBeNull();
+			warn.mockRestore();
+		});
 	});
 
 	it('store failures never throw through store_get/put', async () => {

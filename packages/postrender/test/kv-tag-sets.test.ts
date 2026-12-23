@@ -18,16 +18,19 @@ const page = (html: string): PostrenderEntry =>
 		headers: {}
 	}) as unknown as PostrenderEntry;
 
-/** One server's keyspace, without a clock: a key's TTL is the number it was last given. */
+/** One server's keyspace, where time stands still at `now`: a key expires at the ms it was last
+ *  given (`ats`). */
 function keyspace() {
 	const pages = new Map<string, string>();
 	const sets = new Map<string, Set<string>>();
-	const ttls = new Map<string, number>();
+	const ats = new Map<string, number>();
+	const now = Date.now();
 	const exists = (k: string) => pages.has(k) || sets.has(k);
 	const ks = {
 		pages,
 		sets,
-		ttls,
+		ats,
+		now,
 		/** The command that answers with an error, as a dropped connection would. */
 		failing: null as string | null,
 		/** The command after which the connection drops: it runs on the server, but its reply and
@@ -56,14 +59,13 @@ function keyspace() {
 					return pages.get(k) ?? null;
 				case 'SET':
 					pages.set(k, rest[0]);
-					if (rest[1] === 'EX') ttls.set(k, Number(rest[2]));
-					else ttls.delete(k);
+					ats.delete(k);
 					return 'OK';
 				case 'DEL':
 					for (const key of args) {
 						pages.delete(key);
 						sets.delete(key);
-						ttls.delete(key);
+						ats.delete(key);
 					}
 					return args.length;
 				case 'SADD': {
@@ -75,15 +77,16 @@ function keyspace() {
 				case 'SISMEMBER':
 					return sets.get(k)?.has(rest[0]) ? 1 : 0;
 				case 'PTTL':
-					return exists(k) ? (ttls.get(k) ?? -1) * 1000 : -2;
+					return exists(k) ? (ats.has(k) ? ats.get(k)! - now : -1) : -2;
+				case 'EXISTS':
+					return exists(k) ? 1 : 0;
+				case 'PEXPIREAT':
+					if (!exists(k)) return 0;
+					if (Number(rest[0]) > now) ats.set(k, Number(rest[0]));
+					else for (const m of [pages, sets, ats]) m.delete(k);
+					return 1;
 				case 'SMEMBERS':
 					return [...(sets.get(k) ?? [])];
-				case 'TTL':
-					return exists(k) ? (ttls.get(k) ?? -1) : -2;
-				case 'EXPIRE':
-					if (!exists(k)) return 0;
-					ttls.set(k, Number(rest[0]));
-					return 1;
 				case 'SCAN':
 					return ['0', []];
 				case 'EVAL': {
@@ -113,8 +116,6 @@ function ioredis(sim: Sim, ks: Keyspace): ValkeyLike {
 		scan: (cursor: string, ...args: unknown[]) => send('SCAN', [cursor, ...args]),
 		sadd: (k: string, ...members: string[]) => send('SADD', [k, ...members]),
 		smembers: (k: string) => send('SMEMBERS', [k]),
-		ttl: (k: string) => send('TTL', [k]),
-		expire: (k: string, s: number) => send('EXPIRE', [k, s]),
 		eval: (script: string, ...args: unknown[]) => send('EVAL', [script, ...args])
 	};
 	return client as unknown as ValkeyLike;
@@ -130,8 +131,6 @@ function node_redis(sim: Sim, ks: Keyspace): ValkeyLike {
 		scan: (cursor: string) => send('SCAN', [cursor]),
 		sAdd: (k: string, m: string | string[]) => send('SADD', [k, ...[m].flat()]),
 		sMembers: (k: string) => send('SMEMBERS', [k]),
-		ttl: (k: string) => send('TTL', [k]),
-		expire: (k: string, s: number) => send('EXPIRE', [k, s]),
 		eval: (script: string, o: { keys?: string[]; arguments?: string[] }) =>
 			send('EVAL', [script, o.keys?.length ?? 0, ...(o.keys ?? []), ...(o.arguments ?? [])])
 	};
@@ -163,13 +162,12 @@ function indexed(ks: Keyspace, pages: Record<string, string[]>): () => string | 
 		for (const [path, tags] of Object.entries(pages)) {
 			const key = `og:a:${path}`;
 			if (!ks.pages.has(key)) continue;
-			const page_ttl = ks.ttls.get(key) ?? Infinity;
+			const page_at = ks.ats.get(key) ?? Infinity;
 			for (const tag of tags) {
 				const set = `og:t:${tag}`;
 				if (!ks.sets.get(set)?.has(path)) return `${path} is stored but not in tag set ${tag}`;
-				const set_ttl = ks.ttls.get(set) ?? Infinity;
-				if (set_ttl < page_ttl)
-					return `tag set ${tag} expires in ${set_ttl} s, before ${path} (${page_ttl} s)`;
+				const set_at = ks.ats.get(set) ?? Infinity;
+				if (set_at < page_at) return `tag set ${tag} expires ${page_at - set_at} ms before ${path}`;
 			}
 		}
 		return null;
@@ -241,10 +239,10 @@ describe.each(STORES)('%s: tag sets shared by replicas', (_name, make) => {
 			const ks = keyspace();
 			for (const path of ['/a', '/b']) {
 				ks.pages.set(`og:a:${path}`, JSON.stringify(page(path)));
-				ks.ttls.set(`og:a:${path}`, 100);
+				ks.ats.set(`og:a:${path}`, ks.now + 100_000);
 			}
 			ks.sets.set('og:t:T', new Set(['/a', '/b']));
-			ks.ttls.set('og:t:T', 100);
+			ks.ats.set('og:t:T', ks.now + 100_000);
 			ks.drop_after = 'EVAL';
 			const store = make(sim, ks);
 			sim.finally('no page of tag T is left stored', () => {

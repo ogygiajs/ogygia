@@ -36,8 +36,8 @@ export type PostrenderEntry =
 /** Options `put` receives beyond the entry. */
 export interface PostrenderPutOptions {
 	/** How long to keep the entry, in seconds: for a page, the TTL backstop (≤ 86400); for the build
-	 *  marker the deploy thaw keeps (a NUL-prefixed key), years. A store with native expiry (valkey
-	 *  EX) uses it directly. Either way postrender also ages a page on read against `entry.created`,
+	 *  marker the deploy thaw keeps (a NUL-prefixed key), years. A store with native expiry (valkey)
+	 *  uses it directly. Either way postrender also ages a page on read against `entry.created`,
 	 *  so a page from a store without expiry is a miss once it is older than the TTL. */
 	ttl: number;
 	/** Source receipts recorded during the render (`s:<id>:<fp>` from `import.meta.og.source`

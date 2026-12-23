@@ -23,8 +23,9 @@ const page = (): PostrenderEntry => ({
 function redis() {
 	const data = new Map<string, string>();
 	const sets = new Map<string, Set<string>>();
-	const ttls = new Map<string, number>();
+	const ats = new Map<string, number>();
 	const expires: [string, number][] = [];
+	const exists = (k: string) => data.has(k) || sets.has(k);
 	const glob = (pattern: string) => {
 		const parts: string[] = [];
 		for (let i = 0; i < pattern.length; i++) {
@@ -38,7 +39,6 @@ function redis() {
 	return {
 		data,
 		sets,
-		ttls,
 		expires,
 		get: (k: string) => data.get(k) ?? null,
 		set: (k: string, v: string) => void data.set(k, v),
@@ -46,18 +46,21 @@ function redis() {
 			for (const k of keys) {
 				data.delete(k);
 				sets.delete(k);
+				ats.delete(k);
 			}
 		},
+		exists: (k: string) => (exists(k) ? 1 : 0),
 		sadd: (k: string, m: string) => {
 			let s = sets.get(k);
 			if (!s) sets.set(k, (s = new Set()));
 			s.add(m);
 		},
 		smembers: (k: string) => [...(sets.get(k) ?? [])],
-		ttl: (k: string) => ttls.get(k) ?? -1,
-		expire: (k: string, s: number) => {
-			expires.push([k, s]);
-			ttls.set(k, s);
+		pttl: (k: string) => (exists(k) ? (ats.has(k) ? ats.get(k)! - Date.now() : -1) : -2),
+		pexpireat: (k: string, at: number) => {
+			expires.push([k, at]);
+			if (at > Date.now()) ats.set(k, at);
+			else for (const m of [data, sets, ats]) m.delete(k);
 		},
 		// the cursor resumes after the last key it returned, so a key deleted between pages moves
 		// nothing (SCAN's own guarantee: every key there from start to end is returned)
@@ -79,9 +82,10 @@ const commands =
 		if (cmd === 'DEL') return r.del([k]);
 		if (cmd === 'SADD') return r.sadd(k, a[0]);
 		if (cmd === 'SMEMBERS') return r.smembers(k);
-		if (cmd === 'TTL') return r.ttl(k);
-		if (cmd === 'PTTL') return -1;
-		if (cmd === 'EXPIRE') return r.expire(k, Number(a[0]));
+		if (cmd === 'EXISTS') return r.exists(k);
+		if (cmd === 'SISMEMBER') return r.sets.get(k)?.has(a[0]) ? 1 : 0;
+		if (cmd === 'PTTL') return r.pttl(k);
+		if (cmd === 'PEXPIREAT') return r.pexpireat(k, Number(a[0]));
 		throw new Error(`ERR unknown command '${cmd}'`);
 	};
 
@@ -115,8 +119,6 @@ function upstash_rest(r: Redis): { url: string; auth: string }[] {
 		if (cmd === 'DEL') r.del(a);
 		if (cmd === 'SADD') r.sadd(a[0], a[1]);
 		if (cmd === 'SMEMBERS') result = r.smembers(a[0]);
-		if (cmd === 'TTL') result = r.ttl(a[0]);
-		if (cmd === 'EXPIRE') r.expire(a[0], Number(a[1]));
 		if (cmd === 'SCAN') result = r.scan(a[0], a[2]);
 		if (cmd === 'EVAL') {
 			const { keys, args } = eval_args(a.slice(1));
@@ -191,21 +193,24 @@ for (const [name, make] of stores) {
 }
 
 describe('a tag set expiry is set only when it grows', () => {
-	it('valkey: a put with the same ttl as the set has left sets no expiry', async () => {
+	const set_expiries = (r: Redis) =>
+		r.expires.filter(([key]) => key.startsWith('og:t:')).map(([key]) => key);
+
+	it('valkey: a put whose page expires before the set sets no expiry', async () => {
 		const r = redis();
 		const store = new ValkeyStore(valkey_client(r));
 		await store.put('/a/', page(), { ttl: 600, tags: ['t'] });
-		await store.put('/b/', page(), { ttl: 600, tags: ['t'] });
-		expect(r.expires.filter(([key]) => key.startsWith('og:t:'))).toEqual([['og:t:t', 600]]);
+		await store.put('/b/', page(), { ttl: 300, tags: ['t'] });
+		expect(set_expiries(r)).toEqual(['og:t:t']);
 	});
 
-	it('upstash: a put with the same ttl as the set has left sets no expiry', async () => {
+	it('upstash: a put whose page expires before the set sets no expiry', async () => {
 		const r = redis();
 		upstash_rest(r);
 		const store = new UpstashStore({ url: 'https://x.example', token: 't' });
 		await store.put('/a/', page(), { ttl: 600, tags: ['t'] });
-		await store.put('/b/', page(), { ttl: 600, tags: ['t'] });
-		expect(r.expires.filter(([key]) => key.startsWith('og:t:'))).toEqual([['og:t:t', 600]]);
+		await store.put('/b/', page(), { ttl: 300, tags: ['t'] });
+		expect(set_expiries(r)).toEqual(['og:t:t']);
 	});
 });
 

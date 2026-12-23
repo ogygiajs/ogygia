@@ -75,11 +75,13 @@ describe('invalidate(fn, args) — the reverse index', () => {
 
 describe('upstash store (REST command shapes)', () => {
 	const calls: unknown[][] = [];
-	let ttls = new Map<string, number>();
+	let ats = new Map<string, number>();
+	/** Seconds until `key` expires, as its last `PEXPIREAT` set it. */
+	const left = (key: string) => Math.round((ats.get(key)! - Date.now()) / 1000);
 	beforeEach(() => {
 		calls.length = 0;
 		const results = new Map<string, string>();
-		ttls = new Map<string, number>();
+		ats = new Map<string, number>();
 		vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
 			const parts = JSON.parse(String(init?.body)) as string[];
 			calls.push(parts);
@@ -92,9 +94,9 @@ describe('upstash store (REST command shapes)', () => {
 				if (cmd === 'SET') results.set(k, a[0]);
 				if (cmd === 'DEL') results.delete(k);
 				if (cmd === 'SMEMBERS') return ['/fr/fr/a'];
-				if (cmd === 'TTL') return ttls.get(k) ?? -1;
-				if (cmd === 'PTTL') return -1;
-				if (cmd === 'EXPIRE') ttls.set(k, Number(a[0]));
+				if (cmd === 'EXISTS') return 0;
+				if (cmd === 'PTTL') return ats.has(k) ? ats.get(k)! - Date.now() : -1;
+				if (cmd === 'PEXPIREAT') ats.set(k, Number(a[0]));
 				return 1;
 			};
 			if (parts[0] === 'EVAL') {
@@ -113,16 +115,17 @@ describe('upstash store (REST command shapes)', () => {
 			[
 				'EVAL',
 				PUT_SCRIPT,
-				'3',
+				'4',
 				'og:a:/fr/fr/a',
 				'og:g:/fr/fr/a',
+				expect.stringMatching(/^og:f:./),
 				'og:t:s:x#f:1',
 				'/fr/fr/a',
-				'120',
+				expect.stringMatching(/^\d+$/),
 				expect.any(String)
 			]
 		]);
-		expect(ttls.get('og:t:s:x#f:1')).toBe(120);
+		expect(left('og:t:s:x#f:1')).toBe(120);
 		calls.length = 0;
 		const keys = await store.evictByTag!('s:x#f:1');
 		expect(keys).toEqual(['/fr/fr/a']);
@@ -134,7 +137,7 @@ describe('upstash store (REST command shapes)', () => {
 		const store = new UpstashStore({ url: 'https://x.upstash.io', token: 't' });
 		await store.put('/page', page_entry(), { ttl: 86_400, tags: ['t'] });
 		await store.put('/short', page_entry(), { ttl: 600, tags: ['t'] });
-		expect(ttls.get('og:t:t')).toBe(86_400);
+		expect(left('og:t:t')).toBe(86_400);
 	});
 
 	it('escapes glob characters of a prefix in the SCAN pattern', async () => {
@@ -305,6 +308,39 @@ describe('cloudflare KV store', () => {
 				await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t'] }, flight)
 			).toBe('not-kept');
 			flight.settle({ stored: null });
+			await invalidate_tags(['s:t'], runtime);
+			expect(await store_get(runtime, '/p/')).toBeNull();
+			warn.mockRestore();
+		});
+
+		it('a put that fails and lands after its take-back keeps its page on KV, which has no conditional write, until a source it read is cleared (#3089)', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const kv = fake_kv();
+			const landing = Promise.withResolvers<void>();
+			const late: { put?: Promise<void> } = {};
+			let deleted = false;
+			const store = new CloudflareKvStore({
+				...kv,
+				async put(key, value, opts) {
+					if (late.put || !key.startsWith('og:a:')) return kv.put(key, value, opts);
+					late.put = landing.promise.then(() => kv.put(key, value, opts));
+					throw new Error('the client timed out; the put is still on its way');
+				},
+				async delete(key) {
+					if (key === 'og:a:/p/') deleted = true;
+					return kv.delete(key);
+				}
+			});
+			const runtime = install({ store });
+			const flight = open('/p/');
+			expect(
+				await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t'] }, flight)
+			).toBe('not-kept');
+			flight.settle({ stored: null });
+			await vi.waitFor(() => expect(deleted).toBe(true));
+			landing.resolve();
+			await late.put;
+			expect(await store_get(runtime, '/p/')).not.toBeNull();
 			await invalidate_tags(['s:t'], runtime);
 			expect(await store_get(runtime, '/p/')).toBeNull();
 			warn.mockRestore();

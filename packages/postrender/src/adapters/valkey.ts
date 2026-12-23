@@ -1,7 +1,8 @@
 import type { PostrenderEntry, PostrenderPutOptions, PostrenderStore } from '../types.ts';
 import { normalize_prefix, subtree_prefix } from '../key.ts';
 import { OgygiaError } from '../messages.ts';
-import { KEY_NS, evict_tag, put_indexed, type RunScript } from './tag-index.ts';
+import { KEY_NS, evict_tag, put_indexed, script_fence, type RunScript } from './tag-index.ts';
+import { new_ticket, register_fence } from '../fence.ts';
 
 const GLOB_ACTIVE_G = /[*?[\]\\]/g;
 
@@ -88,11 +89,13 @@ const is_node_redis = (client: ValkeyLike): client is NodeRedis =>
 
 /**
  * A store on Valkey or Redis, with the app's own client (ioredis or node-redis v4, both fit
- * {@link ValkeyLike}; ogygia takes no Redis dependency). Keys are `og:a:<path>` with `EX` as the
- * TTL backstop; prefix eviction is a cursor SCAN of ogygia's keys alone, so no index can drift.
+ * {@link ValkeyLike}; ogygia takes no Redis dependency). Keys are `og:a:<path>`, expiring at the
+ * app's wall-clock time plus the TTL (`PEXPIREAT`); prefix eviction is a cursor SCAN of ogygia's
+ * keys alone, so no index can drift.
  * Each `og.source` tag is a SET of paths whose expiry a put only ever extends, to the longest
  * lifetime among its members. A put and a tag eviction are each one Lua script (`EVAL`), so
- * replicas sharing the server never leave a page that no tag reaches.
+ * replicas sharing the server never leave a page that no tag reaches. A take-back of a render's
+ * put leaves a fence `og:f:<id>` until the page would have expired, so the put never lands after.
  */
 export class ValkeyStore implements PostrenderStore {
 	#client: ValkeyLike;
@@ -101,6 +104,7 @@ export class ValkeyStore implements PostrenderStore {
 	constructor(client: ValkeyLike) {
 		this.#client = client;
 		this.#speak = is_node_redis(client) ? node_redis(client) : ordered(client);
+		register_fence(this, script_fence(this.#speak.eval, 'valkey'));
 	}
 
 	async get(key: string): Promise<PostrenderEntry | null> {
@@ -115,7 +119,7 @@ export class ValkeyStore implements PostrenderStore {
 	}
 
 	async put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions): Promise<void> {
-		await put_indexed(this.#speak.eval, 'valkey', key, entry, options);
+		await put_indexed(this.#speak.eval, 'valkey', key, entry, options, new_ticket(options.ttl));
 	}
 
 	async evict(key: string): Promise<void> {
