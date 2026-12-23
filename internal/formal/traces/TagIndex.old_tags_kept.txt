@@ -4,6 +4,7 @@ It breaks OnlyItsPages. Main still has this bug: #3086.
 1. It starts.
      rcall = "none"
      rcame = 0
+     bph = "none"
      rstale = FALSE
      pph = <<"idle", "idle">>
      pv = <<0, 0>>
@@ -37,6 +38,8 @@ It breaks OnlyItsPages. Main still has this bug: #3086.
 5. Owed by.
      rcall: "half"
        -> "none"
+     bph: "none"
+       -> "sent"
      rph: "put"
        -> "idle"
      rtag: "t1"
@@ -51,16 +54,22 @@ It breaks OnlyItsPages. Main still has this bug: #3086.
      gets: 1
        -> 2
 7. Owed by.
+     bph: "sent"
+       -> "landed"
+8. Owed by.
+     bph: "landed"
+       -> "none"
+9. Owed by.
      rcall: "none"
        -> "sent"
      rph: "render"
        -> "put"
-8. Owed by.
+10. Owed by.
      rcall: "sent"
        -> "half"
      idx: [t1 |-> TRUE, t2 |-> FALSE]
        -> [t1 |-> TRUE, t2 |-> TRUE]
-9. Owed by.
+11. Owed by.
      rcall: "half"
        -> "landed"
      page: [tag |-> "none", v |-> 0]

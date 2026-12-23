@@ -2549,10 +2549,6 @@
 			"reason": "a test seam: drops the critical wait, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~14e533 > stale",
-			"reason": "a test seam: a slot still queued when a test resets the document leaves unwatched, constant work per slot"
-		},
-		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadSlot > leave",
 			"reason": "a test seam: a slot still queued when a test resets the document stops watching its element, constant work"
 		},
@@ -12427,6 +12423,50 @@
 		{
 			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
 			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_fetch_exhausted:2~8260b4",
+			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~01532a > stale",
+			"reason": "a test seam: a slot still queued when a test resets the document leaves unwatched, constant work per slot"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > HeldSlots > holds",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > hold_slots",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > hold_slots > holds",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > give_slot",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > slots_of",
+			"reason": "a test seam, dev and rules builds only: the formal rig reads a lifetime's slots waiting and places held (packages/core/test/browser/formal-rig.ts), linear in the slots waiting"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > lent",
+			"reason": "a test seam, dev and rules builds only: counts a started slot's place out by its label for the formal rig, constant work per slot"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > lent > <anonymous>~db5511",
+			"reason": "a test seam, dev and rules builds only: counts a slot's place back in as it is released, constant work per slot"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > take_back",
+			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
+			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
 		}
 	]
 }
