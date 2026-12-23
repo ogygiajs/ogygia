@@ -11141,10 +11141,6 @@
 			"reason": "an error path: runs only when a sub-request rejects, and does nothing (the caller sees the rejection); proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/cookie-carry.ts > refused_after_answer",
-			"reason": "cold: only when anonymousVisitor()'s cookie write throws, at most once per new visitor; proven in packages/core/test/cookie-carry-parse.test.ts"
-		},
-		{
 			"id": "packages/router/src/router.ts > Stopped > constructor",
 			"reason": "an error path: once per request a guard or a load stopped; proven in packages/router/test/router-dispatch.test.ts"
 		},

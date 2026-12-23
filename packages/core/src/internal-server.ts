@@ -43,7 +43,7 @@ export {
 } from './plugin/request-scope.ts';
 export { islands_endpoint, is_islands_endpoint } from './server/endpoint.ts';
 /** The cookies a request sets, for an answer a plugin builds outside Kit's `resolve`. */
-export { CookieCarry, refused_after_answer } from './server/cookie-carry.ts';
+export { CookieCarry } from './server/cookie-carry.ts';
 /** The server's coded error, for a plugin's own failure (`code` names it; its link explains it). */
 export { OgygiaError } from './messages/server.ts';
 /** Says on the server that a part of a streamed page failed after the page went out. */
