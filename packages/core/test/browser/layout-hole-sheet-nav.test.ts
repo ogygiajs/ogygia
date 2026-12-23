@@ -77,7 +77,18 @@ async function answer_waits_on_first_page(endpoint: string, key: string): Promis
 	await new SpaRouter().navigate(new URL('/layout-hole-sheet-nav-next', location.href));
 	expect(document.querySelector('[data-next]'), 'the next page is in').not.toBeNull();
 	expect(document.querySelector('ogygia-region'), 'the layout hole stayed on screen').toBe(hole);
+	expect(sheets(), 'the sheet its answer waits for stays in the head').toHaveLength(1);
 	return hole;
+}
+
+/** The answer paints as its sheet's download ends, long before the 5 s cap on its wait. */
+async function painted_soon(hole: HTMLElement): Promise<void> {
+	await expect
+		.poll(() => hole.querySelector('[data-served]'), {
+			timeout: 1_000,
+			message: 'the answer paints once its sheet’s download ends, not at the 5 s cap'
+		})
+		.not.toBeNull();
 }
 
 beforeAll(async () => {
@@ -98,7 +109,7 @@ afterEach(async () => {
 });
 
 it_with_network_routes(
-	'a layout hole’s answer that waits for its sheet across a navigation still waits for it on the next page',
+	'a layout hole’s answer that waits for its sheet across a navigation keeps that sheet, and paints on the next page once its download ends',
 	async () => {
 		const hole = await answer_waits_on_first_page(ep('layoutnav001'), 'layout_waits');
 		await new Promise((r) => setTimeout(r, 100));
@@ -107,7 +118,7 @@ it_with_network_routes(
 			'the answer paints only once its sheet is in'
 		).toBeNull();
 		await commands.keep_downloads(SHEET);
-		await expect.poll(() => hole.querySelector('[data-served]'), { timeout: 5_000 }).not.toBeNull();
+		await painted_soon(hole);
 		expect(asked, 'the hole asked once').toBe(1);
 	}
 );
@@ -117,7 +128,7 @@ it_with_network_routes(
 	async () => {
 		const hole = await answer_waits_on_first_page(ep('layoutnav002'), 'layout_facts');
 		await commands.keep_downloads(SHEET);
-		await expect.poll(() => hole.querySelector('[data-served]'), { timeout: 5_000 }).not.toBeNull();
+		await painted_soon(hole);
 		expect(asked, 'the hole asked once').toBe(1);
 		const data = await page_data();
 		expect(data.layout_facts, 'the painted answer’s page facts are in page.data').toBe(true);

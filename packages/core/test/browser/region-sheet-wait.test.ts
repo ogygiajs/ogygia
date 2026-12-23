@@ -3,7 +3,7 @@ import { commands } from 'vitest/browser';
 import { it_with_network_routes } from './_browsers.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
-import { rootLife } from '@ogygia/machine';
+import { rootLife, STALE } from '@ogygia/machine';
 import { region_fragment } from './_html.ts';
 
 declare module 'vitest/browser' {
@@ -47,14 +47,16 @@ it_with_network_routes(
 );
 
 it_with_network_routes(
-	'a region sheet’s wait ends at once when the region it was for leaves',
+	'a region sheet’s wait ends at once with STALE when the region it was for leaves: its answer never paints',
 	async () => {
 		await commands.hold_downloads(SHEET);
 		const region = rootLife();
-		const ready = settled(region_fragment(answer, region).ready);
+		const waiting = region_fragment(answer, region).ready;
+		const ready = settled(waiting);
 		await vi.advanceTimersByTimeAsync(10);
 		expect(ready()).toBe(false);
 		region.close();
 		await expect.poll(ready).toBe(true);
+		expect(await waiting).toBe(STALE);
 	}
 );
