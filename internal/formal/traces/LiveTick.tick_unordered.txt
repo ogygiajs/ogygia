@@ -1,0 +1,43 @@
+LiveTick, with the planted bug tick_unordered: a static value paints its own HTML without comparing its order, over a newer answer at its address
+It breaks KeepsNewest.
+
+1. It starts.
+     ord = [v |-> 0, d |-> 0, addr |-> "none"]
+     at = "none"
+     dom = "in"
+     val = [v |-> 0, d |-> 0, addr |-> "none", id |-> 0, kind |-> "none"]
+     store = [a1 |-> [v |-> 0, d |-> 0, id |-> 0], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+     code = "none"
+     visits = 1
+     island = FALSE
+     islands = 0
+     face = [v |-> 0, d |-> 0, addr |-> "empty", id |-> 0]
+     live = "idle"
+     subs = [a1 |-> 0, a2 |-> 0]
+     stamps = 0
+2. Tick.
+     ord: [v |-> 0, d |-> 0, addr |-> "none"]
+       -> [v |-> 1, d |-> 2, addr |-> "a1"]
+     at: "none"
+       -> "a1"
+     val: [v |-> 0, d |-> 0, addr |-> "none", id |-> 0, kind |-> "none"]
+       -> [v |-> 1, d |-> 2, addr |-> "a1", id |-> 1, kind |-> "static"]
+     store: [a1 |-> [v |-> 0, d |-> 0, id |-> 0], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+       -> [a1 |-> [v |-> 1, d |-> 2, id |-> 1], a2 |-> [v |-> 0, d |-> 0, id |-> 0]]
+     face: [v |-> 0, d |-> 0, addr |-> "empty", id |-> 0]
+       -> [v |-> 1, d |-> 2, addr |-> "a1", id |-> 1]
+     live: "idle"
+       -> "static"
+     subs: [a1 |-> 0, a2 |-> 0]
+       -> [a1 |-> 1, a2 |-> 0]
+     stamps: 0
+       -> 1
+3. Tick.
+     ord: [v |-> 1, d |-> 2, addr |-> "a1"]
+       -> [v |-> 2, d |-> 1, addr |-> "a1"]
+     val: [v |-> 1, d |-> 2, addr |-> "a1", id |-> 1, kind |-> "static"]
+       -> [v |-> 2, d |-> 1, addr |-> "a1", id |-> 2, kind |-> "static"]
+     face: [v |-> 1, d |-> 2, addr |-> "a1", id |-> 1]
+       -> [v |-> 2, d |-> 1, addr |-> "a1", id |-> 2]
+     stamps: 1
+       -> 2
