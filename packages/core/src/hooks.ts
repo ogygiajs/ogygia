@@ -487,7 +487,7 @@ function owned(inner: Handle, first_use: () => void): Handle {
 		try {
 			response = await inner(input);
 		} catch (error) {
-			if (RULES) note_answer(input.event.request);
+			note_answer(input.event.request);
 			end_request_scope(owner);
 			throw error;
 		}

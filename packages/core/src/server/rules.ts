@@ -143,9 +143,11 @@ export function note_keyed_public_narrowed(detail: string): void {
 const passed_answer_path = new WeakSet<Request>();
 
 /** `request` passed the answer path (or its handle threw: no answer left). */
-export function note_answer(request: Request): void {
+export const note_answer: (request: Request) => void = $rules(function note_answer(
+	request: Request
+): void {
 	if (installed) passed_answer_path.add(request);
-}
+});
 
 /** `request`'s scope ended: one that read a keyed vary, was not answered through the answer path,
  *  and whose visitor did not leave, answered outside it. */

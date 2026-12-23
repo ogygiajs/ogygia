@@ -589,7 +589,7 @@ export function answer(event: RequestEvent, response: Response): Response {
 		slot.answers.set(request, m);
 	}
 	if (!m.$move('open', 'answered')) return response;
-	if (RULES) note_answer(request);
+	note_answer(request);
 	const facts = facts_of(request);
 	facts.status =
 		body_unread(request, response) && request.method !== 'HEAD' ? 304 : response.status;
