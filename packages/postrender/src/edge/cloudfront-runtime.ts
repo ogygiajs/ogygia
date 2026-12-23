@@ -224,12 +224,12 @@ export async function og_walk(
 				if (!run) break;
 				let key = og_cookie(h, s.key as string) ?? '';
 				if (s.key === 'og-vid') {
-					if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) key = '';
 					const consent =
 						s.mc === undefined ||
 						(og_cookie(h, s.mc as string) !== undefined &&
 							(s.mv === undefined || og_cookie(h, s.mc as string) === s.mv));
-					if (key !== '' && consent) vid = key;
+					if (!consent || !/^[A-Za-z0-9_-]{8,64}$/.test(key)) key = '';
+					if (key !== '') vid = key;
 				}
 				value = run(s.pure, key, now);
 				break;

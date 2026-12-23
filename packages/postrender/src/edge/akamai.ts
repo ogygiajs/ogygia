@@ -127,7 +127,7 @@ export function akamai(o: AkamaiEdgeOptions): {
 						rid: null,
 						kind: 'page',
 						depth: w.walk.length,
-						vid: w.vid?.consented ? w.vid.value : null,
+						vid: w.vid?.value ?? null,
 						purpose: header('sec-purpose') ?? null,
 						a: w.usedEntry ? (req.cookie('og-a') ?? null) : null,
 						key,

@@ -169,7 +169,7 @@ describe('the walk', () => {
 			programs: { split },
 			maxWalk: 4
 		});
-		expect(yes.vid).toMatchObject({ minted: true, consented: true });
+		expect(yes.vid).toMatchObject({ minted: true });
 	});
 	it('a sent og-vid is ignored once the consent the mint rule names no longer holds: its key is empty', async () => {
 		const p: EdgeNode = { name: 'f', sources: [pure], hash: 'h', bypass: [] };

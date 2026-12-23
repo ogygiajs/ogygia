@@ -119,7 +119,8 @@ function build(p: Params): Built {
 		id: INSTANCE,
 		holdout: { pct: p.hp * 50, revision: p.hr }
 	} as never) as unknown as Layered;
-	// (a key with no browser id: a visitor who gave no consent, so core mints none)
+	// (a key with no browser id: a visitor who gave no consent, so core mints none; a browser id
+	// is sent with the consent that keeps it)
 	instance_of(flags).test_mint = { days: 400, requires: { cookie: CONSENT } };
 	const identity = p.id === 'user' ? 'user' : 'browser';
 	const lab = flags.layer(LAYER, { lanes: 2, identity });
@@ -158,7 +159,7 @@ const OBS = new Map<string, Obs>();
 async function ask(b: Built, s: string, v: string, now: number): Promise<Decision> {
 	const t = testRequest(b.flags, {
 		visitor: s === '' ? null : { sub: s },
-		...(v === '' ? {} : { browser: v }),
+		...(v === '' ? {} : { browser: v, cookies: { [CONSENT]: 'yes' } }),
 		now
 	});
 	const d = (await b.flags.decisions(t.event, { m: b.a as never })).m as Decision;
@@ -408,6 +409,8 @@ async function origin_visit(t: State): Promise<Seen> {
 		}
 	});
 	await res.text();
+	// (the handle made last is the app's: the design's other steps decide under no mint rule)
+	handle({ vary: { owners: [MINTING.owner] } });
 	const lines = res.headers.getSetCookie().filter((line) => line.startsWith('og-vid='));
 	return {
 		minted: lines.some((line) => !line.startsWith('og-vid=;')),
