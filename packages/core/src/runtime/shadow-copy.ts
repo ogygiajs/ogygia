@@ -1,28 +1,38 @@
 import { warn } from '../messages/core.ts';
 import { closed_root_lost } from './closed-roots.ts';
-import { page_hook } from '../page-globals.ts';
+import { page_hook, type PendingShadow } from '../page-globals.ts';
 
 // @why the DOM's node constants by value, not `Node.*`: no DOM at import (test: test/morph-no-dom.test.ts › the morph loads under plain node with no DOM)
 const ELEMENT = 1;
 const FRAGMENT = 11;
 
 /**
- * A deep copy of `node` that keeps every open shadow root under it, with its children and adopted
- * sheets: `cloneNode` keeps only a `clonable` one, and a declarative root is not. The one copy of
- * server HTML the runtime makes: the morph's, and a lake's kept copy and its repaint.
+ * A deep copy of `node`, made in `doc`, that keeps every open shadow root under it, with its
+ * children and adopted sheets: `cloneNode` keeps only a `clonable` one, and a declarative root is
+ * not. The one copy of server HTML the runtime makes: the morph's, and a lake's kept copy and its
+ * repaint.
  *
  * `placed`: the copy takes `node`'s place in the page. A root the restorer restored that still
  * waits then moves what it waits for to the copy (`__og_carry`), and a host whose closed root the
- * copy loses is reported. A copy kept aside leaves both with `node`.
+ * copy loses is reported. A copy kept aside leaves both with `node`; its copy of a root that waits
+ * takes the sheets the root waits for. A sheet a copy made in another document cannot adopt (a
+ * page sheet, in the inert document an answer is parsed in) is adopted by its next copy made in the
+ * page.
  */
-export function copy_node(node: Node, placed: boolean): Node {
-	const copy = (node.ownerDocument ?? document).importNode(node, true);
+export function copy_node(
+	node: Node,
+	placed: boolean,
+	doc: Document = node.ownerDocument ?? document
+): Node {
+	const copy = doc.importNode(node, true);
 	if (node.nodeType === ELEMENT) return carry_under(node as Element, copy as Element, placed);
 	if (node.nodeType === FRAGMENT) carry_children(node as ParentNode, copy as ParentNode, placed);
 	return copy;
 }
 
 const placed_copy = (node: Node): Node => copy_node(node, true);
+/** The sheets a copy's root could not adopt in the document it was made in. */
+const unadopted = new WeakMap<ShadowRoot, CSSStyleSheet[]>();
 
 function carry_under(src: Element, dst: Element, placed: boolean): Element {
 	if (import.meta.env.DEV && placed && closed_root_lost(src))
@@ -47,10 +57,17 @@ function carry_children(src: ParentNode, dst: ParentNode, placed: boolean): void
 
 function carry_shadow(root: ShadowRoot, dst: Element, placed: boolean): Element {
 	const copy = dst.attachShadow({ mode: 'open', delegatesFocus: root.delegatesFocus });
-	for (const c of Array.from(root.childNodes)) copy.appendChild(copy_node(c, placed));
+	for (const c of Array.from(root.childNodes))
+		copy.appendChild(copy_node(c, placed, copy.ownerDocument));
+	const sheets = [
+		...(root.adoptedStyleSheets ?? []),
+		...((root as PendingShadow).__og_pending?.sheets ?? []),
+		...(unadopted.get(root) ?? [])
+	];
 	try {
-		if (root.adoptedStyleSheets.length) copy.adoptedStyleSheets = [...root.adoptedStyleSheets];
-		// oxlint-disable-next-line ogygia/no-silent-failures -- sheets made for another document; a restored root's come from the restorer's own copy (__og_carry)
-	} catch {}
+		if (sheets.length) copy.adoptedStyleSheets = sheets;
+	} catch {
+		unadopted.set(copy, sheets);
+	}
 	return dst;
 }

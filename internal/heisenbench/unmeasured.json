@@ -7821,6 +7821,14 @@
 			"reason": "rules tier only ($rules), folded out of production: hands the head deny list to the rules once per boot, constant work"
 		},
 		{
+			"id": "packages/core/src/runtime/shadow-copy.ts > carry_shadow",
+			"reason": "browser only: copies one open shadow root onto a fresh copy of its host (the unit tests' DOM shim has no shadow roots); proven in packages/core/test/browser/page-dsd-parse.test.ts, lake-copy-shadow-roots.test.ts, lake-copy-restored-roots.test.ts and apps/palaestra/e2e/router-dsd.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/shadow-copy.ts > placed_copy",
+			"reason": "browser only: the copy the restorer's __og_carry makes of each child of a restored root it moves to a placed copy, constant work besides that copy; proven in packages/rewrite/test/browser/handoff.test.ts and packages/core/test/browser/lake-copy-restored-roots.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/morph.ts > copy_attribute",
 			"reason": "constant work: one setAttribute per changed attribute, a cloned attribute node only when the engine refuses the name; the morph benches run its fast path, and packages/core/test/browser/morph-attribute-names.test.ts proves the fallback"
 		},

@@ -306,10 +306,10 @@ export function on_frozen_connect(el: HTMLElement, arm: LakeArm): boolean {
 
 			if (policy === 'cache') {
 				lake_state.settle_lake(el);
-				el.appendChild(copy_node(cached.frag, true));
+				el.appendChild(copy_node(cached.frag, true, document));
 				return true;
 			}
-			el.appendChild(copy_node(cached.frag, true));
+			el.appendChild(copy_node(cached.frag, true, document));
 			if (!cached.endpoint) {
 				lake_state.settle_lake(el);
 				arm.wake_children();
