@@ -51,6 +51,9 @@ export interface Commit<E> {
 	/** What is left of the render's freshness: the store's ttl from its read, capped by the
 	 *  earliest `changesAt` of `keys`. */
 	ttl(): number;
+	/** The store's own ttl from the read is not yet spent: what ended the render's freshness is a
+	 *  `changesAt`, not the render's time. */
+	changed(): boolean;
 	/** A node's end: the store's ttl, capped by its own vary's `changesAt`. */
 	node_ttl(name: string, value: string, at: number): number;
 	/** The ticket's fence, its marks read through `io`. */
@@ -66,7 +69,8 @@ export type BodyOut<E> =
 			readonly entry: E;
 	  }
 	| { readonly kind: 'moved' }
-	| { readonly kind: 'expired' }
+	/** `changed`: a `changesAt` ended it, not a slow render. */
+	| { readonly kind: 'expired'; readonly changed: boolean }
 	| { readonly kind: 'failed'; readonly error?: unknown };
 
 /**
@@ -78,20 +82,27 @@ export async function commit_body<E>(io: CommitIO<E>, c: Commit<E>): Promise<Bod
 	let fence = await c.fresh(io);
 	if (fence === 'unproved') return { kind: 'failed' };
 	if (fence === 'moved') return { kind: 'moved' };
-	if (c.ttl() <= 0) return { kind: 'expired' };
+	if (c.ttl() <= 0) return { kind: 'expired', changed: c.changed() };
 	const varies: (readonly [string, string])[] = [...c.walk];
 	for (const pair of c.keys) if (!varies.some(([name]) => name === pair[0])) varies.push(pair);
 	// every node on the way, the walk's own too: an evict since the walk may have taken them out
-	const absent: number[] = [];
+	const found: (VaryEntry<E> | null)[] = [];
 	for (let i = 0; i < varies.length; i++) {
 		const e = await io.get(vary_key(c.resource, varies.slice(0, i)));
 		if (e === STALE) return { kind: 'failed' };
-		if (!c.valid(e)) absent.push(i);
+		found.push(c.valid(e) ? e : null);
 	}
 	// again: the reads took time
 	const t = c.ttl();
-	if (t <= 0) return { kind: 'expired' };
+	if (t <= 0) return { kind: 'expired', changed: c.changed() };
 	const at = c.now();
+	// a node is written again when it would end before the leaf it leads to: the leaf, and its
+	// stale windows, are reachable for as long as the leaf is kept
+	const absent: number[] = [];
+	for (let i = 0; i < found.length; i++) {
+		const e = found[i]!;
+		if (e === null || (e.kind === 'node' && e.expires < at + t)) absent.push(i);
+	}
 	const planned = plan(
 		c.resource,
 		varies,

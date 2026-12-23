@@ -56,6 +56,7 @@ import { request_scope } from '../plugin/request-scope.ts';
 import { note_kept_leaf } from './rules.ts';
 import { wait_until_of } from '../plugin/server.ts';
 import { KitRequestStore } from './kit-request-store.ts';
+import { unobserved } from './read-trace.ts';
 import {
 	commit_body,
 	type BodyOut,
@@ -339,6 +340,8 @@ class Store<E> implements VaryStore<E> {
 	/** Commits refused by a move, in all; and in a row. */
 	moved = 0;
 	#streak = 0;
+	/** The flight a request opened, by the request: let go when its streamed headers leave. */
+	readonly #opened = new WeakMap<Request, VaryTicket<E>>();
 	/** Resources this process wrote or read, by id: a bulk evict returns the ones it reached. */
 	readonly #known = new Map<string, Resource>();
 	readonly #walks = flights.keyed<WalkInput<E>>()({
@@ -487,9 +490,13 @@ class Store<E> implements VaryStore<E> {
 		return out;
 	}
 
+	/** The owner's own read of the visitor (its cookie, its header) is the lookup's, never the
+	 *  render's: noted, it would make every later render of the page per-visitor. */
 	async #recompute(request: Request, name: string): Promise<string | undefined> {
 		const owner = this.#o.owner(name);
-		return owner?.recompute === undefined ? undefined : owner.recompute(request, name);
+		return owner?.recompute === undefined
+			? undefined
+			: unobserved(() => owner.recompute!(request, name));
 	}
 
 	#changes(name: string, value: string): number {
@@ -679,7 +686,9 @@ class Store<E> implements VaryStore<E> {
 						// the opener does not wait on its own flight: its ticket answers it
 						// oxlint-disable-next-line ogygia/no-silent-failures -- the flight's answer is the ticket's own outcome; joiners hear it
 						this.#walks.get({ ...input, answer: answer.promise, start: null }).then(noop, noop);
-						return { open: new VaryTicket(this, resource, r.walk, answer, owner), walk: r.walk };
+						const opened = new VaryTicket(this, resource, r.walk, answer, owner);
+						this.#opened.set(request, opened);
+						return { open: opened, walk: r.walk };
 					}
 					out = await this.#walks.get(
 						{ ...input, answer: NEVER as Promise<Outcome<E>>, start: null },
@@ -737,6 +746,15 @@ class Store<E> implements VaryStore<E> {
 		if (values.size === 0) return null;
 		const names = Object.freeze([...values.keys()]);
 		return { names, get: (name) => values.get(name) };
+	}
+
+	read(resource: Resource, walk: Walk): Promise<VaryEntry<E> | null> {
+		return this.#read(resource, vary_key(resource, walk));
+	}
+
+	/** `request`'s streamed headers left: the flight it opened lets its joiners go. */
+	headers_left(request: Request): void {
+		this.#opened.get(request)?.headers_left();
 	}
 
 	/** The body's guard: the backend, reached only while the task is live. */
@@ -837,6 +855,7 @@ class Store<E> implements VaryStore<E> {
 					t_left = Math.min(t_left, this.#changes(name, value) - now);
 				return t_left;
 			},
+			changed: () => store_ttl - (this.now() - t.read) > 0,
 			node_ttl: (name, value, at) => Math.min(store_ttl, this.#changes(name, value) - at),
 			fresh: (io) => this.fresh(t, io),
 			valid: (x): x is VaryEntry<E> => this.valid(t.resource, x)
@@ -868,6 +887,8 @@ class Store<E> implements VaryStore<E> {
 				return;
 			}
 			if (out.kind === 'expired') {
+				// (a value that ends now leaves nothing to keep: the render was not slow)
+				if (out.changed) return;
 				this.#said.once(`${this.name} outlived`, () =>
 					warn('render_outlived_ttl', { store: this.name })
 				);
@@ -981,7 +1002,7 @@ class Store<E> implements VaryStore<E> {
 			} catch (thrown) {
 				error = thrown;
 			}
-			const wait = backoffAfter(vary_mark, n);
+			const wait = mark_wait(n, this.#caps);
 			if (n >= vary_mark.attempts || this.now() - start + wait > vary_mark.deadline) return error;
 			await new Promise<void>((r) => this.scope.timeout(r, wait));
 		}
@@ -989,6 +1010,15 @@ class Store<E> implements VaryStore<E> {
 }
 
 const NEVER: Promise<never> = new Promise(noop);
+
+/** How long a refused evict mark waits before its next attempt: `vary_mark`'s backoff, and never
+ *  less than one of the key's write windows (`1000 / keyWritesPerSec`), so a backend that takes one
+ *  write a second to a key gets its retry in the next second, not in the same one (#153). */
+export function mark_wait(n: number, caps: BackendCaps): number {
+	const backoff = backoffAfter(vary_mark, n);
+	const per_sec = caps.keyWritesPerSec;
+	return per_sec === undefined || per_sec <= 0 ? backoff : Math.max(backoff, 1000 / per_sec);
+}
 
 /** What the backend evicts for `sel`: a resource by its id, a prefix of ids, tags, or the varies'
  *  tags. */
@@ -1034,6 +1064,7 @@ export type CoreVaryStore<E> = VaryStore<E> & {
 	): Promise<{ hit: E; walk: Walk } | Shared<E> | { alone: null; walk: Walk } | Stale>;
 	running(resource: Resource, walk: Walk): number;
 	flying(resource: Resource, walk: Walk): boolean;
+	headers_left(request: Request): void;
 	evicts_running(): number;
 	readonly moved: number;
 };
@@ -1055,6 +1086,8 @@ export function vary_stores(o: StoresOptions): Omit<VaryStores, 'open'> & {
 	open<E>(open: OpenStore<E>): CoreVaryStore<E>;
 	/** The open store of that name, the last opened. */
 	named(name: string): VaryStore<unknown> | undefined;
+	/** A streamed answer's headers left: every flight `request` opened lets its joiners go. */
+	headers_left(request: Request): void;
 	readonly scope: Scope;
 } {
 	const own = o.owner_scope ?? scope();
@@ -1069,6 +1102,9 @@ export function vary_stores(o: StoresOptions): Omit<VaryStores, 'open'> & {
 		},
 		named(name) {
 			return open.findLast((s) => s.name === name);
+		},
+		headers_left(request) {
+			for (const s of open) s.headers_left(request);
 		},
 		async evict(sel) {
 			const all = await Promise.all(open.map((s) => s.evict(sel)));

@@ -126,6 +126,26 @@ export interface ServerApp<Options = undefined> {
 	reads(request: Request): Reads;
 	/** The owner of `name` recomputes it for `request`, unobserved; with its carrier. */
 	recompute(request: Request, name: string): Promise<{ value?: string; carrier?: Carrier }>;
+	/** The request inputs under which the owner of `name` recomputes `value` (its `inputs`), for a
+	 *  refresh or a warm render a store makes itself; undefined when they cannot be made. */
+	inputs(
+		name: string,
+		value: string
+	):
+		| { cookies?: Readonly<Record<string, string>>; headers?: Readonly<Record<string, string>> }
+		| undefined;
+	/** A keyed vary's `og-vary` member as the answer writes it, and its source hash (the `x` an
+	 *  edge proves its key with); undefined when no owner keys it. */
+	edgeMember(name: string): { member: string; hash: string } | undefined;
+	/** The epoch ms at which the owner of `name` says `value` may stop holding on its own (its
+	 *  `changesAt`), or Infinity: a store caps a page's life at the earliest of its walk's. */
+	changesAt(name: string, value: string): number;
+	/** The owners' persist lines for `request`, asked before its answer is built: the answer then
+	 *  writes these same lines, and `facts.persisted` holds them from now on. A store that must not
+	 *  keep a render whose answer persists state asks here, after its own state is set. */
+	persisted(request: Request): RequestFacts['persisted'];
+	/** The islands endpoint's path (`handle({ endpoint })`). */
+	endpoint(): string;
 	/** An owner learned that these varies' values may have changed: every vary store evicts the
 	 *  leaves tagged with them. */
 	varyChanged(owner: VaryOwner, names: readonly string[]): Promise<void>;

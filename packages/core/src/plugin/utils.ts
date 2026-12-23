@@ -45,3 +45,6 @@ export { dedent } from '../contract/dedent.ts';
 export type { StandardSchemaV1, StandardResult, StandardIssue } from './standard-schema.ts';
 /** The stable cross-build key for a markup module's own scoped CSS. */
 export { content_css_key, content_css_key as contentCssKey } from '../contract/content.ts';
+/** A vary's `og-vary` member, and the hash of its edge sources (the `x` a proving edge returns
+ *  with its key), for a vary's carrier under the app's `VidMint`. */
+export { source_hash as sourceHash, vary_member as varyMember } from '../server/vary-member.ts';

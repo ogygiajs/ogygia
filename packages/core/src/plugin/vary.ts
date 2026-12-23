@@ -198,6 +198,10 @@ export interface VaryStore<E> {
 		resource: Resource,
 		request: Request
 	): Promise<{ readonly names: readonly string[]; get(name: string): string | undefined } | null>;
+	/** The entry at `walk` as it is now (a node or a leaf this build and host may use), read-only:
+	 *  no recompute, no flight, no write; null when there is none. An edge's node read and
+	 *  `explain` ask here. */
+	read(resource: Resource, walk: Walk): Promise<VaryEntry<E> | null>;
 	evict(sel: EvictSel): Promise<readonly Resource[]>;
 }
 

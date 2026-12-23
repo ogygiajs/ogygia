@@ -69,7 +69,8 @@ import {
 	render_page_version
 } from './server/render-page.ts';
 import { set_source_recorder } from './source.ts';
-import { building, dev } from '$app/env';
+import { building, dev, version } from '$app/env';
+import { app_stores, set_store_build } from './server/app-stores.ts';
 import { kit_asset, set_asset_request_reader } from './kit-paths.ts';
 import { sign, verify, secret_has_min_entropy, MIN_SECRET_BYTES } from './server/hmac.ts';
 import { note_cache_control } from './server/cache-control.ts';
@@ -512,6 +513,8 @@ class OgygiaHandle {
 	readonly #unbuilt_said = say({ max: 1 });
 	/** The app's plugins, with the page store's (`postrender`) last when it was given. */
 	readonly #plugins: readonly LivePlugin[];
+	/** The page store's place in `#plugins`, or -1 when none was given. */
+	readonly #store_at: number;
 	readonly #registry: OwnerRegistry;
 
 	#check_handoff(): void {
@@ -561,6 +564,9 @@ class OgygiaHandle {
 				)
 			: null;
 		this.#plugins = live === null ? plugins : [...plugins, ...live.plugins];
+		this.#store_at = live === null ? -1 : this.#plugins.length - 1;
+		// (every vary store's entries are written for this build and valid only in it)
+		set_store_build(version);
 		const owners = (options.vary?.owners ?? []).map((handle) => {
 			const owner = owner_of(handle);
 			if (owner === undefined)
@@ -876,9 +882,27 @@ class OgygiaHandle {
 			facts.appCacheControl = event.isRemoteRequest
 				? KIT_DEFAULT
 				: response.headers.get('cache-control');
-			let out = response;
+			// with a page store wired, a streamed page reaches the plugins' stage whole (its document,
+			// then a resolve script per promise as it settles): the store keeps the bytes that went out
+			// once the stream closed whole. Without one, the stream is made after the stage, as before
+			const streams = HAS & F_PAGE && bag.deferred !== null && bag.deferred.length > 0;
+			const first =
+				streams && this.#store_at !== -1
+					? stream_page_deferred(
+							request_scope(event.request),
+							response,
+							bag.deferred!,
+							bag.defer_next_id,
+							bag.seed_reducers ?? undefined,
+							event.url.pathname,
+							facts
+						)
+					: response;
+			let out = first;
 			for (let i = 0; i < ctxs.length; i++)
 				out = (await this.#plugins[i].def.response?.(ctxs[i], out)) ?? out;
+			// (its headers leave now: a store's flight lets its joiners go, each to render for itself)
+			if (streams) app_stores().headers_left(event.request);
 			if (out !== response) return out;
 			// Stream captured `$page.data` promises into islands (csr=false, real browser load). The doc
 			// — with the pending seed + resolve-global bootstrap — is fully built now (transformPageChunk
@@ -910,12 +934,23 @@ class OgygiaHandle {
 		// of signed region calls and flush each as an out-of-order frame in one response.
 		const islands = this.#islands;
 		if (!islands) return this.#unbuilt();
-		const answer =
-			event.request.method.toUpperCase() === 'POST'
-				? await islands.render_batch(event)
-				: await islands.render_region(event);
+		const post = event.request.method.toUpperCase() === 'POST';
+		// a hole (one GET) passes the page store's stages, with request kind `hole`: only when a page
+		// store is wired, so an app without one gets the same answer
+		const at = post ? -1 : this.#store_at;
+		const store = at === -1 ? null : this.#plugins[at]!.def;
+		if (store !== null) {
+			if (islands.sealed(event)) facts.private = true;
+			const stored = await store.page?.(ctxs[at]!);
+			if (stored) return stored;
+		}
+		const answer = post ? await islands.render_batch(event) : await islands.render_region(event);
 		note_region_answer(event.url.pathname, answer, event.url.searchParams.has('smax'));
-		return answer;
+		if (store === null) return answer;
+		// (a hole's fixed `no-store` is core's stamp, not the app's word: the verdict decides)
+		const cc = answer.headers.get('cache-control');
+		facts.appCacheControl = cc === 'no-store' ? null : cc;
+		return (await store.response?.(ctxs[at]!, answer)) ?? answer;
 	}
 
 	async #pass_document(
