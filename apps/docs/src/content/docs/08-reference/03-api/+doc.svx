@@ -345,6 +345,14 @@ A budget per client address on the region endpoint: `{ max: 60, windowMs: 60_000
 
 The client address is what your adapter gives (`event.getClientAddress()`). Behind a reverse proxy or a load balancer, tell the adapter which header holds the visitor's address (adapter-node: `ADDRESS_HEADER`, with `XFF_DEPTH` for `X-Forwarded-For`). Otherwise every visitor shares the proxy's budget, and the server warns once with [`rate_limit_shared_address`](/e/rate_limit_shared_address).
 
+To size `max`, count how many holes one address asks for in a window:
+
+```txt
+max ≥ holes per page view × page views per window × people behind one address
+```
+
+A page with 6 holes, viewed 5 times a minute by someone browsing fast, is 30 holes a minute for one person. An office or a mobile carrier puts many people behind one public address, and the server can't tell that address from a single visitor, so nothing warns about it. Leave room for them. Holes that arrive together in one batch request still count one each, so batching doesn't save budget. A hole the browser or a CDN answers from its cache never reaches the server, and costs nothing.
+
 ### sessionCookie {#ogygiavite-sessioncookie}
 
 The name of a cookie to seal into every hole's signature: `false` by default. With it set, a copied hole URL fails without the visitor's cookie. Prerendered holes and holes rendered with no such cookie stay unbound, and a bound hole never renews.
