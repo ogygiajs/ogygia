@@ -7,7 +7,8 @@
  * lists the functions that have neither and, with `--base`, fails on the NEW ones only: functions
  * the base commit does not have. Functions that were unmeasured before are listed, not failed.
  *
- *   1. count every bench file (Heisenbench `run`): the functions a bench runs
+ *   1. count every bench file (Heisenbench `run`): the functions a bench runs (a bench file that
+ *      writes no report, or a case that throws, fails the gate)
  *   2. list every function of packages/<pkg>/src (Heisenbench `inventory`), and the ones no bench ran
  *   3. run each package's node tests with the input recorder on (record.ts) for those functions
  *   4. replay the recorded inputs (Heisenbench `replay`): the output must come back the same
@@ -21,9 +22,9 @@
  * sits in, never a file alone.
  *
  * With `--base`, the gate runs only what can change its verdict (./scope.ts): the inventories
- * first; then the bench files whose module graph reads a changed file (a case that throws fails the
- * gate) or runs the file of a function it checks (each new function no exemption names and every
- * contracted function); then the node tests of the packages whose graph runs those files, recording
+ * first; then the bench files whose module graph reads a changed file (one that writes no report,
+ * or a case that throws, fails the gate) or runs the file of a function it checks (each new function
+ * no exemption names and every contracted function); then the node tests of the packages whose graph runs those files, recording
  * those functions alone; then the gate step, always. A change the graph cannot place (the lockfile,
  * a root config) or one to a file the gate's own run loads runs everything, and so does `--full`,
  * which also lists every function that was unmeasured before (every push to main, the weekly run and
@@ -74,7 +75,13 @@ import {
 	REPO_ROOT
 } from './heisenbench.ts';
 import { gate_markdown, ids_gate, type Exemption, type GateReport } from './stale.ts';
-import { failed_cases, failed_cases_md } from './failed-cases.ts';
+import {
+	error_of,
+	failed_cases,
+	failed_cases_md,
+	no_report_md,
+	type NoReport
+} from './failed-cases.ts';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { read_ledger_file } from '../../sim/src/ledger-json.ts';
 import { unmirror } from './unmirror.ts';
@@ -427,31 +434,45 @@ function run_logged(
 	});
 }
 
-/** Counts `files` (bench files), side by side; returns the reports they wrote. */
-async function run_benches(files: readonly string[]): Promise<string[]> {
+/** What a bench run left: the reports written, and each bench file that wrote none. */
+type BenchRuns = { reports: string[]; missing: NoReport[] };
+
+/** Counts `files` (bench files), side by side. */
+async function run_benches(files: readonly string[]): Promise<BenchRuns> {
 	const reports: (string | null)[] = files.map(() => null);
+	const missing: (NoReport | null)[] = files.map(() => null);
 	await in_parallel(
 		files.map((file, i) => async () => {
 			const rel = relative(REPO_ROOT, file);
 			const report = join(out, 'bench', `${i}.json`);
 			mkdirSync(join(out, 'bench'), { recursive: true });
+			const log_file = join(out, 'logs', `bench-${i}.log`);
 			const status = await run_logged(
 				process.execPath,
 				['--no-warnings', CLI, 'run', rel, '--root', '.', '--out', report],
 				{
 					cwd: REPO_ROOT,
 					env: { ...process.env, NODE_OPTIONS: node_options },
-					log_file: join(out, 'logs', `bench-${i}.log`)
+					log_file
 				}
 			);
 			if (existsSync(report)) {
 				reports[i] = report;
 				log(`bench ${rel}${status === 0 ? '' : ` (exited ${status})`}`);
-			} else log(`bench ${rel} produced no report; its functions count as not run by a bench`);
+				return;
+			}
+			const error = error_of(readFileSync(log_file, 'utf8'));
+			missing[i] = { file: rel, status, error, log: shown(log_file) };
+			log(`bench ${rel} wrote no report (exited ${status}): ${error}`);
 		}),
 		JOBS
 	);
-	return reports.filter((r): r is string => r !== null);
+	const runs = {
+		reports: reports.filter((r): r is string => r !== null),
+		missing: missing.filter((m): m is NoReport => m !== null)
+	};
+	log(`${runs.reports.length} of ${files.length} bench files wrote a report`);
+	return runs;
 }
 
 /** Runs the node tests of `packages` (folder names), side by side, recording `targets`' functions. */
@@ -544,13 +565,14 @@ const NO_REPORT = `${dedent`
 	The gate step wrote no report: its error is in the log.
 `}\n`;
 
-/** The gate's lines for the bench cases that threw in `reports`, and whether any did. */
-function threw_of(reports: readonly string[]): { md: string; any: boolean } {
-	const threw = failed_cases(reports.map((r) => JSON.parse(readFileSync(r, 'utf8'))));
+/** The gate's lines for the bench files of `runs` that wrote no report and the cases that threw,
+ *  and whether there are any (they fail the gate). */
+function failures_of(runs: BenchRuns): { md: string; any: boolean } {
+	const threw = failed_cases(runs.reports.map((r) => JSON.parse(readFileSync(r, 'utf8'))));
 	for (const c of threw) log(`bench case threw: ${c.file} › ${c.name}`);
 	return {
-		md: threw.length ? failed_cases_md(threw) : '',
-		any: threw.length > 0
+		md: no_report_md(runs.missing) + failed_cases_md(threw),
+		any: threw.length > 0 || runs.missing.length > 0
 	};
 }
 
@@ -673,8 +695,9 @@ if (scope && 'benches' in scope) {
 		writeFileSync(join(out, 'plan.json'), `${JSON.stringify(shown_plan, null, '\t')}\n`);
 		process.exit(0);
 	}
-	const reports = await run_benches(picked.benches);
-	const threw = threw_of(reports);
+	const runs = await run_benches(picked.benches);
+	const { reports } = runs;
+	const threw = failures_of(runs);
 	inventory_now(reports);
 	const targets_file = join(out, 'targets.json');
 	const targets = JSON.parse(readFileSync(targets_file, 'utf8')) as Record<string, string[]>;
@@ -726,7 +749,8 @@ if (scope && 'benches' in scope) {
 }
 
 // The full run: every bench file, every package's node tests
-const reports = await run_benches(bench_packages().flatMap((p) => p.files));
+const runs = await run_benches(bench_packages().flatMap((p) => p.files));
+const { reports } = runs;
 const inventory = inventory_now(reports);
 const targets = join(out, 'targets.json');
 
@@ -766,5 +790,5 @@ if (existsSync(skipped)) {
 if (values.base) gate_args.push('--base-inventory', await base_inventory_of(values.base));
 const gate_status = heisenbench_cli(gate_args);
 const view = gate_view(false);
-const threw = threw_of(reports);
+const threw = failures_of(runs);
 finish(view.md + threw.md, gate_status !== 0 || view.unmatched > 0 || threw.any ? 1 : 0);
