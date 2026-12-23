@@ -60,26 +60,47 @@ async function on_busy_threadpool<T>(f: () => Promise<T>): Promise<T> {
 const store = (o: Parameters<typeof postrender>[0] = {}) =>
 	postrender({ backend: memory({ maxBytes: 1 << 20 }), header: true, ...o });
 
+/**
+ * A page store that says each outcome in `said`, and `landed(k)`, which settles once `k` pages are
+ * in its backend. A stored outcome is said when the write starts; the next request sees the page
+ * only once the write lands.
+ */
+function watched(o: Parameters<typeof postrender>[0] = {}) {
+	const said: PostrenderTrace[] = [];
+	const backend = memory({ maxBytes: 1 << 20 });
+	let puts = 0;
+	let waits: { k: number; done: () => void }[] = [];
+	const put: typeof backend.put = async (...args) => {
+		const kept = await backend.put(...args);
+		puts++;
+		for (const w of waits) if (puts >= w.k) w.done();
+		waits = waits.filter((w) => puts < w.k);
+		return kept;
+	};
+	const plugin = store({ ...o, backend: { ...backend, put }, observe: (t) => void said.push(t) });
+	const landed = (k = 1): Promise<void> =>
+		puts >= k ? Promise.resolve() : new Promise((done) => void waits.push({ k, done }));
+	return { plugin, said, landed };
+}
+
 describe('streamed pages', () => {
 	it('a streamed page that closed whole is stored after its request scope ended, and its first answer is never granted', async () => {
 		let n = 0;
-		const traces: PostrenderTrace[] = [];
-		const a = app({ postrender: store({ observe: (t) => traces.push(t) }) }, (event) =>
-			stream_page(event, `late ${++n}`)
-		);
+		const w = watched();
+		const a = app({ postrender: w.plugin }, (event) => stream_page(event, `late ${++n}`));
 		const first = await a.serve('/s');
 		expect(first.response.headers.get('x-ogygia-postrender')).toBe('refused:streamed');
 		expect(first.response.headers.get('cache-control') ?? '').not.toMatch(/public|s-maxage/);
 		expect(first.body).toContain('shell late 1');
 		expect(first.body).toContain(STORED_DOCUMENT_META);
-		await idle();
+		await w.landed(1);
 		const second = await a.serve('/s');
 		expect(second.response.headers.get('x-ogygia-postrender')).toBe('hit');
 		expect(second.body).toBe(first.body);
 		expect(second.response.headers.get('content-length')).toBe(null);
 		expect(second.response.headers.get('etag')).toMatch(/^"/);
 		expect(n).toBe(1);
-		expect(traces.map((t) => t.outcome)).toEqual(['stored', 'hit']);
+		expect(w.said.map((t) => t.outcome)).toEqual(['stored', 'hit']);
 	});
 
 	it('a stream an error card went out in is never kept', async () => {
@@ -97,8 +118,8 @@ describe('streamed pages', () => {
 	it('a stream whose visitor left is stopped, and nothing is kept', async () => {
 		let n = 0;
 		const go = Promise.withResolvers<void>();
-		const traces: PostrenderTrace[] = [];
-		const a = app({ postrender: store({ observe: (t) => traces.push(t) }) }, (event) =>
+		const w = watched();
+		const a = app({ postrender: w.plugin }, (event) =>
 			stream_page(event, `late ${++n}`, n === 1 ? { go: go.promise } : {})
 		);
 		const left = await a.serve('/s', { unread: true });
@@ -107,7 +128,7 @@ describe('streamed pages', () => {
 		await reader.cancel();
 		go.resolve();
 		await idle();
-		expect(traces.map((t) => [t.outcome, t.code])).toEqual([['refused', 'stream_left']]);
+		expect(w.said.map((t) => [t.outcome, t.code])).toEqual([['refused', 'stream_left']]);
 		const next = await a.serve('/s');
 		expect(next.response.headers.get('x-ogygia-postrender')).toBe('refused:streamed');
 		expect(n).toBe(2);
@@ -115,14 +136,13 @@ describe('streamed pages', () => {
 
 	it('a streamed page whose leaf expired is stored again by the next whole stream', async () => {
 		let n = 0;
-		const a = app({ postrender: store({ fresh: { ttl: 10, sie: 0 } }) }, (event) =>
-			stream_page(event, `late ${++n}`)
-		);
+		const w = watched({ fresh: { ttl: 10, sie: 0 } });
+		const a = app({ postrender: w.plugin }, (event) => stream_page(event, `late ${++n}`));
 		await a.serve('/s');
-		await idle();
+		await w.landed(1);
 		vi.setSystemTime(T0 + 11_000);
 		await a.serve('/s');
-		await idle();
+		await w.landed(2);
 		const hit = await a.serve('/s');
 		expect(hit.response.headers.get('x-ogygia-postrender')).toBe('hit');
 		expect(hit.body).toContain('late 2');
@@ -130,15 +150,14 @@ describe('streamed pages', () => {
 
 	it('on a busy threadpool, a streamed page whose leaf expired is stored again by the next whole stream', async () => {
 		let n = 0;
-		const a = app({ postrender: store({ fresh: { ttl: 10, sie: 0 } }) }, (event) =>
-			stream_page(event, `late ${++n}`)
-		);
+		const w = watched({ fresh: { ttl: 10, sie: 0 } });
+		const a = app({ postrender: w.plugin }, (event) => stream_page(event, `late ${++n}`));
 		await on_busy_threadpool(async () => {
 			await a.serve('/s');
-			await idle();
+			await w.landed(1);
 			vi.setSystemTime(T0 + 11_000);
 			await a.serve('/s');
-			await idle();
+			await w.landed(2);
 			const hit = await a.serve('/s');
 			expect(hit.response.headers.get('x-ogygia-postrender')).toBe('hit');
 			expect(hit.body).toContain('late 2');
