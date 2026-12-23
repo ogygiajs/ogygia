@@ -718,6 +718,31 @@ describe('postrender/registry', () => {
 		warn.mockRestore();
 	});
 
+	it('a put that fails and then lands after its take-back, for a render a publish made stale, leaves no page stored on Valkey (#3089)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const server = fake_valkey();
+		const landing = Promise.withResolvers<void>();
+		let late: Promise<unknown> | null = null;
+		const store = new ValkeyStore({
+			...server,
+			async eval(script, ...rest) {
+				if (late !== null) return server.eval!(script, ...rest);
+				late = landing.promise.then(() => server.eval!(script, ...rest));
+				throw new Error('the client timed out; the put is still on its way to the server');
+			}
+		});
+		const runtime = install({ store });
+		const flight = open('/p/');
+		const write = store_render(runtime, '/p/', page_entry(), { ttl: 10, tags: ['s:t'] }, flight);
+		await invalidate_tags(['s:t'], runtime);
+		expect(await write).toBe('not-kept');
+		flight.settle({ stored: null });
+		landing.resolve();
+		await late;
+		expect(await store_get(runtime, '/p/')).toBeNull();
+		warn.mockRestore();
+	});
+
 	it('store failures never throw through store_get/put', async () => {
 		const runtime = install({
 			store: {
