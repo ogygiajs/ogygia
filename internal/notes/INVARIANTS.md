@@ -257,7 +257,7 @@ a kept island’s live query then freezes and its next read throws (#817,
 
 ## LIVE-ORDER — a static held region shows the frame store's answer, recorded as it paints
 
-**What:** A static held region (`packages/core/src/runtime/live-program.ts`) shows what the frame store holds at its address, as the store orders it, and records what it shows in the step that paints it: a paint that never lands (the region left while its answer waited on a stylesheet, or another paint took over) records nothing, so that answer paints when it next reaches the region (put back, or the next write).
+**What:** A static held region (`packages/core/src/runtime/live-program.ts`) shows what the frame store holds at its address, as the store orders it, and records what it shows in the step that paints it (a baked region's first tick records the value it was served with, which the server already painted): a paint that never lands (the region left while its answer waited on a stylesheet, or another paint took over) records nothing, so that answer paints when it next reaches the region (put back, or the next write).
 
 **Why:** The store's order is not transitive when versioned and unversioned answers mix, so a region follows the store instead of judging answers itself. A record written before its paint lands names an answer the page never got, and the region skips that answer until the store moves past it (#3100).
 
