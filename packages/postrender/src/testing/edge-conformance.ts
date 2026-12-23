@@ -4,6 +4,7 @@
  * pieces (the edge proof, the key proof, node answers, `og-chain`, the target's grant): a page `/u`
  * that reads nothing, and a page `/p` that reads one vary from the cookie `v`.
  */
+import { clock } from '@ogygia/machine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { boundKey, edgeKey } from '../edge/key.ts';
 import { parseLogRecord } from '../edge/record.ts';
@@ -74,7 +75,7 @@ function stand_in(target: EdgeTarget, endpoint: string) {
 			);
 		const ok = (await prove_key(e.key, { resource: url.pathname, walk, hashes })).ok;
 		if (ok) {
-			const now = Date.now();
+			const now = clock.wall();
 			const base = {
 				resource: { host: url.host, path: url.pathname } as never,
 				until: Infinity,

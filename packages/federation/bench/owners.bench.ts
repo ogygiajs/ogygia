@@ -50,9 +50,10 @@ bench(
 				for (let i = 0; i < n; i++) {
 					const path = `/p${i % 5}`;
 					const first = peer.doc(path, '');
-					if (i % 3 === 0) peer.drop('all'); // a thaw lands while it is out
+					// a thaw lands while it is out
+					const thaw = i % 3 === 0 ? peer.drop('all') : undefined;
 					const second = peer.doc(path, '');
-					const [a, b] = await Promise.all([first, second]);
+					const [a, , b] = await Promise.all([first, thaw, second]);
 					read += a.body.length + b.body.length;
 				}
 				return read;

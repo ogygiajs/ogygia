@@ -63,6 +63,7 @@ import { deploy, written_key, type Deploy, type SnapshotLeaf } from './deploy.ts
 import {
 	NO_CACHE,
 	boundKey,
+	by_name,
 	edgeKey,
 	normalize_prefix,
 	parseKey,
@@ -1997,7 +1998,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			const name = batch.target;
 			const was = views_of.get(name);
 			const matched = gap === null ? null : gap.matched();
-			const sum = { ...(was?.dropped ?? {}) };
+			const sum = { ...was?.dropped };
 			for (const [k, v] of Object.entries(dropped) as [ViewDrop, number][])
 				sum[k] = (sum[k] ?? 0) + v;
 			views_of.set(name, {
@@ -2065,7 +2066,7 @@ function walk_of(facts: RequestFacts): Walk {
 function hole_id(params: URLSearchParams): string {
 	const signed = [...params]
 		.filter(([k]) => k !== 'exp' && k !== 'sig' && k !== 'k' && k !== 'renew')
-		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+		.sort(([a], [b]) => by_name(a, b));
 	return `${params.get('id') ?? ''}#${fnv1a64(JSON.stringify(signed)).toString(36)}`;
 }
 

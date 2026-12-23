@@ -6,6 +6,7 @@
  */
 import { VID_COOKIE, vidLine } from '@ogygia/core/edge-cookie';
 import type { VaryOwner } from '@ogygia/core/plugin';
+import { clock } from '@ogygia/machine';
 import { describe, expect, it } from 'vitest';
 import { boundKey, edgeKey, parseKey } from '../edge/key.ts';
 import { walk, type EdgeNodeSource, type EntryReader, type Interpreter } from '../edge/walk.ts';
@@ -70,7 +71,7 @@ export function differential(o: DifferentialOptions): void {
 					'differential: pass `varies`, the full names of the varies to compare (a vary owner does not list its own)'
 				);
 			const r = rng(o.seed);
-			const now = Date.now();
+			const now = clock.wall();
 			for (const name of o.varies) {
 				const owner = o.owners.find((w) => name.startsWith(w.prefix));
 				if (!owner) throw new TypeError(`differential: no owner's prefix covers ${name}`);
