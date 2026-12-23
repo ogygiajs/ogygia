@@ -179,6 +179,20 @@ const REQUEST_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/server/islands-endpoint.ts'
 ]);
 
+/** The code the page retry rig (PageRetry) drives: the retries of a page's holes. Its walks from
+ *  where each planted bug forks and its walks told apart run only in `formal-rig`, so a change to it
+ *  runs that job too. */
+const PAGE_RETRY_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/core/src/runtime/hole-retries.ts'
+]);
+
+/** The code the page lookup rig (PageLookup) drives past the server rig's: the lookup's data request
+ *  and its place. Its walks from where each planted bug forks and its walks told apart run only in
+ *  `formal-rig`, so a change to it runs that job too. */
+const PAGE_LOOKUP_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/core/src/server/page-facts.ts'
+]);
+
 /** The code the router's rigs (Navigation, History, HistoryPlace, SoftRefresh, FormContinuity,
  *  PageSheets) drive: Navigation's walks from where each planted bug forks, and all of the other
  *  five's walks, run only in `formal-rig`, so a change to it runs that job too. PageSheets walks
@@ -256,10 +270,11 @@ const CONTENT_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/content/src/factory.ts'
 ]);
 
-/** The code postrender's rigs (EdgeWalk, KvsPublish, StoredPage, PageFresh) and core's View rig
- *  drive: the edge walk, the key grammar, the wire formats, origin's side of the edge, the purges,
- *  the KeyValueStore publisher, the Cloudflare half, the page store's lookup, write and freshness
- *  over core's vary store, and the log receiver with the record it reads. Their walks
+/** The code postrender's rigs (EdgeWalk, KvsPublish, StoredPage, PageFresh, TagIndex) and core's
+ *  View rig drive: the edge walk, the key grammar, the wire formats, origin's side of the edge, the
+ *  purges, the KeyValueStore publisher, the Cloudflare half, the page store's lookup, write and
+ *  freshness over core's vary store, the log receiver with the record it reads, and the Valkey and
+ *  Workers KV backends' tag indexes with the keyspace fake they run on. Their walks
  *  from where each planted bug forks and their walks told apart run only in `formal-rig`, so a
  *  change to it runs that job too. */
 const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
@@ -278,7 +293,10 @@ const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/postrender/src/page-backend.ts',
 	'packages/postrender/src/fresh.ts',
 	'packages/postrender/src/views.ts',
-	'packages/postrender/src/edge/record.ts'
+	'packages/postrender/src/edge/record.ts',
+	'packages/postrender/src/backends/redis.ts',
+	'packages/postrender/src/backends/cloudflare-kv.ts',
+	'packages/postrender/test/redis-fake.ts'
 ]);
 
 /** The code the late stream's rig (LateStream) drives: the router's streamed page, the router that
@@ -303,7 +321,7 @@ const LATE_STREAM_RIG_CODE: ReadonlySet<string> = new Set([
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
- *  the server rig's, the batch stream rig's, the hydrate drain rig's, the vary tree rig's, the request model's rigs', the router rig's, the devtools dock rig's, the
+ *  the server rig's, the batch stream rig's, the hydrate drain rig's, the page retry rig's, the page lookup rig's, the vary tree rig's, the request model's rigs', the router rig's, the devtools dock rig's, the
  *  federation rig's, the flags rig's, the image build end rig's, the content collection rig's,
  *  postrender's rigs' and the late stream rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
@@ -316,6 +334,8 @@ function formal_rig_input(f: string): boolean {
 		SERVER_RIG_CODE.has(f) ||
 		BATCH_RIG_CODE.has(f) ||
 		HYDRATE_RIG_CODE.has(f) ||
+		PAGE_RETRY_RIG_CODE.has(f) ||
+		PAGE_LOOKUP_RIG_CODE.has(f) ||
 		VARY_RIG_CODE.has(f) ||
 		REQUEST_RIG_CODE.has(f) ||
 		ROUTER_RIG_CODE.has(f) ||

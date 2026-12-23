@@ -63,7 +63,7 @@ export interface Rig {
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
- *  Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
+ *  Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
  *  KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
@@ -142,6 +142,12 @@ function batch_stream_rests(s: Readonly<Record<string, unknown>>): boolean {
 function late_stream_rests(s: Readonly<Record<string, unknown>>): boolean {
 	const reg = s.reg as string[];
 	return s.st !== 'streaming' && s.pg !== 'running' && reg.every((r) => r !== 'pending');
+}
+
+/** TagIndex: no GET out, no clear's take out and no evict again out. */
+function tag_index_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const pph = s.pph as string[];
+	return s.rph === 'idle' && s.bph === 'none' && pph.every((p) => p === 'idle' || p === 'done');
 }
 
 /** QueueRules: every job pushed, no start running and no resume due at once: nothing of the
@@ -1809,7 +1815,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Lock',
 		code: ['packages/machine/src/lock.ts'],
-		states: 7084,
+		states: 10846,
 		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
 		invariants: [
 			'Exclusive',
@@ -1858,7 +1864,24 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged: MACHINE_UNRIGGED
+		rig: {
+			sizes: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '3', MaxAsks: '3' },
+			bug_sizes: {
+				take_while_held: { MaxTokens: '4' },
+				abort_keeps_ask: { MaxTokens: '4' },
+				token_reused: { MaxTokens: '4' },
+				free_any: { MaxTokens: '4' },
+				free_no_handoff: { MaxTokens: '4' },
+				lifo: { MaxTokens: '4' }
+			},
+			rests: () => true,
+			test: 'packages/machine/test/formal-lock.node.test.ts',
+			apart: 'packages/machine/test/formal-lock-apart.node.test.ts',
+			unseen: {
+				free_refused_while_waited:
+					"it only takes a step away (the holder's free while others wait), so the design with it takes no step the design without it does not: the rig walks every step of the design, so code that refuses that free differs on the rig's own walks, where the holder frees with waiters"
+			}
+		}
 	},
 	{
 		name: 'Mailbox',
@@ -2212,16 +2235,23 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/region-machines.ts',
 			'packages/core/src/server/view.ts'
 		],
-		states: 11183,
+		states: 15813,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',
-			MaxFetches: '2',
+			MaxFetches: '3',
 			MaxTries: '2',
 			MaxArrivals: '1'
 		},
-		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold', 'ViewPerVisitor', 'SeenDedupes'],
-		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'RefusalStays', 'ToldOnlyItsOwn'],
+		invariants: [
+			'NoRetryOverAnswer',
+			'LeftAtRest',
+			'FailureTold',
+			'FailsOnlyUnanswered',
+			'ViewPerVisitor',
+			'SeenDedupes'
+		],
+		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'ToldOnlyItsOwn'],
 		liveness: ['Settles'],
 		bugs: [
 			{
@@ -2255,11 +2285,6 @@ export const MODELS: readonly Model[] = [
 				what: "a failed fetch waits for the page's try, but the page's wait never ends (no try, no give-up), so the hole waits for ever"
 			},
 			{
-				name: 'refusal_forgotten',
-				breaks: 'RefusalStays',
-				what: 'an address that refused is asked again: a hole there later fetches it instead of being refused at once'
-			},
-			{
 				name: 'fail_untold',
 				breaks: 'FailureTold',
 				what: 'a hole out of tries fails without a word'
@@ -2270,9 +2295,19 @@ export const MODELS: readonly Model[] = [
 				what: 'a fetch that fails after the hole left, or was re-minted, still says its failure'
 			},
 			{
+				name: 'refusal_fails_answer',
+				breaks: 'FailsOnlyUnanswered',
+				what: 'a refetch refused with an answer on screen fails the hole and tells holeFailed, though its answer came (#3044)'
+			},
+			{
 				name: 'refused_keeps_fetching',
 				breaks: DEADLOCK,
 				what: 'a refused answer leaves the hole fetching with no fetch out, so it never fails or retries'
+			},
+			{
+				name: 'put_back_retry_lost',
+				breaks: 'Settles',
+				what: "a hole put back with an old address's answer, whose fetch failed, is not tried again when the page's try comes: it stays retrying (#3066)"
 			},
 			{
 				name: 'view_in_capability',
@@ -2286,13 +2321,38 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand (#2462). Its view bugs are the server's half, held by tests until that rig lands: the view id is the browser's `x-ogygia-view` header, never a capability field (`capability_query`'s fields, endpoint.ts), and a hole's view leaves out the varies its signed `seen` names (packages/core/test/hole-seen.test.ts)"
+		unread: {
+			'HolePromise!RefusalStays':
+				"a refusal stays at its address only until a caller hears it (frame-store.ts `ensure`, #1752): every fetch here is the hole's own, heard by it or called off with it, so none stays; the page's early start, which nobody heard yet, is test/browser/early-holes.test.ts's"
+		},
+		rig: {
+			sizes: {
+				Addresses: '{"a1", "a2"}',
+				MaxVisits: '2',
+				MaxFetches: '3',
+				MaxTries: '3',
+				MaxArrivals: '1'
+			},
+			rests: (s) =>
+				s.current === 0 &&
+				s.hole !== 'retrying' &&
+				Object.values(s.fetch as Record<string, { state: string }>).every((f) => f.state !== 'out'),
+			test: 'packages/core/test/browser/formal-region-hole.test.ts',
+			apart: 'packages/core/test/browser/formal-region-hole-apart.test.ts',
+			unseen: {
+				retry_timer_lost:
+					"the rig gives the page's try by hand, so a page whose try never comes is not one it sees (the model holds it, by Settles)",
+				view_in_capability:
+					"the hole's capability is the server's mint, which the rig writes itself, and the runtime sends what it holds: the view id stays out of it on the server (test/hole-seen.test.ts › a hole minted on a page that read no keyed vary carries the capability it did before), and the view the server takes is the browser's header (test/view.test.ts › a hole's view leaves out the varies its capability's seen names, and carries the browser's view id)",
+				seen_dropped:
+					"the hole's `seen` is in the capability the server mints, which the rig writes itself: held by test/hole-seen.test.ts › a hole minted after a keyed read carries seen, signed, and its view leaves those varies out"
+			}
+		}
 	},
 	{
 		name: 'PageRetry',
 		code: ['packages/core/src/runtime/hole-retries.ts'],
-		states: 28905,
+		states: 30095,
 		constants: { N: '3', Attempts: '3', Budget: '2' },
 		invariants: ['BudgetOnlyForFailed', 'CountsOnlyWhatWasSent', 'LetGoTogether'],
 		properties: [],
@@ -2325,8 +2385,16 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"no rig drives the page's retries along this design yet: its `today` is read from hole-retries.ts by hand (#2462)"
+		rig: {
+			sizes: { N: '2', Attempts: '3', Budget: '3' },
+			rests: () => true,
+			test: 'packages/core/test/formal-page-retry.test.ts',
+			apart: 'packages/core/test/formal-page-retry-apart.test.ts',
+			unseen: {
+				try_timer_lost:
+					"it only takes the page's try away, so the design with it takes no step the design without it does not: the rig compares the page's timer at every step (one while it waits), so code that set none differs on the rig's own walks"
+			}
+		}
 	},
 	{
 		name: 'HydrateDrain',
@@ -2829,8 +2897,18 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			"no rig drives the page lookups yet: each lookup's deadline and each load's write-off are timers on one clock, so a test cannot fire one without the others in the order the design picks; render-page-bounded.test.ts holds the orders time allows, and `today` is read from render-page.ts by hand"
+		rig: {
+			sizes: { N: '3', Max: '1' },
+			rests: () => true,
+			test: 'packages/core/test/formal-page-lookup.test.ts',
+			apart: 'packages/core/test/formal-page-lookup-apart.test.ts',
+			unseen: {
+				no_deadline:
+					"it only takes the deadline's step away, and a request that ends takes the same steps, so the design with it takes no step the design without it does not: the rig compares each lookup's deadline timer at every step (one while it loads, the line's while it waits), so code that set none differs on the rig's own walks",
+				no_write_off:
+					"it only takes the write-off's step away, so the design with it takes no step the design without it does not: the rig compares each load's write-off timer at every step (one while it runs or holds its place given up), so code that set none differs on the rig's own walks"
+			}
+		}
 	},
 	{
 		name: 'DevServers',
@@ -3782,6 +3860,91 @@ export const MODELS: readonly Model[] = [
 			unseen: {
 				joiners_hang:
 					"from where it forks no walk reaches a rest: the joiners wait on a flight the clear dropped, and at one clear nothing else lets them go. Code that leaves them waiting differs on the rig's own walks, at every clear with a joiner waiting, where the design sends their walks again (as VaryTree's rig does at each evict that drops a flight with a joiner on it)"
+			}
+		}
+	},
+	{
+		name: 'TagIndex',
+		code: [
+			'packages/core/src/server/vary-store.ts',
+			'packages/core/src/server/vary-commit.ts',
+			'packages/postrender/src/backends/redis.ts',
+			'packages/postrender/src/backends/cloudflare-kv.ts'
+		],
+		states: 14841,
+		constants: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
+		invariants: ['NotBefore', 'NotKept', 'Filed'],
+		properties: ['OnlyItsPages'],
+		liveness: ['Answered', 'Settles'],
+		bugs: [
+			{
+				name: 'failed_put_kept',
+				breaks: 'NotKept',
+				what: 'a put that fails is not counted as one that may have written, so a render a clear ended while its put was out, whose put failed after it landed (the connection dropped after the write), keeps its page stored: nothing evicts it again, and a GET after the clear answered is served the page from before it (#3083)'
+			},
+			{
+				name: 'take_ignores_copy',
+				breaks: 'OnlyItsPages',
+				what: "a clear's take deletes every page filed under its source, whatever the copy stored now read: a put leaves the page in the sets of the sources an earlier render read, so a clear of a source the stored page no longer reads clears it (#3086)"
+			},
+			{
+				name: 'page_before_tags',
+				breaks: 'Filed',
+				what: 'a put writes the page before its index keys, so a put that fails between the two leaves a page no clear of its source, and no evict again by its resource, reaches (#3084)'
+			},
+			{
+				name: 'unfiled',
+				breaks: 'Filed',
+				what: 'a put stores the page without filing it under the source its render read, so a clear of that source misses it'
+			},
+			{
+				name: 'no_stale',
+				breaks: 'NotBefore',
+				what: 'a clear by source leaves the fence of the ticket out where it was, so the ticket stores the page from before the clear once the clear answered, and the next GET is served that'
+			},
+			{
+				name: 'stale_kept',
+				breaks: 'NotKept',
+				what: 'a render a clear ended while its put was out keeps its page stored once the put answers, instead of evicting it again'
+			},
+			{
+				name: 'no_retract_check',
+				breaks: 'NotBefore',
+				what: 'a read of the page is not refused while a ticket evicts a stale write of it again, so a GET after the clear answered is served the stale write before the evict again lands'
+			},
+			{
+				name: 'take_keeps_pages',
+				breaks: 'NotBefore',
+				what: "a clear's take deletes the source's set and leaves the pages filed under it stored, so a GET after the clear answered is served the page from before it"
+			},
+			{
+				name: 'publish_unanswered',
+				breaks: 'Settles',
+				what: 'a clear by source never answers once its take answered'
+			},
+			{
+				name: 'back_unanswered',
+				breaks: 'Answered',
+				what: "a ticket's evict again never answers, so the ticket never ends and the page's reads stay refused"
+			}
+		],
+		today: [
+			{
+				bug: 'take_ignores_copy',
+				issue: 3086,
+				note: "the Valkey and Upstash take (redis.ts `EVICT_SETS_LUA`) deletes every member of the source's set, and their put (`PUT_LUA`) never takes a page out of the sets an earlier render's put filed it in"
+			}
+		],
+		rig: {
+			sizes: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
+			rests: tag_index_rests,
+			test: 'packages/postrender/test/formal-tag-index.test.ts',
+			apart: 'packages/postrender/test/formal-tag-index-apart.test.ts',
+			unseen: {
+				publish_unanswered:
+					"it only takes the clear's answer away; the rig's own walks compare every clear's answer at every step",
+				back_unanswered:
+					"it only takes the evict again's answer away; the rig's own walks compare the evicts running and the reads refused at every step"
 			}
 		}
 	},

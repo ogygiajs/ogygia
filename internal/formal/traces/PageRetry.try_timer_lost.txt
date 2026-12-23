@@ -3,6 +3,7 @@ It leaves the design stuck.
 
 1. It starts.
      phase = "calm"
+     line = <<>>
      fails = 0
      fails_all = 0
      going = {}
@@ -17,5 +18,7 @@ It leaves the design stuck.
 3. Owed by.
      phase: "calm"
        -> "waiting"
+     line: <<>>
+       -> <<1>>
      hole: <<"asks", "idle", "idle">>
        -> <<"waiting", "idle", "idle">>

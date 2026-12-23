@@ -621,14 +621,6 @@
 			"reason": "the cache's total kept weight: one field read, constant work; run by packages/machine/test/cache.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_location > task:0~58dd51",
-			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_location > task:0~58dd51 > Promise:0~d6094a",
-			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
-		},
-		{
 			"id": "packages/core/src/runtime/frame-nav.ts > gather",
 			"reason": "the holes of one task sorted into batches: a DOM read and the frame store (not recorded), linear in the holes that joined; run by packages/core/test/browser/hole-batch.test.ts"
 		},
@@ -1758,11 +1750,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #put_back",
-			"reason": "browser only: a hole put back with its answer binds again, or paints its own last answer (#336), constant work; proven in packages/core/test/browser/region-orderings.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #put_back > post:0~10e6ee",
-			"reason": "browser only: hands that last answer to the apply in its turn, constant work; proven in packages/core/test/browser/region-orderings.test.ts"
+			"reason": "browser only: a hole put back with its answer binds again, or paints its own last answer (#336), and asks its address when that answer is another's, constant work; proven in packages/core/test/browser/region-orderings.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~e5193e",
@@ -12035,6 +12023,42 @@
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_commit_moved_streak > details",
 			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry",
+			"reason": "an island file's recovery after a deploy: at most the rollover's four rounds, each a map read, a HEAD and an import, all network-bound and seconds apart (a deploy's rollover only)"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51",
+			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51 > Promise:0~d6094a",
+			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
+			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #answered_here",
+			"reason": "a constant one-liner: whether the answer up is for the hole's address now; proven in packages/core/test/browser/hole-lifecycle.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_hmr_debounce_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_hmr_debounce_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/site/components/palette-load.ts > trustedFlights:0~53007e > import_again:0~19981d",
+			"reason": "browser only: the search palette's dynamic import, once per page"
+		},
+		{
+			"id": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe",
+			"reason": "browser only: makes the Record tab's one probe flights, constant work"
 		}
 	]
 }

@@ -320,8 +320,8 @@ describe('pnpm formal', () => {
 			'Flights == 1..(MaxFlights - 1)',
 			168533
 		],
-		['PageRetry', 'a size read less one', /^Holes == 1\.\.N$/m, 'Holes == 1..(N - 1)', 28905],
-		['PageRetry', 'a budget spent one early', /spent >= Budget$/m, 'spent >= Budget - 1', 28905]
+		['PageRetry', 'a size read less one', /^Holes == 1\.\.N$/m, 'Holes == 1..(N - 1)', 30095],
+		['PageRetry', 'a budget spent one early', /spent >= Budget$/m, 'spent >= Budget - 1', 30095]
 	] as const)
 		it(`fails ${name} with ${what}, by the states its model says it has`, () => {
 			const out = check_at(

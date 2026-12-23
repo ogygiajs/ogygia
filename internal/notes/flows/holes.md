@@ -19,9 +19,11 @@ The diagrams below are drawn from the machines and checked by `packages/core/tes
 
 So:
 
-- an answer that lands from anywhere ends the hole's own waiting (a retry it waited for is called
-  off), and the answer stands;
-- a failed fetch only retries while nothing is on screen; with an answer up, it goes back to rest;
+- an answer for its address that lands from anywhere ends the hole's own waiting (a retry it
+  waited for is called off), and the answer stands;
+- a failed fetch only retries while nothing for its address is on screen; with an answer for its
+  address up, it goes back to rest. An answer for an address the hole was re-minted away from is
+  not one (5.8, 5.10);
 - a hole that leaves the page drops its schedules, its retry, and its place in a shared fetch; the
   answer stays with the element, so a region put back keeps what it showed.
 
@@ -90,21 +92,29 @@ answer is not kept any more, and its island wakes`.
 
 ### 5.3 A refetch that fails
 
-Test: `packages/core/test/browser/hole-lifecycle.test.ts` › `a refetch that failed does not mark the
-hole’s first answer a refresh`.
+Test: `packages/core/test/browser/hole-lifecycle.test.ts` › `a hole whose own fetch fails (%i) after
+an answer for its address landed keeps that answer, tells no holeFailed, and rests`.
 
-1. `answered` is on screen; a refetch starts (`fetching`) and fails.
-2. With an answer up, `fetching → idle`: no retry loop, and the answer on screen is untouched.
+1. `fetching`; an answer for its address lands from elsewhere (a twin, a write), then its own fetch
+   fails, or is refused.
+2. With an answer for its address up, `fetching → idle`: no retry loop, the answer on screen is
+   untouched, and the hole has not failed. Its answer came, so `holeFailed` is not told.
 
 ### 5.4 A refused answer
 
 Tests: `packages/core/test/browser/deferred-endpoint.test.ts` › `a hole answer that was REDIRECTED is
 refused: the fallback stands, no retry`; `packages/core/test/browser/early-holes.test.ts` › `a refused
-answer stays at its address: the hole that wakes later is refused too, and asks nothing`.
+answer stays at its address: the hole that wakes later is refused too, and asks nothing`, and › `a
+refused answer the hole joined while it was out is not handed to it again: its next ask goes to the
+network (#1752)`.
 
 1. `fetching`; the answer is refused.
-2. `fetching → failed`; `hole-answer` stays `none`. A twin that asks later gets the same refusal
-   from the address without a fetch.
+2. `fetching → failed`; `hole-answer` stays `none`. The refusal is held at the address only until a
+   hole hears it (frame-store.ts `ensure`): one the page's early start got before any hole asked
+   waits there, and the hole that asks later is refused too, without a fetch; one a hole heard is
+   not handed out again, so the next ask there (a twin, or the hole put back) goes to the network.
+   A 403 that names another build (`sig`, `shape`, `foreign-key`) is not final: the hole asks once
+   more (`region_other_build`, #1752).
 
 ### 5.5 Twins and leaving
 
@@ -141,7 +151,12 @@ first fetch is out shows the new address’s answer, not the old one`.
 2. `#bind()` moves to the new address and `fetching → idle`: the old fetch is left, and the hole
    asks the new address.
 3. The new answer paints. The old one, landing later, is for a call this hole no longer is: it never
-   paints.
+   paints. Nor does a frame the old address handed before the re-mint and still queued, or still
+   waiting for its sheets or `answerParsed`: it is STALE, the hole keeps what it showed, and
+   `answerPlaced` and `holeAnswered` are not told. Tests: › `an answer from its old address that
+   lands after a re-mint paints nothing and is not one for the new address: a refusal there leaves
+   it failed`, and › `an answer from its old address that lands after a re-mint, while the new
+   address waits to retry, does not call off that retry`.
 
 ### 5.9 A hole answered twice
 
@@ -150,3 +165,26 @@ answer, and the second answer is the one on screen`.
 
 1. The first answer: `none → answered`.
 2. A refresh answers again: `answered → answered`, and the second answer is the one on screen.
+
+### 5.10 A re-minted hole's fetch fails
+
+Tests: `packages/core/test/browser/hole-lifecycle.test.ts` › `a hole re-minted at an address that
+refuses fails and tells holeFailed, though its old address’s answer is still up`, and › `a hole
+re-minted at an address whose fetch errs retries it, though its old address’s answer is still up`.
+
+1. The old address's answer is on screen; a refresh re-mints the hole and it fetches the new one.
+2. That answer is for a call this hole no longer is, so the fetch fails as with nothing on screen:
+   a server error retries (`fetching → retrying`), a refusal fails (`fetching → failed`) and tells
+   `holeFailed`. The old answer stays up until the new one lands.
+3. An answer counts for the address it came from, not the one the hole is at when it paints: the
+   old answer painted again when the hole is put back on the page still leaves the new address
+   owed, and a hole put back asks it. That repaint, landing after the new address refused or erred,
+   leaves the hole failed or retrying: only an answer for the address the hole is at ends its
+   waiting. Its schedule is spent (it had an answer), so the page's try asks the new address at
+   once, as a refresh's retry does; only a hole that never had an answer waits for its schedule
+   again. Test: › `a re-minted hole put back, whose new address errs, tries again and settles`. A
+   frame the old address handed before the re-mint paints nothing (5.8), so it neither answers the
+   new address nor calls off its retry. Tests: › `a re-minted hole taken off and put
+   back with its old address’s answer asks its new address, and a refusal there fails it`, › `a
+   re-minted hole put back, whose repaint of its old address’s answer lands after its new address
+   refused, stays failed`, and the two in 5.8.

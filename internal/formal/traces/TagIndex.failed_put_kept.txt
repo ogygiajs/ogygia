@@ -1,0 +1,75 @@
+TagIndex, with the planted bug failed_put_kept: a put that fails is not counted as one that may have written, so a render a clear ended while its put was out, whose put failed after it landed (the connection dropped after the write), keeps its page stored: nothing evicts it again, and a GET after the clear answered is served the page from before it (#3083)
+It breaks NotKept.
+
+1. It starts.
+     rcall = "none"
+     byid = FALSE
+     rcame = 0
+     bph = "none"
+     rstale = FALSE
+     pph = <<"idle", "idle">>
+     pv = <<0, 0>>
+     rph = "idle"
+     rtag = "none"
+     rv = 0
+     npubs = 0
+     ver = [t1 |-> 0, t2 |-> 0]
+     ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+     page = [tag |-> "none", v |-> 0]
+     gets = 0
+     idx = [t1 |-> FALSE, t2 |-> FALSE]
+     ptag = <<"none", "none">>
+2. Get.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     gets: 0
+       -> 1
+3. Owed by.
+     rcall: "none"
+       -> "sent"
+     rph: "render"
+       -> "put"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
+4. Publish.
+     rstale: FALSE
+       -> TRUE
+     pph: <<"idle", "idle">>
+       -> <<"sent", "idle">>
+     pv: <<0, 0>>
+       -> <<1, 0>>
+     npubs: 0
+       -> 1
+     ver: [t1 |-> 0, t2 |-> 0]
+       -> [t1 |-> 1, t2 |-> 0]
+     ptag: <<"none", "none">>
+       -> <<"t1", "none">>
+5. Owed by.
+     pph: <<"sent", "idle">>
+       -> <<"landed", "idle">>
+6. Owed by.
+     rcall: "sent"
+       -> "half"
+     byid: FALSE
+       -> TRUE
+     idx: [t1 |-> FALSE, t2 |-> FALSE]
+       -> [t1 |-> TRUE, t2 |-> FALSE]
+7. Owed by.
+     rcall: "half"
+       -> "landed"
+     page: [tag |-> "none", v |-> 0]
+       -> [tag |-> "t1", v |-> 0]
+8. Owed by.
+     rcall: "landed"
+       -> "none"
+     rstale: TRUE
+       -> FALSE
+     rph: "put"
+       -> "idle"
+     rtag: "t1"
+       -> "none"
+9. Owed by.
+     pph: <<"landed", "idle">>
+       -> <<"done", "idle">>

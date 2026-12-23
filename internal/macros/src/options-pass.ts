@@ -23,6 +23,7 @@ import { policy, MachineError, type Policy } from '@ogygia/machine';
 import { bare, bound, module_from, module_of, type Module } from './bound.ts';
 import type { Compiler } from './compiler.ts';
 import { MAKERS, RUNTIME } from './makers.ts';
+import { CHECKED_MAKERS } from './names.ts';
 
 /** Options whose check is their type alone (a function; a policy): one the build cannot read takes
  *  this stand-in, since ogygia's own source, which this pass compiles, is type-checked. */
@@ -33,12 +34,11 @@ const TYPED: ReadonlyMap<string, unknown> = new Map<string, unknown>([
 	['retry', policy.standard]
 ]);
 
+const MAKER_RE = new RegExp(`\\b(?:${CHECKED_MAKERS.join('|')})\\b`);
+
 /** Whether `code` may call a maker the build checks (so the file is compiled). */
 export function calls_makers(code: string): boolean {
-	return (
-		code.includes("'@ogygia/machine'") &&
-		/\b(?:flights|cache|queue|say|policy|plainFlights|passQueue|plainQueue|lru)\b/.test(code)
-	);
+	return code.includes("'@ogygia/machine'") && MAKER_RE.test(code);
 }
 
 const UNKNOWN: unique symbol = Symbol('unknown');
