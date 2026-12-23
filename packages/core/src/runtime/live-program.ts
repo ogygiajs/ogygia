@@ -181,8 +181,9 @@ export async function apply_live(
 	if (live.epoch !== mine) return;
 	if (paint.epoch === painting) paint.$go('idle');
 	link.take_answer(el, answer);
-	link.settle_in(answer.frag);
-	el.replaceChildren(answer.frag);
+	const frag = answer.frag;
+	link.settle_in(frag);
+	el.replaceChildren(frag);
 	if (HOOK_ANSWER_PLACED) hooks().answerPlaced!({ el });
 	link.init_shadow_registries(el);
 	await live_hydrate(el, desc.props, mine, desc.module, pending, turn, link);

@@ -930,9 +930,9 @@
 		"id": "core-apply-live-sheets",
 		"file": "packages/core/src/runtime/live-program.ts",
 		"in": "apply_live",
-		"code": "link.use_sheets(el, sheets);",
+		"code": "link.take_answer(el, answer);",
 		"operator": "statement",
-		"from": "link.use_sheets(el, sheets);",
+		"from": "link.take_answer(el, answer);",
 		"to": ""
 	},
 	{
