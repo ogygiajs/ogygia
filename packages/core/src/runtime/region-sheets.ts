@@ -152,6 +152,7 @@ export class CodeSheets {
 
 	/** Claim the unowned stylesheet links in the head whose URL a loaded island file lists. */
 	claim(): void {
+		if (this.#wanted.size === 0) return;
 		const session = runtime_session;
 		for (const n of document.head.children) {
 			const href = (n as HTMLLinkElement).href;
@@ -224,8 +225,8 @@ export interface SheetsInUse {
 	readonly owners: ReadonlySet<string>;
 }
 
-/** What the regions on the page use and own, read for a navigation's merge and release of the head
- *  nodes it left (./head-release.ts), after claiming the sheets island files' code added since the
+/** What the regions on the page use and own, read for a navigation's reads of the page's head and
+ *  its release of the head nodes it left (./head-release.ts), after claiming the sheets island files' code added since the
  *  last read (`CodeSheets`). "On the page" is read from the document: a region the swap took out
  *  leaves `connected_regions` only at its teardown, a microtask later, and uses no sheet from the
  *  moment it left (#799, test/browser/nav-region-sheet-left.test.ts). */

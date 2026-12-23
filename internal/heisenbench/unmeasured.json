@@ -3558,19 +3558,19 @@
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > note",
-			"reason": "browser only (a live head, links, a MutationObserver): one pass over the URLs an island file's module lists and one over the head's children, once per island file loaded; packages/core/test/browser/nav-code-sheet-own-load.test.ts and nav-code-sheet-shared.test.ts run it in three engines (#3068)"
+			"reason": "browser only (a live head and its links): one pass over the URLs an island file's module lists and one over the head's children, once per island file loaded; packages/core/test/browser/nav-code-sheet-own-load.test.ts and nav-code-sheet-shared.test.ts run it in three engines (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > add_used",
-			"reason": "browser only (a live head, links, a MutationObserver): one map read per URL the region's module lists, inside the navigation's sheets_in_use; packages/core/test/browser/nav-code-sheet-own-load.test.ts runs it in three engines (#3068)"
+			"reason": "browser only (a live head and its links): one map read per URL the region's module lists, inside the navigation's sheets_in_use; packages/core/test/browser/nav-code-sheet-own-load.test.ts runs it in three engines (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > claim",
-			"reason": "browser only (a live head, links): one pass over the head's children per island file loaded and per navigation's read of the sheets in use, claiming the unowned listed ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-watch.test.ts run it in three engines (#3068)"
+			"reason": "browser only (a live head and its links): one pass over the head's children per island file loaded and per read of the page's head while a listed URL waits, claiming the unowned listed ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-watch.test.ts run it in three engines (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > listed_sheets",
-			"reason": "browser only (a live head, links, a MutationObserver): one URL resolve per entry of a module's list (resolved against the page's base, which the node DOM shim does not give); packages/core/test/browser/region-sheets-place.test.ts runs it with every shape in three engines (#3068)"
+			"reason": "browser only (a live head and its links): one URL resolve per entry of a module's list (resolved against the page's base, which the node DOM shim does not give); packages/core/test/browser/region-sheets-place.test.ts runs it with every shape in three engines (#3068)"
 		},
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > generateBundle > entry_locations:1~872a42",
@@ -5590,7 +5590,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > sheets_in_use",
-			"reason": "browser only: walks the connected regions (a module set of live elements, not cloneable) for the sheets and owners in use; linear in them; proven in packages/core/test/browser/head-owner-release.test.ts (#806)"
+			"reason": "browser only: one pass over the head's children to claim island files' late sheets (none when no listed URL waits), then walks the connected regions (a module set of live elements, not cloneable) for the sheets and owners in use; linear in them; proven in packages/core/test/browser/head-owner-release.test.ts (#806) and nav-code-sheet-late-order.test.ts (#3080)"
 		},
 		{
 			"id": "packages/core/src/runtime/head-release.ts > release_head_nodes",
@@ -12386,7 +12386,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > use",
-			"reason": "browser only (a live head, links, a MutationObserver): one WeakMap read and write, and one map read per URL the module lists, once per region that runs an island file; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#3068)"
+			"reason": "browser only (a live head and its links): one WeakMap read and write, and one map read per URL the module lists, once per region that runs an island file; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#3068)"
 		},
 		{
 			"id": "packages/compiler/src/link/island-sheets.ts > island_sheets",

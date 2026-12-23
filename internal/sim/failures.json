@@ -3999,25 +3999,25 @@
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:1",
-			"reason": "`throw this.#not_plain(`Cannot define a getter or setter (property: ${…`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot define a getter or setter (property: ${\u2026`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "a getter defined over an existing field throws the membrane error and changes nothing"
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:2",
-			"reason": "`throw this.#not_plain(`Cannot define a read-only property (property: …`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot define a read-only property (property: \u2026`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "a %s define throws the membrane error and changes nothing"
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:3",
-			"reason": "`throw this.#not_plain(`Cannot define a non-configurable property (pro…`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot define a non-configurable property (pro\u2026`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "a %s define throws the membrane error and changes nothing"
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > leaf > throw:0",
-			"reason": "`throw this.#not_plain(`Cannot detach a stored ArrayBuffer (${String(p)})…`: transfer would detach the store's bytes from every view on them: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot detach a stored ArrayBuffer (${String(p)})\u2026`: transfer would detach the store's bytes from every view on them: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "transferring a stored ArrayBuffer throws the membrane error and leaves the store's bytes"
 		},
@@ -4041,7 +4041,7 @@
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > shut > refuse > throw:0",
-			"reason": "`throw new TypeError(`Cannot change a frozen copy of shared state '${name}'…`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw new TypeError(`Cannot change a frozen copy of shared state '${name}'\u2026`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "%s written to get() throws and changes nothing"
 		},

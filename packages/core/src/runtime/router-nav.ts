@@ -1120,7 +1120,6 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 		if (never_adopted(inner)) inner.remove();
 	const current = document.head;
 	adopt_owner_record(document, current);
-	const used = sheets_in_use().used;
 	const current_nodes = live_page_head();
 	const next_keys = new Set<string>();
 	const next_sheets = new Set<string>();
@@ -1131,6 +1130,7 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 		if (sheet !== null) next_sheets.add(`${node.localName} ${sheet}`);
 	}
 	const unlisted: Element[] = [];
+	let used: ReadonlySet<Element> | null = null;
 	for (const [key, node] of current_nodes) {
 		if (next_keys.has(key)) continue;
 		if (document_head_node(node)) continue;
@@ -1141,7 +1141,7 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 			node.hasAttribute(OG_OWNER) ||
 			sheet !== null ||
 			node.hasAttribute(OG_STAND_INS) ||
-			used.has(node)
+			(used ??= sheets_in_use().used).has(node)
 		)
 			unlisted.push(node);
 		else node.remove();
@@ -1184,6 +1184,8 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 }
 
 function live_page_head(): Map<string, Element> {
+	// @why reading what the regions use claims the sheets island files' code added since the last navigation (region-sheets.ts CodeSheets), so every read of the page's head, from the first, holds them as the page's (test: test/browser/nav-code-sheet-late-order.test.ts › a next page that lists a late sheet and then a new one keeps them in that order, as a fresh load does)
+	sheets_in_use();
 	const owned = session().page_head;
 	const out = new Map<string, Element>();
 	for (const node of Array.from(document.head.children))
