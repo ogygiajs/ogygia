@@ -9765,6 +9765,14 @@
 			"reason": "browser only: the live feature, a static live region painting its address's stored answer, one store read per tick or frame, constant work besides the morph; proven in packages/core/test/browser/live-put-back-store.test.ts and live-static-switch-address.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/live-program.ts > adopt_baked",
+			"reason": "browser only: the live feature, one attribute read on a static live region's tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > said_live",
+			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/live-program.ts > morph_live",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
