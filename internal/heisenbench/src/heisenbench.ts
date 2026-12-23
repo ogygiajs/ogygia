@@ -14,12 +14,14 @@
  * node_modules, and Heisenbench ships its source as .ts.
  */
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import {
 	existsSync,
 	lstatSync,
 	mkdirSync,
 	readFileSync,
 	readdirSync,
+	renameSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync
@@ -98,7 +100,7 @@ function prepare(clone: string, stamp: string, pin: HeisenbenchPin): void {
 	writeFileSync(stamp, `${pin.ref}\n`);
 }
 
-/** Point `node_modules/@bench/heisenbench` (at the repository root) at `dir`. */
+/** Point `node_modules/@bench/heisenbench` (at the repository root) at `dir`. Safe to call from several processes at once. */
 export function link_heisenbench(dir: string): void {
 	const link = join(REPO_ROOT, 'node_modules', '@bench', 'heisenbench');
 	mkdirSync(dirname(link), { recursive: true });
@@ -108,11 +110,16 @@ export function link_heisenbench(dir: string): void {
 	} catch {
 		stat = null;
 	}
-	if (stat) {
-		if (!stat.isSymbolicLink()) throw new Error(`${link} exists and is not a link`);
-		rmSync(link);
+	if (stat && !stat.isSymbolicLink()) throw new Error(`${link} exists and is not a link`);
+	// @why a delete then a create lets a second process create the link in between (EEXIST), and a reader see no link at all; a rename replaces it in one step (test: processes linking heisenbench at the same moment all succeed)
+	const temporary = `${link}.${process.pid}.${randomBytes(4).toString('hex')}`;
+	symlinkSync(relative(dirname(link), dir), temporary, 'dir');
+	try {
+		renameSync(temporary, link);
+	} catch (error) {
+		rmSync(temporary, { force: true });
+		throw error;
 	}
-	symlinkSync(relative(dirname(link), dir), link, 'dir');
 }
 
 /** Every package with bench files: its directory and its `bench/*.bench.ts` files. */
