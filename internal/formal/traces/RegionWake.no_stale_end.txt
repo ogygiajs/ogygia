@@ -12,6 +12,7 @@ It breaks LiveInItsVisit.
      fx = [r1 |-> FALSE, r2 |-> FALSE]
      call = [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      checks = [r1 |-> 0, r2 |-> 0]
+     late_slot = [r1 |-> {}, r2 |-> {}]
      owed_say = [r1 |-> {}, r2 |-> {}]
      said = [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
      life = [r1 |-> "detached", r2 |-> "detached"]
@@ -21,6 +22,7 @@ It breaks LiveInItsVisit.
      rr = [r1 |-> "none", r2 |-> "none"]
      hooked = [r1 |-> 0, r2 |-> 0]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     places = [r1 |-> {}, r2 |-> {}]
      dom = [r1 |-> "out", r2 |-> "out"]
      visit = [r1 |-> 0, r2 |-> 0]
      ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
@@ -39,20 +41,17 @@ It breaks LiveInItsVisit.
      run_of: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
      run: [r1 |-> "none", r2 |-> "none"]
-       -> [r1 |-> "asking", r2 |-> "none"]
+       -> [r1 |-> "slot", r2 |-> "none"]
      hooked: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
-4. Asks.
-     run: [r1 |-> "asking", r2 |-> "none"]
-       -> [r1 |-> "loading", r2 |-> "none"]
-5. Leaves.
+4. Leaves.
      checks: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
      left: 0
        -> 1
      dom: [r1 |-> "in", r2 |-> "out"]
        -> [r1 |-> "out", r2 |-> "out"]
-6. Owed by.
+5. Owed by.
      wake: [r1 |-> "waking", r2 |-> "cold"]
        -> [r1 |-> "cold", r2 |-> "cold"]
      checks: [r1 |-> 1, r2 |-> 0]
@@ -63,7 +62,7 @@ It breaks LiveInItsVisit.
        -> [r1 |-> 0, r2 |-> 0]
      ends: [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
        -> [r1 |-> <<1, 0>>, r2 |-> <<0, 0>>]
-7. Connects.
+6. Connects.
      wake: [r1 |-> "cold", r2 |-> "cold"]
        -> [r1 |-> "armed", r2 |-> "cold"]
      life: [r1 |-> "detached", r2 |-> "detached"]
@@ -72,23 +71,33 @@ It breaks LiveInItsVisit.
        -> [r1 |-> "in", r2 |-> "out"]
      visit: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 2, r2 |-> 0]
-8. Lands.
+7. Slot comes.
+     run: [r1 |-> "slot", r2 |-> "none"]
+       -> [r1 |-> "asking", r2 |-> "none"]
+     places: [r1 |-> {}, r2 |-> {}]
+       -> [r1 |-> {1}, r2 |-> {}]
+8. Asks.
+     run: [r1 |-> "asking", r2 |-> "none"]
+       -> [r1 |-> "loading", r2 |-> "none"]
+9. Lands.
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
-9. Evaluated.
+10. Evaluated.
      call: [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      run: [r1 |-> "loading", r2 |-> "none"]
        -> [r1 |-> "landed", r2 |-> "none"]
-10. Takes.
+11. Takes.
      run: [r1 |-> "landed", r2 |-> "none"]
        -> [r1 |-> "queued", r2 |-> "none"]
-11. Gets turn.
+     places: [r1 |-> {1}, r2 |-> {}]
+       -> [r1 |-> {}, r2 |-> {}]
+12. Gets turn.
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]
      run: [r1 |-> "queued", r2 |-> "none"]
        -> [r1 |-> "mounting", r2 |-> "none"]
-12. Mounts.
+13. Mounts.
      app_of: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
      app: [r1 |-> FALSE, r2 |-> FALSE]

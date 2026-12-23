@@ -13,7 +13,7 @@ on:
 #
 #   plan ─┬─ check ─┬─ e2e (Chromium slices) ── e2e (Firefox and WebKit slices)
 #         │         └─ browsers (Firefox, WebKit, released Firefox)
-#         ├─ formal models (whenever check runs)
+#         ├─ formal models, formal runner (side by side, whenever check runs), then formal pass
 #         ├─ formal rig (Chromium, four parts: nightly, and when the formal area or a rig changes)
 #         └─ size
 #   lint: alone, on every head (no plan, no needs); required with no bypass
@@ -462,8 +462,10 @@ jobs:
   # The TLA+ models at their small sizes: every design holds (no stuck state, every liveness property
   # under its stated fairness) and every planted bug is caught (internal/notes/FORMAL.md); no Java,
   # no build. The counterexamples it writes must be the ones committed. Its own job beside `check`
-  # (about 15 minutes on a cache miss: 7 for the models, 7 for the runner's own tests), whenever
-  # `check` runs. A turbo task (inputs:
+  # whenever `check` runs, with the formal runner's own tests in a job beside it (`formal-runner`),
+  # so the two share no clock: on a cache miss each took 7 to 14 minutes on a runner (models: 403 s
+  # to 816 s, runner: 421 s to 781 s, 55 runs up to 2026-12-23), and the two in one job passed the
+  # 25 minute cap (#3112). Each has a 30 minute cap, about twice its slowest. A turbo task (inputs:
   # internal/formal, the generated machines with it), so a push that leaves them as they were
   # replays it, its traces restored.
   formal:
@@ -471,7 +473,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.check == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}
     steps:
@@ -495,9 +497,46 @@ jobs:
           git add --intent-to-add internal/formal/traces
           git diff --exit-code -- internal/formal/traces
 
+  # The formal runner's own tests (internal/formal/test: `pnpm --filter ogygia-internal-formal
+  # check`): they never run every model again, so they wait for nothing in `formal` and run beside it.
+  formal-runner:
+    name: formal runner
+    needs: plan
+    if: needs.plan.outputs.check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile
+
       - name: The formal runner's own tests
         run: pnpm exec turbo run check --filter=ogygia-internal-formal
 
+  # Remembers that the formal models AND the runner's tests passed on these inputs (the plan leaves
+  # both out next time, ci-plan.ts). Its own job because it belongs to neither: saved by either
+  # one, a pass would be recorded while the other was still running or had failed. It runs only
+  # when both passed (the default `success()` over `needs`); if either failed or was cancelled
+  # it is skipped, and the next run asks for both again.
+  formal-pass:
+    name: formal pass
+    needs: [plan, formal, formal-runner]
+    if: needs.plan.outputs.check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
       - name: Remember the pass
         run: echo "${{ needs.plan.outputs.check_hash }}" > .formal-pass
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -571,7 +610,7 @@ jobs:
       - name: The server rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/core
-        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-page-retry-forks.test.ts formal-page-retry-apart.test.ts formal-page-lookup-forks.test.ts formal-page-lookup-apart.test.ts
+        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-page-retry-forks.test.ts formal-page-retry-apart.test.ts formal-page-lookup-forks.test.ts formal-page-lookup-apart.test.ts formal-island-code-load-forks.test.ts formal-island-code-load-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 
@@ -610,10 +649,10 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: The stored page rig from where each planted bug forks, and told apart from each one
+      - name: The stored page and tag index rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/postrender
-        run: pnpm exec vitest run formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts
+        run: pnpm exec vitest run formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts formal-tag-index-forks.test.ts formal-tag-index-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 
@@ -714,7 +753,20 @@ jobs:
   # job name can be required: a name the plan leaves out would wait forever.
   ci-ok:
     name: ci ok
-    needs: [plan, lint, check, formal, e2e-chromium, e2e-engines, browsers, size, formal-rig]
+    needs:
+      [
+        plan,
+        lint,
+        check,
+        formal,
+        formal-runner,
+        formal-pass,
+        e2e-chromium,
+        e2e-engines,
+        browsers,
+        size,
+        formal-rig
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
