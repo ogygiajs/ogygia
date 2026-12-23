@@ -7181,8 +7181,8 @@
 			"reason": "browser only: one pass over the page's frozen regions to rank a lake among those sharing its identity, linear in frozen regions (a handful per page); lake-restore-count.test.ts runs it"
 		},
 		{
-			"id": "packages/core/src/runtime/lakes.ts > keeps_copy",
-			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth; proven in packages/core/test/browser/lake-copy-holes.test.ts"
+			"id": "packages/core/src/runtime/lakes.ts > answer_copy",
+			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth, then one copy of the answer when a lake keeps it, linear in its nodes; proven in packages/core/test/browser/lake-copy-holes.test.ts and lake-copy-shadow-roots.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/lakes.ts > keep_hole_answer",
@@ -7819,10 +7819,6 @@
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > arm_head_deny",
 			"reason": "rules tier only ($rules), folded out of production: hands the head deny list to the rules once per boot, constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/morph.ts > carry_shadows",
-			"reason": "browser only: copies one open shadow root onto a morph's fresh copy (the unit tests' DOM shim has no shadow roots); proven in packages/core/test/browser/page-dsd-parse.test.ts and apps/palaestra/e2e/router-dsd.spec.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/morph.ts > copy_attribute",

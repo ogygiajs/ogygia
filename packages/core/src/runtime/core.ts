@@ -1117,7 +1117,7 @@ class OgygiaRegion extends HTMLElement {
 		if (this.#frame_address !== at) return;
 		if (v !== undefined) note_shown(this, v);
 		use_sheets(this, sheets);
-		const kept = HAS & F_LAKES && lakes.keeps_copy(this) ? frag.cloneNode(true) : null;
+		const kept = HAS & F_LAKES ? lakes.answer_copy(this, frag) : null;
 		this.#shown = { html, address, kept };
 		if (HAS & F_LAKES) {
 			lakes.settle_in(frag);

@@ -19,6 +19,7 @@ import { warn } from '../messages/core.ts';
 import { OG_LAKE } from '../wire-markup.ts';
 import { frameAddress } from '../frame.ts';
 import { note_lake_restore } from './rules.ts';
+import { copy_node } from './shadow-copy.ts';
 
 /** A lake an island's hydrate adopts in place, held by its key to find it again after. */
 export type HeldLake = {
@@ -227,9 +228,7 @@ function remember(
 	const policy = region_remount(lake);
 	if (!((policy === 'cache' || policy === 'swr') && id && !lake_state.lake_cache.has(id))) return;
 	const cached = document.createDocumentFragment();
-	for (const child of Array.from(lake.childNodes)) {
-		cached.appendChild(child.cloneNode(true));
-	}
+	for (const child of Array.from(lake.childNodes)) cached.appendChild(copy_node(child, false));
 	lake_state.lake_cache.set(id, {
 		frag: cached,
 		endpoint: meta.endpoint,
@@ -307,10 +306,10 @@ export function on_frozen_connect(el: HTMLElement, arm: LakeArm): boolean {
 
 			if (policy === 'cache') {
 				lake_state.settle_lake(el);
-				el.appendChild(cached.frag.cloneNode(true));
+				el.appendChild(copy_node(cached.frag, true));
 				return true;
 			}
-			el.appendChild(cached.frag.cloneNode(true));
+			el.appendChild(copy_node(cached.frag, true));
 			if (!cached.endpoint) {
 				lake_state.settle_lake(el);
 				arm.wake_children();
@@ -370,10 +369,13 @@ export function after_html_swap(
 	});
 }
 
-/** A region whose answer a lake's kept copy may hold: a lake, or a region inside one (a lake that
- *  never repaints keeps no copy, so what it would be given goes unused). */
-export function keeps_copy(region: Element): boolean {
-	return is_frozen(region) || region.parentElement?.closest(FROZEN_SELECTOR) != null;
+/** A copy of `answer`, the server HTML `region` was just given, for the kept copies of the lakes
+ *  around it to take; `null` when no lake keeps one (a region outside every lake; a lake that never
+ *  repaints keeps no copy, so what it would be given goes unused). */
+export function answer_copy(region: Element, answer: DocumentFragment): Node | null {
+	return is_frozen(region) || region.parentElement?.closest(FROZEN_SELECTOR) != null
+		? copy_node(answer, false)
+		: null;
 }
 
 /**
@@ -392,7 +394,7 @@ export function keep_hole_answer(hole: Element, address: string, answer: Node): 
 		if (!kept) continue;
 		for (const at of (kept.frag as ParentNode).querySelectorAll('ogygia-region[endpoint]'))
 			if (frameAddress(at.getAttribute('endpoint')!) === address)
-				at.replaceChildren(answer.cloneNode(true));
+				at.replaceChildren(copy_node(answer, false));
 	}
 }
 
