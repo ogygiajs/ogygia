@@ -12,7 +12,7 @@ import {
 } from '@ogygia/machine';
 import { plainFlights, say } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
-import { frameAddress, older_by, stands_at } from '../frame.ts';
+import { frameAddress } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
 import {
 	OG_FP,
@@ -1522,8 +1522,13 @@ class OgygiaRegion extends HTMLElement {
 	}
 
 	async #apply_live(desc: LiveTick, turn: Turn): Promise<void> {
-		if (HAS & F_FRAMES && desc.url && !(desc.hydrate && desc.module))
-			desc.written ??= { v: frames.ticket(frameAddress(desc.url)) };
+		if (HAS & F_FRAMES && desc.url && !(desc.hydrate && desc.module) && !desc.written) {
+			const a = frameAddress(desc.url);
+			const v = frames.ticket(a);
+			// @why a static tick shows what its address's store holds, so the store judges every tick once: one that never went through it is written now, and a judged one is never written again, which would bring back an answer the store moved past or let go (test: test/browser/live-put-back-store.test.ts › every static held region at one address shows what the store holds once idle, whether its tick went through the store or not)
+			(frames as unknown as SourceFrames).write({ a, v, html: vouch_remote_answer(desc.html) });
+			desc.written = { v };
+		}
 		let core = loaded_core;
 		if (core === null)
 			try {
@@ -1591,8 +1596,6 @@ class OgygiaRegion extends HTMLElement {
 			init_shadow_registries,
 			vouch_remote_answer,
 			frameAddress,
-			older_by,
-			stands_at,
 			island_entry_of,
 			viewport_class,
 			LoadSlot,

@@ -388,16 +388,6 @@
 		"equivalent": "the listener belongs to the armed state's scope, which the first fire's wake leaves, dropping it; a second change before that starts a background task that sees the armed scope closed and fires nothing"
 	},
 	{
-		"id": "live-held-equal-ticket",
-		"file": "packages/core/src/runtime/live-program.ts",
-		"in": "apply_live",
-		"code": "held !== null && (held.v > mine.v || link.older_by(mine, held) !== null) ? held : null;",
-		"operator": "relational",
-		"from": "> ",
-		"to": ">= ",
-		"equivalent": "tickets are unique, so a held answer at the tick's own ticket differs from it only by newer data written over it, which older_by already reads as newer: both pick the store's answer"
-	},
-	{
 		"id": "paint-gate-before-dom-content-loaded",
 		"file": "packages/core/src/runtime/schedule.ts",
 		"in": "dom_content_loaded",

@@ -14,7 +14,6 @@ import { boot_link } from './lazy-link.ts';
 import {
 	L_FRAMES_PEEK,
 	L_FRAMES_SUBSCRIBE,
-	L_FRAMES_TICKET,
 	L_HOOKS,
 	L_MORPH,
 	L_PAGE_VALUES_READY
@@ -40,6 +39,8 @@ export type LiveTick = {
 	url?: string;
 	hydrate?: string;
 	hydrateMargin?: string;
+	/** The order the store judged its HTML at (transport.ts, or the region's own write in ./core.ts
+	 *  `#apply_live`); a static tick then shows whatever the store holds. */
 	written?: FrameOrder | undefined;
 };
 
@@ -60,8 +61,6 @@ export type LiveLink = {
 	init_shadow_registries: typeof import('./html-sink.ts').init_shadow_registries;
 	vouch_remote_answer: typeof import('./html-sink.ts').vouch_remote_answer;
 	frameAddress: typeof import('../frame.ts').frameAddress;
-	older_by: typeof import('../frame.ts').older_by;
-	stands_at: typeof import('../frame.ts').stands_at;
 	island_entry_of: typeof import('./entry-locations.ts').island_entry_of;
 	viewport_class: typeof import('./load-scheduler.ts').viewport_class;
 	LoadSlot: typeof import('./load-scheduler.ts').LoadSlot;
@@ -83,13 +82,14 @@ export type LiveLink = {
 
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
 
-// @why an order compares only within its address, so what is on screen keeps the address it was painted at, past the region leaving the page (test: test/browser/live-static-switch-address.test.ts › a held region switched to another address and back shows the first address again)
+// @why an order names an answer only within its address, so what is on screen keeps the address it was painted at, past the region leaving the page (test: test/browser/live-static-switch-address.test.ts › a held region switched to another address and back shows the first address again)
 class LiveState {
 	shown: { address: string; order: FrameOrder } | null = null;
 	ready = false;
 
-	painted_at(address: string): FrameOrder | null {
-		return this.shown?.address === address ? this.shown.order : null;
+	shows(address: string, s: FrameOrder): boolean {
+		const o = this.shown?.address === address ? this.shown.order : null;
+		return o !== null && o.v === s.v && o.d === s.d;
 	}
 }
 
@@ -128,25 +128,10 @@ export async function apply_live(
 			live.$go('static', { bound: { address } });
 			if (address !== null) listen_at(el, address, st, link);
 		}
-		const boot = boot_link();
-		const peek = boot[L_FRAMES_PEEK];
-		const ticket = boot[L_FRAMES_TICKET];
-		const stored = address && peek ? peek(address) : null;
-		const mine = address && ticket ? (desc.written ??= { v: ticket(address) }) : null;
-		const held = stored === null || (stored.v === mine?.v && stored.d === mine.d) ? null : stored;
-		if (address === null || mine === null) {
-			st.shown = null;
-			await morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
-			return;
-		}
-		// @why the store holds a newer answer, or took a write after this tick's own, so it holds the address's answer and every region there shows it, even where the tick's data version reads newer (versioned and unversioned answers order by data or arrival, which is not transitive) (test: test/browser/live-put-back-store.test.ts › two held regions at one address show what the store holds after one is put back, when versioned and unversioned answers mix)
-		const moved =
-			held !== null && (held.v > mine.v || link.older_by(mine, held) !== null) ? held : null;
-		const tick = moved ?? mine;
-		const last = st.painted_at(address);
-		if (link.older_by(tick, last) !== null) return;
-		st.shown = { address, order: link.stands_at(last, tick) };
-		await morph_live(el, moved?.html ?? link.vouch_remote_answer(desc.html), turn, link);
+		const peek = boot_link()[L_FRAMES_PEEK];
+		if (address !== null && peek) return show_stored(el, address, peek, st, turn, link);
+		st.shown = null;
+		await morph_live(el, link.vouch_remote_answer(desc.html), turn, link);
 		return;
 	}
 
@@ -190,15 +175,29 @@ export async function apply_live(
 function listen_at(el: HTMLElement, address: string, st: LiveState, link: LiveLink): void {
 	const visit = link.live(el).visit();
 	const box = link.box(el);
-	const off = boot_link()[L_FRAMES_SUBSCRIBE]?.(address, (f) => {
-		box.post((t) => {
-			const last = st.painted_at(address);
-			if (visit.closed || link.older_by(f, last) !== null) return;
-			st.shown = { address, order: link.stands_at(last, f) };
-			return morph_live(el, f.html, t, link);
+	const boot = boot_link();
+	const peek = boot[L_FRAMES_PEEK];
+	const off =
+		peek &&
+		boot[L_FRAMES_SUBSCRIBE]?.(address, () => {
+			box.post((t) => (visit.closed ? undefined : show_stored(el, address, peek, st, t, link)));
 		});
-	});
 	if (off) visit.defer(off);
+}
+
+// @why the store orders every answer at an address, and the order is not transitive when versioned and unversioned answers mix, so a region follows the store's answer rather than judging answers itself (test: test/browser/live-put-back-store.test.ts › a put-back does not repaint a tick the store dropped, when an answer asked before the tick lands after it)
+function show_stored(
+	el: HTMLElement,
+	address: string,
+	peek: (address: string) => { v: number; d?: number | undefined; html: VerifiedHtml } | null,
+	st: LiveState,
+	turn: Turn,
+	link: LiveLink
+): Promise<void> | undefined {
+	const s = peek(address);
+	if (s === null || st.shows(address, s)) return;
+	st.shown = { address, order: { v: s.v, d: s.d } };
+	return morph_live(el, s.html, turn, link);
 }
 
 async function morph_live(
