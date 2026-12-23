@@ -177,8 +177,6 @@ export async function apply_live(
 	const painting = paint.epoch;
 	st.ready = true;
 	const answer = link.region_fragment(link.vouch_remote_answer(desc.html), el, link.life(el));
-	// stylesheet before paint — an interactive held region has CSS too (no FOUC). (STALE: the
-	// region left the page meanwhile, and nothing paints)
 	$await(turn.wait(answer.ready));
 	if (live.epoch !== mine) return;
 	if (paint.epoch === painting) paint.$go('idle');

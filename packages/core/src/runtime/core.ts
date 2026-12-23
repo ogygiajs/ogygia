@@ -414,7 +414,7 @@ export function region_fragment(html: VerifiedHtml, region: Element, owner: Life
 				l as HTMLLinkElement
 			])
 		);
-		// @why a sheet whose download failed can never load, so its `$wait` gives STALE: the answer paints without it, as soon as the download ends (test: packages/core/test/browser/layout-hole-sheet-nav.test.ts › a layout hole’s answer that waits for its sheet across a navigation keeps that sheet, and paints on the next page once its download ends)
+		// @why a sheet whose download failed can never load, so its `$wait` gives STALE: the answer paints without it, as soon as the download ends (test: packages/core/test/browser/region-sheet-failed.test.ts › an answer after a failed region sheet fetches it again, and paints styled without the 5 s wait)
 		const until_settled = (sheet: RegionSheet): Promise<void> =>
 			sheet.$wait('loaded').then(() => undefined);
 		for (const link of links) {
