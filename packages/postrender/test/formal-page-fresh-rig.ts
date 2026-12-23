@@ -109,14 +109,24 @@ const flush = async () => {
 	}
 };
 
+/** How long, in real time, the rig gives work off the event loop (a response's hashing runs on
+ *  libuv's threadpool, behind whatever else holds it on a loaded machine) before a step that has
+ *  not settled counts: it is spent only on a step that is still waiting, which no walk of the
+ *  code or of a planted bug the rig tells apart takes. */
+const OFF_LOOP_MS = 10_000;
+
 /** `p`, or a difference when it is still waiting after every step of work the rig can run: what
- *  the design takes as one step never waits on another. */
+ *  the design takes as one step never waits on another. Only `p` ending settles it: the fake clock
+ *  stands still while the rig waits, so work off the event loop has its real time and a request
+ *  that waits on a timer is still waiting at the end. Then the clock moves, to say whether a timer
+ *  would have let it go on. */
 async function settled<T>(p: Promise<T>, what: string): Promise<T> {
 	let done = false;
 	const out = p.finally(() => {
 		done = true;
 	});
-	for (let i = 0; i < 40 && !done; i++) await flush();
+	const until = process.hrtime.bigint() + BigInt(OFF_LOOP_MS) * 1_000_000n;
+	while (!done && process.hrtime.bigint() < until) await flush();
 	if (!done) {
 		const timers = vi.getTimerCount();
 		let ms = 0;
@@ -125,7 +135,7 @@ async function settled<T>(p: Promise<T>, what: string): Promise<T> {
 			await flush();
 		}
 		throw new Waited(
-			`${what} is still waiting (timers ${timers}; ${done ? `went on after ${ms} ms` : 'stuck'})`
+			`${what} is still waiting after ${OFF_LOOP_MS} ms of real time (timers ${timers}; ${done ? `went on once the clock moved ${ms} ms` : 'stuck'})`
 		);
 	}
 	return out;
@@ -182,6 +192,8 @@ class Rig {
 	readonly held: Held[] = [];
 	readonly pending: Promise<unknown>[] = [];
 	readonly warns: unknown[][] = [];
+	/** Refreshes that ended past their own freshness whose warning has not come yet. */
+	outlived_owed = 0;
 	readonly shared: Backend;
 	/** The region's lease, by its key: the process that took it. */
 	readonly leases = new Map<string, Process>();
@@ -225,6 +237,15 @@ class Rig {
 			);
 		}
 		this.half = cloudflare_half({ origin: `https://${HOST}`, programs: {} });
+	}
+
+	/** What the code said: a warning or an error, but the one an outlived refresh owes. */
+	say(said: unknown[]): void {
+		if (this.outlived_owed > 0 && said.some((x) => String(x).includes(OUTLIVED))) {
+			this.outlived_owed--;
+			return;
+		}
+		this.warns.push(said);
 	}
 
 	/** Ends every process's own timers and its store (and the teacher's): a walk leaves none behind
@@ -388,17 +409,17 @@ class Rig {
 			// this request's own work after its answer: an earlier one's, waiting on its FillLands,
 			// is not this request's to wait for
 			const mine: Promise<unknown>[] = [];
+			const holding = this.held.length;
 			const out = await this.half.fetch(
 				new Request(`https://${HOST}${PATH}`, { headers: { cookie: COOKIE, 'cf-ray': 'rig' } }),
 				{},
 				{ waitUntil: (q: Promise<unknown>) => void mine.push(q) }
 			);
-			const holding = this.held.length;
 			const body = await out.text();
 			this.ans = this.answer(out.status, body, before, within);
-			await flush();
-			// the edge's puts after the body ended (an own refresh's wait for its FillLands)
-			if (this.held.length === holding) await settled(Promise.all(mine), "the edge's puts");
+			// the edge's puts after the body ended, this step's (`settled` waits on the request), but
+			// for an own refresh it started, whose answer waits for the design's FillLands
+			if (this.held.length === holding) await Promise.all(mine);
 			else this.pending.push(...mine);
 			return;
 		}
@@ -511,7 +532,7 @@ type Step =
 
 /** The design's step from `s` to `t`. A request is the step that changes only what a request
  *  can; one that leaves the state as it was is a request too (no other step does). */
-function step_of(s: State, t: State): Step {
+export function step_of(s: State, t: State): Step {
 	if (t.mode !== s.mode) return { kind: 'mode', m: t.mode };
 	if (t.ver !== s.ver) return { kind: 'evict' };
 	if (s.purge2 !== 0 && t.purge2 === 0) return { kind: 'purges' };
@@ -554,14 +575,10 @@ async function apply(rig: Rig, step: Step): Promise<void> {
 		case 'refresh_ends': {
 			const i = rig.gates.findIndex((g) => g.p === step.p);
 			const gate = rig.gates.splice(i, 1)[0]!;
-			gate.open();
-			await flush();
 			// a refresh that ended past its own freshness is not stored, and core says so: the
-			// design's own outcome (`RefreshEnds`), so not a difference
-			if (rig.now >= Math.min(gate.r + 1, CHANGE)) {
-				const kept = rig.warns.filter((a) => !a.some((x) => String(x).includes(OUTLIVED)));
-				rig.warns.splice(0, rig.warns.length, ...kept);
-			}
+			// design's own outcome (`RefreshEnds`), so not a difference, whenever its commit says it
+			if (rig.now >= Math.min(gate.r + 1, CHANGE)) rig.outlived_owed++;
+			gate.open();
 			break;
 		}
 		case 'fill_lands':
@@ -622,8 +639,9 @@ function differs(rig: Rig, t: State): string | null {
 	return null;
 }
 
-/** What still differs from `t` once the code had its time: a real second at most (a response's
- *  hashing runs off the event loop, slower on a loaded machine), and none when nothing differs. */
+/** What still differs from `t` once the code had its time: a real second at most (work a step
+ *  left running, its own promise settled), and none when nothing differs. Not `OFF_LOOP_MS`: a
+ *  planted bug differs for good, and each one the rig tells apart would spend it all. */
 async function settles_to(rig: Rig, t: State): Promise<string | null> {
 	let d = differs(rig, t);
 	const until = process.hrtime.bigint() + 1_000_000_000n;
@@ -638,7 +656,7 @@ async function walk_one(plan: Plan, path: number[]): Promise<string | null> {
 	const first = plan.states[path[0]!]!;
 	const rig = new Rig(first.swr, first.aging);
 	current = rig;
-	const said = (...a: unknown[]) => void rig.warns.push(a);
+	const said = (...a: unknown[]) => rig.say(a);
 	const warn = vi.spyOn(console, 'warn').mockImplementation(said);
 	const error = vi.spyOn(console, 'error').mockImplementation(said);
 	const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -720,14 +738,17 @@ export function rig_setup(): void {
 	});
 	vi.stubGlobal('fetch', async (input: Request) => {
 		const r = rig_now();
-		const res = await r.origin(input);
 		if (input.headers.get('x-ogygia-purpose') !== 'warm') {
+			const res = await r.origin(input);
 			r.visitor = res.clone();
 			return res;
 		}
-		// the edge's own refresh: origin answered now; the answer lands at FillLands
+		// the edge's own refresh: out from its start (origin's answer to it may still be hashing
+		// when the request that started it ends), and its answer lands at FillLands
 		const t0 = r.now;
-		await new Promise<void>((release) => r.held.push({ t0, release }));
+		const lands = new Promise<void>((release) => r.held.push({ t0, release }));
+		const res = await r.origin(input);
+		await lands;
 		return res;
 	});
 	vi.useFakeTimers({
