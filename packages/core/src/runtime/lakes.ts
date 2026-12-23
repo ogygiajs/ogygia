@@ -16,7 +16,7 @@ import {
 import { runtime_session, type PageVisit, type RuntimeSession } from './session.ts';
 import type { ScheduleArms } from '../contract/trigger.ts';
 import { warn } from '../messages/core.ts';
-import { OG_HOLE, OG_LAKE } from '../wire-markup.ts';
+import { OG_LAKE } from '../wire-markup.ts';
 import { frameAddress } from '../frame.ts';
 import { note_lake_restore } from './rules.ts';
 
@@ -370,7 +370,8 @@ export function after_html_swap(
 	});
 }
 
-/** A region whose answer a lake's kept copy holds: a lake, or a region inside one. */
+/** A region whose answer a lake's kept copy may hold: a lake, or a region inside one (a lake that
+ *  never repaints keeps no copy, so what it would be given goes unused). */
 export function keeps_copy(region: Element): boolean {
 	return is_frozen(region) || region.parentElement?.closest(FROZEN_SELECTOR) != null;
 }
@@ -382,7 +383,6 @@ export function keeps_copy(region: Element): boolean {
  * remount after the frame store let the frame go would paint the fallback.
  */
 export function keep_hole_answer(hole: Element, address: string, answer: Node): void {
-	const id = hole.getAttribute(OG_HOLE);
 	for (
 		let lake = hole.parentElement?.closest(FROZEN_SELECTOR);
 		lake;
@@ -390,14 +390,9 @@ export function keep_hole_answer(hole: Element, address: string, answer: Node): 
 	) {
 		const kept = lake_state.lake_cache.peek(lake_key(lake));
 		if (!kept) continue;
-		for (const at of (kept.frag as ParentNode).querySelectorAll('ogygia-region')) {
-			const endpoint = at.getAttribute('endpoint');
-			const same =
-				endpoint !== null
-					? frameAddress(endpoint) === address
-					: id !== null && at.getAttribute(OG_HOLE) === id;
-			if (same) at.replaceChildren(answer.cloneNode(true));
-		}
+		for (const at of (kept.frag as ParentNode).querySelectorAll('ogygia-region[endpoint]'))
+			if (frameAddress(at.getAttribute('endpoint')!) === address)
+				at.replaceChildren(answer.cloneNode(true));
 	}
 }
 

@@ -7182,15 +7182,15 @@
 		},
 		{
 			"id": "packages/core/src/runtime/lakes.ts > keeps_copy",
-			"reason": "browser only: one attribute read and one closest() per region answer, constant work; proven in packages/core/test/browser/lake-copy-holes.test.ts"
+			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth; proven in packages/core/test/browser/lake-copy-holes.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/lakes.ts > keep_hole_answer",
-			"reason": "browser only: for each lake around a hole (a handful), one query of its kept copy's regions and one clone of the hole's answer, linear in the copy's regions; proven in packages/core/test/browser/lake-copy-holes.test.ts"
+			"reason": "browser only: for each lake around a hole, one query of its kept copy's addressed regions and a clone of the hole's answer per match: lakes around the hole times regions in each copy; proven in packages/core/test/browser/lake-copy-holes.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #keep_answers",
-			"reason": "browser only: after a lake's or hole's answer, one pass over the regions inside it, linear in those regions (a handful); proven in packages/core/test/browser/lake-copy-holes.test.ts"
+			"reason": "browser only: after a lake's or hole's answer, each answered hole inside it fills the copies around it: holes inside times the regions in those copies; proven in packages/core/test/browser/lake-copy-holes.test.ts"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > page_reads_claimed > text",
