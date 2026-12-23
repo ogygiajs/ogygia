@@ -83,6 +83,6 @@ store.stats().views.cloudflare;
 
 ## Limits
 
-- A record is at most 2,000 bytes on Cloudflare, 800 on CloudFront and 1,000 on Akamai. A long user agent is clipped to 256 characters first. A path longer than 1,024 characters is marked truncated, and never clipped, so it can't turn into another page's path.
-- Each CDN's log field names are UNVERIFIED ([Release checklist](/docs/postrender/release-checklist)).
+- A record is at most 2,000 bytes on Cloudflare, 800 on CloudFront and 1,000 on Akamai. A long user agent is clipped to 256 characters first. A path longer than 1,024 characters is cut to that length and the record is marked truncated, so the cut path is never taken for another page's.
+- Each CDN's log field names aren't verified yet ([Release checklist](/docs/postrender/release-checklist)).
 - Logs arrive minutes late, so views at the edge are counted when they arrive.

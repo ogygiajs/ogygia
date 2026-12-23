@@ -88,19 +88,19 @@ export const store = postrender({
 
 When origin lets CloudFront keep an answer, core's verdict sets `cache-control: public, s-maxage=…`, with `stale-if-error` when `sie` is on. The tags go in `tagHeader`, up to 50 a copy. CloudFront doesn't get a stale-while-revalidate window from the page store.
 
-Purges are invalidations, up to 3,000 paths a call. A tag is sent as a `#<tag>` path item and a prefix as a wildcard. That tag path spelling is UNVERIFIED. An invalidation can take a minute to land, and the target assumes 60 seconds.
+Purges are invalidations, up to 3,000 paths a call. A tag is sent as a `#<tag>` path item and a prefix as a wildcard. That tag path spelling isn't verified yet. An invalidation can take a minute to land, and the target assumes 60 seconds.
 
 ## Node publishing {#publication}
 
 Origin learns nodes as it renders pages, and queues them per build. One process in one region holds the publish lease (`PUBLISH_LEASE_SEC`) and writes batches of up to 50 keys to the KeyValueStore, sending the store's ETag with each. A failed batch is retried for two minutes (`PUBLISH_POLICY`). If a node is still missing after that, the next request that needs it repairs it. Once all of a build's nodes are published, the build pointer moves to that build, and the previous build's nodes are swept after the deploy drain.
 
-These hold while it does that:
+The store keeps these true while it publishes:
 
-- No node put the publisher counted as done is lost to a concurrent writer: every write carries the store's ETag, and a stale one is read again and retried.
-- One process in one region writes the store at a time while it holds the publish lease, so writers never retry against each other.
+- A node the publisher counted as written is never lost to another writer. Every write carries the store's ETag, and a write with an old ETag reads the store again and retries.
+- Only the process holding the publish lease writes the store, so writers never retry against each other.
 - The old build's nodes are deleted after the deploy drain, and the sweep never reaches a node of the build the pointer names.
 - The pointer moves to a new build only after the nodes queued for that build before it are published.
-- A node an edge reads that disagrees with origin's walk is repaired on the request that shows it, whether the edge stopped short of origin's walk or went deeper.
+- A node at the edge that disagrees with what origin found is repaired on the request that shows it, whether the edge stopped short or went deeper.
 
 A key can be at most 512 bytes and a value 1 KB. A larger node isn't published ([`postrender_node_too_large`](/e/postrender_node_too_large)), so the function's lookup stops there and the page stays private at CloudFront.
 
@@ -108,7 +108,7 @@ Puts stop 80 KB short of the store's 5 MB ([`postrender_kvs_full`](/e/postrender
 
 `stats().published` is meant to show bytes and keys per target. It's empty today.
 
-The KeyValueStore endpoint (`<account>.cloudfront-kvs.global.api.aws`), its `TotalSizeInBytes` field and `ListKeys` by prefix are UNVERIFIED.
+The KeyValueStore endpoint (`<account>.cloudfront-kvs.global.api.aws`), its `TotalSizeInBytes` field and `ListKeys` by prefix aren't verified yet.
 
 ## Configuration check {#check}
 
@@ -126,13 +126,13 @@ If the check can't run at all (missing permissions, an API it can't reach), it l
 
 The role needs `cloudfront:GetDistributionConfig`, the cache policy and real-time log reads, and `acm:GetCertificate`.
 
-The check doesn't look at other distributions that might reach the same origin. It reads `OriginMtlsConfig` and `ResponseCompletionTimeout` under the names the XML is expected to use, which is UNVERIFIED.
+The check doesn't look at other distributions that might reach the same origin. It reads `OriginMtlsConfig` and `ResponseCompletionTimeout` under the names the XML is expected to use, which isn't verified yet.
 
 ## Views {#views}
 
 The viewer-request function writes its record with `cf.logCustomData()`. Send the real-time logs through Kinesis to an endpoint of your app, and pass each batch to `store.views({ target: 'cloudfront', lines })`. A `Hit` counts as an edge view. `Miss` and `RefreshHit` were trips to origin, and anything else isn't a view. Each record is at most 800 bytes.
 
-Two facts are UNVERIFIED: whether the custom data field arrives exactly as written, and which result type a stale-if-error serve gets.
+Two facts aren't verified yet: whether the custom data field arrives exactly as written, and which result type a stale-if-error serve gets.
 
 ## Limits
 

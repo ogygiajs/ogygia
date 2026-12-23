@@ -23,7 +23,7 @@ export const getEntry = import.meta.og.source(async (id: string): Promise<Entry>
 });
 ```
 
-When a page calls `getEntry('promo')` while it renders, the store notes that. The stored copy carries the note as a tag, at origin and at the edge, so you can find every page that used the entry later.
+When a page calls `getEntry('promo')` while it renders, the store remembers the call and tags the stored copy with it, at origin and at the edge. Later you can find every page that used the entry.
 
 ## Keep pages for a day
 

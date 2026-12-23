@@ -162,7 +162,7 @@ This evicts every page this app (`name`) stored, at origin and at every edge. An
 
 One call reaches every place a copy might be, in this order:
 
-1. *Origin.* The backend drops the pages and fences them, so a render that began before the evict can't store its copy after it ([While a page renders](#while-rendering)).
+1. *Origin.* The backend drops the pages, and a render that began before the evict can't store its copy after it ([While a page renders](#while-rendering)).
 2. *Other processes.* With a `bus`, every process drops its in-memory tier ([Backends](/docs/postrender/stores#bus)).
 3. *Other regions.* Each backend in `regions` is evicted from an outbox that retries. With `wait: 'regions'`, `evict` settles once every region has evicted or given up ([Regions](/docs/postrender/stores#regions)).
 4. *Edges.* Each CDN is purged by tag, from an outbox that retries for up to ten minutes (`PURGE_POLICY`). The purge starts only after origin has evicted, so a refill can't read origin's old copy back. Each CDN is purged twice, once right away and again after its `settledMs`, which is its longest fill plus its purge delay. A fill that started before the first purge can't outlive the second.
@@ -182,7 +182,7 @@ A [remote function](/docs/data-state/remote-functions) `command` or `form` isn't
 
 ## While a page renders {#while-rendering}
 
-A page can be rendering when you evict it: the render may have read the content from before the publish. Postrender doesn't store that render. It's sent to the visitor who asked for it, with `private, no-store`, and the requests that were waiting for it are let go to render the page again, together, once. That render is stored.
+A page can be rendering when you evict it, and that render may have read the content from before the publish. Postrender doesn't store that render. It's sent to the visitor who asked for it, with `private, no-store`, and the requests that were waiting for it are let go to render the page again, together, once. That render is stored.
 
 Clearing takes the page out of the store and purges it at every CDN edge you configured, and the next request renders it again and stores the new version.
 
@@ -215,7 +215,7 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 ```
 
-`warm` returns `{ rendered, skipped }`. It renders through the app's own server, which it learns from the first request this process answered. If you call it before any request, from Kit's `init` for example, it skips every path and says why in `skipped`.
+`warm` returns `{ rendered, skipped }`. It renders through the app's own server, which it learns from the first request this process answered. If you call it before any request, from Kit's `init` for example, it skips every path and gives the reason for each in `skipped`.
 
 It renders each path once, under no vary. The other variants of a page are stored by the requests that ask for them. The snapshot holds at most `SNAPSHOT_MAX_LEAVES` pages ([`postrender_snapshot_capped`](/e/postrender_snapshot_capped)). To render a list of your own, pass it: `warm({ from: ['/', '/pricing'] })`.
 

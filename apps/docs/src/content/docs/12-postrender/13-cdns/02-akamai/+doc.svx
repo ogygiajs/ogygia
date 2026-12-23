@@ -47,7 +47,7 @@ The EdgeWorker sets these variables for your property to read:
 
 The key is at most 1,000 characters (`MAX_KEY_CHARS`). That's under Akamai's limit of 1,024 for a variable's name and value.
 
-Tracking parameters are left out of the key but still forwarded, because the EdgeWorker's query rewrite is UNVERIFIED. So a miss with `utm_source` reaches origin with a parameter you didn't list, and origin doesn't keep it. Nothing wrong is served. The next request without those parameters fills the edge.
+Tracking parameters are left out of the key but still forwarded, because the EdgeWorker's query rewrite isn't verified yet. So a miss with `utm_source` reaches origin with a parameter you didn't list, and origin doesn't keep it. Nothing wrong is served. The next request without those parameters fills the edge.
 
 ## Origin half {#origin}
 
@@ -82,7 +82,7 @@ export const store = postrender({
 | `tier` | The EdgeWorkers resource tier. |
 | `network` | `'production'` (default) or `'staging'`. |
 | `site` | The public site. |
-| `cpCode` | Also purged by CP code on `evict('all')` and on a deploy's build purge. Whether a tag purge reaches objects keyed by a variable set from sub-request content is UNVERIFIED. |
+| `cpCode` | Also purged by CP code on `evict('all')` and on a deploy's build purge. Whether a tag purge reaches objects keyed by a variable set from sub-request content isn't verified yet. |
 | `maxFillMs` | Required. The longest the whole origin response can take, retries included. No API in this target's reach can read it, so you have to give it. |
 
 When origin lets Akamai keep an answer, it sends `edge-control: max-age=<seconds>` (with `, dca=esi` when the page has edge holes) and `edge-cache-tag`, with at most 128 tags of 128 bytes each. Akamai doesn't get either stale window from the page store.
@@ -113,10 +113,10 @@ The record travels in `PMUSER_OG_VIEW`. Log it in a DataStream 2 custom field, a
 
 The request id in each record is Akamai's own `reqId`, so a record can't be matched to origin's miss. That's why `stats().views.akamai.matched` is always `null`.
 
-The field names (`reqId`, `cacheStatus`, `reqPath`, `reqHost`, `statusCode`, `UA`, `reqTimeSec`, `customField`) are UNVERIFIED.
+The field names (`reqId`, `cacheStatus`, `reqPath`, `reqHost`, `statusCode`, `UA`, `reqTimeSec`, `customField`) aren't verified yet.
 
 ## Limits
 
 - The basic tier allows only two node lookups.
 - There are no stale windows. A copy past its `max-age` is fetched again, and when origin is down, visitors see it.
-- A `stitch: 'edge'` hole that varies per visitor is cached once per value only where EdgeWorkers run on ESI fragments (UNVERIFIED). Elsewhere it's a small render at origin on each view.
+- A `stitch: 'edge'` hole that varies per visitor is cached once per value only where EdgeWorkers run on ESI fragments, which isn't verified yet. Elsewhere it's a small render at origin on each view.

@@ -30,12 +30,12 @@ Say your home page shows a hero from the `hero` experiment, and your about page 
 
 Each resource is a small tree. To serve `/home`, the store reads the first *node*, which names the `hero` flag. It asks the flags package for this visitor's arm and follows that branch to a *leaf*, the stored page. `/about` read nothing, so it's one leaf. Following the tree from node to node like this is called the *walk*, and traces and `explain()` show it by that name.
 
-What goes into the tree comes from the render. Core notes every input a render reads, and each one is a *vary*. A vary the store can work out for any request goes into the tree. That's a cookie you listed in `vary.cookies`, a header you listed in `vary.headers`, or a flag. Anything else, like the signed-in user or a cookie you didn't list, belongs to one visitor, and a render that read it is kept for nobody.
+What goes into the tree comes from the render. Core records every input a render reads, and each one is a *vary*. A vary the store can work out for any request goes into the tree. That's a cookie you listed in `vary.cookies`, a header you listed in `vary.headers`, or a flag. Anything else, like the signed-in user or a cookie you didn't list, belongs to one visitor, and a render that read it is kept for nobody.
 
 - A *node* names the next vary and how an edge computes it. The value can come from a cookie, a header, an entry of a signed cookie, or a pure program over the browser id.
 - A *leaf* is a stored answer: the bytes, the shared headers, the tags, the freshness, and when its render read its data.
 
-Origin always asks each vary's owner for this request's value. It never trusts a value the request carries. Nodes are written once per build, and each leaf is keyed by every value its render read. The tree, its flights and the fence that keeps an evict from being undone belong to core's [vary store](/docs/core/vary-store). The page store sets the policy on top: what's kept, for how long, and who else hears about it.
+Origin always asks each vary's owner for this request's value. It never trusts a value the request carries. Nodes are written once per build, and each leaf is keyed by every value its render read. Core's [vary store](/docs/core/vary-store) owns the tree. It runs one render per copy at a time, and makes sure a render that started before an evict can't store its page after it. The page store sets the policy on top: what's kept, for how long, and who else hears about it.
 
 ## Tiers {#tiers}
 
@@ -83,20 +83,20 @@ The answer then carries `Vary: og-key`. A request without the proof is treated a
 
 ## Guarantees {#guarantees}
 
-These are the package's promises. Each one is checked by a formal model with a rig over the real code (`EdgeWalk`, `PageFresh`, `KvsPublish`, `StreamedStore`, `StoredPage`).
+These are the package's promises. Each one is checked by a formal model that runs against the real code (`EdgeWalk`, `PageFresh`, `KvsPublish`, `StreamedStore`, `StoredPage`).
 
 - A copy the edge serves under a key is the page origin rendered for that key's values, by the program that key names.
 - An answer is public only when the key the edge forwarded names origin's own values and source hashes, on a connection whose edge proof held.
-- No node can make a wrong answer public: a node only chooses the key the edge looks up, and origin grants only a key that covers every vary the page read.
+- No node can make a wrong answer public. A node only chooses the key the edge looks up, and origin grants only a key that covers every vary the page read.
 - A node's answer is never a page: node and page objects never share a key, and a node read is answered with no body.
 - The edge deletes every `og-` header a request comes with, and origin reads `og-key` and `og-rid` only on a connection whose edge proof held.
 - A proved public answer carries `Vary: og-key`, so a cache in front of origin that keys by URL never keeps it for every key.
-- An edge that walks an older program's node makes keys origin refuses: it costs a trip to origin and a private answer, never a wrong page.
+- An edge that walks an older program's node makes keys origin refuses. That costs a trip to origin and a private answer, and the visitor still gets the right page.
 - Once a page's evict answered and its second purge landed, no edge holds a copy of it from before the change, under any key.
 - The edge is purged only after origin evicted, so a refill never reads origin's old copy back into a purged edge.
-- An answer that carries the edge's new `og-vid` cookie is never stored: the cookie is added on the way out.
+- An answer that carries the edge's new `og-vid` cookie is never stored, because the cookie is added on the way out.
 - Origin persists nothing for an `og-vid` the edge minted: the visitor's first answer writes no state of its own.
-- With no page changing, a visitor who asks again is served by the edge within two trips to origin: the first teaches the edge the node, the second stores the page.
+- With no page changing, a visitor who asks again is served by the edge within two trips to origin. The first teaches the edge the node, and the second stores the page.
 
 The freshness promises are on [Freshness](/docs/postrender/freshness#guarantees), the KeyValueStore's on [CloudFront](/docs/postrender/cdns/cloudfront#publication), and a streamed page's on [Streamed pages](/docs/postrender/streamed).
 

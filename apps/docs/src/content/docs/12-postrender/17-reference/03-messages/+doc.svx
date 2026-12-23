@@ -31,7 +31,7 @@ These throw, so a mistake stops the module that made the store from loading.
 | [`postrender_remote_unbound`](/e/postrender_remote_unbound) | A remote policy names a function with no remote id. |
 | [`postrender_memory_tier_without_bus`](/e/postrender_memory_tier_without_bus) | A memory tier over a shared backend, with no `bus`. |
 | [`postrender_name_clash`](/e/postrender_name_clash) | Two apps share a store name. |
-| [`postrender_vary_conflict`](/e/postrender_vary_conflict) | Two owners claim one vary. |
+| [`postrender_vary_conflict`](/e/postrender_vary_conflict) | A stored page was rendered under other varies than the stored tree names, so it wasn't served. |
 | [`postrender_observe_failed`](/e/postrender_observe_failed) | `observe` threw. |
 | [`postrender_say_saturated`](/e/postrender_say_saturated) | Too many distinct messages. The rest are dropped. |
 

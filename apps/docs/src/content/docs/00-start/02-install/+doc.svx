@@ -210,7 +210,7 @@ export default {
 
 ## Other features
 
-Flags, images, the server router, postrender, federation, devtools and the rest are separate packages. Each one is installed on its own and listed once in `plugins`, after `ogygia()` and before `sveltekit()`. Some also add a line to `hooks.server.ts`. [Packages](/docs/start/packages) lists them all, with their plugins and where each is documented.
+Flags, images, the server router, postrender, federation, devtools and the rest are separate packages. Each one is installed on its own and, if it has a Vite plugin, listed once in `plugins`, after `ogygia()` and before `sveltekit()`. Some also add a line to `hooks.server.ts`, and postrender has only that line. [Packages](/docs/start/packages) lists them all, with their plugins and where each is documented.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';

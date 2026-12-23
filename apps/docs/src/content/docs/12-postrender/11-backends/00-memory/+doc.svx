@@ -26,7 +26,7 @@ With no `backend`, `postrender()` uses `memory({ maxBytes: DEFAULT_MEMORY_BYTES 
 | `ttl` | A further limit, in seconds, on how long any entry is kept. Use it on a memory tier in front of a shared store. |
 | `now` | Its clock, in epoch ms. For tests. |
 
-Its caps are not shared, atomic compare, strong, no lag, and 8 MiB for the largest entry. The compare and the write run in one synchronous step, which is what makes it atomic. An entry ends when it's read past its `expires`, never by a timer.
+It isn't shared between processes. Its conditional writes are atomic, a write is seen at once, and the largest entry is 8 MiB. The compare and the write run in one synchronous step, which is what makes it atomic. An entry is dropped when it's read past its `expires`. No timer runs.
 
 ## Use it for {#use}
 

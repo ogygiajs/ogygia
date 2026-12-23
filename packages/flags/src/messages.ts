@@ -80,8 +80,8 @@ export const FLAGS_ERRORS = {
 		details: (): string => prose`
 			An instance is a vary owner: core asks it to recompute its varies, to persist \`og-a\` at the answer
 			and to count views. It is wired by listing \`flags.owner\` in \`ogygia.handle({ vary: { owners } })\`.
-			Dev throws at every such read; production says it once per instance and answers the floor with no
-			identity.
+			Dev throws at every such read. Production says it once per instance and answers each flag from its
+			own declaration, with no identity.
 
 			Add the instance's \`owner\` to the handle in \`hooks.server.ts\`.
 		`
@@ -210,8 +210,9 @@ export const FLAGS_ERRORS = {
 		text: (a: { adapter: string; cookie: string }): string =>
 			`flags: the adapter "${a.adapter}" set the cookie "${a.cookie}", which is not in its \`cookies\`.`,
 		details: (): string => prose`
-			An adapter's \`record\` writes only cookies the adapter owns: owned cookies are the instance's
-			state, never a credential to a page store, and reading them notes nothing.
+			An adapter's \`record\` writes only cookies the adapter owns. The instance keeps those cookies as
+			its own state, so a page store doesn't treat them as credentials, and reading one doesn't make a
+			page per visitor.
 
 			List the cookie in the adapter's \`cookies\`.
 		`
@@ -222,10 +223,10 @@ export const FLAGS_ERRORS = {
 export const FLAGS_WARNINGS = {
 	flags_read_after_end: {
 		text: (a: { id: string }): string =>
-			`flags: a read on the instance "${a.id}" came after its request ended; it answered from the memo or the floor.`,
+			`flags: a read on the instance "${a.id}" came after its request ended; it answered from what the request had already decided, or from the flag's declaration.`,
 		details: (): string => prose`
-			A session lives as long as its request. A read after it ended (a promise nobody awaited inside
-			the request) cannot be noted or persisted.
+			Flags decide for one request at a time. A read after the request ended (a promise nobody awaited
+			inside the request) can't change the page's cache key or save a sticky assignment.
 
 			Await every read inside the request.
 		`
@@ -279,9 +280,9 @@ export const FLAGS_WARNINGS = {
 			`flags: the exposures of "${a.flag}" (revision ${a.revision}) are off its weights: ${a.counts}, expected ${a.expected}.`,
 		details: (): string => prose`
 			A chi-square test of the assignments' exposures against the declared weights failed at the
-			configured \`p\`. It is the cheapest detector of a wrong cache key, a join that serves the
-			opener, an edge that ignores a vary, or a sink that drops one arm's events. It is reported,
-			never acted on.
+			configured \`p\`. It's the cheapest way to catch a wrong cache key, a request that waits on
+			another visitor's render and gets that visitor's copy, an edge that ignores a vary, or a
+			sink that drops one arm's events. Flags only reports it and changes nothing.
 
 			Look for a wrong cache key, a dropped arm or a biased sink.
 		`
@@ -290,8 +291,8 @@ export const FLAGS_WARNINGS = {
 		text: (a: { adapter: string; flag: string; kind: string }): string =>
 			`flags: the declarations and the catalog of "${a.adapter}" disagree on "${a.flag}" (${a.kind}).`,
 		details: (): string => prose`
-			\`checkCatalogs(flags)\` compares the instance's catalog with each \`catalog\` adapter's list. A
-			failing adapter is drift too, never a pass.
+			\`checkCatalogs(flags)\` compares the instance's catalog with each \`catalog\` adapter's list. An
+			adapter that fails counts as drift too.
 
 			Fix the named flag, variant or missing side.
 		`
@@ -339,8 +340,8 @@ export const FLAGS_WARNINGS = {
 		text: (a: { adapter: string }): string =>
 			`flags: the adapter "${a.adapter}" threw, rejected or answered an error; its queries go on down the order. The error follows.`,
 		details: (): string => prose`
-			An adapter that fails answers nothing: the next adapter, the stored entry or the floor decides.
-			Said once per streak. A \`local\` decider that returns a promise is this code too (dev throws).
+			An adapter that fails gives no answer, so the next adapter, the stored entry or the flag's own
+			declaration decides. Said once per run of failures. A \`local\` decider that returns a promise is this code too (dev throws).
 
 			The error follows the message.
 		`
@@ -367,7 +368,8 @@ export const FLAGS_WARNINGS = {
 		text: (a: { adapter: string; flag: string; variant: string }): string =>
 			`flags: the adapter "${a.adapter}" answered "${a.variant}" for "${a.flag}", which it does not declare.`,
 		details: (): string => prose`
-			An answer outside the member's variants is no answer: the order goes on.
+			An answer outside the member's variants counts as no answer, and the next adapter in the order is
+			asked.
 
 			Check the vendor's configuration.
 		`
@@ -429,7 +431,7 @@ export const FLAGS_WARNINGS = {
 			`flags: a batch of events to "${a.adapter}" was given up after its retries. The error follows.`,
 		details: (): string => prose`
 			Exposures and conversions go to every \`track\` adapter in batches, retried by \`FLAGS_SEND\` with
-			the same idempotency key. This batch ran out of tries. Said once per streak.
+			the same idempotency key. This batch ran out of tries. Said once per run of failures.
 
 			Check the sink.
 		`

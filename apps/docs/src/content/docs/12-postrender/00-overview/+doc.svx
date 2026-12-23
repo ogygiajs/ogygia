@@ -49,7 +49,7 @@ There's no Vite plugin and nothing to add to `vite.config.ts`. You make the stor
 
 ## How it works {#how}
 
-Core already notes every input a render reads, such as a listed cookie or header, the signed-in visitor or a flag. Each one is a *vary*. The page store uses that record to decide what to keep and how to find it again.
+Core already records every input a render reads, such as a listed cookie or header, the signed-in visitor or a flag. Each one is a *vary*. The page store uses that record to decide what to keep and how to find it again.
 
 - A page that read no varies is kept as one copy. A page that read some is kept once per combination of their values. To find a copy, the store asks each vary's owner for this request's value. The path it follows from vary to vary is the *walk*, and the stored answer at the end of it is a *leaf*.
 - A render that read something only one visitor has, set a cookie, failed, or came from a request with credentials is *refused*. Its visitor gets it, nobody else does, and a code in the trace tells you why.
@@ -99,7 +99,7 @@ A CDN rule that caches HTML can't see what a render read. It either hands one vi
 ## Integrations {#with-others}
 
 - *[Request model](/docs/core/request-model)*: the page store keys copies on the varies core records. Core's [verdict](/docs/core/caching) writes every cache header from the page store's grant, and the page store never writes `cache-control` itself.
-- *[Vary store](/docs/core/vary-store)*: a page is one resource in core's vary store. The store owns the flights, the tickets and the fence that keeps an evict from being undone.
+- *[Vary store](/docs/core/vary-store)*: a page is one resource in core's vary store. The vary store runs one render per copy at a time, and makes sure a render that started before an evict can't store its page after it.
 - *[@ogygia/flags](/docs/flags/overview)*: the store keys a copy on each flag the page read, so a page under a test is kept once per arm. The edge decides a pure flag the same way origin does, and `evict({ varies })` works as a kill switch ([A/B test at the edge](/docs/postrender/recipes/ab-test-edge)).
 - *[@ogygia/router](/docs/router/overview)*: a route table's `config.postrender` is read like Kit's ([Route policy](/docs/postrender/choose#router)), and router answers are one more form of the page ([Data and answers](/docs/postrender/data-and-remote)).
 - *[@ogygia/federation](/docs/federation/overview)*: an evict announces a thaw to peers, and a peer's thaw evicts here. A deploy's thaw asks the page store which build it saw last ([Cross-app thaw](/docs/federation/thaw)).

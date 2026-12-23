@@ -12,7 +12,7 @@ If your pages belong in a store ogygia has no backend for, such as a database ta
 import { defineBackend, type Backend } from '@ogygia/postrender';
 ```
 
-`defineBackend()` checks the caps when the store is made and watches every call. A failed read counts as a miss, a failed write keeps its rejection, and each failure is logged once per streak.
+`defineBackend()` checks the caps when the store is made and watches every call. A failed read counts as a miss, a failed write keeps its rejection, and failures in a row are logged once.
 
 ## The contract {#contract}
 

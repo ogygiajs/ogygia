@@ -6,7 +6,13 @@ related:
   - postrender/release-checklist
 ---
 
-A mistake in an edge setup can show one visitor's page to another, and you don't want to find that on real traffic. `@ogygia/postrender/testing` lets you run the whole path on your machine first. The kits in it register Vitest tests.
+A mistake in an edge setup can show one visitor's page to another, and you don't want to find that on real traffic. `@ogygia/postrender/testing` lets you run the whole path on your machine first.
+
+The kits in it register [Vitest](https://vitest.dev) tests, so your app needs Vitest installed to import `@ogygia/postrender/testing`. It's an optional peer dependency of `@ogygia/postrender`: an app that never imports `/testing` doesn't need it.
+
+```bash
+pnpm add -D vitest
+```
 
 ## Emulator {#emulate}
 
@@ -26,7 +32,7 @@ Origin runs behind a real `node:https` server that asks for a client certificate
 
 | Option | Meaning |
 | --- | --- |
-| `profile` | `'cloudflare'`, `'akamai'` or `'cloudfront'`. Two more run no edge half: `'rfc'`, a by-the-book cache keyed by URL, and `'hostile'`, one that ignores `Vary`, the query and the answer's lifetime. |
+| `profile` | `'cloudflare'`, `'cloudflare-workers-cache'`, `'akamai'` or `'cloudfront'`. Two more run no edge half: `'rfc'`, a by-the-book cache keyed by URL, and `'hostile'`, one that ignores `Vary`, the query and the answer's lifetime. |
 | `edge` | The edge half: a Worker module (`{ fetch }`) or its bundle's text, an EdgeWorker (`{ onClientRequest, onClientResponse }`), or CloudFront Functions source text. |
 | `origin` | Your app: a Fetch handler, or a Node handler such as adapter-node's `handler`. |
 | `cert` | `TEST_EDGE_CERT`. |
@@ -43,7 +49,7 @@ For this run only, build the app with the store's `edgeOrigin` pinned to `TEST_E
 
 ## Edge conformance {#edge}
 
-`edgeConformance()` runs the tests every edge half must pass. It runs them in the emulator, against a stand-in origin that grants through your origin half:
+`edgeConformance()` runs the tests every edge half must pass. It runs them in the emulator, against a stand-in origin that grants through your origin half. Call it in a test file of your app with the same origin half and edge half you deploy:
 
 ```ts title=test/edge.test.ts
 import { edgeConformance } from '@ogygia/postrender/testing';
@@ -72,8 +78,10 @@ It checks that:
 - a page that varies is kept once per value, and each value gets its own copy;
 - an answer that varies reaches the browser private, with no `og-` header and no `Vary: og-key`;
 - no kept copy carries a `Set-Cookie`;
+- one purge of a page's tag removes every copy of that page;
+- the tags origin sends are ones the CDN accepts, within its limits;
 - each request writes one log record origin can read;
-- a node read is never answered with a page.
+- a node read is never answered with a page, and a page is never kept as a node.
 
 ## Edge and origin agreement {#differential}
 
@@ -93,6 +101,8 @@ differential({
   n: 1000
 });
 ```
+
+It also checks that every key the edge builds parses back to the same values and is one origin accepts, and that the edge writes the `og-vid` cookie line byte for byte as core does.
 
 A failure names the value and a request where the two disagree. Run it whenever you change an interpreter or where a value comes from.
 

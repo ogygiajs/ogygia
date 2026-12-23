@@ -82,7 +82,7 @@ export const store = postrender({
 
 When origin lets Cloudflare keep an answer, it adds two headers that the Worker reads and then strips: `og-tags` with the tags, and `og-edge-cache: ttl=,swr=,sie=,until=,read=` with the lifetimes.
 
-Purges go out 100 tags a call. Cloudflare doesn't state how long a purge takes to land, so the target assumes 5 seconds. UNVERIFIED.
+Purges go out 100 tags a call. Cloudflare doesn't state how long a purge takes to land, so the target assumes 5 seconds. That figure isn't verified yet.
 
 ## Edge proof {#proof}
 
@@ -90,7 +90,7 @@ Purges go out 100 tags a call. Cloudflare doesn't state how long a purge takes t
 2. Have origin, or a proxy you run in front of it, ask for and verify client certificates.
 3. Add a WAF custom rule that blocks requests to the origin hostname unless they come from this zone's Worker (an expression on `cf.worker.upstream_zone`). Otherwise another zone's Worker could reach origin with Cloudflare's certificate.
 
-Two of these facts are UNVERIFIED: that a Worker's `fetch()` to a proxied origin in the same zone presents the zone's certificate, and that the rule blocks another zone's Worker. Both are on the [release checklist](/docs/postrender/release-checklist#cloudflare).
+Two of these facts aren't verified yet. One is that a Worker's `fetch()` to a proxied origin in the same zone presents the zone's certificate, and the other is that the rule blocks another zone's Worker. Both are on the [release checklist](/docs/postrender/release-checklist#cloudflare).
 
 ## Configuration check {#check}
 
@@ -101,13 +101,13 @@ Two of these facts are UNVERIFIED: that a Worker's `fetch()` to a proxied origin
 - a Worker route covers `<site host>/*` (`workers/routes`);
 - a WAF custom rule blocks requests to `origin` by `cf.worker.upstream_zone` (`rulesets`).
 
-The field names and shapes it reads are UNVERIFIED against the live API. It doesn't read the zone's other scripts or the Logpush job's settings. Those are on the release checklist.
+The field names and shapes it reads aren't verified against the live API yet. It doesn't read the zone's other scripts or the Logpush job's settings. Those are on the release checklist.
 
 ## Views {#views}
 
 An edge hit never reaches origin, so origin can't count it. Cloudflare's logs can. The Worker writes one `console.log` record per request (`og1&…`), first the page's, then each hole's. Send Workers Trace Events through Logpush to an endpoint of your app, and pass each batch to `store.views({ target: 'cloudflare', lines })` ([Views from CDN logs](/docs/postrender/views)). Each record is at most 2,000 bytes (`LOG_RECORD_BYTES.cloudflare`).
 
-The field names the receiver reads (`Logs[].Message`, `ClientRequestSource`) are UNVERIFIED.
+The field names the receiver reads (`Logs[].Message`, `ClientRequestSource`) aren't verified yet.
 
 ## Limits
 
