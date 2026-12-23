@@ -4,15 +4,7 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
 	preprocess: [vitePreprocess()],
-	// Async Svelte (the live-header demo awaits a remote query in its script) + remote functions.
-	compilerOptions: {
-		experimental: { async: true }
-	},
-	kit: {
-		adapter: adapter(),
-		outDir: process.env.OGYGIA_E2E_OUT_DIR,
-		experimental: { remoteFunctions: true }
-	}
+	kit: { adapter: adapter(), outDir: process.env.OGYGIA_E2E_OUT_DIR }
 };
 
 export default config;

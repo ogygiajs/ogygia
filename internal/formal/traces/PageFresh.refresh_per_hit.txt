@@ -7,19 +7,19 @@ It breaks OneRefresh.
      mode = "ok"
      now = 0
      gone = FALSE
-     fill = [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]]
+     fill = [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0], del |-> FALSE]
      copy = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
      swr = 1
      lease = "free"
      ver = 0
      ans = [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
      refresh = [p1 |-> [r |-> 0, ver |-> 0, n |-> 0], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
-     aging = "put"
+     aging = "read"
 2. Req.
      leaf: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
        -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 2, eu |-> 3]
      copy: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
-       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 1, eu |-> 3]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 2, eu |-> 3]
      ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
        -> [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
 3. Tick.
@@ -28,6 +28,8 @@ It breaks OneRefresh.
      ans: [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
        -> [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
 4. Req.
+     fill: [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0], del |-> FALSE]
+       -> [on |-> TRUE, t0 |-> 1, copy |-> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 2, eu |-> 3], del |-> FALSE]
      lease: "free"
        -> "p1"
      ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]

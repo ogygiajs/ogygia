@@ -245,8 +245,22 @@ const granted_for = (res: Response, key: string): EdgeCacheField | null => {
 	return parseEdgeCache(res.headers.get('og-edge-cache'));
 };
 
+/** Where a kept copy holds origin's own `cache-control`: the Cache API reads `cache-control` as the
+ *  copy's lifetime, and the browser is sent origin's verdict, never that lifetime (§7.8). */
+const ORIGIN_CACHE_CONTROL = 'og-origin-cache-control';
+
+/** A kept copy as the visitor is sent it: origin's own `cache-control` back in place. */
+function as_origin_sent(kept: Response): Response {
+	const headers = new Headers(kept.headers);
+	const own = headers.get(ORIGIN_CACHE_CONTROL);
+	headers.delete(ORIGIN_CACHE_CONTROL);
+	if (own === null) headers.delete('cache-control');
+	else headers.set('cache-control', own);
+	return new Response(kept.body, { status: kept.status, statusText: kept.statusText, headers });
+}
+
 /** The put response of a granted answer: no Set-Cookie, `cache-control` public for what remains
- *  of its life from `read`, and `cache-tag` from `og-tags`. */
+ *  of its life from `read` (origin's own kept beside it), and `cache-tag` from `og-tags`. */
 function put_response(
 	res: Response,
 	body: ArrayBuffer,
@@ -261,6 +275,8 @@ function put_response(
 		if (k.toLowerCase() !== 'set-cookie' && k.toLowerCase() !== 'cache-control')
 			headers.append(k, v);
 	headers.set('cache-control', `public, max-age=${keep}`);
+	const own = res.headers.get('cache-control');
+	if (own !== null) headers.set(ORIGIN_CACHE_CONTROL, own);
 	const tags = res.headers.get('og-tags');
 	if (tags) headers.set('cache-tag', tags);
 	return new Response(body, { status: res.status, headers });
@@ -301,7 +317,8 @@ export async function learn(
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a body that fails to read stores nothing; the visitor's response is the original
 	const body = await Promise.race([res.arrayBuffer().catch(() => null), late]);
 	clearTimeout(timer);
-	if (body === null || clock.wall() > deadline) {
+	// (at the deadline itself the second purge may already have gone: a fill that old is not kept)
+	if (body === null || clock.wall() >= deadline) {
 		// oxlint-disable-next-line ogygia/no-silent-failures -- cancelling a body already read or broken has nothing left to report
 		void res.body?.cancel().catch(() => undefined);
 		return null;
@@ -485,18 +502,18 @@ export function cloudflare(o: CloudflareEdgeOptions): {
 		const m = await inv.reads.match(at);
 		const hit = m === OVER ? undefined : m;
 		const age = hit ? edgeAge(hit, host.now) : 'dead';
-		if (hit && age === 'fresh') return { ...base, w, key, cache: 'hit', res: hit };
+		if (hit && age === 'fresh') return { ...base, w, key, cache: 'hit', res: as_origin_sent(hit) };
 		const origin_host = new URL(inbound.url).host;
 		if (hit && age === 'swr') {
 			const t1 = clock.wall();
 			inv.fill(
 				forward(key, cookie, 'warm').then((r) => (r ? learn(r, at, key, origin_host, t1) : null))
 			);
-			return { ...base, w, key, cache: 'stale', res: hit };
+			return { ...base, w, key, cache: 'stale', res: as_origin_sent(hit) };
 		}
 		const res = await forward(key, cookie);
 		if (hit && age === 'sie' && (res === null || failed(res)))
-			return { ...base, w, key, cache: 'stale', res: hit };
+			return { ...base, w, key, cache: 'stale', res: as_origin_sent(hit) };
 		if (res !== null) inv.fill(learn(res.clone(), at, key, origin_host, t0));
 		return { ...base, w, key, cache: res === null ? 'error' : 'origin', res };
 	}

@@ -387,7 +387,10 @@ state graph, and after each step compares what the code shows with the design's 
 | DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                           | 169    | 845   | 4432   | 644   |
 | ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                   | 2186   | 3206  | 4677   | 1319  |
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure             | 898    | 1888  | 3365   | 1184  |
-| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                        | 1293   | 2382  | 4423   | 1113  |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs of 2 values, 1 clear                            | 7620   | 13507 | 24014  | 6392  |
+| EdgeWalk          | `packages/postrender/test/formal-edge-walk.test.ts`               | 2 visitors, 1 deploy, 1 content change, 1 seeker       | 4073   | 17536 | 81218  | 9848  |
+| KvsPublish        | `packages/postrender/test/formal-kvs-publish.test.ts`             | 2 processes, 1 deploy, a repair each way, 1 sweep      | 5247   | 13034 | 30501  | 8794  |
+| PageFresh         | `packages/postrender/test/formal-page-fresh.test.ts`              | 2 processes, 1 edge of each aging, 1 change, 3 ticks   | 7620   | 34442 | 147238 | 40553 |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                   | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                              | 2041   | 8762  | 42122  | 14913 |
 | VaryTree          | `packages/core/test/formal-vary-tree.test.ts`                     | 2 requests, a cap of 2 renders, a ttl of 2 ticks       | 27650  | 52753 | 94737  | 27930 |
@@ -395,7 +398,7 @@ state graph, and after each step compares what the code shows with the design's 
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 names, 2 domains, 2 writes, 2 answers, 1 state       | 7917   | 15188 | 23340  | 13728 |
 | Vary              | `packages/core/test/formal-vary.test.ts`                          | 2 requests, 5 kinds of read, 1 or 2 owners             | 2524   | 14588 | 82140  | 21903 |
 | Verdict           | `packages/core/test/formal-verdict.test.ts`                       | every answer the design sets up, one step each         | 13608  | 6804  | 0      | 6804  |
-| View              | `packages/core/test/formal-view.test.ts`                          | 1 request, its records delivered, lost or not          | 390    | 436   | 432    | 244   |
+| View              | `packages/core/test/formal-view.test.ts`                          | 1 request, its records delivered, lost or not          | 174    | 172   | 132    | 88    |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                      | 1448   | 3582  | 6918   | 3273  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's         | 7794   | 11372 | 15946  | 13052 |
 | HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                  | 10936  | 20057 | 36456  | 20733 |
@@ -534,20 +537,67 @@ them all in the compiler's `check`, on every pull request, and the compiler's `c
 formal area (its `turbo.json`).
 
 The stored page's rig, StoredPage, runs in Node in postrender's own tests: the code it walks is
-postrender's server half (`page`, `response` and `done` in `packages/postrender/src/server.ts`), with
-the page's flight, `store_render`, the self-evict outbox and `invalidate` in
-`packages/postrender/src/registry.ts`. Each walk installs a fresh store of the rig's own. Every call
-it gets for the page is held: the rig lands it (a get reads, a put writes, an evict deletes) and
-answers it later, each at the design's own step, so a get can read before a take-back lands and
-answer after it; calls for any other key (the deploy check's build marker) answer at once. A
-request's render waits on a gate the rig opens at the design's step and renders the version the
-clears started so far make. After each step it compares the store calls the code sent (by request
-or clear, and by kind), where each request stands (asking the store, waiting, rendering, writing),
-how each was answered (the `x-ogygia-postrender` header and the version it got), what the store
-keeps, the clears answered, and any warning. Its walks (about 1 s) run in postrender's `check` on
-every pull request, which reads the formal area (its `turbo.json`); its forks and its walks told
-apart (`formal-stored-page-forks.test.ts`, `formal-stored-page-apart.test.ts`, about 2 s) run in the
-`formal-rig` job's first part.
+postrender's page lookup and write (`packages/postrender/src/postrender.ts`) through core's real
+handle (as `harness.ts` drives it), over core's vary store (`vary-store.ts`, `vary-commit.ts`):
+the walk, the flights, the tickets, the fence and the commit. Each walk builds a fresh app over a
+store of the rig's own whose page reads one vary, `f`, from a cookie. Every call it gets is held:
+the rig lands it (a get reads, a put writes under the memory store's `ifOlderThan` rule, an evict
+deletes) and answers it later, each at the design's own step, so a walk's read can land before a
+take-back and answer after it. A walk's leaf read is sent as its root read answers, and the rig
+lands it in the same step, as the design does. A request's render waits on a gate the rig opens at
+the design's step and renders the version the clears started so far make; the commit's reads of
+the root answer at once, and its second evict lands at once, both inside the step that sends
+them. A clear is postrender's `evict({ path })`. Fake timers move the clock a second a step, so a
+leaf's `written` and a ticket's `started` never tie. After each step it compares the calls held
+(each request's reads, puts and evicts, and the clear's evict), whether each request's render is
+running, how each was answered (the version it got and whether it was of its own value), what the
+store keeps (the node, and each leaf's version and value), the clears answered, the tickets
+running, the flights out (counted: the design's keys and the store's are not one to one) and the
+evicts running, and any warning. A request's answer is seen when its render ends, before its
+commit: the design hands it over at its ticket's end, so the rig compares it with the design's
+then. `joiners_hang` is `unseen`: from where it forks no walk reaches a rest at one clear. Its
+walks (6392 walks, 100278 steps, about 40 s) run in postrender's `check` on every pull request,
+which reads the formal area (its `turbo.json`); its forks and its walks told apart
+(`formal-stored-page-forks.test.ts`, `formal-stored-page-apart.test.ts`: 4544 walks and 68764
+steps from the forks, and nine planted bugs told apart, about 40 s) run in the `formal-rig` job's
+first part.
+
+The page freshness rig, PageFresh, runs in Node in postrender's own tests: two origin processes,
+each `postrender()` through core's real handle over one backend they share (its calls atomic, as a
+region's shared backend is), so the vary store, `FRESH`, the refresh flight and the region's lease
+(`meta` `ifAbsent`), the grants, the evict and its two purges are the code's. An edge that ages
+from `read` is the real Cloudflare half (`cloudflare().fetch`) over an emulated Cache API, which
+learns the page's nodes from origin before the walk; one that ages from its own put is a cache
+that keeps what core's verdict grants. One tick of the design is `CLOUDFLARE_MAX_FILL_MS`. The
+page's render is the rig's: it writes the content's version and the tick it read at, fails with a
+500 or answers 404 as the design's `mode` says, and a refresh's render waits on a gate the
+design's `RefreshEnds` opens; the edge's own refreshes reach origin at once and their answers are
+held until the design's `FillLands`. Stand-ins: the purges' pacing is off (one walk's few purges
+are within any CDN's rate), an end already past compares equal whatever tick it passed at, and
+the edge that ages from its put forwards the key origin's own walk makes (`og-key`, from a first
+answer's `og-chain`), as a CDN that keys on it does. After each step it compares origin's leaf,
+the edge's copy, each process's refreshes, the lease, the edge's refreshes out, the second purge owed and the answer with the design's, giving the code
+a real second to settle before a difference counts (a response's hashing runs off the event loop).
+Each walk ends every process's timers. It found three bugs. A commit wrote a node only where none
+was valid, so a leaf written late in its node's life outlived the node: once the node ended the
+leaf could not be reached, and an outage inside its stale-if-error window answered the error
+(core's commit now writes the node again when it would end before its leaf, and VaryTree says so).
+A grant capped `ttl`, `swr` and `stale-if-error` each by the time left to `changesAt`, though they
+follow one another, so a copy kept by its put could serve stale past the change (`remaining()` and
+`absolute()` now cap each by what the earlier ones leave). An edge whose refreshes are unmarked
+lost the `swr` span from its stale-if-error too, so it answered an outage with an error while
+origin's own copy was still servable (`granted_fresh()` now grants that span as stale-if-error).
+And the design was short of the code in five places, each now said: origin grants its
+stale-if-error answer as every answer with a page; a request that must render on a process whose
+refresh runs joins that refresh; a refresh that answers 404 evicts and purges as any 404; one that
+ends past its own freshness is not stored; and origin answers the edge's own refresh as any request
+(it renders when it holds no live page, and a 404 it answers deletes the edge's copy when it lands).
+Two planted bugs it cannot see: `refresh_hangs` only takes steps away, and `double_age` moves
+only an end already past at its sizes (a page is fresh for one tick); postrender's
+`test/fresh.test.ts` checks the function's grant at any age. Its walks (644,147 steps, minutes),
+its forks and its walks told apart
+(`formal-page-fresh.test.ts`, `formal-page-fresh-forks.test.ts`, `formal-page-fresh-apart.test.ts`)
+run in the `formal-rig` job's third part, not in postrender's `check`.
 
 The content collection's rig, ContentCollection, runs in Node in the content package's own tests:
 the code it walks is `Collection` (`packages/content/src/collection-base.ts`), built in a module run
@@ -610,10 +660,17 @@ up is set up as the app, an owner and the page store would (the facts, the respo
 compares the headers that left. View's walks origin's view (`watch_view`,
 `packages/core/src/server/view.ts`, taken at the request scope's end through `answer`, a hole's in
 the real hole endpoint) and the ingest of edge hits (`ViewIngest`): an owner of `f:` records what
-each `viewed` is told, a request sends a forged `og-rid` or not, and the CDN's records reach the
-ingest through a stand-in of the page store's receiver, which drops subrequest lines and fallback
-holes as the spec's receiver does (so those two bugs are unseen here) and counts a lost record;
-after each step the rig compares the exposures and each `view_record_lost` said with the design's.
+each `viewed` is told, a request sends a forged `og-rid` or not, and the CDN delivers each
+request's records as the log lines its CDN writes (with `og-rid`, Cloudflare's: one Workers Trace
+Events line of the invocation's records, written by the edge half's `logRecord`, page first with
+its `n`, and the `http_requests` line of the Worker's Cache API lookup; without, Akamai's
+DataStream lines, the record in the custom field). The page store's own receiver
+(`read_log_batch` and `hand_on` in `packages/postrender/src/views.ts`, which `store.views()` runs)
+reads them with its target's `LogCaps` and hands them to the ingest. After each step the rig
+compares the exposures, what the receiver counted lost and each `view_record_lost` said with the
+design's. It found one bug: a delivery whose only record left was a hole that fell back, its page
+record lost, was never handed to the ingest, so its loss was a silent zero (fixed: a batch that
+lost a record is handed on even with no hit in it).
 Their walks run in core's `check`; their forks and walks told apart (`formal-vary-forks.test.ts`,
 `formal-vary-apart.test.ts`, `formal-verdict-forks.test.ts`, `formal-verdict-apart.test.ts`,
 `formal-view-forks.test.ts`, `formal-view-apart.test.ts`) run in the `formal-rig` job's first
@@ -1651,16 +1708,21 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 - **View** (`designs/View.tla`, from the core docs' views page, the flags docs' exposures page, the
   postrender docs' log ingestion page, and the JSDoc of `VIEW` and `views.ingest` in
   `packages/core/src/server/view.ts`): a visitor's request reaches the edge (a crawler's or not, a
-  page with one hole the edge includes, which renders or falls back, the edge's key logged right,
-  wrong or not at all) and is a hit or a miss origin serves; or it reaches origin directly with an
-  `og-rid` of its own choosing; the CDN drops a record or delivers an invocation's records together,
-  and the receiver hands what is left to the ingest. It says a delivered edge hit is exposed once,
+  page with, where the target sends `og-rid`, one hole the edge includes, which renders or falls
+  back, the edge's key logged right, wrong or not at all) and is a hit or a miss origin serves; or
+  it reaches origin directly with an `og-rid` of its own choosing; the CDN drops a page or hole
+  record while another of the invocation's stays, or delivers an invocation's records together, and
+  the receiver hands what is left to the ingest. It says a delivered edge hit is exposed once,
   with only the values origin recomputed (`EdgeHitExposed`), a crawler is never exposed
   (`BotNotExposed`), each part of a request has one exposure id and no two share one
-  (`EdgeAndOriginOnce`), and no request reaches the ingest (`IngestOnlyFromLogs`). 75662 states, ten
+  (`EdgeAndOriginOnce`), and no request reaches the ingest (`IngestOnlyFromLogs`). 22166 states, ten
   planted bugs; `today` is empty. It does not say: the VIEW table's other inputs (each proved by
   `view.test.ts`), `stale`, a record cut to fit, the ingest's window of ids, a deploy that changed
-  the tree, more than one hole, or the exposures' own batching.
+  the tree, more than one hole, the exposures' own batching, or an invocation whose every record
+  was lost (nothing delivered names it, so no receiver can count it: the gap check estimates that
+  loss from misses, a stated limit). Until its rig fed real log lines through the receiver, the
+  design let both of a request's records be lost and counted a loss for a target with no includes
+  that had no hole to lose: neither is a delivery the receiver can see.
 - **VaryTree** (`designs/VaryTree.tla`, from the JSDoc of `packages/core/src/server/vary-store.ts`,
   `vary-commit.ts` and `vary.ts`, and the core docs' vary store page): one resource of one store,
   reading one vary `f` with two values, walked by requests of one process while the app evicts it
@@ -1684,8 +1746,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   cap (`NoJoinerWaits`, `RendersBounded`), a cut render is never kept (`CutNeverKept`), every
   unproved commit is said (`UnprovedSaid`), no copy is served past its read plus ttl
   (`WithinTtl`), once nothing is out a leaf a request stored is what the store holds (`Stored`),
-  and a request that misses, renders and stores is followed by hits (`EventuallyHits`). 81302 states, 37 planted
-  bugs; `today` is empty. Its rig is described under [Rigs](#rigs-the-code-walked-along-a-design).
+  and a request that misses, renders and stores is followed by hits (`EventuallyHits`). 82502 states, 37 planted
+  bugs; `today` is empty. A commit writes the root's node again when the valid one would end before
+  the leaf it writes (the PageFresh rig found a leaf that outlived its node and could not be reached).
+  Its rig is described under [Rigs](#rigs-the-code-walked-along-a-design).
   It does not say: more than one vary or resource, tags past the edge's, the backend's own TTL
   sweep, or the page store's stream tee (StreamedStore's).
 
@@ -2231,34 +2295,54 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 
 ## Postrender's designs
 
-- **StoredPage** (`designs/StoredPage.tla`, from the postrender docs, `12-postrender/04-invalidate`
-  and `12-postrender/07-debug`): one stored page, asked for by two GETs while an editor clears it
-  once, over a store that answers each call in two steps (it lands, then its answer comes back), so
-  calls land and answer in any order, because the store contract promises no order. A GET asks the store; a copy is served unless a stale render's
-  take-back of it is out; a miss joins the page's render in flight or opens it. A render puts its
-  page and, once the put answers, serves its joiners. A clear ends the render in flight at once (the
-  joiners are let go, and the first opens a new flight the other joins), then evicts and answers. A
-  stale render that has not put goes to its visitor and is stored nowhere; one whose put was out
-  takes its page back out once the put answers. Each request's store calls and render are owed, and
-  so is the clear's evict. It says a GET that came after a clear answered never gets the page from
-  before it (`NotBefore`), once nothing is out no page from before the last clear is kept
-  (`NotKept`), nothing waits on a render a clear ended (`LetGo`), one render of each version is out
+- **StoredPage** (`designs/StoredPage.tla`): one stored page of postrender, kept by core's vary
+  store, asked for by two GETs (each with its value of the one vary, `f`) while an editor clears
+  it once, over a store that answers each call in two steps (it lands, then its answer comes
+  back), so calls land and answer in any order, because the store contract promises no order. A
+  GET walks the store: the root, then, with a node there, its value's leaf. A copy is served
+  unless a ticket of the page is retracting (committing, its stamp moved, until its evicts end)
+  when the leaf's read is sent or when the walk answers; a miss joins the flight of its walk or
+  opens it with a ticket stamped with the fence. A render that ends checks the fence; fresh, the
+  commit reads the root and puts the node (if none was there, or it ends before the new leaf) and
+  its leaf (`ifOlderThan`: only a leaf written before the ticket was made is replaced), checks the fence again once the puts
+  answer, and, moved, evicts the page again when a put may have written and then a second time,
+  whole. A clear bumps the fence and drops the page's flights (their joiners walk again), then
+  evicts. It says a GET that came after a clear answered never gets the page from before it
+  (`NotBefore`), once nothing is out no page from before the last clear is kept (`NotKept`),
+  nothing waits on a render a clear ended (`LetGo`), one render of each version and value is out
   at a time (`Once`), the render after a clear, once it stored, is what the store keeps once
-  nothing is out (`Stored`), and every request is answered (`Answered`). 1293 states, eight planted
-  bugs. `today`
-  is empty. Two were main's until fixed: a hit was held against a take-back only when the store
-  answered the get, so on a store that answers out of order a GET after a clear could be served the
-  stale write it read before the take-back landed (`retract_checked_late`, #2920); and a new
-  render's put went while an evict of its page was out (a clear's, or a stale render's take-back),
-  so that evict could delete the new page, or the stale write land over it (`put_during_evict`,
-  #2921). Now a get misses when a take-back was out when it was sent or when it answered, and a
-  render that ends while an evict of its page is out stores nothing: it goes to its visitor, its
-  joiners render for themselves, and the next render stores (registry.ts `taking`, which also holds
-  evicts by prefix, by tag and of posts). It does not say:
-  refusals (a personal read, a non-200, streamed promises), the build label and the TTL, hosts,
-  clears by prefix or source (each drops this page's flight as a path does), posts' self-evict (the
-  same outbox), the edges' purges, the deploy check (DeployThaw), the store failing, a take-back the
-  outbox gives up (Outbox), HEAD requests, 304s and stitched pages.
+  nothing is out (`Stored`), a joiner is served only its own value's copy (`JoinOwnVariant`), and
+  every request is answered (`Answered`). 7620 states, ten planted bugs. `today` is empty. Two
+  were main's until fixed: a hit was held against a take-back only when the store answered the
+  get (`retract_checked_late`, #2920), and a new render's put went while an evict of its page was
+  out (`put_during_evict`, #2921). Its rig drew three things in: the leaf's read is sent as the
+  walk's root read lands, so the retracting check at send is taken then; the node is put when the
+  commit's read found none or one that ends before the new leaf would (one written before the
+  ticket was made), decided at the render's end; and `ifOlderThan` compares when the leaf was
+  written with when the ticket was made, not versions. It does not say: a second
+  process (VaryTree), refusals (a personal read, a non-200, streamed promises), the build label
+  and the TTL, hosts, clears by prefix or source (each drops this page's flights as a path does),
+  the edges' purges, the deploy check (DeployThaw), the store failing, a commit's timeout, HEAD
+  requests, 304s and stitched pages.
+- **PageFresh** (`designs/PageFresh.tla`, from the postrender docs' freshness pages and the JSDoc
+  of `packages/postrender/src/fresh.ts`): one page of one variant, stored by two origin processes
+  that share a backend holding the region's refresh lease, and one edge that ages its copy from
+  `read` (Cloudflare's, whose refreshes are marked) or from its own put. Visitors' requests come to
+  the edge as time passes in whole ticks (one that origin must render while its process's refresh
+  runs joins that refresh, the vary store's flight); renders succeed, fail or answer 404; the content changes
+  once, and origin evicts and purges the edge then and again `maxFillMs` later. It says no tier
+  serves the page fresh past `read + ttl`, and every tier serves it fresh until then
+  (`TtlBoundAcrossTiers`, `EdgeServesFreshUntilTtl`), nothing from before the change is served
+  once the second purge went (`NotBefore`), one refresh runs per region (`OneRefresh`), none writes
+  after an evict (`NoRefreshAfterClear`), nothing is served past `changesAt` (`CappedByChange`),
+  stale-if-error serves only after a failed render and needs no stale-while-revalidate
+  (`SieOnlyAfterFailure`, `SieWithoutSwr`), a page that answered 404 never comes back stale
+  (`GoneNeverStale`), and only an edge whose refreshes are marked is granted
+  stale-while-revalidate (`SwrOnlyMarked`). 7620 states, fourteen planted bugs; `today` is empty.
+  It does not say: the refresh queue, a backend without the lease, the lease's own expiry, a
+  refresh whose inputs cannot be rebuilt, the backend's lag (EdgeWalk's), a render slower than its
+  ttl, validators and 304s, the leaf's `failed` mark, clock skew between tiers, or more than one
+  variant.
 
 ## Decisions
 

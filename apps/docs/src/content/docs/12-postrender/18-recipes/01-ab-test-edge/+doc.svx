@@ -1,0 +1,80 @@
+---
+title: A/B test at the edge
+summary: 'Serve each arm of a pure experiment from a CDN. The store keeps one copy per arm, the edge decides each visitor''s arm itself, and the CDN''s logs count the views it served.'
+related:
+  - flags/recipes/ab-test
+  - postrender/edges
+  - postrender/views
+---
+
+[A/B test on a cached page](/docs/flags/recipes/ab-test) declares a pure experiment, `hero`, and keeps the home page once per arm at origin. This recipe puts Cloudflare in front, so each arm is served from the edge.
+
+## The Worker decides the arm
+
+```ts title=worker/index.ts
+import { cloudflare } from '@ogygia/postrender/edge/cloudflare';
+import { decidePure, readEntry } from '@ogygia/flags/pure';
+
+export default cloudflare({
+  origin: 'https://origin.example.com',
+  programs: { flags: decidePure },
+  entries: { 'og-a': readEntry },
+  strip: ['utm_*', 'gclid']
+});
+```
+
+On the first request the Worker doesn't know the page depends on `hero`. It forwards with the key `l./`, and origin answers with the page and its `og-chain` header, which names `flag@main:hero` and its program. The Worker files that node.
+
+From then on, the Worker reads the node and runs `decidePure` over the visitor's `og-vid`. If the visitor has no `og-vid` and the handle's `vid` rule allows it, the Worker mints one. Then it looks up `l./&flag%40main%3Ahero;x<hash>=bold`. Two copies serve everyone.
+
+## Origin grants it
+
+```ts title=src/lib/server/postrender.ts
+import { mtls, postrender } from '@ogygia/postrender';
+import { cloudflare } from '@ogygia/postrender/cloudflare';
+import { valkey } from '@ogygia/postrender/valkey';
+import { env } from '$env/dynamic/private';
+
+export const store = postrender({
+  name: 'shop',
+  backend: valkey(client),
+  fresh: { ttl: 600 },
+  edges: [
+    cloudflare({
+      zoneId: env.CF_ZONE_ID,
+      apiToken: env.CF_API_TOKEN,
+      plan: 'pro',
+      site: 'https://www.example.com',
+      origin: 'origin.example.com'
+    })
+  ],
+  edgeOrigin: mtls({ pins: [env.CF_AOP_PIN], via: 'socket' })
+});
+```
+
+Origin computes `hero` for the request itself. It grants the copy only when the forwarded key names the same arm and the same program hash. A Worker running an older program makes keys that origin refuses. The visitor gets a trip to origin and a private answer, and never sees the wrong arm.
+
+## Count the edge's views
+
+```ts title=src/routes/api/cdn-logs/+server.ts
+import { store } from '$lib/server/postrender';
+import type { RequestHandler } from './$types';
+
+export const POST: RequestHandler = async ({ request }) => {
+  const lines = (await request.text()).split('\n').filter(Boolean);
+  await store.views({ target: 'cloudflare', lines });
+  return new Response(null, { status: 204 });
+};
+```
+
+For each edge hit, the flags owner at origin works out the arm again and sends one exposure. Watch `stats().views.cloudflare.matched`. If it drops below 0.99, the log stream is losing records and the experiment under-counts ([Views](/docs/postrender/views#gap)).
+
+## Ending the test
+
+When `hero` ends, `evict({ varies: ['flag@main:hero'] })` drops both arms everywhere, and the next request stores the winner.
+
+## Check it
+
+The override cookie (`og-exp`) is a bypass cookie. A request with one goes around the cache and is answered `private, no-store`. It shows you an arm, but it doesn't prove the edge serves it.
+
+To check the edge, use [`store.probe()`](/docs/postrender/debug#probe). Give it two requests with fixed `og-vid` cookies that land in different arms. `keys-on-og-key` passes when they come back under two granted keys.

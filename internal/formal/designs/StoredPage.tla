@@ -1,23 +1,29 @@
 ---- MODULE StoredPage ----
 \* One stored page of postrender, kept by core's vary store (packages/core/src/server/vary-store.ts
-\* and vary-commit.ts, for a resource of kind `page`; packages/postrender/src/server.ts reads and
-\* settles it), asked for by GETs while an editor clears it, in one process. There is one fence:
+\* and vary-commit.ts, for a resource of kind `page`; packages/postrender/src/postrender.ts reads
+\* and settles it), asked for by GETs while an editor clears it, in one process. There is one fence:
 \* the ticket's stamp, checked at the commit's start, after its puts, and at every hit.
 \*
 \* The page reads one vary, `f`, with the values "a" and "b". A GET comes with its value and walks
 \* the store: with no node at the root it misses there; with one it reads its value's leaf. The
-\* walk is one store call, sent, then landed (it reads), then answered. A copy that answers is
-\* served (a hit), unless a ticket of the page is retracting (committing, its stamp moved, until
-\* its re-evicts end) when the walk is sent or when it answers. A miss joins the flight of its walk
-\* (the root's, or its value's leaf's), or opens it with a ticket stamped with the fence and renders.
+\* walk is sent (its read of the root), then lands, then answers. It lands in one step: the root's
+\* read lands and, with a node there, the leaf's read is sent and lands with it, so the leaf's read
+\* is sent as the walk lands. A copy that answers is served (a hit), unless a ticket of the page is
+\* retracting (committing, its stamp moved, until its re-evicts end) when the leaf's read is sent
+\* or when the walk answers. A miss joins the flight of its walk (the root's, or its value's
+\* leaf's), or opens it with a ticket stamped with the fence and renders.
 \*
-\* A render that ends checks the fence: moved, it is sent to its visitor and stores nothing. Else
-\* it puts the node (if none) and its leaf (`ifOlderThan`: a leaf of an older version is replaced,
-\* not one of its own or a newer one), as one store call, and once the put answers checks the fence
-\* again: moved, it evicts the page again (the commit's re-evict), and once that answers it is sent
-\* to its visitor. The ticket's one end answers its flight: with what it stored, or with nothing.
-\* A joiner told what was stored is served it when the leaf is of its own value; else it walks
-\* again. A joiner told nothing renders alone, stored nowhere.
+\* A render that ends checks the fence: moved, it stores nothing and its ticket ends. Else the
+\* commit reads the root and puts the node (if none was there, or the one there ends before the
+\* leaf would) and its leaf (`ifOlderThan`: a leaf written before the ticket was made is
+\* replaced, not one written since), together, and once
+\* the puts answer checks the fence again: moved, it evicts the page again when a put may have
+\* written (the commit's re-evict), and once that answers, its puts all settled, it evicts the page
+\* a second time, whole, and the ticket ends. The ticket's one end answers its flight: with what it
+\* stored, or with nothing. Its visitor is sent its render as the render ends, before the commit;
+\* the design hands it over at the ticket's end, the same version. A joiner told what was stored
+\* is served it when the leaf is of its own value; else it walks again. A joiner told nothing
+\* renders alone, stored nowhere.
 \*
 \* A clear (`invalidate(path)`, the store's `evict`) bumps the fence and drops the page's flights,
 \* in one step: the requests that joined them walk again. Then it evicts the page at the store
@@ -50,19 +56,22 @@ Keys == {"root", "a", "b"}
 \* with a ticket, "put": its put out, "re": its re-evict out, "alone": rendering with no ticket,
 \* "done"). call: the store call of its phase ("none", "sent", "landed"). vec: its value. w: the
 \* key its walk stopped at, its flight's key. snap: the version its walk read (None: a miss).
-\* tainted: a ticket retracted when its walk was sent. ep: the version its render renders (the
-\* clears started when its ticket was made); st: its ticket's stamp (the fence then). wrote: its leaf put wrote. on: the request
-\* whose flight it joined. since: the clears answered when it came. got, gv: the version it was
-\* answered with (None: not yet), and whether that copy is of its own value. fl: each key's flight
-\* (the request whose ticket it is; 0: none). node: the root names f. leaf: each value's stored
-\* version (None: none). epoch: clears started; fence: the local fence, moved as a clear starts
-\* and as a commit evicts again; cleared: clears answered; cph: the clear's evict
-\* ("idle", "sent", "landed"). kept: each value's version the last stored commit stored.
-VARIABLES ph, call, vec, w, snap, tainted, ep, st, wrote, on, since, got, gv, fl, node, leaf,
-          epoch, fence, cleared, cph, kept
+\* tainted: a ticket retracted when its leaf's read was sent. ep: the version its render renders
+\* (the clears started when its ticket was made); st: its ticket's stamp (the fence then). wrote:
+\* its leaf put wrote. pn: its commit put the node (none was there when it read the root). on: the
+\* request whose flight it joined. since: the clears answered when it came. got, gv: the version
+\* it was answered with (None: not yet), and whether that copy is of its own value. pre: the
+\* requests that had committed when its ticket was made (a leaf they wrote was written before it
+\* began). fl: each key's flight (the request whose ticket it is; 0: none). node: the root names
+\* f. leaf: each value's stored version (None: none). by: the request whose commit wrote each key.
+\* epoch: clears started; fence: the local fence, moved as a clear starts and as a commit evicts
+\* again; cleared: clears answered; cph: the clear's evict ("idle", "sent", "landed"). kept: each
+\* value's version the last stored commit stored.
+VARIABLES ph, call, vec, w, snap, tainted, ep, st, wrote, pn, on, since, got, gv, fl, node,
+          leaf, by, pre, epoch, fence, cleared, cph, kept
 
-vars == <<ph, call, vec, w, snap, tainted, ep, st, wrote, on, since, got, gv, fl, node, leaf,
-          epoch, fence, cleared, cph, kept>>
+vars == <<ph, call, vec, w, snap, tainted, ep, st, wrote, pn, on, since, got, gv, fl, node,
+          leaf, by, pre, epoch, fence, cleared, cph, kept>>
 
 P == INSTANCE StoredPagePromise
 V == INSTANCE VaryTreePromise
@@ -77,6 +86,7 @@ Init ==
     /\ ep = [r \in Reqs |-> 0]
     /\ st = [r \in Reqs |-> 0]
     /\ wrote = [r \in Reqs |-> FALSE]
+    /\ pn = [r \in Reqs |-> FALSE]
     /\ on = [r \in Reqs |-> 0]
     /\ since = [r \in Reqs |-> 0]
     /\ got = [r \in Reqs |-> None]
@@ -84,6 +94,8 @@ Init ==
     /\ fl = [k \in Keys |-> 0]
     /\ node = FALSE
     /\ leaf = [v \in Values |-> None]
+    /\ by = [k \in Keys |-> 0]
+    /\ pre = [r \in Reqs |-> {}]
     /\ epoch = 0
     /\ fence = 0
     /\ cleared = 0
@@ -109,9 +121,8 @@ Get(r, v) ==
     /\ call' = [call EXCEPT ![r] = "sent"]
     /\ vec' = [vec EXCEPT ![r] = v]
     /\ since' = [since EXCEPT ![r] = cleared]
-    /\ tainted' = [tainted EXCEPT ![r] = Retracting]
-    /\ UNCHANGED <<w, snap, ep, st, wrote, on, got, gv, fl, node, leaf, epoch, fence, cleared, cph,
-                   kept>>
+    /\ UNCHANGED <<w, snap, tainted, ep, st, wrote, pn, on, got, gv, fl, node, leaf, epoch, fence,
+                   cleared, cph, kept, by, pre>>
 
 \* A clear starts: the fence is bumped and the page's flights are dropped (with
 \* clear_keeps_flight, they stay); the requests that joined them walk again (with joiners_hang,
@@ -128,26 +139,28 @@ Clear ==
     /\ fl' = IF drop THEN [k \in Keys |-> 0] ELSE fl
     /\ ph' = [r \in Reqs |-> IF r \in J THEN "get" ELSE ph[r]]
     /\ call' = [r \in Reqs |-> IF r \in J THEN "sent" ELSE call[r]]
-    /\ tainted' = [r \in Reqs |-> IF r \in J THEN RetractingAt(fence + 1) ELSE tainted[r]]
-    /\ UNCHANGED <<vec, w, snap, ep, st, wrote, on, since, got, gv, node, leaf, cleared, kept>>
+    /\ UNCHANGED <<vec, w, snap, tainted, ep, st, wrote, pn, on, since, got, gv, node, leaf,
+                   cleared, kept, by, pre>>
 
 App ==
     \/ \E r \in Reqs, v \in Values : Get(r, v)
     \/ Clear
 
-\* r's walk reads the store: the root, then its value's leaf if the root names f.
+\* r's walk reads the store: the root, then, if the root names f, its value's leaf, whose read is
+\* sent now: it is held against a ticket retracting now.
 GetLands(r) ==
     /\ ph[r] = "get"
     /\ call[r] = "sent"
     /\ call' = [call EXCEPT ![r] = "landed"]
     /\ w' = [w EXCEPT ![r] = IF node THEN vec[r] ELSE "root"]
     /\ snap' = [snap EXCEPT ![r] = IF node THEN leaf[vec[r]] ELSE None]
-    /\ UNCHANGED <<ph, vec, tainted, ep, st, wrote, on, since, got, gv, fl, node, leaf, epoch, fence,
-                   cleared, cph, kept>>
+    /\ tainted' = [tainted EXCEPT ![r] = node /\ Retracting]
+    /\ UNCHANGED <<ph, vec, ep, st, wrote, pn, on, since, got, gv, fl, node, leaf, epoch, fence,
+                   cleared, cph, kept, by, pre>>
 
-\* r's walk answers: a copy is served, unless a ticket retracts now or did when the walk was sent
-\* (with retract_checked_late, only now; with no_retract_check, never); else r joins its walk's flight or opens it (with no_join,
-\* it renders whatever is in flight).
+\* r's walk answers: a copy is served, unless a ticket retracts now or did when its leaf's read was
+\* sent (with retract_checked_late, only now; with no_retract_check, never); else r joins its
+\* walk's flight or opens it (with no_join, it renders whatever is in flight).
 GetAnswers(r) ==
     LET k == w[r]
         hit == /\ snap[r] # None
@@ -161,17 +174,19 @@ GetAnswers(r) ==
        THEN /\ ph' = [ph EXCEPT ![r] = "done"]
             /\ got' = [got EXCEPT ![r] = snap[r]]
             /\ gv' = [gv EXCEPT ![r] = TRUE]
-            /\ UNCHANGED <<ep, st, on, fl>>
+            /\ UNCHANGED <<ep, st, on, fl, pre>>
        ELSE IF fl[k] # 0 /\ ~Bug("no_join")
        THEN /\ ph' = [ph EXCEPT ![r] = "wait"]
             /\ on' = [on EXCEPT ![r] = fl[k]]
-            /\ UNCHANGED <<ep, st, fl, got, gv>>
+            /\ UNCHANGED <<ep, st, fl, got, gv, pre>>
        ELSE /\ ph' = [ph EXCEPT ![r] = "render"]
             /\ ep' = [ep EXCEPT ![r] = epoch]
             /\ st' = [st EXCEPT ![r] = fence]
             /\ fl' = IF fl[k] = 0 THEN [fl EXCEPT ![k] = r] ELSE fl
+            /\ pre' = [pre EXCEPT ![r] = {q \in Reqs : ph[q] \in {"put", "re", "done"}}]
             /\ UNCHANGED <<on, got, gv>>
-    /\ UNCHANGED <<vec, w, snap, tainted, wrote, since, node, leaf, epoch, fence, cleared, cph, kept>>
+    /\ UNCHANGED <<vec, w, snap, tainted, wrote, pn, since, node, leaf, epoch, fence, cleared, cph,
+                   kept, by>>
 
 \* r ends its ticket: it is sent its own render, its flight (if still out) is answered, and its
 \* joiners are told: what was stored (a joiner of its own value is served it, with
@@ -189,16 +204,17 @@ End(r, stored) ==
                              ELSE ph[q]]
     /\ call' = [q \in Reqs |-> IF q \in J /\ again(q) THEN "sent"
                                ELSE IF q = r THEN "none" ELSE call[q]]
-    /\ tainted' = [q \in Reqs |-> IF q \in J /\ again(q) THEN Retracting ELSE tainted[q]]
     /\ got' = [q \in Reqs |-> IF q = r \/ (q \in J /\ served(q)) THEN ep[r] ELSE got[q]]
     /\ gv' = [q \in Reqs |-> IF q \in J /\ served(q) THEN vec[q] = vec[r]
                              ELSE IF q = r THEN TRUE ELSE gv[q]]
     /\ ep' = [q \in Reqs |-> IF q \in J /\ ~stored THEN epoch ELSE ep[q]]
     /\ fl' = [k \in Keys |-> IF fl[k] = r THEN 0 ELSE fl[k]]
-    /\ UNCHANGED st
+    /\ UNCHANGED <<st, tainted, pn, by, pre>>
 
 \* r's render ends and the commit checks the fence: moved, it stores nothing and the ticket ends;
-\* else it puts the node and its leaf.
+\* else it reads the root and puts its leaf, and the node if none was there or the one there ends
+\* before r's leaf would: written before r's ticket was made (both last the store's ttl, the node
+\* from when it was written, the leaf from when its ticket was made).
 Respond(r) ==
     /\ ph[r] = "render"
     /\ IF ~Fresh(r)
@@ -207,8 +223,9 @@ Respond(r) ==
        ELSE /\ ph' = [ph EXCEPT ![r] = "put"]
             /\ call' = [call EXCEPT ![r] = "sent"]
             /\ wrote' = [wrote EXCEPT ![r] = FALSE]
+            /\ pn' = [pn EXCEPT ![r] = ~node \/ by["root"] \in pre[r]]
             /\ UNCHANGED <<tainted, got, gv, ep, st, fl>>
-    /\ UNCHANGED <<vec, w, snap, on, since, node, leaf, epoch, fence, cleared, cph, kept>>
+    /\ UNCHANGED <<vec, w, snap, on, since, node, leaf, epoch, fence, cleared, cph, kept, by, pre>>
 
 \* r renders alone, stored nowhere, and is sent it.
 AloneEnds(r) ==
@@ -216,55 +233,72 @@ AloneEnds(r) ==
     /\ ph' = [ph EXCEPT ![r] = "done"]
     /\ got' = [got EXCEPT ![r] = ep[r]]
     /\ gv' = [gv EXCEPT ![r] = TRUE]
-    /\ UNCHANGED <<call, vec, w, snap, tainted, ep, st, wrote, on, since, fl, node, leaf, epoch,
-                   fence, cleared, cph, kept>>
+    /\ UNCHANGED <<call, vec, w, snap, tainted, ep, st, wrote, pn, on, since, fl, node, leaf, epoch,
+                   fence, cleared, cph, kept, by, pre>>
 
-\* r's put lands: the node, and the leaf where none of its version or newer is; or its re-evict
-\* lands: the page is gone.
+\* r's puts land: the node if it put one (whatever is there), and the leaf where none is or the
+\* one there was written before r's ticket was made (`ifOlderThan: started`; a leaf written since,
+\* of any version, is kept); or its re-evict lands: the page is gone.
 Lands(r) ==
-    LET older == leaf[vec[r]] = None \/ leaf[vec[r]] < ep[r]
+    LET older == leaf[vec[r]] = None \/ by[vec[r]] \in pre[r]
     IN
     /\ ph[r] \in {"put", "re"}
     /\ call[r] = "sent"
     /\ call' = [call EXCEPT ![r] = "landed"]
     /\ IF ph[r] = "put"
-       THEN /\ node' = TRUE
+       THEN /\ node' = (node \/ pn[r])
             /\ leaf' = IF older THEN [leaf EXCEPT ![vec[r]] = ep[r]] ELSE leaf
+            /\ by' = [by EXCEPT !["root"] = IF pn[r] THEN r ELSE @,
+                                ![vec[r]] = IF older THEN r ELSE @]
             /\ wrote' = [wrote EXCEPT ![r] = older]
        ELSE /\ node' = FALSE
             /\ leaf' = [v \in Values |-> None]
-            /\ UNCHANGED wrote
-    /\ UNCHANGED <<ph, vec, w, snap, tainted, ep, st, on, since, got, gv, fl, epoch, fence, cleared,
-                   cph, kept>>
+            /\ UNCHANGED <<wrote, by>>
+    /\ UNCHANGED <<ph, vec, w, snap, tainted, ep, st, pn, on, since, got, gv, fl, epoch, fence,
+                   cleared, cph, kept, pre>>
 
-\* r's put answers, and the commit checks the fence again (with fence_checked_before_puts_only,
-\* not): moved, it evicts the page again (with no_retract, it stores and ends), through the
-\* store's evict: the fence moves and the flights are dropped, their joiners walk again (their
-\* walk sent while this ticket retracts); else it is stored and the ticket ends.
+\* r's puts answer, and the commit checks the fence again (with fence_checked_before_puts_only,
+\* not): moved, it evicts the page again when a put may have written (with no_retract, it stores
+\* and ends), through the store's evict: the fence moves and the flights are dropped, their
+\* joiners walk again; moved with nothing written, the ticket ends; else it is stored and the
+\* ticket ends.
 PutAnswers(r) ==
     LET moved == ~Fresh(r) /\ ~Bug("fence_checked_before_puts_only")
     IN
     /\ ph[r] = "put"
     /\ call[r] = "landed"
     /\ IF moved /\ ~Bug("no_retract")
-       THEN LET J == {q \in Reqs : ph[q] = "wait"} IN
-            /\ ph' = [q \in Reqs |-> IF q = r THEN "re" ELSE IF q \in J THEN "get" ELSE ph[q]]
-            /\ call' = [q \in Reqs |-> IF q = r \/ q \in J THEN "sent" ELSE call[q]]
-            /\ tainted' = [q \in Reqs |-> IF q \in J THEN TRUE ELSE tainted[q]]
-            /\ fence' = fence + 1
-            /\ fl' = [k \in Keys |-> 0]
-            /\ UNCHANGED <<got, gv, ep, st, kept>>
+       THEN IF wrote[r] \/ pn[r]
+            THEN LET J == {q \in Reqs : ph[q] = "wait"} IN
+                 /\ ph' = [q \in Reqs |-> IF q = r THEN "re" ELSE IF q \in J THEN "get" ELSE ph[q]]
+                 /\ call' = [q \in Reqs |-> IF q = r \/ q \in J THEN "sent" ELSE call[q]]
+                 /\ fence' = fence + 1
+                 /\ fl' = [k \in Keys |-> 0]
+                 /\ UNCHANGED <<got, gv, ep, st, tainted, pn, kept>>
+            ELSE /\ End(r, FALSE)
+                 /\ UNCHANGED <<fence, kept>>
        ELSE /\ End(r, TRUE)
             /\ kept' = IF wrote[r] THEN [kept EXCEPT ![vec[r]] = ep[r]] ELSE kept
             /\ UNCHANGED fence
-    /\ UNCHANGED <<vec, w, snap, wrote, on, since, node, leaf, epoch, cleared, cph>>
+    /\ UNCHANGED <<vec, w, snap, wrote, on, since, node, leaf, epoch, cleared, cph, by, pre>>
 
-\* r's re-evict answers, and the ticket ends.
+\* r's re-evict answers; its puts all settled, so the commit evicts the page a second time, whole
+\* (the fence moves, the flights are dropped and their joiners walk again, the page is gone), and
+\* the ticket ends.
 ReAnswers(r) ==
+    LET J == {q \in Reqs : ph[q] = "wait"} IN
     /\ ph[r] = "re"
     /\ call[r] = "landed"
-    /\ End(r, FALSE)
-    /\ UNCHANGED <<vec, w, snap, wrote, on, since, node, leaf, epoch, fence, cleared, cph, kept>>
+    /\ ph' = [q \in Reqs |-> IF q = r THEN "done" ELSE IF q \in J THEN "get" ELSE ph[q]]
+    /\ call' = [q \in Reqs |-> IF q = r THEN "none" ELSE IF q \in J THEN "sent" ELSE call[q]]
+    /\ got' = [got EXCEPT ![r] = ep[r]]
+    /\ gv' = [gv EXCEPT ![r] = TRUE]
+    /\ fence' = fence + 1
+    /\ fl' = [k \in Keys |-> 0]
+    /\ node' = FALSE
+    /\ leaf' = [v \in Values |-> None]
+    /\ UNCHANGED <<vec, w, snap, tainted, ep, st, wrote, pn, on, since, epoch, cleared, cph, kept,
+                   by, pre>>
 
 \* The clear's evict lands.
 ClearLands ==
@@ -272,16 +306,16 @@ ClearLands ==
     /\ cph' = "landed"
     /\ node' = FALSE
     /\ leaf' = [v \in Values |-> None]
-    /\ UNCHANGED <<ph, call, vec, w, snap, tainted, ep, st, wrote, on, since, got, gv, fl, epoch,
-                   fence, cleared, kept>>
+    /\ UNCHANGED <<ph, call, vec, w, snap, tainted, ep, st, wrote, pn, on, since, got, gv, fl,
+                   epoch, fence, cleared, kept, by, pre>>
 
 \* The clear's evict answers.
 ClearAnswers ==
     /\ cph = "landed"
     /\ cph' = "idle"
     /\ cleared' = cleared + 1
-    /\ UNCHANGED <<ph, call, vec, w, snap, tainted, ep, st, wrote, on, since, got, gv, fl, node, leaf,
-                   epoch, fence, kept>>
+    /\ UNCHANGED <<ph, call, vec, w, snap, tainted, ep, st, wrote, pn, on, since, got, gv, fl, node,
+                   leaf, epoch, fence, kept, by, pre>>
 
 \* Each request is owed what it started: its walk, its render, its commit. The clear is owed its
 \* evict.

@@ -1,0 +1,191 @@
+---
+title: Debugging
+summary: Find out why a page isn't stored, or why it still shows old content. Start from the x-ogygia-postrender header, then use traces, stats(), explain() and probe().
+related:
+  - postrender/what-gets-stored
+  - postrender/invalidate
+  - postrender/reference/messages
+---
+
+Once the page store runs, two questions come up. Why isn't this page stored? And why does it still show old content? Both start from the response headers:
+
+```bash
+curl -s -o /dev/null -D - http://localhost:4173/pricing \
+  | grep -i -e x-ogygia-postrender -e cache-control -e last-modified -e etag
+```
+
+## The x-ogygia-postrender header {#header}
+
+`x-ogygia-postrender` tells you what the page store did with the request. It's always on in dev. In production, turn it on with `header: true`.
+
+Its value is an outcome. When there's a reason, a code follows, along with the value that decided it:
+
+```txt
+x-ogygia-postrender: hit
+x-ogygia-postrender: refused:per_visitor_vary; vary="locals.user"
+x-ogygia-postrender: bypass:query
+```
+
+| Value | Meaning |
+| --- | --- |
+| `hit` | Served fresh from the store. No load or component ran. |
+| `stale-swr` | Served stale while one refresh replaces it. |
+| `stale-sie` | Served stale because the render that would replace it failed. |
+| `join` | Rendered by another request that came in at the same moment, and served from what it stored. |
+| `stored` | This request rendered the page, and the render was stored. The next request is a hit. |
+| `not-stored` | The page could be kept, but this render wrote nothing, because another render of the same page is writing it. |
+| `refused:<code>` | Rendered and sent to this visitor, and kept for no one ([refusal codes](/docs/postrender/what-gets-stored#refusals)). |
+| `bypass:<code>` | The store wasn't checked at all ([below](#bypass)). |
+| `node` | A node read from an edge half, answered with no body. |
+
+Three other headers help:
+
+- `last-modified` is when the render read its data.
+- `etag` changes whenever the stored bytes do.
+- `cache-control` is what core's verdict told caches. A copy the CDN may keep gets `public, s-maxage=…`, and a refused one gets `private, no-store`.
+
+## Dev server {#dev}
+
+In `vite dev` nothing is stored or served from the store, so every edit shows. The store still judges every page it would look up, and the header tells you what a build would do: `stored` for a page a build keeps, `refused:<code>` for one it refuses. The terminal logs each refusal once per route and code, as `postrender_refused_<code>`, with the route and a link.
+
+Your browser sends cookies to `localhost`, and a build never stores a request with credentials. So in dev such a request gets `refused:credentials`. Check with `curl`, a private window, or a route set to `'with-credentials'`.
+
+To see real hits, build and run the app with `pnpm build && pnpm preview`.
+
+## Bypass codes {#bypass}
+
+A `bypass:<code>` means the store wasn't checked for this request:
+
+| Code | Why |
+| --- | --- |
+| `method` | Not a `GET` or `HEAD`. |
+| `kind` | Not a page, a kept form, a hole or a remote `query`. It's an endpoint, or a form the route doesn't keep. |
+| `query` | A query parameter you didn't list in `vary.query`. |
+| `private` | Devtools are switched on for this browser. |
+| `building` | Prerendering. |
+| `route_off` | The route keeps nothing ([Route policy](/docs/postrender/choose)). |
+| `bypass_cookie` | An owner's bypass cookie, such as a QA override. The answer is `private, no-store`. |
+| `dev` | The dev server, for a request it doesn't judge. |
+| `node` | A node read from an edge half. |
+
+## Pages that aren't stored {#not-stored}
+
+Work down this list:
+
+1. *Was the store checked?* A `bypass:<code>` tells you why not.
+2. *Did the request carry credentials?* You'll see `refused:credentials`. Test with `curl`, or set the route to [`'with-credentials'`](/docs/postrender/choose#with-credentials).
+3. *What did the render read?* `refused:per_visitor_vary; vary="…"` names it, such as `locals.user`, a cookie you didn't list, or `header:authorization`. A value the store can key on, such as `flag@main:hero` or `cookie:theme`, never refuses a page. You get one copy per value instead. List a cookie in `vary.cookies` to key on it, or move the personal part into a [server island](/docs/postrender/personal-parts#server-island).
+4. *What did the answer do?* Look for `set_cookie`, `app_cache_control`, `status`, `csp_nonce` or a streaming code ([refusal codes](/docs/postrender/what-gets-stored#refusals)).
+5. *Is the backend working?* A failing backend makes every page render, and logs [`postrender_store_failed`](/e/postrender_store_failed).
+
+## Stale pages {#stale}
+
+First find where the old copy lives:
+
+1. *Origin.* Request the page straight from origin, skipping the CDN. A `hit` with an old `last-modified` means the backend still holds it.
+2. *The CDN.* If origin sends the new page and the CDN doesn't, a purge didn't land. Look for [`postrender_purge_failed`](/e/postrender_purge_failed), [`postrender_prefix_purge_partial`](/e/postrender_prefix_purge_partial) and `stats().purges`. A purge lands within the CDN's latency, and a second one goes out after its `settledMs`.
+3. *The browser.* The browser's copy is `private, max-age=0`, so it asks again on every navigation. A hard reload rules it out.
+
+If origin still holds it, check the evict:
+
+- *Did the path match?* Paths are compared in one spelling, trailing slash included, so `/pricing/` isn't `/pricing` ([By path](/docs/postrender/invalidate#path)).
+- *Did it reach every process?* With `memory()`, an evict only reaches the process that ran it ([Backends](/docs/postrender/stores#shared)).
+- *Did it run in the server?* An evict from a separate script runs against that script's own store, and throws [`postrender_not_wired`](/e/postrender_not_wired) there.
+- *Did a source evict name the same arguments?* See [Match the arguments](/docs/postrender/invalidate#source-args).
+
+## Traces {#traces}
+
+Pass `observe` to get one trace for each request the page store judged. It's called after the answer and never awaited:
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+
+export const store = postrender({
+  observe(t) {
+    if (t.outcome === 'refused') console.log(t.route, t.code, t.vary);
+  }
+});
+```
+
+A trace holds:
+
+- the `route` and the `resource`;
+- the `outcome` and `code`, and the `vary` that decided it;
+- the `walk`, with each value's name and what it was for this request;
+- the `edge` key check (`covers`, `not-covered`, `absent` or `unproven`), with the edge proof's result;
+- the `grant` it wrote (`sMaxage`, `swr`, `sie`, and how many tags it sent and cut);
+- what owners `persisted`;
+- the milliseconds spent looking up, rendering and writing.
+
+If your callback throws, the store logs [`postrender_observe_failed`](/e/postrender_observe_failed) once per run of failures.
+
+## In devtools {#devtools}
+
+Sometimes you want to see what the store holds for the page you're looking at. Open the [devtools](/docs/devtools) dock on that page and go to the Wire tab. Its page store table shows, for each page:
+
+- what the store did, such as `hit`, `stale`, `stored` or `refused`, with the refusal code;
+- the values the page depends on, with yours;
+- how long the stored copy stays fresh, and how long it may be served stale;
+- how many tags it has (hover to see them), and its keys in the backend (hover the page);
+- what the last edge request's key proved, when you have edges.
+
+With devtools on, your browser always gets its own render, never the stored copy, because the page carries your devtools data. So the store looks up the page without serving it, and tells devtools what it found. Nothing is written, and no one else's copy changes.
+
+The same events reach devtools when an evict or a purge runs during a request you're looking at.
+
+## stats() {#stats}
+
+```ts
+store.stats();
+```
+
+| Field | Holds |
+| --- | --- |
+| `routes` | Per route, a count of each outcome and of each refusal code. |
+| `purges` | Per edge, purges `queued`, `sent` and `failed`. |
+| `views` | Per edge, what [`views()`](/docs/postrender/views#gap) took in, with `matched`. |
+| `store` | `moved` counts writes the store dropped because an evict landed while they rendered. `entries` and `bytes` are always 0 today. |
+| `published` | Meant for KeyValueStore bytes and keys per edge. It's empty today. |
+
+The counts are this process's, since it started.
+
+## explain() {#explain}
+
+`store.explain(request)` tells you which resource a request names, and which values its page depends on:
+
+```ts
+const e = await store.explain(new Request('https://www.example.com/list?page=2'));
+// { resource: { kind: 'page', host: 'www.example.com', id: '/list?page=2' },
+//   walk: [['flag@main:hero', null]], endsAt: 'node', unknown: [], … }
+```
+
+Today it returns:
+
+- the `resource`;
+- the `walk`, with the names of the values the stored page depends on, each value `null`;
+- `endsAt`, which is `'node'`, or `'unknown'` when nothing is stored;
+- `unknown`, the values no owner could work out for this request.
+
+`fresh`, `age`, `etag` and `edge` are `null`, and its `owners` option is ignored.
+
+## probe() {#probe}
+
+Some CDN settings can't be read through any API. `store.probe()` sends real requests through the CDN to confirm them:
+
+```ts
+const report = await store.probe({
+  url: 'https://www.example.com/',
+  variants: [{ headers: { cookie: 'og-exp=hero:control' } }, { headers: { cookie: 'og-exp=hero:bold' } }],
+  origin: 'https://origin.example.com'
+});
+```
+
+For each edge it runs three checks:
+
+| Check | Passes when |
+| --- | --- |
+| `config` | The target's last configuration check passed. |
+| `keys-on-og-key` | The two variants came back under two different granted keys. |
+| `edge-proof` | A request sent straight to `origin` with a forged `og-key` wasn't granted. It's `'skipped'` without `origin`. |
+
+`report.ok` is true when none of them failed. The other check names in its type don't run yet.

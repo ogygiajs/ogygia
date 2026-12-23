@@ -37,7 +37,17 @@ export const html_page = (body: string, headers: Record<string, string> = {}): R
 export interface App {
 	serve(
 		path: string,
-		o?: { headers?: Record<string, string>; method?: string; render?: Render; signal?: AbortSignal }
+		o?: {
+			headers?: Record<string, string>;
+			method?: string;
+			render?: Render;
+			signal?: AbortSignal;
+			/** Leave the body unread (the caller reads or cancels it). */
+			unread?: boolean;
+			/** A Kit data request (`<path>/__data.json`, its `event.url` without either part) or a
+			 *  remote call (`<app_dir>/remote/<hash>/<name>?payload=`), as Kit marks them. */
+			kind?: 'data' | 'remote';
+		}
 	): Promise<{ response: Response; body: string; facts: RequestFacts }>;
 	renders: number;
 }
@@ -62,13 +72,18 @@ export function app(options: Parameters<typeof handle>[0], render?: Render): App
 					.filter((p) => p[0])
 					.map(([k, ...v]) => [k, v.join('=')])
 			);
+			const seen = new URL(url);
+			if (o.kind === 'data') {
+				seen.pathname = seen.pathname.replace(/\/__data\.json$/, '') || '/';
+				seen.searchParams.delete('x-sveltekit-invalidated');
+			}
 			const event: FakeEvent = {
-				url,
+				url: seen,
 				request,
-				route: { id: url.pathname },
+				route: { id: seen.pathname },
 				params: {},
-				isDataRequest: false,
-				isRemoteRequest: false,
+				isDataRequest: o.kind === 'data',
+				isRemoteRequest: o.kind === 'remote',
 				cookies: {
 					get: (n) => jar[n],
 					getAll: () =>
@@ -97,7 +112,7 @@ export function app(options: Parameters<typeof handle>[0], render?: Render): App
 					}
 				})
 			);
-			const body = await response.text();
+			const body = o.unread ? '' : await response.text();
 			return { response, body, facts: facts_of(request) };
 		}
 	};

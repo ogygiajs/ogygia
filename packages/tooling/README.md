@@ -66,10 +66,11 @@ of the e2e commands.
 
 ## The fake CDN
 
-Every test that needs a CDN uses `src/cdn/`, never a cache of its own: the simulator
-(`internal/sim/src/cdn.ts`), the postrender edge emulators (`packages/postrender/e2e/emulator.ts`)
-and the matrix that runs ogygia's server behind each profile
-(`packages/core/test/cdn-matrix.test.ts`).
+Every test that needs a shared cache uses `src/cdn/`, never a cache of its own: the simulator
+(`internal/sim/src/cdn.ts`) and the matrix that runs ogygia's server behind each profile
+(`packages/core/test/cdn-matrix.test.ts`). The profiles also hold what postrender's edge emulator
+(`emulate()` in `@ogygia/postrender/testing`) runs an edge half on: the runtime, its limits, how
+the key is formed, the tag rules, the log lines and the TLS between edge and origin.
 
 ```ts
 const cdn = new FakeCdn('akamai', { now: Date.now });
@@ -77,6 +78,8 @@ const response = await cdn.fetch(request, origin); // origin: (Request) => Promi
 cdn.purge({ tag: 'news' }); // or { path: '/a' }, { path: '/fr/*' }, nothing for all
 ```
 
-Profiles: `none`, `rfc`, `akamai` (ESI), `cloudfront`, `cloudflare` (ignores `Vary`) and `hostile`
+Profiles: `none`, `rfc`, `akamai` (ESI, keeps nothing that carries a non-encoding `Vary`),
+`cloudfront` (keys on `og-key`), `cloudflare` (ignores `Vary`), `cloudflare-workers-cache`, `vcl`
+(a CDN that runs no edge half), `two-tier` (CloudFront in front of a URL-keyed cache) and `hostile`
 (caches everything, ignores `Vary` and the query string). They model what ogygia depends on; they
 do not certify a vendor, whose behavior also depends on its configuration.

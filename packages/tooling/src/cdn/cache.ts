@@ -87,7 +87,9 @@ function lifetime_of(profile: Profile, request: Request, response: Response): Li
 			? { ttl: profile.force_ttl, revalidate: 0, error: 0 }
 			: null;
 	if (!CACHEABLE.has(response.status) || response.headers.has('set-cookie')) return null;
-	if (profile.vary && list(response.headers.get('vary')).includes('*')) return null;
+	const vary = list(response.headers.get('vary')).map((h) => h.toLowerCase());
+	if (profile.varyMode === 'honours' && vary.includes('*')) return null;
+	if (profile.varyMode === 'refuses' && vary.some((h) => h !== 'accept-encoding')) return null;
 	const d = read_directives(response.headers, profile.targeted);
 	if (d.private || d.no_store) return null;
 	if (request.headers.has('authorization') && !d.public && d.s_maxage === null) return null;
@@ -165,7 +167,8 @@ export class FakeCdn {
 		const now = this.#o.now();
 		const due = this.#purges.filter((p) => p.due <= now);
 		this.#purges = this.#purges.filter((p) => p.due > now);
-		for (const { target, seq } of due) this.#drop((e) => e.seq <= seq && matches(e, target));
+		for (const { target, seq } of due)
+			this.#drop((e) => e.seq <= seq && matches(e, target, this.profile));
 	}
 
 	#drop(gone: (e: Entry) => boolean): void {
@@ -178,7 +181,12 @@ export class FakeCdn {
 
 	#key(request: Request): string {
 		const url = new URL(request.url);
-		return `${url.origin}${url.pathname}${this.profile.query ? url.search : ''}`;
+		const { key } = this.profile;
+		const headers =
+			typeof key === 'object' && 'headers' in key
+				? key.headers.map((h) => ` ${request.headers.get(h) ?? ''}`).join('')
+				: '';
+		return `${url.origin}${url.pathname}${this.profile.query ? url.search : ''}${headers}`;
 	}
 
 	#find(key: string, request: Request): Entry | undefined {
@@ -294,9 +302,10 @@ export class FakeCdn {
 		lifetime: Lifetime
 	): Entry {
 		const url = new URL(request.url);
-		const vary = this.profile.vary
-			? list(response.headers.get('vary')).map((h) => h.toLowerCase())
-			: [];
+		const vary =
+			this.profile.varyMode === 'honours'
+				? list(response.headers.get('vary')).map((h) => h.toLowerCase())
+				: [];
 		const now = this.#o.now();
 		const age = Number(response.headers.get('age')) || 0;
 		const fresh_until = now + Math.max(0, lifetime.ttl - age) * 1000;
@@ -309,7 +318,9 @@ export class FakeCdn {
 			body,
 			vary,
 			varied: vary.map((h) => request.headers.get(h) ?? ''),
-			tags: this.profile.tags ? list(response.headers.get(this.profile.tags)) : [],
+			tags: this.profile.tags
+				? kept_tags(this.profile, response.headers.get(this.profile.tags))
+				: [],
 			made_for: new Headers(request.headers),
 			stored_at: now,
 			age,
@@ -443,9 +454,24 @@ const same_variant = (a: Entry, b: Entry): boolean =>
 	a.vary.length === b.vary.length &&
 	a.vary.every((h, i) => h === b.vary[i] && a.varied[i] === b.varied[i]);
 
-function matches(entry: Entry, target: PurgeTarget): boolean {
+/** The tags a copy keeps: those its profile's rules allow (in the alphabet, within the bytes),
+ *  up to its count; out of the rules, dropped silently, as the real CDN would. */
+function kept_tags(profile: Profile, header: string | null): string[] {
+	const rules = profile.tagRules;
+	const tags = list(header);
+	if (rules === null) return tags;
+	const legal = tags.filter(
+		(t) => rules.alphabet.test(t) && new TextEncoder().encode(t).length <= rules.maxTagBytes
+	);
+	return legal.slice(0, rules.max).map((t) => (rules.caseSensitive ? t : t.toLowerCase()));
+}
+
+function matches(entry: Entry, target: PurgeTarget, profile: Profile): boolean {
 	if ('all' in target) return true;
-	if ('tag' in target) return entry.tags.includes(target.tag);
+	if ('tag' in target)
+		return entry.tags.includes(
+			profile.tagRules?.caseSensitive === false ? target.tag.toLowerCase() : target.tag
+		);
 	if (!target.path.endsWith('/*')) return entry.path === target.path;
 	const root = target.path.slice(0, -2);
 	const pathname = entry.path.split('?')[0]!;

@@ -8,8 +8,9 @@
 \* servable stale while refreshed until `+ swr` (the app's: on or off), and stale if renders fail
 \* until `+ sie`, each capped by the `changesAt` of what it read. A visitor's request comes to the
 \* edge: a fresh copy is served; a copy in its swr window is served stale, and an edge whose
-\* refreshes are marked (the Cloudflare function) refreshes it itself, storing the fill only when
-\* it started less than `maxFillMs` ago. Otherwise origin answers by `FRESH`: fresh, stale with one
+\* refreshes are marked (the Cloudflare function) asks origin for it itself on each such hit, a
+\* request origin answers as any other, storing the answer only when it started less than
+\* `maxFillMs` ago. Otherwise origin answers by `FRESH`: fresh, stale with one
 \* refresh (a process's flight and the region's lease), or a render: a failed one answers the stale
 \* page within `sie`, else the error (which the edge covers from its own copy within its `sie`), and
 \* a 404 evicts the page. Every answer with a page grants the edge its life: absolute bounds and
@@ -20,9 +21,10 @@
 \* Not modelled: the refresh queue (a full one serves stale and runs none), a backend without the
 \* lease (one refresh per process: `OneRefresh` per process is refresh_per_hit's), the lease's own
 \* expiry (a cost bound, never a wrong page), a refresh whose inputs cannot be rebuilt, the
-\* backend's lag (EdgeWalk's second purge), a render slower than its ttl, validators and 304s, the
-\* leaf's `failed` mark, the edge's `stale-if-error` cap by its max TTL, clock skew between tiers,
-\* and more than one variant (each is kept alone).
+\* backend's lag (EdgeWalk's second purge), a visitor's render slower than its ttl (a refresh's
+\* is: it is not stored), validators and 304s, the leaf's `failed` mark, the edge's
+\* `stale-if-error` cap by its max TTL, clock skew between tiers, and more than one variant (each is
+\* kept alone).
 EXTENDS Integers, Prelude, Planted
 
 Ttl == 1
@@ -38,7 +40,7 @@ Min(a, b) == IF a < b THEN a ELSE b
 Max(a, b) == IF a > b THEN a ELSE b
 
 NoLeaf == [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
-NoFill == [on |-> FALSE, t0 |-> 0, copy |-> NoLeaf]
+NoFill == [on |-> FALSE, t0 |-> 0, copy |-> NoLeaf, del |-> FALSE]
 NoRefresh == [n |-> 0, r |-> 0, ver |-> 0]
 NoAns == [how |-> "none", ver |-> 0, failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
 
@@ -46,7 +48,8 @@ NoAns == [how |-> "none", ver |-> 0, failed |-> FALSE, oerr |-> FALSE, within |-
 \* `read` (marked refreshes) or from its own put. ver: the content's version. mode: what a render
 \* does now. leaf: origin's page; copy: the edge's (read, version, and its fresh, swr and sie ends).
 \* refresh: each process's refreshes running, the read and version of the first; lease: who holds
-\* the region's lease. fill: the edge's own refresh in flight (when it started, and what it brings).
+\* the region's lease. fill: the edge's own refreshes in flight (when the latest started, and what
+\* it brings).
 \* purge2: when the second purge is due (0: none owed). gone: a render answered 404. ans: the last
 \* answer this instant (how it was served, the version served, whether a render failed, whether
 \* origin answered the error, and whether its page was then within `sie`).
@@ -130,7 +133,8 @@ Origin(p) ==
       [] mode = "fail" ->
             IF age = "sie" /\ (swr > 0 \/ ~Bug("sie_needs_refresh"))
             THEN /\ ans' = [Served("sie", leaf) EXCEPT !.failed = TRUE]
-                 /\ UNCHANGED <<leaf, copy, refresh, lease, gone>>
+                 /\ copy' = Grant(leaf)
+                 /\ UNCHANGED <<leaf, refresh, lease, gone>>
             ELSE /\ ans' = IF copy.on /\ now < copy.eu
                            THEN [Served("sie", copy) EXCEPT !.failed = TRUE, !.oerr = TRUE,
                                  !.within = (age = "sie")]
@@ -143,6 +147,40 @@ Origin(p) ==
                ELSE leaf' = NoLeaf /\ copy' = NoLeaf
             /\ UNCHANGED <<refresh, lease>>
 
+\* A request origin must render while its process's refresh of the page runs joins that refresh
+\* (the vary store's flight, one per key in a process; StoredPage's): it waits for the refresh's end
+\* and is taken after it. An evict drops the flight, so a request after one renders for itself.
+Joins(p) == Age(leaf) \notin {"fresh", "swr"} /\ refresh[p].n > 0 /\ refresh[p].ver = ver
+
+\* The edge's own refresh: origin's process p answers it now as any request, and the answer lands
+\* at FillLands. A page fresh or in its swr window is granted (the latter starts origin's refresh);
+\* else origin renders: a page is stored and granted, a failure answers the page within `sie`, else
+\* an error the edge stores nothing of, and a 404 evicts the page and purges the edge (and its
+\* answer, landing, deletes the edge's copy). Each stale hit asks again: the latest answer that
+\* stores or deletes is what lands last.
+Fill(p) ==
+    LET age == Age(leaf)
+        asked(c, del) ==
+            \* (one that stores nothing leaves an earlier one of this tick to land)
+            fill' = IF c.on \/ del \/ ~fill.on \/ fill.t0 < now
+                    THEN [on |-> TRUE, t0 |-> now, copy |-> c, del |-> del]
+                    ELSE fill IN
+    CASE age \in {"fresh", "swr"} ->
+            /\ asked(Grant(leaf), FALSE)
+            /\ IF age = "swr" THEN StartsRefresh(p) ELSE UNCHANGED <<refresh, lease>>
+            /\ UNCHANGED <<leaf, copy, gone>>
+      [] mode = "ok" ->
+            /\ leaf' = NewLeaf(now, ver) /\ gone' = FALSE
+            /\ asked(Grant(NewLeaf(now, ver)), FALSE)
+            /\ UNCHANGED <<copy, refresh, lease>>
+      [] mode = "fail" ->
+            /\ asked(IF age = "sie" THEN Grant(leaf) ELSE NoLeaf, FALSE)
+            /\ UNCHANGED <<leaf, copy, refresh, lease, gone>>
+      [] OTHER ->
+            /\ leaf' = NoLeaf /\ gone' = TRUE /\ copy' = NoLeaf
+            /\ asked(NoLeaf, TRUE)
+            /\ UNCHANGED <<refresh, lease>>
+
 \* A visitor's request, at the edge; origin's process p answers what the edge does not.
 Req(p) ==
     /\ IF copy.on /\ now < copy.fu
@@ -150,12 +188,12 @@ Req(p) ==
             /\ UNCHANGED <<leaf, copy, refresh, lease, fill, gone>>
        ELSE IF copy.on /\ now < copy.su
        THEN /\ ans' = Served("stale", copy)
-            /\ fill' = IF aging = "read" /\ ~fill.on /\ mode = "ok"
-                       THEN [on |-> TRUE, t0 |-> now,
-                             copy |-> Grant(IF Age(leaf) = "fresh" THEN leaf ELSE NewLeaf(now, ver))]
-                       ELSE fill
-            /\ UNCHANGED <<leaf, copy, refresh, lease, gone>>
-       ELSE Origin(p) /\ UNCHANGED fill
+            \* an edge that ages from `read` asks origin for the page now, marked as its own refresh
+            /\ IF aging = "read"
+               THEN ~Joins(p) /\ Fill(p)
+               ELSE UNCHANGED <<leaf, copy, refresh, lease, fill, gone>>
+       ELSE /\ ~Joins(p)
+            /\ Origin(p) /\ UNCHANGED fill
     /\ UNCHANGED <<now, swr, aging, ver, mode, purge2>>
 
 \* Time passes (not past a purge owed).
@@ -187,20 +225,27 @@ App ==
     \/ \E m \in Modes : Renders(m)
     \/ Evict
 
-\* Process p's refresh ends: a page rendered is written, unless an evict came since it started.
+\* Process p's refresh ends: a page rendered is written, unless an evict came since it started or
+\* it ended past its own freshness (it was out of date before it could be stored). A
+\* 404 is an answer, a refresh's too: origin evicts the page and purges the edge, as for any 404 (an
+\* evict needs no fence).
 RefreshEnds(p) ==
     /\ refresh[p].n > 0 /\ ~Bug("refresh_hangs")
     /\ refresh' = [refresh EXCEPT ![p] = IF @.n = 1 THEN NoRefresh ELSE [@ EXCEPT !.n = @ - 1]]
     /\ lease' = IF refresh[p].n = 1 /\ lease = p THEN "free" ELSE lease
-    /\ IF mode = "ok" /\ (refresh[p].ver = ver \/ Bug("refresh_unfenced"))
-       THEN leaf' = NewLeaf(refresh[p].r, refresh[p].ver) /\ gone' = FALSE
-       ELSE UNCHANGED <<leaf, gone>>
-    /\ UNCHANGED <<now, swr, aging, ver, mode, copy, fill, purge2, ans>>
+    /\ CASE /\ mode = "ok" /\ (refresh[p].ver = ver \/ Bug("refresh_unfenced"))
+            /\ now < NewLeaf(refresh[p].r, refresh[p].ver).fu ->
+            leaf' = NewLeaf(refresh[p].r, refresh[p].ver) /\ gone' = FALSE
+      [] mode = "gone" -> leaf' = NoLeaf /\ gone' = TRUE
+      [] OTHER -> UNCHANGED <<leaf, gone>>
+    /\ copy' = IF mode = "gone" THEN NoLeaf ELSE copy
+    /\ UNCHANGED <<now, swr, aging, ver, mode, fill, purge2, ans>>
 
-\* The edge's own refresh lands: stored only when it started less than `maxFillMs` ago.
+\* The edge's own refreshes land: the latest is stored only when it started less than `maxFillMs` ago.
 FillLands ==
     /\ fill.on
-    /\ copy' = IF now - (IF Bug("refresh_t0_after_fetch") THEN now ELSE fill.t0) < MaxFill
+    /\ copy' = IF (fill.copy.on \/ fill.del)
+                  /\ now - (IF Bug("refresh_t0_after_fetch") THEN now ELSE fill.t0) < MaxFill
                THEN fill.copy ELSE copy
     /\ fill' = NoFill
     /\ UNCHANGED <<now, swr, aging, ver, mode, leaf, refresh, lease, purge2, gone, ans>>

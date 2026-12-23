@@ -554,7 +554,8 @@ Settle(r, rd) ==
 \* the body holds the backend and goes on); the fence, the ttl and a read that fails stop it;
 \* else it reads the root, plans every put whole and issues them together (with
 \* settle_before_put, the flight is answered with them now). The plan: a node at the root where
-\* none is valid (with stale_blocks_graft, where none is at all),
+\* none is valid or the valid one ends before the leaf (with stale_blocks_graft, where none is at
+\* all),
 \* and the leaf with `ifOlderThan: started`, its vary tag (with tags_after_put, added after the
 \* put went), read at its start and ending at start plus ttl (with aged_from_put, at the put plus
 \* ttl), written now (with written_from_read, at its start). Without an atomic compare, the
@@ -563,14 +564,17 @@ Body(r, out) ==
     LET x == q[r]
         v == Own(x)
         plk == IF x.w = "root" /\ ~x.kf THEN "root" ELSE LK(v)
-        absent == IF Bug("stale_blocks_graft") THEN be["root"].k = "none" ELSE ~Valid(be["root"])
-        pnode == plk # "root" /\ absent
         plf == [k |-> "leaf", v |-> IF plk = "root" THEN "*" ELSE v, res |-> "self", b |-> build,
                 rd |-> Read(x), wr |-> IF Bug("written_from_read") THEN x.st ELSE Clock1,
                 ex |-> IF Bug("aged_from_put") THEN Clock1 + Ttl ELSE Read(x) + Ttl, ep |-> x.tep,
                 fv |-> plk # "root", rf |-> x.rds = "f",
                 tag |-> plk # "root" /\ ~Bug("tags_after_put"), cut |-> x.cut, ck |-> x.w, w |-> r,
                 n |-> [c \in Keys |-> 0], pt |-> Clock1]
+        \* (a valid node that ends before the leaf is written again, so the leaf is reachable for
+        \* as long as it is kept)
+        absent == IF Bug("stale_blocks_graft") THEN be["root"].k = "none"
+                  ELSE ~Valid(be["root"]) \/ (be["root"].k = "node" /\ be["root"].ex < plf.ex)
+        pnode == plk # "root" /\ absent
         early == Bug("settle_before_put") /\ x.fly
     IN
     /\ x.bp = "body"

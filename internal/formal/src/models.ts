@@ -3337,8 +3337,8 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/server/vary-commit.ts',
 			'packages/core/src/server/vary-plan.ts'
 		],
-		// 81302 since the share mode (a render that belongs to its flight, the region render cache).
-		states: 81302,
+		// 82502 since a commit writes again a node that would end before its leaf.
+		states: 82502,
 		constants: { MaxReqs: '3', Cap: '2', Ttl: '2', MaxTime: '2', Shares: 'TRUE' },
 		invariants: [
 			'NeverWrongLeaf',
@@ -3690,9 +3690,9 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/core/src/server/vary-store.ts',
 			'packages/core/src/server/vary-commit.ts',
-			'packages/postrender/src/server.ts'
+			'packages/postrender/src/postrender.ts'
 		],
-		states: 8172,
+		states: 7620,
 		constants: { MaxReqs: '2', MaxClears: '1' },
 		invariants: ['NotBefore', 'NotKept', 'LetGo', 'Once', 'Stored', 'JoinOwnVariant'],
 		properties: [],
@@ -3772,8 +3772,18 @@ export const MODELS: readonly Model[] = [
 			'VaryTreePromise!Hits': VARY_TREE_ITS_OWN
 		},
 		today: [],
-		unrigged:
-			"the page store moves onto core's vary store (vary-store.ts, vary-commit.ts) in this pull request after this design; its real-code rig over the page store's lookup and write lands with them, replacing formal-stored-page-rig.ts, which drives the code this design no longer stands for"
+		rig: {
+			sizes: { MaxReqs: '2', MaxClears: '1' },
+			// nothing is out and no request is half done
+			rests: (s) =>
+				s.cph === 'idle' && (s.ph as string[]).every((ph) => ph === 'idle' || ph === 'done'),
+			test: 'packages/postrender/test/formal-stored-page.test.ts',
+			apart: 'packages/postrender/test/formal-stored-page-apart.test.ts',
+			unseen: {
+				joiners_hang:
+					"from where it forks no walk reaches a rest: the joiners wait on a flight the clear dropped, and at one clear nothing else lets them go. Code that leaves them waiting differs on the rig's own walks, at every clear with a joiner waiting, where the design sends their walks again (as VaryTree's rig does at each evict that drops a flight with a joiner on it)"
+			}
+		}
 	},
 	{
 		name: 'CookieCarry',
@@ -4099,7 +4109,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'View',
 		code: ['packages/core/src/server/view.ts', 'packages/postrender/src/views.ts'],
-		states: 75662,
+		states: 22166,
 		constants: { MaxReqs: '2' },
 		invariants: ['EdgeHitExposed', 'BotNotExposed', 'EdgeAndOriginOnce', 'IngestOnlyFromLogs'],
 		properties: [],
@@ -4166,12 +4176,7 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/core/test/formal-view-apart.test.ts',
 			// (a client's `og-rid` names another request's id only when there is another request)
 			bug_sizes: { request_id_unproved: { MaxReqs: '2' } },
-			unseen: {
-				subrequest_ingested:
-					"the page store's receiver drops the CDN's own subrequest lines (postrender's, rewritten in this PR): the rig hands the ingest what the spec's receiver hands it, so its stand-in cannot show the bug; the receiver's own test and rig own it",
-				fallback_hole_ingested:
-					"the page store's receiver drops a hole record whose include served its fallback (postrender §17.9 step 7): an edge hit carries no fallback mark, so core's ingest cannot drop one, and the rig's stand-in receiver follows the spec; the receiver's own test owns it"
-			}
+			unseen: {}
 		}
 	},
 	{
@@ -5139,6 +5144,7 @@ export const MODELS: readonly Model[] = [
 		name: 'EdgeWalk',
 		code: [
 			'packages/postrender/src/edge/walk.ts',
+			'packages/postrender/src/edge/cloudflare-half.ts',
 			'packages/postrender/src/origin-edge.ts',
 			'packages/postrender/src/purge.ts',
 			'packages/core/src/server/verdict.ts'
@@ -5268,13 +5274,9 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/postrender/test/formal-edge-walk-apart.test.ts',
 			unseen: {
 				edge_half_bypassed:
-					"a CDN path that reaches origin without the edge half is the CDN's configuration, which each target's `check()` refuses (a Worker route on every path, both CloudFront functions on every behaviour to the proved origin); the rig's requests through the edge always run the half",
-				set_cookie_cached:
-					"the rig's edge stores origin's answer, which carries no `Set-Cookie`; adding the minted `og-vid` on the way out is each half's own egress, checked in its emulator test",
+					"a CDN path that reaches origin without the edge half is the CDN's configuration, which each target's `check()` refuses (a Worker route on every path and the WAF rule on the origin hostname, both CloudFront functions on every behaviour to the proved origin; and a request that goes around the emulated edge reaches origin unproven, its `og-` headers ignored, in packages/postrender/test/emulate.test.ts); the rig's requests through the edge always run the half",
 				mint_persisted:
 					"what origin persists for an id is core's and flags' (the stand-in origin persists nothing); postrender's code holds no state per visitor",
-				chain_unlearned:
-					"which node the edge keeps from an answer's `og-chain` is the rig's (it reads the chain with the real `parseChain`); each half's own keeping is its emulator test's",
 				fill_hangs:
 					'it only takes steps away (the fill never lands): no walk of its graph has a step the design without it lacks. The halves bound the origin fetch by `maxFillMs`, checked in their emulator tests'
 			}
@@ -5282,8 +5284,18 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'PageFresh',
-		code: ['packages/core/src/server/vary-store.ts', 'packages/postrender/src/server.ts'],
-		states: 3525,
+		code: [
+			'packages/core/src/server/vary-store.ts',
+			'packages/postrender/src/postrender.ts',
+			'packages/postrender/src/fresh.ts',
+			'packages/postrender/src/purge.ts',
+			'packages/postrender/src/edge/cloudflare-half.ts'
+		],
+		// 7620 since a refresh that answers 404 evicts the page and purges the edge, as any 404 does,
+		// one that ends past its own freshness is not stored, and origin answers the edge's own
+		// refresh as any request (it renders when it holds no page fresh or in its swr window, and
+		// the edge deletes its copy when a 404 lands).
+		states: 7620,
 		constants: {},
 		invariants: [
 			'TtlBoundAcrossTiers',
@@ -5372,8 +5384,22 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: [],
-		unrigged:
-			'the code (`FRESH`, the refresh lease and the grants) lands in this PR; its rig follows, driving the real store and the emulator along this design'
+		rig: {
+			sizes: {},
+			rests: (s) => {
+				const refresh = s.refresh as Record<string, { n: number }>;
+				const fill = s.fill as { on: boolean };
+				return !fill.on && s.purge2 === 0 && Object.values(refresh).every((r) => r.n === 0);
+			},
+			test: 'packages/postrender/test/formal-page-fresh.test.ts',
+			apart: 'packages/postrender/test/formal-page-fresh-apart.test.ts',
+			unseen: {
+				refresh_hangs:
+					"it only takes steps away (a refresh never ends): no walk of its graph has a step the design without it lacks. The refresh's render is bounded by the vary store's ticket timeout, checked in core's VaryTree rig",
+				double_age:
+					"at the rig's sizes a page is fresh for one tick, so an edge is granted one only at age 0 or past its fresh end: aging it twice moves only an end already past, and no answer differs. `grant_life` giving the Cloudflare function the whole life at any age is postrender's test/fresh.test.ts"
+			}
+		}
 	},
 	{
 		name: 'KvsPublish',

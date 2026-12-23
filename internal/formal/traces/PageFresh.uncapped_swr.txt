@@ -7,7 +7,7 @@ It breaks CappedByChange.
      mode = "ok"
      now = 0
      gone = FALSE
-     fill = [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]]
+     fill = [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0], del |-> FALSE]
      copy = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
      swr = 0
      lease = "free"
@@ -32,7 +32,11 @@ It breaks CappedByChange.
      ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
        -> [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
 6. Req.
-     fill: [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]]
-       -> [on |-> TRUE, t0 |-> 3, copy |-> [on |-> TRUE, r |-> 3, ver |-> 0, fu |-> 3, su |-> 4, eu |-> 3]]
+     fill: [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0], del |-> FALSE]
+       -> [on |-> TRUE, t0 |-> 3, copy |-> [on |-> TRUE, r |-> 3, ver |-> 0, fu |-> 3, su |-> 4, eu |-> 3], del |-> FALSE]
+     lease: "free"
+       -> "p1"
      ans: [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
        -> [ver |-> 0, how |-> "stale", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+     refresh: [p1 |-> [r |-> 0, ver |-> 0, n |-> 0], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+       -> [p1 |-> [r |-> 3, ver |-> 0, n |-> 1], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]

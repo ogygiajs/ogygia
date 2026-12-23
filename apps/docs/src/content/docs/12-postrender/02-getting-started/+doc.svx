@@ -1,0 +1,109 @@
+---
+title: Getting started
+summary: 'Keep your first page in one server process''s memory, see it served from the store in a build, opt a route out, and evict a page from a webhook.'
+related:
+  - postrender/choose
+  - postrender/invalidate
+  - postrender/debug
+---
+
+You want to see a page served from the store before you set up anything bigger. This page keeps pages in one server's memory, so you need no extra service and no CDN. Once it works, [Backends](/docs/postrender/stores) moves pages to a shared store and [Edges](/docs/postrender/edges) puts a CDN in front.
+
+## Store setup {#make-the-store}
+
+```bash
+pnpm add @ogygia/postrender
+```
+
+Make the store once, in a server-only module, so your handle and your webhooks share it:
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+
+export const store = postrender({
+  name: 'shop',
+  +++header: true+++ // x-ogygia-postrender in production too, while you look
+});
+```
+
+With no `backend`, pages go to `memory()` inside the process, up to 64 MiB. `name` tags this app's copies. Two apps that share a backend, a bus or a CDN zone need different names. [Options](/docs/postrender/reference/options) lists every option.
+
+## Handle setup {#wire-it}
+
+Pass the store to `ogygia.handle()`:
+
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+import { store } from '$lib/server/postrender';
+
+export const handle = ogygia.handle({
+  +++postrender: store+++
+});
+```
+
+There's no Vite plugin and no order to get right. The store opens with the handle, so calling `store.evict()` before any request reached the handle throws [`postrender_not_wired`](/e/postrender_not_wired).
+
+## A first stored page {#see-a-stored-page}
+
+`vite dev` never stores or serves a page, so every edit shows up. Each answer still carries `x-ogygia-postrender` with what a build would do. You'll see `stored` for a page a build keeps and `refused:<code>` for one it doesn't.
+
+To see a real hit, build and run the app, then ask for a page twice:
+
+```bash
+pnpm build && pnpm preview
+curl -s -o /dev/null -D - http://localhost:4173/about | grep -i -e x-ogygia-postrender -e etag
+# x-ogygia-postrender: stored
+# etag: "kq3…"
+curl -s -o /dev/null -D - http://localhost:4173/about | grep -i x-ogygia-postrender
+# x-ogygia-postrender: hit
+```
+
+Use `curl` here. Your browser sends cookies, and a request with credentials is served stored copies but never stores one ([Credentials](/docs/postrender/what-gets-stored#credentials)).
+
+When a page read something personal, the header tells you what:
+
+```bash
+curl -s -o /dev/null -D - -H 'cookie: session=abc' http://localhost:4173/account | grep -i x-ogygia-postrender
+# x-ogygia-postrender: refused:per_visitor_vary; vary="locals.user"
+```
+
+[Debugging](/docs/postrender/debug) lists every value of the header.
+
+## Opting a route out {#opt-a-route-out}
+
+Every route keeps pages unless it says otherwise. To make sure a route is never kept, say so in Kit's own `config`:
+
+```ts title=src/routes/checkout/+page.server.ts
+export const config = {
+  postrender: { +++keep: false+++ }
+};
+```
+
+If you'd rather keep only the routes that ask, make the store with `routes: 'opt-in'` and set `keep: true` where you want it. [Route policy](/docs/postrender/choose) covers the rest, including credentials, freshness and forms.
+
+## Evicting a page {#evict-when-content-changes}
+
+A kept page lives for an hour by default (`ttl: 3600`). When its content changes sooner, evict it from a webhook your CMS calls:
+
+```ts title=src/routes/api/publish/+server.ts
+import { error } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
+import { store } from '$lib/server/postrender';
+import type { RequestHandler } from './$types';
+
+export const POST: RequestHandler = async ({ request }) => {
+  if (request.headers.get('authorization') !== `Bearer ${env.PUBLISH_TOKEN}`) error(401);
+  const { path } = (await request.json()) as { path: string };
+  const out = +++await store.evict({ path })+++;
+  return new Response(null, { status: out.failed.length ? 202 : 204 });
+};
+```
+
+`evict` settles once origin has evicted, and it never rejects. Anything that failed is logged and listed in `failed`. Evicting by path is the simplest way. You can also evict by the data a page read, with a source, and that reaches every page that showed the data, wherever it's kept ([Invalidation](/docs/postrender/invalidate#sources)).
+
+## Next steps {#next}
+
+- [Freshness](/docs/postrender/freshness): serve a stale page while a refresh runs, or while renders fail.
+- [Personalization](/docs/postrender/personal-parts): keep a page whose header shows the visitor's cart.
+- [Backends](/docs/postrender/stores): run more than one server process.
+- [Edges](/docs/postrender/edges): put a CDN in front that keys each page on what it read.

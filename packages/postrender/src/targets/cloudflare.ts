@@ -7,8 +7,9 @@ import { CLOUDFLARE_MAX_FILL_MS } from '../defaults.ts';
 import { defineEdge } from '../define-edge.ts';
 import { serializeEdgeCache } from '../edge/wire.ts';
 import type { EdgeCheck, EdgeProof, EdgeTarget } from '../types.ts';
-import { pem_sha256 } from './pem.ts';
+import { pem_cert, pem_sha256 } from './pem.ts';
 import { call } from './http.ts';
+import { cloudflare_log } from '../views.ts';
 
 /** Purge calls per second, by plan (§22): Free 5 a minute, Pro 5/s, Business 10/s, Enterprise
  *  50/s. `caps.purge.perSecond` counts tags, so the target states this rate times `perCall`. */
@@ -58,6 +59,7 @@ export function cloudflare(o: CloudflareTargetOptions): EdgeTarget<'function'> {
 			stale: { sie: true, swr: 'marked' },
 			esi: 'function',
 			views: 'log',
+			log: cloudflare_log,
 			prefixPurge: false
 		},
 		grant(g) {
@@ -118,7 +120,13 @@ export function cloudflare(o: CloudflareTargetOptions): EdgeTarget<'function'> {
 					'rulesets',
 					`no WAF rule blocks requests to ${o.origin} that do not come from the zone's Worker`
 				);
-			return { ok: true };
+			return {
+				ok: true,
+				certs: active.flatMap((c) => {
+					const cert = pem_cert(c.certificate!);
+					return cert === null ? [] : [cert];
+				})
+			};
 		}
 	});
 }

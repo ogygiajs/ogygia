@@ -9,6 +9,7 @@ import { clock, random } from '@ogygia/machine';
 import { AKAMAI_GRANT_FIELD } from '../defaults.ts';
 import { defineEdge } from '../define-edge.ts';
 import type { EdgeTarget } from '../types.ts';
+import { akamai_log } from '../views.ts';
 import { call } from './http.ts';
 
 export interface EdgeGridCredentials {
@@ -94,6 +95,7 @@ export function akamai(o: AkamaiTargetOptions): EdgeTarget<'targeted'> {
 			stale: { sie: false, swr: 'none' },
 			esi: 'native',
 			views: 'log',
+			log: akamai_log,
 			prefixPurge: false
 		},
 		grant(g) {

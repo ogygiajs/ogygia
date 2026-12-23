@@ -3,7 +3,7 @@ It breaks EdgeHitExposed.
 
 1. It starts.
      made = {}
-     rids = "none"
+     rids = "sent"
      reqs = <<>>
      said = 0
      log = {}
@@ -24,7 +24,7 @@ It breaks EdgeHitExposed.
      log: {[r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "ok"]}
        -> {}
      exp: {}
-       -> {[r |-> 1, part |-> "page", via |-> "log", id |-> <<"l", 1, "page">>, right |-> TRUE]}
+       -> {[r |-> 1, part |-> "page", via |-> "log", id |-> <<"r", 1, "page">>, right |-> TRUE]}
      losses: 0
        -> 1
      got: {}

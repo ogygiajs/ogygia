@@ -9,7 +9,13 @@ const FORMAL_RIG_FILES: readonly string[] = [
 	'test/formal-kvs-publish-forks.test.ts',
 	'test/formal-kvs-publish-apart.test.ts',
 	'test/formal-edge-walk-forks.test.ts',
-	'test/formal-edge-walk-apart.test.ts'
+	'test/formal-edge-walk-apart.test.ts',
+	'test/formal-stored-page-forks.test.ts',
+	'test/formal-stored-page-apart.test.ts',
+	// (PageFresh's walks too: about 640,000 steps, minutes, too long for `check`)
+	'test/formal-page-fresh.test.ts',
+	'test/formal-page-fresh-forks.test.ts',
+	'test/formal-page-fresh-apart.test.ts'
 ];
 
 export default defineConfig({

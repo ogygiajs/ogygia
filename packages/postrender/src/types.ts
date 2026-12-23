@@ -126,6 +126,9 @@ export interface LogCaps {
 	readonly requestId: 'record' | 'cdn' | 'none';
 	/** One CDN log line → one visitor-request view, or why it is not one. */
 	parse(line: string): ParsedLine;
+	/** A log line that holds several requests' records (a Cloudflare invocation: the page's, then
+	 *  its holes') → one line each, in order, for `parse`. Absent: every line is one. */
+	lines?(line: string): readonly string[];
 }
 export type ParsedLine =
 	| { readonly ok: true; readonly hit: EdgeHit }
@@ -161,6 +164,9 @@ export type EdgeCheck =
 			readonly ok: true;
 			readonly detail?: 'checklist';
 			readonly derived?: { readonly maxFillMs?: number };
+			/** The client certificates the CDN presents, as its configuration names them: each
+			 *  one's pin and expiry (epoch ms). Absent when the target reads none (Akamai). */
+			readonly certs?: readonly { readonly pin: string; readonly notAfter: number }[];
 	  }
 	| { readonly ok: false; readonly code: string; readonly detail: string };
 export interface EdgeTarget<F extends EdgeFreshness = EdgeFreshness> {

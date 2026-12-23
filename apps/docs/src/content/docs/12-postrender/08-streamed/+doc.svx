@@ -1,0 +1,53 @@
+---
+title: Streamed pages
+summary: 'How the page store keeps a page that streams late regions. The first visitor gets the live stream, and the next request gets the finished page from the store.'
+related:
+  - postrender/what-gets-stored
+  - core/vary-store
+---
+
+A streamed page sends its shell first and its slow parts as they finish. That's good for the first visitor, but it means the headers go out before the page has finished reading what it reads. By the time the page store knows whether the page is the same for everyone, the headers are already sent, and they can't be changed to let a CDN cache them.
+
+So the page store doesn't share the first answer. It keeps the finished bytes, and the next request gets those.
+
+## How it works {#flow}
+
+1. The first request renders and streams as usual. Its trace shows `refused:streamed`. The visitor gets the headers the render sent, and `private, no-store` when the page reads a flag or another input it's kept by.
+2. As the bytes go out, the page store copies them: the shell, the late chunks in order, and the tail.
+3. If the stream closed whole, the copy is stored. It's keyed on every input the render read, including the ones the late parts read.
+4. The next request is a hit. It's served whole, with `content-length` and an `etag`, and from then on a CDN may cache it.
+
+Only a stream that closed whole is kept, with no error card and no per-visitor read anywhere in it. The first answer is never granted. And a streamed page's stored copy is keyed on every read, after the first yield included, so a late part that reads a flag makes one copy per arm.
+
+## Streams that aren't kept {#refusals}
+
+| How the stream ended | Kept? | Code |
+| --- | --- | --- |
+| Closed whole, no error card, nothing per visitor | yes | `stored` |
+| Closed with an error card for a late part | no | [`stream_card`](/e/postrender_refused_stream_card) |
+| The visitor left before the tail, so the render stopped | no | [`stream_left`](/e/postrender_refused_stream_left) |
+| The request ended or was cut another way | no | [`cut`](/e/postrender_refused_cut) |
+| A late part read the session | no | [`per_visitor_vary`](/e/postrender_refused_per_visitor_vary) |
+| The finished bytes are larger than the backend keeps | no | [`too_large`](/e/postrender_refused_too_large) |
+
+## Requests during a stream {#joiners}
+
+Say a second request for the same page arrives while the first is still streaming. Waiting for the first stream's tail would cost it its first byte, so it doesn't wait. Each request renders for itself, and the first stream to close whole stores the page, even if the first visitor left.
+
+A process runs at most four renders of one page at once (`STREAM_RENDERS_PER_KEY`). A fifth request waits for the earliest to end.
+
+If you evict the page while a stream runs, that stream never stores its bytes after the evict. That holds in this process and in any other process sharing the backend.
+
+## Kit's streamed promises {#kit}
+
+When a `load` returns a promise without awaiting it, Kit streams it with its own mechanism. That bakes the resolve scripts of one particular render into the bytes, so the bytes can't be replayed to someone else. The page store refuses those answers ([`stream_kit_unreplayable`](/e/postrender_refused_stream_kit_unreplayable)).
+
+Await the promise in `load`, or move the slow part into a streamed region. The page store keeps a streamed region's stream.
+
+The same goes for the `data` form. A `__data.json` with streamed promises isn't kept.
+
+## Limits
+
+- A busy page whose visitors usually leave before the tail may never be stored. Nothing finishes rendering a stream nobody is reading.
+- When Kit's CSP is on in nonce mode, streamed inline scripts carry a nonce, and the page isn't kept ([`csp_nonce`](/e/postrender_refused_csp_nonce)).
+- On the first answer, a late part that reads a flag after the headers left keeps the page private at the edge. From the second request on, the stored copy covers it and the CDN may cache it.

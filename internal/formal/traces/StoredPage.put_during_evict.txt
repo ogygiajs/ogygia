@@ -8,12 +8,15 @@ It breaks Stored.
      leaf = [a |-> -1, b |-> -1]
      fence = 0
      snap = <<-1, -1>>
+     by = [a |-> 0, b |-> 0, root |-> 0]
      on = <<0, 0>>
      w = <<"root", "root">>
      ph = <<"idle", "idle">>
      cleared = 0
+     pn = <<FALSE, FALSE>>
      ep = <<0, 0>>
      vec = <<"a", "a">>
+     pre = <<{}, {}>>
      fl = [a |-> 0, b |-> 0, root |-> 0]
      kept = [a |-> -1, b |-> -1]
      st = <<0, 0>>
@@ -52,6 +55,8 @@ It breaks Stored.
 6. Owed by.
      ph: <<"render", "idle">>
        -> <<"put", "idle">>
+     pn: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
      call: <<"none", "none">>
        -> <<"sent", "none">>
 7. Owed by.
@@ -61,6 +66,8 @@ It breaks Stored.
        -> TRUE
      leaf: [a |-> -1, b |-> -1]
        -> [a |-> 1, b |-> -1]
+     by: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 1, b |-> 0, root |-> 1]
      call: <<"sent", "none">>
        -> <<"landed", "none">>
 8. Owed by.

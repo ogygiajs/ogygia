@@ -10,7 +10,7 @@ export interface BeforeBody {
 	readonly status: number;
 	readonly headers: Headers;
 	/** The form the request asked for, which names the content type it keeps. */
-	readonly form: 'document' | 'data' | 'answer' | 'remote';
+	readonly form: 'document' | 'data' | 'answer' | 'remote' | 'hole';
 	/** The app's own `cache-control`, as core recorded it before any plugin ran. */
 	readonly app: string | null | undefined;
 	readonly per_visitor: string | null;
@@ -30,7 +30,8 @@ const FORM_TYPE: Readonly<Record<BeforeBody['form'], string>> = {
 	document: 'text/html',
 	answer: 'text/html',
 	data: 'application/json',
-	remote: 'application/json'
+	remote: 'application/json',
+	hole: 'text/html'
 };
 
 /** A permanent redirect with a location: kept as its status and location. */
@@ -56,6 +57,17 @@ export function refused_before_body(b: BeforeBody): { code: RefusalCode; vary?: 
  *  scripts in, and is never kept. */
 const KIT_DEFERRED_BOOT_RE = /const deferred = new Map\(\);/;
 
+/** Kit answers a failed `query` with status 200 and a body of `{ type: 'error', … }`. */
+function remote_failed(body: string): boolean {
+	try {
+		const v: unknown = JSON.parse(body);
+		return typeof v === 'object' && v !== null && (v as { type?: unknown }).type === 'error';
+	} catch {
+		// (not JSON: not Kit's answer to a query, and not kept either)
+		return true;
+	}
+}
+
 /** The first refusal the bytes give, or null. */
 export function refused_after_body(
 	body: string,
@@ -63,7 +75,7 @@ export function refused_after_body(
 	max_bytes: number
 ): RefusalCode | null {
 	if (new TextEncoder().encode(body).byteLength > max_bytes) return 'too_large';
-	if (form === 'remote' && /^\s*\{\s*"type"\s*:\s*"error"/.test(body)) return 'remote_error';
+	if (form === 'remote' && remote_failed(body)) return 'remote_error';
 	if ((form === 'document' || form === 'answer') && KIT_DEFERRED_BOOT_RE.test(body))
 		return 'stream_kit_unreplayable';
 	return null;

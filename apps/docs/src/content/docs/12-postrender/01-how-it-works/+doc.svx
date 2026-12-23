@@ -1,0 +1,111 @@
+---
+title: How it works
+summary: 'How the page store decides what to keep, finds a kept copy again, tells your CDN what it may cache, and what the package promises.'
+related:
+  - core/vary-store
+  - core/caching
+  - postrender/edges
+---
+
+A stored page is only safe to hand out if everyone who gets it would have rendered the same bytes. The page store's whole job is to keep a page for exactly those visitors and nobody else, at your server and at your CDN. This page explains how it does that, from what it keeps to what it promises.
+
+## Resources {#resources}
+
+A *resource* is anything the store keeps copies of. That's a page, another form of a page (Kit's `__data.json` or a router answer), a hole, or a remote `query`. In code it's core's `Resource`, `{ kind, host, id }`.
+
+A page's id is its canonical path plus the query parameters you list in `ogygia.handle({ vary: { query } })`, sorted, such as `/list?page=2`. A listed parameter is part of the page's id, so `/list?page=2` and `/list?page=3` are two resources. A request with any parameter you didn't list is never stored ([What gets stored](/docs/postrender/what-gets-stored#key)).
+
+## Lookups {#walk}
+
+Say your home page shows a hero from the `hero` experiment, and your about page shows nothing that changes. The store keeps them like this:
+
+```txt
+/home
+└─ node: flag@main:hero
+   ├─ control → leaf (the page with the control hero)
+   └─ bold    → leaf (the page with the bold hero)
+/about
+└─ leaf (read nothing: one copy)
+```
+
+Each resource is a small tree. To serve `/home`, the store reads the first *node*, which names the `hero` flag. It asks the flags package for this visitor's arm and follows that branch to a *leaf*, the stored page. `/about` read nothing, so it's one leaf. Following the tree from node to node like this is called the *walk*, and traces and `explain()` show it by that name.
+
+What goes into the tree comes from the render. Core notes every input a render reads, and each one is a *vary*. A vary the store can work out for any request goes into the tree. That's a cookie you listed in `vary.cookies`, a header you listed in `vary.headers`, or a flag. Anything else, like the signed-in user or a cookie you didn't list, belongs to one visitor, and a render that read it is kept for nobody.
+
+- A *node* names the next vary and how an edge computes it. The value can come from a cookie, a header, an entry of a signed cookie, or a pure program over the browser id.
+- A *leaf* is a stored answer: the bytes, the shared headers, the tags, the freshness, and when its render read its data.
+
+Origin always asks each vary's owner for this request's value. It never trusts a value the request carries. Nodes are written once per build, and each leaf is keyed by every value its render read. The tree, its flights and the fence that keeps an evict from being undone belong to core's [vary store](/docs/core/vary-store). The page store sets the policy on top: what's kept, for how long, and who else hears about it.
+
+## Tiers {#tiers}
+
+The same tree can live in up to three places:
+
+1. *The origin backend* holds nodes and leaves. It can be memory, Valkey, Upstash, Workers KV or your own ([Backends](/docs/postrender/stores)).
+2. *The edge cache* holds leaves, keyed on the URL and `og-key: l.<walk>`. It holds nodes too, on CDNs where the edge can read its own cache.
+3. *The edge KV* holds only nodes, on CDNs where the edge can't read its cache while it handles a request (CloudFront's KeyValueStore).
+
+Only origin writes nodes, and a CDN stores only what origin granted.
+
+## Grants and refusals {#grants}
+
+After each render, the page store decides whether to keep it. It *refuses* a render that read something only one visitor has, set a cookie, failed, was cut short or came with credentials. That render goes to its visitor, nobody else gets it, and the trace carries a *refusal code* such as `per_visitor_vary` or `set_cookie` ([every code](/docs/postrender/what-gets-stored#refusals)).
+
+When the store keeps an answer, it *grants* it to the caches in front. A grant holds the lifetime, the stale windows, the tags a purge will name, and each CDN's own header. The page store never writes `cache-control`. It puts the grant in `facts.grant`, and core's [verdict](/docs/core/caching#grants) writes the headers once, for every answer. With no edge in front, an answer keyed on a vary is private toward shared caches, and origin still keeps and serves it.
+
+## Freshness {#freshness}
+
+A leaf is fresh for `ttl` seconds after its render read its data. After that it can be served stale for `swr` more seconds while one refresh replaces it, and for `sie` more seconds while renders of it fail. `swr` is off by default, and `sie` is ten minutes. If anything the page read has a `changesAt`, like a scheduled flag, that time caps every one of these. [Freshness](/docs/postrender/freshness) has the rules.
+
+## Edges {#edges}
+
+A CDN in front runs the *edge half*, a small function of its own. It's a Worker on Cloudflare, an EdgeWorker on Akamai or a CloudFront Function. On every request it:
+
+1. deletes every inbound `og-*` header and the tracking parameters you list;
+2. reads the root node, then each next node, until it reaches a leaf marker, a missing node or its step limit;
+3. computes each vary from its node's sources, minting `og-vid` first where the rule allows it;
+4. looks up its cache under the URL and `og-key: l.<resource>&<walk>`;
+5. on a miss, forwards the request with `og-key` and `og-rid` over the CDN's mutual-TLS connection to origin;
+6. learns the nodes origin sends back with the answer;
+7. on the way out, sets the minted cookie, makes the browser's copy `private, max-age=0`, and strips `og-*`;
+8. writes one log record, which is how an edge hit gets counted ([Views](/docs/postrender/views)).
+
+A cold edge with no nodes still serves pages that read nothing, from the key `l.<resource>`. The first miss teaches it the rest. [Edges](/docs/postrender/edges) has the key format and each CDN's edge half.
+
+## The edge proof {#edge-proof}
+
+Origin grants a public copy under a key only when both of these hold:
+
+- the request arrived on a connection whose client certificate is one you pinned with `edgeOrigin: mtls({ pins })`, so it came through your CDN;
+- the forwarded `og-key` names every vary the render read that an edge can compute, with the value origin computed and the source hash of this build's program.
+
+The answer then carries `Vary: og-key`. A request without the proof is treated as a plain request. Origin ignores its `og-key`, and an answer keyed on a vary is private. No edge function, KV or variable holds a secret. The CDN keeps its client certificate's private key in its own certificate store ([The edge proof](/docs/postrender/edges#proof)).
+
+## Guarantees {#guarantees}
+
+These are the package's promises. Each one is checked by a formal model with a rig over the real code (`EdgeWalk`, `PageFresh`, `KvsPublish`, `StreamedStore`, `StoredPage`).
+
+- A copy the edge serves under a key is the page origin rendered for that key's values, by the program that key names.
+- An answer is public only when the key the edge forwarded names origin's own values and source hashes, on a connection whose edge proof held.
+- No node can make a wrong answer public: a node only chooses the key the edge looks up, and origin grants only a key that covers every vary the page read.
+- A node's answer is never a page: node and page objects never share a key, and a node read is answered with no body.
+- The edge deletes every `og-` header a request comes with, and origin reads `og-key` and `og-rid` only on a connection whose edge proof held.
+- A proved public answer carries `Vary: og-key`, so a cache in front of origin that keys by URL never keeps it for every key.
+- An edge that walks an older program's node makes keys origin refuses: it costs a trip to origin and a private answer, never a wrong page.
+- Once a page's evict answered and its second purge landed, no edge holds a copy of it from before the change, under any key.
+- The edge is purged only after origin evicted, so a refill never reads origin's old copy back into a purged edge.
+- An answer that carries the edge's new `og-vid` cookie is never stored: the cookie is added on the way out.
+- Origin persists nothing for an `og-vid` the edge minted: the visitor's first answer writes no state of its own.
+- With no page changing, a visitor who asks again is served by the edge within two trips to origin: the first teaches the edge the node, the second stores the page.
+
+The freshness promises are on [Freshness](/docs/postrender/freshness#guarantees), the KeyValueStore's on [CloudFront](/docs/postrender/cdns/cloudfront#publication), and a streamed page's on [Streamed pages](/docs/postrender/streamed).
+
+## Limits {#limits}
+
+- A page that read a vary no edge can compute is private at the edge and kept at origin. That covers a flag a vendor decides, an `identity: 'user'` flag and a value carried over federation. Move that part into a [hole](/docs/postrender/personal-parts) and the rest of the page stays cached at the edge.
+- A request with a query parameter you didn't list is never stored, at any tier. Only the edge strips tracking parameters, so a request that skips the edge with `utm_source` isn't stored.
+- Deploys start cold. Every leaf belongs to one build, and the previous build's copies are purged.
+- An edge never keeps a copy for one visitor. An answer that persists state, such as a cookie or a recorded assignment, is `private, no-store`.
+- The edge proof needs a TLS terminator that verifies client certificates, either your app or a proxy you run. A platform that can't verify them can't use `edges`.
+- Clock skew between tiers shifts lifetimes by the size of the skew.
+- Each CDN has its own limits, listed on its [CDN page](/docs/postrender/edges#cdns).

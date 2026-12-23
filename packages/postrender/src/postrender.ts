@@ -27,7 +27,9 @@ import {
 	type Scope
 } from '@ogygia/machine';
 import type {
+	DevtoolsEventInput,
 	EvictSel,
+	Grant,
 	PersistLine,
 	PostrenderPlugin,
 	RequestContext,
@@ -53,16 +55,35 @@ import {
 	REGION_POLICY,
 	SAY_MAX,
 	SNAPSHOT_MAX_LEAVES,
-	UNPROVEN_SAY_INTERVAL_MS
+	UNPROVEN_SAY_INTERVAL_MS,
+	EDGE_CERT_WARN_DAYS,
+	DEVTOOLS_TREE_MAX
 } from './defaults.ts';
 import { deploy, written_key, type Deploy, type SnapshotLeaf } from './deploy.ts';
-import { NO_CACHE, normalize_prefix, parseKey, resourceKey, store_key } from './edge/key.ts';
+import {
+	NO_CACHE,
+	boundKey,
+	edgeKey,
+	normalize_prefix,
+	parseKey,
+	resourceKey,
+	store_key
+} from './edge/key.ts';
+import { nodeAnswerHeaders, node_url } from './edge/wire.ts';
 import { entry_response, page_entry, shared_headers, stored_body } from './entry.ts';
-import { age_of, FRESH, grant_life, remaining, resolve_fresh, type Age } from './fresh.ts';
+import {
+	age_of,
+	FRESH,
+	grant_life,
+	granted_fresh,
+	remaining,
+	resolve_fresh,
+	type Age
+} from './fresh.ts';
 import { fnv1a64 } from './hash.ts';
 import { memory } from './backends/memory.ts';
 import { LOCAL_EVICT } from './backends/tiered.ts';
-import { OgygiaError, warn, type RefusalCode } from './messages.ts';
+import { line, OgygiaError, warn, type RefusalCode } from './messages.ts';
 import { page_backend, type Asker } from './page-backend.ts';
 import { purger, type EdgeEvict, type Purger } from './purge.ts';
 import { method_of, REQUEST, type RequestInput, type RequestPlan } from './request.ts';
@@ -96,6 +117,7 @@ import {
 	type Resource,
 	type ViewDrop
 } from './types.ts';
+import { hand_on, LogGap, read_log_batch } from './views.ts';
 
 // ── the public types (§3.1–§3.6) ─────────────────────────────────────────────────────────────
 
@@ -325,7 +347,7 @@ export const FRESH_COOKIE = 'og-fresh';
  *  deploy check snapshots (§14.1). One write per minute per process, never one per page. */
 export const WRITTEN_FLUSH_MS = 60_000;
 
-type Form = 'document' | 'data' | 'answer' | 'remote';
+type Form = 'document' | 'data' | 'answer' | 'remote' | 'hole';
 /** Who started an evict. */
 type Started = Evict | 'inbound' | 'deploy';
 
@@ -351,6 +373,10 @@ interface RequestState {
 	read: number;
 	/** The visitor left while the lookup waited (#151): nothing further. */
 	left: boolean;
+	/** A streamed answer is out: its trace is said when the stream ends (§17.5). */
+	streaming: boolean;
+	/** The leaf this request answered with or stored, for devtools. */
+	entry: PageEntry | null;
 	outcome: Outcome | null;
 	code: RefusalCode | BypassCode | null;
 	vary: string | undefined;
@@ -370,6 +396,8 @@ const new_state = (): RequestState => ({
 	walk: [],
 	read: 0,
 	left: false,
+	streaming: false,
+	entry: null,
 	outcome: null,
 	code: null,
 	vary: undefined,
@@ -394,7 +422,12 @@ const OUTCOMES: readonly Outcome[] = [
 ];
 
 /** The path part of a resource id (before its listed query or its form). */
+const DAY_MS = 86_400_000;
 const path_of_id = (id: string): string => id.replace(/[?#].*$/, '');
+
+/** A remote call's function id, `<hash>/<name>`, from `<base>/<app_dir>/remote/<hash>/<name>`. */
+const remote_id = (pathname: string): string =>
+	/\/remote\/([^/]+\/[^/]+)$/.exec(pathname)?.[1] ?? pathname;
 
 export function postrender(options: PostrenderOptions = {}): Postrender {
 	const name = options.name ?? DEFAULT_APP_NAME;
@@ -424,6 +457,10 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 	// what lives as long as the store: made at setup, closed at a reload
 	let life: Scope = scope();
 	let app: ServerApp<unknown> | null = null;
+	/** Proved misses' request ids, for the share of them whose log record arrived (§17.9 step 6). */
+	const log_gap = new LogGap();
+	/** What `views()` took in, per target, since the process began. */
+	const views_of = new Map<string, ViewsStats>();
 	let store: VaryStore<PageEntry> | null = null;
 	let purges: Purger | null = null;
 	let regions: Outbox<{ region: number; sel: Parameters<Backend['evict']>[0] }> | null = null;
@@ -435,6 +472,30 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 	const checked = new Map<string, EdgeCheck | null>(
 		edges.map((e) => [e.name, e.check ? null : { ok: true }])
 	);
+	/** What the targets' checks found of the certificates they present (§10.3): a pin no target
+	 *  presents, once every check read its certificates; a certificate near its expiry, once a day. */
+	function certs_said(): void {
+		if (proof === undefined) return;
+		const results = edges.map((e) => checked.get(e.name));
+		const read = results.every((c) => c != null && c.ok && c.certs !== undefined);
+		if (read) {
+			const presented = new Set(
+				results.flatMap((c) => (c != null && c.ok ? (c.certs ?? []) : []).map((x) => x.pin))
+			);
+			for (const pin of proof.pins)
+				if (!presented.has(pin.toLowerCase()))
+					said.once(`pin\0${pin}`, () => warn('postrender_edge_pin_unused', { pin }));
+		}
+		const now = clock.wall();
+		for (const c of results)
+			for (const cert of c != null && c.ok ? (c.certs ?? []) : []) {
+				const days = Math.floor((cert.notAfter - now) / DAY_MS);
+				if (days < EDGE_CERT_WARN_DAYS)
+					said.once(`expiring\0${cert.pin}\0${Math.floor(now / DAY_MS)}`, () =>
+						warn('postrender_edge_cert_expiring', { pin: cert.pin, days })
+					);
+			}
+	}
 	/** Requests the page store made itself (a refresh), by their facts. */
 	const own_refresh = new WeakSet<RequestFacts>();
 	/** A stale leaf a request renders past, kept for a failed render (`stale-sie`). */
@@ -519,6 +580,11 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		);
 	}
 
+	function a_of(): ServerApp<unknown> {
+		if (app === null) throw new OgygiaError('postrender_not_wired');
+		return app;
+	}
+
 	function need_store(): VaryStore<PageEntry> {
 		if (store === null) throw new OgygiaError('postrender_not_wired');
 		return store;
@@ -571,7 +637,10 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		}
 		if (sel === 'deploy') return;
 		const edge = edge_evict_of(sel, core, ids);
-		if (edge !== null) await purges?.purge(edge);
+		if (edge !== null && purges != null) {
+			await purges.purge(edge);
+			dt({ op: 'purged', what: edges.map((e) => e.name).join(',') });
+		}
 		const thaw = thaw_of(sel, core);
 		if (thaw !== null && app !== null) await app.notify.invalidated(thaw);
 	}
@@ -691,6 +760,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 					failed.push({ where: 'origin', name: 'stores', error });
 				});
 		}
+		dt({ op: 'evicted', what: JSON.stringify(sel), count: resources });
 		return { resources, failed };
 	}
 
@@ -726,6 +796,8 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 
 	function form_of(ctx: Ctx): Form {
 		if (ctx.event.isRemoteRequest) return 'remote';
+		// (a request that renders for a page and is not a remote call: a hole of the islands endpoint)
+		if (ctx.forPage) return 'hole';
 		if (ctx.event.isDataRequest) return 'data';
 		if (ctx.facts.answerForm) return 'answer';
 		return 'document';
@@ -733,7 +805,13 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 
 	function route_of(ctx: Ctx, form: Form): RoutePolicy {
 		if (form === 'remote') {
-			const id = /\/_app\/remote\/([^/?]+\/[^/?]+)/.exec(ctx.event.url.pathname)?.[1];
+			const id = remote_id(ctx.event.url.pathname);
+			// (Kit sets a function's id at its init: one still without one names nothing yet)
+			for (const p of options.remote ?? [])
+				if (p.fn.__?.id === undefined)
+					said.once(`remote\0${p.fn.name}`, () =>
+						warn('postrender_remote_unbound', { fn: p.fn.name || 'a remote query' })
+					);
 			const policy = options.remote?.find((p) => p.fn.__?.id === id);
 			if (policy === undefined) return ROUTE_OFF;
 			return {
@@ -742,13 +820,16 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				forms: ['document']
 			};
 		}
+		// (a hole has no route of its own: the app's default decides)
+		if (form === 'hole') return route_policy(undefined, routes);
 		const value = ctx.routeConfig('postrender');
 		const problem = route_problem(value);
 		if (problem === null) return route_policy(value, routes);
 		const route = ctx.event.route?.id ?? ctx.path;
 		if (dev) throw new OgygiaError('postrender_route_config_invalid', { route, why: problem });
+		// (one code: thrown in dev, where the build stops on it; said once a route in production)
 		said.once(`config\0${route}`, () =>
-			warn('postrender_route_config_invalid', { route, why: problem })
+			console.warn(line('postrender_route_config_invalid', { route, why: problem }))
 		);
 		return ROUTE_OFF;
 	}
@@ -758,7 +839,14 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		const url = ctx.event.url;
 		const host = url.host;
 		const id = resourceKey(url.pathname, new URLSearchParams(listed));
-		if (form === 'remote') return { kind: 'remote', id, host };
+		// (a remote call is its function and its payload, as Kit received it)
+		if (form === 'remote')
+			return {
+				kind: 'remote',
+				id: `${remote_id(url.pathname)}?${url.searchParams.get('payload') ?? ''}`,
+				host
+			};
+		if (form === 'hole') return { kind: 'hole', id: hole_id(ctx.event.url.searchParams), host };
 		if (form === 'data') {
 			const inv = new URL(ctx.event.request.url).searchParams.get('x-sveltekit-invalidated') ?? '';
 			return { kind: 'page', id: `${id}#data:${inv}`, host };
@@ -829,16 +917,20 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 	}
 
 	/** Sets `facts.grant` for a leaf this request answers with (§12.2). */
-	function grant(ctx: Ctx, e: PageEntry, walk: Walk, esi: boolean): void {
+	async function grant(ctx: Ctx, e: PageEntry, walk: Walk, esi: boolean): Promise<void> {
 		const g = grant_of(ctx, e, walk, esi);
 		if (g.refused !== null) {
 			ctx.state.code = g.refused;
 			ctx.facts.grant = 'refused';
 			return;
 		}
+		// the key origin's own walk makes (§12.2): an edge keeps the copy only under it, so a copy
+		// read under another walk, or by a CDN that does not key on `og-key`, is never kept or served
+		const key = await granted_key(ctx, walk);
+		if (key !== null) g.headers['og-key-granted'] = key;
 		const now = clock.wall();
 		const marked = edges.length > 0 && edges.every((t) => t.caps.stale.swr === 'marked');
-		const life = remaining(marked ? e.fresh : { ...e.fresh, swr: 0 }, e.read, e.until, now);
+		const life = remaining(granted_fresh(e.fresh, marked), e.read, e.until, now);
 		const s_maxage = g.cut.length > 0 ? Math.min(life.ttl, cut_ttl) : life.ttl;
 		ctx.facts.grant = {
 			sMaxage: s_maxage,
@@ -878,6 +970,19 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		}
 	}
 
+	/** The bounded leaf key of `walk` as an edge computes it, for a proved edge request; null when
+	 *  no edge asked, or a vary of the walk has no member an edge can compute. */
+	async function granted_key(ctx: Ctx, walk: Walk): Promise<string | null> {
+		if (!ctx.facts.edgeProof || ctx.state.resource === null) return null;
+		const hashes: string[] = [];
+		for (const [n] of walk) {
+			const m = a_of().edgeMember(n);
+			if (m === undefined || m.hash === '') return null;
+			hashes.push(m.hash);
+		}
+		return boundKey(edgeKey('l', ctx.state.resource.id, walk, hashes));
+	}
+
 	/** A leaf as the answer, stitched for this visitor when it has `serve` holes. */
 	async function answer_with(
 		ctx: Ctx,
@@ -887,6 +992,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 	): Promise<Response> {
 		const s = ctx.state;
 		s.outcome = outcome;
+		s.entry = e;
 		const modes = stitch_modes(e.body);
 		if (modes.serve) {
 			ctx.facts.grant = 'refused';
@@ -897,24 +1003,202 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			});
 			return mark(ctx, res);
 		}
-		grant(ctx, e, walk, modes.edge);
-		return mark(ctx, entry_response(e, ctx.event.request));
+		await grant(ctx, e, walk, modes.edge);
+		return mark(ctx, chain(ctx, entry_response(e, ctx.event.request), walk));
+	}
+
+	/** The leaf a render's bytes make (§6.4): the ESI rewrite for edge holes, the stored marker in a
+	 *  document, the shared headers, the index tags; its etag still being hashed. */
+	function leaf_of(
+		ctx: Ctx,
+		html: string,
+		status: 200 | 301 | 308,
+		response_headers: Headers
+	): { entry: Promise<PageEntry>; tags: string[]; modes: { serve: boolean; edge: boolean } } {
+		const s = ctx.state;
+		const redirect = status !== 200;
+		const modes = redirect ? { serve: false, edge: false } : stitch_modes(html);
+		const shell = !modes.serve && modes.edge ? esi_rewrite(html, s.path) : html;
+		const body = s.form === 'document' || s.form === 'answer' ? stored_body(shell) : shell;
+		const headers = shared_headers(response_headers);
+		if (modes.edge && !modes.serve) headers['surrogate-control'] = 'content="ESI/1.0"';
+		const tags = index_tags(ctx, s.resource!);
+		const entry = page_entry({
+			resource: `${s.resource!.host}\0${s.resource!.kind}\0${s.resource!.id}`,
+			status,
+			headers,
+			body,
+			read: s.read,
+			fresh: s.fresh,
+			// (every bound of the page is capped by the earliest `changesAt` of what it read, §6.1)
+			until: Math.min(Infinity, ...walk_of(ctx.facts).map(([n, v]) => a_of().changesAt(n, v))),
+			tags
+		});
+		return { entry, tags, modes };
+	}
+
+	/**
+	 * A streamed answer (§17.5): its first answer is never granted (its headers left before its
+	 * reads ended), and its bytes are teed as they go out. The step that sees the last chunk names
+	 * how the stream ended (core's `facts.cut`) and, when it closed whole with no per-visitor read,
+	 * settles the ticket with the settled bytes, before the stream closes and so before core ends
+	 * the request. A visitor who leaves stops it: nothing is kept (`stream_left`).
+	 */
+	function streamed(ctx: Ctx, response: Response, ticket: Ticket<PageEntry> | null): Response {
+		const s = ctx.state;
+		const { facts, event } = ctx;
+		const settle_none = () => {
+			if (ticket !== null) a_keep(ticket.settle(null, facts.reads, []));
+		};
+		const before = refused_before_body({
+			status: response.status,
+			headers: response.headers,
+			form: s.form,
+			app: facts.appCacheControl,
+			per_visitor: facts.reads.perVisitor,
+			cut: facts.cut,
+			streamed: false
+		});
+		const why =
+			before ?? (a_of().persisted(event.request).length > 0 ? { code: 'personal' as const } : null);
+		const source = response.body;
+		if (why !== null || source === null) {
+			settle_none();
+			refuse(ctx, why?.code ?? 'status', why !== null && 'vary' in why ? why.vary : undefined);
+			return mark(ctx, response);
+		}
+		// the first answer: never granted (`REFUSE.streamed` is about this answer only)
+		s.outcome = 'refused';
+		s.code = 'streamed';
+		s.streaming = true;
+		const reader = source.getReader();
+		const decoder = new TextDecoder();
+		const encoder = new TextEncoder();
+		const max = backend.caps.maxValueBytes;
+		const marks = s.form === 'document' || s.form === 'answer';
+		let text = '';
+		let bytes = 0;
+		let marked = false;
+		const piece = (chunk: string): Uint8Array => {
+			let out = chunk;
+			if (marks && !marked && out.includes('</head>')) {
+				out = stored_body(out);
+				marked = true;
+			}
+			const encoded = encoder.encode(out);
+			bytes += encoded.byteLength;
+			// (past the backend's cap the stream is not kept: the bytes are not held either)
+			text = bytes > max ? '' : text + out;
+			return encoded;
+		};
+		const ended = (code: RefusalCode | null) => {
+			s.streaming = false;
+			if (code !== null) {
+				s.outcome = 'refused';
+				s.code = code;
+			}
+			trace(ctx);
+		};
+		const out = new ReadableStream<Uint8Array>(
+			{
+				async pull(controller) {
+					let step: ReadableStreamReadResult<Uint8Array>;
+					try {
+						step = await reader.read();
+					} catch (error) {
+						settle_none();
+						ended('cut');
+						controller.error(error);
+						return;
+					}
+					if (!step.done) {
+						controller.enqueue(piece(decoder.decode(step.value, { stream: true })));
+						return;
+					}
+					const tail = decoder.decode();
+					if (tail !== '') controller.enqueue(piece(tail));
+					// the last chunk: settled in this step, before the stream closes (core's reader ends
+					// the request scope as it reads the end)
+					let code: RefusalCode | null = null;
+					if (facts.cut === 'stream_left' || facts.cut === 'stream_card') code = facts.cut;
+					else if (facts.cut !== null) code = 'cut';
+					else if (facts.reads.perVisitor !== null) code = 'per_visitor_vary';
+					else if (bytes > max) code = 'too_large';
+					if (code === null && ticket !== null) {
+						const leaf = leaf_of(ctx, text, 200, response.headers);
+						const resource = s.resource!;
+						a_keep(
+							ticket.settle(leaf.entry, facts.reads, leaf.tags).then(() => note_written(resource))
+						);
+						s.outcome = 'stored';
+						s.code = null;
+						ended(null);
+					} else {
+						settle_none();
+						if (code === null) {
+							s.outcome = 'not-stored';
+							s.code = null;
+						}
+						ended(code);
+					}
+					controller.close();
+				},
+				cancel(reason) {
+					// the visitor left: the render stops and nothing is kept (its ticket ends with the
+					// request)
+					ended('stream_left');
+					return reader.cancel(reason);
+				}
+			},
+			{ highWaterMark: 0 }
+		);
+		const headers = new Headers(response.headers);
+		headers.delete('content-length');
+		return mark(
+			ctx,
+			new Response(out, { status: response.status, statusText: response.statusText, headers })
+		);
 	}
 
 	/** One refresh of a stale leaf (§6.3): a lease, one per leaf across processes on a shared
 	 *  atomic backend (per process otherwise), a place in the refresh queue, and a warm-purpose
 	 *  render through the app. A full queue serves stale and does not wait. */
 	function refresh(resource: Resource, walk: Walk): void {
-		// (a walk's values are rebuilt from their owners' inputs, which a plugin cannot reach yet:
-		// such a leaf is served stale until `ttl + swr`, then the next miss renders, §6.3)
-		if (walk.length > 0 || fetch_via === null || refreshing_keys === null) return;
-		const key = `${resource.kind}\0${resource.host}\0${resource.id}`;
+		if (fetch_via === null || refreshing_keys === null) return;
+		// (a walk whose inputs an owner cannot rebuild is served stale until `ttl + swr`, then the
+		// next miss renders, §6.3)
+		const init = inputs_of(walk);
+		const url = url_of(resource);
+		if (init === null || url === null) return;
+		const key = JSON.stringify([resource.kind, resource.host, resource.id, walk, init, url]);
 		if (refreshing_keys.peek(key)?.kind === 'flying') return;
 		a_keep(refreshing_keys.get(key));
 	}
 
+	/** The request headers under which every vary of `walk` recomputes to its value (its owners'
+	 *  `inputs`), or null when one cannot be rebuilt. */
+	function inputs_of(walk: Walk): Record<string, string> | null {
+		const headers: Record<string, string> = {};
+		const cookies: string[] = [];
+		for (const [name, value] of walk) {
+			const i = app?.inputs(name, value);
+			if (i === undefined) return null;
+			Object.assign(headers, i.headers ?? {});
+			for (const [c, v] of Object.entries(i.cookies ?? {})) cookies.push(`${c}=${v}`);
+		}
+		if (cookies.length > 0) headers.cookie = cookies.join('; ');
+		return headers;
+	}
+
 	async function run_refresh(key: string, signal: AbortSignal): Promise<void> {
-		const [, host, id] = key.split('\0') as [string, string, string];
+		const [, host, , , init, url] = JSON.parse(key) as [
+			string,
+			string,
+			string,
+			Walk,
+			Record<string, string>,
+			string
+		];
 		const lease_key = `\0og:lease:${fnv1a64(key).toString(36)}`;
 		const shared = backend.caps.shared && backend.caps.atomicCompare;
 		const lease = `${token}.${clock.mono()}`;
@@ -935,9 +1219,9 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 					try {
 						if (signal.aborted || fetch_via === null) return;
 						const proto = 'https:';
-						const res = await fetch_via(`${proto}//${host}${id}`, {
+						const res = await fetch_via(`${proto}//${host}${url}`, {
 							credentials: 'omit',
-							headers: { 'x-ogygia-purpose': 'warm', [REFRESH_HEADER]: token },
+							headers: { ...init, 'x-ogygia-purpose': 'warm', [REFRESH_HEADER]: token },
 							signal
 						});
 						await res.body?.cancel();
@@ -990,10 +1274,180 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		}
 	};
 
+	/** A node read (§9.4): what origin holds at the key's prefix, with no recompute (a node depends
+	 *  on the prefix only). A 204 with no body: never a page, and a page is never a node answer. */
+	async function node_read(ctx: Ctx, key: string): Promise<Response> {
+		const s = ctx.state;
+		s.outcome = 'node';
+		const k = parseKey(key);
+		const unknown = () => {
+			ctx.facts.grant = 'refused';
+			return new Response(null, { status: 204, headers: nodeAnswerHeaders(null, null, []) });
+		};
+		if (k === null || k === 'bypass' || 'hashed' in k || k.kind !== 'n') return unknown();
+		const resource: Resource = { kind: 'page', id: k.resource, host: ctx.event.url.host };
+		s.resource = resource;
+		const e = await need_store().read(resource, k.walk);
+		if (e === null) return unknown();
+		const tags = [
+			resource_tag(resource.host, path_of_id(resource.id)),
+			BUILD_TAG,
+			app_tag(name),
+			...(e.kind === 'node' ? [vary_tag(e.name)] : k.walk.map(([n]) => vary_tag(n)))
+		];
+		const g = node_grant(resource, e.expires, tags);
+		if (g === null) return unknown();
+		ctx.facts.edgeTarget = true;
+		ctx.facts.grant = g;
+		if (e.kind === 'leaf')
+			return new Response(null, { status: 204, headers: nodeAnswerHeaders('leaf', null, []) });
+		const member = a_of().edgeMember(e.name)?.member ?? bare_member(e.name);
+		return new Response(null, { status: 204, headers: { 'og-node': '1', 'og-vary': member } });
+	}
+
+	/** A node answer's grant: what remains of the node's life, with its tags; null when a tag that
+	 *  must reach it does not fit, a target is unchecked, or the node ends now. */
+	function node_grant(resource: Resource, expires: number, tags: string[]): Grant | null {
+		const fit = fit_tags(tags, budget);
+		const now = clock.wall();
+		const ttl = Math.floor((expires - now) / 1000);
+		if (fit.plan.grant === 'refused' || ttl <= 0) return null;
+		const headers: Record<string, string> = {};
+		const fresh = { ttl, swr: 0, sie: 0 };
+		for (const target of edges) {
+			const ok = checked.get(target.name);
+			if (ok == null || !ok.ok) return null;
+			const life = grant_life(target.caps.freshness, 'none', fresh, now, expires, now);
+			Object.assign(
+				headers,
+				target.grant({
+					...life,
+					resource,
+					until: expires,
+					tags: fit.kept,
+					node: true,
+					esi: false
+				} as never)
+			);
+		}
+		return { sMaxage: ttl, swr: 0, sie: 0, until: expires, read: now, headers, tags: fit.kept };
+	}
+
+	/** `og-chain` (§9.2) on an answer to a proved edge request, when an edge learns nodes from it:
+	 *  every node of origin's walk to the leaf, each with its member and `at`, then the leaf. Up to
+	 *  the first vary no edge can compute (its bare member stops the edge's walk). */
+	function chain(ctx: Ctx, response: Response, varies: Walk): Response {
+		const s = ctx.state;
+		if (!ctx.facts.edgeProof || s.resource === null || !edges.some((e) => e.caps.nodes === 'put'))
+			return response;
+		const resource = s.resource.id;
+		const nodes: { member: string; hash: string }[] = [];
+		for (const [n] of varies) {
+			const m = a_of().edgeMember(n) ?? { member: bare_member(n), hash: '' };
+			nodes.push(m);
+			if (m.hash === '' || !m.member.includes(';x=')) break;
+		}
+		const hashes = nodes.map((m) => m.hash);
+		const at = (depth: number): string =>
+			edgeKey('n', resource, varies.slice(0, depth), hashes.slice(0, depth)).slice(2);
+		const parts = nodes.map((m, i) => `${m.member};at=${sf(at(i))}`);
+		if (nodes.length === varies.length) parts.push(`leaf;at=${sf(at(nodes.length))}`);
+		try {
+			response.headers.set('og-chain', parts.join(', '));
+			return response;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- immutable headers: the answer is rebuilt with the header
+		} catch {
+			const out = new Response(response.body, response);
+			out.headers.set('og-chain', parts.join(', '));
+			return out;
+		}
+	}
+
+	/** One `server.postrender` devtools event (§18.2): recorded into the request it is of, and
+	 *  nowhere outside one. */
+	function dt(
+		e: Omit<Extract<DevtoolsEventInput, { name: 'server.postrender' }>, 'domain' | 'name'>
+	): void {
+		app?.devtools({ domain: 'server', name: 'server.postrender', ...e });
+	}
+
+	/** A leaf's freshness and tags, as devtools shows them. */
+	const leaf_fields = (e: PageEntry) => ({
+		fresh: {
+			ttl: e.fresh.ttl,
+			swr: e.fresh.swr,
+			sie: e.fresh.sie,
+			read: e.read,
+			until: Number.isFinite(e.until) ? e.until : null
+		},
+		tags: [...e.tags],
+		bytes: e.body.length
+	});
+
+	/** What this request did, for devtools: its lookup, walk, outcome and edge key result. */
+	function devtools_of(ctx: Ctx): void {
+		const s = ctx.state;
+		if (s.resource === null) return;
+		const url = s.path;
+		dt({ op: 'lookup', url, resource: s.resource.id });
+		dt({ op: 'walk', url, walk: s.walk.map(([n, v]): [string, string] => [n, v]) });
+		const o = s.outcome;
+		const leaf = s.entry === null ? {} : leaf_fields(s.entry);
+		if (o === 'hit') dt({ op: 'hit', url, ...leaf });
+		else if (o === 'stale-swr' || o === 'stale-sie') dt({ op: 'stale', url, ...leaf });
+		else if (o === 'stored') dt({ op: 'stored', url, ...leaf });
+		else if (o === 'refused')
+			dt({ op: 'refused', url, ...(s.code !== null ? { code: s.code } : {}) });
+		if (edges.length > 0)
+			dt({ op: 'edge-key', url, key: edge_key_of(s.proof, ctx.facts.edge !== null) });
+	}
+
+	/**
+	 * A browser with devtools on gets its own page, never one from the store (its events are in
+	 * it). So the store reports what it holds for the page instead, read-only: the keys the backend
+	 * lists for it, the walk with this request's values, each node it reaches, and the leaf's
+	 * freshness and tags. Nothing is opened, recomputed into the request's reads, or written.
+	 */
+	async function inspect(ctx: Ctx, form: Form, listed: [string, string][]): Promise<void> {
+		const a = a_of();
+		const resource = resource_of(ctx, form, listed);
+		const url = ctx.event.url.pathname;
+		const tree: string[] = [];
+		if (backend.keys !== undefined)
+			for await (const k of backend.keys(resource.id)) {
+				tree.push(k);
+				if (tree.length >= DEVTOOLS_TREE_MAX) break;
+			}
+		dt({ op: 'lookup', url, resource: resource.id, tree });
+		const s = need_store();
+		const walked = await a.unobserved(() => s.walk(resource, ctx.event.request));
+		const names = walked?.names ?? [];
+		dt({ op: 'walk', url, walk: names.map((n) => [n, walked!.get(n) ?? null]) });
+		// (read down the walk as far as this request has a value for each vary)
+		const known: [string, string][] = [];
+		for (const n of names) {
+			const v = walked!.get(n);
+			if (v === undefined) break;
+			known.push([n, v]);
+		}
+		for (let i = 0; i <= known.length; i++) {
+			const at = await s.read(resource, known.slice(0, i));
+			if (at === null) break;
+			if (at.kind === 'node') dt({ op: 'node', url, vary: at.name });
+			else {
+				const age = age_of(at.value.fresh, at.value.read, at.value.until, clock.wall());
+				if (age !== 'dead')
+					dt({ op: age === 'fresh' ? 'hit' : 'stale', url, ...leaf_fields(at.value) });
+				break;
+			}
+		}
+	}
+
 	function trace(ctx: Ctx): void {
 		const s = ctx.state;
 		const route = ctx.event.route?.id ?? ctx.path;
 		count(s, route);
+		devtools_of(ctx);
 		if (options.observe === undefined || s.outcome === null || s.resource === null) return;
 		const t: PostrenderTrace = {
 			route,
@@ -1092,7 +1546,10 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				if (target.check === undefined || proof === undefined) continue;
 				const run = () => {
 					target.check!(proof).then(
-						(c) => checked.set(target.name, c),
+						(c) => {
+							checked.set(target.name, c);
+							certs_said();
+						},
 						(error: unknown) =>
 							checked.set(target.name, { ok: false, code: 'check_failed', detail: String(error) })
 					);
@@ -1105,11 +1562,25 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		request(ctx: Ctx) {
 			const request = ctx.event.request;
 			if (edges.length === 0 || proof === undefined) return;
-			const key = request.headers.get('og-key');
-			if (key === null && !request.headers.has('og-rid')) return;
+			const url = ctx.event.url;
+			// the node URL (§9.4): `<endpoint>/postrender/node?key=&path=`, canonical only
+			const at_node_url = url.pathname.endsWith(
+				`${a_of().endpoint().replace(/\/+$/, '')}/postrender/node`
+			);
+			const key = at_node_url ? url.searchParams.get('key') : request.headers.get('og-key');
+			if (!at_node_url && key === null && !request.headers.has('og-rid')) return;
 			const proven = proof.prove(request, ctx.event.platform);
 			ctx.state.proof = proven;
 			ctx.facts.edgeProof = proven.ok;
+			if (at_node_url) {
+				const path = url.searchParams.get('path');
+				const canonical =
+					key !== null &&
+					path !== null &&
+					url.search === new URL(node_url('', key, path), 'http://x').search;
+				if (!proven.ok || !canonical || request.method !== 'GET') return NOT_FOUND();
+				return node_read(ctx, key);
+			}
 			if (!proven.ok) {
 				if (key !== null && clock.mono() - last_unproven >= UNPROVEN_SAY_INTERVAL_MS) {
 					last_unproven = clock.mono();
@@ -1117,14 +1588,13 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				}
 				return;
 			}
+			// (every miss the edge forwards is also logged by it, as `cache=origin`)
+			const rid = request.headers.get('og-rid');
+			if (rid !== null && rid !== '') log_gap.miss(rid);
 			if (key === null || key === NO_CACHE) return;
 			const k = parseKey(key);
 			if (k === null || k === 'bypass' || 'hashed' in k) return;
-			if (k.kind === 'n') {
-				// a node read: origin answers what it knows of the node, or nothing (never cached)
-				ctx.state.outcome = 'node';
-				return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
-			}
+			if (k.kind === 'n') return node_read(ctx, key);
 			ctx.facts.edge = {
 				varies: new Map(k.walk),
 				sources: new Map(k.walk.map(([n], i) => [n, k.hashes[i]!])),
@@ -1138,6 +1608,8 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			const request = event.request;
 			s.ms.at = clock.mono();
 			fetch_via = event.fetch;
+			// (an edge in front: core sends `og-vary` and `og-bypass` on the answer)
+			if (edges.length > 0) facts.edgeTarget = true;
 			if (request.headers.get(REFRESH_HEADER) === token) own_refresh.add(facts);
 			const form = form_of(ctx);
 			s.form = form;
@@ -1146,7 +1618,16 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			s.policy = policy;
 			s.fresh = resolve_fresh(options.fresh, policy.fresh).fresh;
 			const { listed, unlisted } = a.listedQuery(event.url);
-			const other = unlisted.filter((n) => !(form === 'data' && n === 'x-sveltekit-invalidated'));
+			// (Kit's `x-sveltekit-invalidated` is part of a data form's id, a remote call's `payload` of
+			// its id, and a hole's whole query is its capability: none is another parameter)
+			const other =
+				form === 'hole'
+					? []
+					: unlisted.filter(
+							(n) =>
+								!(form === 'data' && n === 'x-sveltekit-invalidated') &&
+								!(form === 'remote' && n === 'payload')
+						);
 			const bypass = request.headers.get('og-key') === NO_CACHE && facts.edgeProof;
 			const input: RequestInput = {
 				method: method_of(request.method),
@@ -1155,7 +1636,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				private: facts.private,
 				building: a.building(),
 				route: policy.route,
-				form: form === 'remote' || policy.forms.includes(form),
+				form: form === 'remote' || form === 'hole' || policy.forms.includes(form),
 				credentials: a.credentialed(request),
 				bypass,
 				dev: dev && !a.building()
@@ -1179,6 +1660,18 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				if (plan.personal) facts.grant = 'refused';
 				s.outcome = plan.teach !== null ? null : 'bypass';
 				s.code = bypass ? 'bypass_cookie' : null;
+				// (core marks a hole sealed to the visitor's session private: it is one visitor's)
+				if (form === 'hole' && facts.private && plan.teach === null) {
+					s.outcome = 'refused';
+					s.code = 'session_capability';
+				}
+				// (devtools on: the browser's own page; the store says what it holds for it)
+				if (facts.private && form === 'document')
+					await inspect(ctx, form, listed).catch((e: unknown) =>
+						said.once('devtools', () =>
+							warn('postrender_store_failed', { backend: backend.name, op: 'devtools read' }, e)
+						)
+					);
 				return;
 			}
 			// (what the render reads of its visitor is noted from now on: a cookie, a header, `locals`)
@@ -1267,6 +1760,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				refuse(ctx, 'credentials');
 				return mark(ctx, response);
 			}
+			if (facts.streamed) return streamed(ctx, response, ticket);
 			const before = refused_before_body({
 				status: response.status,
 				headers: response.headers,
@@ -1274,11 +1768,17 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				app: facts.appCacheControl,
 				per_visitor: facts.reads.perVisitor,
 				cut: facts.cut,
-				streamed: facts.streamed
+				streamed: false
 			});
 			if (before !== null) {
 				settle_none();
 				refuse(ctx, before.code, before.vary);
+				return mark(ctx, response);
+			}
+			// owners that persist state on this answer make it one visitor's (`trace.persisted` says why)
+			if (a_of().persisted(event.request).length > 0) {
+				settle_none();
+				refuse(ctx, 'personal');
 				return mark(ctx, response);
 			}
 			const redirect = permanent_redirect(response.status, response.headers);
@@ -1295,23 +1795,16 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				refuse(ctx, after);
 				return mark(ctx, rebuilt());
 			}
-			const modes = redirect ? { serve: false, edge: false } : stitch_modes(html);
-			const shell = !modes.serve && modes.edge ? esi_rewrite(html, s.path) : html;
-			const body = s.form === 'document' || s.form === 'answer' ? stored_body(shell) : shell;
-			const headers = shared_headers(response.headers);
-			if (modes.edge && !modes.serve) headers['surrogate-control'] = 'content="ESI/1.0"';
-			const tags = index_tags(ctx, s.resource);
 			const t_write = clock.mono();
-			const entry = await page_entry({
-				resource: `${s.resource.host}\0${s.resource.kind}\0${s.resource.id}`,
-				status: redirect ? (response.status as 301 | 308) : 200,
-				headers,
-				body,
-				read: s.read,
-				fresh: s.fresh,
-				until: Infinity,
-				tags
-			});
+			const leaf = leaf_of(
+				ctx,
+				html,
+				redirect ? (response.status as 301 | 308) : 200,
+				response.headers
+			);
+			const { modes, tags } = leaf;
+			const entry = await leaf.entry;
+			const body = entry.body;
 			if (ticket !== null) {
 				const resource = s.resource;
 				a_keep(
@@ -1320,6 +1813,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 					})
 				);
 				s.outcome = 'stored';
+				s.entry = entry;
 			} else s.outcome = 'not-stored';
 			s.ms.write = clock.mono() - t_write;
 			if (modes.serve) {
@@ -1327,8 +1821,9 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				const stitched = await stitch_html(body, (endpoint) => ctx.renderHole(endpoint));
 				return mark(ctx, new Response(stitched, { status: 200, headers: response.headers }));
 			}
-			grant(ctx, entry, s.walk.length > 0 ? s.walk : walk_of(facts), modes.edge);
-			const out = entry_response(entry, event.request);
+			const varies = leaf_varies(s.walk, walk_of(facts));
+			await grant(ctx, entry, varies, modes.edge);
+			const out = chain(ctx, entry_response(entry, event.request), varies);
 			// (the answer's own headers that a stored copy does not replay, a Vary among them)
 			response.headers.forEach((v, k) => {
 				if (!out.headers.has(k) && k !== 'content-length') out.headers.set(k, v);
@@ -1336,7 +1831,8 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			return mark(ctx, out);
 		},
 		done(ctx: Ctx) {
-			trace(ctx);
+			// (a stream that is kept or not is traced when it ends, not when the handle returns)
+			if (!ctx.state.streaming) trace(ctx);
 		},
 		async invalidate(tags: string[]) {
 			const s = need_store();
@@ -1433,7 +1929,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 					])
 				),
 				published: {},
-				views: {}
+				views: Object.fromEntries(views_of)
 			};
 		},
 		async probe(o: ProbeOptions): Promise<ProbeReport> {
@@ -1480,22 +1976,17 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		},
 		async views(batch: LogBatch): Promise<ViewsIngested> {
 			const target = edges.find((e) => e.name === batch.target);
-			const dropped: Partial<Record<ViewDrop, number>> = {};
-			const hits = [];
-			for (const line of batch.lines) {
-				const parsed = target?.caps.log?.parse(line) ?? {
-					ok: false as const,
-					drop: 'unparsed' as const
-				};
-				if (parsed.ok) hits.push(parsed.hit);
-				else dropped[parsed.drop] = (dropped[parsed.drop] ?? 0) + 1;
-			}
-			const ingest = (app as { views?: { ingest(r: readonly unknown[]): Promise<number> } } | null)
-				?.views;
+			const log = target?.caps.log;
+			const gap = log?.requestId === 'record' ? log_gap : null;
+			const read = read_log_batch(batch.lines, log);
+			const { hits, lost } = read;
+			const dropped = { ...read.dropped };
+			for (const hit of hits) if (hit.cache === 'origin') gap?.seen(hit.id);
 			let exposed = 0;
-			if (ingest !== undefined && hits.length > 0) {
+			if (app !== null) {
+				const a = app;
 				try {
-					exposed = await ingest.ingest(hits);
+					exposed = await hand_on(read, (h, o) => a.views.ingest(h, o));
 				} catch (error) {
 					dropped.core = (dropped.core ?? 0) + hits.length;
 					said.once('views', () =>
@@ -1503,7 +1994,29 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 					);
 				}
 			}
-			return { lines: batch.lines.length, records: hits.length, exposed, dropped, lost: 0 };
+			const name = batch.target;
+			const was = views_of.get(name);
+			const matched = gap === null ? null : gap.matched();
+			const sum = { ...(was?.dropped ?? {}) };
+			for (const [k, v] of Object.entries(dropped) as [ViewDrop, number][])
+				sum[k] = (sum[k] ?? 0) + v;
+			views_of.set(name, {
+				lines: (was?.lines ?? 0) + batch.lines.length,
+				records: (was?.records ?? 0) + hits.length,
+				exposed: (was?.exposed ?? 0) + exposed,
+				dropped: sum,
+				lost: (was?.lost ?? 0) + lost,
+				matched,
+				lastAt: hits.length > 0 ? clock.wall() : (was?.lastAt ?? null)
+			});
+			if (gap?.short())
+				said.once(`gap\0${name}`, () =>
+					warn('postrender_view_log_gap', {
+						target: name,
+						ratio: Math.round(matched! * 1000) / 1000
+					})
+				);
+			return { lines: batch.lines.length, records: hits.length, exposed, dropped, lost };
 		}
 	};
 
@@ -1523,11 +2036,44 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 	return plugin;
 }
 
+/** A leaf's varies: the walk it opened under, then every other keyed vary its render read. */
+function leaf_varies(walk: Walk, read: Walk): Walk {
+	const out = [...walk];
+	for (const pair of read) if (!out.some(([n]) => n === pair[0])) out.push(pair);
+	return out;
+}
+
+/** An RFC 8941 string. */
+const sf = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
+/** A vary's member when no owner keys it: its name alone, which stops an edge's walk. */
+const bare_member = sf;
+
+/** The answer to a node URL that is not a proved, canonical node read (§9.4). */
+const NOT_FOUND = (): Response =>
+	new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+
 /** The keyed varies a render read, in first-read order: its walk when it opened none. */
 function walk_of(facts: RequestFacts): Walk {
 	const out: (readonly [string, string])[] = [];
 	for (const [n, v] of facts.reads.varies ?? []) if (v !== null) out.push([n, v]);
 	return out;
+}
+
+/** A hole's resource id (§17.2): its region id and the hash of what its capability signs, without
+ *  the signature, the expiry and the key (they change with every re-render of its shell). */
+function hole_id(params: URLSearchParams): string {
+	const signed = [...params]
+		.filter(([k]) => k !== 'exp' && k !== 'sig' && k !== 'k' && k !== 'renew')
+		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+	return `${params.get('id') ?? ''}#${fnv1a64(JSON.stringify(signed)).toString(36)}`;
+}
+
+/** The path and query a resource is rendered at again (a refresh), or null for a form that is
+ *  not refreshed by URL: the data and answer forms, and a hole. */
+function url_of(resource: Resource): string | null {
+	if (resource.kind === 'hole' || resource.id.includes('#')) return null;
+	return resource.id;
 }
 
 function query_of(other: number, listed: number): RequestInput['query'] {

@@ -12,13 +12,13 @@ It breaks EdgeHitExposed.
      got = {}
 2. Edge.
      made: {}
-       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"]}
+       -> {[r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "none"]}
      reqs: <<>>
-       -> <<[cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok", via |-> "edge"]>>
+       -> <<[cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "none", via |-> "edge"]>>
      log: {}
-       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"]}
+       -> {[r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "none"]}
 3. Deliver.
-     log: {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"]}
+     log: {[r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "none"]}
        -> {}
      got: {}
-       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "ok"]}
+       -> {[r |-> 1, part |-> "page", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "none", bot |-> FALSE, hole |-> "none"]}

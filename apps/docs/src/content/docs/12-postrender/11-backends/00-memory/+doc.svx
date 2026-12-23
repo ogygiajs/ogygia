@@ -1,0 +1,41 @@
+---
+title: Memory
+summary: 'memory({ maxBytes, ttl?, now? }) keeps pages in one process, bounded by bytes. It''s the default backend, and the first tier in front of a shared store.'
+related:
+  - postrender/stores
+  - postrender/backends/valkey
+---
+
+If you run one server process, you don't need a database to keep pages. `memory()` keeps them in the process itself, up to a size you set. When it's full, the entry used longest ago goes first.
+
+```ts title=src/lib/server/postrender.ts
+import { memory, postrender } from '@ogygia/postrender';
+
+export const store = postrender({
+  backend: +++memory({ maxBytes: 64 * 1024 * 1024 })+++
+});
+```
+
+With no `backend`, `postrender()` uses `memory({ maxBytes: DEFAULT_MEMORY_BYTES })`, which is 64 MiB.
+
+## Options {#options}
+
+| Option | Meaning |
+| --- | --- |
+| `maxBytes` | The most bytes it keeps, measured as each entry's JSON. Past it, the least recently used entry goes first. |
+| `ttl` | A further limit, in seconds, on how long any entry is kept. Use it on a memory tier in front of a shared store. |
+| `now` | Its clock, in epoch ms. For tests. |
+
+Its caps are not shared, atomic compare, strong, no lag, and 8 MiB for the largest entry. The compare and the write run in one synchronous step, which is what makes it atomic. An entry ends when it's read past its `expires`, never by a timer.
+
+## Use it for {#use}
+
+- One server process, such as a single container or `node build`.
+- Tests and local builds.
+- The first tier of `tiered([memory(…), valkey(…)])`, with a `bus` ([A memory tier over a shared store](/docs/postrender/stores#bus)).
+
+## Limits
+
+- Each process has its own copy. With more than one process, an evict reaches only the process that ran it.
+- With `edges`, a memory backend on its own throws [`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store) unless you pass a `bus`.
+- A restart starts empty, so the deploy step that evicts the previous build's pages finds nothing to evict.

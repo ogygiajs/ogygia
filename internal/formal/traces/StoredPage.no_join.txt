@@ -8,12 +8,15 @@ It breaks Once.
      leaf = [a |-> -1, b |-> -1]
      fence = 0
      snap = <<-1, -1>>
+     by = [a |-> 0, b |-> 0, root |-> 0]
      on = <<0, 0>>
      w = <<"root", "root">>
      ph = <<"idle", "idle">>
      cleared = 0
+     pn = <<FALSE, FALSE>>
      ep = <<0, 0>>
      vec = <<"a", "a">>
+     pre = <<{}, {}>>
      fl = [a |-> 0, b |-> 0, root |-> 0]
      kept = [a |-> -1, b |-> -1]
      st = <<0, 0>>
