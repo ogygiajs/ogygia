@@ -12253,6 +12253,14 @@
 			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},
 		{
+			"id": "packages/postrender/src/registry.ts > take_back",
+			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
+			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
 			"id": "packages/postrender/src/registry.ts > covers > some:0~430331",
 			"reason": "one membership test of a short tag list, constant work per tag; proven in packages/postrender/test/postrender.test.ts (a render stores nothing while an evict by a tag its page carries is out)"
 		},

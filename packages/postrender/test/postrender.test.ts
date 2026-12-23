@@ -606,6 +606,97 @@ describe('postrender/registry', () => {
 		expect(puts).toEqual(['/other/', '/promo/']);
 	});
 
+	/** A store whose puts fail, and whose evicts wait for `release` (the store is down). */
+	const failing_put_store = () => {
+		const store = new MemoryStore();
+		const release = Promise.withResolvers<void>();
+		const evicts: string[] = [];
+		const evict = store.evict.bind(store);
+		store.put = async () => {
+			throw new Error('the put failed');
+		};
+		store.evict = async (key) => {
+			evicts.push(key);
+			await release.promise;
+			await evict(key);
+		};
+		return { store, release, evicts };
+	};
+
+	it('a failed put of a render no publish made stale answers without waiting for its page to be taken back out (#3084)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const { store, release } = failing_put_store();
+		const runtime = install({ store });
+		const flight = open('/p/');
+		const answered = await Promise.race([
+			store_render(runtime, '/p/', page_entry(), { ttl: 10, tags: ['s:t'] }, flight),
+			new Promise((r) => setTimeout(() => r('waited for the take-back'), 100))
+		]);
+		release.resolve();
+		flight.settle({ stored: null });
+		expect(answered).toBe('not-kept');
+		warn.mockRestore();
+	});
+
+	it('a render of the same page for another host stores nothing while a failed put’s page is being taken back out (#3084)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const { store, release, evicts } = failing_put_store();
+		const runtime = install({ store });
+		const first = enter_flight('/p/', 'a.example.com');
+		if (!('opened' in first)) throw new Error('a flight is already out for /p/');
+		const failed = store_render(
+			runtime,
+			'/p/',
+			page_entry(),
+			{ ttl: 10, tags: ['s:t'] },
+			first.opened
+		);
+		await vi.waitFor(() => expect(evicts).toEqual(['/p/']));
+		const second = enter_flight('/p/', 'b.example.com');
+		if (!('opened' in second)) throw new Error('a flight is already out for /p/ on b');
+		const kept = await store_render(runtime, '/p/', page_entry(), { ttl: 10 }, second.opened);
+		release.resolve();
+		await failed;
+		first.opened.settle({ stored: null });
+		second.opened.settle({ stored: null });
+		expect(kept).toBe('evict-out');
+		warn.mockRestore();
+	});
+
+	it('a page another host stored while a failed put was out is taken out with it, a lost cache entry and never a stale one (#3084)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const put = store.put.bind(store);
+		const failing = Promise.withResolvers<void>();
+		store.put = async (key, entry, options) => {
+			if (entry.kind === 'page' && entry.html === '<html>a</html>') {
+				await failing.promise;
+				throw new Error('the put failed');
+			}
+			await put(key, entry, options);
+		};
+		const runtime = install({ store });
+		const first = enter_flight('/p/', 'a.example.com');
+		const second = enter_flight('/p/', 'b.example.com');
+		if (!('opened' in first) || !('opened' in second)) throw new Error('a flight is already out');
+		const failed = store_render(
+			runtime,
+			'/p/',
+			page_entry('<html>a</html>'),
+			{ ttl: 10 },
+			first.opened
+		);
+		expect(
+			await store_render(runtime, '/p/', page_entry('<html>b</html>'), { ttl: 10 }, second.opened)
+		).toBe('kept');
+		failing.resolve();
+		expect(await failed).toBe('not-kept');
+		first.opened.settle({ stored: null });
+		second.opened.settle({ stored: null });
+		await vi.waitFor(async () => expect(await store_get(runtime, '/p/')).toBeNull());
+		warn.mockRestore();
+	});
+
 	it('a put that lands and then loses its reply, for a render a publish made stale, leaves no page stored (#3083)', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const store = new MemoryStore();
