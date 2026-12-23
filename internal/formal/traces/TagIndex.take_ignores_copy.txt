@@ -1,5 +1,5 @@
 TagIndex, with the planted bug take_ignores_copy: a clear's take deletes every page filed under its source, whatever the copy stored now read: a put leaves the page in the sets of the sources an earlier render read, so a clear of a source the stored page no longer reads clears it (#3086)
-It breaks OnlyItsPages. Main still has this bug: #3086.
+It breaks OnlyItsPages.
 
 1. It starts.
      rcall = "none"
