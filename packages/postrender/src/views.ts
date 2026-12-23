@@ -127,7 +127,7 @@ export const cloudflare_log: LogCaps = {
 	}
 };
 
-function cache_of_cloudfront_result(result: string | undefined): CdnFields['cache'] | null {
+function cache_of_cloudfront_result(result: string | undefined): CdnFields['cache'] {
 	if (result === 'Hit') return 'hit';
 	if (result === 'Miss' || result === 'RefreshHit') return 'origin';
 	// @why CloudFront's other `x-edge-result-type` values are Error, LimitExceeded, CapacityExceeded, Redirect and a stale serve's type (unverified) (test: test/views.test.ts › a CloudFront real-time log line is one view, its fields from the log and its identity from the record)
@@ -159,7 +159,6 @@ export function cloudfront_log(fields: readonly string[]): LogCaps {
 			const record = cols.find((c) => c.startsWith('og1')) ?? null;
 			if (record === null) return { ok: false, drop: 'no_record' };
 			const cache = cache_of_cloudfront_result(cols[i.result]);
-			if (cache === null) return { ok: false, drop: 'unparsed' };
 			// @why a CloudFront real-time log's `timestamp` is epoch seconds with milliseconds, `1700000000.123` (test: test/views.test.ts › a CloudFront real-time log line is one view, its fields from the log and its identity from the record)
 			const t = Number(cols[i.time]);
 			const ua = cols[i.ua];

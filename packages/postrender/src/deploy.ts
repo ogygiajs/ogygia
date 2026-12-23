@@ -12,7 +12,7 @@
  *
  * @packageDocumentation
  */
-import { flights, STALE, type Flights, type Stale } from '@ogygia/machine';
+import { flights, STALE, type Stale } from '@ogygia/machine';
 import type { MetaStore, Resource } from './types.ts';
 import { build8 } from './tags.ts';
 
@@ -74,9 +74,13 @@ export interface Deploy {
 
 type Checked = { seen: string | undefined } | { failed: unknown };
 
+type DeployChecks = {
+	readonly get: (build: string) => Promise<Checked | typeof STALE>;
+};
+
 export function deploy(o: DeployOptions): Deploy {
 	const first_read_by_build = new Map<string, { seen: string | undefined }>();
-	const checks: Flights<string, Checked> = flights({
+	const checks: DeployChecks = flights({
 		name: 'postrender deploy check',
 		keep: (checked) => ('failed' in checked ? DEPLOY_RETRY_MS : Infinity),
 		run: async (build: string): Promise<Checked> => {
