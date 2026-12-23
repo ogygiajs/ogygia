@@ -203,6 +203,35 @@ test("a closed declarative shadow root in a lake refresh's answer is said once, 
 	expect(said.length, 'nothing more said').toBe(1);
 });
 
+test('a cache lake a navigation brings in with a closed declarative shadow root: its remount says the root is lost once, and keeping the copy says nothing', async () => {
+	const said: string[] = [];
+	const real_warn = console.warn;
+	vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+		const text = a.map(String).join(' ');
+		if (text.includes(LOST)) said.push(text);
+		else real_warn(...a);
+	});
+	const lake = (inner: string) =>
+		`<ogygia-region wake="none" remount="cache" entry="lake-closed-nav">${inner}</ogygia-region>`;
+	window.fetch = async (input) =>
+		html_response(
+			`<!doctype html><html><head><meta name="ogygia-router" content="plain"><title>b</title></head><body>${lake('<x-shut><template shadowrootmode="closed"><b>shut</b></template></x-shut>')}</body></html>`,
+			String(input)
+		);
+	document.body.innerHTML = '<p>a</p>';
+	bootDev();
+	await new SpaRouter().navigate(new URL('/lake-copy-closed-nav', location.href));
+	expect(document.querySelector('x-shut'), 'the navigation brought the lake in').not.toBeNull();
+	const before = said.length;
+
+	const shown = await remount(lake(''));
+	expect(shown.querySelector('x-shut'), 'the remount paints the kept copy').not.toBeNull();
+	expect(said.length - before, 'the remount says the lost root once').toBe(1);
+	expect(said.at(-1)).toContain(`https://ogygiajs.dev/e/${LOST}`);
+	expect(said.at(-1)).toContain('<x-shut>');
+	expect(before, 'the copy kept aside said nothing').toBe(0);
+});
+
 /** Every fetch waits in the returned list for the test to answer it. */
 function held_fetches(): ((r: Response) => void)[] {
 	const out: ((r: Response) => void)[] = [];
