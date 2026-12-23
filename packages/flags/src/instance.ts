@@ -531,8 +531,8 @@ export class FlagsInstance implements Inst {
 		return got;
 	}
 
-	/** "A decision that would record after its answer left is said (`state_after_answer`)", whether
-	 *  it records through `og-a` or an adapter's `record` step. */
+	/** A decision that would record after its answer left is said (`state_after_answer`), whether it
+	 *  records through `og-a` or an adapter's `record` step. */
 	#late(s: Session, decls: Decl[], got: Decision[]): void {
 		const recorder = s.jar() !== undefined || this.adapters.some((a) => a.record !== undefined);
 		if (!recorder) return;
