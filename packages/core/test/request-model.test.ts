@@ -174,7 +174,21 @@ describe('the verdict', () => {
 	it('an answer that read a per-visitor vary is private, with or without a page store', () => {
 		for (const grant of ['null', 'grant', 'refused'] as const)
 			for (const app of ['none', 'set', 'closed'] as const)
-				expect(VERDICT.decide(ask({ varies: 'per_visitor', grant, app }))).toBe('private');
+				expect(VERDICT.decide(ask({ varies: 'per_visitor', grant, app }))).toMatch(
+					grant !== 'null' && app === 'none' ? /^no_store$/ : /^private$/
+				);
+	});
+
+	it('a per-visitor answer a page store saw, with no cache-control of the app, stays private, no-store', () => {
+		model();
+		for (const grant of ['refused', { sMaxage: 300, tags: [], headers: {} }] as const) {
+			const request = req();
+			app_vary(request, 'u:x');
+			facts_of(request).grant = grant;
+			const event = { request, url: new URL(request.url) } as unknown as RequestEvent;
+			const res = answer(event, new Response('page'));
+			expect(res.headers.get('cache-control')).toBe('private, no-store');
+		}
 	});
 
 	it('a per-visitor answer the app made public leaves private, max-age=0, its targeted fields dropped', () => {
