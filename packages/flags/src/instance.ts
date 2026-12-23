@@ -821,6 +821,7 @@ export class FlagsInstance implements Inst {
 				variant: d.variant,
 				by: d.by,
 				...(d.adapter ? { adapter: d.adapter } : {}),
+				...(d.reason ? { reason: d.reason } : {}),
 				...(d.vendorId ? { vendorId: d.vendorId } : {}),
 				...(d.queryMeta ? { queryMeta: d.queryMeta } : {}),
 				...(d.answerMeta ? { answerMeta: d.answerMeta } : {}),

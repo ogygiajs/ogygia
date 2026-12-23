@@ -410,6 +410,26 @@ describe('views and exposures (§15)', () => {
 		}
 	});
 
+	test('an exposure carries the reason the adapter gave for its answer', async () => {
+		const consent = defineAdapter({
+			name: 'consent',
+			decide: {
+				local: true,
+				needs: 'none',
+				handles: ['exp-hero'],
+				run: (qs) =>
+					Object.fromEntries(qs.map((q) => [q.name, { variant: 'control', reason: 'no-consent' }]))
+			}
+		});
+		const flags = defineFlags({ id: 'reason', adapters: [consent] });
+		const hero = flags.flag('exp-hero', { control: 50, bold: 50 });
+		const t = testRequest(flags, { browser: 'browser-reason-0001' });
+		await flags.read(t.event, { hero });
+		t.answer();
+		const [e] = await t.end();
+		expect(e).toMatchObject({ kind: 'exposure', adapter: 'consent', reason: 'no-consent' });
+	});
+
 	test('a prefetch view is flagged, a history refetch is no view', async () => {
 		const { flags, vip } = make();
 		const p = testRequest(flags, {

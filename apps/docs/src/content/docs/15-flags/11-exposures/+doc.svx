@@ -41,6 +41,7 @@ interface ExposureEvent {
   variant: string; // 'bold'
   by: DecidedBy; // 'weights', 'stored', 'adapter', 'override' …
   adapter?: string;
+  reason?: string; // the adapter's reason for its answer
   vendorId?: string;
   queryMeta?: Record<string, unknown>; // an assignment's meta
   answerMeta?: Record<string, unknown>; // what the adapter added
@@ -54,6 +55,8 @@ The `id` is a hash of the request, the instance and the flag. A request here mea
 `view.id` is the browser's view id. The `flags()` Vite plugin turns view ids on, so the runtime sends one with each server island, router answer and remote function fetch it makes. That's how you join a page view to the server islands it fetched ([View ids](/docs/core/views#view-ids)). A document request has none.
 
 `by` says how the variant was decided. For an analysis, you'd usually keep exposures where `by` is `weights`, `rollout`, `stored`, `traffic` or `holdout` (the visitor's arm, or the reason they were kept out), and drop `override` and `default`.
+
+When an adapter decided, `reason` is the one it gave with its answer (`{ variant, reason }`). An adapter that owns eligibility can say why a visitor got the control, like `'no-consent'`, and your analysis can drop those exposures.
 
 ## Edge hits
 
