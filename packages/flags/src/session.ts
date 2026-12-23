@@ -241,6 +241,8 @@ export class Session {
 		const had = this.decls.get(d.name);
 		if (had && had !== d && d.kind === 'assignment' && !same_assignment(had, d))
 			said('flags_assign_conflict', { name: d.name });
+		if (d.kind === 'assignment' && this.inst.declared(d.name) !== undefined)
+			said('flags_assign_conflict', { name: d.name });
 		if (this.decided.size >= MEMO_MAX && !this.decided.has(d.name))
 			MEMO_FULL.once('full', () => warn('flags_memo_full'));
 		if (!had) this.decls.set(d.name, d);
