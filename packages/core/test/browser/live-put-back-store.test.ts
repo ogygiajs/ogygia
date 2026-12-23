@@ -103,3 +103,63 @@ test('every static held region at one address shows what the store holds once id
 	const store = held.querySelector('[data-tick]')?.textContent;
 	expect([text(one), text(two)]).toEqual([store, store]);
 });
+
+test('a region given a value its first region showed, after the store moved past it, shows the store\u2019s answer', async () => {
+	const a = frameAddress(URL_A);
+	const one = region();
+	const value = { id: 'a', module: '', props: {}, html: '<p data-tick>old</p>', url: URL_A };
+	await one.applyLive({ ...value });
+	await settle();
+	write({ a, v: stamp(), html: '<p data-tick>new</p>' });
+	await expect.poll(() => text(one), { timeout: 2_000 }).toBe('new');
+	const two = region();
+	await two.applyLive({ ...value });
+	await settle();
+	expect([text(one), text(two)]).toEqual(['new', 'new']);
+});
+
+test('a first tick no write judged does not beat newer data in the store', async () => {
+	const a = frameAddress(URL_A);
+	const one = region();
+	const ten = { v: stamp(), d: 10 };
+	write({ a, ...ten, html: '<p data-tick>d10</p>' });
+	await one.applyLive({
+		id: 'a',
+		module: '',
+		props: {},
+		html: '<p data-tick>d10</p>',
+		url: URL_A,
+		written: ten
+	});
+	const two = region();
+	await two.applyLive({ id: 'a', module: '', props: {}, html: '<p data-tick>d5</p>', url: URL_A });
+	await settle();
+	expect([text(one), text(two), peek(a)?.d]).toEqual(['d10', 'd10', 10]);
+});
+
+test('a first tick no write judged loses to a fetch the page asked before it', async () => {
+	const a = frameAddress(URL_A);
+	const one = region();
+	const first = { v: stamp() };
+	write({ a, ...first, html: '<p data-tick>first</p>' });
+	await one.applyLive({
+		id: 'a',
+		module: '',
+		props: {},
+		html: '<p data-tick>first</p>',
+		url: URL_A,
+		written: first
+	});
+	const asked = stamp();
+	const two = region();
+	await two.applyLive({
+		id: 'a',
+		module: '',
+		props: {},
+		html: '<p data-tick>pageload</p>',
+		url: URL_A
+	});
+	write({ a, v: asked, html: '<p data-tick>fetched</p>' });
+	await settle();
+	expect([text(one), text(two)]).toEqual(['fetched', 'fetched']);
+});
