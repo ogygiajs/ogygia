@@ -348,23 +348,25 @@ export function mark_frozen_settled(region: HTMLElement): void {
 	if (is_frozen(region)) lake_state.settle_lake_before_swap(region);
 }
 
+/**
+ * After a lake's swap: the regions that waited on it wake, and `kept`, a copy of the refresh's answer
+ * taken before the swap (`null` when the answer kept what the lake shows), becomes the copy its next
+ * remount paints. The live lake is never copied: an island that woke on the copy it showed before
+ * keeps its own markup, props and state through the morph, and is not server HTML.
+ */
 export function after_html_swap(
 	region: HTMLElement,
-	opts: { revalidate?: boolean },
+	kept: Node | null,
 	wake_children: () => void
 ): void {
 	if (!is_frozen(region)) return;
 	if (lake_state.wake_lake(region)) wake_children();
-	if (!opts.revalidate) return;
+	if (kept === null) return;
 	const id = lake_key(region);
 	if (!id) return;
-	const cached = document.createDocumentFragment();
-	for (const child of Array.from(region.childNodes)) {
-		cached.appendChild(child.cloneNode(true));
-	}
 	const prev = lake_state.lake_cache.peek(id);
 	lake_state.lake_cache.set(id, {
-		frag: cached,
+		frag: kept,
 		endpoint: region.getAttribute('endpoint') || prev?.endpoint || '',
 		when: region.getAttribute('when') || prev?.when || 'load',
 		cachedAt: clock.mono(),

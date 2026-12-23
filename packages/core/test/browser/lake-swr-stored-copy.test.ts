@@ -54,6 +54,10 @@ test("a stored page's swr lake keeps the refresh's server HTML as its copy, not 
 		out[0](new Response(fresh(), { status: 200, headers: { 'content-type': 'text/html' } }));
 		await expect.poll(() => page.hasAttribute('data-revalidated'), { timeout: 5_000 }).toBe(true);
 		expect(page.querySelector(ISLAND), 'the refresh morphs the awake island in place').toBe(inner);
+		expect(
+			page.querySelector(COUNT)?.textContent,
+			'the island that woke on the stored copy keeps its props and state'
+		).toBe('3');
 
 		const kept = lake_state.lake_cache.peek(entry);
 		const copy = document.createElement('div');
