@@ -707,6 +707,11 @@ export class IslandsEndpoint {
 	 * A renewal (`&renew=1`) swaps the first three for its own: shape + renew window → probe →
 	 * anonymous-only re-verify of the original tuple + re-sign; then the same render rate + render.
 	 */
+	/** The hole `event` asks for is sealed to the visitor's session: one visitor's, never stored. */
+	sealed(event: RequestEvent): boolean {
+		return this.#sealed_session(capability_of(event.url.searchParams), event) !== '';
+	}
+
 	async render_region(event: RequestEvent): Promise<Response> {
 		const r = create_region_request();
 		const res = await this.#region_answer(r, event);

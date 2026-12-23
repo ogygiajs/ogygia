@@ -12,26 +12,32 @@
  *   crawler when its user-agent says so.
  * - A visitor's request reaches the edge (the target sends `og-rid` or not, as the design's `rids`):
  *   a miss is served by origin, its page and (when its include rendered) its hole, each with the
- *   edge's `og-rid` (`R<r>`, `R<r>.i1`) on a connection whose edge proof holds. A request reaching
- *   origin directly carries an `og-rid` naming another request, with no edge proof.
+ *   edge's `og-rid` (`r<r>`, `r<r>.i1`, as `normaliseRid` leaves a ray id) on a connection whose
+ *   edge proof holds. A request reaching origin directly carries an `og-rid` naming another
+ *   request, with no edge proof.
  * - The CDN (the rig) keeps the records the design's `log` holds, and delivers a request's records
- *   as the design does. The page store's receiver is postrender's, rewritten in this PR: the rig's
- *   stand-in follows the spec's receiver (§17.9: subrequest lines and fallback hole records dropped,
- *   a missing page or hole record counted as lost), and hands the rest to the real ingest, each as
- *   the edge half logs it: its id (`og-rid`'s, or the log's own `L<r>`), its cache result, its
+ *   as the design does, as the log lines its CDN writes: where the target sends `og-rid`,
+ *   Cloudflare's (one Workers Trace Events line of the invocation's records, page first with its
+ *   `n`, and the `http_requests` line of the Worker's own Cache API lookup); where it sends none,
+ *   Akamai's (one DataStream line per request, the record in its custom field, and a node read's
+ *   line with none). Each record is the edge half's `logRecord`: its id, its cache result, its
  *   `og-key` (the visitor's value, another, or none: then origin's walk, the rig's stand-in for the
- *   page store's `VaryStore.walk`, which the VaryTree rig walks), the logged `og-vid` and
- *   user-agent.
+ *   page store's `VaryStore.walk`, which the VaryTree rig walks), the logged `og-vid`, user-agent
+ *   and, for a hole whose include fell back, `e=throw`.
+ * - The receiver is postrender's own (`read_log_batch`, `hand_on`, packages/postrender/src/
+ *   views.ts, which `store.views()` runs): its target's `LogCaps` parse the lines, it counts what
+ *   the delivery lost, and hands the hits to the real ingest.
  *
  * After each step the rig compares the exposures (their ids, mapped to the design's, their request,
- * part, value and source) and how many lossy deliveries were said (`view_record_lost`, once per
- * streak: a delivery is said when its streak was) with the design's `exp` and `said`.
+ * part, value and source), what each delivery lost (one record or none, as the design's `losses`
+ * counts it) and how many lossy deliveries were said (`view_record_lost`, once per streak: a
+ * delivery is said when its streak was) with the design's `exp`, `losses` and `said`.
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { facts_of } from '../src/plugin/facts.ts';
 import { OwnerRegistry, request_cookies } from '../src/plugin/owners.ts';
 import { end_request_scope, request_scope } from '../src/plugin/request-scope.ts';
-import type { EdgeHit, VaryOwner } from '../src/plugin/vary.ts';
+import type { VaryOwner } from '../src/plugin/vary.ts';
 import { islands_endpoint } from '../src/server/endpoint.ts';
 import {
 	answer,
@@ -44,6 +50,9 @@ import {
 	visitor_bot
 } from '../src/server/request-model.ts';
 import { ViewIngest } from '../src/server/view.ts';
+// (postrender's receiver and the edge half's record writer import no core: a test-only edge back)
+import { logRecord, type LogFields } from '../../postrender/src/edge/record.ts';
+import { akamai_log, cloudflare_log, hand_on, read_log_batch } from '../../postrender/src/views.ts';
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 	await import('../../../internal/formal/src/rigs.ts');
@@ -77,7 +86,7 @@ type Step =
 	| { kind: 'edge'; r: number; q: Req }
 	| { kind: 'direct'; r: number; q: Req; f: number }
 	| { kind: 'lose'; recs: Rec[] }
-	| { kind: 'deliver'; r: number; batch: Rec[] };
+	| { kind: 'deliver'; r: number; batch: Rec[]; lost: number };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -94,7 +103,7 @@ function step_of(s: State, t: State): Step {
 	if (t.got.length > s.got.length) {
 		const fresh = t.got.filter((x) => !s.got.some((y) => same(x, y)));
 		const r = fresh[0]!.r;
-		return { kind: 'deliver', r, batch: s.log.filter((x) => x.r === r) };
+		return { kind: 'deliver', r, batch: s.log.filter((x) => x.r === r), lost: t.losses - s.losses };
 	}
 	return { kind: 'lose', recs: s.log.filter((x) => !t.log.some((y) => same(x, y))) };
 }
@@ -158,10 +167,10 @@ class Walk {
 
 	/** The design's id, request and part of a chain id. */
 	#where(id: string): { id: [string, number, string]; r: number; part: string } {
-		const m = /^([RLS])(\d+)(\.i1)?$/.exec(id);
+		const m = /^([rls])(\d+)(\.i1)?$/.exec(id);
 		if (m !== null) {
 			const r = Number(m[2]);
-			const ns = m[1] === 'R' ? 'r' : m[1] === 'L' ? 'l' : 's';
+			const ns = m[1]!;
 			const part = ns === 's' ? 'sub' : m[3] ? 'hole' : 'page';
 			return { id: [ns, r, part], r, part: part === 'sub' ? 'page' : part };
 		}
@@ -190,46 +199,100 @@ class Walk {
 		if (q.cache !== 'origin') return;
 		const ua = q.bot ? BOT_UA : HUMAN_UA;
 		const sent = this.#rids === 'sent';
-		this.#serve(r, 'page', ua, sent ? `R${r}` : null, true);
-		if (q.hole === 'ok') this.#serve(r, 'hole', ua, sent ? `R${r}.i1` : null, true);
+		this.#serve(r, 'page', ua, sent ? `r${r}` : null, true);
+		if (q.hole === 'ok') this.#serve(r, 'hole', ua, sent ? `r${r}.i1` : null, true);
 	}
 
 	direct(r: number, q: Req, f: number): void {
-		this.#serve(r, 'page', q.bot ? BOT_UA : HUMAN_UA, `R${f}`, false);
+		this.#serve(r, 'page', q.bot ? BOT_UA : HUMAN_UA, `r${f}`, false);
 	}
 
-	/** The receiver's stand-in, then the real ingest. */
-	async deliver(r: number, batch: readonly Rec[]): Promise<void> {
-		const page = batch.some((x) => x.part === 'page');
-		const hole = batch.some((x) => x.part === 'hole');
-		const lost = page && hole ? 0 : 1;
-		const kept = batch.filter((x) => x.part !== 'sub' && (x.part !== 'hole' || x.hole === 'ok'));
-		const records: EdgeHit[] = kept.map((x) => {
-			const base = this.#rids === 'sent' ? `R${x.r}` : `L${x.r}`;
-			return {
-				path: x.part === 'hole' ? '/hole' : '/p',
-				kind: x.part === 'hole' ? 'hole' : 'page',
-				purpose: null,
-				secPurpose: null,
-				status: 200,
-				...(x.key === 'none'
-					? {}
-					: { ogKey: `l.%2Fp&f%3Ax;x1a=${x.key === 'right' ? REAL : OTHER}` }),
-				cache: x.cache === 'origin' ? 'origin' : 'hit',
-				cookies: { 'og-vid': VID },
-				userAgent: x.bot ? BOT_UA : HUMAN_UA,
-				at: 1_700_000_000_000 + x.r,
-				id: x.part === 'hole' ? `${base}.i1` : base
-			};
-		});
+	/** The CDN delivers request r's records as its log lines; postrender's receiver reads them and
+	 *  hands them to the real ingest. What the receiver counted lost. */
+	async deliver(r: number, batch: readonly Rec[]): Promise<number> {
+		const log = this.#rids === 'sent' ? cloudflare_log : akamai_log;
+		const read = read_log_batch(log_lines(this.#rids, r, batch), log);
 		const before = warned_lost;
-		await this.#ingest.ingest(records, { lost });
-		if (lost === 0) this.#streak = false;
+		await hand_on(read, (hits, o) => this.#ingest.ingest(hits, o));
+		if (read.lost === 0) this.#streak = false;
 		else {
 			if (warned_lost > before) this.#streak = true;
 			if (this.#streak) this.said++;
 		}
+		return read.lost;
 	}
+}
+
+const AT = 1_700_000_000_000;
+
+/** A record as the edge half writes it, for request r's part `part`. */
+function record_of(x: Rec, rid: string | null, n?: number): string {
+	const f: LogFields = {
+		rid,
+		kind: x.part === 'hole' ? 'hole' : 'page',
+		depth: 1,
+		vid: VID,
+		a: null,
+		key: x.key === 'none' ? null : `l.%2Fp&f%3Ax;x1a=${x.key === 'right' ? REAL : OTHER}`,
+		error: x.part === 'hole' && x.hole === 'throw' ? 'throw' : null
+	};
+	// (Cloudflare's record is the only line: it carries what the other CDNs' logs say themselves)
+	if (rid === null) return logRecord(f, 1_000);
+	return logRecord(
+		{
+			...f,
+			cache: x.cache === 'origin' ? 'origin' : 'hit',
+			...(n === undefined ? {} : { n }),
+			path: x.part === 'hole' ? '/hole' : '/p',
+			status: 200,
+			ua: x.bot ? BOT_UA : HUMAN_UA,
+			at: AT + x.r
+		},
+		2_000
+	);
+}
+
+/** Request r's records as its CDN logs them: Cloudflare's invocation line (page record first, with
+ *  the hole records it wrote) and its Cache API lookup's `http_requests` line, or Akamai's
+ *  DataStream line per request and a node read's line with no record. */
+function log_lines(rids: 'sent' | 'none', r: number, batch: readonly Rec[]): string[] {
+	const page = batch.find((x) => x.part === 'page');
+	const hole = batch.find((x) => x.part === 'hole');
+	const sub = batch.some((x) => x.part === 'sub');
+	if (rids === 'sent') {
+		const records = [
+			...(page ? [record_of(page, `r${r}`, 1)] : []),
+			...(hole ? [record_of(hole, `r${r}.i1`)] : [])
+		];
+		return [
+			...(records.length
+				? [
+						JSON.stringify({
+							Outcome: 'ok',
+							Logs: records.map((m) => ({ Level: 'log', Message: [m], TimestampMs: AT + r }))
+						})
+					]
+				: []),
+			...(sub
+				? [JSON.stringify({ ClientRequestSource: 'edgeWorkerCacheAPI', RayID: `s${r}` })]
+				: [])
+		];
+	}
+	const line = (x: Rec | null, id: string, custom: string) =>
+		JSON.stringify({
+			reqId: id,
+			cacheStatus: x === null || x.cache === 'origin' ? '0' : '1',
+			reqPath: x === null ? '/node' : '/p',
+			reqHost: 'app.test',
+			statusCode: 200,
+			UA: encodeURIComponent(x?.bot ? BOT_UA : HUMAN_UA),
+			reqTimeSec: String((AT + r) / 1000),
+			customField: custom
+		});
+	return [
+		...(page ? [line(page, `l${r}`, record_of(page, null))] : []),
+		...(sub ? [line(null, `s${r}`, '')] : [])
+	];
 }
 
 let warned_lost = 0;
@@ -250,7 +313,11 @@ const set_of = (exp: readonly Exp[]) => [...new Set(exp.map(key_of))].sort();
 async function take(w: Walk, step: Step, t: State): Promise<string | null> {
 	if (step.kind === 'edge') w.edge(step.r, step.q);
 	else if (step.kind === 'direct') w.direct(step.r, step.q, step.f);
-	else if (step.kind === 'deliver') await w.deliver(step.r, step.batch);
+	else if (step.kind === 'deliver') {
+		const lost = await w.deliver(step.r, step.batch);
+		if ((lost > 0 ? 1 : 0) !== step.lost)
+			return `the receiver counted ${lost} records lost, the design ${step.lost} lossy deliveries`;
+	}
 	const got = set_of(w.told);
 	const design = set_of(t.exp);
 	if (!same(got, design))

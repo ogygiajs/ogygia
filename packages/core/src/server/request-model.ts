@@ -22,7 +22,7 @@
 import { clock, random, say, slot as shared, type Run, type Scope } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import { warn } from '../messages/server.ts';
-import { facts_of, type Grant } from '../plugin/facts.ts';
+import { facts_of, type Grant, type RequestFacts } from '../plugin/facts.ts';
 import {
 	current_registry,
 	request_cookies,
@@ -45,6 +45,7 @@ import {
 	keyed_from,
 	proved_by,
 	seconds_until,
+	source_hash,
 	vary_member,
 	VERDICT,
 	write_verdict,
@@ -414,6 +415,83 @@ const HTML_RE = /\.html$/;
 const HTML_DATA_SUFFIX = '.html__data.json';
 const after_public_said = say({ max: 1024 });
 
+type Lines = readonly { owner: string; line: PersistLine }[];
+
+/** Each request's persist lines, once they were asked for before its answer (a page store that
+ *  must know them to keep the render): the answer then writes these same lines. */
+const persisted_early = shared<{ lines: WeakMap<Request, Lines> }>({
+	name: 'ogygia.persist-lines',
+	version: 1,
+	make: () => ({ lines: new WeakMap() })
+});
+
+/** `app.persisted`: the owners' persist lines for `request`, asked now instead of at the answer,
+ *  and held for it; `facts.persisted` is set from them. Nothing for an app with no owners. */
+export function persisted_now(request: Request): RequestFacts['persisted'] {
+	const model = slot.current;
+	if (model === null || !model.registry.opted) return facts_of(request).persisted;
+	let lines = persisted_early.lines.get(request);
+	if (lines === undefined) {
+		lines = persist_lines(model.registry, request);
+		persisted_early.lines.set(request, lines);
+		note_persisted(request, lines);
+	}
+	return facts_of(request).persisted;
+}
+
+function note_persisted(request: Request, lines: Lines): void {
+	if (lines.length > 0)
+		facts_of(request).persisted = Object.freeze(
+			lines.map(({ owner, line }) => ({ owner, name: line.name, why: line.why }))
+		);
+}
+
+/** The owner of `name` gives the request inputs under which it recomputes `value` (a refresh or a
+ *  warm render the page store makes), or undefined when they cannot be made. */
+export function app_inputs(
+	name: string,
+	value: string
+):
+	| { cookies?: Readonly<Record<string, string>>; headers?: Readonly<Record<string, string>> }
+	| undefined {
+	const registry = current_registry();
+	const owner = registry?.owner(name);
+	if (owner?.inputs === undefined || registry === null || !registry.keyed(name)) return undefined;
+	try {
+		return owner.inputs(name, value);
+	} catch (error) {
+		warn('plugin_hook_failed', { name: `${owner.prefix} inputs` }, error);
+		return undefined;
+	}
+}
+
+/** A vary's `og-vary` member as the answer path writes it, and its source hash: what an edge that
+ *  learns origin's walk (`og-chain`) is taught. Undefined when no owner keys it. */
+/** The `changesAt` of `name`'s owner for `value`, or Infinity (none, or no owner keys it). */
+export function app_changes_at(name: string, value: string): number {
+	const registry = current_registry();
+	const owner = registry?.owner(name);
+	if (owner?.changesAt === undefined || registry === null || !registry.keyed(name)) return Infinity;
+	try {
+		return owner.changesAt(name, value) ?? Infinity;
+	} catch (error) {
+		warn('plugin_hook_failed', { name: `${owner.prefix} changesAt` }, error);
+		// (a value whose end cannot be known is kept by no store)
+		return 0;
+	}
+}
+
+export function edge_member(name: string): { member: string; hash: string } | undefined {
+	const model = slot.current;
+	const registry = model?.registry;
+	if (model == null || registry === undefined || !registry.keyed(name)) return undefined;
+	const carrier = registry.carrier(name);
+	return {
+		member: vary_member(name, carrier, model.vid),
+		hash: source_hash(name, carrier, model.vid)
+	};
+}
+
 /** Each owner's `persist`, once: a hook that throws is said and adds no line. */
 function persist_lines(
 	registry: OwnerRegistry,
@@ -525,11 +603,9 @@ export function answer(event: RequestEvent, response: Response): Response {
 	if (model === null || !model.registry.opted) return response;
 	const registry = model.registry;
 	watch_view(event, registry, visitor_bot);
-	const lines = persist_lines(registry, request);
-	if (lines.length > 0)
-		facts.persisted = Object.freeze(
-			lines.map(({ owner, line }) => ({ owner, name: line.name, why: line.why }))
-		);
+	const early = persisted_early.lines.get(request);
+	const lines = early ?? persist_lines(registry, request);
+	if (early === undefined) note_persisted(request, lines);
 	const added = owner_headers(
 		registry,
 		request,

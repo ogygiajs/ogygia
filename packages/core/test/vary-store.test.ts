@@ -607,6 +607,28 @@ describe('the commit', () => {
 		expect(said('render_outlived_ttl')).toBe(1);
 	});
 
+	it('a render that read a vary at its changesAt stores nothing and says nothing: the value ends now, the render was not slow', async () => {
+		const now = 1_000_000;
+		const t = store({
+			backend: memory_backend<string>({ now: () => now }),
+			now: () => now,
+			o: {
+				owner: (name) =>
+					name === 'f'
+						? {
+								prefix: 'f',
+								recompute: (r: Request) => r.headers.get('x-f') ?? undefined,
+								changesAt: () => now
+							}
+						: undefined
+			}
+		});
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle('A', reads('a'), []);
+		expect(ticket_stored(tk)).toBe(false);
+		expect(said('render_outlived_ttl')).toBe(0);
+	});
+
 	it('a page whose render took 40 s is stale 40 s earlier than one that rendered instantly', async () => {
 		let now = 1_000_000;
 		const backend = memory_backend<string>({ now: () => now });
@@ -619,6 +641,19 @@ describe('the commit', () => {
 		expect(leaf.expires).toBe(1_000_000 + 60_000);
 		expect(leaf.read).toBe(1_000_000);
 		expect(leaf.written).toBe(1_040_000);
+	});
+
+	it('a leaf written late in its node\u2019s life is reachable until it ends: the commit writes the node again', async () => {
+		let now = 1_000_000;
+		const backend = memory_backend<string>({ now: () => now });
+		const t = store({ backend, now: () => now, ttl: 60_000 });
+		await stored(t, 'a');
+		now += 40_000;
+		await stored(t, 'b', 'B');
+		expect(backend.peek(vary_key(RES, [['f', 'b']]))!.expires).toBe(1_100_000);
+		// past the end of the node the first commit wrote, inside the second leaf's life
+		now += 30_000;
+		expect(await t.get(visit('b'))).toEqual({ hit: 'B', walk: [['f', 'b']] });
 	});
 
 	it('a leaf whose changesAt is 10 s away is never served past it, on memory', async () => {
@@ -745,5 +780,64 @@ describe('the read-only walk and the memory backend', () => {
 		await tk.settle('ALL', reads(), []);
 		expect(ticket_stored(tk)).toBe(false);
 		expect(said('vary_commit_unproved')).toBe(1);
+	});
+});
+
+describe('the vary store against a key write window, and per-value schedules', () => {
+	it('a refused evict mark is tried again in the key\u2019s next write window, not inside it (#153)', async () => {
+		vi.useFakeTimers();
+		const mem = memory_backend<string>();
+		const at: number[] = [];
+		const backend: VaryBackend<string> = {
+			...mem,
+			caps: { ...mem.caps, shared: true, keyWritesPerSec: 1 },
+			meta: {
+				...mem.meta,
+				put: async () => {
+					at.push(Date.now());
+					return false;
+				}
+			}
+		};
+		const t = store({ backend, now: () => Date.now() });
+		const out = t.store.evict({ resource: RES }).then(
+			() => 'evicted',
+			() => 'rejected'
+		);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(await out).toBe('rejected');
+		expect(at.length).toBe(3);
+		expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(1_000);
+		expect(at[2]! - at[1]!).toBeGreaterThanOrEqual(1_000);
+	});
+
+	it('a node a later-ending value wrote outlives an earlier value\u2019s change: that value renders without storing until the node ends, and no visitor gets another value\u2019s page (#152)', async () => {
+		let now = 1_000_000;
+		const backend = memory_backend<string>({ now: () => now });
+		const ends: Record<string, number> = { a: now + 10_000, b: now + 60_000 };
+		const t = store({
+			backend,
+			now: () => now,
+			o: {
+				owner: (name) =>
+					name === 'f'
+						? {
+								prefix: 'f',
+								recompute: (r: Request) => r.headers.get('x-f') ?? undefined,
+								changesAt: (_n: string, v: string) => ends[v]
+							}
+						: undefined
+			}
+		});
+		await stored(t, 'b');
+		expect(backend.peek(vary_key(RES, []))!.expires).toBe(1_060_000);
+		now += 20_000;
+		// a's schedule ended: its page no longer reads f, but the node still names it
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle('page without f', reads(), []);
+		expect(ticket_stored(tk)).toBe(false);
+		const again = await t.get(visit('a'));
+		expect(again !== STALE && 'hit' in again).toBe(false);
+		expect(await t.get(visit('b'))).toEqual({ hit: 'page b', walk: [['f', 'b']] });
 	});
 });

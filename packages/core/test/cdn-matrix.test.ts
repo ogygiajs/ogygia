@@ -21,7 +21,7 @@ vi.mock('ogygia:server/session-cookie', () => ({ session_cookie: 'session' }));
 const { IDS, world, listed, oracle } = vi.hoisted(() => ({
 	/** true while the oracle renders: it reads no kept render and keeps none */
 	oracle: { asking: false },
-	IDS: { prices: 'abcdef0123c1', cart: 'abcdef0123c2', shelf: 'abcdef0123c3' },
+	IDS: { prices: 'abcdef0123c1', cart: 'abcdef0123c2', shelf: 'abcdef0123c3', own: 'abcdef0123c4' },
 	/** what the content is now, and since when each version was */
 	world: { version: 1, history: [{ version: 1, since: 0 }] },
 	listed: { plugins: [] as unknown[] }
@@ -41,6 +41,10 @@ const regions: Record<string, () => Promise<unknown>> = {
 	[IDS.prices]: renders(() => `<p>prices v${world.version}</p>`),
 	[IDS.cart]: renders(
 		(e) => `<p>cart of ${e.cookies.get('who') ?? 'nobody'} v${world.version}</p>`
+	),
+	// a cart that is never kept: it reads where its visitor is
+	[IDS.own]: renders(
+		(e) => `<p>cart of ${e.cookies.get('who') ?? 'nobody'} at ${e.getClientAddress() && 'home'}</p>`
 	),
 	// a public shell around a hole of the visitor's own
 	[IDS.shelf]: async () => {
@@ -157,6 +161,10 @@ function page(event: RequestEvent): Response {
 		case '/stitched':
 			return document(
 				`<h1>stitched v1</h1><ogygia-region entry="" render="defer" when="load" stitch="edge" endpoint="${attr(mint_server_region(IDS.cart, {}))}">loading</ogygia-region>`
+			);
+		case '/stitched-own':
+			return document(
+				`<h1>stitched v1</h1><ogygia-region entry="" render="defer" when="load" stitch="edge" endpoint="${attr(mint_server_region(IDS.own, {}))}">loading</ogygia-region>`
 			);
 		default:
 			return new Response('not found', { status: 404 });
@@ -480,9 +488,11 @@ describe('a CDN set up wrong, and what it breaks', () => {
 
 	it('a shared cache in front of the ESI edge keeps one visitor’s assembled page for all', async () => {
 		// the assembled answer still says `public, s-maxage` (the shell's headers), so the ESI edge
-		// must be the one nearest the visitor
-		const wrong = await failures([PROFILES.cloudfront, PROFILES.akamai], 'a stitched page (ESI)');
-		expect(wrong.join('\n')).toMatch(/carol \/stitched: got 200 .*cart of nobody/);
+		// must be the one nearest the visitor. (The hole is one no store keeps: a hole the store
+		// keeps is the anonymous render for everyone, as a stored page is.)
+		const app = deploy([PROFILES.cloudfront, PROFILES.akamai]);
+		for (const who of [anyone, carol]) await app.ask('/stitched-own', who);
+		expect(app.wrong.join('\n')).toMatch(/carol \/stitched-own: got 200 .*cart of nobody/);
 	});
 });
 

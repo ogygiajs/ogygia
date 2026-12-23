@@ -11,7 +11,7 @@ import { current_facts, facts_of, note_per_visitor, type RequestFacts } from './
 import { observe_reads } from './reads.ts';
 import { ask, notify, register_hooks } from './hooks.ts';
 import { route_config } from './routes.ts';
-import { renders_for_a_page } from '../server/endpoint.ts';
+import { islands_endpoint, renders_for_a_page } from '../server/endpoint.ts';
 import { plugin_capabilities, plugin_signer, type CapabilitySigner } from './capability.ts';
 import { record_server_event } from '../events/server-registry.ts';
 import { warn } from '../messages/server.ts';
@@ -22,13 +22,17 @@ import { app_stores } from '../server/app-stores.ts';
 import { unobserved } from '../server/read-trace.ts';
 import {
 	app_reads,
+	app_changes_at,
+	app_inputs,
 	app_recompute,
 	app_vary,
 	browser_id,
 	chain_visitor,
+	edge_member,
 	event_of,
 	late_state,
 	link_request,
+	persisted_now,
 	request_origin,
 	vary_changed,
 	view_ingest
@@ -120,6 +124,11 @@ export function make_app(
 		vary: app_vary,
 		reads: app_reads,
 		recompute: app_recompute,
+		inputs: app_inputs,
+		edgeMember: edge_member,
+		changesAt: app_changes_at,
+		persisted: persisted_now,
+		endpoint: islands_endpoint,
 		varyChanged: vary_changed,
 		eventOf: event_of,
 		unobserved,
