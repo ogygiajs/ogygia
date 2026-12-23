@@ -72,6 +72,10 @@ function keyspace() {
 					for (const m of rest) set.add(m);
 					return rest.length;
 				}
+				case 'SISMEMBER':
+					return sets.get(k)?.has(rest[0]) ? 1 : 0;
+				case 'PTTL':
+					return exists(k) ? (ttls.get(k) ?? -1) * 1000 : -2;
 				case 'SMEMBERS':
 					return [...(sets.get(k) ?? [])];
 				case 'TTL':
