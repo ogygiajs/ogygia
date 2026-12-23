@@ -33,7 +33,7 @@ EntryParseIsRecompute(edge, origin) == edge = origin
 \* with them on every input." The source-text form decides as the function does.
 PureSourceIsPure(source, function) == source = function
 
-\* "A pure decision is never recorded: its stickiness comes from `og-vid`." No pure flag has an
+\* "A pure decision is never recorded, because its stickiness comes from `og-vid`." No pure flag has an
 \* entry in `og-a`.
 PureUnrecorded(recorded) == ~recorded
 

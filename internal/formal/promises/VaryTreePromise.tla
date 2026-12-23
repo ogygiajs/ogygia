@@ -65,7 +65,8 @@ CutNeverKept(kept) == ~kept
 \* "a commit issues no backend call once its task has ended"
 CommitFenced(late) == ~late
 
-\* "said for every commit that ends without proving it stored a fresh page"
+\* "If a commit ends without proving it stored a fresh page, because it timed out or a read or a
+\* write failed, the server warns"
 UnprovedSaid(unsaid) == ~unsaid
 
 \* "valid checks now < expires on every read, on every backend" and "every freshness age counts
