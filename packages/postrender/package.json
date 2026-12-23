@@ -171,7 +171,13 @@
 	},
 	"peerDependencies": {
 		"@ogygia/core": "workspace:^",
-		"@sveltejs/kit": "catalog:peers"
+		"@sveltejs/kit": "catalog:peers",
+		"vitest": "catalog:peers"
+	},
+	"peerDependenciesMeta": {
+		"vitest": {
+			"optional": true
+		}
 	},
 	"ogygia": {
 		"routeConfig": [
