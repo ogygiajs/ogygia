@@ -1,4 +1,5 @@
-import type { Run } from '@ogygia/machine';
+import { registry } from '@ogygia/machine';
+import type { Life, Run } from '@ogygia/machine';
 import { connected_regions } from './connected.ts';
 import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { runtime_session } from './session.ts';
@@ -62,6 +63,22 @@ export function use_sheets(region: Element, sheets: readonly Element[]): void {
 		region,
 		sheets.map((s) => (s.isConnected ? s : place_sheet(s, placed_as.get(s)!)))
 	);
+}
+
+const waiting_on = registry.keyed<Element, readonly Element[]>();
+
+/**
+ * `region` waits to paint an answer that uses `sheets`, for as long as `owner` (its lifetime) is
+ * open: until the returned end is called (the answer is ready to paint, or never will), or a newer
+ * answer of the region takes its place. Meanwhile they are the region's sheets, so a navigation that
+ * keeps the region keeps them, and their downloads go on (test/browser/layout-hole-sheet-nav.test.ts).
+ */
+export function wait_on_sheets(
+	region: Element,
+	sheets: readonly Element[],
+	owner: Life
+): () => void {
+	return waiting_on.set(region, sheets, owner);
 }
 
 /** How a sheet is found in the head: a selector (its kind and key), or, for a stylesheet link, the
@@ -166,8 +183,8 @@ export interface SheetsInUse {
 	readonly owners: ReadonlySet<string>;
 }
 
-/** What the regions on the page use and own, read for a navigation's release of the head nodes it
- *  left (./head-release.ts). "On the page" is read from the document: a region the swap took out
+/** What the regions on the page use (the sheets of the answer each painted, and of the one it waits
+ *  to paint) and own, read for a navigation's release of the head nodes it left (./head-release.ts). "On the page" is read from the document: a region the swap took out
  *  leaves `connected_regions` only at its teardown, a microtask later, and uses no sheet from the
  *  moment it left (#799, test/browser/nav-region-sheet-left.test.ts). */
 export function sheets_in_use(): SheetsInUse {
@@ -177,6 +194,8 @@ export function sheets_in_use(): SheetsInUse {
 		if (!region.isConnected) continue;
 		const sheets = used_by.get(region);
 		if (sheets !== undefined) for (const s of sheets) used.add(s);
+		const waiting = waiting_on.get(region);
+		if (waiting !== undefined) for (const s of waiting) used.add(s);
 		const code = code_used_by.get(region);
 		if (code !== undefined) for (const s of code) used.add(s);
 		const fp = region.getAttribute(OG_FP);

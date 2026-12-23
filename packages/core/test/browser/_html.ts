@@ -14,7 +14,8 @@ export const region_fragment = (
 	html: string,
 	owner: Life = runtime_session.visit.scope
 ): ReturnType<typeof fragment_of> => {
-	const answer = fragment_of(vouch_page_html(html), owner);
-	take_answer(document.createElement('div'), answer);
+	const region = document.createElement('div');
+	const answer = fragment_of(vouch_page_html(html), region, owner);
+	take_answer(region, answer);
 	return answer;
 };

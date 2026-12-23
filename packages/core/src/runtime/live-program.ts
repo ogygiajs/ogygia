@@ -176,9 +176,9 @@ export async function apply_live(
 	paint.$go('painting');
 	const painting = paint.epoch;
 	st.ready = true;
-	const answer = link.region_fragment(link.vouch_remote_answer(desc.html), link.life(el));
+	const answer = link.region_fragment(link.vouch_remote_answer(desc.html), el, link.life(el));
 	// stylesheet before paint — an interactive held region has CSS too (no FOUC). (STALE: the
-	// region left the page meanwhile; another tick took over: it paints)
+	// region left the page meanwhile, and nothing paints)
 	$await(turn.wait(answer.ready));
 	if (live.epoch !== mine) return;
 	if (paint.epoch === painting) paint.$go('idle');
@@ -211,7 +211,7 @@ async function morph_live(
 	const paint = link.paint(el);
 	paint.$go('painting');
 	const painting = paint.epoch;
-	const answer = link.region_fragment(html, link.life(el));
+	const answer = link.region_fragment(html, el, link.life(el));
 	$await(turn.wait(answer.ready));
 	if (paint.epoch !== painting) return;
 	paint.$go('idle');

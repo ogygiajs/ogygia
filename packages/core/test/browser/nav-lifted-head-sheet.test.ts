@@ -244,20 +244,29 @@ test('a region sheet an answer puts back after a navigation stands before the pa
 	}
 });
 
-test('a region that left the page before its answer landed puts none of its sheets back', async () => {
+test('a region that left the page before its answer landed keeps none of its sheets past the next navigation, and puts none back', async () => {
 	const gate = await in_flight(
 		'/__ogygia__?id=abcabc2579d1&props=W3t9XQ&exp=9999999999&sig=stub',
 		page_with('', true)
 	);
 	await new SpaRouter().navigate(new URL('/nav-lifted-gone', location.href));
-	expect(kept_sheets()).toEqual({ page: 0, css: 0 });
+	expect(kept_sheets(), 'the kept region still waits to paint with them').toEqual({
+		page: 1,
+		css: 1
+	});
 	document.querySelector('[data-ogygia-keep]')!.remove();
-	const gone = document.querySelector('[data-page="/nav-lifted-gone"]');
-	expect(gone).not.toBeNull();
 	gate.resolve();
 	await new Promise((r) => setTimeout(r, 300));
-	expect(kept_sheets()).toEqual({ page: 0, css: 0 });
-	expect(getComputedStyle(gone!).color).not.toBe('rgb(255, 0, 0)');
+	await new SpaRouter().navigate(new URL('/nav-lifted-gone-next', location.href));
+	expect(kept_sheets(), 'no region uses them: the navigation takes them out').toEqual({
+		page: 0,
+		css: 0
+	});
+	await new Promise((r) => setTimeout(r, 300));
+	expect(kept_sheets(), 'the dropped answer puts none back').toEqual({ page: 0, css: 0 });
+	const next = document.querySelector('[data-page="/nav-lifted-gone-next"]');
+	expect(next).not.toBeNull();
+	expect(getComputedStyle(next!).color).not.toBe('rgb(255, 0, 0)');
 });
 
 const EP = (id: string) => `/__ogygia__?id=abcabc2579${id}&props=W3t9XQ&exp=9999999999&sig=stub`;

@@ -200,9 +200,11 @@ hole’s answer that waits for its sheet across a navigation brings its page fac
 1. A hole in a layout answers on one page; its answer waits for its sheet.
 2. The visitor goes to the next page. The swap keeps the hole on screen, and the first page's visit
    ends.
-3. The wait for the sheet is the region's, not the visit's (`region_fragment`'s `owner`), so it goes
-   on: the answer paints once its sheet is in, as it would have on the first page. Only the
-   region's end makes the wait `STALE`, and then nothing paints.
+3. The wait for the sheet is the region's, not the visit's (`region_fragment`'s `owner`), and while
+   it waits the sheet counts as the region's (`wait_on_sheets`): the swap's release of the head
+   nodes the next page does not list keeps it, and its download goes on. The answer paints as that
+   download ends, as it would have on the first page, not at the 5 s cap. Only the region's end
+   makes the wait `STALE`, and then nothing paints.
 4. The answer paints into the next page, so its page facts are queued on the visit on screen as it
    paints (`take_answer`), and the next page's hydrate merges them into `page.data`. Dropping the
    paint instead would leave a hole that stays on screen showing its fallback: its fetch already

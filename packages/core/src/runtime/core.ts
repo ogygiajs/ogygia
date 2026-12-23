@@ -168,6 +168,7 @@ import {
 	sheet_of,
 	use_code_sheets,
 	use_sheets,
+	wait_on_sheets,
 	type RegionSheet
 } from './region-sheets.ts';
 import { resolved_urls } from './resolved-url.ts';
@@ -372,11 +373,13 @@ const kit_boot_failed = (err: unknown): boolean =>
  * left in the body would also fail to load inside a `<template>` batch parcel.) The page facts it
  * carries are taken out too, and wait for the region that paints it ({@link take_answer}).
  *
- * `owner` is the region that will paint it: the wait for its sheets is the region's, not the page's.
- * A region a navigation keeps on screen (a hole in a layout) still waits for them on the next page;
- * once `owner` closes, `ready` gives `STALE`, and the answer is never painted.
+ * `region` will paint it, and `owner` is its lifetime: the wait for its sheets is the region's, not
+ * the page's, and while it waits they count as the region's sheets (./region-sheets.ts
+ * `wait_on_sheets`). A region a navigation keeps on screen (a hole in a layout) keeps them and still
+ * waits for them on the next page; once `owner` closes, `ready` gives `STALE`, and the answer is
+ * never painted.
  */
-export function region_fragment(html: VerifiedHtml, owner: Life): RegionAnswer {
+export function region_fragment(html: VerifiedHtml, region: Element, owner: Life): RegionAnswer {
 	const frag = parse_region_html(html);
 	devalue_lane_stale();
 	const facts: string[] = [];
@@ -411,7 +414,9 @@ export function region_fragment(html: VerifiedHtml, owner: Life): RegionAnswer {
 				l as HTMLLinkElement
 			])
 		);
-		const until_settled = (sheet: RegionSheet) => sheet.$wait('loaded').then(() => undefined);
+		// @why a sheet whose download failed can never load, so its `$wait` gives STALE: the answer paints without it, as soon as the download ends (test: packages/core/test/browser/layout-hole-sheet-nav.test.ts › a layout hole’s answer that waits for its sheet across a navigation keeps that sheet, and paints on the next page once its download ends)
+		const until_settled = (sheet: RegionSheet): Promise<void> =>
+			sheet.$wait('loaded').then(() => undefined);
 		for (const link of links) {
 			const href = link.getAttribute('href');
 			link.remove();
@@ -489,18 +494,18 @@ export function region_fragment(html: VerifiedHtml, owner: Life): RegionAnswer {
 			}
 		}
 	};
-	if (!parsed) {
-		keep_pristine();
-		return { frag, ready, sheets, facts };
+	if (!parsed) keep_pristine();
+	const answer_ready: Promise<void | Stale> = parsed
+		? Promise.all([ready, parsed]).then(([sheets_in]) =>
+				sheets_in === STALE ? STALE : keep_pristine()
+			)
+		: ready;
+	if (sheets.length) {
+		const done = wait_on_sheets(region, sheets, owner);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- only ends the hold on the sheets: the region's own wait on `ready` gets the rejection
+		void answer_ready.then(done, done);
 	}
-	return {
-		frag,
-		ready: Promise.all([ready, parsed]).then(([sheets_in]) =>
-			sheets_in === STALE ? STALE : keep_pristine()
-		),
-		sheets,
-		facts
-	};
+	return { frag, ready: answer_ready, sheets, facts };
 }
 
 /** A region's answer, parsed ({@link region_fragment}): it paints once `ready`. */
@@ -1141,7 +1146,7 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const revalidate = is_frozen(this) || this.#answer.$kind === 'answered';
-		const answer = region_fragment(html, this.#life);
+		const answer = region_fragment(html, this, this.#life);
 		$await(turn.wait(answer.ready));
 		if (this.#paint.epoch !== painting) return;
 		this.#painted(painting);
