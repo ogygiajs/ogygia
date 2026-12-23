@@ -164,6 +164,15 @@ const PAGE_RETRY_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/runtime/hole-retries.ts'
 ]);
 
+/** The code the island code load rig (IslandCodeLoad) drives: how the page loads an island's code,
+ *  its retries and its recovery after a deploy. Its walks from where each planted bug forks and its
+ *  walks told apart run only in `formal-rig`, so a change to it runs that job too. */
+const ISLAND_CODE_LOAD_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/core/src/runtime/entry-locations.ts',
+	'packages/core/src/runtime/import-again.ts',
+	'packages/core/src/runtime/code-origins.ts'
+]);
+
 /** The code the page lookup rig (PageLookup) drives past the server rig's: the lookup's data request
  *  and its place. Its walks from where each planted bug forks and its walks told apart run only in
  *  `formal-rig`, so a change to it runs that job too. */
@@ -279,7 +288,7 @@ const LATE_STREAM_RIG_CODE: ReadonlySet<string> = new Set([
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
- *  the server rig's, the batch stream rig's, the hydrate drain rig's, the page retry rig's, the page lookup rig's, the router rig's, the devtools dock rig's, the
+ *  the server rig's, the batch stream rig's, the hydrate drain rig's, the page retry rig's, the island code load rig's, the page lookup rig's, the router rig's, the devtools dock rig's, the
  *  federation rig's, the flags rig's, the image build end rig's, the content collection rig's, the
  *  stored page rig's, the tag index rig's and the late stream rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
@@ -293,6 +302,7 @@ function formal_rig_input(f: string): boolean {
 		BATCH_RIG_CODE.has(f) ||
 		HYDRATE_RIG_CODE.has(f) ||
 		PAGE_RETRY_RIG_CODE.has(f) ||
+		ISLAND_CODE_LOAD_RIG_CODE.has(f) ||
 		PAGE_LOOKUP_RIG_CODE.has(f) ||
 		ROUTER_RIG_CODE.has(f) ||
 		DEVTOOLS_RIG_CODE.has(f) ||

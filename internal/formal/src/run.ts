@@ -252,6 +252,7 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	},
 	LiveTick: { Addresses: { whole: 2 }, MaxData: 2, MaxStamps: 3, MaxVisits: 2, MaxIslands: 1 },
 	PageRetry: { N: 3, Attempts: 3, Budget: 2 },
+	IslandCodeLoad: { N: 2, MaxAsks: 2, Rounds: 2, MaxDeploys: 2 },
 	HydrateDrain: { N: 2 },
 	PageLookup: { N: 3, Max: 2 },
 	KeptFacts: { Visitors: { whole: 2 }, Writers: { whole: 2 }, MaxWrites: 1, MaxViews: 1, Keep: 2 },
