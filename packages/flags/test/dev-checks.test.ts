@@ -29,6 +29,16 @@ describe('flags_schedule_in_rule (§7.4)', () => {
 		expect(said().match(/flags_schedule_in_rule/g)).toHaveLength(1);
 	});
 
+	test('a rule that turns on at a date says flags_schedule_in_rule too', async () => {
+		const said = warnings();
+		const flags = defineFlags({ id: 'clock-on', adapters: [] });
+		const start = Date.parse('2020-01-01T00:00Z');
+		const sale = flags.flag('sale', (c) => c.now >= start);
+		const t = testRequest(flags, { browser: 'browser-1' });
+		await flags.read(t.event, { sale });
+		expect(said().match(/flags_schedule_in_rule/g)).toHaveLength(1);
+	});
+
 	test('a rule that does not read the clock says nothing', async () => {
 		const said = warnings();
 		const flags = defineFlags({ id: 'noclock', adapters: [] });

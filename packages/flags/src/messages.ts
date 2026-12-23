@@ -13,8 +13,7 @@ import {
 	type MessagesOf
 } from '@ogygia/core/internal/messages';
 
-/** The rule `flags_name_invalid` names, by what broke it. */
-const NAME_RULES: Readonly<Record<string, string>> = {
+const NAME_INVALID_RULE_BY_PART: Readonly<Record<string, string>> = {
 	name: 'a declared name is lowercase [a-z0-9@._/-], at most 96 characters, its namespace included',
 	namespace: 'a namespace is lowercase [a-z0-9@._/-], at most 64 characters',
 	'assignment name': 'an assignment name is [A-Za-z0-9_.:@/-], at most 96 characters',
@@ -171,7 +170,7 @@ export const FLAGS_ERRORS = {
 	},
 	flags_name_invalid: {
 		text: (a: { what: string; value: string }): string =>
-			`flags: the ${a.what} ${JSON.stringify(a.value)} is invalid: ${NAME_RULES[a.what] ?? 'see the page for each rule'}.`,
+			`flags: the ${a.what} ${JSON.stringify(a.value)} is invalid: ${NAME_INVALID_RULE_BY_PART[a.what] ?? 'see the page for each rule'}.`,
 		details: (): string => prose`
 			Each value an instance writes into \`og-a\`, \`og-vary\`, query strings or a response header has a rule:
 

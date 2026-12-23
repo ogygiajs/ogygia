@@ -11,6 +11,8 @@
  * owners recompute the carried varies from the hop (core's visitor of a forward is the claims), and
  * its document reports what its render read (`FragmentDocument.reads`), which the shell notes into
  * its own read set.
+ *
+ * @packageDocumentation
  */
 import { say } from '@ogygia/machine';
 import type { ServerApp } from '@ogygia/core/plugin';
@@ -70,9 +72,7 @@ export function reads_back(
 	return out;
 }
 
-/** Core's own owners, whose varies no declaration carries (a cookie, a header, the visitor, the
- *  browser id): a fragment that reads one is per visitor, and no warning names it. */
-const CORE_PREFIXES = ['cookie:', 'header:', 'visitor:', 'browser:'] as const;
+const CORE_OWNER_PREFIXES = ['cookie:', 'header:', 'visitor:', 'browser:'] as const;
 
 const undeclared = say();
 
@@ -93,7 +93,7 @@ export function note_reads(
 		if (
 			import.meta.env?.DEV &&
 			!(name in carried) &&
-			!CORE_PREFIXES.some((prefix) => name.startsWith(prefix))
+			!CORE_OWNER_PREFIXES.some((prefix) => name.startsWith(prefix))
 		)
 			undeclared.once(`${peer}\n${name}`, () =>
 				warn('federation_read_undeclared', { peer, vary: name })

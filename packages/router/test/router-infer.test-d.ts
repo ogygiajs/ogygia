@@ -248,5 +248,6 @@ expect_type<Equal<Params<'/report/[id].json'>, { id: string }>>(true);
 expect_type<Equal<Params<'/about'>, {}>>(true);
 
 // A router with layouts is a `Router`: what takes any router (federation's `expose`) takes it.
+// (`Router`'s own table, `RouteTable`, has no route of its own: its string index is no endpoint.)
 import type { Router } from '../src/index.ts';
 expect_type<typeof app extends Router ? true : false>(true);

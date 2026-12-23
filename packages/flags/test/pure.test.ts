@@ -115,6 +115,39 @@ describe('@ogygia/flags/pure', () => {
 		}
 	});
 
+	test('raising traffic adds visitors without moving anyone already in, and those in spread over every arm', () => {
+		const at = (traffic: number): Decl => ({
+			instance: 'main',
+			name: 'hero',
+			kind: 'variant',
+			variants: ['control', 'a', 'b'],
+			shape: { t: 'weights', w: [3400, 3300, 3300] },
+			revision: 0,
+			sticky: false,
+			identity: 'browser',
+			held_scope: true,
+			pure: true,
+			keep: 'none',
+			traffic
+		});
+		const [low, high] = [at(20), at(60)];
+		let joined = 0;
+		const arms = new Set<string>();
+		for (let i = 0; i < 5000; i++) {
+			const key = `k${i}`;
+			const before = floor(low, { key, now: 0 }, null);
+			const after = floor(high, { key, now: 0 }, null);
+			if (before.by === 'traffic') {
+				if (after.by !== 'traffic') joined++;
+				continue;
+			}
+			arms.add(before.variant);
+			expect(after, key).toEqual(before);
+		}
+		expect(joined).toBeGreaterThan(0);
+		expect([...arms].sort()).toEqual(['a', 'b', 'control']);
+	});
+
 	test('an empty key reads control, outside the schedule too', () => {
 		const p: FlagProgram = {
 			kind: 'flags',

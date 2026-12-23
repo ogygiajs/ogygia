@@ -454,8 +454,6 @@ const same_variant = (a: Entry, b: Entry): boolean =>
 	a.vary.length === b.vary.length &&
 	a.vary.every((h, i) => h === b.vary[i] && a.varied[i] === b.varied[i]);
 
-/** The tags a copy keeps: those its profile's rules allow (in the alphabet, within the bytes),
- *  up to its count; out of the rules, dropped silently, as the real CDN would. */
 function kept_tags(profile: Profile, header: string | null): string[] {
 	const rules = profile.tagRules;
 	const tags = list(header);

@@ -106,8 +106,6 @@ export type MembersModule = {
 	readonly modules: Readonly<Record<string, () => Promise<unknown>>>;
 	readonly snapshot?: unknown;
 };
-/** The members module's import that `flags()` left in the app's code (`MEMBERS_KEY`); with no
- *  `flags()` in the Vite config there is none, and the load fails saying so. */
 function registered_members(): Promise<MembersModule> {
 	const load = (globalThis as Record<symbol, unknown>)[Symbol.for(MEMBERS_KEY)];
 	if (typeof load !== 'function')
@@ -121,8 +119,6 @@ export type MembersLoad =
 	| { readonly state: 'complete' }
 	| { readonly state: 'incomplete'; readonly pending: readonly string[] };
 
-/** Core's `READ`: a registered symbol, so this copy is core's own key without loading its server
- *  module. */
 const READ = Symbol.for('ogygia.read') as typeof CORE_READ;
 
 /** The instance behind a `Flags` value. */
@@ -310,8 +306,6 @@ export class FlagsInstance implements Inst {
 		);
 		this.owner = this.#make_owner();
 		this.scope.defer(() => this.#wiring?.close());
-		// "A dev check reports `flags_metric_untracked` at the end of a dev session for a declared
-		// metric that no `track` call named."
 		if (this.dev) this.scope.defer(() => this.#untracked());
 		defining()?.defer(() => this.scope.close());
 		for (const a of this.adapters) {
@@ -359,17 +353,15 @@ export class FlagsInstance implements Inst {
 	declare(d: Decl): void {
 		const had = this.decls.get(d.name);
 		if (had && !this.dev) fail('flags_name_taken', { name: d.name, id: this.id });
-		// a new name after every module the analysis found has run is from a module it missed (a dev
-		// edit that adds a member to a found module says it too, until the members module reloads)
-		if (!had && this.#members_built && LOADING.getStore() !== this)
+		const from_a_module_the_analysis_missed =
+			!had && this.#members_built && LOADING.getStore() !== this;
+		if (from_a_module_the_analysis_missed)
 			this.health.once(`unbuilt:${d.name}`, () => said('flags_member_unbuilt', { name: d.name }));
 		const p = purity(d, this.#vendor_handles);
 		d.pure = p.pure;
 		if (!p.pure) d.why = p.why;
 		d.keep = keep_of(d.sticky, p.pure);
 		if (d.kind !== 'assignment') d.program = program_of(d);
-		// "A layer makes its members mutually exclusive: each visitor has one lane in each layer, and
-		// a lane belongs to at most one member."
 		if (d.layer) {
 			const ranges = d.layer.decl.ranges;
 			const at = ranges.findIndex((r) => r.name === d.name);
@@ -385,7 +377,6 @@ export class FlagsInstance implements Inst {
 	session_of(event: { request: Request }): Session | null {
 		const app = this.#app;
 		if (!app) {
-			// dev throws at every read; production says it once per instance and answers the floor
 			if (is_dev()) said('flags_not_wired', { id: this.id });
 			this.health.once('not-wired', () => said('flags_not_wired', { id: this.id }));
 			return null;
@@ -430,7 +421,6 @@ export class FlagsInstance implements Inst {
 					for (const [id] of entries) pending.add(id);
 					await Promise.all(
 						entries.map(async ([id, load]) => {
-							// A module that throws has settled: its own error is the app's, said here.
 							await load().catch((e: unknown) =>
 								this.health.once(`members:${id}`, () =>
 									warn('flags_adapter_failed', { adapter: `members module ${id}` }, e)
@@ -586,21 +576,20 @@ export class FlagsInstance implements Inst {
 			get cookies() {
 				return cookies();
 			},
-			// (core names a vary in full: this owner's prefix, then the flag's name)
 			recompute: (request, vary) => {
-				const name = this.#own(vary);
+				const name = this.#flag_name_of(vary);
 				return name === undefined ? undefined : this.#recompute(request, name);
 			},
 			carrier: (vary) => {
-				const name = this.#own(vary);
+				const name = this.#flag_name_of(vary);
 				return name === undefined ? undefined : this.#carrier(name);
 			},
 			changesAt: (vary) => {
-				const name = this.#own(vary);
+				const name = this.#flag_name_of(vary);
 				return name === undefined ? undefined : this.#changes_at(name);
 			},
 			inputs: (vary, value) => {
-				const name = this.#own(vary);
+				const name = this.#flag_name_of(vary);
 				return name === undefined ? undefined : this.#inputs(name, value);
 			},
 			get bypass() {
@@ -614,7 +603,7 @@ export class FlagsInstance implements Inst {
 	}
 
 	/** The flag's name (with `~v` for its payload) of a vary this instance owns. */
-	#own(vary: string): string | undefined {
+	#flag_name_of(vary: string): string | undefined {
 		return vary.startsWith(this.prefix) ? vary.slice(this.prefix.length) : undefined;
 	}
 
@@ -631,7 +620,6 @@ export class FlagsInstance implements Inst {
 			if (!spec?.sticky || payload) return undefined;
 			const e = s.jar()?.entry(base);
 			if (!e || e.revision !== spec.revision) return undefined;
-			// (the entry is the decision a store hit or an edge hit exposes, as a render's read would)
 			s.entry_decision(base, e.variant, spec.revision);
 			return e.variant;
 		}
@@ -755,7 +743,7 @@ export class FlagsInstance implements Inst {
 		const listed: string[] = [];
 		const desc: string[] = [];
 		for (const [vary, value] of varies) {
-			const name = this.#own(vary);
+			const name = this.#flag_name_of(vary);
 			if (name === undefined || name.endsWith('~v')) continue;
 			const d = s?.peek(name);
 			const variant = value ?? d?.variant;
@@ -810,8 +798,6 @@ export class FlagsInstance implements Inst {
 	#exposures(view: View, varies: ReadonlyMap<string, string | null>): void {
 		const app = this.#app;
 		if (!app) return;
-		// (an edge hit from a CDN log has the session its ingest's recompute made: the synthetic
-		// request's chain, whose id is the record's and whose browser id is the logged `og-vid`)
 		const s = this.#sessions.get(app.requestOrigin(view.request).root);
 		if (!s || s.kind === 'stranger') return;
 		for (const [vary] of varies) {
@@ -1130,8 +1116,6 @@ function records(by: Decision['by']): boolean {
 	].includes(by);
 }
 
-/** How a sticky member is kept: "A pure decision is never recorded: its stickiness comes from
- *  `og-vid`." */
 function keep_of(sticky: boolean, pure: boolean): Keep {
 	if (!sticky) return 'none';
 	return pure ? 'hash' : 'record';
@@ -1216,14 +1200,12 @@ function info_of(d: Decl): FlagInfo {
 	});
 }
 
-/** The split's weights, in hundredths, by variant. */
 function weights_of(d: Decl): { weights?: readonly number[] } {
 	if (d.shape.t === 'weights') return { weights: Object.freeze([...d.shape.w]) };
 	if (d.shape.t === 'rollout') return { weights: Object.freeze([10_000 - d.shape.at, d.shape.at]) };
 	return {};
 }
 
-/** The holdouts in `d`'s scope: the instance's, then its layer's. */
 function holdouts_info(d: Decl): { holdouts?: FlagInfo['holdouts'] } {
 	const out: { of: string; pct: number; revision: number }[] = [];
 	if (d.holdout) out.push({ of: d.instance, ...d.holdout });

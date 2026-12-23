@@ -45,10 +45,9 @@ export const MEMO_MAX = 4096;
 /** Default `budget` (§4.1). */
 export const BUDGET_MS = 400;
 const DECIDE_TIMEOUT_MS = 200;
-/** The instants a dev clock probe asks a member's functions at (§7.4): the epoch and the last
- *  millisecond of year 9999, so a function that compares the clock with any date answers
- *  otherwise at one of them. */
-const CLOCK_PROBES: readonly number[] = [0, 253_402_300_799_999];
+const EPOCH = 0;
+const LAST_MS_OF_9999 = 253_402_300_799_999;
+const CLOCK_PROBES: readonly number[] = [EPOCH, LAST_MS_OF_9999];
 const CONTEXT_TIMEOUT_MS = 150;
 const BATCH_MAX = 100;
 
@@ -247,9 +246,6 @@ export class Session {
 		if (!had) this.decls.set(d.name, d);
 		const r = await this.#memo.get({ name: d.name, decl: d });
 		if (r === STALE) return this.floor_only(d);
-		// (the view's exposure names the chain's identity: read it with the decision, as the page
-		// renders, so an `og-vid` minted for it leaves with the answer; a forced or scheduled
-		// decision never reads it itself)
 		this.identity();
 		return r as Decision;
 	}
@@ -488,8 +484,6 @@ export class Session {
 			if (kind === 'overrides' || kind === 'carried') continue;
 			const dc = (a as { decide?: LocalDecide<never> | RemoteDecide<never> }).decide;
 			if (!dc) continue;
-			// "A stored entry never answers for a held visitor." "A holdout wins over a stored entry: no
-			// path but an override, a carried value or a vendor's answer gives a held visitor a treatment."
 			if (kind === 'stored' && (d.keep !== 'record' || held)) {
 				trail?.push({ adapter: a.name, outcome: 'not-handled' });
 				continue;
