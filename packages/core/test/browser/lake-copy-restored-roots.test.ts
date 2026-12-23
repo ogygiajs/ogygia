@@ -202,3 +202,75 @@ test("a closed declarative shadow root in a lake refresh's answer is said once, 
 	expect(shown.querySelector('x-shut'), 'the remount paints the kept copy').not.toBeNull();
 	expect(said.length, 'nothing more said').toBe(1);
 });
+
+/** Every fetch waits in the returned list for the test to answer it. */
+function held_fetches(): ((r: Response) => void)[] {
+	const out: ((r: Response) => void)[] = [];
+	window.fetch = () =>
+		new Promise<Response>((resolve, fail) => {
+			out.push(resolve);
+			hung.push(fail);
+		});
+	return out;
+}
+
+test("a stored page's swr lake whose refresh answers a restored host with another restored host in its shadow tree: the remount paints both roots styled", async () => {
+	// (two restored hosts, the inner one in the outer one's server tree, as the restorer reads them)
+	const markup = `${SHEET}<template data-og-head="lake-inner.shadow">i{color:rgb(0, 0, 255)}</template><lake-outer og-h="1" og-shadow="lake-card.shadow"><b>outer</b><lake-inner og-h="2" og-shadow="lake-inner.shadow"><i>inner</i><slot><!--og-c 2.0 t--> x </slot></lake-inner><slot><!--og-c 1.0 t--> hi </slot></lake-outer>`;
+	const out = held_fetches();
+	const meta = document.createElement('meta');
+	meta.name = 'ogygia-stored';
+	document.head.append(meta);
+	const lake = (inner: string) =>
+		`<ogygia-region wake="none" remount="swr" when="load" entry="lake-restored-nested" endpoint="${ENDPOINT}">${inner}</ogygia-region>`;
+	document.body.innerHTML = lake('<p>stored</p>');
+	subscribe_realms(realms);
+	bootDev(realms);
+	await expect.poll(() => out.length, { timeout: 5_000 }).toBe(1);
+	out[0](html_response(markup, ENDPOINT));
+	const page = document.querySelector('ogygia-region')!;
+	await expect.poll(() => page.hasAttribute('data-revalidated'), { timeout: 5_000 }).toBe(true);
+	const live = page.querySelector('lake-outer')!.shadowRoot!;
+	expect(live.adoptedStyleSheets.length, 'the live outer root adopts its sheet').toBe(1);
+	expect(
+		live.querySelector('lake-inner')?.shadowRoot?.adoptedStyleSheets.length,
+		'the live inner root adopts its sheet'
+	).toBe(1);
+
+	const shown = await remount(lake(''));
+	await expect.poll(() => out.length, { timeout: 5_000 }).toBe(2);
+	const outer = shown.querySelector('lake-outer')!.shadowRoot!;
+	expect(outer.adoptedStyleSheets.length, 'the repainted outer root is styled').toBe(1);
+	const inner = outer.querySelector('lake-inner')!.shadowRoot!;
+	expect(inner.querySelector('i')?.textContent, 'the repainted inner root is there').toBe('inner');
+	expect(inner.adoptedStyleSheets.length, 'the repainted inner root is styled').toBe(1);
+});
+
+test('a cache lake whose copy expired and was fetched again with on-expire="fetch" paints the answer’s restored root styled at its next remount', async () => {
+	const tag = 'lake-expired-card';
+	const markup = await restorable(tag);
+	const out = held_fetches();
+	const lake = (inner: string) =>
+		`<ogygia-region wake="none" remount="cache" on-expire="fetch" max-age="400" when="load" entry="lake-restored-expired" endpoint="${ENDPOINT}">${inner}</ogygia-region>`;
+	document.body.innerHTML = lake('<p>server</p>');
+	subscribe_realms(realms);
+	bootDev(realms);
+	// the copy of the first markup outlives its max-age: the remount fetches the lake again
+	await new Promise((r) => setTimeout(r, 500));
+	const fetched = await remount(lake(''));
+	await expect.poll(() => out.length, { timeout: 5_000 }).toBe(1);
+	out[0](html_response(markup, ENDPOINT));
+	await expect.poll(() => fetched.hasAttribute('data-revalidated'), { timeout: 5_000 }).toBe(true);
+	expect(fetched.querySelector(tag)?.shadowRoot?.adoptedStyleSheets.length, 'the live root').toBe(
+		1
+	);
+
+	// the answer's copy is fresh: the next remount paints it from the cache, fetching nothing
+	const shown = await remount(lake(''));
+	const host = shown.querySelector(tag)!;
+	expect(host?.shadowRoot?.querySelector('b')?.textContent, 'the remount paints the root').toBe(
+		'server'
+	);
+	expect(host.shadowRoot!.adoptedStyleSheets.length, 'the repainted root is styled').toBe(1);
+	expect(out.length, 'the fresh copy is painted, not fetched').toBe(1);
+});
