@@ -410,7 +410,7 @@ export class Collection<
 		const follow = this.#source.live && this.#life.now === visit;
 		if (bug('late_subscribe')) {
 			await this.#reload(visit);
-			// oxlint-disable-next-line ogygia/no-silent-failures -- the planted bug late_subscribe: it subscribes after the read, as the plant did
+			// oxlint-disable-next-line ogygia/no-silent-failures -- the plant late_subscribe: it subscribes after the read, as the plant did
 			if (follow) void this.#follow(visit, () => Promise.resolve(), 0);
 		} else await (follow ? this.#follow(visit, () => this.#reload(visit), 0) : this.#reload(visit));
 	}
@@ -497,7 +497,7 @@ export class Collection<
 		const wait = backoffAfter(LIVE_RECONNECT, attempt + 1);
 		// (only ever called in that visit; a server shutting down does not wait for a reconnect)
 		if (bug('dispose_keeps_retry'))
-			// oxlint-disable-next-line ogygia/ports, ogygia/owned-effects -- the planted bug dispose_keeps_retry: a raw timer the dispose does not clear
+			// oxlint-disable-next-line ogygia/ports, ogygia/owned-effects -- the plant dispose_keeps_retry: a raw timer the dispose does not clear
 			setTimeout(() => {
 				void this.#follow(visit, () => this.#reload(visit, true), attempt + 1, true).catch(ignore);
 			}, wait);
