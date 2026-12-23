@@ -13,8 +13,12 @@ import {
 beforeAll(rig_setup);
 afterAll(rig_teardown);
 
+/** The rig's plan, drawn once for the file's tests. */
+let drawn: Plan | null = null;
+const plan_of = (): Plan => (drawn ??= rig_plan(NAME) as unknown as Plan);
+
 it('a page’s freshness at origin and at the edge takes every step of the design PageFresh at the rig’s sizes, compared with the design after each', async () => {
-	const plan = rig_plan(NAME) as unknown as Plan;
+	const plan = plan_of();
 	expect(plan.walks.length).toBeGreaterThan(0);
 	expect(await walks(plan, true)).toEqual([]);
 }, 1_200_000);
@@ -58,7 +62,7 @@ const LOADED = [
 
 for (const loaded of LOADED)
 	it(`on a busy threadpool, ${loaded.what}`, async () => {
-		const plan = rig_plan(NAME) as unknown as Plan;
+		const plan = plan_of();
 		const name = (s: ReturnType<typeof step_of>) =>
 			s.kind === 'mode' ? `mode ${s.m}` : 'p' in s ? `${s.kind} ${s.p}` : s.kind;
 		const want = loaded.steps.join(';');
