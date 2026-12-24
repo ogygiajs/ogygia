@@ -21,7 +21,7 @@ export function note_closed_roots(inert: ParentNode, parsed: ParentNode): void {
 			note_closed_roots(consumed.content, parsed.shadowRoot);
 		} else {
 			if (parsed.shadowRoot) return;
-			if (!consumed.hasAttribute('shadowrootclonable')) (closed ??= new WeakSet()).add(parsed);
+			if (!consumed.hasAttribute('shadowrootclonable')) note_closed_host(parsed);
 		}
 	}
 	let real = parsed.firstElementChild;
@@ -33,7 +33,13 @@ export function note_closed_roots(inert: ParentNode, parsed: ParentNode): void {
 	}
 }
 
-/** True when `host` is one {@link note_closed_roots} noted: a copy of it has lost its root. */
+/** Notes `host`: a copy of it has lost its closed root. A copy of a noted host is noted too, since
+ *  it has no root to copy. */
+export function note_closed_host(host: Element): void {
+	(closed ??= new WeakSet()).add(host);
+}
+
+/** True when `host` is one {@link note_closed_host} noted: a copy of it has lost its root. */
 export function closed_root_lost(host: Element): boolean {
 	return closed !== null && closed.has(host);
 }
