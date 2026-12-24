@@ -1,0 +1,82 @@
+bug: discard_oldest_first
+in: src/stage.ts
+model: stage
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  aborts request 1
+  calls step("d1")
+  calls step("d2")
+  call 4 (close) returns undefined
+spec:
+  calls step("d2")
+  calls step("d1")
+  aborts its request 1
+  call 4 (close) returns undefined
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]'
+1. user: make
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]'
+2. user: give · picks false
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":1,"steps":[{"id":"d1","throws":false}],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]'
+3. user: give · picks false
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":1,"steps":[{"id":"d1","throws":false}],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":2,"steps":[{"id":"d1","throws":false},{"id":"d2","throws":false}],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]'
+4. user: close
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":2,"steps":[{"id":"d1","throws":false},{"id":"d2","throws":false}],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]' -> 'failed'

@@ -1,0 +1,54 @@
+bug: free_any
+in: src/lock.ts
+model: lock
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 3 (free) returns true
+spec:
+  call 3 (free) returns false
+
+0. start
+   spec: 'calls=[]
+handed=[]
+--
+s={"holder":0,"minted":0}
+generators=[]
+locals=[]
+rules=[false,false]'
+1. user: take
+   spec: 'calls=[]
+handed=[]
+--
+s={"holder":0,"minted":0}
+generators=[]
+locals=[]
+rules=[false,false]' -> 'calls=[]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[]
+locals=[]
+rules=[false,false]'
+2. user: seize
+   spec: 'calls=[]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[]
+locals=[]
+rules=[false,false]' -> 'calls=[]
+handed=[false,false]
+--
+s={"holder":2,"minted":2}
+generators=[]
+locals=[]
+rules=[false,false]'
+3. user: free · picks 'value 1 handed out'
+   spec: 'calls=[]
+handed=[false,false]
+--
+s={"holder":2,"minted":2}
+generators=[]
+locals=[]
+rules=[false,false]' -> 'failed'

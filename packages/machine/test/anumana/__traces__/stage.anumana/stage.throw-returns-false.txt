@@ -1,0 +1,66 @@
+bug: throw_returns_false
+in: src/stage.ts
+model: stage
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  calls commit("v")
+  calls step("u2")
+  calls step("u1")
+  call 2 (commit) returns false
+spec:
+  calls commit("v")
+  calls step("u2")
+  calls step("u1")
+  call 2 (commit) throws any
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]'
+1. user: make
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]'
+2. world: net: the answer to GET /build · picks result 'arrives', '"v"'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"built","given":0,"steps":[],"ready":"v","owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]'
+3. user: commit · picks 'throws'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"built","given":0,"steps":[],"ready":"v","owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'

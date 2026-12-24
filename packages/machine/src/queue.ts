@@ -43,6 +43,7 @@
  * The queue keeps the jobs themselves, in the order pushed: no record per job. A start that pushes,
  * cancels or releases runs inside the drain safely: each start takes its job out of the line first.
  */
+import { bug } from 'anumana/code';
 import { machine_error, report_thrown } from './messages.ts';
 import { clock } from './ports.ts';
 import { Life, MAX_TIMEOUT_MS, type Scope } from './scope.ts';
@@ -163,8 +164,10 @@ abstract class Line<J> implements Queue<J> {
 
 	push(job: J, deadline = Infinity): void {
 		if (this._owner?._closed) return this._stale_job(job);
-		this._jobs.push(job);
-		this._deadlines.push(deadline);
+		if (bug('push_off_line') ? this._holding < this._max : true) {
+			this._jobs.push(job);
+			this._deadlines.push(deadline);
+		}
 		this._waiting++;
 		if (deadline !== Infinity) this.#timed++;
 		try {
@@ -177,6 +180,11 @@ abstract class Line<J> implements Queue<J> {
 	cancel(job: J): void {
 		const at = this._jobs.indexOf(job, this._head);
 		if (at !== -1) this._leave(at);
+		else if (bug('cancel_started') && this._holding > 0) {
+			this._holding--;
+			this._stale_job(job);
+			this._drain();
+		}
 	}
 
 	recheck(): void {
@@ -190,7 +198,7 @@ abstract class Line<J> implements Queue<J> {
 	/** The job at `at` leaves while it waits: stale. */
 	protected _leave(at: number): void {
 		const job = this._jobs[at] as J;
-		this._jobs[at] = GONE;
+		if (!bug('cancel_keeps_place_in_line')) this._jobs[at] = GONE;
 		this._waiting--;
 		if (this._deadlines[at] !== Infinity) this._untime();
 		this._stale_job(job);
@@ -219,7 +227,8 @@ abstract class Line<J> implements Queue<J> {
 		this.#armed_at = at;
 		const timers = (this.#timers ??= this._owner === null ? new Life() : this._owner.child());
 		const ms = Math.min(MAX_TIMEOUT_MS, Math.max(0, at - this._now()));
-		(this.#disarm = timers.child()).later(() => this.#expire(), ms);
+		if (bug('timer_never_fires')) this.#disarm = timers.child();
+		else (this.#disarm = timers.child()).later(() => this.#expire(), ms);
 	}
 
 	/** The deadlines that came: those jobs are stale; the timer goes on to the next one. */
@@ -247,7 +256,9 @@ abstract class Line<J> implements Queue<J> {
 		}
 		for (const job of picked) {
 			const at = this._jobs.indexOf(job, this._head);
-			if (at !== -1) this._leave(at);
+			if (at === -1) continue;
+			if (bug('close_keeps_line')) this._stale_job(job);
+			else this._leave(at);
 		}
 	}
 }
@@ -257,10 +268,11 @@ class PlainLine<J> extends Line<J> {
 		const place = {
 			held: true,
 			release: () => {
-				if (!place.held) return;
+				if (bug('release_twice') ? false : !place.held) return;
+				if (bug('release_refused_while_waited') ? this._waiting > 0 : false) return;
 				place.held = false;
-				this._holding--;
-				this._drain();
+				if (bug('release_keeps_place') ? this._waiting > 0 : true) this._holding--;
+				if (!bug('release_no_handoff')) this._drain();
 			}
 		};
 		return place;
@@ -269,6 +281,16 @@ class PlainLine<J> extends Line<J> {
 	protected _drain(): void {
 		if (this._owner?._closed) return;
 		while (this._holding < this._max && this._head < this._jobs.length) {
+			if (bug('lifo')) {
+				let last = this._jobs.length - 1;
+				while (last > this._head && this._jobs[last] === GONE) last--;
+				const j = this._jobs[last];
+				const d = this._deadlines[last];
+				this._jobs[last] = this._jobs[this._head];
+				this._deadlines[last] = this._deadlines[this._head];
+				this._jobs[this._head] = j;
+				this._deadlines[this._head] = d;
+			}
 			const at = this._head++;
 			const job = this._jobs[at];
 			if (job === GONE) continue;
@@ -277,7 +299,7 @@ class PlainLine<J> extends Line<J> {
 			this._waiting--;
 			if (deadline !== Infinity) {
 				this._untime();
-				if (deadline <= this._now()) {
+				if (!bug('release_starts_due') && deadline <= this._now()) {
 					this._stale_job(job);
 					continue;
 				}
@@ -287,11 +309,13 @@ class PlainLine<J> extends Line<J> {
 			try {
 				this._start(job, place);
 			} catch (error) {
-				report_thrown('machine_queue_start_failed', { name: this._name }, error);
-				if (place.held) {
+				if (!bug('throw_quiet'))
+					report_thrown('machine_queue_start_failed', { name: this._name }, error);
+				if (!bug('throw_keeps_place') && place.held) {
 					place.held = false;
 					this._holding--;
 				}
+				if (bug('throw_stops_line')) break;
 			}
 		}
 		this._compact();

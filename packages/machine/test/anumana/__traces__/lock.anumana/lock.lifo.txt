@@ -1,0 +1,70 @@
+bug: lifo
+in: src/lock.ts
+model: lock
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 4 (free) returns true
+  call 3 (acquire) resolves 2
+spec:
+  call 2 (acquire) resolves ref token:2
+  call 4 (free) returns true
+
+0. start
+   spec: 'calls=[]
+handed=[]
+--
+s={"holder":0,"minted":0}
+generators=[]
+locals=[]
+rules=[false,false]'
+1. user: take
+   spec: 'calls=[]
+handed=[]
+--
+s={"holder":0,"minted":0}
+generators=[]
+locals=[]
+rules=[false,false]' -> 'calls=[]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[]
+locals=[]
+rules=[false,false]'
+2. user: acquire
+   spec: 'calls=[]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[]
+locals=[]
+rules=[false,false]' -> 'calls=[["acquire",false]]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[{"name":"acquire","call":call 0,"at":"25:4","waits":"park"}]
+locals=[{"s":@s,"_signal":signal}]
+rules=[false,false]'
+3. user: acquire
+   spec: 'calls=[["acquire",false]]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[{"name":"acquire","call":call 0,"at":"25:4","waits":"park"}]
+locals=[{"s":@s,"_signal":signal}]
+rules=[false,false]' -> 'calls=[["acquire",false],["acquire",false]]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[{"name":"acquire","call":call 0,"at":"25:4","waits":"park"},{"name":"acquire","call":call 1,"at":"25:4","waits":"park"}]
+locals=[{"s":@s,"_signal":signal},{"s":@s,"_signal":signal}]
+rules=[false,false]'
+4. user: free · picks 'value 1 handed out'
+   spec: 'calls=[["acquire",false],["acquire",false]]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[{"name":"acquire","call":call 0,"at":"25:4","waits":"park"},{"name":"acquire","call":call 1,"at":"25:4","waits":"park"}]
+locals=[{"s":@s,"_signal":signal},{"s":@s,"_signal":signal}]
+rules=[false,false]' -> 'failed'

@@ -1,0 +1,40 @@
+bug: take_while_held
+in: src/lock.ts
+model: lock
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 2 (take) returns 2
+spec:
+  call 2 (take) returns null
+
+0. start
+   spec: 'calls=[]
+handed=[]
+--
+s={"holder":0,"minted":0}
+generators=[]
+locals=[]
+rules=[false,false]'
+1. user: take
+   spec: 'calls=[]
+handed=[]
+--
+s={"holder":0,"minted":0}
+generators=[]
+locals=[]
+rules=[false,false]' -> 'calls=[]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[]
+locals=[]
+rules=[false,false]'
+2. user: take
+   spec: 'calls=[]
+handed=[false]
+--
+s={"holder":1,"minted":1}
+generators=[]
+locals=[]
+rules=[false,false]' -> 'failed'

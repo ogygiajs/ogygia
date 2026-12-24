@@ -1,0 +1,62 @@
+bug: cancel_keeps_place_in_line
+in: src/queue.ts
+model: queue
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  timer 1 fires
+  calls stale("j2")
+  sets a timer of 1 ms
+spec:
+  calls stale("j2")
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"pushed":0,"line":[],"holding":[],"started":[],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]'
+1. user: push · picks false, false
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"pushed":0,"line":[],"holding":[],"started":[],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[1,0]
+--
+s={"pushed":1,"line":[],"holding":["j1"],"started":["j1"],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]'
+2. user: push · picks true, false
+   spec: 'calls=[]
+handed=[]
+each=[1,0]
+--
+s={"pushed":1,"line":[],"holding":["j1"],"started":["j1"],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[2,0]
+--
+s={"pushed":2,"line":[{"n":"j2","throws":false,"due":10}],"holding":["j1"],"started":["j1"],"closed":false,"timer":process 0}
+generators=[{"name":"deadline","call":null,"at":"77:2","waits":"timer 0"}]
+locals=[{"s":@s,"ms":10}]
+rules=[]'
+3. world: clock: setTimeout 10ms
+   spec: 'calls=[]
+handed=[]
+each=[2,0]
+--
+s={"pushed":2,"line":[{"n":"j2","throws":false,"due":10}],"holding":["j1"],"started":["j1"],"closed":false,"timer":process 0}
+generators=[{"name":"deadline","call":null,"at":"77:2","waits":"timer 0"}]
+locals=[{"s":@s,"ms":10}]
+rules=[]' -> 'failed'
