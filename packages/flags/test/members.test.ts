@@ -47,6 +47,16 @@ test('a declaring module that throws settles the members load, and a read still 
 	await t.end();
 });
 
+test('a members module that fails to load is said as flags_adapter_failed, and the load stays incomplete', async () => {
+	const flags = instance(async () => {
+		throw new Error('the members module did not build');
+	});
+	expect(await instance_of(flags).members()).toEqual({ state: 'incomplete', pending: [] });
+	expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).toMatch(
+		/"members module"[\s\S]*flags_adapter_failed/
+	);
+});
+
 test('a session decides every read under the members load it started, and the next session loads again', async () => {
 	let loads = 0;
 	const flags = instance(async () => {
@@ -85,7 +95,7 @@ test('a session that ends while its members load is out decides its read at once
 	await vi.advanceTimersByTimeAsync(0);
 	expect(loads).toBe(1);
 	await t.end();
-	expect((await read).z).toBeDefined();
+	expect((await read).z).toMatchObject({ name: 'z', recomputable: false });
 	const next = testRequest(flags, { browser: 'browser-1' });
 	const later = flags.decisions(next.event, { z: z as never });
 	await vi.advanceTimersByTimeAsync(MEMBERS_BOUND_MS);
