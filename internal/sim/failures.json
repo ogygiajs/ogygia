@@ -117,11 +117,6 @@
 			"how": "the timing entry of a download never comes (WebKit gives a dropped one none): the wait for it runs out on this timer and the import reads as one with no response"
 		},
 		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > doc > reject:0",
-			"point": "federation.doc-stale",
-			"how": "a kept peer document reads as stale: it is served while one fresh flight refreshes it, and this handler keeps that refresh quiet when it fails (with a drop or down fault on the same run)"
-		},
-		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > fetch_html > throw:0",
 			"point": "hole.fetch-lost",
 			"how": "the point itself: a failed fetch thrown in the try, as a dropped request's answer",
@@ -1438,6 +1433,12 @@
 			"name": "left before the batch answers: the batch is cancelled in the network, nothing written"
 		},
 		{
+			"site": "packages/core/src/early-holes.ts > viewed_fetch > fetch:0",
+			"reason": "an early hole's request with views on that fails in the network: proved by hand: its failure made never to settle turns the test red in every browser, twice",
+			"test": "packages/core/test/browser/views.test.ts",
+			"name": "a hole the head starts whose request fails hands that failure to the hole that joins it"
+		},
+		{
 			"site": "packages/core/src/runtime/frame-store.ts > fetch_frame > abort:0",
 			"reason": "a fetcher that answers after every caller left: the runtime's fetchers stop on their signal, so only one that does not (an app's or a plugin's) reaches it; proved: the write let through turns the test red",
 			"test": "packages/core/test/frame-store.test.ts",
@@ -1810,6 +1811,12 @@
 			"name": "a region whose address is another origin is not preloaded: no request goes out"
 		},
 		{
+			"site": "packages/core/src/runtime/hole-fetch.ts > start_hole > fetch:1",
+			"reason": "a hole's fetch with views on that fails in the network: proved by hand: its failure made a 504 answer turns the test red in every browser, twice",
+			"test": "packages/core/test/browser/views.test.ts",
+			"name": "a hole's fetch that fails in the network carries the view, and its failure is its caller's"
+		},
+		{
 			"site": "packages/core/src/runtime/import-again.ts > import_again > next > .catch:1",
 			"reason": "a dropped island download in a document a fault touched is set aside by the oracles; proved: the failed URL never noted turns the test red",
 			"test": "packages/core/test/browser/import-file-one-retry.test.ts",
@@ -1906,7 +1913,7 @@
 			"name": "recovered, and not: each once, with the identity and the location that failed"
 		},
 		{
-			"site": "packages/core/src/policies.ts > (module) > policy:8",
+			"site": "packages/core/src/policies.ts > (module) > policy:9",
 			"reason": "a page lookup's deadline (page_facts, 5 s): proved: a longer or no deadline turns the test red",
 			"test": "packages/core/test/render-page-bounded.test.ts",
 			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
@@ -2074,12 +2081,6 @@
 			"name": "a path whose percent-encoding does not decode is a 400, and the page is never rendered"
 		},
 		{
-			"site": "packages/core/src/server/region-response.ts > client_ip > catch:0",
-			"reason": "an adapter that cannot name the client: proved: its failure thrown instead of failing closed (429) turns the test red, twice (again where it moved from hooks.ts)",
-			"test": "packages/core/test/handle-failures.test.ts",
-			"name": "a batch from a client the adapter cannot name is a 429 (fail closed)"
-		},
-		{
 			"site": "packages/core/src/hooks.ts > owned > catch:0",
 			"reason": "a page whose render throws: proved: the request's owner left open turns the test red, twice",
 			"test": "packages/core/test/handle-failures.test.ts",
@@ -2110,10 +2111,16 @@
 			"name": "an answer whose headers cannot change goes out as a copy that names its route (a lookup that ran only some loads can trust it)"
 		},
 		{
-			"site": "packages/core/src/policies.ts > (module) > policy:7",
+			"site": "packages/core/src/policies.ts > (module) > policy:8",
 			"reason": "a hole refused for its server (region_other_build) is asked twice: proved: one try turns the test red in every browser",
 			"test": "packages/core/test/browser/hole-refused.test.ts",
 			"name": "a hole refused with sig twice keeps its fallback and says why, after two asks (#1752)"
+		},
+		{
+			"site": "packages/core/src/policies.ts > (module) > policy:7",
+			"reason": "an island file recovered during a rollover (rollover, 4 rounds): proved by hand: one round turns the test red in every browser, twice",
+			"test": "packages/core/test/browser/entry-location-rollover.test.ts",
+			"name": "a map that names the file that just failed is the old one: asked again, and wakes"
 		},
 		{
 			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > catch:1",
@@ -2186,6 +2193,12 @@
 			"reason": "the same leaving, read by the handle: proved: the STALE seed read as a shipped one turns the test red",
 			"test": "packages/core/test/page-seed-visitor-left.test.ts",
 			"name": "a router fetch whose visitor leaves while its load settles gets the document as Kit wrote it"
+		},
+		{
+			"site": "packages/core/src/hooks.ts > OgygiaHandle > constructor > throw:2",
+			"reason": "an owner handle written by hand: proved by hand: the throw removed turns the test red, twice",
+			"test": "packages/core/test/request-model-handle.test.ts",
+			"name": "an owner not made with ownerHandle is refused when the handle is made, naming its prefix"
 		},
 		{
 			"site": "packages/core/src/browser-half.ts > unmark_html_ranges > throw:0",
@@ -3166,24 +3179,6 @@
 			"name": "an ERRORED result is omitted, never throws the seed build"
 		},
 		{
-			"site": "packages/core/src/server/render-cache.ts > cached_render > catch:0",
-			"reason": "`catch (error) { report?.('none'); throw error; }`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/core/test/render-cache-claims.test.ts",
-			"name": "a cached hole whose render fails, as null or by throwing, reports none"
-		},
-		{
-			"site": "packages/core/src/server/render-cache.ts > cached_render > throw:0",
-			"reason": "`throw error;`: proved: the throw removed turns the test red, twice",
-			"test": "packages/core/test/render-cache-claims.test.ts",
-			"name": "a cached hole whose render fails, as null or by throwing, reports none"
-		},
-		{
-			"site": "packages/core/src/server/render-cache.ts > cached_render > stale:0",
-			"reason": "`r !== STALE`: proved: the STALE check made never true turns the test red, twice",
-			"test": "packages/core/test/render-cache.test.ts",
-			"name": "a flight from before a clear stores nothing: its caller renders again, joined by the next"
-		},
-		{
 			"site": "packages/core/src/server/signing-key.ts > configure_signing_secret > throw:0",
 			"reason": "`throw error;`: proved: the throw removed turns the test red, twice",
 			"test": "packages/core/test/signing-key.test.ts",
@@ -3622,6 +3617,12 @@
 			"name": "a lazy chunk that runs before the boot handed it its link says so loudly, by its code and the link"
 		},
 		{
+			"site": "packages/core/src/runtime/lazy-link.ts > view_link > throw:0",
+			"reason": "a view read from a link with none: proved by hand: the throw removed turns the test red, twice",
+			"test": "packages/core/test/lazy-link.test.ts",
+			"name": "a view read from a boot link that carries none (a build with views off) says so loudly"
+		},
+		{
 			"site": "packages/core/src/runtime/router-nav.ts > nav_link > throw:0",
 			"reason": "a test reaches its recovery path; the throw removed turns the test red",
 			"test": "packages/core/test/lazy-link.test.ts",
@@ -3904,28 +3905,16 @@
 			"name": "%s: a widget shows the card, a page read is a 502, and the code is said"
 		},
 		{
-			"site": "packages/federation/src/mount.ts > mount_fn > resolve_peer > throw:0",
-			"reason": "`throw new OgygiaError('federation_mount_no_peer', { via: typeof targe…`: proved: the throw removed turns the test red, twice",
-			"test": "packages/federation/test/router-when.test.ts",
-			"name": "a pick that yields a non-client throws loudly, naming the fix"
-		},
-		{
 			"site": "packages/federation/src/mount.ts > mount_fn > stream_slot > catch:0",
 			"reason": "`catch { yield FAILED; }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/federation/test/router-stream.test.ts",
 			"name": "a dead MFE yields the offline card AFTER the flush — first byte never waited"
 		},
 		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > doc > throw:0",
-			"reason": "`throw e;`: proved: the throw removed turns the test red, twice",
-			"test": "packages/federation/test/peer-answer-invalid.test.ts",
-			"name": "a page read: a 502 the page handles, and the code said"
-		},
-		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > doc > stale:0",
-			"reason": "`answer !== STALE`: proved: the STALE check made never true turns the test red, twice",
-			"test": "packages/federation/test/peer-flights.test.ts",
-			"name": "a thaw of the tags its answer carries: the waiting caller gets the page fetched again"
+			"site": "packages/federation/src/mount.ts > resolve_peer > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/federation/test/router-when.test.ts",
+			"name": "a Readable that gives no peer throws, naming the fix"
 		},
 		{
 			"site": "packages/federation/src/peer.ts > PeerHandle > answer > throw:1",
@@ -3989,25 +3978,25 @@
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:1",
-			"reason": "`throw this.#not_plain(`Cannot define a getter or setter (property: ${\u2026`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot define a getter or setter (property: ${…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "a getter defined over an existing field throws the membrane error and changes nothing"
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:2",
-			"reason": "`throw this.#not_plain(`Cannot define a read-only property (property: \u2026`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot define a read-only property (property: …`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "a %s define throws the membrane error and changes nothing"
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > admit_descriptor > throw:3",
-			"reason": "`throw this.#not_plain(`Cannot define a non-configurable property (pro\u2026`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot define a non-configurable property (pro…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "a %s define throws the membrane error and changes nothing"
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > StateMembrane > leaf > throw:0",
-			"reason": "`throw this.#not_plain(`Cannot detach a stored ArrayBuffer (${String(p)})\u2026`: transfer would detach the store's bytes from every view on them: proved: the throw removed turns the test red, twice",
+			"reason": "`throw this.#not_plain(`Cannot detach a stored ArrayBuffer (${String(p)})…`: transfer would detach the store's bytes from every view on them: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "transferring a stored ArrayBuffer throws the membrane error and leaves the store's bytes"
 		},
@@ -4031,7 +4020,7 @@
 		},
 		{
 			"site": "packages/federation/src/shared-state.ts > shut > refuse > throw:0",
-			"reason": "`throw new TypeError(`Cannot change a frozen copy of shared state '${name}'\u2026`: proved: the throw removed turns the test red, twice",
+			"reason": "`throw new TypeError(`Cannot change a frozen copy of shared state '${name}'…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/shared-state.test.ts",
 			"name": "%s written to get() throws and changes nothing"
 		},
@@ -5206,7 +5195,7 @@
 			"name": "the runtime hooks a client realm subscribes to are read from its file, and nothing else passes"
 		},
 		{
-			"site": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > routeConfig > throw:1",
+			"site": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > claim_route_config > throw:1",
 			"reason": "`throw new OgygiaError('route_config_key_claimed', { key, owner, plugi…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/compiler/test/plugins.test.ts",
 			"name": "a macro or a route config key two plugins both claim is refused, naming the first"
@@ -5302,7 +5291,7 @@
 			"name": "a dependency not installed and one whose manifest does not parse declare nothing"
 		},
 		{
-			"site": "packages/compiler/src/vite/package-files.ts > discover_package_files > catch:0",
+			"site": "packages/compiler/src/vite/package-files.ts > declaring_dependencies > catch:0",
 			"reason": "`catch { continue; // ok: a dependency not installed under this root d…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/compiler/test/package-files-edges.test.ts",
 			"name": "a dependency not installed and one whose manifest does not parse declare nothing"
@@ -5344,7 +5333,7 @@
 			"name": "a server folder that cannot be listed is skipped, and the chunks beside it are still patched"
 		},
 		{
-			"site": "packages/compiler/src/vite/package-files.ts > discover_package_files > catch:1",
+			"site": "packages/compiler/src/vite/package-files.ts > discover_package_files > catch:0",
 			"reason": "`catch { continue; // ok: a dangling symlink is no file to list }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/compiler/test/package-files-edges.test.ts",
 			"name": "a file a glob listed and that is gone before it is read is no file to list"
@@ -5980,7 +5969,7 @@
 			"name": "rejects a declaration that escapes the package"
 		},
 		{
-			"site": "packages/compiler/src/vite/package-files.ts > discover_package_files > catch:2",
+			"site": "packages/compiler/src/vite/package-files.ts > discover_package_files > catch:1",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/compiler/test/package-files.test.ts",
 			"name": "finds ONLY declared packages, expands dirs/globs/files, skips missing entries"
@@ -5990,6 +5979,12 @@
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/compiler/test/package-files-realpath.test.ts",
 			"name": "a symlinked directory leading out of the package is not compile surface"
+		},
+		{
+			"site": "packages/compiler/src/vite/package-files.ts > declared_route_config > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/compiler/test/route-config-kit.test.ts",
+			"name": "a manifest whose routeConfig is not a list of keys stops the build, naming the package"
 		},
 		{
 			"site": "packages/compiler/src/vite/plugin-api.ts > definePlugin > configResolved > throw:0",
@@ -6064,7 +6059,7 @@
 			"name": "a name that is not a package the app resolves fails loudly"
 		},
 		{
-			"site": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > routeConfig > throw:0",
+			"site": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > claim_route_config > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/compiler/test/plugins.test.ts",
 			"name": "`b.routeConfig` collects keys, once each; a key that is not an identifier is refused"
@@ -6784,24 +6779,6 @@
 			"name": "a mount whose import failed is tried again by the next request"
 		},
 		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > doc > catch:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
-			"test": "packages/federation/test/federation.test.ts",
-			"name": "widgetDoc throws a plain Error; doc() throws http errors; a network failure is a 504"
-		},
-		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > doc > abort:0",
-			"reason": "a read its request ended stops reading; proved by hand: the abort check made never true turns the test red, twice (the read fetches again until it gives up with a 504, #1792)",
-			"test": "packages/federation/test/sim-peer.test.ts",
-			"name": "fetches each page once per thaw, and never serves a page from before what it saw"
-		},
-		{
-			"site": "packages/federation/src/peer.ts > PeerHandle > doc > throw:1",
-			"reason": "`throw signal.reason;`: proved by hand: the throw removed turns the test red, twice (the read fetches again until it gives up with a 504, #1792)",
-			"test": "packages/federation/test/sim-peer.test.ts",
-			"name": "fetches each page once per thaw, and never serves a page from before what it saw"
-		},
-		{
 			"site": "packages/federation/src/serve.ts > check_deploy > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/federation/test/owners.test.ts",
@@ -6884,6 +6861,54 @@
 			"reason": "a hop its request ended asks no other origin, before its headers or while its body is read; proved by hand: the check made never true turns the test red, twice",
 			"test": "packages/federation/test/peer-unreachable.test.ts",
 			"name": "a page read: the fetch ends unsaid, and no other origin is asked"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > doc > fetch_doc > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/federation/test/federation.test.ts",
+			"name": "widgetDoc throws a plain Error; doc() throws http errors; a network failure is a 504"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > doc > fetch_doc > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/federation/test/federation.test.ts",
+			"name": "widgetDoc throws a plain Error; doc() throws http errors; a network failure is a 504"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > doc > fetch_doc > abort:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the abort check never true turns the test red",
+			"test": "packages/federation/test/peer-unreachable.test.ts",
+			"name": "a page read: the fetch ends unsaid, and no other origin is asked"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > doc > fetch_doc > throw:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/federation/test/peer-unreachable.test.ts",
+			"name": "a page read: the fetch ends unsaid, and no other origin is asked"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > doc > run > reject:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
+			"test": "packages/federation/test/sim-peer.test.ts",
+			"name": "fetches each page once per thaw, and never serves a page from before what it saw"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > doc > stale:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
+			"test": "packages/federation/test/peer-let-go.test.ts",
+			"name": "a read whose flight was let go reads again, and never answers with that flight"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > doc > abort:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the abort check never true hangs the test past the run time limit",
+			"test": "packages/federation/test/sim-peer.test.ts",
+			"name": "fetches each page once per thaw, and never serves a page from before what it saw"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > doc > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed hangs the test past the run time limit",
+			"test": "packages/federation/test/sim-peer.test.ts",
+			"name": "fetches each page once per thaw, and never serves a page from before what it saw"
 		},
 		{
 			"site": "packages/config/src/macros-typed.ts > plugin_macros > throw:0",
@@ -7310,6 +7335,264 @@
 			"reason": "a public hole's cache-control is decided after its render: public when clean, no-store when it read a visitor's data",
 			"test": "packages/core/test/hole-public-cache.test.ts",
 			"name": "answers that a shared cache may keep it"
+		},
+		{
+			"site": "packages/core/src/internal-edge-key.ts > decode > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/view.test.ts",
+			"name": "reads back every key edgeKey writes, and no other spelling"
+		},
+		{
+			"site": "packages/core/src/plugin/owners.ts > OwnerRegistry > constructor > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/core/test/request-model.test.ts",
+			"name": "two owners that claim one vary are refused with vary_owner_twice when the handle is made"
+		},
+		{
+			"site": "packages/core/src/plugin/owners.ts > OwnerRegistry > constructor > throw:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/core/test/request-model.test.ts",
+			"name": "two owners that both keep one cookie are refused with vary_owner_twice"
+		},
+		{
+			"site": "packages/core/src/plugin/owners.ts > request_cookies > catch:0",
+			"reason": "a cookie value that is not URI-encoded: proved by hand: the catch made to rethrow turns the test red, twice",
+			"test": "packages/core/test/request-model.test.ts",
+			"name": "a cookie whose value does not decode is read as it came, as Kit reads it"
+		},
+		{
+			"site": "packages/core/src/server/render-cache.ts > RegionCache > render > open_flight_render > reject:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
+			"test": "packages/core/test/render-cache.test.ts",
+			"name": "a failed render is not cached: the calls that joined it get its failure, the next call renders"
+		},
+		{
+			"site": "packages/core/src/server/render-cache.ts > RegionCache > render > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/core/test/render-cache.test.ts",
+			"name": "a failed render is not cached: the calls that joined it get its failure, the next call renders"
+		},
+		{
+			"site": "packages/core/src/server/render-cache.ts > RegionCache > render > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/core/test/render-cache.test.ts",
+			"name": "a failed render is not cached: the calls that joined it get its failure, the next call renders"
+		},
+		{
+			"site": "packages/core/src/server/render-cache.ts > RegionCache > render > stale:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
+			"test": "packages/core/test/render-cache.test.ts",
+			"name": "a render whose own request left before it started is not a failure for the calls that joined it (#245)"
+		},
+		{
+			"site": "packages/core/src/server/render-cache.ts > RegionCache > render > abort:1",
+			"reason": "a caller who left while its share answered STALE: proved by hand: the aborted check made never true hangs the test, twice (the call asks the store again forever)",
+			"test": "packages/core/test/render-cache.test.ts",
+			"name": "a render whose own request left before it started is not a failure for the calls that joined it (#245)"
+		},
+		{
+			"site": "packages/core/src/server/render-cache.ts > RegionCache > render > throw:1",
+			"reason": "`throw leave.reason;`: proved by hand: the throw removed hangs the test, twice (the call asks the store again forever)",
+			"test": "packages/core/test/render-cache.test.ts",
+			"name": "a render whose own request left before it started is not a failure for the calls that joined it (#245)"
+		},
+		{
+			"site": "packages/core/src/server/request-model.ts > chain_visitor > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/core/test/request-model.test.ts",
+			"name": "a visitor function that throws is said once and reads as nobody"
+		},
+		{
+			"site": "packages/core/src/server/request-model.ts > app_changes_at > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/core/test/request-model-handle.test.ts",
+			"name": "an owner's changesAt that throws is said, and its value reads as ending now, so no store keeps it"
+		},
+		{
+			"site": "packages/core/src/server/request-model.ts > persist_lines > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/core/test/request-model-handle.test.ts",
+			"name": "an owner's persist that throws is said, and the answer goes out without its line"
+		},
+		{
+			"site": "packages/core/src/server/request-model.ts > owner_headers > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/core/test/owner-headers.test.ts",
+			"name": "an owner whose headers hook throws is said, and the answer goes out without its headers"
+		},
+		{
+			"site": "packages/core/src/server/request-model.ts > headers_writable_or_rebuilt > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/core/test/formal-verdict.test.ts",
+			"name": "the real answer path takes every step of the design Verdict at the rig’s sizes, compared with the design after each"
+		},
+		{
+			"site": "packages/core/src/server/request-model.ts > answer > refused:0",
+			"reason": "a second answer to one request: proved by hand: the refused move let through turns the test red, twice (the second answer is made private)",
+			"test": "packages/core/test/request-model.test.ts",
+			"name": "a second answer to the same request goes out as it was: only the first carries the verdict"
+		},
+		{
+			"site": "packages/core/src/server/request-model.ts > app_inputs > catch:0",
+			"reason": "an owner's inputs hook that throws: proved by hand: the catch made to rethrow turns the test red, twice",
+			"test": "packages/core/test/request-model-handle.test.ts",
+			"name": "an owner's inputs that throws is said, and the value gets no inputs"
+		},
+		{
+			"site": "packages/core/src/server/vary-memory.ts > memory_backend > put > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a put heavier than the memory backend can hold is NotWritten"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > start > error-event:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the error handler made to do nothing turns the test red",
+			"test": "packages/core/test/render-cache.test.ts",
+			"name": "a render every caller left is stopped: it never takes a slot"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > get > error-event:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the error handler made to do nothing turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a visitor who leaves while waiting at the cap gets STALE and holds nothing"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > get > stale:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the $await's STALE check never true hangs the test past the run time limit",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a visitor who leaves while waiting at the cap gets STALE and holds nothing"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > get > abort:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the abort check never true hangs the test past the run time limit",
+			"test": "packages/core/test/render-cache.test.ts",
+			"name": "a render whose own request left before it started is not a failure for the calls that joined it (#245)"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > guard > get > abort:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the abort check never true turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a commit whose entry comes only after it timed out reads nothing more from the backend"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > guard > put > reject:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a commit whose put rejected evicts again and says vary_commit_unproved"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > commit > timer:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "the render count returns to 0 when a render throws, its visitor cancels, or its commit hangs"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > commit > timer:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a commit timed out during its fence read sends no put"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > commit > reject:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "the render count returns to 0 when a render throws, its visitor cancels, or its commit hangs"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > kept > stale:4",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
+			"test": "packages/core/test/formal-vary-tree.test.ts",
+			"name": "the real vary store takes every step of the design VaryTree at the rig’s sizes, compared with the design after each"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > evict > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evicted hook that throws is said and the origin evict stands"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > evict > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose mark write fails rejects after evicting"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > get > abort:0",
+			"reason": "a share asked with a signal already aborted: proved by hand: the aborted check made never true turns the test red, twice (the call starts its render)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a visitor who already left gets STALE and starts no render"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > write_evict_mark > catch:0",
+			"reason": "a mark write that throws: proved by hand: the catch made to rethrow turns the test red, twice (one try, and the evict rejects before it evicts)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose mark write throws is tried three times, still evicts, and rejects with the error"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > write_evict_mark > timer:0",
+			"reason": "the wait before a mark write's next try: proved by hand: the wait made never to end turns the test red, twice (the evict never settles)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose mark write throws is tried three times, still evicts, and rejects with the error"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > mark_now > catch:0",
+			"reason": "a mark read that throws reads as running: proved by hand: the catch made to rethrow turns the test red, twice (the evict rejects)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose mark read fails still evicts, and leaves its running mark to its short ttl"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > again > catch:0",
+			"reason": "an evict again whose mark write fails: proved by hand: the catch made to rethrow turns the test red, twice (the commit's promise rejects)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a commit whose put rejected and whose evict again cannot write its mark still ends, said once"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > guard > put > abort:0",
+			"reason": "a put asked after the commit timed out: proved by hand: the aborted check made never true turns the test red, twice (the late page is written)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a page whose entry comes only after its commit timed out is never put"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > guard > meta > abort:0",
+			"reason": "a mark read asked after the commit timed out: proved by hand: the aborted check made never true turns the test red, twice (the backend is read)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a commit whose entry comes only after it timed out reads nothing more from the backend"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > VaryTicket > settle > catch:0",
+			"reason": "a platform's waitUntil that throws: proved by hand: the catch made to rethrow turns the test red, twice (settle throws)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a platform whose waitUntil throws: the commit runs on by itself and stores the page"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > read_marks > catch:0",
+			"reason": "a mark read that fails as the ticket opens: proved by hand: the catch made to rethrow turns the test red, twice (the ticket's marks reject, and nothing awaits them)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a ticket whose mark read fails as it opens, and whose render keeps nothing, leaves nothing unhandled"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > kept > stale:2",
+			"reason": "a commit that timed out is said as one: proved by hand: the STALE check made never true turns the test red, twice (it is said as failed)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a page whose entry comes only after its commit timed out is never put"
+		},
+		{
+			"site": "packages/core/src/server/view.ts > tell_owners > catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/core/test/view.test.ts",
+			"name": "an owner whose viewed throws is said, and the request goes on"
+		},
+		{
+			"site": "packages/core/src/server/view.ts > ViewIngest > one > catch:0",
+			"reason": "an owner's recompute that throws on an edge hit: proved by hand: the catch made to rethrow turns the test red, twice (the ingest rejects)",
+			"test": "packages/core/test/view.test.ts",
+			"name": "an owner whose recompute throws exposes nothing of its vary, is said once, and the ingest goes on"
+		},
+		{
+			"site": "packages/core/src/server/rules.ts > note_scope_closed > abort:0",
+			"reason": "a visitor who left before the answer: proved by hand: the aborted check made never true turns the test red, twice (rule_answer_not_owned breaks)",
+			"test": "packages/core/test/server-rules.test.ts",
+			"name": "a request that read a keyed vary and ended unanswered breaks the rule, unless its visitor left"
 		}
 	],
 	"impossible": [
@@ -7404,10 +7687,40 @@
 			"name": "escape_script_text(JSON.stringify(hrefs))"
 		},
 		{
+			"site": "packages/core/src/server/render-cache.ts > RegionCache > render > abort:0",
+			"by": "packages/core/src/server/render-cache.ts",
+			"name": "const leave = signal ?? new AbortController().signal;",
+			"why": "the controller is made and dropped in one expression, so nothing holds it to call abort(): the wait of a call with no signal never aborts"
+		},
+		{
+			"site": "packages/core/src/server/render-cache.ts > RegionCache > clear > reject:0",
+			"by": "packages/core/src/server/vary-store.ts",
+			"name": "const id = this.shared ? random.uuid() : null;",
+			"why": "evict rejects only with a failed mark write, and only a shared store writes marks (id is null otherwise). The region cache's store is over a memory backend, whose caps say shared: false, its backend evict throws nothing, and an evicted hook's throw is caught and said"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > valid > stale:0",
+			"by": "packages/core/src/plugin/vary.ts",
+			"name": "get(key: string): Promise<VaryEntry<E> | null>;",
+			"why": "valid is asked of a backend's read, which the VaryBackend type says is an entry or null, and of commit_body's guarded read, which returns on STALE the line before (`if (e === STALE) return { kind: 'failed' }`): no caller hands it STALE"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > get > reject:0",
+			"by": "packages/core/src/server/vary-store.ts",
+			"name": "this.#flight?.reject(a.error)",
+			"why": "the flight of a ticket `get` opens rejects only for an error answer (its one reject), and only a shared render answers with an error (ticket_answer, called by the region cache and the peer, both through share, whose tickets come from #start): a ticket get opens is ended by settle or headers_left, which resolve it"
+		},
+		{
 			"site": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > import:0",
 			"why": "the import of svelte/compiler runs only inside the ogygia Vite plugin's build, for a component the app's Svelte plugin compiles, and svelte is a required peer of @ogygia/compiler: a process running the plugin has svelte to import.",
 			"by": "packages/compiler/package.json",
 			"name": "\"svelte\": \"catalog:peers\""
+		},
+		{
+			"site": "packages/federation/src/peer.ts > (module) > abort:0",
+			"by": "packages/federation/src/peer.ts",
+			"name": "const NEVER_ABORTS: AbortSignal = new AbortController().signal;",
+			"why": "the controller is made and dropped in one expression, so nothing holds it to call abort(): NEVER_ABORTS, the wait of a read with no request, never aborts"
 		}
 	],
 	"equivalent": [
@@ -7526,6 +7839,46 @@
 		{
 			"site": "packages/core/src/server/stream-regions.ts > batch_stream > start > stale:0",
 			"why": "the renders' task is STALE only when the batch's streaming visit ended, and the batch leaves streaming only for cancelled (the request's owner ended, or the stream was cancelled). Without the check, `batch.$move('streaming', 'ended')` right after it is refused (the batch is cancelled) and returns at the same point: no done parcel, no close of a cancelled stream (test: batch-stream-cancel.test.ts › cancelled after its first hole: the holes not started never start, and no late write throws)."
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > fresh > stale:0",
+			"why": "the ticket's marks are STALE only once its scope closed, which closes the commit's task (its child) and aborts the guard's signal: the mark read beside it then answers STALE too, read_marks makes that UNPROVED, and the same line returns 'unproved'"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > get > stale:1",
+			"why": "a call's own render's outcome is STALE only once the call's waits closed. Without the check the STALE outcome goes to #own, whose first line answers STALE for it: the same answer"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > own > stale:0",
+			"why": "#own is never handed STALE: its callers return on it first (the final render's $await, and `if (out === STALE)` before the joined flight's), and a ticket #start opens never has a headersLeft outcome (only a ticket get opens is in #opened). The check repeats theirs: without it the answer is the same"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > guard > late > abort:0",
+			"why": "a read that lands after the commit's task closed: the task answered STALE when it closed, so commit_body's result is never heard, and each read or put after it is refused by the guard's own aborted check before it reaches the backend (tests: vary-store.test.ts › a commit whose entry comes only after it timed out reads nothing more from the backend, a page whose entry comes only after its commit timed out is never put)"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > get > stale:2",
+			"why": "a joined flight is STALE when it was dropped (an evict). Without the check the walk goes on with STALE as the outcome: it has no headersLeft, answer or entry, so a joiner walks again from the same place with no entries (the line the check runs), and a call whose own render it was goes to #own, which answers STALE, and its caller (the region cache, the peer) asks again: the same walk"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > kept > stale:0",
+			"why": "STALE has no kind: taken as an outcome, none of the block's branches (empty, stored, expired) matches it, and it falls through to the same line the check skips to"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > kept > stale:1",
+			"why": "STALE has no kind, so `out.kind === 'moved'` is false for it as the check is: the same else branch"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > kept > stale:3",
+			"why": "STALE has no error field: `out.error` of STALE is undefined, the value the check gives"
+		},
+		{
+			"site": "packages/core/src/server/vary-commit.ts > commit_body > stale:1",
+			"why": "a put answers STALE only once the commit's task closed (the guard's signal is the task's), and the task answered STALE when it closed: commit_body's result is never heard, and nothing after this line writes"
+		},
+		{
+			"site": "packages/core/src/server/vary-commit.ts > commit_body > stale:0",
+			"why": "a node read answers STALE only once the commit's task closed (the guard's signal is the task's), and the task answered STALE when it closed: commit_body's result is never heard, and each read and put after it is refused by the guard before it reaches the backend"
 		},
 		{
 			"site": "packages/federation/src/peer.ts > PeerHandle > raw_doc > throw:0",
@@ -7735,8 +8088,6 @@
 		"packages/core/src/server/region-endpoint.ts > region_session > catch:0",
 		"packages/core/src/server/region-endpoint.ts > reuse_known_region > catch:1",
 		"packages/core/src/server/region-props.ts > encode_region_props > catch:0",
-		"packages/core/src/server/render-cache.ts > cached_render > abort:0",
-		"packages/core/src/server/render-cache.ts > cached_render > throw:1",
 		"packages/core/src/server/render-page.ts > page_url_of > catch:0",
 		"packages/core/src/server/render-page.ts > prepare_render_page > stale:0",
 		"packages/core/src/server/render-page.ts > render_page_facts_script > catch:0",
