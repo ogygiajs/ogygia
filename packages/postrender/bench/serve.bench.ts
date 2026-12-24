@@ -16,6 +16,7 @@ import { tiered } from '../src/backends/tiered.ts';
 import {
 	INTERNALS,
 	postrender,
+	WRITTEN_FLUSH_MS,
 	type Internals,
 	type Postrender,
 	type RemoteQuery
@@ -257,6 +258,25 @@ bench(
 			return resources + (s.stats().store?.entries ?? 0);
 		}),
 	{ setup: () => ({ n: 40 }), scale: (_ctx, k) => ({ n: 40 * k }) }
+);
+
+bench(
+	'postrender serve: pages written over three flush intervals, each interval merged into the build index of written pages',
+	async ({ n }) =>
+		clocked(async () => {
+			const a = app({ postrender: store() }, (event) => html_page(article(event.url.pathname, 20)));
+			let bytes = 0;
+			for (let round = 0; round < 3; round++) {
+				for (let i = 0; i < n; i++)
+					bytes += (await a.serve(`/news/r${round}/story-${i}`)).body.length;
+				await idle();
+				// The index merges at most once a flush interval, on the monotonic clock: a timer past
+				// it makes the next round's first write merge (the second merge folds in the first's).
+				await new Promise((r) => setTimeout(r, WRITTEN_FLUSH_MS + 1));
+			}
+			return bytes + a.renders;
+		}),
+	{ setup: () => ({ n: 20 }), scale: (_ctx, k) => ({ n: 20 * k }) }
 );
 
 bench(

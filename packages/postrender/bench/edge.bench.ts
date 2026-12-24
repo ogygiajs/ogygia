@@ -12,6 +12,7 @@ import { bench } from '@bench/heisenbench/bench';
 import { facts_of } from '../../core/src/plugin/facts.ts';
 import { ownerHandle } from '../../core/src/plugin/owners.ts';
 import type { VaryOwner } from '../../core/src/plugin/vary.ts';
+import { LOG_GAP_WINDOW_MS } from '../src/defaults.ts';
 import { memory } from '../src/backends/memory.ts';
 import { cloudflare as cloudflare_half } from '../src/edge/cloudflare-half.ts';
 import { boundKey, edgeKey } from '../src/edge/key.ts';
@@ -357,6 +358,33 @@ bench(
 			}
 		}),
 	{ setup: () => ({ n: 30 }), scale: (_ctx, k) => ({ n: 30 * k }) }
+);
+
+bench(
+	'edge half: a log batch that lost half its records, read once the proved misses it should name have aged out of their window, says the gap',
+	async ({ n }) =>
+		at(T0, async () => {
+			const s = site();
+			try {
+				for (let i = 0; i < n; i++) await s.visit(`/news/story-${i}`, GROUPS[i % 3]!);
+				// The window is on the monotonic clock: a timer past it ages every miss into the judged share.
+				await new Promise((r) => setTimeout(r, LOG_GAP_WINDOW_MS + 1));
+				const lines = s.records
+					.filter((_, i) => i % 2 === 0)
+					.map((r) =>
+						JSON.stringify({
+							Outcome: 'ok',
+							Logs: [{ Level: 'log', Message: [r], TimestampMs: T0 }]
+						})
+					);
+				const views = await s.s.views({ target: 'cloudflare', lines });
+				const taken = s.s.stats().views['cloudflare'];
+				return views.records + views.lost + Math.round((taken?.matched ?? 1) * 1000);
+			} finally {
+				await s.close();
+			}
+		}),
+	{ setup: () => ({ n: 20 }), scale: (_ctx, k) => ({ n: 20 * k }) }
 );
 
 /** A CloudFront app's origin: its target's KeyValueStore kept in a map, with an ETag that moves on
