@@ -8,6 +8,7 @@ import {
 	OG_LATE_ERROR,
 	OgygiaError
 } from '@ogygia/core/internal/server';
+import { bug } from 'anumana/code';
 import { is_http_error } from './respond.ts';
 import { scope, STALE, type Scope } from '@ogygia/machine';
 
@@ -81,12 +82,14 @@ export async function* page_slot_chunks(page: OwnedPage): AsyncGenerator<LateChu
 			yield { slot: PAGE_SLOT_ID, html: await bake_yield(n.value) };
 		}
 	} catch (error) {
+		if (bug('throw_ends_all')) throw error;
 		failed = { error };
 	} finally {
 		page.owner.close();
 		await page.ended;
 	}
-	if (failed) yield { slot: PAGE_SLOT_ID, html: error_card_html(failed.error) };
+	if (!bug('throw_no_card') && failed)
+		yield { slot: PAGE_SLOT_ID, html: error_card_html(failed.error) };
 }
 
 /**
@@ -121,16 +124,23 @@ export function stream_document(
 			controller.enqueue(enc.encode(head_part));
 			try {
 				for (;;) {
-					const n = await owner.task(() => rest.next());
-					if (n === STALE || owner.closed) return controller.error(owner.signal.reason);
-					if (n.done) break;
-					controller.enqueue(enc.encode(late_chunk(n.value.slot, n.value.html)));
+					if (bug('writes_after_stop')) {
+						const n = await rest.next();
+						if (n.done) break;
+						controller.enqueue(enc.encode(late_chunk(n.value.slot, n.value.html)));
+					} else {
+						const n = await owner.task(() => rest.next());
+						if (n === STALE || owner.closed)
+							return bug('left_open') ? undefined : controller.error(owner.signal.reason);
+						if (n.done) break;
+						controller.enqueue(enc.encode(late_chunk(n.value.slot, n.value.html)));
+					}
 				}
 			} catch (e) {
 				if (owner.closed) return controller.error(owner.signal.reason);
 				controller.enqueue(enc.encode(late_chunk(error_slot, error_card_html(e))));
 			}
-			controller.enqueue(enc.encode(tail_part));
+			if (!bug('no_tail')) controller.enqueue(enc.encode(tail_part));
 			controller.close();
 			owner.close();
 		},
@@ -175,7 +185,10 @@ export async function* late_region_chunks(
 			id,
 			promise.then(bake_yield).then(
 				(html) => ({ id, html }),
-				(e: unknown) => ({ id, html: error_card_html(e) })
+				(e: unknown) =>
+					bug('reject_blank')
+						? { id, html: `<p>region ${id.slice(1)}</p>`, e }
+						: { id, html: error_card_html(e) }
 			)
 		])
 	);
@@ -239,12 +252,18 @@ async function* race_chunks(
 				nexts.delete(i);
 				continue;
 			}
-			yield r.value;
-			take_more();
-			ask(i);
+			if (bug('asks_after_stop')) {
+				take_more();
+				ask(i);
+				yield r.value;
+			} else {
+				yield r.value;
+				if (!bug('nest_dropped')) take_more();
+				ask(i);
+			}
 		}
 	} finally {
-		end_all(sources);
+		if (!bug('never_ended')) end_all(sources);
 	}
 }
 

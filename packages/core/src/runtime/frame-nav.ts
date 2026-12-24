@@ -2,6 +2,7 @@ import { buggify, clock, net, rootLife, STALE, tasks, type MachineGraph } from '
 import type { Life } from '@ogygia/machine';
 import { graph } from '@ogygia/machine';
 import { lru, registry } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import { group_batches } from '../batches.ts';
 import { frameAddress } from '../frame.ts';
 import { stream } from '../policies.ts';
@@ -231,12 +232,14 @@ export async function streamFrames(
 		if (!res.ok || !res.body) {
 			// oxlint-disable-next-line ogygia/no-silent-failures -- an answer not read: its cancel failing has nothing to stop
 			void res.body?.cancel().catch(() => {});
-			if (res.status >= 500 || res.status === 429) {
+			if (bug('refused_fails') ? res.status >= 400 : res.status >= 500 || res.status === 429) {
 				const error =
 					res.status === 429
 						? new RegionAnswerLater(retry_after_ms(res), path)
 						: new Error(`status ${res.status}`);
-				for (const a of reserved) fail(a, error);
+				for (const a of reserved)
+					if (bug('error_misses')) release(a);
+					else fail(a, error);
 			}
 			return;
 		}
@@ -249,16 +252,21 @@ export async function streamFrames(
 		let parcels = false;
 		for (;;) {
 			let read: ReadableStreamReadResult<Uint8Array>;
-			try {
+			if (bug('broke_rejects')) {
 				if (RULES && buggify.fires('batch.body-breaks')) throw new TypeError('network error');
 				read = $await(stream.visit().task(() => reader.read()));
-				// oxlint-disable-next-line ogygia/no-silent-failures -- the body broke off, as a request can fail: the holes it still owes fetch on their own
-			} catch {
-				return;
+			} else {
+				try {
+					if (RULES && buggify.fires('batch.body-breaks')) throw new TypeError('network error');
+					read = $await(stream.visit().task(() => reader.read()));
+					// oxlint-disable-next-line ogygia/no-silent-failures -- the body broke off, as a request can fail: the holes it still owes fetch on their own
+				} catch {
+					return;
+				}
 			}
 			if (RULES && buggify.fires('batch.body-stalls')) return;
 			const { done, value } = read;
-			if (batch_scope.closed) return;
+			if (!bug('late_written') && batch_scope.closed) return;
 			if (done) break;
 			stream.$go('reading');
 			buffer += decoder.decode(value, { stream: true });
@@ -267,7 +275,9 @@ export async function streamFrames(
 				consumed = p.end;
 				parcels = true;
 				if (p.slot === STREAM_DONE_SLOT) return;
-				const part = bySig.get(p.slot);
+				const part = bug('wrong_slot')
+					? [...bySig.values()][([...bySig.keys()].indexOf(p.slot) + 1) % bySig.size]
+					: bySig.get(p.slot);
 				if (part && RULES && buggify.fires('batch.part-lost')) continue;
 				if (part) {
 					if (holeAnswered) {
@@ -294,9 +304,18 @@ export async function streamFrames(
 			final_url = res.url;
 		}
 	} finally {
-		stream.stop();
-		batch_scope.close();
-		for (const a of reserved) release(a);
+		if (bug('stall_strands')) {
+			const stalled = stream.$kind === 'stalled';
+			stream.stop();
+			batch_scope.close();
+			if (!stalled) for (const a of reserved) release(a);
+		} else {
+			stream.stop();
+			batch_scope.close();
+			if (bug('abort_strands')) {
+				if (!called_off) for (const a of reserved) release(a);
+			} else for (const a of reserved) release(a);
+		}
 		if (holeBatchMissed && delivered < reserved.length && !called_off)
 			holeBatchMissed({
 				sent: reserved.length,
