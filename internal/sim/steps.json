@@ -655,7 +655,7 @@
 			"step": "postrender deploy check: flying -> kept",
 			"reason": "new on this branch and not yet swept: a deploy check runs when a server first meets the page store, which the sweep's postrender apps may take (a sweep with --write moves it to reached); a real test holds it",
 			"test": "packages/postrender/test/deploy.test.ts",
-			"name": "a first deploy finds no build before and moves the marker"
+			"name": "a first deploy finds no build before, and moves the edges and the marker"
 		},
 		{
 			"step": "postrender deploy check: flying -> gone",
