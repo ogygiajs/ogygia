@@ -680,6 +680,20 @@ export const WARNINGS = {
 			request, and call \`invalidateAll()\` again once the page answers.
 		`
 	},
+	island_sheets_unread: {
+		text: (a: { file: string }): string => prose`
+			the island file ${a.file} lists its stylesheets in a shape this runtime does not read:
+			their links stay the page's, and a navigation leaves them in the head.
+		`,
+		details: (): string => prose`
+			A built island file names the CSS it brings in an export the build adds. This one has
+			the export, but not as an array of URL strings, so the file was most likely built by
+			another version of ogygia than the page runs (a fragment from a peer app, say). The
+			island still works; only its stylesheets are not tied to it, so they stay in the head
+			after a navigation to a page without it. Build the file with the same ogygia version as
+			the page that loads it.
+		`
+	},
 	scroll_handling_noop: {
 		text: (): string => 'disableScrollHandling() is a no-op in the islands SPA router.',
 		details: (): string => prose`
