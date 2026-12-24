@@ -1301,10 +1301,6 @@
 			"reason": "the retry loop wiring (a timer that keeps the process alive, for the deadline): timing work; proven in packages/machine/test/outbox.test.ts and packages/machine/test/process.node.test.ts"
 		},
 		{
-			"id": "packages/machine/src/world.ts > FinalizationRegistry:0~d08e61",
-			"reason": "runs when the garbage collector frees a flights: one Set delete, never on a timeline a bench can drive; proven in packages/machine/test/process.node.test.ts"
-		},
-		{
 			"id": "packages/tooling/src/e2e/index.ts > rules",
 			"reason": "the e2e harness's end-of-test rules read: Playwright only, runs at the end of every e2e spec"
 		},
@@ -3673,10 +3669,6 @@
 			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
 		},
 		{
-			"id": "packages/rewrite/src/scan.ts > find_of",
-			"reason": "builds a matcher's case-blind search once, as rewrite() is called or matchers are joined, never per chunk; the scan bench runs the search it builds, and test/scan.test.ts and test/rewrite.test.ts call it"
-		},
-		{
 			"id": "packages/core/src/markup-walk.ts > tag_cut",
 			"reason": "one indexOf walk over the text a chunk ends in, from its first < that may open a tag: run once per chunk at most, and only when the chunk ends in text; test/scan-cuts-fuzz.test.ts in rewrite calls it on every cut"
 		},
@@ -5241,20 +5233,8 @@
 			"reason": "the status a failed hop answers with: one class check (hidden state: the error's class), constant work; run by packages/federation/test/hole-peer-failure.test.ts"
 		},
 		{
-			"id": "packages/federation/src/peer.ts > PeerHandle > #hop",
-			"reason": "network bound: one fetch per origin and the read of its body, at most one pass over the peer's origins; proven in packages/federation/test/peer-failover.test.ts and peer-unreachable.test.ts"
-		},
-		{
-			"id": "packages/federation/src/peer.ts > PeerHandle > #raw_doc > hop:2~a30205",
-			"reason": "the page read's hop (an inline callback, not replayable on its own): one fetch and its body read, network bound; run by packages/federation/test/peer-failover.test.ts"
-		},
-		{
 			"id": "packages/federation/src/peer.ts > PeerHandle > widgetDoc > hop:2~845e79",
 			"reason": "the widget read's hop (an inline callback, not replayable on its own): one fetch and its body read, network bound; run by packages/federation/test/peer-failover.test.ts"
-		},
-		{
-			"id": "packages/federation/src/peer.ts > readable",
-			"reason": "whether an answer is read as a document: a status check and a kind check, constant work; run by packages/federation/test/peer-failover.test.ts"
 		},
 		{
 			"id": "packages/federation/src/serve.ts > thaw_notice > every:0~b2197b",
@@ -7083,10 +7063,6 @@
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > kit_start_ungated > text",
 			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/server/kit-request-store.ts > KitRequestStore > static event",
-			"reason": "one read of Kit's AsyncLocalStorage store, constant work; its answer is the live request, hidden state no replay holds; kit-request-reads.test.ts and plugin-request-end.test.ts run it"
 		},
 		{
 			"id": "packages/core/src/server/kit-request-store.ts > KitRequestStore > static run",
@@ -11581,10 +11557,6 @@
 			"reason": "builds one coded error, once per refused store, constant work; proven in packages/core/test/plain-function-prop.test.ts"
 		},
 		{
-			"id": "packages/core/src/context-bridge.ts > context_key_label",
-			"reason": "names one context key in a refusal, on the failure path only; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
 			"id": "packages/core/src/context-bridge.ts > serialize_context > place_refusal:3~06ed84",
 			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
 		},
@@ -11865,10 +11837,6 @@
 			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or chosen options, linear in a select's options; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
 		{
-			"id": "packages/core/src/contract/hash.ts > encode_parts",
-			"reason": "one map and join over a key's few parts, replacing the NUL join it was; hash-purposes.test.ts checks it spells each list one way"
-		},
-		{
 			"id": "packages/core/src/contract/hash.ts > encode_parts > map:0~bd0cad",
 			"reason": "encode_parts's per-part callback: one template string per part"
 		},
@@ -12103,18 +12071,6 @@
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > island_sheets_unread > text",
 			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > use",
-			"reason": "browser only (a live head and its links): one WeakMap read and write, and one map read per URL the module lists, once per region that runs an island file; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#3068)"
-		},
-		{
-			"id": "packages/compiler/src/link/island-sheets.ts > island_sheets",
-			"reason": "build time, once per island file of a client build: walks the chunks the file imports, dynamic imports too, each once; proven in packages/compiler/test/island-sheets.test.ts (#3068)"
-		},
-		{
-			"id": "packages/compiler/src/link/island-sheets.ts > add_island_sheets",
-			"reason": "build time, once per client build: one island_sheets and one line split of the file's code per island file; proven in packages/compiler/test/island-sheets.test.ts and island-sheets-build.test.ts (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > say_unread",
@@ -15363,6 +15319,306 @@
 		{
 			"id": "packages/flags/src/vite.ts > read_catalog_snapshot",
 			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > Unread > constructor",
+			"reason": "build time: marks a page config value the build cannot read as a literal, once per such value per build; proven in packages/compiler/test/route-config-kit.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > package_route_config_not_array > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > package_route_config_not_array > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/vite/package-files.ts > declared_route_config > every:0~853fe6",
+			"reason": "build time, once per build: reads the app's and its dependencies' manifests and the plugins' claims of Kit page config keys; proven in packages/compiler/test/plugins.test.ts and route-config-kit.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/package-files.ts > declaring_dependencies",
+			"reason": "build time, once per build: reads the app's and its dependencies' manifests and the plugins' claims of Kit page config keys; proven in packages/compiler/test/plugins.test.ts and route-config-kit.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > build:0~78128b > views",
+			"reason": "build time, once per plugin that turns views on, per build: sets one flag; proven in packages/compiler/test/plugins.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > claim_route_config",
+			"reason": "build time, once per build: reads the app's and its dependencies' manifests and the plugins' claims of Kit page config keys; proven in packages/compiler/test/plugins.test.ts and route-config-kit.test.ts"
+		},
+		{
+			"id": "packages/core/src/early-holes-head.ts > untagged_call",
+			"reason": "once per process, as the module loads in a build with views on: cuts the tag off the early start's inline script to build EARLY_HOLES_TAG; proven in packages/core/test/browser/views-head.test.ts"
+		},
+		{
+			"id": "packages/core/src/early-holes.ts > viewed_fetch",
+			"reason": "browser only: its source is an inline head script (views on), run once per page load to mint the view id and wrap fetch; proven in packages/core/test/browser/views-head.test.ts"
+		},
+		{
+			"id": "packages/core/src/early-holes.ts > viewed_fetch > <anonymous>~1cae26",
+			"reason": "browser only: the inline head script's fetch wrapper (views on), one header added per early hole fetch; proven in packages/core/test/browser/views-head.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > vary_owner_twice > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > vary_owner_twice > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > vary_owner_unknown > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > vary_owner_unknown > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > inert_cookie_read > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > inert_cookie_read > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > keyed_after_public_headers > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > keyed_after_public_headers > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > route_config_key_unclaimed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > route_config_key_unclaimed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_answer_not_owned > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_answer_not_owned > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_keyed_public_narrowed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_keyed_public_narrowed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > state_after_answer > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > state_after_answer > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > view_key_mismatch > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > view_key_mismatch > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > view_record_lost > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > view_record_lost > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > view_record_truncated > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > view_record_truncated > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > view_unwalkable > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > view_unwalkable > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > visitor_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > visitor_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/plugin/owners.ts > shared:0~2938ed > make",
+			"reason": "a process slot's maker: runs once per process, as the module first loads (every copy of the module then shares what it made)"
+		},
+		{
+			"id": "packages/core/src/plugin/reads.ts > set_quiet_reads",
+			"reason": "wiring: called once per process as server/read-trace.ts loads"
+		},
+		{
+			"id": "packages/core/src/plugin/request-scope.ts > entry_of > defer:0~327471",
+			"reason": "rules tier only (dev and rules builds; production folds it out): the server rules' notes (an answer, a kept leaf, a narrowed answer, a closed scope) and checks, each over a bounded list; proven in packages/core/test/server-rules.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/routes.ts > route_config > once:1~bc85a3",
+			"reason": "failure path: a page config key no plugin claimed, said once per key (route_config_key_unclaimed); proven in packages/core/test/route-config-claimed.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/server.ts > credentialed_without_registry",
+			"reason": "a plugin app asked before any handle made an owner registry (a plugin unit test through startPlugin): two header checks, constant work; every app request has a registry, benched in packages/core/bench/request-model.bench.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/lazy-link.ts > view_link",
+			"reason": "browser only (views on): one read of the boot link, once per router navigation; proven in packages/core/test/browser/views.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/view-id.ts > mint_view",
+			"reason": "browser only (views on): the runtime's view id, minted from 16 random bytes or taken from the head's early start, once per page view and per router navigation; proven in packages/core/test/browser/views.test.ts and views-head.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/view-id.ts > next_view",
+			"reason": "browser only (views on): the runtime's view id, minted from 16 random bytes or taken from the head's early start, once per page view and per router navigation; proven in packages/core/test/browser/views.test.ts and views-head.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/view-id.ts > take_early_view",
+			"reason": "browser only (views on): the runtime's view id, minted from 16 random bytes or taken from the head's early start, once per page view and per router navigation; proven in packages/core/test/browser/views.test.ts and views-head.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/view-id.ts > view_id",
+			"reason": "browser only (views on): the runtime's view id, minted from 16 random bytes or taken from the head's early start, once per page view and per router navigation; proven in packages/core/test/browser/views.test.ts and views-head.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/app-stores.ts > shared:0~8d5d3f > make",
+			"reason": "a process slot's maker: runs once per process, as the module first loads (every copy of the module then shares what it made)"
+		},
+		{
+			"id": "packages/core/src/server/read-trace.ts > shared:0~5d3130 > make",
+			"reason": "a process slot's maker: runs once per process, as the module first loads (every copy of the module then shares what it made)"
+		},
+		{
+			"id": "packages/core/src/server/request-model.ts > chain_visitor > once:1~0b0d7b",
+			"reason": "failure path: the app's visitor function threw, said once (visitor_failed); proven in packages/core/test/request-model.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/request-model.ts > cookies_from_header > delete",
+			"reason": "a no-op: the read-only cookie jar a visitor function gets for a request no Kit event carries; a visitor cannot write cookies"
+		},
+		{
+			"id": "packages/core/src/server/request-model.ts > cookies_from_header > serialize",
+			"reason": "a no-op: the read-only cookie jar a visitor function gets for a request no Kit event carries; a visitor cannot write cookies"
+		},
+		{
+			"id": "packages/core/src/server/request-model.ts > cookies_from_header > set",
+			"reason": "a no-op: the read-only cookie jar a visitor function gets for a request no Kit event carries; a visitor cannot write cookies"
+		},
+		{
+			"id": "packages/core/src/server/request-model.ts > current_model",
+			"reason": "one slot read, constant work; exported, but no package and no test calls it"
+		},
+		{
+			"id": "packages/core/src/server/request-model.ts > owner_headers > failed",
+			"reason": "failure path: an owner's headers hook threw or named a header core writes, said once per owner and header; proven in packages/core/test/owner-headers.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/request-model.ts > owner_headers > failed > once:1~8c9341",
+			"reason": "failure path: an owner's headers hook threw or named a header core writes, said once per owner and header; proven in packages/core/test/owner-headers.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/request-model.ts > shared:0~725261 > make",
+			"reason": "a process slot's maker: runs once per process, as the module first loads (every copy of the module then shares what it made)"
+		},
+		{
+			"id": "packages/core/src/server/request-model.ts > shared:0~980cd1 > make",
+			"reason": "a process slot's maker: runs once per process, as the module first loads (every copy of the module then shares what it made)"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > install_server_rules > add:1~5b6c00",
+			"reason": "rules tier only (dev and rules builds; production folds it out): the server rules' notes (an answer, a kept leaf, a narrowed answer, a closed scope) and checks, each over a bounded list; proven in packages/core/test/server-rules.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > install_server_rules > add:1~8237d0",
+			"reason": "rules tier only (dev and rules builds; production folds it out): the server rules' notes (an answer, a kept leaf, a narrowed answer, a closed scope) and checks, each over a bounded list; proven in packages/core/test/server-rules.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > note_answer",
+			"reason": "rules tier only (dev and rules builds; production folds it out): the server rules' notes (an answer, a kept leaf, a narrowed answer, a closed scope) and checks, each over a bounded list; proven in packages/core/test/server-rules.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > note_kept_leaf",
+			"reason": "rules tier only (dev and rules builds; production folds it out): the server rules' notes (an answer, a kept leaf, a narrowed answer, a closed scope) and checks, each over a bounded list; proven in packages/core/test/server-rules.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > note_kept_leaf > find:0~434820",
+			"reason": "rules tier only (dev and rules builds; production folds it out): the server rules' notes (an answer, a kept leaf, a narrowed answer, a closed scope) and checks, each over a bounded list; proven in packages/core/test/server-rules.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > note_kept_leaf > find:0~434820 > some:0~aedd7c",
+			"reason": "rules tier only (dev and rules builds; production folds it out): the server rules' notes (an answer, a kept leaf, a narrowed answer, a closed scope) and checks, each over a bounded list; proven in packages/core/test/server-rules.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > note_keyed_public_narrowed",
+			"reason": "rules tier only (dev and rules builds; production folds it out): the server rules' notes (an answer, a kept leaf, a narrowed answer, a closed scope) and checks, each over a bounded list; proven in packages/core/test/server-rules.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > note_scope_closed",
+			"reason": "rules tier only (dev and rules builds; production folds it out): the server rules' notes (an answer, a kept leaf, a narrowed answer, a closed scope) and checks, each over a bounded list; proven in packages/core/test/server-rules.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/vary-store.ts > Store > commit > held > get mayHaveWritten",
+			"reason": "one read of the guard's own flag, constant work; part of the CommitIO shape, which commit_body never reads (the store reads the guard's flag itself)"
+		},
+		{
+			"id": "packages/core/src/server/vary-store.ts > Store > commit > timeout:0~bf7d9d",
+			"reason": "a commit's deadline: closes its task when the backend has not answered within COMMIT_TIMEOUT_MS, so it fires only on a hung backend; proven in packages/core/test/vary-store.test.ts (a commit against a backend that never answers)"
+		},
+		{
+			"id": "packages/core/src/server/vary-store.ts > Store > commit > timeout:0~d28038",
+			"reason": "a ticket's deadline: closes its scope at twice COMMIT_TIMEOUT_MS, so it fires only on a hung backend; proven in packages/core/test/vary-store.test.ts (a commit against a backend that never answers)"
+		},
+		{
+			"id": "packages/core/src/server/view.ts > ViewIngest > #one > once:1~ae98a5",
+			"reason": "failure path: an owner's recompute threw on an edge hit, said once per owner; proven in packages/core/test/view.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/view.ts > shared:0~c6cdcc > make",
+			"reason": "a process slot's maker: runs once per process, as the module first loads (every copy of the module then shares what it made)"
+		},
+		{
+			"id": "packages/core/src/server/view.ts > tell_owners > once:1~0740ec",
+			"reason": "failure path: an owner's viewed hook threw, said once per owner; proven in packages/core/test/view.test.ts"
+		},
+		{
+			"id": "packages/federation/src/carry.ts > note_reads > once:1~0c801a",
+			"reason": "dev only (import.meta.env.DEV): a fragment read of a vary the shell did not carry, said once per peer and vary; a production build folds it out"
+		},
+		{
+			"id": "packages/federation/src/carry.ts > note_reads > some:0~6df439",
+			"reason": "dev only (import.meta.env.DEV): whether an uncarried vary is one of core's owners, four prefix checks; a production build folds it out"
+		},
+		{
+			"id": "packages/federation/src/messages.ts > FEDERATION_WARNINGS > federation_read_undeclared > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/federation/src/messages.ts > FEDERATION_WARNINGS > federation_read_undeclared > text",
+			"reason": "a message table entry: wording only"
 		}
 	]
 }
