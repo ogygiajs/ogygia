@@ -74,13 +74,13 @@ Core rewrites the headers the same way it does for a [keyed answer](#keyed-answe
 
 One a page store saw, where the app set no `cache-control`, is `private, no-store`, as a page the store refused always is.
 
-## Shared varies
+## Shared varies {#shared-varies}
 
 Some varies are the same for every request at one time, like a flag only adapters that read nothing of the request answer. An owner says so with the carrier `same` ([carriers](/docs/core/request-model#vary-owners-carriers)). A vary that is the same for every request is neither keyed nor per-visitor. A response that read only such varies takes the row of one that read none: it keeps your own `cache-control`, or gets the page store's grant.
 
 The vary is still recorded with its value. A page store keeps one copy per value and tags it with the vary, so evicting the vary by name reaches it. No lifetime the verdict writes reaches past the vary's `changesAt` either. Without a page store, nothing in ogygia keeps a copy, so a change reaches your CDN only when you purge it yourself.
 
-## Keyed answers
+## Keyed answers {#keyed-answers}
 
 A page that read the listed `locale` cookie can be shared with everyone who has the same `locale`, but only by a cache that keys on `locale`. Without proof that the cache in front does, core keeps the response private. A keyed answer is private unless its edge proved it, on every answer path.
 

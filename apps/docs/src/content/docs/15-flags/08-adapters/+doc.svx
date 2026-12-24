@@ -99,7 +99,7 @@ If the service answers `hero: 'bolder'` and `hero` only declares `control` and `
 
 `needs` says what the context must hold before the call: `'none'`, `'identity'` (the default) or `'traits'`. With `'traits'`, every `context` adapter runs first.
 
-### request
+### request {#request}
 
 Some adapters answer the same for every visitor: a config service your platform team flips, rules kept in memory by a `changes` stream. Say so with `request: false`, and a flag only adapters like that answer can be cached once for everyone ([Flags the same for everyone](/docs/flags/caching#shared-flags)).
 
@@ -222,7 +222,7 @@ export const analytics = defineAdapter({
 });
 ```
 
-## Changes
+## Changes {#changes}
 
 When someone flips a flag in your flag service, cached pages that read it should stop being served. `changes.watch(owner)` returns an async iterable of flag names. For each batch of names, core evicts every stored page and fragment that read those flags, in every store, and purges their copies at the edge.
 

@@ -121,7 +121,7 @@ export const handle = ogygia.handle({
 
 Deleting that cookie is how the visitor withdraws. The next request ignores `og-vid`, and origin deletes it.
 
-## First visits
+## First visits {#first-visits}
 
 A browser's first requests carry no cookies, and a page with images, server islands and prefetches may send several of them at once. Each one creates its own id and decides on its own, and the browser keeps the last cookies it receives.
 

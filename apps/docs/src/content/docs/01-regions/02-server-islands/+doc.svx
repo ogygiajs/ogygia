@@ -172,7 +172,7 @@ On a full page load, holes that start fetching at the same moment share one requ
 
 In the example, the unread count arrives when the browser is idle, and the reviews when the visitor scrolls to them.
 
-### Batches
+### Batches {#batches}
 
 A batch's response headers leave before any of its holes render, so a hole in a batch can't set a cookie. If it calls `event.cookies.set`, the call throws [`cookie_after_answer`](/e/cookie_after_answer), the server logs [`region_render_failed`](/e/region_render_failed), and the hole fetches again on its own. That second answer carries the cookie, but the visitor waits for two requests and your log fills with errors.
 
