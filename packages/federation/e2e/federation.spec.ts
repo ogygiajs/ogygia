@@ -45,8 +45,8 @@ test.describe('fragment federation v2', () => {
 			'Dashboard · acme'
 		);
 		expect(html).toContain('data-testid="dash-fragment"');
-		// the anonymous static render is eligible for postrender (dev teaches with the verdict header)
-		if (!BUILT) expect(res.headers.get('x-ogygia-postrender')).toBe('would-store');
+		// the anonymous static render is stored by postrender (dev always shows the trace header)
+		if (!BUILT) expect(res.headers.get('x-ogygia-postrender')).toBe('stored');
 	});
 
 	test('a static widget whose peer answers an error status shows its card; the page renders (#931)', async ({
