@@ -24,6 +24,7 @@ import { cloudfront as cloudfront_target } from '../src/targets/cloudfront.ts';
 import { workers_cache } from '../src/targets/workers-cache.ts';
 import type { EdgeTarget, KvOp } from '../src/types.ts';
 import { app, html_page, type FakeEvent } from '../test/harness.ts';
+import { inline_digest } from './digest.ts';
 
 const T0 = Date.UTC(2026, 0, 1);
 const PIN = 'ab'.repeat(32);
@@ -205,7 +206,7 @@ async function at<T>(t: number, f: () => Promise<T>): Promise<T> {
 	const real = Date.now;
 	Date.now = () => t;
 	try {
-		return await f();
+		return await inline_digest(f);
 	} finally {
 		Date.now = real;
 	}
