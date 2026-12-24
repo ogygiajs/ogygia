@@ -512,7 +512,7 @@ against the catalog before the step (the catalog carries each member's weights a
 holdout raised or a weight other than the last moved is said). A first visit at a site is core's
 real handle minting `og-vid` under the design's rule as a render reads a pure member, at origin,
 and postrender's edge walk over a node keyed on `og-vid`, at the edge; it compares whether an id
-was minted and whether the edge's record names it. No planted bug is `unseen`. StoredAssignment's (`formal-stored-assignment-rig.ts`) drives `og-a` through a
+was minted and whether the edge's record names it. No planted bug is `unseen`. Its forks and its walks told apart are too long for one part, so each of the job's four parts takes every fourth planted bug, one test each, with each bug's plan kept on disk. StoredAssignment's (`formal-stored-assignment-rig.ts`) drives `og-a` through a
 session's persist, the edge's `readEntry` and `decidePure`'s source form, and the instance's
 members load over two declaring modules it evaluates when the design imports them (B's may await
 `catalog()`); it compares the cookie (its signer, entries, revisions, weeks), each module's

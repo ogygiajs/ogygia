@@ -673,12 +673,18 @@ jobs:
         working-directory: packages/flags
         run: >-
           pnpm exec vitest run formal-batch-ask-forks.test.ts formal-batch-ask-apart.test.ts
-          formal-experiment-floor-forks.test.ts formal-experiment-floor-apart.test.ts
           formal-stored-assignment-forks.test.ts formal-stored-assignment-apart.test.ts
           formal-flag-decide-forks.test.ts formal-flag-decide-apart.test.ts
           formal-first-visit-race-forks.test.ts formal-first-visit-race-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
+
+      - name: The flags ExperimentFloor rig from where each planted bug forks, and told apart from each one, this part's share of the bugs
+        working-directory: packages/flags
+        run: pnpm exec vitest run formal-experiment-floor-forks.test.ts formal-experiment-floor-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
 
       - name: The image build end rig from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}

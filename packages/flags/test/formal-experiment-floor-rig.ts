@@ -31,8 +31,9 @@ import { pct } from '../src/pure-core.ts';
 import { decidePure } from '../src/pure.ts';
 import { checkSplit, testRequest, type CatalogSnapshot } from '../src/testing.ts';
 
-export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
+export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan, told_in_part } =
 	await import('../../../internal/formal/src/rigs.ts');
+export const { plan_for } = await import('../../../internal/formal/src/rig-worker.ts');
 
 export const NAME = 'ExperimentFloor';
 
