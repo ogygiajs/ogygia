@@ -300,7 +300,9 @@ describe('the KVS publisher', () => {
 	});
 
 	it('without a wait of its own, waits on its own timer before it asks for a taken lease again', async () => {
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] });
+		vi.useFakeTimers({
+			toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance']
+		});
 		const r = rig({ wait: undefined });
 		r.take_lease_as('another');
 		r.p.queue([put('a')]);

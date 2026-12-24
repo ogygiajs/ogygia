@@ -194,7 +194,9 @@ describe('the page store', () => {
 		const a = app({ postrender: s });
 		await a.serve('/p');
 		await idle();
-		vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		vi.useFakeTimers({
+			toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']
+		});
 		const out = s.evict({ path: '/p' }, { wait: 'regions' });
 		await vi.advanceTimersByTimeAsync(2 * REGION_POLICY.deadline);
 		expect((await out).failed).toContainEqual(
