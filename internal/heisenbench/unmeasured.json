@@ -5557,7 +5557,7 @@
 			"reason": "a message table entry: wording only (#820)"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > catch:0~670aab",
+			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > task:0~784060 > catch:0~670aab",
 			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
 		},
 		{
@@ -9747,6 +9747,10 @@
 		{
 			"id": "packages/core/src/runtime/lakes.ts > LakeState",
 			"reason": "browser only: the lakes feature, over a visit's lake elements (Elements, not cloneable), constant work per lake; proven in packages/core/test/browser (lakes) and apps/palaestra/e2e/lakes.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > download_island",
+			"reason": "browser only: starts a live region's island download (its module, the hydrate core, the wake's devalue), constant work besides the downloads; proven in packages/core/test/browser/live-region.test.ts and live-left-mid-load-slot.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/live-program.ts > state_of",

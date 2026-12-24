@@ -174,7 +174,7 @@ export async function apply_live(
 	const { frag, ready, sheets } = link.region_fragment(link.vouch_remote_answer(desc.html));
 	// stylesheet before paint — an interactive held region has CSS too (no FOUC). (STALE: the
 	// region left the page meanwhile; another tick took over: it paints)
-	$await(turn.wait(hydrating.task(() => ready)));
+	$await(hydrating.task(() => turn.wait(ready)));
 	if (!painting.closed) paint.$go('idle');
 	link.use_sheets(el, sheets);
 	link.settle_in(frag);
@@ -220,7 +220,8 @@ async function morph_live(
 	paint.$go('painting');
 	const painting = paint.visit();
 	const { frag, ready, sheets } = link.region_fragment(html);
-	$await(turn.wait(painting.task(() => ready)));
+	// @why a wait is judged when its turn resumes, not when what it waited on settles: another tick's turn can run in between and take the paint over (test: test/browser/live-tick-superseded-before-core.test.ts › of two ticks sent before the live program loads, only the later one paints, though the earlier one has no stylesheet to wait for)
+	$await(painting.task(() => turn.wait(ready)));
 	paint.$go('idle');
 	link.use_sheets(el, sheets);
 	link.settle_in(frag);
@@ -253,7 +254,7 @@ async function live_hydrate(
 	const live = link.live(el);
 	let mounted: Life | null = null;
 	try {
-		$await(turn.wait(hydrating.task(() => link.dom_ready())));
+		$await(hydrating.task(() => turn.wait(link.dom_ready())));
 		if (!el.isConnected) return;
 		const entry = link.island_entry_of(el);
 		if (!entry) return;
@@ -261,37 +262,28 @@ async function live_hydrate(
 		const slot = new link.LoadSlot({ kind: 'code', cls, label: entry, el });
 		// (gone while it queued: the slot, when it comes, goes straight back)
 		const release = $await(
-			turn.wait(hydrating.task(() => slot.ready)),
+			hydrating.task(() => turn.wait(slot.ready)),
 			// oxlint-disable-next-line ogygia/no-silent-failures -- a slot's turn never fails
 			void slot.ready.then(hand_back)
 		);
-		let mod: IslandModule, core: HydrateCore;
-		try {
-			if (!el.isConnected) return;
-			const loaded = $await(
-				turn.wait(
-					hydrating.task(() =>
-						Promise.all([
-							link.load_island(entry, cls()),
-							link.hydrate_core(),
-							link.devalue_for_wake()
-						])
-					)
-				)
-			);
-			[mod, core] = loaded;
-		} finally {
-			release();
-		}
-		$await(turn.wait(hydrating.task(() => boot_link()[L_PAGE_VALUES_READY]?.(el))));
+		if (!el.isConnected) return release();
+		const download = download_island(link, entry, cls());
+		// @why the place in the downloads line is the download's, so it goes back when the download is done, not when the region stops waiting for it (test: test/browser/live-left-mid-load-slot.test.ts › a live region that leaves while its island downloads keeps its download place until the download is done)
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the place goes back either way; the wait below says a failure
+		void download.then(release, release);
+		const loaded = $await(hydrating.task(() => turn.wait(download)));
+		const [mod, core] = loaded;
+		$await(hydrating.task(() => turn.wait(boot_link()[L_PAGE_VALUES_READY]?.(el))));
 		if (!el.isConnected) return;
 		link.use_code_sheets(el, mod);
 		// (Kit cannot start: the region keeps its swapped HTML, and the wait said why)
 		$await(
-			turn.wait(hydrating.task(() => core.kit_page_wait(el, hydrating))).catch((err) => {
-				if (link.kit_boot_failed(err)) return STALE;
-				throw err;
-			})
+			hydrating.task(() =>
+				turn.wait(core.kit_page_wait(el, hydrating)).catch((err) => {
+					if (link.kit_boot_failed(err)) return STALE;
+					throw err;
+				})
+			)
 		);
 		if (!el.isConnected) return;
 		if (HOOK_REGION_MOUNT || HOOK_REGION_UNMOUNT) mounted = link.tell_mount(el);
@@ -329,4 +321,12 @@ async function live_hydrate(
 		mounted?.close();
 		if (!hydrating.closed) live.$go('idle');
 	}
+}
+
+async function download_island(
+	link: LiveLink,
+	entry: string,
+	cls: import('./load-scheduler.ts').LoadClass
+): Promise<[IslandModule, HydrateCore | import('@ogygia/machine').Stale, unknown]> {
+	return Promise.all([link.load_island(entry, cls), link.hydrate_core(), link.devalue_for_wake()]);
 }
