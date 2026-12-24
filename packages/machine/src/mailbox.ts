@@ -65,9 +65,10 @@ class Box implements Mailbox {
 
 	post(handler: (turn: Turn) => unknown): void {
 		if (this._closed) return;
-		if (!bug('post_runs_nested') && this._holder !== null)
-			(this._queue ??= []).push({ start: handler, held: null, resume: null });
-		else this._start(handler);
+		if (!bug('post_runs_nested') && this._holder !== null) {
+			if (!bug('post_lost_when_busy'))
+				(this._queue ??= []).push({ start: handler, held: null, resume: null });
+		} else this._start(handler);
 	}
 
 	ask<R>(handler: (turn: Turn) => R): Promise<Fresh<Awaited<R>> | Stale> {
@@ -84,7 +85,10 @@ class Box implements Mailbox {
 				} catch (error) {
 					return reject(error);
 				}
-				return Promise.resolve(out).then((value) => resolve(whole(value)), reject);
+				return Promise.resolve(out).then(
+					(value) => resolve(whole(value)),
+					bug('ask_reject_hangs') ? undefined : reject
+				);
 			});
 			if (!bug('ask_dropped_hangs') && !started) (this._waiting ??= new Set()).add(stale);
 		});
@@ -105,17 +109,27 @@ class Box implements Mailbox {
 			const waiting = (this._waiting ??= new Set());
 			const stale = resolve as (value: Stale) => void;
 			waiting.add(stale);
-			const back = (go: () => void) => {
+			const back = (go: () => void, rejected: boolean) => {
 				if (this._closed || !waiting.has(stale)) return;
 				const resume = () => {
 					// @why a box that closes while this return is queued ends it with STALE (test: test/mailbox.test.ts › a wait whose work settled while another handler held the turn hears STALE when the box closes)
 					waiting.delete(stale);
 					go();
 				};
-				if (held === null || held._ended || this._holder === held) resume();
+				if (
+					held === null ||
+					(held._ended && !bug('ended_wait_takes_turn')) ||
+					this._holder === held ||
+					(rejected && bug('reject_skips_turn'))
+				)
+					resume();
 				else if (this._holder !== null) {
 					if (bug('resume_cuts_line'))
-						(this._queue ??= []).splice(this._head, 0, { start: null, held, resume });
+						(this._queue ??= []).splice(this._head, 0, {
+							start: null,
+							held,
+							resume
+						});
 					else if (!bug('busy_take_back_lost'))
 						(this._queue ??= []).push({ start: null, held, resume });
 				} else {
@@ -124,8 +138,8 @@ class Box implements Mailbox {
 				}
 			};
 			Promise.resolve(work).then(
-				(value) => back(() => resolve(whole(value as T))),
-				(error: unknown) => back(() => reject(error))
+				(value) => back(() => resolve(whole(value as T)), false),
+				(error: unknown) => back(() => reject(error), true)
 			);
 		});
 	}
@@ -144,8 +158,8 @@ class Box implements Mailbox {
 			(out as PromiseLike<unknown>).then(
 				() => this._ended(held),
 				(error: unknown) => {
-					this._ended(held);
-					throw error;
+					if (!bug('reject_keeps_turn')) this._ended(held);
+					if (!bug('reject_unheard')) throw error;
 				}
 			);
 		} else this._ended(held);
@@ -179,8 +193,9 @@ class Box implements Mailbox {
 					}
 					continue;
 				}
-				if (next.held._ended) {
+				if (next.held._ended && !bug('ended_wait_takes_turn')) {
 					next.resume();
+					if (bug('pass_ends_drain')) return;
 					continue;
 				}
 				this._holder = next.held;
