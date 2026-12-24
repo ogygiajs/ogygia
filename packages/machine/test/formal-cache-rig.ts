@@ -219,8 +219,10 @@ function walk_cache(plan: Sized, path: number[]): string | null {
 						.filter((e) => s.made[e.v - 1]!.k !== step.k)
 						.slice(0, sized.length)
 						.map((e) => e.v);
-					// (a set refused, since only pinned values could make room: `lru()` pins nothing)
-					if (step.st > 0 || t.ans !== 'true' || sized.join() !== least.join()) lru_on = false;
+					// (a set refused, since only pinned values could make room: `lru()` pins nothing.
+					// After the end both refuse, so the disposed `lru()` is still compared)
+					if (step.st > 0 || (t.ans !== 'true' && !s.ended) || sized.join() !== least.join())
+						lru_on = false;
 					if (lru_on) l.set(step.k, v);
 					if (String(kept) !== t.ans)
 						return `${at}: set answered ${kept} in the code, ${t.ans} in the design`;

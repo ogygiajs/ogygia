@@ -69,13 +69,23 @@ Set(k, s) ==
        /\ made' = Append(made, [k |-> k, st |-> s, pin |-> k \in Pinned])
        /\ IF (ended /\ ~Bug("set_after_end")) \/ (newer /\ ~Bug("stamp_ignored"))
           THEN /\ ans' = "false"
-               /\ last' = <<>>
-               /\ UNCHANGED <<held, uses>>
-          ELSE IF pinned_only /\ ~Bug("keeps_over_pinned")
+               /\ IF Bug("refused_drops_own") /\ i # 0
+                  THEN /\ held' = SelectSeq(held, LAMBDA e : KeyOf(e.v) # k)
+                       /\ uses' = SelectSeq(uses, LAMBDA x : x # k)
+                       /\ last' = <<[v |-> held[i].v, why |-> "delete"]>>
+                  ELSE /\ last' = <<>>
+                       /\ UNCHANGED <<held, uses>>
+          ELSE IF (pinned_only \/ (n > 0 /\ Bug("refuses_with_room")))
+                  /\ ~Bug("keeps_over_pinned")
           THEN /\ ans' = "false"
                /\ held' = rest
                /\ uses' = UsesOf(uses, rest)
                /\ last' = Notices(swept, "age")
+          ELSE IF go # <<>> /\ Bug("refused_sizes")
+          THEN /\ ans' = "false"
+               /\ held' = kept
+               /\ uses' = UsesOf(uses, kept)
+               /\ last' = Notices(swept, "age") \o Notices(go, "size")
           ELSE /\ ans' = "true"
                /\ held' = Append(SelectSeq(kept, LAMBDA e : KeyOf(e.v) # k),
                                  [v |-> v, aged |-> FALSE])
@@ -174,6 +184,23 @@ LeastRecentFirst ==
                 /\ ~made[held'[x].v].pin}})]_vars
 
 PinnedStays == [][\A v \in ForSize : P!PinnedStays(TRUE, made[v].pin)]_vars
+
+\* What each set answered: refused, it let none go for size and what its key held stays; kept
+\* whenever the values past their age and those not pinned, other than its key's, make the room,
+\* unless the cache ended or its key holds a newer value.
+SetsAnswered ==
+    [][Len(made') > Len(made)
+        => LET k == made'[Len(made')].k
+               i == At(k)
+               kept == ans' = "true"
+               barred == ended \/ (i # 0 /\ ~held[i].aged
+                                   /\ made[held[i].v].st > made'[Len(made')].st)
+               over == Len(held) - (IF i = 0 THEN 0 ELSE 1) + 1 - Max
+               can == Cardinality({j \in DOMAIN held : KeyOf(held[j].v) # k
+                                    /\ (held[j].aged \/ ~made[held[j].v].pin)})
+           IN /\ P!Refused(kept, ForSize # {},
+                            i = 0 \/ \E j \in DOMAIN held' : held'[j].v = held[i].v)
+              /\ (~barred => P!KeptWhenRoom(over <= can, kept))]_vars
 
 \* A set whose value took its key's place.
 NeverOlder ==

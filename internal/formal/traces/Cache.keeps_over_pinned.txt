@@ -1,4 +1,4 @@
-Cache, with the planted bug keeps_over_pinned: a set only pinned values could make room for lets every value not pinned go for size and keeps its own past `max`
+Cache, with the planted bug keeps_over_pinned: a set only pinned values could make room for keeps its own value past `max`
 It breaks Bounded.
 
 1. It starts.
