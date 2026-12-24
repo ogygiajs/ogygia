@@ -62,6 +62,7 @@ import {
 	DEVTOOLS_TREE_MAX
 } from './defaults.ts';
 import { deploy, written_key, type Deploy, type SnapshotLeaf } from './deploy.ts';
+import { publisher, RouteNodes, type KvsStore, type NodeStep, type Publisher } from './kvs.ts';
 import {
 	NO_CACHE,
 	boundKey,
@@ -95,6 +96,7 @@ import { ROUTE_OFF, route_policy, route_problem, type RoutePolicy } from './rout
 import { esi_rewrite, stitch_html, stitch_modes } from './stitch.ts';
 import {
 	app_tag,
+	build8,
 	build_tag,
 	edge_tag,
 	fit_tags,
@@ -355,6 +357,8 @@ type EvictStartedBy = Evict | 'inbound' | 'deploy';
 export const INTERNALS: unique symbol = Symbol.for('ogygia.postrender.internals');
 export interface Internals {
 	readonly purger: () => Purger | null;
+	/** Resolves once every KV edge's publisher is idle (benches wait on it). */
+	readonly published: () => Promise<void>;
 	/** Ends the store: its vary store, its timers and its outboxes. */
 	close(): void;
 }
@@ -418,6 +422,28 @@ const OUTCOMES: readonly Outcome[] = [
 ];
 
 const DAY_MS = 86_400_000;
+
+/** One KV edge's publication in this process (§9.6): its publisher and its route election. */
+type Publishing = { readonly target: string; readonly p: Publisher; readonly nodes: RouteNodes };
+
+/** A KV edge's store as its publisher writes it: the target's own ETag reads and writes where it
+ *  has them (CloudFront's), else one `publish` per batch, the target handling its ETag inside. */
+function kvs_store(target: EdgeTarget): KvsStore {
+	const own = target as EdgeTarget & Partial<Pick<KvsStore, 'describe' | 'update'>>;
+	const list = (prefix: string) => target.list!(prefix);
+	if (own.describe !== undefined && own.update !== undefined)
+		return { describe: own.describe, update: own.update, list };
+	return {
+		describe: async () => ({ etag: '', bytes: 0 }),
+		update: async (ops) => {
+			await target.publish!(ops);
+			return 'ok';
+		},
+		list
+	};
+}
+/** The old build's node sweep runs after the deploy drain, and once more an hour later (§9.6). */
+const SWEEP_AGAIN_MS = 3_600_000;
 const path_of_id = (id: string): string => id.replace(/[?#].*$/, '');
 
 // @why Kit serves a remote call at `<base>/<app_dir>/remote/<hash>/<name>`, and `<hash>/<name>` is the function's id (test: test/forms.test.ts › a remote query with a keep policy is served from the store with the same payload, and recomputed for another)
@@ -438,6 +464,14 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 	}
 	if (LOCAL_EVICT in backend && backend.caps.shared && options.bus === undefined)
 		warn('postrender_memory_tier_without_bus', {});
+	const kv_edges = edges
+		.filter((t) => t.caps.nodes === 'kv')
+		.map((target) => {
+			const lease = (target as { lease?: Backend<unknown> }).lease ?? backend;
+			if (!lease.caps.shared || !lease.caps.atomicCompare)
+				throw new OgygiaError('postrender_kvs_needs_shared_lease', { target: target.name });
+			return { target, lease: lease.meta };
+		});
 	const cut_ttl = options.cutTtl ?? CUT_TTL_SEC;
 	const routes = options.routes ?? 'all';
 	const settled = Math.max(0, ...edges.map((e) => settled_ms(e, backend)));
@@ -457,6 +491,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 	let regions: Outbox<{ region: number; sel: Parameters<Backend['evict']>[0] }> | null = null;
 	let refreshes: Queue<RefreshJob> | null = null;
 	let refreshing_keys: Flights<string, void> | null = null;
+	let publishing: readonly Publishing[] = [];
 	let latest_event_fetch: typeof fetch | null = null;
 	const check_of_target = new Map<string, EdgeCheck | null>(
 		edges.map((e) => [e.name, e.check ? null : { ok: true }])
@@ -509,9 +544,22 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			evict_started_by.set(sel, 'deploy');
 			await s.evict(sel);
 		},
-		purge: (build) => {
+		moving: (build, previous) => {
+			for (const kv of publishing) {
+				kv.p.deploy(build8(build), []);
+				a_keep(kv.p.idle());
+			}
+			if (previous === undefined) return;
 			// oxlint-disable-next-line ogygia/no-silent-failures -- `purge` resolves once queued and never rejects
-			void purges?.purge({ build }, { drainMs: drain_ms });
+			void purges?.purge({ build: previous }, { drainMs: drain_ms });
+			for (const kv of publishing) {
+				const sweep = () => {
+					kv.p.sweep(build8(previous));
+					a_keep(kv.p.idle());
+				};
+				life.timeout(sweep, drain_ms);
+				life.timeout(sweep, drain_ms + SWEEP_AGAIN_MS);
+			}
 		}
 	});
 
@@ -961,6 +1009,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			return mark(ctx, res);
 		}
 		await grant(ctx, e, walk, modes.edge);
+		publish_nodes(ctx, walk);
 		return mark(ctx, chain(ctx, entry_response(e, ctx.event.request), walk));
 	}
 
@@ -1076,6 +1125,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 						a_keep(
 							ticket.settle(leaf.entry, facts.reads, leaf.tags).then(() => note_written(resource))
 						);
+						publish_nodes(ctx, leaf_varies(s.walk, keyed_varies_read(facts)));
 						s.outcome = 'stored';
 						s.code = null;
 						ended(null);
@@ -1272,17 +1322,63 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		return { sMaxage: ttl, swr: 0, sie: 0, until: expires, read: now, headers, tags: fit.kept };
 	}
 
-	function chain(ctx: Ctx, response: Response, varies: Walk): Response {
-		const s = ctx.state;
-		if (!ctx.facts.edgeProof || s.resource === null || !edges.some((e) => e.caps.nodes === 'put'))
-			return response;
-		const resource = s.resource.id;
+	/** The nodes of origin's walk, in order, through the first one no edge can read (no hash). */
+	function walk_nodes(varies: Walk): { member: string; hash: string }[] {
 		const nodes: { member: string; hash: string }[] = [];
 		for (const [n] of varies) {
 			const m = a_of().edgeMember(n) ?? { member: walk_stopping_member(n), hash: '' };
 			nodes.push(m);
 			if (m.hash === '' || !m.member.includes(';x=')) break;
 		}
+		return nodes;
+	}
+
+	/** The walk's steps as a KV edge reads them (§9.6): each node an edge can read, then `leaf`
+	 *  when they reach it. */
+	function kv_steps(varies: Walk): NodeStep[] {
+		const steps: NodeStep[] = [];
+		const hashes: string[] = [];
+		for (const [i, m] of walk_nodes(varies).entries()) {
+			if (m.hash === '' || !m.member.includes(';x=')) return steps;
+			steps.push({ prefix: varies.slice(0, i), hashes: [...hashes], node: m.member });
+			hashes.push(m.hash);
+		}
+		steps.push({ prefix: varies, hashes, node: 'leaf' });
+		return steps;
+	}
+
+	/**
+	 * Offers a page's walk to every KV edge's publisher (§9.6), on every answer from the store or a
+	 * render it stored: the route election counts it, and only what changes what this process
+	 * already queued is queued, so a put given up is queued again by the next answer that reads it.
+	 */
+	function publish_nodes(ctx: Ctx, varies: Walk): void {
+		const s = ctx.state;
+		if (publishing.length === 0 || s.resource === null || s.form !== 'document') return;
+		if (dev || a_of().building()) return;
+		const { host, id } = s.resource;
+		const route_id = ctx.event.route?.id ?? null;
+		const steps = kv_steps(varies);
+		for (const kv of publishing)
+			a_keep(
+				kv.nodes.ops(host, route_id, id, steps).then(
+					(ops) => {
+						if (kv.p.offer(ops)) a_keep(kv.p.idle());
+					},
+					(e: unknown) =>
+						said.once(`publish\0${kv.target}`, () =>
+							warn('postrender_publish_failed', { target: kv.target }, e)
+						)
+				)
+			);
+	}
+
+	function chain(ctx: Ctx, response: Response, varies: Walk): Response {
+		const s = ctx.state;
+		if (!ctx.facts.edgeProof || s.resource === null || !edges.some((e) => e.caps.nodes === 'put'))
+			return response;
+		const resource = s.resource.id;
+		const nodes = walk_nodes(varies);
 		const hashes = nodes.map((m) => m.hash);
 		const at = (depth: number): string =>
 			edgeKey('n', resource, varies.slice(0, depth), hashes.slice(0, depth)).slice(2);
@@ -1432,6 +1528,18 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				}
 			});
 			purges = purger({ edges, backend, owner: life, waitUntil: (w) => a.keepAlive(w) });
+			publishing = kv_edges.map(({ target, lease }) => ({
+				target: target.name,
+				p: publisher({
+					name: target.name,
+					app: name,
+					store: kvs_store(target),
+					lease,
+					owner: life,
+					...(target.caps.kvBytes === undefined ? {} : { kvBytes: target.caps.kvBytes })
+				}),
+				nodes: new RouteNodes(name, build8(version))
+			}));
 			const region_backends = options.regions ?? [];
 			regions =
 				region_backends.length === 0
@@ -1750,6 +1858,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			}
 			const varies = leaf_varies(s.walk, keyed_varies_read(facts));
 			await grant(ctx, entry, varies, modes.edge);
+			publish_nodes(ctx, varies);
 			const out = chain(ctx, entry_response(entry, event.request), varies);
 			response.headers.forEach((v, k) => {
 				if (!out.headers.has(k) && k !== 'content-length') out.headers.set(k, v);
@@ -1853,7 +1962,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 						{ queued: v.queued, sent: v.sent, failed: v.failed }
 					])
 				),
-				published: {},
+				published: Object.fromEntries(publishing.map((kv) => [kv.target, kv.p.published()])),
 				views: Object.fromEntries(views_taken_by_target)
 			};
 		},
@@ -1947,6 +2056,9 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 
 	(plugin as Postrender & { [INTERNALS]: Internals })[INTERNALS] = {
 		purger: () => purges,
+		published: async () => {
+			await Promise.all(publishing.map((kv) => kv.p.idle()));
+		},
 		close() {
 			life.close();
 			(store as { scope?: Scope } | null)?.scope?.close();

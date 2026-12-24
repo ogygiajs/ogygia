@@ -49,6 +49,8 @@ export interface App {
 			kind?: 'data' | 'remote';
 			/** What Kit hands the app as `event.platform` (adapter-node's `{ req }`). */
 			platform?: unknown;
+			/** The Kit route id the request matched; default its path. */
+			route?: string;
 		}
 	): Promise<{ response: Response; body: string; facts: RequestFacts }>;
 	renders: number;
@@ -82,7 +84,7 @@ export function app(options: Parameters<typeof handle>[0], render?: Render): App
 			const event: FakeEvent = {
 				url: seen,
 				request,
-				route: { id: seen.pathname },
+				route: { id: o.route ?? seen.pathname },
 				params: {},
 				isDataRequest: o.kind === 'data',
 				isRemoteRequest: o.kind === 'remote',

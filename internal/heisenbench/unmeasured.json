@@ -12398,7 +12398,7 @@
 		},
 		{
 			"id": "packages/postrender/src/edge/key.ts > bound_to",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/edge/key.ts > store_key > replace:1~ab2dea",
@@ -12434,151 +12434,135 @@
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > Election > observe",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
-		},
-		{
-			"id": "packages/postrender/src/kvs.ts > Election > observe > filter:0~4b59d2",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
-		},
-		{
-			"id": "packages/postrender/src/kvs.ts > Election > observe > map:0~8aa6e3",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > LEASE_KEY",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > kvs_keys > nodes",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > kvs_keys > pointer",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > kvs_keys > resource",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > kvs_keys > route",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > op_key",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > deploy",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > drop_batch_keeping_newer_values",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > drop_batch_keeping_newer_values > filter:0~1457fd",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > failed",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > failed > once:1~46b73c",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > idle",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
-		},
-		{
-			"id": "packages/postrender/src/kvs.ts > publisher > idle > Promise:0~e67b12",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > lease_left",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > loop",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > next_batch_within_limits",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > now",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > ops_the_store_takes",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > ops_the_store_takes > filter:0~92ed40",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > ops_the_store_takes > once:1~7c816d",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > ops_the_store_takes > reduce:0~d44c97",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > queue",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > queue > findIndex:0~bbc12f",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > queued",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > release_own_token",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > release_own_token > catch:0~e243b4",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > repair",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > settle_idle",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > start",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > sweep",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > tick",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
-		},
-		{
-			"id": "packages/postrender/src/kvs.ts > publisher > tick > Promise:0~2306c8",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > publisher > wait_out_or_give_up",
-			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6): its lease, ETag and timer paths are driven by test/comments-b-kvs.test.ts, test/cloudfront-publish.test.ts and test/formal-kvs-publish-rig.ts over closures (a store, a lease, a wait) whose inputs do not replay; bench/edge.bench.ts runs its publish path for a CloudFront app"
 		},
 		{
 			"id": "packages/postrender/src/kvs.ts > route_group",
@@ -12941,15 +12925,11 @@
 			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/postrender.ts > postrender > deploy:0~5778b8 > evict",
+			"id": "packages/postrender/src/postrender.ts > postrender > deploy:0~687596 > evict",
 			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/postrender.ts > postrender > deploy:0~5778b8 > leaves",
-			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/postrender.ts > postrender > deploy:0~5778b8 > purge",
+			"id": "packages/postrender/src/postrender.ts > postrender > deploy:0~687596 > leaves",
 			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
 		},
 		{
@@ -13129,7 +13109,7 @@
 			"reason": "once per edge check (at start, then every 6 h): the certificates the CDN presents against the pins, one warning per pin unused or expiring; proven in test/edge-certs.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/postrender.ts > postrender > streamed > ReadableStream:0~cdf0c3 > cancel",
+			"id": "packages/postrender/src/postrender.ts > postrender > streamed > ReadableStream:0~62cc22 > cancel",
 			"reason": "only when the visitor leaves mid-stream: the stream's cancel, constant work; proven in test/streamed.test.ts and test/comments-a-cloudflare-half.test.ts"
 		},
 		{
@@ -15619,6 +15599,26 @@
 		{
 			"id": "packages/federation/src/messages.ts > FEDERATION_WARNINGS > federation_read_undeclared > text",
 			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > deploy:0~687596 > moving > sweep",
+			"reason": "once per deploy, after the deploy drain and an hour later: the old build's KeyValueStore sweep, on a timer; proven in test/cloudfront-publish.test.ts with the clock in the test's hands"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > kvs_store > describe",
+			"reason": "a KV edge of your own (defineEdge) with no ETag reads: a constant answer; proven in test/cloudfront-publish.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > kvs_store > update",
+			"reason": "a KV edge of your own (defineEdge): one publish() per batch; proven in test/cloudfront-publish.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > publish_nodes > then:1~ef422b",
+			"reason": "only when a KeyValueStore node key cannot be made (its hash fails): said once; proven in test/cloudfront-publish.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > publish_nodes > then:1~ef422b > once:1~8099e2",
+			"reason": "only when a KeyValueStore node key cannot be made (its hash fails): the message itself; proven in test/cloudfront-publish.test.ts"
 		}
 	]
 }

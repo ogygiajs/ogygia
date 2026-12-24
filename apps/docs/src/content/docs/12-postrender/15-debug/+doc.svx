@@ -145,7 +145,7 @@ store.stats();
 | `purges` | Per edge, purges `queued`, `sent` and `failed`. |
 | `views` | Per edge, what [`views()`](/docs/postrender/views#gap) took in, with `matched`. |
 | `store` | `moved` counts writes the store dropped because an evict landed while they rendered. `entries` and `bytes` are always 0 today. |
-| `published` | Meant for KeyValueStore bytes and keys per edge. It's empty today. |
+| `published` | Per KeyValueStore edge (CloudFront), the keys written (puts and deletes) and the bytes of the puts. |
 
 The counts are this process's, since it started.
 

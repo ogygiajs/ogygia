@@ -22,7 +22,7 @@ import { akamai as akamai_target } from '../src/targets/akamai.ts';
 import { cloudflare as cloudflare_target } from '../src/targets/cloudflare.ts';
 import { cloudfront as cloudfront_target } from '../src/targets/cloudfront.ts';
 import { workers_cache } from '../src/targets/workers-cache.ts';
-import type { EdgeTarget } from '../src/types.ts';
+import type { EdgeTarget, KvOp } from '../src/types.ts';
 import { app, html_page, type FakeEvent } from '../test/harness.ts';
 
 const T0 = Date.UTC(2026, 0, 1);
@@ -353,6 +353,78 @@ bench(
 				return resources + views.records + s.purged.length + Object.keys(stats.purges).length;
 			} finally {
 				await s.close();
+			}
+		}),
+	{ setup: () => ({ n: 30 }), scale: (_ctx, k) => ({ n: 30 * k }) }
+);
+
+/** A CloudFront app's origin: its target's KeyValueStore kept in a map, with an ETag that moves on
+ *  every write. */
+function cloudfront_site() {
+	const base = memory({ maxBytes: 1 << 20 });
+	const lease = { ...base, caps: { ...base.caps, shared: true, atomicCompare: true } };
+	const kv = new Map<string, string>();
+	let etag = 0;
+	const target = {
+		...cloudfront_target({
+			distributionId: 'E1',
+			credentials: { accessKeyId: 'AKID', secretAccessKey: 'secret' },
+			behaviors: ['*'],
+			tagHeader: 'og-cf-tags',
+			kvsArn: 'arn:aws:cloudfront::123456789012:key-value-store/kv',
+			lease
+		}),
+		describe: async () => ({ etag: String(etag), bytes: 0 }),
+		update: async (ops: readonly KvOp[], at: string) => {
+			if (at !== String(etag)) return 'stale' as const;
+			for (const op of ops)
+				if ('put' in op) kv.set(op.put, op.value);
+				else kv.delete(op.delete);
+			etag++;
+			return 'ok' as const;
+		},
+		purge: async () => {},
+		check: async () => ({ ok: true }) as const
+	} as EdgeTarget;
+	const s: Postrender = postrender({
+		name: 'shop',
+		backend: memory({ maxBytes: 64 << 20 }),
+		bus: { publish: async () => {}, subscribe() {} },
+		edges: [target],
+		edgeOrigin: mtls({ pins: [PIN], via: { header: 'x-cert', format: 'sha256-hex' } }),
+		fresh: { ttl: 60 }
+	});
+	const origin = app(
+		{ postrender: s, vary: { owners: [ownerHandle(OWNER), ownerHandle(EXPERIMENT)] } },
+		page
+	);
+	return { s, kv, origin };
+}
+
+bench(
+	'origin: n answers of a CloudFront app, each publishing its walk to the KeyValueStore by route (one route group, every fifth page an exception), then the store at rest',
+	async ({ n }) =>
+		at(T0, async () => {
+			const { s, kv, origin } = cloudfront_site();
+			const internals = (s as Postrender & { [INTERNALS]: Internals })[INTERNALS];
+			try {
+				let bytes = 0;
+				for (let round = 0; round < 2; round++)
+					for (let i = 0; i < n; i++) {
+						asked_group = i % 2 === 0 ? 'a' : 'b';
+						asked_bucket = i % 5 === 4 ? parity(String(i)) : null;
+						const got = await origin.serve(`/product/${i % 20}`, {
+							headers: { cookie: `c=${asked_group}` },
+							route: '/product/[id]'
+						});
+						bytes += got.body.length;
+					}
+				await internals.published();
+				const published = s.stats().published['cloudfront'];
+				return bytes + kv.size + (published?.keys ?? 0);
+			} finally {
+				asked_bucket = null;
+				internals.close();
 			}
 		}),
 	{ setup: () => ({ n: 30 }), scale: (_ctx, k) => ({ n: 30 * k }) }

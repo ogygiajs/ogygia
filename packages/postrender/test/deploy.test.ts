@@ -1,4 +1,4 @@
-// The deploy check (§14.1): snapshot, evict, purge with the drain, then the marker.
+// The deploy check (§14.1): snapshot, evict, move the edges (purges, the KVS pointer), then the marker.
 import { describe, expect, it } from 'vitest';
 import { clock } from '@ogygia/machine';
 import { deploy, DEPLOY_RETRY_MS, MARKER_KEY, read_marker, snapshot_key } from '../src/deploy.ts';
@@ -22,26 +22,26 @@ function rig(o: { holds?: string; evict_fails?: boolean } = {}) {
 			steps.push(`evict ${build}`);
 			if (o.evict_fails) throw new Error('down');
 		},
-		purge: (build) => steps.push(`purge ${build}`)
+		moving: (build, previous) => steps.push(`move ${previous ?? 'none'} to ${build}`)
 	});
 	return { b, d, steps, holds: async () => read_marker(await b.meta.get(MARKER_KEY)) };
 }
 
 describe('the deploy check', () => {
-	it('a first deploy finds no build before and moves the marker', async () => {
+	it('a first deploy finds no build before, and moves the edges and the marker', async () => {
 		const r = rig();
 		expect(await r.d.check('b2')).toBe(undefined);
 		expect((await r.holds())?.build).toBe('b2');
-		expect(r.steps).toEqual([]);
+		expect(r.steps).toEqual(['move none to b2']);
 	});
 
-	it('a deploy over another build snapshots its leaves before it evicts them, then purges and moves the marker', async () => {
+	it('a deploy over another build snapshots its leaves before it evicts them, then moves the edges and the marker', async () => {
 		const r = rig();
 		await r.b.meta.put(MARKER_KEY, JSON.stringify({ build: 'b1', previous: null, sources: {} }), {
 			ttl: 60
 		});
 		expect(await r.d.check('b2')).toBe('b1');
-		expect(r.steps).toEqual(['leaves b1', 'evict b1', 'purge b1']);
+		expect(r.steps).toEqual(['leaves b1', 'evict b1', 'move b1 to b2']);
 		expect(await r.holds()).toEqual({ build: 'b2', previous: 'b1', sources: {} });
 		const snap = await r.d.snapshot('b1');
 		expect(snap.map((l) => l.id)).toEqual(['/p0', '/p1', '/p2', '/p3', '/p4', '/p5']);
@@ -64,7 +64,7 @@ describe('the deploy check', () => {
 		await r.b.meta.put(MARKER_KEY, '{not json', { ttl: 60 });
 		expect(await r.d.check('b2')).toBe(undefined);
 		expect((await r.holds())?.build).toBe('b2');
-		expect(r.steps).toEqual([]);
+		expect(r.steps).toEqual(['move none to b2']);
 	});
 
 	it('a snapshot chunk that does not parse fails the read, never reads as fewer leaves', async () => {
@@ -87,7 +87,7 @@ describe('the deploy check', () => {
 				evict: async () => {
 					if (fails) throw new Error('down');
 				},
-				purge: () => {}
+				moving: () => {}
 			});
 			await b.meta.put(MARKER_KEY, JSON.stringify({ build: 'b1', previous: null, sources: {} }), {
 				ttl: 60
@@ -127,7 +127,7 @@ describe('the deploy check', () => {
 			});
 			expect(await r.d.check('b2')).toBe('b1');
 			expect(await r.d.check('b2')).toBe('b1');
-			expect(r.steps).toEqual(['leaves b1', 'evict b1', 'purge b1']);
+			expect(r.steps).toEqual(['leaves b1', 'evict b1', 'move b1 to b2']);
 			expect((await r.holds())?.build).toBe('b2');
 		} finally {
 			delete platform.buggify;
@@ -156,7 +156,7 @@ describe('the deploy check tried again', () => {
 				evict: async () => {
 					leaves = [];
 				},
-				purge: () => {}
+				moving: () => {}
 			});
 			await put(MARKER_KEY, JSON.stringify({ build: 'b1', previous: null, sources: {} }), {
 				ttl: 60

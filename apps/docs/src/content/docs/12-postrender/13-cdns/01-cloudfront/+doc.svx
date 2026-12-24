@@ -92,7 +92,11 @@ Purges are invalidations, up to 3,000 paths a call. A tag is sent as a `#<tag>` 
 
 ## Node publishing {#publication}
 
-Origin learns nodes as it renders pages, and queues them per build. One process in one region holds the publish lease (`PUBLISH_LEASE_SEC`) and writes batches of up to 50 keys to the KeyValueStore, sending the store's ETag with each. A failed batch is retried for two minutes (`PUBLISH_POLICY`). If a node is still missing after that, the next request that needs it repairs it. Once all of a build's nodes are published, the build pointer moves to that build, and the previous build's nodes are swept after the deploy drain.
+Each time origin stores a page or answers from its store, it queues the nodes that page read, for this build. Nodes are kept per route: for each of Kit's routes (with param names and matchers ignored, so `/p/[id=integer]` and `/p/[slug]` count as one) and each step of the walk, the node most of the route's pages read goes under the route, and a page that reads another one gets a key of its own. So the store grows with your routes, not your URLs. Pass the same `routes` to the request function so it can find them.
+
+One process in one region holds the publish lease (`PUBLISH_LEASE_SEC`) and writes batches of up to 50 keys to the KeyValueStore, sending the store's ETag with each. A failed batch is retried for two minutes (`PUBLISH_POLICY`). If a node is still missing after that, the next answer that reads it queues it again.
+
+The build pointer moves when a process of a new build runs the deploy check, on its first request. The previous build's nodes are swept after the deploy drain, and once more an hour later. Nothing is published from `vite dev` or a build's prerender.
 
 The store keeps these true while it publishes:
 
@@ -100,13 +104,13 @@ The store keeps these true while it publishes:
 - Only the process holding the publish lease writes the store, so writers never retry against each other.
 - The old build's nodes are deleted after the deploy drain, and the sweep never reaches a node of the build the pointer names.
 - The pointer moves to a new build only after the nodes queued for that build before it are published.
-- A node at the edge that disagrees with what origin found is repaired on the request that shows it, whether the edge stopped short or went deeper.
+- A node the edge reads that disagrees with what origin found costs a trip to origin and a page that stays private at CloudFront, never a wrong page.
 
 A key can be at most 512 bytes and a value 1 KB. A larger node isn't published ([`postrender_node_too_large`](/e/postrender_node_too_large)), so the function's lookup stops there and the page stays private at CloudFront.
 
 Puts stop 80 KB short of the store's 5 MB ([`postrender_kvs_full`](/e/postrender_kvs_full)). Deletes and the pointer still go through. When the publisher gives up on a batch, it logs [`postrender_publish_failed`](/e/postrender_publish_failed).
 
-`stats().published` is meant to show bytes and keys per target. It's empty today.
+`stats().published` shows, per target, the keys this process wrote to the KeyValueStore (puts and deletes) and the bytes of its puts.
 
 The KeyValueStore endpoint (`<account>.cloudfront-kvs.global.api.aws`), its `TotalSizeInBytes` field and `ListKeys` by prefix aren't verified yet.
 

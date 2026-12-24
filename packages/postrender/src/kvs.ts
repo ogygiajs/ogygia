@@ -127,6 +127,11 @@ export interface Publisher {
 	readonly run: PublisherRun;
 	/** Queues ops, in order; a queued op of the same key is replaced in place. */
 	queue(ops: readonly QueuedOp[]): void;
+	/** Queues the ops that change what this process already queued: a put of the value it last
+	 *  queued for that key, or a delete of a key it holds no put for, is dropped. A put given up or
+	 *  dropped for a full store is forgotten, so the next offer of it queues it again (§9.6: "the
+	 *  next request needing the node republishes it"). True when it queued any. */
+	offer(ops: readonly KvOp[]): boolean;
 	/** A deploy (§14): the new build's nodes, then the pointer. */
 	deploy(build8: string, nodes: readonly KvOp[]): void;
 	/** After the drain: the old build's keys are deleted (§9.6). */
@@ -144,8 +149,11 @@ export interface Publisher {
 	queued(): readonly QueuedOp[];
 	/** Whether this process holds the lease with at least `PUBLISH_ATTEMPT_MS` of it left. */
 	leaseLeft(): 'none' | 'long' | 'short';
-	/** Resolves once the queue is empty and the lease let go. */
+	/** Resolves once the queue is empty and the lease let go, or the owner closed. */
 	idle(): Promise<void>;
+	/** What this process wrote to the store since it started: keys put or deleted, and the bytes
+	 *  of its puts (key and value). */
+	published(): { readonly bytes: number; readonly keys: number };
 }
 
 const LEASE_TAKEN_RETRY_MS = PUBLISH_ATTEMPT_MS / 3;
@@ -173,21 +181,33 @@ export function publisher(o: PublisherOptions): Publisher {
 	let failures = 0;
 	let failing_since = 0;
 	const idle_waiters: (() => void)[] = [];
+	const offered = new Map<string, string>();
+	const sent = { bytes: 0, keys: 0 };
+	const bytes_of = (s: string): number => new TextEncoder().encode(s).length;
 
-	const tick = (ms = 0): Promise<void> =>
-		o.wait
-			? o.wait(ms)
-			: new Promise((r) => {
-					life.timeout(r, ms);
-				});
+	/** Waits `ms` (one turn at 0); at once when the owner closed (the loop then stops). */
+	const tick = async (ms = 0): Promise<void> => {
+		const wait = o.wait;
+		if (wait !== undefined) return wait(ms);
+		$await(life.task(() => new Promise<void>((r) => life.timeout(r, ms))));
+	};
+	const forget = (ops: readonly KvOp[]): void => {
+		for (const op of ops)
+			if ('put' in op && offered.get(op.put) === op.value) offered.delete(op.put);
+	};
 	const batch_keys = o.batchKeys ?? KVS_BATCH_KEYS;
 	const lease_left = (): 'none' | 'long' | 'short' => {
 		if (token === null) return 'none';
 		return taken_at + PUBLISH_LEASE_SEC * 1000 - now() >= PUBLISH_ATTEMPT_MS ? 'long' : 'short';
 	};
 	const settle_idle = (): void => {
-		if (queue.length === 0 && token === null) for (const w of idle_waiters.splice(0)) w();
+		if (life.closed || (queue.length === 0 && token === null))
+			for (const w of idle_waiters.splice(0)) w();
 	};
+	life.defer(() => {
+		queue = [];
+		settle_idle();
+	});
 	const release_own_token = async (): Promise<void> => {
 		const mine = token;
 		token = null;
@@ -230,6 +250,7 @@ export function publisher(o: PublisherOptions): Publisher {
 		);
 		if (state.bytes + added <= limit) return ops;
 		full.once('full', () => warn('postrender_kvs_full', { target: o.name }));
+		forget(ops.filter((op) => 'put' in op && op.put !== pointer));
 		return ops.filter((op) => !('put' in op) || op.put === pointer);
 	};
 	const drop_batch_keeping_newer_values = (batch: readonly QueuedOp[]): void => {
@@ -242,6 +263,7 @@ export function publisher(o: PublisherOptions): Publisher {
 		looping = true;
 		try {
 			for (;;) {
+				if (life.closed) return;
 				if (run.$kind === 'idle') {
 					if (queue.length === 0) return;
 					const mine = base64url(random.bytes(16));
@@ -261,6 +283,7 @@ export function publisher(o: PublisherOptions): Publisher {
 					continue;
 				}
 				await tick();
+				if (life.closed) return;
 				if (queue.length === 0) {
 					await release_own_token();
 					return;
@@ -291,6 +314,10 @@ export function publisher(o: PublisherOptions): Publisher {
 				}
 				run.$go('has');
 				if (outcome === 'stale') continue;
+				for (const op of ops) {
+					sent.keys++;
+					if ('put' in op) sent.bytes += bytes_of(op.put) + bytes_of(op.value);
+				}
 				failures = 0;
 				streak.ok('publish');
 				drop_batch_keeping_newer_values(batch);
@@ -311,6 +338,7 @@ export function publisher(o: PublisherOptions): Publisher {
 		) {
 			failed(error);
 			failures = 0;
+			forget(batch.filter((op): op is KvOp => !('sweep' in op)));
 			drop_batch_keeping_newer_values(batch);
 			return;
 		}
@@ -324,7 +352,19 @@ export function publisher(o: PublisherOptions): Publisher {
 
 	return {
 		run,
+		offer(ops) {
+			const changed = ops.filter((op) =>
+				'put' in op ? offered.get(op.put) !== op.value : offered.has(op.delete)
+			);
+			for (const op of changed)
+				if ('put' in op) offered.set(op.put, op.value);
+				else offered.delete(op.delete);
+			if (changed.length === 0) return false;
+			this.queue(changed);
+			return true;
+		},
 		queue(ops) {
+			if (life.closed) return;
 			for (const op of ops) {
 				if (!('sweep' in op) && !kv_op_fits(op)) {
 					warn('postrender_node_too_large', { target: o.name, resource: op_key(op) });
@@ -352,9 +392,10 @@ export function publisher(o: PublisherOptions): Publisher {
 		leaseLeft: lease_left,
 		idle: () =>
 			new Promise<void>((r) => {
-				if (queue.length === 0 && token === null && !looping) r();
+				if (life.closed || (queue.length === 0 && token === null && !looping)) r();
 				else idle_waiters.push(r);
-			})
+			}),
+		published: () => ({ ...sent })
 	};
 }
 
@@ -366,29 +407,115 @@ export function publisher(o: PublisherOptions): Publisher {
  * page).
  */
 export class Election {
-	readonly #counts = new Map<string, Map<string, number>>();
-	readonly #seen = new Map<string, Map<string, string>>();
+	readonly #groups = new Map<
+		string,
+		{
+			route: string | null;
+			readonly counts: Map<string, number>;
+			readonly node_of: Map<string, string>;
+			readonly by_node: Map<string, Set<string>>;
+		}
+	>();
 
-	/** Notes that `resource` reads `node` at the group's prefix `at`; returns the route node and
-	 *  the resources whose node differs from it (each needs an exception). */
+	/**
+	 * Notes that `resource` reads `node` at the group's prefix `at`. Returns the route node, and
+	 * the resources whose exception may have changed with their nodes: `resource` itself, and
+	 * when the route node moved, every resource that read the old or the new one. Each needs an
+	 * exception when its node differs from the route node, and none when it agrees.
+	 */
 	observe(
 		at: string,
 		resource: string,
 		node: string
-	): { route: string; exceptions: readonly string[] } {
-		const counts = this.#counts.get(at) ?? new Map<string, number>();
-		const seen = this.#seen.get(at) ?? new Map<string, string>();
-		this.#counts.set(at, counts);
-		this.#seen.set(at, seen);
-		const before = seen.get(resource);
+	): { route: string; changed: readonly (readonly [resource: string, node: string])[] } {
+		let g = this.#groups.get(at);
+		if (g === undefined)
+			this.#groups.set(
+				at,
+				(g = { route: null, counts: new Map(), node_of: new Map(), by_node: new Map() })
+			);
+		const before = g.node_of.get(resource);
 		if (before !== node) {
-			if (before !== undefined) counts.set(before, (counts.get(before) ?? 1) - 1);
-			counts.set(node, (counts.get(node) ?? 0) + 1);
-			seen.set(resource, node);
+			if (before !== undefined) {
+				const left = (g.counts.get(before) ?? 1) - 1;
+				if (left > 0) g.counts.set(before, left);
+				else g.counts.delete(before);
+				g.by_node.get(before)?.delete(resource);
+				if (g.by_node.get(before)?.size === 0) g.by_node.delete(before);
+			}
+			g.counts.set(node, (g.counts.get(node) ?? 0) + 1);
+			g.node_of.set(resource, node);
+			let readers = g.by_node.get(node);
+			if (readers === undefined) g.by_node.set(node, (readers = new Set()));
+			readers.add(resource);
 		}
 		let route = '';
 		let best = -1;
-		for (const [n, c] of counts) if (c > best || (c === best && n < route)) [route, best] = [n, c];
-		return { route, exceptions: [...seen].filter(([, n]) => n !== route).map(([r]) => r) };
+		for (const [n, c] of g.counts)
+			if (c > best || (c === best && n < route)) [route, best] = [n, c];
+		const changed: (readonly [string, string])[] = [[resource, node]];
+		if (route !== g.route) {
+			for (const n of g.route === null ? [route] : [g.route, route])
+				for (const r of g.by_node.get(n) ?? []) if (r !== resource) changed.push([r, n]);
+			g.route = route;
+		}
+		return { route, changed };
+	}
+}
+
+/** One step of a page's walk as the KVS holds it: the prefix walked to it, that prefix's hashes,
+ *  and the node there (an `og-vary` member, or `leaf`). */
+export interface NodeStep {
+	readonly prefix: Walk;
+	readonly hashes: readonly string[];
+	readonly node: string;
+}
+
+/**
+ * What one process publishes for one app and build (§9.6): per route group and prefix, the
+ * elected route node at `.r.<k>`, and an exception at `.p.<k>` for each resource whose node
+ * differs from it, the route node first and then the exceptions, in one ordered list. A root
+ * `leaf` is never a route node: an absent root is an empty walk. A page with no Kit route id has
+ * no group the function can match, so its nodes are its own exceptions.
+ */
+export class RouteNodes {
+	readonly #election = new Election();
+	readonly #app: string;
+	readonly #build8: string;
+
+	constructor(app: string, build8: string) {
+		this.#app = app;
+		this.#build8 = build8;
+	}
+
+	/** The ops that publish what `resource`'s walk read, for `Publisher.offer`. */
+	async ops(
+		host: string,
+		route_id: string | null,
+		resource: string,
+		steps: readonly NodeStep[]
+	): Promise<KvOp[]> {
+		const app = this.#app;
+		const b8 = this.#build8;
+		const out: KvOp[] = [];
+		for (const [depth, step] of steps.entries()) {
+			const exception = (r: string) =>
+				kvs_keys.resource(app, b8, host, r, step.prefix, step.hashes);
+			if (route_id === null) {
+				if (depth > 0 || step.node !== 'leaf')
+					out.push({ put: await exception(resource), value: step.node });
+				continue;
+			}
+			const group = route_group(route_id);
+			const at = `${host}\0${group}\0${edgeKey('n', '', step.prefix, step.hashes)}`;
+			const { route, changed } = this.#election.observe(at, resource, step.node);
+			const key = await kvs_keys.route(app, b8, host, group, step.prefix, step.hashes);
+			out.push(depth === 0 && route === 'leaf' ? { delete: key } : { put: key, value: route });
+			for (const [r, node] of changed)
+				out.push(
+					node === route ? { delete: await exception(r) } : { put: await exception(r), value: node }
+				);
+		}
+		return out;
 	}
 }

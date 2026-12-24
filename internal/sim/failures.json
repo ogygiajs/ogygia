@@ -7925,6 +7925,30 @@
 			"name": "edges over a store only this process holds, with no bus, fail at config, naming the fix"
 		},
 		{
+			"site": "packages/postrender/src/postrender.ts > postrender > throw:3",
+			"reason": "a KV edge whose lease would be the backend's, and the backend is not shared and atomic, fails at config; proved by hand: the throw taken out turns the test red",
+			"test": "packages/postrender/test/cloudfront-publish.test.ts",
+			"name": "a KV edge with no lease store of its own needs a shared, atomic backend for the lease"
+		},
+		{
+			"site": "packages/postrender/src/postrender.ts > postrender > moving > timer:0",
+			"reason": "the sweep after the deploy drain: a test runs the clock past it and finds the build before's nodes gone; proved by hand: the timer taken out turns the test red",
+			"test": "packages/postrender/test/cloudfront-publish.test.ts",
+			"name": "sweeps the build before's nodes after the deploy drain, and again an hour later"
+		},
+		{
+			"site": "packages/postrender/src/postrender.ts > postrender > moving > timer:1",
+			"reason": "the sweep an hour after the drain, for nodes an old instance published while it drained: a test runs the clock past it; proved by hand: the timer taken out turns the test red",
+			"test": "packages/postrender/test/cloudfront-publish.test.ts",
+			"name": "sweeps the build before's nodes after the deploy drain, and again an hour later"
+		},
+		{
+			"site": "packages/postrender/src/postrender.ts > postrender > publish_nodes > reject:0",
+			"reason": "a node key that cannot be made is said once with postrender_publish_failed and the page is served; proved by hand: the handler emptied turns the test red",
+			"test": "packages/postrender/test/cloudfront-publish.test.ts",
+			"name": "a node key that cannot be made is said with postrender_publish_failed, and the page is still served"
+		},
+		{
 			"site": "packages/postrender/src/postrender.ts > postrender > build_leaves_still_indexed > parse:0",
 			"reason": "a test reaches its recovery path; proved by hand: a list that does not parse read as empty turns the test red",
 			"test": "packages/postrender/test/comments-b-postrender.test.ts",

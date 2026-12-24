@@ -1,7 +1,9 @@
 /**
  * The deploy check (§14.1, DeployThaw): when a process reads a build marker of another build, it
- * snapshots that build's leaves for `warm`, evicts them at origin, queues their edge purges (now, at
- * `settledMs`, and after the deploy drain), and then moves the marker. One check per build per
+ * snapshots that build's leaves for `warm`, evicts them at origin, moves the edges (the old build's
+ * purges now, at `settledMs` and after the deploy drain; on KV edges the build pointer, and the sweep
+ * of the old build's nodes after the drain), and then moves the marker. A first deploy, with no build
+ * before it, moves the edges too: it has a pointer to write. One check per build per
  * process, shared by the first request and federation's `lastBuild`; a failed check is tried again
  * once `DEPLOY_RETRY_MS` has passed, and answers the build this process first read, so a write that
  * landed and then failed still answers the build before (#2853), and it writes only while the marker
@@ -60,8 +62,9 @@ export interface DeployOptions {
 	readonly max_value_bytes: number;
 	/** Evicts every leaf of `build` at origin; throws when it failed after its retries. */
 	readonly evict: (build: string) => Promise<void>;
-	/** Queues the edge purges of `build`: now, at `settledMs`, and after the deploy drain. */
-	readonly purge: (build: string) => void;
+	/** Queues what moving the edges from `previous` (undefined: none) to `build` sends (§14.1 steps
+	 *  3 and 4): `previous`'s purges, and on KV edges the pointer and `previous`'s sweep. */
+	readonly moving: (build: string, previous: string | undefined) => void;
 }
 
 export interface Deploy {
@@ -101,8 +104,8 @@ export function deploy(o: DeployOptions): Deploy {
 		if (seen !== undefined) {
 			await write_snapshot(seen);
 			await o.evict(seen);
-			o.purge(seen);
 		}
+		o.moving(build, seen);
 		const marker: Marker = { build, previous: seen ?? null, sources: {} };
 		await o.meta.put(MARKER_KEY, JSON.stringify(marker), { ttl: MARKER_TTL_SEC });
 		return seen;
