@@ -14,6 +14,7 @@
  * two module instances (src beside dist), and both must see the same runtime.
  */
 import type { RequestEvent } from '@sveltejs/kit';
+import { bug } from 'anumana/code';
 import {
 	buggify,
 	flights,
@@ -148,7 +149,7 @@ export async function evict_tags(
 	runtime: Runtime = current_runtime()
 ): Promise<{ keys: string[]; failed: unknown[] }> {
 	const evicts: Evicts = { tags };
-	stale_flights(evicts);
+	if (!bug('no_stale')) stale_flights(evicts);
 	const { store, edges } = runtime;
 	const evict_by_tag = store.evictByTag?.bind(store);
 	if (!evict_by_tag) {
@@ -174,6 +175,7 @@ export async function evict_tags(
 	for (const key of keys)
 		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
 	await settle_all('invalidate(tags)', jobs);
+	if (bug('publish_unanswered')) await new Promise<never>(() => {});
 	return { keys: [...keys], failed };
 }
 
@@ -299,7 +301,7 @@ export async function store_render(
 	flight: Flight
 ): Promise<'kept' | 'evict-out' | 'not-kept'> {
 	if (flight.stale) return 'not-kept';
-	if (evicting(key, options.tags ?? [])) return 'evict-out';
+	if (!bug('put_during_evict') && evicting(key, options.tags ?? [])) return 'evict-out';
 	const kept = await taking_out(
 		{ evicts: { url: key }, flight },
 		write_render(runtime, key, entry, options, flight)
@@ -315,11 +317,13 @@ async function write_render(
 	flight: Flight
 ): Promise<boolean> {
 	const stored = await store_put(runtime, key, entry, options);
-	if (stored && !flight.stale) return true;
+	if (stored && (bug('stale_kept') || !flight.stale)) return true;
+	if (bug('failed_put_kept') && !stored && flight.stale) return false;
 	if (!flight.stale) {
 		take_back(runtime, key);
 		return false;
 	}
+	if (bug('no_retract')) return false;
 	const mark = store_health.now;
 	if (await self_evicts.put({ runtime, key })) store_answered(mark, 'writes');
 	return false;
@@ -349,9 +353,9 @@ function retracting(key: string): boolean {
  *  was being taken back out when the get was sent, or when it answered, since the store may have
  *  read the stale write before the take-back landed and answered after it (#332, #2920). */
 export async function store_hit(runtime: Runtime, key: string): Promise<PostrenderEntry | null> {
-	const before = retracting(key);
+	const before = bug('retract_checked_late') ? false : retracting(key);
 	const hit = await store_get(runtime, key);
-	return before || retracting(key) ? null : hit;
+	return !bug('no_retract_check') && (before || retracting(key)) ? null : hit;
 }
 
 // ── single-flight ──────────────────────────────────────────────────────────────────────────────
@@ -423,7 +427,7 @@ export function enter_flight(
 	host = ''
 ): { opened: Flight } | { joined: Promise<FlightOutcome | Stale> } {
 	const flight = new Flight(key, host);
-	const opens = renders.peek({ key, host }) === undefined;
+	const opens = bug('no_join') ? true : renders.peek({ key, host }) === undefined;
 	const outcome = renders.get(flight);
 	return opens ? { opened: flight } : { joined: outcome };
 }
@@ -490,7 +494,7 @@ export async function invalidate(target: string | SourceFn, args?: unknown[]): P
 	if (typeof target === 'string') {
 		const key = store_key(target);
 		const evicts: Evicts = { url: key };
-		stale_flights(evicts);
+		if (!bug('clear_keeps_flight')) stale_flights(evicts);
 		record({ domain: 'server', name: 'server.postrender', op: 'invalidate', url: key });
 		const { store, edges } = current_runtime();
 		const jobs = [store_job(`evict ${key}`, evicts, () => store.evict(key))];
@@ -537,7 +541,10 @@ type Evict = { runtime: Runtime; key: string };
  *  not wait (it does: `self_evict`'s caller), and said with the store's failure when given up. */
 const self_evicts = outbox<Evict>({
 	name: 'postrender self-evict',
-	send: (e) => e.runtime.store.evict(e.key),
+	send: (e) =>
+		bug('back_unanswered')
+			? e.runtime.store.evict(e.key).then(() => new Promise<never>(() => {}))
+			: e.runtime.store.evict(e.key),
 	retry: STORE_POLICY,
 	giveUp: (e, error) => store_failed('evict', e.key, error),
 	waitUntil: (work) => postrender_app()?.keepAlive(work)
