@@ -2465,7 +2465,7 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/entry-locations.ts',
 			'packages/core/src/runtime/import-again.ts'
 		],
-		states: 161597,
+		states: 306806,
 		constants: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '2' },
 		invariants: [
 			'OtherBuildOnlyNamed',
@@ -2517,9 +2517,25 @@ export const MODELS: readonly Model[] = [
 				name: 'gone_target_fails',
 				breaks: 'FailsOnlyWhenHurt',
 				what: 'a file the map named whose import is gone (a later deploy took it) fails its island at once: it never asks whether the file is gone, so the map is not read again, and an island the build current now would wake stays as its server HTML (#3078)'
+			},
+			{
+				name: 'reload_said_at_stuck',
+				breaks: 'ReloadOnlyWhenBroken',
+				what: "an island's file that gets stuck says the page needs a reload at once, before the island's recovery reads the map: an old build's file that still answers with a 200 it cannot run is asked for again, gets stuck, says so, and then the island wakes on the current build's file (#3180's review)"
+			},
+			{
+				name: 'cut_retry_stuck',
+				breaks: 'ReloadOnlyWhenBroken',
+				what: "a retry whose body broke after its head came reads as its own file come and still failed, a dependency's failure: the file is stuck though no file it imports failed, its island fails, and the page says it needs a reload"
 			}
 		],
-		today: [],
+		today: [
+			{
+				bug: 'cut_retry_stuck',
+				issue: 3181,
+				note: "a timing entry cannot tell a body cut mid-stream from a whole body whose dependency failed: both have the head's status (Chromium and Firefox), so two cuts in a row read as stuck"
+			}
+		],
 		rig: {
 			sizes: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '1' },
 			bug_sizes: { gone_target_fails: { MaxAsks: '1', MaxDeploys: '2' } },

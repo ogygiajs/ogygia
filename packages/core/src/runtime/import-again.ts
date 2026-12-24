@@ -114,6 +114,15 @@ export function import_dropped(error: unknown): Promise<boolean> {
 	return (error instanceof Error && dropped.get(error)) || Promise.resolve(false);
 }
 
+// oxlint-disable-next-line ogygia/no-promise-cache -- not a cache of work: each failed retry's own error notes once whether its file got stuck, read by whoever heard that error, and leaves with the error
+const stuck = new WeakMap<Error, Promise<string | null>>();
+
+/** The file `error` left stuck (a fresh-URL retry whose own file came and still failed: a
+ *  dependency's failure, which no URL fixes), once its verdict is in; `null` for any other error. */
+export function import_stuck(error: unknown): Promise<string | null> {
+	return (error instanceof Error && stuck.get(error)) || Promise.resolve(null);
+}
+
 const unknown = new WeakSet<Error>();
 
 /** Whether `error` is a failed import of a loader that knows no file to ask again (a module that
@@ -222,6 +231,13 @@ export function on_reload_needed(say: (url: string, error: unknown) => void): vo
 	say_reload_needed = say;
 }
 
+/** The page says it needs a reload for the stuck file `url` (once per page: one reload loads them
+ *  all). Said by whoever has no recovery left: a lazy chunk's loader, or an island's load once its
+ *  recovery gave up (./entry-locations.ts). */
+export function reload_needed(url: string, error: unknown): void {
+	reload.once('reload', () => say_reload_needed(url, error));
+}
+
 /** What the page notes of an island file's load (the boot's: region-sheets.ts `note_code_sheets`). */
 let note_file_load: <T>(url: string, loading: Promise<T>) => Promise<T> = (_url, loading) =>
 	loading;
@@ -248,7 +264,11 @@ export function import_again<T>(
 	 *  (a module that shares its chunk with others), and a failure is loaded the same way again. */
 	file?: string | null,
 	/** The URL of the module that holds the loader (its `import.meta.url`). */
-	base?: string
+	base?: string,
+	/** What the loader's owner does once its file is stuck: the page says it needs a reload, as
+	 *  nothing else loads it. An island's file says nothing here (`noop`): its load can still wake
+	 *  the island on the current build's file, and says it only where that recovery gives up. */
+	on_stuck: (url: string, error: unknown) => void = reload_needed
 ): () => Promise<T> {
 	hear_responses();
 	const state = $machine.$run(file_definition);
@@ -274,20 +294,25 @@ export function import_again<T>(
 				// machine: after the import rejects; WebKit gives a dropped download none, so the wait
 				// runs out). The caller hears the failure now; a later call waits for the verdict.
 				const landed = response_landed(url);
-				if (error instanceof Error)
-					dropped.set(
-						error,
-						landed.then((status) => status === null)
-					);
 				const verdict: Promise<void> = landed
 					.then((status) => status_told(url, status))
 					.then((status) => {
 						// its own file came, and it still failed: a dependency's failure, which no URL fixes
 						if (status !== null && status < 400 && state.$move('failed', 'stuck', { error }))
-							reload.once('reload', () => say_reload_needed(url, error));
+							on_stuck(url, error);
 						// (only a failed state holds a verdict)
 						else if ((state.now as { verdict?: unknown }).verdict === verdict) wait();
 					});
+				if (error instanceof Error) {
+					dropped.set(
+						error,
+						landed.then((status) => status === null)
+					);
+					stuck.set(
+						error,
+						verdict.then(() => (state.$kind === 'stuck' ? url : null))
+					);
+				}
 				wait(verdict);
 				throw error;
 			});
@@ -362,7 +387,7 @@ const file_loads: FileLoads = plainFlights({
 			file_loaders.set(
 				url,
 				// (the key is `import_file`'s CodeUrl: flights keys are plain strings)
-				(again = import_again(() => import_code(url as CodeUrl), undefined, url))
+				(again = import_again(() => import_code(url as CodeUrl), undefined, url, undefined, noop))
 			);
 		const load = again;
 		// (the sheets the file's load puts in the head are the regions' that run it: region-sheets.ts)
@@ -374,6 +399,7 @@ const file_loads: FileLoads = plainFlights({
 				// Firefox on a loaded machine, by more than one task)
 				const status = await response_landed(url);
 				// @why Chromium and Firefox time a body cut mid-stream with its head's status, a 200, so only an error status is the server's answer (test: test/browser/island-file-body-breaks-online.test.ts › an island whose file breaks mid-body after the tab is back online still wakes)
+				// @why WebKit times a cut body with no entry at all and a 404 with no status (0), so a 0 is an answer, left to the caller's recovery (test: test/import-file.test.ts › a failed download timed as WebKit does (a response start, no status) is the caller’s, as a 404 is: never asked for again, and no status asked of the server)
 				if (status === null || (status > 0 && status < 400)) return load();
 				throw error;
 			})

@@ -393,7 +393,7 @@ state graph, and after each step compares what the code shows with the design's 
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                                  | 2041   | 8762  | 42122  | 14913 |
 | PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                            | 2573   | 9434  | 28126  | 11974 |
 | PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice             | 632    | 1422  | 2958   | 1161  |
-| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)     | 11994  | 20639 | 34981  | 12983 |
+| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)     | 54574  | 91247 | 151126 | 60299 |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                               | 2388   | 4435  | 6887   | 4576  |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers             | 2403   | 3980  | 5161   | 3216  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                          | 1448   | 3582  | 6918   | 3273  |
@@ -1622,12 +1622,13 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`runtime/entry-locations.ts`, `runtime/import-again.ts`, the `import-again` machine), the one
   step of the network's RegionWake takes for a load. Two islands of one entry whose page came from
   build 1, up to two deploys that each make the next build current and keep the earlier builds'
-  files or not, and the network's answers: a download that lands, drops, is gone (404), or comes and
-  fails for a file it imports; a map read that names any build so far or cannot be read; a HEAD
+  files or not, and the network's answers: a download that lands, drops, is gone (404), is cut on
+  the way after its head came, or comes and fails for a file it imports; a map read that names any build so far or cannot be read; a HEAD
   that says the old file is there, gone, or gets no answer. Each file has one load out, joined by
   every island asking for it and kept once it lands; a retry asks under a fresh URL; a load whose
-  own URL got no response asks once more at once; a retry whose own file came and still failed is
-  stuck, said once per page. An island whose file failed recovers in the rollover's rounds,
+  own URL got no response or came (a 2xx: its body can have broken on the way, #3179) asks once
+  more at once; a retry whose own file came and still failed is stuck, and the page says once that
+  it needs a reload, only as an island whose load holds a stuck file's failure fails. An island whose file failed recovers in the rollover's rounds,
   each by the map (one read out, shared, kept until an island that went by that copy lets it go):
   a map that names another build's file, or from the second round any file, is imported at once,
   its own file there or not (the islands docs' retry with the current build's file, which wins over
@@ -1638,7 +1639,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   there, or no answer, the failure stands. It says that an island runs another build's file only once a map named it
   (`OtherBuildOnlyNamed`), that an island fails only when a download, a dependency or the map
   failed it, never for a file gone after a deploy alone (`FailsOnlyWhenHurt`), that a reload is
-  said only for a file whose dependency failed (`ReloadOnlyWhenBroken`) and once per page
+  said only for a file whose dependency failed, and only once no recovery is left, never while no
+  island has failed (`ReloadOnlyWhenBroken`), and once per page
   (`ReloadSaidOnce`), that a retry never asks under a URL asked before (`FreshUrl`), that a round
   goes by its own read of the map (`RoundsHearTheirRead`), and that every island waiting wakes or
   fails (`Settles`). DeployThaw is a producer telling its peers of its own deploy; here the page
@@ -1646,6 +1648,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   build map), a timing entry that lands after its import failed or never, a module that throws as
   it runs (RegionWake's), the wake's own tries after a failed load (here the app asks again), and a
   second entry (its files and loads are its own; the map read and the map kept, shared, are here).
+  Its `today` plants `cut_retry_stuck` (#3181): a retry whose body is cut too reads as a
+  dependency's failure, as a timing entry cannot tell the two apart.
 - **HydrateDrain** (`designs/HydrateDrain.tla`, from `flows/region-wake.md`'s turn): regions that ask for their turn, scroll into or out of view, load
   code, and leave. It says one turn is given per task (`OnePerTask`), the view first
   (`ViewportFirst`), a region that left holds no turn (`LeftHoldsNoTurn`) and every turn asked for

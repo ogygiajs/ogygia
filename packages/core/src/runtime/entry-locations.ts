@@ -1,4 +1,4 @@
-import { import_file } from './import-again.ts';
+import { import_file, import_stuck, reload_needed } from './import-again.ts';
 import { code_url_or_refuse, is_location_of } from './code-origins.ts';
 import { backoffAfter, net, STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
@@ -239,15 +239,25 @@ function load_entry<T>(entry: string, url: string): Promise<T> {
 	}
 	return loaded.catch((error: unknown) => {
 		if (browser_offline()) throw error;
-		if (is_build_identity(entry)) return recover_entry<T>(entry, url, error);
-		const identity = absolute(entry);
-		if (identity === absolute(url)) throw error;
-		const retry = import_file<T>(code_url_or_refuse(identity, entry));
-		const report = (recovered: boolean) => fallback_reporter?.({ entry, src: url, recovered });
-		retry.then(
-			() => report(true),
-			() => report(false)
-		);
-		return retry;
+		return recovered<T>(entry, url, error).catch(gave_up);
 	});
+}
+
+function recovered<T>(entry: string, url: string, error: unknown): Promise<T> {
+	if (is_build_identity(entry)) return recover_entry<T>(entry, url, error);
+	const identity = absolute(entry);
+	if (identity === absolute(url)) return Promise.reject(error);
+	const retry = import_file<T>(code_url_or_refuse(identity, entry));
+	const report = (recovered: boolean) => fallback_reporter?.({ entry, src: url, recovered });
+	retry.then(
+		() => report(true),
+		() => report(false)
+	);
+	return retry;
+}
+
+async function gave_up(error: unknown): Promise<never> {
+	const file = await import_stuck(error);
+	if (file !== null) reload_needed(file, error);
+	throw error;
 }
