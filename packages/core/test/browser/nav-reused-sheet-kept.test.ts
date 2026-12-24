@@ -71,7 +71,7 @@ test('a page link a code sheet comes back as stays through a navigation that kee
 	brought.rel = 'stylesheet';
 	brought.href = new URL(`${SHEET}?code`, location.href).href;
 	added.push(brought);
-	const module = {};
+	const module = { __og_css: ['./region-sheet.css?code'] };
 	await note_code_sheets(
 		'/test/browser/fixtures/code-sheet-island.ts',
 		Promise.resolve().then(() => {
