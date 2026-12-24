@@ -932,6 +932,12 @@
 			"name": "a render with an attribute name the parser takes but an older setAttribute refuses still morphs in, whole"
 		},
 		{
+			"site": "packages/core/src/runtime/shadow-copy.ts > carry_shadow > catch:0",
+			"reason": "a copy made in another document than its root's sheets (a lake's kept copy of an answer, in the inert parse document) cannot adopt them; it keeps them for its next copy made in the page, which adopts them; proved by hand: the catch made to rethrow, or to keep nothing, turns the test red",
+			"test": "packages/core/test/browser/lake-copy-restored-roots.test.ts",
+			"name": "a stored page's swr lake whose refresh answers a restored host: the live host gets its sheets and ogygia:restored, and its remount paints the root styled"
+		},
+		{
 			"site": "packages/core/src/shims/kit-remote/remote-cache.ts > release_departed > catch:1",
 			"reason": "a departed entry whose Kit teardown throws (already torn down) is still dropped, and the release goes on; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/remote-cache-holders.test.ts",
@@ -7832,7 +7838,6 @@
 		"packages/core/src/runtime/interaction.ts > replay_ahead > reject:0",
 		"packages/core/src/runtime/kit-page-thread.svelte.ts > page_applied > catch:0",
 		"packages/core/src/runtime/load-scheduler.ts > preload_urls > catch:0",
-		"packages/core/src/runtime/morph.ts > carry_shadows > catch:0",
 		"packages/core/src/runtime/nav-handle.ts > (module) > import:0",
 		"packages/core/src/runtime/nav-handle.ts > invalidate_all > stale:0",
 		"packages/core/src/runtime/region-endpoint-url.ts > deny_of > catch:0",

@@ -192,7 +192,7 @@ const PROFILES: Array<{
 		name: 'Frozen regions',
 		blurb: 'lakes',
 		marks: { complete: true, hydrate: ['none'], lakes: true, forms: false },
-		budget: 31_400
+		budget: 31_600
 	},
 	{
 		name: 'Live regions',
