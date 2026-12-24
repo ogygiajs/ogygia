@@ -1,0 +1,82 @@
+bug: get_no_use
+in: src/cache.ts
+model: cache
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  clears timer 1
+  calls onEvict("k1", "v1", "delete")
+  calls onEvict("k2", "v2", "delete")
+  call 4 (clear) returns undefined
+spec:
+  clears its timer 1
+  calls onEvict("k2", "v2", "delete")
+  calls onEvict("k1", "v1", "delete")
+  call 4 (clear) returns undefined
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"held":[],"ended":false,"timer":null,"timer_at":null,"swept_at":null,"due":[]}
+generators=[]
+locals=[]
+rules=[true]'
+1. user: set · picks 'k1'
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"held":[],"ended":false,"timer":null,"timer_at":null,"swept_at":null,"due":[]}
+generators=[]
+locals=[]
+rules=[true]' -> 'calls=[]
+handed=[]
+each=[1,0]
+--
+s={"held":[{"k":"k1","v":"v1","stamp":0,"until":10}],"ended":false,"timer":process 0,"timer_at":10,"swept_at":null,"due":[]}
+generators=[{"name":"ages","call":null,"at":"104:2","waits":"timer 0"}]
+locals=[{"s":@s,"ms":10}]
+rules=[true]'
+2. user: set · picks 'k2'
+   spec: 'calls=[]
+handed=[]
+each=[1,0]
+--
+s={"held":[{"k":"k1","v":"v1","stamp":0,"until":10}],"ended":false,"timer":process 0,"timer_at":10,"swept_at":null,"due":[]}
+generators=[{"name":"ages","call":null,"at":"104:2","waits":"timer 0"}]
+locals=[{"s":@s,"ms":10}]
+rules=[true]' -> 'calls=[]
+handed=[]
+each=[2,0]
+--
+s={"held":[{"k":"k1","v":"v1","stamp":0,"until":10},{"k":"k2","v":"v2","stamp":0,"until":10}],"ended":false,"timer":process 0,"timer_at":10,"swept_at":null,"due":[]}
+generators=[{"name":"ages","call":null,"at":"104:2","waits":"timer 0"}]
+locals=[{"s":@s,"ms":10}]
+rules=[true]'
+3. user: get · picks 'k1'
+   spec: 'calls=[]
+handed=[]
+each=[2,0]
+--
+s={"held":[{"k":"k1","v":"v1","stamp":0,"until":10},{"k":"k2","v":"v2","stamp":0,"until":10}],"ended":false,"timer":process 0,"timer_at":10,"swept_at":null,"due":[]}
+generators=[{"name":"ages","call":null,"at":"104:2","waits":"timer 0"}]
+locals=[{"s":@s,"ms":10}]
+rules=[true]' -> 'calls=[]
+handed=[]
+each=[2,0]
+--
+s={"held":[{"k":"k2","v":"v2","stamp":0,"until":10},{"k":"k1","v":"v1","stamp":0,"until":10}],"ended":false,"timer":process 0,"timer_at":10,"swept_at":null,"due":[]}
+generators=[{"name":"ages","call":null,"at":"104:2","waits":"timer 0"}]
+locals=[{"s":@s,"ms":10}]
+rules=[true]'
+4. user: clear
+   spec: 'calls=[]
+handed=[]
+each=[2,0]
+--
+s={"held":[{"k":"k2","v":"v2","stamp":0,"until":10},{"k":"k1","v":"v1","stamp":0,"until":10}],"ended":false,"timer":process 0,"timer_at":10,"swept_at":null,"due":[]}
+generators=[{"name":"ages","call":null,"at":"104:2","waits":"timer 0"}]
+locals=[{"s":@s,"ms":10}]
+rules=[true]' -> 'failed'

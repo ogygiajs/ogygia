@@ -6,7 +6,7 @@
 \* while it walks is given and one removed before it is reached is not. A snapshot is the entries
 \* held, kept until the next add or removal that changes what is held: taken again with nothing
 \* changed it is the same array, and a walk of it gives every entry it holds. Every step is one
-\* synchronous call of the app's. The keyed registry is KeyedRegistry.
+\* synchronous call of the app's. The keyed registry is an anumana model (packages/machine/test/anumana/keyed-registry.anumana.ts).
 EXTENDS Prelude, Planted
 
 CONSTANTS Owners, MaxAdds

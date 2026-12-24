@@ -1,0 +1,36 @@
+bug: abort_first
+in: src/scope.ts
+model: scope-gives
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  calls abort("top")
+  calls abort("side")
+  calls abort("mid")
+  calls abort("leaf")
+  call 1 (close) returns []
+spec:
+  calls abort("side")
+  calls abort("leaf")
+  calls abort("mid")
+  calls abort("top")
+  call 1 (close) returns []
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":{"top":false,"mid":false,"side":false,"leaf":false},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":["mid","side"],"mid":["leaf"],"side":[],"leaf":[]},"parent":{"top":null,"mid":"top","side":"top","leaf":"mid"},"held":{"top":[],"mid":[],"side":[],"leaf":[]},"plans":{},"given":0,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]'
+1. user: close · picks 'top'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":{"top":false,"mid":false,"side":false,"leaf":false},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":["mid","side"],"mid":["leaf"],"side":[],"leaf":[]},"parent":{"top":null,"mid":"top","side":"top","leaf":"mid"},"held":{"top":[],"mid":[],"side":[],"leaf":[]},"plans":{},"given":0,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'

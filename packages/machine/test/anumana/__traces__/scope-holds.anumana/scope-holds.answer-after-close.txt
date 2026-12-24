@@ -1,0 +1,47 @@
+bug: answer_after_close
+in: src/scope.ts
+model: scope-holds
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  calls aborted()
+  call 2 (close) returns []
+spec:
+  calls aborted()
+  call 1 (task) resolves Symbol(ogygia.machine.stale)
+  call 2 (close) returns []
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":false,"holds":[],"tasks":0}
+generators=[]
+locals=[]
+rules=[]'
+1. user: task
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":false,"holds":[],"tasks":0}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[["task",null]]
+handed=[]
+each=[0,0,0,1]
+--
+s={"closed":false,"holds":[],"tasks":1}
+generators=[{"name":"task","call":call 0,"at":"216:4","waits":"park"}]
+locals=[{"s":@s,"n":1}]
+rules=[]'
+2. user: close
+   spec: 'calls=[["task",null]]
+handed=[]
+each=[0,0,0,1]
+--
+s={"closed":false,"holds":[],"tasks":1}
+generators=[{"name":"task","call":call 0,"at":"216:4","waits":"park"}]
+locals=[{"s":@s,"n":1}]
+rules=[]' -> 'failed'

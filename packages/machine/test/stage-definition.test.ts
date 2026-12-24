@@ -41,6 +41,7 @@ test.runIf(typeof document === 'undefined')(
 	'a production bundle of stage carries no define, though stage loads in a chunk of its own',
 	async () => {
 		const { rolldown } = await import('rolldown');
+		const { strip } = await import('anumana/build');
 		const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
 		const { join } = await import('node:path');
 		const { fileURLToPath } = await import('node:url');
@@ -58,6 +59,7 @@ test.runIf(typeof document === 'undefined')(
 			);
 			const build = await rolldown({
 				input: entry,
+				plugins: [strip()],
 				resolve: { conditionNames: ['production', 'import', 'default'] },
 				transform: { define: { 'import.meta.env.DEV': 'false', __OGYGIA_RULES__: 'false' } },
 				logLevel: 'silent'

@@ -548,7 +548,9 @@ jobs:
   # The anumana models (packages/machine/test/anumana): @ogygia/machine's real code in every order
   # of events, whenever `check` runs. A job of its own on Node 26: anumana needs 26.4 and every other
   # job runs 22, so machine's vitest config leaves the models out unless `OGYGIA_ANUMANA=1`.
-  # One file at a time: anumana spreads each model over workers of its own.
+  # One file at a time: anumana spreads each model over workers of its own. With `bugs: 'none'`
+  # (no `OGYGIA_ANUMANA_BUGS`): every `bug()` is off, so this checks the models on the right code
+  # alone and stays fast. Whether each model catches its package's bugs is anumana-bugs.yml's, nightly.
   anumana:
     name: anumana models
     needs: plan

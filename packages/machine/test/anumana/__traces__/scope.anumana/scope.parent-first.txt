@@ -1,0 +1,54 @@
+bug: parent_first
+in: src/scope.ts
+model: scope
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  calls ran(1)
+  calls abort("side")
+  calls abort("leaf")
+  calls abort("mid")
+  calls abort("top")
+  call 2 (close) returns []
+spec:
+  calls abort("side")
+  calls abort("leaf")
+  calls abort("mid")
+  calls abort("top")
+  calls ran(1)
+  call 2 (close) returns []
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":{"top":false,"mid":false,"side":false,"leaf":false},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":["mid","side"],"mid":["leaf"],"side":[],"leaf":[]},"parent":{"top":null,"mid":"top","side":"top","leaf":"mid"},"held":{"top":[],"mid":[],"side":[],"leaf":[]},"plans":{},"given":0,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]'
+1. user: defer · picks 'top'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":{"top":false,"mid":false,"side":false,"leaf":false},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":["mid","side"],"mid":["leaf"],"side":[],"leaf":[]},"parent":{"top":null,"mid":"top","side":"top","leaf":"mid"},"held":{"top":[],"mid":[],"side":[],"leaf":[]},"plans":{},"given":0,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[1,0,0,0]
+--
+s={"closed":{"top":false,"mid":false,"side":false,"leaf":false},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":["mid","side"],"mid":["leaf"],"side":[],"leaf":[]},"parent":{"top":null,"mid":"top","side":"top","leaf":"mid"},"held":{"top":[1],"mid":[],"side":[],"leaf":[]},"plans":{"1":{"does":"nothing"}},"given":1,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]'
+2. user: close · picks 'top'
+   spec: 'calls=[]
+handed=[]
+each=[1,0,0,0]
+--
+s={"closed":{"top":false,"mid":false,"side":false,"leaf":false},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":["mid","side"],"mid":["leaf"],"side":[],"leaf":[]},"parent":{"top":null,"mid":"top","side":"top","leaf":"mid"},"held":{"top":[1],"mid":[],"side":[],"leaf":[]},"plans":{"1":{"does":"nothing"}},"given":1,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'

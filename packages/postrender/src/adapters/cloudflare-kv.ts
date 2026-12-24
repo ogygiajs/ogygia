@@ -1,3 +1,4 @@
+import { bug } from 'anumana/code';
 import type { PostrenderEntry, PostrenderPutOptions, PostrenderStore } from '../types.ts';
 import { normalize_prefix, subtree_prefix } from '../key.ts';
 
@@ -58,7 +59,9 @@ export class CloudflareKvStore implements PostrenderStore {
 		const kv = this.#kv;
 		const expirationTtl = Math.max(KV_MIN_TTL, ttl);
 		// @why the tag keys go first, so a put that fails part way leaves a tag key pointing at no page, never a page no tag key reaches (test: test/postrender-sources-and-adapters.test.ts › a tag key write that fails, with the store too far down to take the page back out, leaves no page that a clear of its source cannot reach (#3084))
-		for (const tag of tags ?? []) {
+		if (bug('page_before_tags'))
+			await kv.put(KEY_NS + key, JSON.stringify(entry), { expirationTtl });
+		for (const tag of bug('unfiled') ? ([] as string[]) : (tags ?? [])) {
 			await kv.put(`${TAG_NS}${tag}:${key}`, '1', {
 				expirationTtl: expirationTtl + TAG_TTL_MARGIN
 			});

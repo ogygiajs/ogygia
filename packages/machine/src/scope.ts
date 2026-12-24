@@ -25,6 +25,7 @@
  * its own; its children are a list, so one that closes leaves in constant time. The abort
  * controller and the entry lists are made the first time they are needed.
  */
+import { bug } from 'anumana/code';
 import { machine_error, report } from './messages.ts';
 import { noop } from './noop.ts';
 import { tasks, timers, type TimerHandle } from './ports.ts';
@@ -239,7 +240,15 @@ export class Life {
 
 	/** Runs `cleanup` once when it closes, newest first; at once on a closed life. */
 	defer(cleanup: () => void): void {
-		if (this._closed) cleanup();
+		if (bug('closed_defer_kept_too')) {
+			if (this._closed) cleanup();
+		}
+		if (
+			!bug('closed_defer_kept_too') &&
+			!bug('keep_after_close') &&
+			(bug('closed_waits_for_child') ? this._closed && this._last?._closing !== true : this._closed)
+		)
+			cleanup();
 		else {
 			const list = this._cleanups;
 			if (list === null) this._cleanups = [cleanup];
@@ -263,7 +272,7 @@ export class Life {
 
 	/** Runs `work` for it (see `Scope.task`): `STALE` once it closes. */
 	task<R>(work: (signal: AbortSignal) => R): Promise<Fresh<Awaited<R>> | Stale> {
-		if (this._closed) return Promise.resolve(STALE);
+		if (!bug('task_runs_closed') && this._closed) return Promise.resolve(STALE);
 		const sig = this.signal;
 		let out: R | Promise<never>;
 		try {
@@ -279,12 +288,22 @@ export class Life {
 		}
 		return new Promise((resolve, reject) => {
 			// settles the moment the scope closes, even when `work` ignores its signal and never does
-			const on_abort = () => resolve(STALE);
-			sig.addEventListener('abort', on_abort, { once: true });
+			const on_abort =
+				bug('task_hangs') || bug('answer_after_close') ? () => {} : () => resolve(STALE);
+			if (!bug('close_waits_for_work') && !bug('late_answer'))
+				sig.addEventListener('abort', on_abort, { once: true });
 			Promise.resolve(out).then(
 				(value) => {
 					sig.removeEventListener('abort', on_abort);
-					resolve(sig.aborted ? STALE : whole(value as Awaited<R>));
+					if (bug('stale_never_lands')) {
+						const w = whole(value as Awaited<R>);
+						if (w !== STALE || sig.aborted) resolve(sig.aborted ? STALE : w);
+					} else
+						resolve(
+							!bug('late_answer') && !bug('answer_after_close') && sig.aborted
+								? STALE
+								: whole(value as Awaited<R>)
+						);
 				},
 				(error: unknown) => {
 					sig.removeEventListener('abort', on_abort);
@@ -298,9 +317,10 @@ export class Life {
 	/** Closes it (see `Scope.close`). Safe twice. */
 	close(): void {
 		if (this._closed) return;
-		this._closed = true;
+		if (!bug('close_reruns')) this._closed = true;
 		this._closing = true;
 		const errors = finish(this, null);
+		if (bug('close_reruns')) this._closed = true;
 		if (errors !== null)
 			throw errors.length === 1
 				? errors[0]
@@ -309,25 +329,70 @@ export class Life {
 }
 
 function finish(l: Life, errors: unknown[] | null): unknown[] | null {
-	for (let k = l._last; k !== null; k = l._last) {
-		if (k._closing) {
-			k._owed = l;
-			l._held = errors;
-			return null;
-		}
-		try {
-			k.close();
-		} catch (error) {
-			(errors ??= []).push(error);
-		}
-		if (k._closing) {
-			k._owed = l;
-			l._held = errors;
-			return null;
-		}
-		if (l._last === k) unlink(l, k);
+	if (bug('abort_first')) l._abort?.abort();
+	if (bug('parent_first')) {
+		const early = l._cleanups;
+		l._cleanups = null;
+		if (early !== null)
+			for (let i = early.length - 1; i >= 0; i--)
+				try {
+					(early[i] as () => void)();
+				} catch (error) {
+					(errors ??= []).push(error);
+				}
 	}
-	l._abort?.abort();
+	if (bug('siblings_oldest_first')) {
+		for (let k = oldest(l._last); k !== null; k = oldest(l._last)) {
+			if (k._closing) {
+				k._owed = l;
+				l._held = errors;
+				return null;
+			}
+			try {
+				k.close();
+			} catch (error) {
+				(errors ??= []).push(error);
+			}
+			if (k._closing) {
+				k._owed = l;
+				l._held = errors;
+				return null;
+			}
+			unlink(l, k);
+		}
+		function oldest(x: Life | null): Life | null {
+			while (x?._prev) x = x._prev;
+			return x;
+		}
+	} else {
+		for (
+			let k = bug('children_left_open') ? (null as Life | null) : l._last;
+			k !== null;
+			k = l._last
+		) {
+			if (k._closing) {
+				if (bug('parent_runs_inside_child')) {
+					unlink(l, k);
+					continue;
+				}
+				k._owed = l;
+				l._held = errors;
+				return null;
+			}
+			try {
+				k.close();
+			} catch (error) {
+				if (!bug('child_throw_lost')) (errors ??= []).push(error);
+			}
+			if (!bug('resume_skips_middle') && k._closing) {
+				k._owed = l;
+				l._held = errors;
+				return null;
+			}
+			if (l._last === k) unlink(l, k);
+		}
+	}
+	if (!bug('abort_last') && !bug('release_first')) l._abort?.abort();
 	const firsts = l._firsts;
 	if (firsts !== null) {
 		l._firsts = null;
@@ -337,30 +402,53 @@ function finish(l: Life, errors: unknown[] | null): unknown[] | null {
 			try {
 				free(k, firsts[i + 1], firsts[i + 2], firsts[i + 3]);
 			} catch (error) {
-				(errors ??= []).push(error);
+				if (!bug('release_throw_lost')) (errors ??= []).push(error);
+				if (bug('scope_throw_stops_rest')) break;
 			}
 		}
 	}
+	if (bug('release_first')) l._abort?.abort();
 	const cleanups = l._cleanups;
 	if (cleanups !== null) {
-		l._cleanups = null;
-		for (let i = cleanups.length - 1; i >= 0; i--) {
-			const top = cleanups[i];
-			try {
-				if (top !== WITH) (top as () => void)();
-				else {
-					i -= 4;
-					(cleanups[i] as (a: unknown, b: unknown, c: unknown) => void)(
-						cleanups[i + 1],
-						cleanups[i + 2],
-						cleanups[i + 3]
-					);
+		if (!bug('close_reruns')) l._cleanups = null;
+		if (bug('oldest_first')) {
+			for (let j = 0; j < cleanups.length; j++) {
+				let i = j;
+				const top = cleanups[i];
+				try {
+					if (top !== WITH) (top as () => void)();
+					else {
+						i -= 4;
+						(cleanups[i] as (a: unknown, b: unknown, c: unknown) => void)(
+							cleanups[i + 1],
+							cleanups[i + 2],
+							cleanups[i + 3]
+						);
+					}
+				} catch (error) {
+					(errors ??= []).push(error);
 				}
-			} catch (error) {
-				(errors ??= []).push(error);
+			}
+		} else {
+			for (let i = cleanups.length - 1; i >= 0; i--) {
+				const top = cleanups[i];
+				try {
+					if (top !== WITH) (top as () => void)();
+					else {
+						i -= 4;
+						(cleanups[i] as (a: unknown, b: unknown, c: unknown) => void)(
+							cleanups[i + 1],
+							cleanups[i + 2],
+							cleanups[i + 3]
+						);
+					}
+				} catch (error) {
+					(errors ??= []).push(error);
+				}
 			}
 		}
 	}
+	if (bug('abort_last')) l._abort?.abort();
 	l._closing = false;
 	const parent = l._parent;
 	if (parent !== null) {
@@ -376,6 +464,7 @@ function finish(l: Life, errors: unknown[] | null): unknown[] | null {
 	const more = finish(owed, held);
 	if (more === null) return errors;
 	if (errors === null) return more;
+	if (bug('owed_throw_lost')) return more;
 	errors.push(...more);
 	return errors;
 }
@@ -466,8 +555,8 @@ function early(l: Life, i: number): () => void {
 		if (at >= 0 && now !== null && now[at + 1] === a && now[at + 3] === c) {
 			const k = now[at];
 			const b = now[at + 2];
-			drop(now, at);
-			free(k, a, b, c);
+			if (!bug('scope_release_twice')) drop(now, at);
+			if (!bug('release_late')) free(k, a, b, c);
 		}
 	};
 }
@@ -479,7 +568,7 @@ function hear(
 	listener: (...args: never[]) => void,
 	options: boolean | AddEventListenerOptions | undefined
 ): number {
-	if (l._closed) return -1;
+	if (!bug('set_after_close') && l._closed) return -1;
 	if ('addEventListener' in target) {
 		const t = target as unknown as EventTarget;
 		const heard = listener as unknown as EventListener;

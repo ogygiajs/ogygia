@@ -1,0 +1,45 @@
+bug: keep_after_close
+in: src/scope.ts
+model: scope
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 2 (defer) returns []
+spec:
+  calls ran(1)
+  call 2 (defer) returns []
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":{"top":false,"mid":false,"side":false,"leaf":false},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":["mid","side"],"mid":["leaf"],"side":[],"leaf":[]},"parent":{"top":null,"mid":"top","side":"top","leaf":"mid"},"held":{"top":[],"mid":[],"side":[],"leaf":[]},"plans":{},"given":0,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]'
+1. user: close · picks 'top'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":{"top":false,"mid":false,"side":false,"leaf":false},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":["mid","side"],"mid":["leaf"],"side":[],"leaf":[]},"parent":{"top":null,"mid":"top","side":"top","leaf":"mid"},"held":{"top":[],"mid":[],"side":[],"leaf":[]},"plans":{},"given":0,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0,1]
+--
+s={"closed":{"top":true,"mid":true,"side":true,"leaf":true},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":[],"mid":[],"side":[],"leaf":[]},"parent":{"top":null,"mid":null,"side":null,"leaf":null},"held":{"top":[],"mid":[],"side":[],"leaf":[]},"plans":{},"given":0,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]'
+2. user: defer · picks 'top'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,1]
+--
+s={"closed":{"top":true,"mid":true,"side":true,"leaf":true},"closing":{"top":false,"mid":false,"side":false,"leaf":false},"kids":{"top":[],"mid":[],"side":[],"leaf":[]},"parent":{"top":null,"mid":null,"side":null,"leaf":null},"held":{"top":[],"mid":[],"side":[],"leaf":[]},"plans":{},"given":0,"owed":{},"caught":{}}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'

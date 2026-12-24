@@ -1,0 +1,29 @@
+bug: timer_never_set
+in: src/cache.ts
+model: cache
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 1 (set) returns true
+spec:
+  call 1 (set) returns true
+  sets a timer of 10 ms
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"held":[],"ended":false,"timer":null,"timer_at":null,"swept_at":null,"due":[]}
+generators=[]
+locals=[]
+rules=[true]'
+1. user: set · picks 'k1'
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"held":[],"ended":false,"timer":null,"timer_at":null,"swept_at":null,"due":[]}
+generators=[]
+locals=[]
+rules=[true]' -> 'failed'
