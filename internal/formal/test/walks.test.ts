@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { coverage, walks, type Graph } from '../src/graph.ts';
 import { MODELS } from '../src/models.ts';
-import { rig_plan } from '../src/rigs.ts';
+import { rig_bug_plan, rig_plan } from '../src/rigs.ts';
 
 it('walks take every pair of steps one right after the other, not only every step', () => {
 	const g: Graph = {
@@ -26,6 +26,16 @@ it('each rig walks every pair of steps one right after the other of its design',
 		assert.equal(steps[0], steps[1], `${m.name}: ${steps[0]} of ${steps[1]} steps walked`);
 		assert.equal(pairs[0], pairs[1], `${m.name}: ${pairs[0]} of ${pairs[1]} pairs walked`);
 	}
+});
+
+it('a planted bug a rig says today hides adds no step beside today, so it is told the day today changes', () => {
+	for (const m of MODELS)
+		for (const bug of Object.keys(m.rig?.hidden ?? {}))
+			assert.equal(
+				rig_bug_plan(m.name, bug).walks.length,
+				0,
+				`${m.name}: ${bug} is hidden by today, but planted beside it adds steps: take it out of hidden, and the rig must tell it`
+			);
 });
 
 /** A small seeded generator (mulberry32): the same seed draws the same graph. */
