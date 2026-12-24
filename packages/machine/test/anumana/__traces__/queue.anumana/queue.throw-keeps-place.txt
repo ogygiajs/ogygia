@@ -1,0 +1,44 @@
+bug: throw_keeps_place
+in: src/queue.ts
+model: queue
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 2 (holding) returns 1
+spec:
+  call 2 (holding) returns 0
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"pushed":0,"line":[],"holding":[],"started":[],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]'
+1. user: push · picks false, true
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"pushed":0,"line":[],"holding":[],"started":[],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[1,0]
+--
+s={"pushed":1,"line":[],"holding":[],"started":["j1"],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]'
+2. user: holding
+   spec: 'calls=[]
+handed=[]
+each=[1,0]
+--
+s={"pushed":1,"line":[],"holding":[],"started":["j1"],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'

@@ -1,0 +1,61 @@
+bug: release_no_handoff
+in: src/queue.ts
+model: queue
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 3 (release) returns undefined
+spec:
+  calls start("j2")
+  call 3 (release) returns undefined
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"pushed":0,"line":[],"holding":[],"started":[],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]'
+1. user: push · picks false, false
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"pushed":0,"line":[],"holding":[],"started":[],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[1,0]
+--
+s={"pushed":1,"line":[],"holding":["j1"],"started":["j1"],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]'
+2. user: push · picks false, false
+   spec: 'calls=[]
+handed=[]
+each=[1,0]
+--
+s={"pushed":1,"line":[],"holding":["j1"],"started":["j1"],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[2,0]
+--
+s={"pushed":2,"line":[{"n":"j2","throws":false,"due":null}],"holding":["j1"],"started":["j1"],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]'
+3. user: release · picks 'j1'
+   spec: 'calls=[]
+handed=[]
+each=[2,0]
+--
+s={"pushed":2,"line":[{"n":"j2","throws":false,"due":null}],"holding":["j1"],"started":["j1"],"closed":false,"timer":null}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'
