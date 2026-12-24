@@ -14251,6 +14251,1118 @@
 		{
 			"id": "packages/postrender/src/views.ts > cloudfront_log > parse > find:0~6aef86",
 			"reason": "log ingest for Akamai or CloudFront: one parse per log line of a batch the app hands to views(), off the request path; the Cloudflare parser on the same path is measured in edge.bench.ts; proven in test/views.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > declaring_modules",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > declaring_modules > filter:0~d5eb17",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > declaring_modules > map:0~7defe4",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > declaring_modules > some:0~97ff89",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > facts_of > some:0~2bf2c6",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > inventory_of",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > members_code > map:0~392d10",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > modules_under",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > modules_under > walk",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/analysis.ts > resolve_spec",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/browser.ts > guard",
+			"reason": "browser only: the browser entry's guard throws flags_imported_in_browser when a browser bundle imports @ogygia/flags, once at its load"
+		},
+		{
+			"id": "packages/flags/src/builtins.ts > carried > a > decide > run",
+			"reason": "the decide.run of overrides() and carried() (and overrides' forcing lookup it calls): the pipeline answers both itself, before its adapter loop, and skips them in it, so nothing calls this run; it keeps the adapter's shape"
+		},
+		{
+			"id": "packages/flags/src/builtins.ts > overrides > overrides_adapter:1~2fd546",
+			"reason": "the decide.run of overrides() and carried() (and overrides' forcing lookup it calls): the pipeline answers both itself, before its adapter loop, and skips them in it, so nothing calls this run; it keeps the adapter's shape"
+		},
+		{
+			"id": "packages/flags/src/devtools.ts > flagsPanel",
+			"reason": "dev only: the flags devtools panel (@ogygia/flags/devtools) over one request's session, read by the dev server's panel, never in a production request"
+		},
+		{
+			"id": "packages/flags/src/devtools.ts > flagsPanel > map:0~0fd60a",
+			"reason": "dev only: the flags devtools panel (@ogygia/flags/devtools) over one request's session, read by the dev server's panel, never in a production request"
+		},
+		{
+			"id": "packages/flags/src/devtools.ts > flagsPanel > map:0~65f15c",
+			"reason": "dev only: the flags devtools panel (@ogygia/flags/devtools) over one request's session, read by the dev server's panel, never in a production request"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #changed",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #count > once:1~383a2c",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #count > once:1~383a2c > warn:1~39c600 > map:0~14bb21",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #decide_own > map:0~10651c",
+			"reason": "only on an unwired instance or a chain that already ended: the floor alone, constant work per member; proven in packages/flags/test/wiring.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #decide_own > map:0~d35f43",
+			"reason": "only on an unwired instance or a chain that already ended: the floor alone, constant work per member; proven in packages/flags/test/wiring.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #late",
+			"reason": "only when a read lands after its answer left (state_after_answer): said, constant work per member; proven in packages/flags/test/late-record.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #late > forEach:0~acd8fc",
+			"reason": "only when a read lands after its answer left (state_after_answer): said, constant work per member; proven in packages/flags/test/late-record.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #late > some:0~5e45b3",
+			"reason": "only when a read lands after its answer left (state_after_answer): said, constant work per member; proven in packages/flags/test/late-record.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #load_members > task:0~df0d9f > run:1~6a7a1b > map:0~52b7bb > catch:0~139f1d",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #load_members > task:0~df0d9f > run:1~6a7a1b > map:0~52b7bb > catch:0~139f1d > once:1~413f36",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #load_members > task:0~df0d9f > run:1~6a7a1b > once:1~09a153",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #load_members > timeout:0~9bbae3",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #split_against",
+			"reason": "dev only (import.meta.env.DEV): the dev checks (the split against the committed snapshot, metrics no track named, a rule that reads the clock, a trait its adapter does not provide); proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #split_against > once:1~253f97",
+			"reason": "dev only (import.meta.env.DEV): the dev checks (the split against the committed snapshot, metrics no track named, a rule that reads the clock, a trait its adapter does not provide); proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #untracked",
+			"reason": "dev only (import.meta.env.DEV): the dev checks (the split against the committed snapshot, metrics no track named, a rule that reads the clock, a trait its adapter does not provide); proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #viewed > once:1~aaa9ab",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #watch",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #watch > run",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #watch > run > once:1~40b17b",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #watch > run > task:0~a9eda0",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > #watch > run > task:0~a9eda0 > Promise:0~24b732",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > constructor > defer:0~43d7ab",
+			"reason": "once per process: the instance's default members loader (kept once complete), its scope cleanups at its close (a dev reload or shutdown), and the test seam that replaces the loader"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > constructor > defer:0~57e13f",
+			"reason": "once per process: the instance's default members loader (kept once complete), its scope cleanups at its close (a dev reload or shutdown), and the test seam that replaces the loader"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > constructor > defer:0~e3a2fd",
+			"reason": "once per process: the instance's default members loader (kept once complete), its scope cleanups at its close (a dev reload or shutdown), and the test seam that replaces the loader"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > declare > once:1~b99d0d",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > metric > once:1~9ea75f",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > session_if",
+			"reason": "read only by the test kit (testRequest, splitOf) and the dev panel, never by a request"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > session_of > once:1~bb8878",
+			"reason": "only on an unwired instance or a chain that already ended: the floor alone, constant work per member; proven in packages/flags/test/wiring.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > set_members_loader > drop:0~8b94d4",
+			"reason": "once per process: the instance's default members loader (kept once complete), its scope cleanups at its close (a dev reload or shutdown), and the test seam that replaces the loader"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > FlagsInstance > track > once:1~5506c4",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > Sink > constructor > outbox:0~cb60c2 > giveUp",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > Sink > constructor > outbox:0~cb60c2 > giveUp > once:1~fd46f5",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > decl_of",
+			"reason": "read only by the test kit (testRequest, splitOf) and the dev panel, never by a request"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > floor_decision",
+			"reason": "only on an unwired instance or a chain that already ended: the floor alone, constant work per member; proven in packages/flags/test/wiring.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/instance.ts > registered_members",
+			"reason": "once per process: the instance's default members loader (kept once complete), its scope cleanups at its close (a dev reload or shutdown), and the test seam that replaces the loader"
+		},
+		{
+			"id": "packages/flags/src/inventory.ts > flagInventory",
+			"reason": "@ogygia/flags/inventory: reads the inventory file the plugin wrote, once per call from an app's tooling or tests, never in a request; proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_adapter_name_taken > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_adapter_name_taken > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_adapter_read_request > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_adapter_read_request > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_assign_conflict > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_assign_conflict > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_assign_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_assign_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_catalog_in_declaration > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_catalog_in_declaration > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_id_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_id_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_identity_mixed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_identity_mixed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_imported_in_browser > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_imported_in_browser > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_lanes_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_lanes_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_layer_overlap > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_layer_overlap > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_member_unbuilt > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_member_unbuilt > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_name_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_name_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_name_taken > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_name_taken > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_not_wired > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_not_wired > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_read_while_prerendering > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_read_while_prerendering > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_record_cookie_unowned > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_record_cookie_unowned > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_schedule_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_schedule_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_secret_missing > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_secret_missing > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_adapter_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_adapter_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_adapter_timeout > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_adapter_timeout > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_adapter_unknown_variant > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_adapter_unknown_variant > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_budget_spent > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_budget_spent > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_catalog_drift > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_catalog_drift > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_change_unknown > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_change_unknown > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_cookie_forged > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_cookie_forged > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_cookie_full > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_cookie_full > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_holdout_ignored > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_holdout_ignored > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_memo_full > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_memo_full > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_metric_untracked > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_metric_untracked > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_metrics_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_metrics_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_qa_link_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_qa_link_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_read_after_end > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_read_after_end > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_sample_ratio > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_sample_ratio > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_schedule_in_rule > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_schedule_in_rule > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_split_moved > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_split_moved > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_trait_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_trait_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_trait_unprovided > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_trait_unprovided > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_value_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_WARNINGS > flags_value_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/model.ts > hundredths > map:0~ea66dc",
+			"reason": "a split whose weights are all 0, once at its member's declaration, constant work"
+		},
+		{
+			"id": "packages/flags/src/ofrep.ts > ofrep > changes > watch",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/ofrep.ts > ofrep > changes > watch > poll:2~2223fe",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/ofrep.ts > poll",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/ofrep.ts > poll > filter:0~ba17f7",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/ofrep.ts > poll > map:0~c63759",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/ofrep.ts > poll > task:0~6363d0",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/ofrep.ts > poll > task:0~fe6632",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/ofrep.ts > poll > task:0~fe6632 > Promise:0~3df9c5",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/openfeature.ts > changed_flag_names > filter:0~0b7ca5",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/openfeature.ts > changes_of",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/openfeature.ts > changes_of > Promise:0~bfb7ff",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/openfeature.ts > changes_of > defer:0~0ebace",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/openfeature.ts > changes_of > handler",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/openfeature.ts > openfeature > changes > watch",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/overrides.ts > overrides_adapter > a > decide > run",
+			"reason": "the decide.run of overrides() and carried() (and overrides' forcing lookup it calls): the pipeline answers both itself, before its adapter loop, and skips them in it, so nothing calls this run; it keeps the adapter's shape"
+		},
+		{
+			"id": "packages/flags/src/overrides.ts > say_invalid",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #call > gave_up",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #call > gave_up > once:1~a4ab8d",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #call > once:1~40b17b",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #call > timeout:0~bf402e",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #clock_probe",
+			"reason": "dev only (import.meta.env.DEV): the dev checks (the split against the committed snapshot, metrics no track named, a rule that reads the clock, a trait its adapter does not provide); proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #clock_probe > once:1~7fd841",
+			"reason": "dev only (import.meta.env.DEV): the dev checks (the split against the committed snapshot, metrics no track named, a rule that reads the clock, a trait its adapter does not provide); proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #clock_probe > unobserved:0~cf5c83",
+			"reason": "dev only (import.meta.env.DEV): the dev checks (the split against the committed snapshot, metrics no track named, a rule that reads the clock, a trait its adapter does not provide); proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #enqueue > timeout:0~610bd2",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > ctx > get event",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > ctx > get event > reads:1~df4863",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > ctx > get identity",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > ctx > get identity > reads:1~f7f0c1",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > ctx > get url",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > ctx > get url > reads:1~a9c42a",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > io > cookie",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > io > cookie > reads:1~0428c2",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > io > get event",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > io > get event > reads:1~65bb76",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > io > once",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > reads",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #guard > reads > once:1~ec32eb",
+			"reason": "only when a request: false adapter reads the request it said it would not (flags_adapter_read_request): said once, constant work; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #load_traits > map:0~608ca7 > once:1~197bf0",
+			"reason": "dev only (import.meta.env.DEV): the dev checks (the split against the committed snapshot, metrics no track named, a rule that reads the clock, a trait its adapter does not provide); proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #load_traits > map:0~608ca7 > once:1~40b17b",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #load_traits > map:0~608ca7 > timeout:0~9bbae3",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #load_traits > once:1~6c40d5",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #local > once:1~40b17b",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #pipeline > once:1~7376f0",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #pipeline > once:1~c8c9a2",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > #value > once:1~c93407",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > decide > once:1~5a5741",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > floor_only",
+			"reason": "only on an unwired instance or a chain that already ended: the floor alone, constant work per member; proven in packages/flags/test/wiring.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > jar_if_open",
+			"reason": "read only by the test kit (testRequest, splitOf) and the dev panel, never by a request"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > spend",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > spend > filter:0~755e22",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > spend > map:0~4bc4e2",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > Session > spend > once:1~d5b72f",
+			"reason": "fires only when an adapter call outlives its timeout, the chain's adapter budget runs out, or the members load reaches its 10 s bound (a timer): the rest is skipped, constant work besides the warning; proven in packages/flags/test/pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/session.ts > variant_text",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/split.ts > holdout_raised > some:0~f44738",
+			"reason": "the split check: once per dev-server start (the first members load, against the committed snapshot) or in an app's test (checkSplit), linear in the catalog, never in a request; proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/split.ts > holdout_raised > some:0~f44738 > find:0~4f46ef",
+			"reason": "the split check: once per dev-server start (the first members load, against the committed snapshot) or in an app's test (checkSplit), linear in the catalog, never in a request; proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/split.ts > split_moves > map:0~d70770",
+			"reason": "the split check: once per dev-server start (the first members load, against the committed snapshot) or in an app's test (checkSplit), linear in the catalog, never in a request; proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/split.ts > split_moves > moved",
+			"reason": "the split check: once per dev-server start (the first members load, against the committed snapshot) or in an app's test (checkSplit), linear in the catalog, never in a request; proven in packages/flags/test/dev-checks.test.ts"
+		},
+		{
+			"id": "packages/flags/src/stored.ts > Jar > line > once:1~0251e6",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/stored.ts > edge_entry",
+			"reason": "no caller in the repository: the edge reads og-a with read_entry itself, so this wrapper never runs"
+		},
+		{
+			"id": "packages/flags/src/stored.ts > say_forged",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/tables.ts > decisions:0~beb1f7 > decide",
+			"reason": "an adapter's changes feed (ofrep's poll, OpenFeature's configuration-changed handler, the instance's watch and its CHANGED table): runs once per pushed change or poll interval, owned by the instance's wiring, not per request; proven in packages/flags/test/ofrep.test.ts, openfeature-client.test.ts and pipeline.test.ts"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > map:0~3c6183",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~2ca2d7",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~2ca2d7 > catch:0~a1b2d0",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~2ca2d7 > catch:0~a1b2d0#2",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~2ca2d7 > fetch",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~44ef28",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~44ef28 > find:0~ccf997",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~55e214",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~8384d7",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~8384d7 > Promise:0~584834",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~8384d7 > Promise:0~584834 > after:0~6784c5",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~8ca481",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~c17853",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~c17853 > Promise:0~9a98ec",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~c17853 > Promise:0~9a98ec > after:0~223cd5",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~c17853 > catch:0~d782e7",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~c28c12",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~dd4039",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~dd4039 > run:1~d9bcdd > cookie",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~dd4039 > run:1~d9bcdd > setCookie",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~dd4039 > some:0~7c014c",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~e20a2e",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > test:1~e2e5d6",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > describe:1~275d7b > track_of",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > io",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > io > cookie",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > io > once",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > adapterContract > map:0~c5e8fa",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > checkCatalogs",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > checkCatalogs > map:0~899256",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > checkSplit",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > cookie_lines",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter > a > context > run",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter > a > track > send",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter > answer",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter > decide > run",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter > decide~0bc39f > run",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter > wait",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter > wait > Promise:0~05ffdf",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter > wait > Promise:0~05ffdf > on:2~0c7608",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fakeAdapter > wait > finally:0~622446",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event > event > cookies > delete",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event > event > cookies > get",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event > event > cookies > getAll",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event > event > cookies > getAll > map:0~f8b0ca",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event > event > cookies > serialize",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event > event > cookies > set",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event > event > fetch",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event > event > getClientAddress",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > fake_event > event > setHeaders",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > handle_for",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > handle_for > handle:0~bf45be > visitor",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > handle_for > set_members_loader:0~2f4f97",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > overrideCookie",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > overrideCookie > sign_qa:0~38d6da > map:0~236006",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > signedFor > map:0~ecf3a4",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > splitOf",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > splitOf > map:0~452131",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > answer",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > answer > map:0~d87ca5",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > answer~8621c2",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > create:1~a29013 > building > value",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > decisions",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > end",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > end > events_hook",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > explained",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > explained > map:0~65f15c",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > h:0~896993 > resolve",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > headers",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > map:0~c5e8fa",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > set:1~a8c25a > forcing > map:0~236006",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/testing.ts > testRequest > varies",
+			"reason": "the flags test kit (@ogygia/flags/testing: testRequest, fakeAdapter, signedFor, overrideCookie, the adapter contract and the catalog checks): run only by an app's tests and packages/flags/test, never in a request"
+		},
+		{
+			"id": "packages/flags/src/util.ts > fail",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/util.ts > said",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/util.ts > said_warning",
+			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
+		},
+		{
+			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > configureServer",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > configureServer > again",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > load",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > load > map:0~8663e8",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > resolveId",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > transform",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/vite.ts > flags > src",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+		},
+		{
+			"id": "packages/flags/src/vite.ts > read_catalog_snapshot",
+			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
 		}
 	]
 }
