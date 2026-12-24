@@ -1,0 +1,44 @@
+bug: cache_set_after_end
+in: src/cache.ts
+model: cache
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 2 (set) returns true
+spec:
+  call 2 (set) returns false
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"held":[],"ended":false,"timer":null,"timer_at":null,"swept_at":null,"due":[]}
+generators=[]
+locals=[]
+rules=[true]'
+1. user: end
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"held":[],"ended":false,"timer":null,"timer_at":null,"swept_at":null,"due":[]}
+generators=[]
+locals=[]
+rules=[true]' -> 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"held":[],"ended":true,"timer":null,"timer_at":null,"swept_at":null,"due":[]}
+generators=[]
+locals=[]
+rules=[true]'
+2. user: set · picks 'k1'
+   spec: 'calls=[]
+handed=[]
+each=[0,0]
+--
+s={"held":[],"ended":true,"timer":null,"timer_at":null,"swept_at":null,"due":[]}
+generators=[]
+locals=[]
+rules=[true]' -> 'failed'
