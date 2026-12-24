@@ -36,11 +36,13 @@ It breaks FreshUrl.
      att: <<0, 0, 0>>
        -> <<1, 0, 0>>
      pl: <<"none", "none", "none">>
-       -> <<"drop", "none", "none">>
+       -> <<"came", "none", "none">>
      fl: <<"first", "none", "none">>
        -> <<"again", "none", "none">>
      hurt: <<FALSE, FALSE>>
        -> <<TRUE, FALSE>>
+     broken: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
 4. Owed by.
      mp: "none"
        -> "out"

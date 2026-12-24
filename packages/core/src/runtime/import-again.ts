@@ -373,7 +373,8 @@ const file_loads: FileLoads = plainFlights({
 				// (an engine can reject the import before the response's timing entry is in the timeline:
 				// Firefox on a loaded machine, by more than one task)
 				const status = await response_landed(url);
-				if (status === null) return load();
+				// @why Chromium and Firefox time a body cut mid-stream with its head's status, a 200, so only an error status is the server's answer (test: test/browser/island-file-body-breaks-online.test.ts › an island whose file breaks mid-body after the tab is back online still wakes)
+				if (status === null || (status > 0 && status < 400)) return load();
 				throw error;
 			})
 		);
@@ -383,10 +384,11 @@ const file_loads: FileLoads = plainFlights({
 /**
  * The module at `url` (an island's own file), through {@link import_again}: a download that fails is
  * asked for again at once under a fresh URL, and by every later load of that file. A plain
- * `import()` of it once left an island whose file dropped one download dead for the tab (#261). A
- * file the server answered for (a 404 after a deploy) is not asked for again at once: the caller's
- * own recovery (./entry-locations.ts, the current build's file) is what helps there. Only a URL on
- * an allowed code origin (./code-origins.ts) is taken.
+ * `import()` of it once left an island whose file dropped one download dead for the tab (#261), and
+ * so did one whose body broke after its head came (#3179): a 2xx is no answer, as the body can still
+ * break. A file the server answered for with an error status (a 404 after a deploy) is not asked
+ * for again at once: the caller's own recovery (./entry-locations.ts, the current build's file) is
+ * what helps there. Only a URL on an allowed code origin (./code-origins.ts) is taken.
  */
 export function import_file<T>(url: CodeUrl): Promise<T> {
 	// (nothing drops a file's load, so it is never STALE; were it, it is asked for again)

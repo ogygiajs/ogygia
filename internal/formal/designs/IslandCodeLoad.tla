@@ -13,11 +13,12 @@
 \* which every island asking for it joins; once a load lands, every later ask is answered by it. A
 \* file's first load imports its own URL; once that failed, each load asks under a fresh URL
 \* (`og-retry`), since the browser keeps a failed URL failed for the life of the page. A load whose
-\* own URL got no response (a dropped download) asks once more at once. A download lands (the
-\* network's step): the module comes and runs; or it fails, dropped (no response), gone (404), or
-\* with its file come and a file it imports failed (a dependency's failure, which the browser keeps:
-\* every later download of that file fails the same way). A retry whose own file came and still
-\* failed leaves the file stuck, said once per page as needing a reload.
+\* own URL got no response (a dropped download) or came (its head came, and a body can still break
+\* on the way, #3179) asks once more at once; one the server answered 404 for does not. A download
+\* lands (the network's step): the module comes and runs; or it fails, dropped (no response), gone
+\* (404), or with its file come and a file it imports failed (a dependency's failure, which the
+\* browser keeps: every later download of that file fails the same way). A retry whose own file
+\* came and still failed leaves the file stuck, said once per page as needing a reload.
 \*
 \* An island whose file 1 failed recovers in rounds of the rollover. Each round goes by the current
 \* build's map (one read out at a time, shared; a map read is kept until an island that went by
@@ -202,7 +203,7 @@ There(f) == f \notin del
 \* f's download out lands: its module comes and runs; or it fails, dropped (no response), gone (the
 \* server answered 404), or broken (its file came, a file it imports failed). A first load fails
 \* into `failed`; a retry whose own file came is stuck (said once per page); a load whose own URL
-\* got no response asks once more; else the load fails: the islands whose first load it was
+\* got no response or came asks once more; else the load fails: the islands whose first load it was
 \* recover, and the islands it was a recovery's import of ask whether the file is gone.
 Lands(f, o) ==
     /\ fl[f] # "none"
@@ -233,7 +234,7 @@ Lands(f, o) ==
                   /\ said' = IF stuck /\ (said = 0 \/ Bug("reload_said_each")) THEN said + 1
                              ELSE said
                   /\ UNCHANGED ev
-                  /\ IF fl[f] = "first" /\ pl2[f] = "drop" /\ ~stuck
+                  /\ IF fl[f] = "first" /\ pl2[f] \in {"drop", "came"} /\ ~stuck
                      THEN Apply(Retry(r1, f, "again"))
                      ELSE Apply(IF Bug("gone_not_recovered") /\ o = "gone" THEN Fail(r3, W0)
                                 ELSE Recover(r3, W0))
