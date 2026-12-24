@@ -139,7 +139,8 @@ it('an EdgeWorker whose node read fails takes it as a cold node: the request goe
 
 it('an EdgeWorker with no platform modules to load fails its request, never answers it unkeyed', async () => {
 	const request = fake_request();
-	await expect(half().onClientRequest(request)).rejects.toThrow(/'http-request'/);
+	// both modules load side by side, so either one's error may come first
+	await expect(half().onClientRequest(request)).rejects.toThrow(/'(http-request|log)'/);
 	expect(request.headers.has('og-key')).toBe(false);
 	vi.doMock('http-request', () => ({ httpRequest: async () => null }));
 	try {
