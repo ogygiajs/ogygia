@@ -240,8 +240,8 @@ catalogs:
       specifier: 4.1.12
       version: 4.1.12
     anumana:
-      specifier: https://pkg.pr.new/PuruVJ/anumana@dce70c1
-      version: https://pkg.pr.new/PuruVJ/anumana@dce70c1
+      specifier: https://pkg.pr.new/PuruVJ/anumana@7ca2c27
+      version: https://pkg.pr.new/PuruVJ/anumana@7ca2c27
     axe-core:
       specifier: ^4.13.0
       version: 4.13.0
@@ -688,6 +688,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@7ca2c27(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       axe-core:
         specifier: 'catalog:'
         version: 4.13.0
@@ -2519,7 +2522,7 @@ importers:
         version: 4.1.12(playwright@1.62.1)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       anumana:
         specifier: 'catalog:'
-        version: https://pkg.pr.new/PuruVJ/anumana@dce70c1(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
+        version: https://pkg.pr.new/PuruVJ/anumana@7ca2c27(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
@@ -5585,8 +5588,8 @@ packages:
     resolution: {integrity: sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==}
     engines: {node: '>=12'}
 
-  anumana@https://pkg.pr.new/PuruVJ/anumana@dce70c1:
-    resolution: {integrity: sha512-cOTsKvUpV3COe75fhZgW98SRY928R7pId4h54h7a384XgQUu0GLi3HvOGsUzFls+4I2jtuMhcOoL1A5TwJ85ew==, tarball: https://pkg.pr.new/PuruVJ/anumana@dce70c1}
+  anumana@https://pkg.pr.new/PuruVJ/anumana@7ca2c27:
+    resolution: {integrity: sha512-wvn8Y/jSO9uQnkpZW3bTswqbS7OFpVpmqYDB3z0fajy25d9OVD4EFSsb2P6LryCjoDLMx3VGU34cellGRjkVow==, tarball: https://pkg.pr.new/PuruVJ/anumana@7ca2c27}
     version: 0.1.0-alpha.0
     engines: {node: '>=26.4'}
     hasBin: true
@@ -9672,7 +9675,7 @@ snapshots:
       cookie: 2.0.1
       devalue: 5.9.4
       esm-env: 1.2.2
-      magic-string: 1.4.5
+      magic-string: 1.5.2
       mrmime: 2.0.1
       sirv: 3.0.2
       svelte: 5.57.2
@@ -9689,7 +9692,7 @@ snapshots:
       cookie: 2.0.1
       devalue: 5.9.4
       esm-env: 1.2.2
-      magic-string: 1.4.5
+      magic-string: 1.5.2
       mrmime: 2.0.1
       sirv: 3.0.2
       svelte: 5.57.2
@@ -9706,7 +9709,7 @@ snapshots:
       cookie: 2.0.1
       devalue: 5.9.4
       esm-env: 1.2.2
-      magic-string: 1.4.5
+      magic-string: 1.5.2
       mrmime: 2.0.1
       sirv: 3.0.2
       svelte: 5.57.2
@@ -9724,7 +9727,7 @@ snapshots:
       cookie: 2.0.1
       devalue: 5.9.4
       esm-env: 1.2.2
-      magic-string: 1.4.5
+      magic-string: 1.5.2
       mrmime: 2.0.1
       sirv: 3.0.2
       svelte: 5.57.2
@@ -10596,10 +10599,9 @@ snapshots:
 
   ansi-styles@6.2.3: {}
 
-  anumana@https://pkg.pr.new/PuruVJ/anumana@dce70c1(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12):
+  anumana@https://pkg.pr.new/PuruVJ/anumana@7ca2c27(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12):
     dependencies:
       effect: 4.2.1
-      magic-string: 1.5.2
       tinyglobby: 0.2.17
     optionalDependencies:
       vite: 8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)

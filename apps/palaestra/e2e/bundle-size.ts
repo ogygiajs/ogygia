@@ -34,6 +34,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { rolldown, type OutputChunk, type Plugin } from 'rolldown';
+import { strip } from 'anumana/build';
 import { dedent } from 'ogygia/plugin/utils';
 import type { RuntimeMarks } from '../../../packages/compiler/dist/link/runtime-entry.js';
 import type { ClientRealmFile } from '../../../packages/compiler/dist/link/caps.js';
@@ -351,7 +352,7 @@ async function measure(
 		input: entry,
 		external: [/^svelte(\/|$)/, /^\$app\//, /^ogygia:region(\/|$)/],
 		resolve: { conditionNames: ['browser', 'production', 'import', 'default'] },
-		plugins: [boot_realm(marks, realms), svelte_by_package()],
+		plugins: [strip(), boot_realm(marks, realms), svelte_by_package()],
 		// Strip DEV like a real Vite prod build (import.meta.env.DEV → false), so the numbers reflect
 		// what actually ships — not the dev-only warnings and the PropMutationGuard, which prod DCEs.
 		// Mirror the plugin's `define` (vite/index.ts) at their prod defaults: the runtime's build-time
@@ -507,6 +508,9 @@ async function answering(url: string, said: () => string): Promise<void> {
 	throw new Error(`bundle-size: ${url} never answered\n${said()}`);
 }
 
+/** The size pages' Vite config: the app's own, plus `strip()` (./_size-vite.config.ts). */
+const SIZE_CONFIG = fileURLToPath(new URL('./_size-vite.config.ts', import.meta.url));
+
 async function measure_page(
 	app: string,
 	path: string,
@@ -515,7 +519,11 @@ async function measure_page(
 ): Promise<{ total: Size; responses: number; hash: string }> {
 	const env = { ...process.env, ...build_env };
 	delete env.OGYGIA_E2E_OUT_DIR;
-	const built = spawnSync('pnpm', ['exec', 'vite', 'build'], { cwd: app, env, encoding: 'utf8' });
+	const built = spawnSync('pnpm', ['exec', 'vite', 'build', '--config', SIZE_CONFIG], {
+		cwd: app,
+		env,
+		encoding: 'utf8'
+	});
 	if (built.status !== 0)
 		throw new Error(`bundle-size: ${app} did not build:\n${built.stdout}${built.stderr}`);
 	const port = await free_port();
