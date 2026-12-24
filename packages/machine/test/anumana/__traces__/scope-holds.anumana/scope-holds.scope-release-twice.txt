@@ -1,0 +1,63 @@
+bug: scope_release_twice
+in: src/scope.ts
+model: scope-holds
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  calls aborted()
+  calls said("removed", 1)
+  call 3 (close) returns []
+spec:
+  calls aborted()
+  call 3 (close) returns []
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"closed":false,"holds":[]}
+generators=[]
+locals=[]
+rules=[]'
+1. user: on · picks 'dom'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"closed":false,"holds":[]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[false]
+each=[1,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":false,"st":"live","proc":null}]}
+generators=[]
+locals=[]
+rules=[]'
+2. user: release · picks 'value 1 handed out'
+   spec: 'calls=[]
+handed=[false]
+each=[1,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":false,"st":"live","proc":null}]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[true]
+each=[1,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":false,"st":"released","proc":null}]}
+generators=[]
+locals=[]
+rules=[]'
+3. user: close
+   spec: 'calls=[]
+handed=[true]
+each=[1,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":false,"st":"released","proc":null}]}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'

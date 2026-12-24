@@ -1,0 +1,65 @@
+bug: scope_throw_stops_rest
+in: src/scope.ts
+model: scope-holds
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  calls aborted()
+  calls said("removed", 1)
+  call 3 (close) returns [1]
+spec:
+  calls aborted()
+  calls said("removed", 1)
+  calls said("removed", 2)
+  call 3 (close) returns [1]
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"closed":false,"holds":[]}
+generators=[]
+locals=[]
+rules=[]'
+1. user: on · picks 'dom-throws'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"closed":false,"holds":[]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[false]
+each=[1,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":true,"st":"live","proc":null}]}
+generators=[]
+locals=[]
+rules=[]'
+2. user: on · picks 'dom'
+   spec: 'calls=[]
+handed=[false]
+each=[1,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":true,"st":"live","proc":null}]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[false,false]
+each=[2,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":true,"st":"live","proc":null},{"h":2,"timer":false,"throws":false,"st":"live","proc":null}]}
+generators=[]
+locals=[]
+rules=[]'
+3. user: close
+   spec: 'calls=[]
+handed=[false,false]
+each=[2,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":true,"st":"live","proc":null},{"h":2,"timer":false,"throws":false,"st":"live","proc":null}]}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'

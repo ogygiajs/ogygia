@@ -1,0 +1,48 @@
+bug: release_first
+in: src/scope.ts
+model: scope-holds
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  calls said("removed", 1)
+  calls aborted()
+  call 2 (close) returns []
+spec:
+  calls aborted()
+  calls said("removed", 1)
+  call 2 (close) returns []
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"closed":false,"holds":[]}
+generators=[]
+locals=[]
+rules=[]'
+1. user: on · picks 'dom'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"closed":false,"holds":[]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[false]
+each=[1,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":false,"st":"live","proc":null}]}
+generators=[]
+locals=[]
+rules=[]'
+2. user: close
+   spec: 'calls=[]
+handed=[false]
+each=[1,0,0]
+--
+s={"closed":false,"holds":[{"h":1,"timer":false,"throws":false,"st":"live","proc":null}]}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'
