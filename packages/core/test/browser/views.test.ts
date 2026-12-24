@@ -1,8 +1,8 @@
 // THE VIEW ID ON THE FETCHES THE RUNTIME MAKES (runtime/view-id.ts, flags spec §2.6), in a build where
 // a plugin turned views on (`__OGYGIA_VIEWS__`): a hole's fetch and a batch carry the view shown now,
-// a router navigation is a new view, and a prefetch is a guess at a view of its own. The holes the
-// page's head starts before the runtime is in (../../src/early-holes.ts) carry the view the runtime
-// then goes on with. test/browser/views-off.test.ts is the same page with views off.
+// a router navigation is a new view, and a prefetch is a guess at a view of its own. The view the
+// runtime takes from the head's early start is test/browser/views-head.test.ts's;
+// test/browser/views-off.test.ts is the same page with views off.
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { lifeOf, scope } from '@ogygia/machine';
 
@@ -96,20 +96,6 @@ async function go(path: string) {
 	await r.navigate(new URL(path, location.href));
 	await expect.poll(() => r.nav.now.kind, { timeout: 5_000 }).toBe('idle');
 }
-
-// (first in the file: the head's view is the one the runtime starts with)
-test('the holes the head starts carry the view the runtime then goes on with', async () => {
-	start_early([ep('e1'), ep('e2'), ep('e3')]);
-	const visit = scope();
-	adopt_early_holes(lifeOf(visit));
-	await expect.poll(() => asked.length).toBeGreaterThan(0);
-	const view = view_link().id();
-	expect(view).toMatch(/^[\w-]{22}$/);
-	for (const a of asked) expect(a.view, `${a.method} ${a.path}`).toBe(view);
-	await start_hole(ep('after'));
-	expect(asked.at(-1)!.view).toBe(view);
-	visit.close();
-});
 
 test('the view rides at the end of the boot link, past its last numbered place', async () => {
 	const { L_VIEW } = await import('../../src/runtime/boot-link-index.ts');
