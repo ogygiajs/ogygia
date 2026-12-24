@@ -63,3 +63,16 @@ it('a listed sheet that comes on a later page is claimed at the next navigation 
 	sheets_in_use();
 	expect(came.hasAttribute('data-ogygia-region-css')).toBe(true);
 });
+
+it('a sheet its file’s code adds after the file’s last region left stays the page’s third party’s', async () => {
+	const module = { __og_css: ['./claim-left.css'] };
+	await note_code_sheets('/test/browser/fixtures/claim-left.js', Promise.resolve(module));
+	const region = kept_region();
+	use_code_sheets(region, module);
+	region.remove();
+	const came = sheet_link('/test/browser/fixtures/claim-left.css');
+	document.head.append(came);
+	sheets_in_use();
+	expect(came.hasAttribute('data-ogygia-region-css')).toBe(false);
+	expect(runtime_session.page_head.has(came)).toBe(false);
+});

@@ -113,6 +113,11 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
  * lives on (test/browser/nav-code-sheet-kept.test.ts). Nothing watches the head between: a sheet
  * that never comes, or that its code moves out of the head as it comes, holds nothing
  * (test/browser/region-sheets-watch.test.ts).
+ *
+ * Known limit: a sheet a file's code adds after the file's last region left the page is never
+ * claimed. It stays the page's third party's, so its CSS stays on later pages, as with a link no
+ * file lists: by URL alone it is not told apart from a third party's link with that URL
+ * (test/browser/region-sheets-claim.test.ts).
  */
 export class CodeSheets {
 	readonly #brought_by = new WeakMap<object, readonly string[]>();
@@ -156,8 +161,7 @@ export class CodeSheets {
 		const wanted = new Set<string>();
 		for (const region of regions) {
 			if (!region.isConnected) continue;
-			for (const href of this.#used_by.get(region) ?? [])
-				if (!this.#links.has(href)) wanted.add(href);
+			for (const href of this.#used_by.get(region) ?? []) wanted.add(href);
 		}
 		this.#claim(wanted);
 	}
@@ -203,13 +207,13 @@ const code_sheets = new CodeSheets();
  * its module lists under `__og_css` (contract/island-sheets.ts: the build lists every CSS file the
  * file's chunks preload, dynamic imports included). A head link with one of those URLs that no one
  * else owns becomes a page-owned region sheet, now or, added later, at a navigation while a region
- * that runs the module is on the page, for the regions that run it: in while one of them is on the page, out after a navigation that
- * leaves none (#966). A link with another URL is not this file's, whatever loads at the same time
- * (#3068). A module that lists none (dev, whose CSS is no link; a peer's build from before the
- * list), or lists them in a shape other than an array of strings (a peer's build after a change to
- * it: `island_sheets_unread` in dev and rules builds), claims no sheet: what its load added stays
- * the page's third party's, as a router keeps any head node it did not place
- * (test/browser/region-sheets-place.test.ts, test/browser/region-sheets-watch.test.ts).
+ * that runs the module is on the page, for the regions that run it: in while one of them is on the
+ * page, out after a navigation that leaves none (#966). A link with another URL is not this file's,
+ * whatever loads at the same time (#3068). A module that lists none (dev, whose CSS is no link; a
+ * peer's build from before the list), or lists them in a shape other than an array of strings (a
+ * peer's build after a change to it: `island_sheets_unread` in dev and rules builds), claims no
+ * sheet: what its load added stays the page's third party's, as a router keeps any head node it did
+ * not place (test/browser/region-sheets-place.test.ts, test/browser/region-sheets-watch.test.ts).
  */
 export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T> {
 	if (typeof document === 'undefined') return loading;
