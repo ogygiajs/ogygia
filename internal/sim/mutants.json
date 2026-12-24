@@ -165,36 +165,6 @@
 		"to": "="
 	},
 	{
-		"id": "federation-rules-gate-inverted",
-		"file": "packages/federation/src/peer.ts",
-		"in": "(module)",
-		"code": "import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);",
-		"operator": "equality",
-		"from": "__ !",
-		"to": "__ =",
-		"equivalent": "RULES only gates a buggify point, and buggify.fires is false unless a simulator installed its hook: off in a rules build, it only takes a fault the simulator injects away"
-	},
-	{
-		"id": "federation-rules-gate-and",
-		"file": "packages/federation/src/peer.ts",
-		"in": "(module)",
-		"code": "import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);",
-		"operator": "logical",
-		"from": "||",
-		"to": "&&",
-		"equivalent": "RULES only gates a buggify point, and buggify.fires is false unless a simulator installed its hook: off in a rules build, it only takes a fault the simulator injects away"
-	},
-	{
-		"id": "federation-rules-gate-on",
-		"file": "packages/federation/src/peer.ts",
-		"in": "(module)",
-		"code": "import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);",
-		"operator": "boolean",
-		"from": "fals",
-		"to": "tru",
-		"equivalent": "RULES only gates a buggify point, and buggify.fires is false unless a simulator installed its hook: on in a build without rules, the point still never fires"
-	},
-	{
 		"id": "reshape-children-not-put-back",
 		"file": "packages/rewrite/src/restore.ts",
 		"in": "restore_with",
