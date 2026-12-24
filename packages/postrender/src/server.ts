@@ -18,6 +18,7 @@
  */
 import { createHash } from 'node:crypto';
 import { building, dev, version } from '$app/env';
+import { bug } from 'anumana/code';
 import {
 	defineServer,
 	STORED_DOCUMENT_META,
@@ -654,6 +655,7 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 			// An invalidation ended the render it waited on (it may be the page from before the
 			// publish): ask again, so the requests let go share one new render.
 			if (outcome === STALE) {
+				if (bug('joiners_hang')) await new Promise<never>(() => {});
 				flight = enter_flight(key, host);
 				continue;
 			}
@@ -684,7 +686,8 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 		const { flight, obs } = state;
 		if (flight && obs) {
 			state.flight = null;
-			const settle = (stored: PostrenderEntry | null) => flight.settle({ stored });
+			const settle = (stored: PostrenderEntry | null) =>
+				bug('join_unwoken') ? undefined : flight.settle({ stored });
 			// Invalidated while it rendered (the flight went stale): this render may be the page as it
 			// was before the publish. It goes to the visitor who asked; nothing stores it, and joiners
 			// render the page anew. Stamped no-store like every refusal (when the app set nothing): a

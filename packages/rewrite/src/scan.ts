@@ -5,6 +5,7 @@ import {
 	ScriptCut,
 	tag_cut
 } from '@ogygia/core/internal/instruments';
+import { bug } from 'anumana/code';
 import {
 	ascii_lower,
 	custom_name,
@@ -346,7 +347,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	state.carry = '';
 	const spans: Span[] = [];
 	let open = state.open;
-	let start = -1;
+	let start = bug('split_found_later') && open !== null ? 0 : -1;
 	let span_doubts = -1;
 	let owned = false;
 	let carry_from = -1;
@@ -390,7 +391,12 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					name: open.name,
 					failed: contested_why(state)
 				});
-			else if (start !== -1 && (span_doubts !== elements.doubts || elements.doubt !== -1))
+			else if (
+				start !== -1 &&
+				(bug('began_while_open_ignored')
+					? elements.doubt !== -1
+					: span_doubts !== elements.doubts || elements.doubt !== -1)
+			)
 				refused.push({
 					name: open.name,
 					failed: `the browser may build the elements around it differently from ogygia, at ${state.doubt_at}: ${elements.doubt_why}`
@@ -494,11 +500,11 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	}
 	state.open = open;
 	if (carry_from === -1) state.carry = '';
-	else if (comment) state.carry = comment_carry(html, carry_from);
+	else if (comment) state.carry = bug('carry_dropped') ? '' : comment_carry(html, carry_from);
 	else if (carry_from === raw_from) state.carry = raw_carry(html, raw_from, raw_body, raw_name);
 	else state.carry = html.slice(carry_from);
 	const safe =
-		carry_from === -1 &&
+		(bug('safe_in_comment') ? carry_from === -1 || comment : carry_from === -1) &&
 		open === null &&
 		state.islands.length === 0 &&
 		!elements.foreign_open &&
