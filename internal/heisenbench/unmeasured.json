@@ -12119,6 +12119,2138 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > say_unread",
 			"reason": "rules tier only (dev and rules builds; production folds it out): one warning for an island file whose sheet list has another shape, constant work; proven in packages/core/test/browser/region-sheets-watch.test.ts (#3080)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > defineBackend:0~eeba51 > put > map:0~645c19 > catch:0~271bee",
+			"reason": "only when Workers KV refuses an index key write with a 429 (another writer wrote that key within the second): the refusal is let go, constant work; proven in test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > now",
+			"reason": "the default clock (clock.wall), read when the app gives no `now`; one call; the bench gives its own clock to step past KV's write window"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > sleep",
+			"reason": "Workers KV's one write per key per second: waits out the key's write window with a timer before a second meta write; proven in test/backends.test.ts (#153)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > sleep > Promise:0~2306c8",
+			"reason": "Workers KV's one write per key per second: waits out the key's write window with a timer before a second meta write; proven in test/backends.test.ts (#153)"
+		},
+		{
+			"id": "packages/postrender/src/backends/define.ts > defineBackend > failed",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/define.ts > defineBackend > failed > once:1~ea5d51",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/define.ts > not_written",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/tiered.ts > tiered > defineBackend:0~f153a8 > put > catch:0~782998",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/tiered.ts > tiered > fill > map:0~1da6c8 > catch:0~746be4",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/tiered.ts > tiered > tier_failed",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/tiered.ts > tiered > tier_failed > once:1~ef5e96",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/upstash.ts > UpstashError > constructor",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/upstash.ts > upstash_runner > <anonymous>~8cd46b > catch:0~e9784f",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/valkey.ts > valkeyBus > subscribe > catch:0~ec091e",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/valkey.ts > valkeyBus > subscribe > defer:0~559523 > catch:0~2baffa",
+			"reason": "only on the failure path: a backend call or tier that rejected, kept as a rejection or a miss and said once per streak of failures, constant work; proven in test/backends.test.ts and test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/deploy.ts > deploy > snapshot",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/deploy.ts > deploy > write_snapshot",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/deploy.ts > snapshot_key",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/akamai.ts > akamai",
+			"reason": "EdgeWorkers only: Akamai's edge half runs in the EdgeWorkers runtime over its request and response objects; it shares the walk, key, egress and record measured in edge.bench.ts through the Cloudflare half; proven under emulation in test/emulate.test.ts (edgeConformance, akamai) and test/comments-a-akamai-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/akamai.ts > akamai > onClientRequest",
+			"reason": "EdgeWorkers only: Akamai's edge half runs in the EdgeWorkers runtime over its request and response objects; it shares the walk, key, egress and record measured in edge.bench.ts through the Cloudflare half; proven under emulation in test/emulate.test.ts (edgeConformance, akamai) and test/comments-a-akamai-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/akamai.ts > akamai > onClientRequest > header",
+			"reason": "EdgeWorkers only: Akamai's edge half runs in the EdgeWorkers runtime over its request and response objects; it shares the walk, key, egress and record measured in edge.bench.ts through the Cloudflare half; proven under emulation in test/emulate.test.ts (edgeConformance, akamai) and test/comments-a-akamai-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/akamai.ts > akamai > onClientRequest > walk:1~23f020 > nodes > get",
+			"reason": "EdgeWorkers only: Akamai's edge half runs in the EdgeWorkers runtime over its request and response objects; it shares the walk, key, egress and record measured in edge.bench.ts through the Cloudflare half; proven under emulation in test/emulate.test.ts (edgeConformance, akamai) and test/comments-a-akamai-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/akamai.ts > akamai > onClientRequest > walk:1~23f020 > nodes > get > catch:0~ae0427",
+			"reason": "EdgeWorkers only: Akamai's edge half runs in the EdgeWorkers runtime over its request and response objects; it shares the walk, key, egress and record measured in edge.bench.ts through the Cloudflare half; proven under emulation in test/emulate.test.ts (edgeConformance, akamai) and test/comments-a-akamai-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/akamai.ts > akamai > onClientRequest > walk:1~23f020 > nodes > get > readNodeAnswer:1~ec2586",
+			"reason": "EdgeWorkers only: Akamai's edge half runs in the EdgeWorkers runtime over its request and response objects; it shares the walk, key, egress and record measured in edge.bench.ts through the Cloudflare half; proven under emulation in test/emulate.test.ts (edgeConformance, akamai) and test/comments-a-akamai-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/akamai.ts > akamai > onClientRequest > walk:1~23f020 > random",
+			"reason": "EdgeWorkers only: Akamai's edge half runs in the EdgeWorkers runtime over its request and response objects; it shares the walk, key, egress and record measured in edge.bench.ts through the Cloudflare half; proven under emulation in test/emulate.test.ts (edgeConformance, akamai) and test/comments-a-akamai-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/akamai.ts > akamai > onClientResponse",
+			"reason": "EdgeWorkers only: Akamai's edge half runs in the EdgeWorkers runtime over its request and response objects; it shares the walk, key, egress and record measured in edge.bench.ts through the Cloudflare half; proven under emulation in test/emulate.test.ts (edgeConformance, akamai) and test/comments-a-akamai-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/akamai.ts > platform",
+			"reason": "EdgeWorkers only: Akamai's edge half runs in the EdgeWorkers runtime over its request and response objects; it shares the walk, key, egress and record measured in edge.bench.ts through the Cloudflare half; proven under emulation in test/emulate.test.ts (edgeConformance, akamai) and test/comments-a-akamai-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > cloudflare > fetch > catch:0~ae0427",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > cloudflare > fetch > last:0~e832f5",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > cloudflare > fetch > once:1~02e71f",
+			"reason": "Worker paths the benches do not take: a workers.dev host (no Cache API, said once), a non-GET answer the reserve fetch could not make, the stale-while-revalidate refill and the stale-if-error check; constant work besides the origin fetch; proven in test/comments-a-cloudflare-half.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > cloudflare > hole > catch:0~ae0427",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > cloudflare > read > forward > then:1~ae0427",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > cloudflare > read > then:0~16e836",
+			"reason": "Worker paths the benches do not take: a workers.dev host (no Cache API, said once), a non-GET answer the reserve fetch could not make, the stale-while-revalidate refill and the stale-if-error check; constant work besides the origin fetch; proven in test/comments-a-cloudflare-half.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > failed",
+			"reason": "Worker paths the benches do not take: a workers.dev host (no Cache API, said once), a non-GET answer the reserve fetch could not make, the stale-while-revalidate refill and the stale-if-error check; constant work besides the origin fetch; proven in test/comments-a-cloudflare-half.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > invocation > end > catch:0~545d85",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > invocation > end > then:0~6c03e7 > catch:0~f0e44c",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > invocation > fill > catch:0~ae0427",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > invocation > last > then:1~ae0427",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > learn > Promise:0~8438b6 > setTimeout:0~76fb56",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > learn > catch:0~2baffa",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudflare-half.ts > learn > catch:0~ae0427",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > HASH_FNV",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_bound",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_bound_to",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_cookie",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_enc",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_key",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_member",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_member > next",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_member > str",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_record",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_record > build",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_resource",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_resource > map:0~3bc59b",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_resource > map:0~8b54b3",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_resource > sort:0~94d79c",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_route",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_store_key",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_store_key > replace:1~33c50d",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_store_key > replace:1~b2a010",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_stripped",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_viewer_request",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_viewer_response > filter:0~e9a2b6",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_viewer_response > map:0~ef5354",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_walk",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_walk > catch:0~ae0427",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_walk > catch:0~ae0427#2",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_walk > catch:0~ae0427#3",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront-runtime.ts > og_walk > out",
+			"reason": "CloudFront Functions only: these functions are emitted as source text into the viewer function cloudfrontFunction() generates and run in CloudFront's runtime, never imported at origin; test/cloudfront-function.test.ts and test/comments-a-cloudfront-edge.test.ts run the emitted text against the TypeScript walk, key and record (measured in edge.bench.ts)"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront.ts > cloudfrontFunction",
+			"reason": "deploy time: cloudfrontFunction() writes the CloudFront Functions source once per deploy (its route table, route groups and preamble); proven in test/cloudfront-function.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront.ts > cloudfrontFunction > map:0~4c30e7",
+			"reason": "deploy time: cloudfrontFunction() writes the CloudFront Functions source once per deploy (its route table, route groups and preamble); proven in test/cloudfront-function.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront.ts > cloudfrontFunction > map:0~76f8f8",
+			"reason": "deploy time: cloudfrontFunction() writes the CloudFront Functions source once per deploy (its route table, route groups and preamble); proven in test/cloudfront-function.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront.ts > cloudfrontFunction > map:0~96e956",
+			"reason": "deploy time: cloudfrontFunction() writes the CloudFront Functions source once per deploy (its route table, route groups and preamble); proven in test/cloudfront-function.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront.ts > cloudfrontFunction > sort:0~804561",
+			"reason": "deploy time: cloudfrontFunction() writes the CloudFront Functions source once per deploy (its route table, route groups and preamble); proven in test/cloudfront-function.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront.ts > route_matcher > filter:0~a7e65c",
+			"reason": "deploy time: cloudfrontFunction() writes the CloudFront Functions source once per deploy (its route table, route groups and preamble); proven in test/cloudfront-function.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront.ts > route_table > map:0~9dffed",
+			"reason": "deploy time: cloudfrontFunction() writes the CloudFront Functions source once per deploy (its route table, route groups and preamble); proven in test/cloudfront-function.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/cloudfront.ts > table > map:0~19b1fa",
+			"reason": "deploy time: cloudfrontFunction() writes the CloudFront Functions source once per deploy (its route table, route groups and preamble); proven in test/cloudfront-function.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/esi.ts > esi > ReadableStream:0~e5b319 > cancel",
+			"reason": "only when the visitor leaves mid-stream: the stream's cancel, constant work; proven in test/streamed.test.ts and test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/esi.ts > esi > ReadableStream:0~e5b319 > pull > catch:0~ae0427",
+			"reason": "only on the failure path inside the Worker: a cache read, origin fetch, fill, include or observer that threw or timed out, answered with a fallback (stale, a 502 or the hole fallback) and recorded; constant work; proven in test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/esi.ts > onEnd > ReadableStream:0~17604a > cancel",
+			"reason": "only when the visitor leaves mid-stream: the stream's cancel, constant work; proven in test/streamed.test.ts and test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/key.ts > bound_to",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/edge/key.ts > store_key > replace:1~ab2dea",
+			"reason": "only for a path given unencoded (a raw character a URL would encode): request paths arrive encoded by URL parsing, so no test or bench reaches it; constant work per character"
+		},
+		{
+			"id": "packages/postrender/src/edge/record.ts > logRecord > findLastIndex:0~f0683f",
+			"reason": "only for a log record over the platform's line budget: drops fields from the end until it fits; constant work per field; proven in test/comments-a-edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/request.ts > edge_request > header",
+			"reason": "the walk reads a header only for a vary whose edge carrier is a header: one lookup, the same work as the cookie read measured in edge.bench.ts (edge_request > cookie); proven in test/edge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/strip.ts > strip_overlap",
+			"reason": "nothing in postrender() calls it on this base: only tests (test/targets.test.ts, test/formal-edge-walk-rig.ts) do"
+		},
+		{
+			"id": "packages/postrender/src/edge/strip.ts > strip_overlap > filter:0~63b625",
+			"reason": "nothing in postrender() calls it on this base: only tests (test/targets.test.ts, test/formal-edge-walk-rig.ts) do"
+		},
+		{
+			"id": "packages/postrender/src/edge/walk.ts > fresh_entry",
+			"reason": "only for a visitor holding an og-fresh cookie (one who just wrote): one FNV-1a hash of host and path; proven in test/fresh.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/edge/wire.ts > parseStrip > map:0~60b022",
+			"reason": "origin's edge side as a reference model: only the testing harnesses (testing/differential.ts, testing/edge-conformance.ts) and tests (test/edge.test.ts, test/emulate.test.ts, test/comments-a-cloudflare-half.test.ts) call it; postrender() and core never import it"
+		},
+		{
+			"id": "packages/postrender/src/edge/wire.ts > serializeChain > map:0~c97bf5",
+			"reason": "origin's edge side as a reference model: only the testing harnesses (testing/differential.ts, testing/edge-conformance.ts) and tests (test/edge.test.ts, test/emulate.test.ts, test/comments-a-cloudflare-half.test.ts) call it; postrender() and core never import it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > Election > observe",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > Election > observe > filter:0~4b59d2",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > Election > observe > map:0~8aa6e3",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > LEASE_KEY",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > kvs_keys > nodes",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > kvs_keys > pointer",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > kvs_keys > resource",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > kvs_keys > route",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > op_key",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > deploy",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > drop_batch_keeping_newer_values",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > drop_batch_keeping_newer_values > filter:0~1457fd",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > failed",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > failed > once:1~46b73c",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > idle",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > idle > Promise:0~e67b12",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > lease_left",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > loop",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > next_batch_within_limits",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > now",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > ops_the_store_takes",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > ops_the_store_takes > filter:0~92ed40",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > ops_the_store_takes > once:1~7c816d",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > ops_the_store_takes > reduce:0~d44c97",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > queue",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > queue > findIndex:0~bbc12f",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > queued",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > release_own_token",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > release_own_token > catch:0~e243b4",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > repair",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > settle_idle",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > start",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > sweep",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > tick",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > tick > Promise:0~2306c8",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > publisher > wait_out_or_give_up",
+			"reason": "the CloudFront KeyValueStore publisher (kvs.ts, §9.6) is not wired into postrender() on this base: only test/comments-b-kvs.test.ts, test/formal-kvs-publish-rig.ts and the testing harnesses call it"
+		},
+		{
+			"id": "packages/postrender/src/kvs.ts > route_group",
+			"reason": "deploy time: cloudfrontFunction() writes the CloudFront Functions source once per deploy (its route table, route groups and preamble); proven in test/cloudfront-function.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_cloudflare_config_unsafe > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_cloudflare_config_unsafe > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_cloudfront_config_unchecked > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_cloudfront_config_unchecked > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_cloudfront_config_unsafe > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_cloudfront_config_unsafe > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_cache_unavailable > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_cache_unavailable > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_cert_expiring > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_cert_expiring > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_disagrees > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_disagrees > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_key_ignored > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_key_ignored > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_pin_unused > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_pin_unused > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_unproven > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_edge_unproven > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_evict_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_evict_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_id_mismatch > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_id_mismatch > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_kvs_full > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_kvs_full > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_log_config_unsafe > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_log_config_unsafe > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_memory_tier_without_bus > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_memory_tier_without_bus > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_name_clash > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_name_clash > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_node_too_large > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_node_too_large > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_observe_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_observe_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_prefix_purge_partial > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_prefix_purge_partial > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_publish_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_publish_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_purge_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_purge_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_remote_unbound > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_remote_unbound > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_say_saturated > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_say_saturated > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_snapshot_capped > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_snapshot_capped > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_store_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_store_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_strip_conflict > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_strip_conflict > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_tags_over_budget > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_tags_over_budget > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_target_unverified > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_target_unverified > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_view_log_gap > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > OWN_WARNINGS > postrender_view_log_gap > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_backend_caps_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_backend_caps_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_cloudfront_too_large > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_cloudfront_too_large > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_edge_caps_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_edge_caps_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_edge_origin_open > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_edge_origin_open > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_edges_without_shared_store > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_edges_without_shared_store > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_kvs_needs_shared_lease > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_kvs_needs_shared_lease > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_name_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_name_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_not_wired > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_not_wired > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_route_config_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_route_config_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > map:0~ae7388",
+			"reason": "builds the refusal warnings' message table once at module load; each entry is wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > map:0~ae7388 > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > map:0~ae7388 > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/postrender/src/origin-edge.ts > chain_header > at",
+			"reason": "origin's edge side as a reference model: only the testing harnesses (testing/differential.ts, testing/edge-conformance.ts) and tests (test/edge.test.ts, test/emulate.test.ts, test/comments-a-cloudflare-half.test.ts) call it; postrender() and core never import it"
+		},
+		{
+			"id": "packages/postrender/src/origin-edge.ts > chain_header > map:0~5e13d1",
+			"reason": "origin's edge side as a reference model: only the testing harnesses (testing/differential.ts, testing/edge-conformance.ts) and tests (test/edge.test.ts, test/emulate.test.ts, test/comments-a-cloudflare-half.test.ts) call it; postrender() and core never import it"
+		},
+		{
+			"id": "packages/postrender/src/origin-edge.ts > keyed_vary > map:0~ef5354",
+			"reason": "origin's edge side as a reference model: only the testing harnesses (testing/differential.ts, testing/edge-conformance.ts) and tests (test/edge.test.ts, test/emulate.test.ts, test/comments-a-cloudflare-half.test.ts) call it; postrender() and core never import it"
+		},
+		{
+			"id": "packages/postrender/src/origin-edge.ts > keyed_vary > some:0~92d1a4",
+			"reason": "origin's edge side as a reference model: only the testing harnesses (testing/differential.ts, testing/edge-conformance.ts) and tests (test/edge.test.ts, test/emulate.test.ts, test/comments-a-cloudflare-half.test.ts) call it; postrender() and core never import it"
+		},
+		{
+			"id": "packages/postrender/src/origin-edge.ts > prove_key",
+			"reason": "origin's edge side as a reference model: only the testing harnesses (testing/differential.ts, testing/edge-conformance.ts) and tests (test/edge.test.ts, test/emulate.test.ts, test/comments-a-cloudflare-half.test.ts) call it; postrender() and core never import it"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > cookie_of",
+			"reason": "once per answer to a write (a request that cleared its page) on an app with edges: the og-fresh cookie line, constant work over the edges; proven in test/fresh.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > hole_id > sort:0~affcb9",
+			"reason": "the comparator of hole_id's sort: called only when a hole URL signs two or more parameters besides exp, sig, k and renew, which no test's or bench's hole does (hole_id itself is measured in serve.bench.ts); constant work per pair"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > backend_sel > map:0~0f5c72",
+			"reason": "a branch no evict the store makes reaches on this base (it never ran in any test either): a core selector naming no resource, prefix, tags or varies; constant work per id"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > build_leaves_still_indexed",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > bus_ids > once:1~d47274",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > deploy:0~5778b8 > evict",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > deploy:0~5778b8 > leaves",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > deploy:0~5778b8 > purge",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > edge_evict_of > map:0~9c4a71#2",
+			"reason": "a branch no evict the store makes reaches on this base (it never ran in any test either): a core selector naming no resource, prefix, tags or varies; constant work per id"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > evict > catch:0~a19af6",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > fan_out > catch:0~0c19b1",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > fan_out > catch:0~0c19b1 > once:1~0d3d33",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > fresh_owner > persist > filter:0~84d823",
+			"reason": "once per answer to a write (a request that cleared its page) on an app with edges: the og-fresh cookie line, constant work over the edges; proven in test/fresh.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > fresh_owner > persist > map:0~909b7c",
+			"reason": "once per answer to a write (a request that cleared its page) on an app with edges: the og-fresh cookie line, constant work over the edges; proven in test/fresh.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > inspect",
+			"reason": "devtools builds only, for a browser that switched devtools on (its request is never served from the store): reports what the store holds for the page; proven in test/devtools-events.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > inspect > dt:0~ac966c > map:0~7c3c40",
+			"reason": "devtools builds only, for a browser that switched devtools on (its request is never served from the store): reports what the store holds for the page; proven in test/devtools-events.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > inspect > unobserved:0~5cb58c",
+			"reason": "devtools builds only, for a browser that switched devtools on (its request is never served from the store): reports what the store holds for the page; proven in test/devtools-events.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > node_read > map:0~397ea9",
+			"reason": "a node read that finds a leaf under a non-empty walk: one vary tag per walked name, constant work per name; node reads themselves are measured in edge.bench.ts; proven in test/origin-edge-requests.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > note_written > catch:0~d864dc",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > note_written > catch:0~d864dc > once:1~9b2f65",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > note_written > merge > filter:0~d52401",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > invalidate",
+			"reason": "once per tag invalidation the app makes (core's invalidate): the evict by tags measured in serve.bench.ts; proven in test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > lastBuild",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > page > catch:0~758569",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > page > catch:0~758569 > once:1~a368e7",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > page > catch:0~c60d1b",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > page > catch:0~c60d1b > once:1~349087",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > probe",
+			"reason": "deploy time: probe() checks each edge target with two requests, run by hand or by a deploy script; proven in test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > probe > every:0~974c92",
+			"reason": "deploy time: probe() checks each edge target with two requests, run by hand or by a deploy script; proven in test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > probe > map:0~e214e4",
+			"reason": "deploy time: probe() checks each edge target with two requests, run by hand or by a deploy script; proven in test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > response > catch:0~045cff",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > setup > outbox:0~3f3978 > giveUp",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > setup > queue:0~3c833f > stale",
+			"reason": "a refresh still waiting for a place when its store closes: lets its lease go, once per store close; proven in test/core-seams.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > setup > run > then:1~12b49b",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > setup > subscribe:0~fbddc1 > catch:0~2c533a",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > setup > subscribe:0~fbddc1 > catch:0~2c533a > once:1~8a084d",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > views > once:1~0b9128",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > views > once:1~e52a50",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > warm > filter:0~757e38",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > warm > map:0~4143a8",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > warm > queue:0~ee9522 > start > catch:0~30d50b",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > refuse > once:1~97cd79",
+			"reason": "dev only (`dev` from $app/env): the refusal warning, said once per route and code"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > route_of > once:1~858612",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > route_of > once:1~f1f0ae",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > run_refresh > catch:0~36cb71",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > run_refresh > catch:0~36cb71 > once:1~d76e0b",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > run_refresh > catch:0~36cb71#2",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > run_refresh > catch:0~36cb71#2 > once:1~d76e0b",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > say_cert_problems > flatMap:0~ba6760",
+			"reason": "once per edge check (at start, then every 6 h): the certificates the CDN presents against the pins, one warning per pin unused or expiring; proven in test/edge-certs.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > say_cert_problems > flatMap:0~ba6760 > map:0~a4e924",
+			"reason": "once per edge check (at start, then every 6 h): the certificates the CDN presents against the pins, one warning per pin unused or expiring; proven in test/edge-certs.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > say_cert_problems > once:1~0c72be",
+			"reason": "once per edge check (at start, then every 6 h): the certificates the CDN presents against the pins, one warning per pin unused or expiring; proven in test/edge-certs.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > say_cert_problems > once:1~18670c",
+			"reason": "once per edge check (at start, then every 6 h): the certificates the CDN presents against the pins, one warning per pin unused or expiring; proven in test/edge-certs.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > streamed > ReadableStream:0~cdf0c3 > cancel",
+			"reason": "only when the visitor leaves mid-stream: the stream's cancel, constant work; proven in test/streamed.test.ts and test/comments-a-cloudflare-half.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > streamed > settle_none",
+			"reason": "a streamed page refused before it is kept: gives its write ticket back, constant work; proven in test/streamed.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > trace > once:1~76fc8b",
+			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > trace > t > map:0~13c8e8",
+			"reason": "with observe on, an answer that set an owner's cookie: one name per persisted line in its trace, constant work; proven in test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/purge.ts > edge_purge_of > purge~e270b8 > map:0~5edd42",
+			"reason": "an evict by a prefix deeper than the prefix tags reach, on a CDN with no prefix purge: one resource tag per page under it and postrender_prefix_purge_partial said once, once per such evict; proven in test/comments-b-purge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/purge.ts > evict_then_purge",
+			"reason": "nothing in postrender() calls it on this base: only tests (test/targets.test.ts, test/formal-edge-walk-rig.ts) do"
+		},
+		{
+			"id": "packages/postrender/src/purge.ts > purger > map:0~ffd199 > outbox:0~32338d > giveUp",
+			"reason": "only when a purge fails or waits too long: the outbox gives up and says postrender_purge_failed once, constant work; proven in test/comments-b-purge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/purge.ts > purger > map:0~ffd199 > queue > Promise:0~088af3",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/purge.ts > purger > map:0~ffd199 > queue > Promise:0~088af3 > timeout:0~531401",
+			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/purge.ts > purger > map:0~ffd199 > send > reduce:0~203db5",
+			"reason": "only for a CDN with a cap on purges in flight (CloudFront): sums the purges in flight before each send, once per purge batch; proven in test/comments-b-purge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/purge.ts > purger > purge > once:1~cf48fd",
+			"reason": "an evict by a prefix deeper than the prefix tags reach, on a CDN with no prefix purge: one resource tag per page under it and postrender_prefix_purge_partial said once, once per such evict; proven in test/comments-b-purge.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/route.ts > route_problem > some:0~929fe3",
+			"reason": "only for a route whose postrender config lists forms: one membership test per form, constant work; proven in test/forms.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/akamai.ts > akamai",
+			"reason": "a CDN target's constructor: once per process, when the app wires its edges; its grant is measured in edge.bench.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/akamai.ts > akamai > defineEdge:0~3c5403 > check",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/akamai.ts > akamai > defineEdge:0~3c5403 > purge",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/akamai.ts > akamai > defineEdge:0~3c5403 > purge > some:0~d7b780",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/akamai.ts > akamai > post",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/akamai.ts > edgegrid_auth",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > canonical_request",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > canonical_request > map:0~88ea64",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > canonical_request > map:0~abe15b",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > canonical_request > map:0~c0bf39",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > canonical_request > map:0~ce650c",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > canonical_request > map:0~fdf699",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > canonical_request > sort:0~e1a727",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > cmp",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > enc_path > map:0~5ce0a5",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > enc_rfc3986 > replace:1~6d18ee",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > sigv4",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > sigv4a",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/aws.ts > sigv4a_key",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > defineEdge:0~ba7c61 > check",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > defineEdge:0~ba7c61 > check > filter:0~d08eb8",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > defineEdge:0~ba7c61 > check > flatMap:0~b54384",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > defineEdge:0~ba7c61 > check > map:0~6b000c",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > defineEdge:0~ba7c61 > check > some:0~14d23b",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > defineEdge:0~ba7c61 > check > some:0~d518ca",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > defineEdge:0~ba7c61 > check > some:0~f7c8f2",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > defineEdge:0~ba7c61 > check > unsafe",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > defineEdge:0~ba7c61 > purge",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudflare.ts > cloudflare > get",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > acm_pin",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > catch:0~ae0427",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > filter:0~b85463",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > filter:0~dd6608",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > find:0~f3b0d6",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > map:0~010942",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > map:0~47d612",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > map:0~6b000c",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > map:0~88ea64",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > some:0~b895b9",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > check_distribution > unsafe",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront",
+			"reason": "a CDN target's constructor: once per process, when the app wires its edges; its grant is measured in edge.bench.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > cf",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > defineEdge:0~ff301f > caps > get maxFillMs",
+			"reason": "a getter: the fill deadline the CloudFront check derived, read when the purger plans a purge's settle time; constant work"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > defineEdge:0~ff301f > check",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > defineEdge:0~ff301f > check > check_distribution:3~9cf687",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > defineEdge:0~ff301f > list",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > defineEdge:0~ff301f > publish",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > defineEdge:0~ff301f > purge",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > defineEdge:0~ff301f > purge > map:0~779e31",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > describe",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > invalidate",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > invalidate > map:0~e73079",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > kv",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > update",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > update > stringify:0~accc07 > flatMap:0~3a4525",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > cloudfront > update > stringify:0~accc07 > flatMap:0~8d8608",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/cloudfront.ts > xml_blocks > map:0~b70c64",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/http.ts > TargetError > constructor",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/http.ts > call",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/http.ts > call > catch:0~1f1d25",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/workers-cache.ts > workers_cache",
+			"reason": "a CDN target's constructor: once per process, when the app wires its edges; its grant is measured in edge.bench.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/workers-cache.ts > workers_cache > defineEdge:0~476df9 > check",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/targets/workers-cache.ts > workers_cache > defineEdge:0~476df9 > purge",
+			"reason": "a CDN's own API, called once per purge batch (paced by the purger), per config check (at start, then every 6 h) or per KVS batch: request signing and one network call, which dominates; proven in test/targets.test.ts, test/comments-a-targets.test.ts and test/emulate.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~51a249",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~624022",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~624022 > filter:0~319032",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~624022 > map:0~0bddb1",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~624022 > map:0~6c67ee",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~624022 > walk:0~da635e > cookie",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~624022 > walk:0~da635e > header",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~624022 > walk:1~a30845 > nodes > get",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~624022 > walk:1~a30845 > random",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > describe:1~3f1a87 > it:1~f57365",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > map:0~c1e260",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > differential > map:0~c1e260 > find:0~680bbf",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > seeded_mulberry32",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > seeded_mulberry32 > <anonymous>~c8b533",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > text",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/differential.ts > vid",
+			"reason": "test harness: differential() declares the vitest suite in test/emulate.test.ts that checks the edge walk against origin's recompute on seeded requests; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > afterAll:0~db2742",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > ask_until_hit",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > beforeAll:0~dd411e",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~0ddc92",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~0ddc92 > every:0~b1e565",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~5a7a0a",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~6133c6",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~8fd0df",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~8fd0df > every:0~3c6e4c",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~8fd0df > filter:0~17aa0a",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~8fd0df > some:0~3c6e4c",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~926804",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~acf2b8",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~c00fed",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~c00fed > find:0~a00f9f",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~ccea77",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~e65664",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~e65664 > filter:0~19e399",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~e8f966",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > edgeConformance > describe:1~4409c4 > it:1~e8f966 > some:0~9ba0c3",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > publish_as_origin_would",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > stand_in",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > stand_in > origin",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-conformance.ts > stand_in > origin > read_edge_headers:0~41a30c",
+			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > constructor",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > delete",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > entries",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > entries > filter:0~587865",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > get",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > purge",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > purge > some:0~4cfe4e",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > purge_paths",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > purge_paths > <anonymous>~c2c62f",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > put",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > lifetime_of",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > lifetime_of > map:0~6b000c",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > list > map:0~33ea7a",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > response_of",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/edge-store.ts > response_of > Response:1~735e7b > map:0~0793b4",
+			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > httpRequest",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > httpRequest > getHeader",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > httpRequest > map:0~0793b4",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > install",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > install > <anonymous>~2e7390",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > logger > log",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > map:0~103b24",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > req > cacheKey > includeVariable",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > req > getHeader",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > req > getHeaders",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > req > getVariable",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > req > removeHeader",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > req > setHeader",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > req > setVariable",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > resp > addHeader",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > resp > getHeader",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > resp > getHeaders",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > resp > removeHeader",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > akamai_platform > run > resp > setHeader",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cacheable",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > closed",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > closed > Promise:0~9291ad",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > closed > Promise:0~9291ad > close:0~155ee3",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform > cache > delete",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform > cache > match",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform > cache > put",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform > install",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform > install > <anonymous>~e2821e",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform > run",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform > run > fetch:2~b2eb98 > waitUntil",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform > run > fetch:2~b2eb98 > waitUntil > finally:0~cf4374",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudflare_platform > worker_fetch",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudfront_function",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudfront_function > cf > kvs",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudfront_function > cf > kvs > get",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudfront_function > cf > logCustomData",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudfront_platform",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudfront_platform > run",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudfront_platform > run > map:0~3bc59b",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > cloudfront_platform > run > map:0~e6f248",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > emulate",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > emulate > listen",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > emulate > listen > then:0~672f29",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > emulate > listen > then:1~c241d7",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > emulate > logs",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > forwarded",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > header_record",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > listening",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > listening > Promise:0~33dddf",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > listening > Promise:0~33dddf > listen:2~45aeaf",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > origin_server",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > origin_server > createServer:1~316688",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > origin_server > createServer:1~316688 > catch:0~fc05cb",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > origin_server > createServer:1~316688 > origin:2~d20430",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > origin_server > createServer:1~316688 > then:0~ed05fb",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > <anonymous>~b67bda",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > EdgeStore:0~d1aa47",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > catch:0~1070d8",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > catch:0~a1b2d0",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > close",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > console_ > error",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > console_ > log",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > console_ > warn",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > createServer:0~06c5c0",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > createServer:0~06c5c0 > catch:0~57a01b",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > createServer:0~06c5c0 > then:0~ed05fb",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > fetch",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > handle",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > install",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > install > <anonymous>~16fcdb",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > install_api",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > install_api > <anonymous>~6dc463",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > install_api > fetch",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > logs",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > outward",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > proved",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > settled",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > vendor_api:1~aa76a8 > host",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > tier_platform",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > tier_platform > run",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > tier_platform > run > map:0~6397d7",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > tier_platform > run > map:0~f8872e",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > tier_platform > run > map:0~f8872e#2",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > to_origin",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > to_origin > Promise:0~643b07",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > to_origin > Promise:0~643b07 > on:1~69cd2b",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > to_origin > Promise:0~643b07 > request:1~5133ad",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > to_request",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > worker_globals",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > worker_of",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/emulate.ts > write_response",
+			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > backendConformance",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > backendConformance > describe:1~e76865",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > backendConformance > describe:1~e76865 > it:1~2e58b7",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > backendConformance > describe:1~e76865 > it:1~2e58b7 > put",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > backendConformance > describe:1~e76865 > it:1~6969f3",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > backendConformance > describe:1~e76865 > it:1~8876a8",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > backendConformance > describe:1~e76865 > it:1~8f5a93",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > backendConformance > describe:1~e76865 > it:1~c54846",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > backendConformance > describe:1~e76865 > it:1~dd69fc",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > wait_out_key_write_rate",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/index.ts > wait_out_key_write_rate > Promise:0~5af8b9",
+			"reason": "test harness: backendConformance() declares the vitest suites test/backends.test.ts and test/dynamo.test.ts run against each backend; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > akamai_api",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > akamai_api > <anonymous>~be5c31",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > akamai_api > <anonymous>~be5c31 > <anonymous>~4c63e4",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudflare_api",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudflare_api > <anonymous>~8ceeb4",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudflare_api > <anonymous>~8ceeb4 > <anonymous>~42d63c",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudflare_api > <anonymous>~8ceeb4 > ok",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > <anonymous>~b5f5c2",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > <anonymous>~b5f5c2 > then:0~5f2054",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > invalidate",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > invalidate > filter:0~062f1c",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > invalidate > filter:0~ae5daa",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > invalidate > map:0~b4bf9c",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > invalidate > map:0~dabbcf",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > kvs",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > kvs > json:0~82c9db > map:0~8f37d9",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > kvs_bytes",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > cloudfront_api > map:0~d8a8db",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > refused_unless_signed_as",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > vendor_api",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/testing/vendor-api.ts > xml",
+			"reason": "test harness: the emulated CDN's own API (purges, config checks, KVS writes) emulate() answers in-process; test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
+		},
+		{
+			"id": "packages/postrender/src/views.ts > akamai_log > parse",
+			"reason": "log ingest for Akamai or CloudFront: one parse per log line of a batch the app hands to views(), off the request path; the Cloudflare parser on the same path is measured in edge.bench.ts; proven in test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/views.ts > akamai_log > parse > find:0~670664",
+			"reason": "log ingest for Akamai or CloudFront: one parse per log line of a batch the app hands to views(), off the request path; the Cloudflare parser on the same path is measured in edge.bench.ts; proven in test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/views.ts > akamai_log > parse > str",
+			"reason": "log ingest for Akamai or CloudFront: one parse per log line of a batch the app hands to views(), off the request path; the Cloudflare parser on the same path is measured in edge.bench.ts; proven in test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/views.ts > cloudfront_log",
+			"reason": "log ingest for Akamai or CloudFront: one parse per log line of a batch the app hands to views(), off the request path; the Cloudflare parser on the same path is measured in edge.bench.ts; proven in test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/views.ts > cloudfront_log > at",
+			"reason": "log ingest for Akamai or CloudFront: one parse per log line of a batch the app hands to views(), off the request path; the Cloudflare parser on the same path is measured in edge.bench.ts; proven in test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/views.ts > cloudfront_log > parse",
+			"reason": "log ingest for Akamai or CloudFront: one parse per log line of a batch the app hands to views(), off the request path; the Cloudflare parser on the same path is measured in edge.bench.ts; proven in test/views.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/views.ts > cloudfront_log > parse > find:0~6aef86",
+			"reason": "log ingest for Akamai or CloudFront: one parse per log line of a batch the app hands to views(), off the request path; the Cloudflare parser on the same path is measured in edge.bench.ts; proven in test/views.test.ts"
 		}
 	]
 }
