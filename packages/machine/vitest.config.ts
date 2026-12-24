@@ -12,6 +12,9 @@ const FORMAL_RIG_FILES: readonly string[] =
 		? []
 		: ['test/formal-*-forks.node.test.ts', 'test/formal-*-apart.node.test.ts'];
 const browsers = await browser_runs();
+/** The v7 models (test/anumana/v7): held until anumana ships its v7 builder. To switch them on,
+ *  delete this exclude, and `anumana/v7` from test/tsconfig.json's `exclude`. */
+const ANUMANA_HELD: readonly string[] = ['test/anumana/v7/**'];
 /** The anumana models: run only in the `anumana` job (e2e.yml), with `OGYGIA_ANUMANA=1`, on the
  *  Node anumana needs (26.4), so other jobs never load it. */
 const ANUMANA_PROJECTS =
@@ -22,7 +25,8 @@ const ANUMANA_PROJECTS =
 					plugins: [(await import('anumana/vite')).anumana({ time: 300_000 })],
 					test: {
 						name: 'anumana',
-						include: ['test/anumana/*.anumana.ts'],
+						include: ['test/anumana/**/*.anumana.ts'],
+						exclude: [...ANUMANA_HELD],
 						environment: 'node' as const
 					}
 				}
