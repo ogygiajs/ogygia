@@ -11065,22 +11065,6 @@
 			"reason": "browser only: notes or clears one class module's last failed download (one Map write on a page-owned record), constant work; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2",
-			"reason": "browser only: a failed retry's import (an Error: not replayable): starts the wait for its verdict, constant work of its own; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > wait",
-			"reason": "browser only: holds (or clears) the verdict on the loader's failed state (machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e",
-			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e > once:1~b3964f",
-			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/import-again.ts > status_told",
 			"reason": "browser only (#2325): a retry's status when its timing said only that a response came (WebKit): loads the status read on use (an import: not replayable), constant work; proven in packages/core/test/import-again.test.ts and packages/core/test/import-again-status-lost.test.ts"
 		},
@@ -12491,6 +12475,42 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > say_unread",
 			"reason": "rules tier only (dev and rules builds; production folds it out): one warning for an island file whose sheet list has another shape, constant work; proven in packages/core/test/browser/region-sheets-watch.test.ts (#3080)"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > gave_up",
+			"reason": "browser only, an error path: an island's load whose recovery gave up (an Error: not replayable) says a reload is needed when its failure is a stuck file's, constant work; proven in packages/core/test/browser/island-moved-build-no-reload.test.ts and packages/core/test/browser/entry-location-broken.test.ts (#3180)"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recovered",
+			"reason": "browser only, an error path: an island's failed file recovered by the current build's file or its identity (an Error and imports: not replayable), constant work of its own; proven in packages/core/test/browser/entry-locations.test.ts and packages/core/test/browser/entry-location-fallback.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recovered > report",
+			"reason": "browser only: reports whether the identity's fallback woke the island (one hook call), constant work; proven in packages/core/test/browser/entry-location-fallback.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recovered > then:0~b0ad00",
+			"reason": "browser only: the identity's fallback landed (a promise callback, not replayable), constant work: reports it; proven in packages/core/test/browser/entry-location-fallback.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recovered > then:1~c41488",
+			"reason": "browser only: the identity's fallback failed (a promise callback, not replayable), constant work: reports it; proven in packages/core/test/browser/entry-location-fallback.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_stuck",
+			"reason": "browser only: the stuck file a failed retry's error left, read from a per-error note (an Error: not replayable), one WeakMap read; proven in packages/core/test/browser/island-moved-build-no-reload.test.ts and packages/core/test/import-again.test.ts (#3180)"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > reload_needed",
+			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts and packages/core/test/browser/reload-needed-hook.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > reload_needed > once:1~b3964f",
+			"reason": "browser only: the once-per-page reload message itself (the boot's message, a page-owned sink), constant work; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~791fc4 > then:0~5c8f88",
+			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move and its owner's word on a stuck file; proven in packages/core/test/import-again.test.ts"
 		}
 	]
 }
