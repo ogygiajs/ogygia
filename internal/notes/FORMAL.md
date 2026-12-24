@@ -416,7 +416,7 @@ state graph, and after each step compares what the code shows with the design's 
 | DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation         | 358    | 864   | 2006   | 594   |
 | ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights            | 307    | 901   | 2336   | 1152  |
 | RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival       | 17297  | 36079 | 65611  | 27806 |
-| LiveTick          | `packages/core/test/browser/formal-live-tick.test.ts`             | 2 addresses, 2 data versions, 2 stamps, 2 visits, 1 island | 1474   | 3207  | 6458   | 3212  |
+| LiveTick          | `packages/core/test/browser/formal-live-tick.test.ts`             | 2 addresses, 2 data versions, 2 stamps, 2 visits, 1 island | 1360   | 3037  | 6278   | 3160  |
 | RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                        | 3476   | 6851  | 12571  | 5305  |
 | SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks               | 343    | 1405  | 3204   | 1940  |
 | PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST           | 1612   | 6805  | 23616  | 11827 |
@@ -950,14 +950,13 @@ address (`write`, as a command's region does), and the region taken off the page
 After each step it compares whether the region is on the page, its live machine, what it shows (a
 write's answer, by the design's stamp; the island's markup; or nothing), the store's watchers at
 each address (the region's subscriptions: it is the only one), whether the island is mounted (the
-probe's mounts less its unmounts), and whether its code was asked for. Its `today` is the code on
-main before #3074: a static value at another address keeps its first subscription
-(`live_url_kept`, #3067), and what is on screen keeps one order for every address
-(`order_shared`, #3067). Its rig stays at two stamps (3212 walks; three draw 28516), where every
-planted bug it must tell shows. One more, `old_listener_kept`, is `hidden`: with `live_url_kept` in
-`today` a static value at another address never starts a new visit, so the bug adds no step, and
-`test/walks.test.ts` fails the day it adds one (once #3074 takes `live_url_kept` out). Its walks
-take minutes on a loaded runner (151 s in chromium, loaded; 181 s in chromium and 251 s in firefox at a load near 33); its forks and walks told apart run in `formal-rig`.
+probe's mounts less its unmounts), and whether its code was asked for. Its `today` is empty: a
+static value at another address listens only at the new one (#3074), so the old code's first
+subscription kept (`live_url_kept`, #3067), one painted order for every address (`order_shared`,
+#3067) and an old subscription kept past its visit (`old_listener_kept`) are each told apart. A
+region put back applies its last value again. Its rig stays at two stamps (3160 walks), where
+every planted bug it must tell shows. Its walks take minutes a run (93 s in chromium, 98 s in
+webkit and 159 s in firefox on a busy runner); its forks and walks told apart run in `formal-rig`.
 
 The federation's rig, SignedHop, runs in Node, in the federation's own tests: the code it walks is
 `sign_headers`, `verify_signed_request` and its replay memory (`wire.ts`), and `peer_fetch`
