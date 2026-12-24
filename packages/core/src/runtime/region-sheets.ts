@@ -110,7 +110,7 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
  * navigation reads the head, the only time a claim counts, so nothing watches the head between: a
  * sheet that never comes, or that its code moves out of the head as it comes, holds nothing
  * (test/browser/region-sheets-watch.test.ts). A URL whose link comes, whoever owns it, is no longer
- * wanted.
+ * wanted, and a page-owned one stands for it as a claimed one does (#3159).
  */
 export class CodeSheets {
 	readonly #brought_by = new WeakMap<object, readonly string[]>();
@@ -150,7 +150,9 @@ export class CodeSheets {
 		}
 	}
 
-	/** Claim the unowned stylesheet links in the head whose URL a loaded island file lists. */
+	/** Take as the link for each URL a loaded island file lists the stylesheet link in the head with
+	 *  that URL: claim it if no one owns it, use the page's own as it is. An island's own head link
+	 *  stays the island's. */
 	claim(): void {
 		if (this.#wanted.size === 0) return;
 		const session = runtime_session;
@@ -159,9 +161,11 @@ export class CodeSheets {
 			if (n.localName !== 'link' || !this.#wanted.has(href)) continue;
 			if (!STYLESHEET_REL_RE.test((n as HTMLLinkElement).rel)) continue;
 			this.#wanted.delete(href);
-			if (session.page_head.has(n) || session.island_head.has(n)) continue;
-			n.setAttribute(OGYGIA_REGION_CSS, '');
-			session.claim_page_head(n);
+			if (session.island_head.has(n)) continue;
+			if (!session.page_head.has(n)) {
+				n.setAttribute(OGYGIA_REGION_CSS, '');
+				session.claim_page_head(n);
+			}
 			this.#links.set(href, n);
 		}
 	}
