@@ -77,6 +77,9 @@ catalog:
   playwright: ^1.62.1
   axe-core: ^4.13.0
   fast-check: ^4.10.2
+  # Heisenbench, the function-level bench engine (internal/heisenbench): it counts the bench files
+  # and runs the measurement-source gate. Needs Node 26.4+.
+  heisenbench: ^0.6.1
   # internal/formal's TLA+ model checker (TLC's language, in WebAssembly: no Java). Exact: a new
   # version can count states differently, and the planted-bug runs read its verdicts
   everystate: 0.4.6
@@ -184,3 +187,6 @@ minimumReleaseAgeExclude:
   - '@rolldown/binding-android-arm64@1.2.2'
   - '@rolldown/binding-linux-arm-gnueabihf@1.2.2'
   - '@rolldown/binding-linux-arm64-musl@1.2.2'
+  # ogygia's own bench engine, taken the day it was released (internal/heisenbench); remove after
+  # 2026-12-24 16:16Z
+  - heisenbench@0.6.1
