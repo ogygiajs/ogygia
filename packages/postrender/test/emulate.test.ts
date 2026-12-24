@@ -149,6 +149,8 @@ describe('the Cloudflare half under emulation', () => {
 	};
 
 	it('a first visit is minted at the edge, and origin is sent the minted id as a returning visitor', async () => {
+		// a minted visitor's bucket kept by an earlier test would be a hit that never reaches origin
+		emu.store.purge();
 		// a first visit teaches the edge the bucket node; the next first visit mints
 		await ask('');
 		const { res } = await ask('');
@@ -158,7 +160,9 @@ describe('the Cloudflare half under emulation', () => {
 		expect(seen.at(-1)!.cookie).toContain(`og-vid=${id}`);
 	});
 
-	it('an edge-minted cookie is never in a cached copy', () => {
+	it('an edge-minted cookie is never in a cached copy', async () => {
+		await ask('');
+		await ask('');
 		const kept = emu.store.entries();
 		expect(kept.length).toBeGreaterThan(0);
 		for (const [, k] of kept)
