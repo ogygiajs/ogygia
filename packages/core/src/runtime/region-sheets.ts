@@ -198,7 +198,8 @@ const code_sheets = new CodeSheets();
  * file's chunks preload, dynamic imports included). A head link with one of those URLs that no one
  * else owns becomes a page-owned region sheet, now or, added later, at the next navigation, for the
  * regions that run the module: in while one of them is on the page, out after a navigation that
- * leaves none (#966). A link with another URL is not this file's, whatever loads at the same time
+ * leaves none (#966). The page's own link with one of those URLs counts as used by those regions
+ * too, so it stays while one of them does (#3159). A link with another URL is not this file's, whatever loads at the same time
  * (#3068). A module that lists none (dev, whose CSS is no link; a peer's build from before the
  * list), or lists them in a shape other than an array of strings (a peer's build after a change to
  * it: `island_sheets_unread` in dev and rules builds), claims no sheet: what its load added stays
