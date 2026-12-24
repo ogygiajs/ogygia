@@ -22,6 +22,7 @@ import {
 } from '../src/postrender.ts';
 import type { Backend, Bus } from '../src/types.ts';
 import { app, html_page, type App, type FakeEvent } from '../test/harness.ts';
+import { inline_digest } from './digest.ts';
 
 const T0 = Date.UTC(2026, 0, 1);
 
@@ -40,9 +41,11 @@ async function clocked<T>(f: (set: (t: number) => void) => Promise<T>): Promise<
 	let now = T0;
 	Date.now = () => now;
 	try {
-		const out = await f((t) => void (now = t));
-		await idle(10);
-		return out;
+		return await inline_digest(async () => {
+			const out = await f((t) => void (now = t));
+			await idle(10);
+			return out;
+		});
 	} finally {
 		Date.now = real;
 		for (const s of opened.splice(0))
