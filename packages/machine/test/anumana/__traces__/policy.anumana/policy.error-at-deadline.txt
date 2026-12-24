@@ -1,0 +1,95 @@
+bug: error_at_deadline
+in: src/policy.ts
+model: policy
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  request 3 fails
+  clears timer 1
+  call 1 (run) rejects TypeError("fetch failed")
+spec:
+  clears its timer 1
+  call 1 (run) rejects {name: "TimeoutError"}
+
+0. start · picks setting: shape 'long'
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"runs":0,"shape":"long"}
+generators=[]
+locals=[]
+rules=[]'
+1. user: run
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"runs":0,"shape":"long"}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"long"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":1}]
+rules=[]'
+2. failure: net: the answer to GET /try · picks result 'fails', Math.random() 0
+   spec: 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"long"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":1}]
+rules=[]' -> 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"long"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":2}]
+rules=[]'
+3. failure: net: the answer to GET /try · picks result 'fails', Math.random() 0
+   spec: 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"long"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":2}]
+rules=[]' -> 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"long"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"64:20","waits":"timer 1"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":2,"got":{"fails":"fails"},"wait":4}]
+rules=[]'
+4. world: clock: setTimeout 4ms
+   spec: 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"long"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"64:20","waits":"timer 1"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":2,"got":{"fails":"fails"},"wait":4}]
+rules=[]' -> 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"long"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":3}]
+rules=[]'
+5. failure: net: the answer to GET /try · picks result 'fails', Math.random() 0
+   spec: 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"long"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":3}]
+rules=[]' -> 'failed'

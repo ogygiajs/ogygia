@@ -1,0 +1,60 @@
+bug: wait_never_ends
+in: src/policy.ts
+model: policy
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  request 2 fails
+spec:
+  sets a timer of 2 ms
+
+0. start · picks setting: shape 'short'
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"runs":0,"shape":"short"}
+generators=[]
+locals=[]
+rules=[]'
+1. user: run
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"runs":0,"shape":"short"}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"short"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":1}]
+rules=[]'
+2. failure: net: the answer to GET /try · picks result 'fails', Math.random() 0
+   spec: 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"short"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":1}]
+rules=[]' -> 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"short"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":2}]
+rules=[]'
+3. failure: net: the answer to GET /try · picks result 'fails', Math.random() 0
+   spec: 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"short"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":2}]
+rules=[]' -> 'failed'

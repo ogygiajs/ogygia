@@ -1,0 +1,46 @@
+bug: leave_waits
+in: src/policy.ts
+model: policy
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  (nothing)
+spec:
+  aborts its request 2
+  clears its timer 1
+  call 1 (run) resolves Symbol(ogygia.machine.stale)
+
+0. start · picks setting: shape 'short'
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"runs":0,"shape":"short"}
+generators=[]
+locals=[]
+rules=[]'
+1. user: run
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"runs":0,"shape":"short"}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"short"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":1}]
+rules=[]'
+2. world: signal.aborts · picks 'the signal of call 1 (run)'
+   spec: 'calls=[["run",false]]
+handed=[]
+each=[1]
+--
+s={"runs":1,"shape":"short"}
+generators=[{"name":"run","call":call 0,"at":"56:13","waits":["race",{"tries":"gen","late":"timer 0"}]},{"name":"run part","call":null,"at":"59:18","waits":"request 0"}]
+locals=[{"s":@s,"_signal":signal,"started":0},{"n":1}]
+rules=[]' -> 'failed'
