@@ -3,6 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import { REGION_GRID_FILES, region_grid_run } from './scripts/region-grid-files.ts';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import {
+	anumana_sources,
 	browser_runs,
 	package_sources_macros,
 	playwright_run,
@@ -312,6 +313,35 @@ const region_grid_ssr_specs: BrowserCommand<[inputs: unknown[]]> = async (ctx, i
 	return (mod.ssr_specs as (i: unknown[]) => unknown)(inputs);
 };
 
+/** The anumana models (`*.anumana.ts` under test): run only in the `anumana` job (e2e.yml), with
+ *  `OGYGIA_ANUMANA=1`, on the Node anumana needs (26.4), so other jobs never load it. */
+const ANUMANA = process.env.OGYGIA_ANUMANA === '1';
+const ANUMANA_PROJECTS =
+	ANUMANA
+		? [
+				{
+					extends: true as const,
+					plugins: [(await import('anumana/vite')).anumana({ time: 300_000 })],
+					test: {
+						name: 'anumana',
+						include: ['test/**/*.anumana.ts'],
+						environment: 'node' as const
+					}
+				}
+			]
+		: [];
+/** anumana loads every module through Vite, with nothing pre-bundled: Kit's `cookie` is
+ *  CommonJS, so it is bundled for it. */
+const ANUMANA_ENVIRONMENTS = {
+	anumana: { optimizeDeps: { include: ['@sveltejs/kit > cookie'] } }
+};
+const ANUMANA_ALIASES = [
+	{
+		find: /^ogygia:boot\/runtime-flags$/,
+		replacement: fileURLToPath(new URL('test/anumana/runtime-flags.ts', import.meta.url))
+	}
+];
+
 // Two projects, one config:
 //
 // - `node`   — unit tests for the library internals (the transform, the content pipeline, the pure
@@ -332,6 +362,7 @@ export default defineConfig({
 	// heisenbench_record(): nothing, unless the measurement-source gate records the tests' inputs
 	// (internal/heisenbench/src/record.ts)
 	plugins: [
+		...(ANUMANA ? [anumana_sources()] : []),
 		core_macros(),
 		...package_sources_macros(),
 		...heisenbench_record(),
@@ -343,12 +374,18 @@ export default defineConfig({
 	optimizeDeps: { include: ['devalue', 'esm-env', 'fast-check'] },
 	// Kit's `$app/*` and ogygia's virtual modules (the realm modules and their entries), stubbed so
 	// suites load without a Kit app or the Vite plugin (test/_stubs, by file name)
-	resolve: { alias: stub_aliases(), conditions: ['ogygia-source', ...defaultClientConditions] },
+	// (anumana loads the models through this root config, not their project's: its
+	// `ogygia:boot/runtime-flags` keeps no codec import, which reaches Svelte's server runtime)
+	resolve: {
+		alias: [...(ANUMANA ? ANUMANA_ALIASES : []), ...stub_aliases()],
+		conditions: ['ogygia-source', ...defaultClientConditions]
+	},
 	// core's own `#region-server` from its source (package.json `imports`, the `ogygia-source`
 	// condition): every other reader of the package gets dist
 	ssr: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } },
 	environments: {
-		__vitest__: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } }
+		__vitest__: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } },
+		...(ANUMANA ? ANUMANA_ENVIRONMENTS : {})
 	},
 	test: {
 		...TEST_TIMEOUTS,
@@ -368,6 +405,7 @@ export default defineConfig({
 					provide: { svelte_async: true, ...GRID }
 				}
 			},
+			...ANUMANA_PROJECTS,
 			{
 				extends: true,
 				// the region grid's server leg as an app without Svelte's async compile renders it
