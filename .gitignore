@@ -102,3 +102,6 @@ internal/repro-ogygia-footer/
 /internal/macros/test/.run-*/
 /packages/machine/test/.fold-*/
 /internal/compilerkit/test/.checker-*/
+
+# what an anumana model run leaves behind (traces of the bugs it caught)
+/packages/machine/test/anumana/__traces__/

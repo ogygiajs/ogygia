@@ -104,32 +104,21 @@ function make_keyed<K, V>(): KeyedRegistry<K, V> {
 		},
 		set(key: K, value: V, owner: Scope | Life): () => void {
 			const o = owner as Life;
-			if (!bug('set_after_end') && o.closed) return noop;
+			if (o.closed) return noop;
 			const old = lives.get(key);
 			// (the values' order is the order last set; the lives' order is nobody's)
-			if (!bug('reset_keeps_place')) {
-				values.delete(key);
-				if (!bug('end_takes_key') && old !== undefined) old.close();
-			}
+			values.delete(key);
+			if (old !== undefined) old.close();
 			const life = o.child();
 			lives.set(key, life);
-			if (bug('reset_keeps_place')) {
-				if (old !== undefined) old.close();
-			}
 			values.set(key, value);
 			// (only its own: a later set under the key holds another)
 			life.defer(() => {
-				if (!bug('end_takes_key') && lives.get(key) !== life) return;
+				if (lives.get(key) !== life) return;
 				values.delete(key);
 				lives.delete(key);
 			});
-			return bug('old_removal_takes_new')
-				? () => {
-						values.delete(key);
-						lives.delete(key);
-						life.close();
-					}
-				: () => life.close();
+			return () => life.close();
 		},
 		get(key: K): V | undefined {
 			return values.get(key);
