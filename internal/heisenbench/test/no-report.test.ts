@@ -1,0 +1,120 @@
+// A BENCH FILE THAT WRITES NO REPORT FAILS THE GATE (#3143): two bench files threw after counting,
+// so they wrote no report, and the full gate still passed with their functions dropped to "not run
+// by a bench". The gate names each bench file that wrote no report, with its error, and fails.
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+	bench_packages,
+	heisenbench_cli_file,
+	heisenbench_dir,
+	link_heisenbench,
+	REPO_ROOT
+} from '../src/heisenbench.ts';
+
+const GATE = fileURLToPath(new URL('../src/unmeasured.ts', import.meta.url));
+const FIXTURE = fileURLToPath(new URL('./fixtures/counts.bench.ts', import.meta.url));
+const CASE_THROWS = fileURLToPath(new URL('./fixtures/throws.bench.ts', import.meta.url));
+const REAL = heisenbench_dir();
+
+const made: string[] = [];
+after(() => {
+	link_heisenbench(REAL);
+	for (const dir of made) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A new empty folder in the OS temp dir, removed once the tests are done. */
+function temp(): string {
+	const dir = mkdtempSync(join(tmpdir(), 'og-no-report-'));
+	made.push(dir);
+	return dir;
+}
+
+/** A Heisenbench package that is the installed one but for two commands. `run` counts
+ *  ./fixtures/counts.bench.ts in place of each bench file; for `o.throws` it counts and then throws,
+ *  writing no report, and for `o.case_throws` it counts ./fixtures/throws.bench.ts, whose case throws.
+ *  `unmeasured` writes its report and passes, so only the bench files can fail the gate. */
+function stand_in(o: { throws?: string; case_throws?: string }): string {
+	const dir = temp();
+	for (const entry of readdirSync(REAL))
+		if (entry !== 'dist') symlinkSync(join(REAL, entry), join(dir, entry));
+	mkdirSync(join(dir, 'dist'));
+	for (const entry of readdirSync(join(REAL, 'dist')))
+		if (entry !== 'cli.js') symlinkSync(join(REAL, 'dist', entry), join(dir, 'dist', entry));
+	const cli = heisenbench_cli_file(REAL);
+	writeFileSync(
+		join(dir, 'dist', 'cli.js'),
+		`import { spawnSync } from 'node:child_process';
+const args = process.argv.slice(2);
+const real = (a) => spawnSync(process.execPath, ['--no-warnings', ${JSON.stringify(cli)}, ...a], { stdio: 'inherit' }).status ?? 1;
+if (args[0] === 'unmeasured') process.exit((real(args), 0));
+if (args[0] !== 'run') process.exit(real(args));
+const out = args[args.indexOf('--out') + 1];
+const fixture = args[1] === ${JSON.stringify(o.case_throws ?? null)} ? ${JSON.stringify(CASE_THROWS)} : ${JSON.stringify(FIXTURE)};
+const counted = ['run', fixture, ...args.slice(2)];
+if (args[1] !== ${JSON.stringify(o.throws ?? null)}) process.exit(real(counted));
+real(counted.map((a) => (a === out ? out + '.counted' : a)));
+throw new Error('a bench threw after counting');
+`
+	);
+	return dir;
+}
+
+/** The full gate (`--full --no-record`) run with `heisenbench` into a new folder: how it ended, what
+ *  it said, and its gate.md. */
+function full_gate(heisenbench: string): {
+	status: number | null;
+	said: string;
+	md: string;
+	out: string;
+} {
+	const out = temp();
+	const run = spawnSync(process.execPath, [GATE, '--full', '--no-record', '--out', out], {
+		cwd: REPO_ROOT,
+		env: { ...process.env, HEISENBENCH_DIR: heisenbench },
+		encoding: 'utf8'
+	});
+	return {
+		status: run.status,
+		said: `${run.stdout}${run.stderr}`,
+		md: readFileSync(join(out, 'gate.md'), 'utf8'),
+		out
+	};
+}
+
+const FILES = bench_packages().flatMap((p) => p.files.map((f) => relative(REPO_ROOT, f)));
+
+test('a bench file that throws after counting writes no report, and the full gate fails, naming the file, its exit, its error and its log', () => {
+	const gate = full_gate(stand_in({ throws: FILES[0] }));
+	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
+	assert.match(gate.md, /1 bench file wrote no report/);
+	assert.ok(
+		gate.md.includes(`- \`${FILES[0]}\` (exited 1): Error: a bench threw after counting`),
+		gate.md
+	);
+	assert.ok(gate.md.includes(`its log: \`${join(gate.out, 'logs', 'bench-0.log')}\``), gate.md);
+	assert.match(
+		gate.said,
+		new RegExp(`${FILES.length - 1} of ${FILES.length} bench files wrote a report`)
+	);
+});
+
+test('a bench case that throws fails the full gate, though its file wrote a report', () => {
+	const gate = full_gate(stand_in({ case_throws: FILES[1] }));
+	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
+	assert.match(gate.md, /1 bench case threw/);
+	assert.match(gate.md, /a case threw/);
+	assert.doesNotMatch(gate.md, /wrote no report/);
+});
