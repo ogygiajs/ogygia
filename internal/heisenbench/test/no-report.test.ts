@@ -44,9 +44,16 @@ function temp(): string {
 
 /** A Heisenbench package that is the installed one but for two commands. `run` counts
  *  ./fixtures/counts.bench.ts in place of each bench file; for `o.throws` it counts and then throws,
- *  writing no report, and for `o.case_throws` it counts ./fixtures/throws.bench.ts, whose case throws.
- *  `unmeasured` writes its report and passes, so only the bench files can fail the gate. */
-function stand_in(o: { throws?: string; case_throws?: string }): string {
+ *  writing no report, for `o.killed` it counts and then kills itself with SIGKILL, writing no report,
+ *  for `o.report` it counts and then writes `o.report.text` as the file's report, and for
+ *  `o.case_throws` it counts ./fixtures/throws.bench.ts, whose case throws. `unmeasured` writes its
+ *  report and passes, so only the bench files can fail the gate. */
+function stand_in(o: {
+	throws?: string;
+	killed?: string;
+	report?: { file: string; text: string };
+	case_throws?: string;
+}): string {
 	const dir = temp();
 	for (const entry of readdirSync(REAL))
 		if (entry !== 'dist') symlinkSync(join(REAL, entry), join(dir, entry));
@@ -64,9 +71,12 @@ if (args[0] !== 'run') process.exit(real(args));
 const out = args[args.indexOf('--out') + 1];
 const fixture = args[1] === ${JSON.stringify(o.case_throws ?? null)} ? ${JSON.stringify(CASE_THROWS)} : ${JSON.stringify(FIXTURE)};
 const counted = ['run', fixture, ...args.slice(2)];
-if (args[1] !== ${JSON.stringify(o.throws ?? null)}) process.exit(real(counted));
+const bad = [${JSON.stringify(o.throws ?? null)}, ${JSON.stringify(o.killed ?? null)}, ${JSON.stringify(o.report?.file ?? null)}];
+if (!bad.includes(args[1])) process.exit(real(counted));
 real(counted.map((a) => (a === out ? out + '.counted' : a)));
-throw new Error('a bench threw after counting');
+if (args[1] === bad[1]) process.kill(process.pid, 'SIGKILL');
+if (args[1] === bad[2]) (await import('node:fs')).writeFileSync(out, ${JSON.stringify(o.report?.text ?? '')});
+else throw new Error('a bench threw after counting');
 `
 	);
 	return dir;
@@ -117,4 +127,36 @@ test('a bench case that throws fails the full gate, though its file wrote a repo
 	assert.match(gate.md, /1 bench case threw/);
 	assert.match(gate.md, /a case threw/);
 	assert.doesNotMatch(gate.md, /wrote no report/);
+});
+
+test('an empty bench report fails the full gate, naming the file and its report', () => {
+	const gate = full_gate(stand_in({ report: { file: FILES[0], text: '' } }));
+	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
+	assert.ok(
+		gate.md.includes(`the bench file ${FILES[0]} (exited 0) left no report the gate can read`),
+		gate.md
+	);
+	assert.ok(gate.md.includes(`${join(gate.out, 'bench', '0.json')} is not JSON`), gate.md);
+	assert.match(gate.md, /https:\/\/ogygiajs\.dev\/e\/bench_no_report\?/);
+});
+
+test('a bench report with no cases fails the full gate, naming the file and its report', () => {
+	const gate = full_gate(stand_in({ report: { file: FILES[0], text: '{}' } }));
+	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
+	assert.ok(
+		gate.md.includes(`the bench file ${FILES[0]} (exited 0) left no report the gate can read`),
+		gate.md
+	);
+	assert.ok(gate.md.includes(`${join(gate.out, 'bench', '0.json')} has no cases`), gate.md);
+});
+
+test('a bench file killed by a signal fails the full gate, naming the file and the signal', () => {
+	const gate = full_gate(stand_in({ killed: FILES[0] }));
+	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
+	assert.ok(
+		gate.md.includes(
+			`the bench file ${FILES[0]} (killed by SIGKILL) left no report the gate can read`
+		),
+		gate.md
+	);
 });
