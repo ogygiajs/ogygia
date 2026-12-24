@@ -2397,10 +2397,7 @@ export const MODELS: readonly Model[] = [
 				what: "an island's code lands, but the region hydrating it never mounts it: it stays hydrating"
 			}
 		],
-		today: [
-			{ bug: 'live_url_kept', issue: 3067 },
-			{ bug: 'order_shared', issue: 3067 }
-		],
+		today: [],
 		rig: {
 			sizes: {
 				Addresses: '{"a1", "a2"}',
@@ -2412,11 +2409,7 @@ export const MODELS: readonly Model[] = [
 			rests: (s) => s.code !== 'asked',
 			test: 'packages/core/test/browser/formal-live-tick.test.ts',
 			apart: 'packages/core/test/browser/formal-live-tick-apart.test.ts',
-			unseen: {},
-			hidden: {
-				old_listener_kept:
-					'with live_url_kept in today, a static value at another address never starts a new visit, so no old subscription is ever ended or kept'
-			}
+			unseen: {}
 		}
 	},
 	{
