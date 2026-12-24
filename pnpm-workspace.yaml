@@ -77,9 +77,16 @@ catalog:
   playwright: ^1.62.1
   axe-core: ^4.13.0
   fast-check: ^4.10.2
+  # Heisenbench, the function-level bench engine (internal/heisenbench): it counts the bench files
+  # and runs the measurement-source gate. Needs Node 26.4+.
+  heisenbench: ^0.6.1
   # internal/formal's TLA+ model checker (TLC's language, in WebAssembly: no Java). Exact: a new
   # version can count states differently, and the planted-bug runs read its verdicts
   everystate: 0.4.6
+  # the models' checker (packages/*/test/anumana): every order of events, on @ogygia/machine's real
+  # code. Its repository is private; its pkg.pr.new builds are public, so CI needs no token. A
+  # build by commit: to move the pin, change this line.
+  anumana: https://pkg.pr.new/PuruVJ/anumana@dce70c1
   # the DOM an app's own unit tests run in (`environment: 'jsdom'`): ogygia loads and restores there
   # too. 30, not 31: 27 to 30 throw matching `:defined` in a document with no window (31 does not),
   # and apps still run them
@@ -180,3 +187,6 @@ minimumReleaseAgeExclude:
   - '@rolldown/binding-android-arm64@1.2.2'
   - '@rolldown/binding-linux-arm-gnueabihf@1.2.2'
   - '@rolldown/binding-linux-arm64-musl@1.2.2'
+  # ogygia's own bench engine, taken the day it was released (internal/heisenbench); remove after
+  # 2026-12-24 16:16Z
+  - heisenbench@0.6.1
