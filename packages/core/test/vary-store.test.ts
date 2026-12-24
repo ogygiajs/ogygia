@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scope, STALE, type Scope } from '@ogygia/machine';
 import { vary_key, vary_tag } from '../src/server/vary-key.ts';
 import { memory_backend } from '../src/server/vary-memory.ts';
+import { vary_mark } from '../src/policies.ts';
 import {
 	COMMIT_TIMEOUT_MS,
 	STREAM_RENDERS_PER_KEY,
@@ -234,6 +235,20 @@ describe('the walk, the flight and the store', () => {
 		ac.abort();
 		expect(await waiting).toBe(STALE);
 		expect(t.store.running(RES, [])).toBe(1);
+	});
+
+	it('a visitor who already left gets STALE and starts no render', async () => {
+		const t = store();
+		// (a value the owner cannot recompute: the call's own render, with no flight to join)
+		await stored(t, 'a');
+		const left = new AbortController();
+		left.abort();
+		let renders = 0;
+		const got = await t.store.share(RES, visit(), left.signal, () => {
+			renders++;
+		});
+		expect(got).toBe(STALE);
+		expect(renders).toBe(0);
 	});
 
 	it('visitors arriving one by one after each streamed opener\u2019s headers leave never run more than STREAM_RENDERS_PER_KEY renders of the key', async () => {
@@ -580,6 +595,52 @@ describe('the fence and the evict', () => {
 		expect(mem.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
 	});
 
+	it('an evict whose mark write throws is tried three times, still evicts, and rejects with the error', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const mem = memory_backend<string>();
+		await stored(store({ backend: mem }), 'a');
+		let tries = 0;
+		const backend: VaryBackend<string> = {
+			...mem,
+			caps: { ...mem.caps, shared: true },
+			meta: {
+				...mem.meta,
+				put: async () => {
+					tries++;
+					throw new Error('the meta store is down');
+				}
+			}
+		};
+		const out = store({ backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => e
+			);
+		await vi.advanceTimersByTimeAsync(vary_mark.deadline);
+		expect(String(await out)).toMatch(/the meta store is down/);
+		expect(tries).toBe(vary_mark.attempts);
+		expect(mem.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+	});
+
+	it('an evict whose mark read fails still evicts, and leaves its running mark to its short ttl', async () => {
+		const mem = memory_backend<string>();
+		await stored(store({ backend: mem }), 'a');
+		const backend: VaryBackend<string> = {
+			...mem,
+			caps: { ...mem.caps, shared: true },
+			meta: {
+				...mem.meta,
+				get: async () => {
+					throw new Error('the meta store is down');
+				}
+			}
+		};
+		await store({ backend }).store.evict({ resource: RES });
+		expect(mem.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+		expect((await mem.meta.get('og.ev.page\0h\0/p'))?.[0]).toBe('r');
+	});
+
 	it('a ticket whose mark read fails stores nothing and says vary_commit_unproved', async () => {
 		const mem = memory_backend<string>();
 		let fail = false;
@@ -601,6 +662,33 @@ describe('the fence and the evict', () => {
 		expect(ticket_stored(tk)).toBe(false);
 		expect(said('vary_commit_unproved')).toBe(1);
 		expect(mem.peek(vary_key(RES, [['f', 'a']]))).toBeNull();
+	});
+
+	it('a ticket whose mark read fails as it opens, and whose render keeps nothing, leaves nothing unhandled', async () => {
+		const mem = memory_backend<string>();
+		const backend: VaryBackend<string> = {
+			...mem,
+			caps: { ...mem.caps, shared: true },
+			meta: {
+				...mem.meta,
+				get: async () => {
+					throw new Error('the meta store is down');
+				}
+			}
+		};
+		const unhandled: unknown[] = [];
+		const heard = (e: unknown) => void unhandled.push(e);
+		process.on('unhandledRejection', heard);
+		try {
+			const t = store({ backend });
+			const tk = ticket(await t.get(visit('a')));
+			await tk.settle(null, reads('a'), []);
+			await flush();
+			expect(ticket_stored(tk)).toBe(false);
+			expect(unhandled).toEqual([]);
+		} finally {
+			process.off('unhandledRejection', heard);
+		}
 	});
 
 	it('a store under continuous tag evicts reports its moved streak', async () => {
@@ -662,6 +750,98 @@ describe('the commit', () => {
 		await kept;
 		expect(said('vary_commit_unproved')).toBe(1);
 		expect(purged.length).toBe(2);
+	});
+
+	it('a commit whose put rejected and whose evict again cannot write its mark still ends, said once', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const g = gated(memory_backend(), true);
+		const backend: VaryBackend<string> = {
+			...g.backend,
+			meta: { ...g.backend.meta, put: async () => false }
+		};
+		const t = store({ backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('A', reads('a'), []).then(
+			() => 'ended',
+			(e: unknown) => e
+		);
+		await flush();
+		for (const p of g.puts) p.fail(new Error('the backend answered 500'));
+		await vi.advanceTimersByTimeAsync(2 * vary_mark.deadline);
+		expect(await kept).toBe('ended');
+		expect(ticket_stored(tk)).toBe(false);
+		expect(said('vary_commit_unproved')).toBe(1);
+	});
+
+	it('a page whose entry comes only after its commit timed out is never put', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const mem = memory_backend<string>();
+		let puts = 0;
+		const backend: VaryBackend<string> = {
+			...mem,
+			put: (k, e, o) => {
+				puts++;
+				return mem.put(k, e, o);
+			}
+		};
+		const t = store({ backend });
+		const tk = ticket(await t.get(visit()));
+		const entry = Promise.withResolvers<string | null>();
+		const kept = tk.settle(entry.promise, reads(), []);
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS);
+		await kept;
+		entry.resolve('ALL');
+		await flush();
+		expect(puts).toBe(0);
+		expect(said('vary_commit_unproved')).toBe(1);
+		expect(warned.find((w) => w.includes('vary_commit_unproved'))).toMatch(/\(timeout\)/);
+	});
+
+	it('a commit whose entry comes only after it timed out reads nothing more from the backend', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		let late = false;
+		let late_reads = 0;
+		const counted =
+			<A extends unknown[], R>(f: (...a: A) => R) =>
+			(...a: A): R => {
+				if (late) late_reads++;
+				return f(...a);
+			};
+		// (unshared, the node is read; shared, the evict marks first)
+		for (const shared of [false, true]) {
+			const mem = memory_backend<string>();
+			const backend: VaryBackend<string> = {
+				...mem,
+				caps: { ...mem.caps, shared },
+				get: counted((key: string) => mem.get(key)),
+				meta: { ...mem.meta, get: counted((key: string) => mem.meta.get(key)) }
+			};
+			const t = store({ backend });
+			const tk = ticket(await t.get(visit('a')));
+			const entry = Promise.withResolvers<string | null>();
+			const kept = tk.settle(entry.promise, reads('a'), []);
+			await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS);
+			await kept;
+			late = true;
+			entry.resolve('A');
+			await flush();
+			late = false;
+		}
+		expect(late_reads).toBe(0);
+	});
+
+	it('a platform whose waitUntil throws: the commit runs on by itself and stores the page', async () => {
+		const t = store({
+			o: {
+				wait_until: () => () => {
+					throw new Error('waitUntil called outside a request');
+				}
+			}
+		});
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle('A', reads('a'), []);
+		expect(ticket_stored(tk)).toBe(true);
+		expect(await t.get(visit('a'))).toMatchObject({ hit: 'A' });
 	});
 
 	it('a NotWritten put is said and takes no re-evict', async () => {
