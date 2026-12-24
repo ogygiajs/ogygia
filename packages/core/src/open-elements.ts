@@ -1,3 +1,5 @@
+import { bug } from 'anumana/code';
+
 /** Which rules a tag is read by: `false` for HTML, else the foreign space it sits in (svg or math),
  *  where `/>` closes a tag, CDATA is text, and a `style`, `title` or `script` holds markup. */
 export type Space = false | 'svg' | 'math';
@@ -1060,7 +1062,8 @@ export class OpenElements {
 			this.doubt_why = why;
 		}
 		if (table < 0) this.doubt = -2;
-		else if (this.doubt === -1 || table < this.doubt) this.doubt = table;
+		else if (bug('newest_table_wins') || this.doubt === -1 || table < this.doubt)
+			this.doubt = table;
 		if (this.#marked_open !== 0) this.#copies(why);
 	}
 
@@ -1594,7 +1597,9 @@ export class OpenElements {
 		const aliases = this.#aliases;
 		let added = 0;
 		let marker = false;
-		if (this.doubt >= k) this.doubt = -1;
+		if (bug('inner_close_ends')) {
+			if (this.doubt >= 0 && names.slice(k).includes('table')) this.doubt = -1;
+		} else if (!bug('doubt_never_ends') && this.doubt >= k) this.doubt = -1;
 		for (let j = names.length - 1; j >= k; j--) {
 			const f = flags.pop()!;
 			const name = names.pop()!;

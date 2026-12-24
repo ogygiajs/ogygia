@@ -163,7 +163,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-132 entries.
+133 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -182,6 +182,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/compiler/src/vite/core-halves.ts` | `read` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/index.ts` | `ogygia` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/package-files.ts` | `read_manifest` | `JSON.parse` | 1 |
+| `packages/config/src/vitest.ts` | `source_of` | `JSON.parse` | 1 |
 | `packages/core/src/context-bridge.ts` | `parse_ctx` | `devalue parse` | 1 |
 | `packages/core/src/contract/core-files.ts` | `OGYGIA_VERSION` | `JSON.parse` | 1 |
 | `packages/core/src/early-code.ts` | `start_early_code` | `JSON.parse` | 1 |

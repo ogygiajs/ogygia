@@ -75,6 +75,7 @@
 		"@playwright/test": "catalog:",
 		"@sveltejs/kit": "catalog:",
 		"@types/node": "catalog:",
+		"anumana": "catalog:",
 		"ogygia-internal-macros": "workspace:*",
 		"tsdown": "catalog:",
 		"tsrs": "catalog:",
