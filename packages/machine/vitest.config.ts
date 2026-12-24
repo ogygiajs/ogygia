@@ -12,14 +12,17 @@ const FORMAL_RIG_FILES: readonly string[] =
 		? []
 		: ['test/formal-*-forks.node.test.ts', 'test/formal-*-apart.node.test.ts'];
 const browsers = await browser_runs();
-/** The anumana models: run only in the `anumana` job (e2e.yml), with `OGYGIA_ANUMANA=1`, on the
- *  Node anumana needs (26.4), so other jobs never load it. */
+/** The anumana models: run only in the `anumana` jobs (e2e.yml, anumana-bugs.yml), with
+ *  `OGYGIA_ANUMANA=1`, on the Node anumana needs (26.4), so other jobs never load it. The models try
+ *  the `bug()` marks in this package's files only with `OGYGIA_ANUMANA_BUGS=1` (the nightly
+ *  `anumana bugs` job): every PR's `anumana models` job runs them with `bugs: 'none'`. */
+const ANUMANA_BUGS = process.env.OGYGIA_ANUMANA_BUGS === '1' ? {} : ('none' as const);
 const ANUMANA_PROJECTS =
 	process.env.OGYGIA_ANUMANA === '1'
 		? [
 				{
 					extends: true as const,
-					plugins: [(await import('anumana/vite')).anumana({ time: 300_000 })],
+					plugins: [(await import('anumana/vite')).anumana({ time: 300_000, bugs: ANUMANA_BUGS })],
 					test: {
 						name: 'anumana',
 						include: ['test/anumana/*.anumana.ts'],
