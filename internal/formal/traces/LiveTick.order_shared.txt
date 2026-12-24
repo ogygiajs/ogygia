@@ -1,5 +1,5 @@
 LiveTick, with the planted bug order_shared: what is on screen keeps one order for every address, so a value at another address with an older data version, or its answers, are dropped as older than the old address's answer
-It breaks ShowsItsValue. Main still has this bug: #3067.
+It breaks ShowsItsValue.
 
 1. It starts.
      ord = [v |-> 0, d |-> 0, addr |-> "none"]
