@@ -15543,6 +15543,10 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > publish_nodes > then:1~ef422b > once:1~8099e2",
 			"reason": "only when a KeyValueStore node key cannot be made (its hash fails): the message itself; proven in test/cloudfront-publish.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > kvs_store > list",
+			"reason": "a KV edge's key listing for the old build's sweep, once per deploy: it closes over the edge target, whose input does not clone for replay; run by test/cloudfront-publish.test.ts"
 		}
 	]
 }
