@@ -12,7 +12,13 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
-import { heisenbench_dir, bench_packages, link_heisenbench, REPO_ROOT } from './heisenbench.ts';
+import {
+	heisenbench_cli_file,
+	heisenbench_dir,
+	bench_packages,
+	link_heisenbench,
+	REPO_ROOT
+} from './heisenbench.ts';
 
 interface ImportEntry {
 	importName: { name: string | null };
@@ -48,7 +54,7 @@ function write_types(): void {
 	const heisenbench = heisenbench_dir();
 	link_heisenbench(heisenbench);
 	const parser = createRequire(join(heisenbench, 'package.json'))('oxc-parser') as Parser;
-	const cli = join(heisenbench, 'src', 'cli.ts');
+	const cli = heisenbench_cli_file(heisenbench);
 	for (const pkg of bench_packages()) {
 		const sources = [...new Set(pkg.files.flatMap((f) => heisenbench_sources(parser, f)))].sort();
 		const out = join(pkg.dir, 'bench', '__heisenbench.d.ts');

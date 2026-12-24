@@ -388,16 +388,6 @@
 		"equivalent": "the listener belongs to the armed state's scope, which the first fire's wake leaves, dropping it; a second change before that starts a background task that sees the armed scope closed and fires nothing"
 	},
 	{
-		"id": "live-held-equal-ticket",
-		"file": "packages/core/src/runtime/live-program.ts",
-		"in": "apply_live",
-		"code": "const order = link.stands_at(held && held.v > (last?.v ?? 0) ? held : last, mine);",
-		"operator": "relational",
-		"from": "> ",
-		"to": ">= ",
-		"equivalent": "stands_at reads only the ticket `v` of what it stands over: at equal tickets the held frame and the painted one give the same order"
-	},
-	{
 		"id": "paint-gate-before-dom-content-loaded",
 		"file": "packages/core/src/runtime/schedule.ts",
 		"in": "dom_content_loaded",

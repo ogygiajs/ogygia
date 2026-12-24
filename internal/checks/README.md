@@ -18,6 +18,7 @@ request and every push to `main`.
 | `attack-surface.ts`  | `internal/notes/ATTACK-SURFACE.md` is the map the code makes now: run it after a change                                                                                               |
 | `doc-imports.ts`     | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports                                                                                             |
 | `doc-refs.ts`        | every path, link, `Test:` line, note and cited note section the agent docs name exists; every line a formal promise quotes is still in the machine docs; the skill says nothing twice |
+| `no-ai-coauthor.ts`  | no commit a PR adds, made after the cutoff, has a `Co-Authored-By` trailer naming Claude or Anthropic (a PR step and `pnpm lint`, against its base)                                   |
 | `new-waivers.ts`     | a waiver comment a change adds (`@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`, `svelte-ignore`, `oxlint-disable*`) says why (a PR step, against its base)                           |
 | `skill-names.ts`     | every import attribute, component, option and name the shipped skill uses is one the code has (or a listed example)                                                                   |
 | `workspace-shape.ts` | one catalog version per shared dependency, no `.mjs`, package code in `src/`, no runtime package cycles                                                                               |

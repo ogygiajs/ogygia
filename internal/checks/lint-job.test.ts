@@ -31,6 +31,7 @@ const E2E = parse(readFileSync(path.join(WORKFLOWS, 'e2e.yml'), 'utf8')) as {
 const LINT_COMMANDS: readonly string[] = [
 	'node --test internal/checks/lint-job.test.ts',
 	'pnpm run format:check',
+	'node internal/checks/no-ai-coauthor.ts --base "$LINT_BASE"',
 	'node internal/checks/new-comments.ts --base "$LINT_BASE"',
 	'node internal/checks/new-waivers.ts --base "$LINT_BASE"',
 	'node internal/checks/new-drift.ts --base "$LINT_BASE"',
