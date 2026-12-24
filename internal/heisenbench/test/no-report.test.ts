@@ -109,12 +109,14 @@ const FILES = bench_packages().flatMap((p) => p.files.map((f) => relative(REPO_R
 test('a bench file that throws after counting writes no report, and the full gate fails, naming the file, its exit, its error and its log', () => {
 	const gate = full_gate(stand_in({ throws: FILES[0] }));
 	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
-	assert.match(gate.md, /1 bench file wrote no report/);
+	assert.match(gate.md, /1 bench file left no report the gate can read/);
 	assert.ok(
-		gate.md.includes(`- \`${FILES[0]}\` (exited 1): Error: a bench threw after counting`),
+		gate.md.includes(
+			`the bench file ${FILES[0]} (exited 1) left no report the gate can read: it wrote no report, and its error is Error: a bench threw after counting.`
+		),
 		gate.md
 	);
-	assert.ok(gate.md.includes(`its log: \`${join(gate.out, 'logs', 'bench-0.log')}\``), gate.md);
+	assert.ok(gate.md.includes(`Its log: ${join(gate.out, 'logs', 'bench-0.log')}`), gate.md);
 	assert.match(
 		gate.said,
 		new RegExp(`${FILES.length - 1} of ${FILES.length} bench files wrote a report`)
@@ -126,7 +128,7 @@ test('a bench case that throws fails the full gate, though its file wrote a repo
 	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
 	assert.match(gate.md, /1 bench case threw/);
 	assert.match(gate.md, /a case threw/);
-	assert.doesNotMatch(gate.md, /wrote no report/);
+	assert.doesNotMatch(gate.md, /left no report/);
 });
 
 test('an empty bench report fails the full gate, naming the file and its report', () => {
