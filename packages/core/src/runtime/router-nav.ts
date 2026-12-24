@@ -1184,6 +1184,8 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 }
 
 function live_page_head(): Map<string, Element> {
+	// @why reading what the regions use claims the sheets island files' code added since the last navigation (region-sheets.ts CodeSheets), so every read of the page's head, from the first, holds them as the page's (test: test/browser/nav-code-sheet-late-order.test.ts › a next page that lists a late sheet and then a new one keeps them in that order, as a fresh load does)
+	sheets_in_use();
 	const owned = session().page_head;
 	const out = new Map<string, Element>();
 	for (const node of Array.from(document.head.children))
