@@ -166,23 +166,22 @@ export async function apply_live(
 
 	const pending: { props: Record<string, unknown> | null } = { props: null };
 	live.$go('hydrating', { module: desc.module, pending });
-	const mine = live.epoch;
+	const hydrating = live.visit();
 	const paint = link.paint(el);
 	paint.$go('painting');
-	const painting = paint.epoch;
+	const painting = paint.visit();
 	st.ready = true;
 	const { frag, ready, sheets } = link.region_fragment(link.vouch_remote_answer(desc.html));
 	// stylesheet before paint — an interactive held region has CSS too (no FOUC). (STALE: the
 	// region left the page meanwhile; another tick took over: it paints)
-	$await(turn.wait(ready));
-	if (live.epoch !== mine) return;
-	if (paint.epoch === painting) paint.$go('idle');
+	$await(turn.wait(hydrating.task(() => ready)));
+	if (!painting.closed) paint.$go('idle');
 	link.use_sheets(el, sheets);
 	link.settle_in(frag);
 	el.replaceChildren(frag);
 	if (HOOK_ANSWER_PLACED) hooks().answerPlaced!({ el });
 	link.init_shadow_registries(el);
-	await live_hydrate(el, desc.props, mine, desc.module, pending, turn, link);
+	await live_hydrate(el, desc.props, hydrating, desc.module, pending, turn, link);
 }
 
 // @why a static tick at another address is a new visit: the old address's subscription, and a frame it queued, end with the old one (test: test/browser/live-static-switch-address.test.ts › an old address refresh queued before the switch does not paint over the new address)
@@ -219,10 +218,9 @@ async function morph_live(
 	}
 	const paint = link.paint(el);
 	paint.$go('painting');
-	const painting = paint.epoch;
+	const painting = paint.visit();
 	const { frag, ready, sheets } = link.region_fragment(html);
-	$await(turn.wait(ready));
-	if (paint.epoch !== painting) return;
+	$await(turn.wait(painting.task(() => ready)));
 	paint.$go('idle');
 	link.use_sheets(el, sheets);
 	link.settle_in(frag);
@@ -246,52 +244,56 @@ async function morph_live(
 async function live_hydrate(
 	el: HTMLElement,
 	props: Record<string, unknown>,
-	mine: number,
+	hydrating: Life,
 	module: string,
 	pending: { props: Record<string, unknown> | null },
 	turn: Turn,
 	link: LiveLink
 ): Promise<void> {
 	const live = link.live(el);
-	const ours = () => el.isConnected && live.epoch === mine;
 	let mounted: Life | null = null;
 	try {
-		$await(turn.wait(link.dom_ready()));
-		if (!ours()) return;
+		$await(turn.wait(hydrating.task(() => link.dom_ready())));
+		if (!el.isConnected) return;
 		const entry = link.island_entry_of(el);
 		if (!entry) return;
 		const cls = () => link.viewport_class(el);
 		const slot = new link.LoadSlot({ kind: 'code', cls, label: entry, el });
 		// (gone while it queued: the slot, when it comes, goes straight back)
-		// oxlint-disable-next-line ogygia/no-silent-failures -- a slot's turn never fails
-		const release = $await(turn.wait(slot.ready), void slot.ready.then(hand_back));
+		const release = $await(
+			turn.wait(hydrating.task(() => slot.ready)),
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a slot's turn never fails
+			void slot.ready.then(hand_back)
+		);
 		let mod: IslandModule, core: HydrateCore;
 		try {
-			if (!ours()) return;
+			if (!el.isConnected) return;
 			const loaded = $await(
 				turn.wait(
-					Promise.all([
-						link.load_island(entry, cls()),
-						link.hydrate_core(),
-						link.devalue_for_wake()
-					])
+					hydrating.task(() =>
+						Promise.all([
+							link.load_island(entry, cls()),
+							link.hydrate_core(),
+							link.devalue_for_wake()
+						])
+					)
 				)
 			);
 			[mod, core] = loaded;
 		} finally {
 			release();
 		}
-		$await(turn.wait(boot_link()[L_PAGE_VALUES_READY]?.(el)));
-		if (!ours()) return;
+		$await(turn.wait(hydrating.task(() => boot_link()[L_PAGE_VALUES_READY]?.(el))));
+		if (!el.isConnected) return;
 		link.use_code_sheets(el, mod);
 		// (Kit cannot start: the region keeps its swapped HTML, and the wait said why)
 		$await(
-			turn.wait(core.kit_page_wait(el, live.visit())).catch((err) => {
+			turn.wait(hydrating.task(() => core.kit_page_wait(el, hydrating))).catch((err) => {
 				if (link.kit_boot_failed(err)) return STALE;
 				throw err;
 			})
 		);
-		if (!ours()) return;
+		if (!el.isConnected) return;
 		if (HOOK_REGION_MOUNT || HOOK_REGION_UNMOUNT) mounted = link.tell_mount(el);
 		const app = core.hydrate_live(el, entry, mod, props, (error) => {
 			const now = live.now;
@@ -319,12 +321,12 @@ async function live_hydrate(
 		el.dispatchEvent(new CustomEvent('ogygia:live', { bubbles: true }));
 	} catch (error) {
 		// (a tick that took over, or the region gone: the failure is no longer this visit's)
-		if (live.epoch !== mine) return;
+		if (hydrating.closed) return;
 		link.say_island_failed(el.getAttribute('entry'), error);
 		link.told_failed(el, error);
 		live.$go('failed', { module, error });
 	} finally {
 		mounted?.close();
-		if (live.epoch === mine) live.$go('idle');
+		if (!hydrating.closed) live.$go('idle');
 	}
 }
