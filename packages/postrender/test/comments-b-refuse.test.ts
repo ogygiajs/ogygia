@@ -18,3 +18,8 @@ it("a page carrying the streamed-load boot Kit's render writes is never kept", (
 	expect(refused_after_body(page, 'answer', 1 << 20)).toBe('stream_kit_unreplayable');
 	expect(refused_after_body('<html><body>plain</body></html>', 'document', 1 << 20)).toBe(null);
 });
+
+it('a remote answer that is not JSON is refused as a failed one', () => {
+	expect(refused_after_body('<html>an error page</html>', 'remote', 1 << 20)).toBe('remote_error');
+	expect(refused_after_body('{"type":"result","result":"1"}', 'remote', 1 << 20)).toBe(null);
+});

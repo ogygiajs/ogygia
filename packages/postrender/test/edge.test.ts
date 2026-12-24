@@ -7,7 +7,9 @@ import {
 	parseKey,
 	resourceKey,
 	store_key,
-	in_subtree
+	in_subtree,
+	MAX_KEY_CHARS,
+	NO_CACHE
 } from '../src/edge/key.ts';
 import { logRecord, parseLogRecord, type LogFields } from '../src/edge/record.ts';
 import {
@@ -97,6 +99,12 @@ const pure: EdgeNodeSource = {
 };
 
 describe('the wire formats', () => {
+	it('a member whose program is not base64 of UTF-8 JSON reads as no node', () => {
+		const good = serializeMember('v', [pure]);
+		expect(parseMember(good)).not.toBeNull();
+		expect(parseMember(good.replace(/p=:[^:]*:/, 'p=:bm90IGpzb24=:'))).toBeNull();
+		expect(parseMember(good.replace(/p=:[^:]*:/, 'p=:/w==:'))).toBeNull();
+	});
 	it('an og-vary member reads back with its sources, its mint rule and its hash', () => {
 		const m = serializeMember('v', [pure, { cookie: 'c' }, { header: 'X-H' }]);
 		const n = parseMember(m)!;
@@ -239,6 +247,27 @@ describe("origin's side of the edge", () => {
 			why: 'kind'
 		});
 		expect(await prove_key(null, origin)).toMatchObject({ why: 'none' });
+	});
+	it('refuses every key but its own walk’s leaf, naming why', async () => {
+		const refused = (why: string) => ({ ok: false, why });
+		expect(await prove_key(NO_CACHE, origin)).toEqual(refused('bypass'));
+		expect(await prove_key('not a key', origin)).toEqual(refused('unreadable'));
+		expect(await prove_key(edgeKey('n', '/p', origin.walk, origin.hashes), origin)).toEqual(
+			refused('kind')
+		);
+		const long = '/p'.padEnd(MAX_KEY_CHARS + 10, 'x');
+		expect(await prove_key(await boundKey(edgeKey('l', long, [], [])), origin)).toEqual(
+			refused('hashed')
+		);
+		expect(await prove_key(edgeKey('l', '/q', origin.walk, origin.hashes), origin)).toEqual(
+			refused('resource')
+		);
+		expect(
+			await prove_key(
+				edgeKey('l', '/p', [...origin.walk, ['x', '1']], [...origin.hashes, 'h3']),
+				origin
+			)
+		).toEqual(refused('deeper'));
 	});
 	it('reads og-key and og-rid only on a proved connection', () => {
 		const h = (n: string) => ({ 'og-key': 'l.%2Fp', 'og-rid': 'r' })[n];

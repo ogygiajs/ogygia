@@ -31,7 +31,7 @@ afterEach(() => {
 const bus: Bus = { publish: async () => {}, subscribe() {} };
 
 /** An edge that learns nodes from `og-chain` (Cloudflare's kind). */
-const target = (nodes: 'put' | 'subrequest' = 'put'): EdgeTarget =>
+const target = (nodes: 'put' | 'subrequest' = 'put', o: Partial<EdgeTarget> = {}): EdgeTarget =>
 	({
 		name: 'edge',
 		caps: {
@@ -46,7 +46,8 @@ const target = (nodes: 'put' | 'subrequest' = 'put'): EdgeTarget =>
 			prefixPurge: false
 		},
 		grant: () => ({ 'x-edge-grant': '1' }),
-		purge: async () => {}
+		purge: async () => {},
+		...o
 	}) as EdgeTarget;
 
 /** The vary `x:v`, carried by the cookie `v`. */
@@ -57,14 +58,14 @@ const owner: VaryOwner = {
 	carrier: () => ({ edge: [{ cookie: 'v' }] })
 };
 
-function site(nodes: 'put' | 'subrequest' = 'put') {
+function site(nodes: 'put' | 'subrequest' = 'put', o: Partial<EdgeTarget> = {}) {
 	return app(
 		{
 			postrender: postrender({
 				backend: memory({ maxBytes: 1 << 20 }),
 				bus,
 				header: true,
-				edges: [target(nodes)],
+				edges: [target(nodes, o)],
 				edgeOrigin: mtls({ pins: [PIN], via: { header: 'x-cert', format: 'sha256-hex' } })
 			}),
 			vary: { owners: [ownerHandle(owner)] }
@@ -121,6 +122,22 @@ describe('origin answers an edge', () => {
 		const extra = `${node_url('n.%2Fp')}&z=1`;
 		expect((await a.serve(extra, { headers: PROVED })).response.status).toBe(404);
 		expect(a.renders).toBe(1);
+	});
+
+	it('a node read is never granted while the edge’s config check fails', async () => {
+		const a = site('subrequest', {
+			check: async () => ({
+				ok: false,
+				code: 'postrender_cloudflare_config_unsafe',
+				detail: 'origin pull is off'
+			})
+		});
+		await a.serve('/p', { headers: { cookie: 'v=a' } });
+		await idle();
+		const n = await a.serve(node_url('n.%2Fp'), { headers: PROVED });
+		expect(n.response.status).toBe(204);
+		expect(n.response.headers.get('og-node')).toBe('unknown');
+		expect(n.response.headers.get('x-edge-grant')).toBeNull();
 	});
 
 	it('a node read by og-key is answered as at the node URL', async () => {

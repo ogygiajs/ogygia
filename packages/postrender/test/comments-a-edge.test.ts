@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { esi, esi_markup } from '../src/edge/esi.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { esi, esi_markup, onEnd } from '../src/edge/esi.ts';
 import { logRecord, parseLogRecord } from '../src/edge/record.ts';
 import { stripInbound } from '../src/edge/strip.ts';
 import { walk, type EdgeNode, type EdgeRequest, type NodeRead } from '../src/edge/walk.ts';
@@ -31,6 +31,58 @@ describe('the edge hole stitcher', () => {
 	it('markup the store did not write whole is sent as it is', async () => {
 		const got = esi(chunked('<p>a</p><esi:remove><p>b</p>'), async () => new Response('no'));
 		expect(await got.text()).toBe('<p>a</p><esi:remove><p>b</p>');
+	});
+
+	it('text before a hole in the same chunk goes out first, then the include, then the rest', async () => {
+		const hole = esi_markup('<p>fallback</p>', '/__og/hole');
+		const got = esi(chunked(`<main>${hole}</main>`), async () => chunked('<p>fi', 'lled</p>'));
+		expect(await got.text()).toBe('<main><p>filled</p></main>');
+	});
+
+	it('an include that rejects, or answers no body, keeps the hole’s fallback', async () => {
+		const hole = esi_markup('<p>fallback</p>', '/__og/hole');
+		const rejected = esi(chunked(`<main>${hole}</main>`), async () => {
+			throw new Error('include failed');
+		});
+		expect(await rejected.text()).toBe('<main><p>fallback</p></main>');
+		const empty = esi(chunked(`<main>${hole}</main>`), async () => null);
+		expect(await empty.text()).toBe('<main><p>fallback</p></main>');
+	});
+
+	it('a response with no body is passed on as it is, and its end is told at once', () => {
+		const res = new Response(null, { status: 204 });
+		expect(esi(res, async () => null)).toBe(res);
+		const told: string[] = [];
+		expect(onEnd(res, (how) => told.push(how))).toBe(res);
+		expect(told).toEqual(['end']);
+	});
+});
+
+describe('the end of an edge response', () => {
+	it('an end callback that throws is said, and the body still reaches the visitor whole', async () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const got = onEnd(chunked('<p>a</p>', '<p>b</p>'), () => {
+			throw new Error('record broke');
+		});
+		expect(await got.text()).toBe('<p>a</p><p>b</p>');
+		expect(errors.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
+			'postrender_edge_failed'
+		);
+		errors.mockRestore();
+	});
+
+	it('a body that fails mid-read is told as left, and the visitor’s read fails too', async () => {
+		const broken = new Response(
+			new ReadableStream<Uint8Array>({
+				pull(c) {
+					c.error(new Error('reset'));
+				}
+			})
+		);
+		const told: string[] = [];
+		const got = onEnd(broken, (how) => told.push(how));
+		await expect(got.text()).rejects.toThrow('reset');
+		expect(told).toEqual(['left']);
 	});
 });
 

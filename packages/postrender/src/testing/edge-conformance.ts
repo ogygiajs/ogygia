@@ -10,7 +10,7 @@ import { clock } from '@ogygia/machine';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { boundKey, edgeKey } from '../edge/key.ts';
 import { parseLogRecord } from '../edge/record.ts';
-import { member_hash, node_url } from '../edge/wire.ts';
+import { member_hash, node_url, serializeMember } from '../edge/wire.ts';
 import type { EdgeNodeSource } from '../edge/walk.ts';
 import { kvs_keys } from '../kvs.ts';
 import { mtls } from '../mtls.ts';
@@ -104,7 +104,6 @@ async function publish_as_origin_would(emu: Emulator, app: string): Promise<void
 	const b = build8('emulated');
 	emu.kvs.set(kvs_keys.pointer(app), b);
 	const host = new URL(emu.url).host;
-	const { serializeMember } = await import('../edge/wire.ts');
 	const p_node = await kvs_keys.resource(app, b, host, '/p', [], []);
 	emu.kvs.set(p_node, serializeMember('v', V));
 	for (const v of ['a', 'b'])
@@ -144,17 +143,23 @@ export function edgeConformance(o: EdgeConformanceOptions): void {
 
 		it('a client-sent og-key never reaches origin as sent', async () => {
 			const before = s.seen.length;
-			await (
-				await emu.fetch('/u', { headers: { 'og-key': 'l.%2Fforged', 'og-rid': 'mine' } })
-			).text();
+			const res = await emu.fetch('/u', {
+				headers: { 'og-key': 'l.%2Fforged', 'og-rid': 'mine' }
+			});
+			await res.text();
 			await emu.settled();
+			expect(res.headers.get('x-og-emulator')).not.toBeNull();
+			expect(s.seen.length).toBeGreaterThan(before);
 			for (const r of s.seen.slice(before)) expect(r.key).not.toBe('l.%2Fforged');
 		});
 
 		it('every request through the edge reaches origin on a proved connection', async () => {
-			await (await emu.fetch('/u?fresh=1')).text();
+			const before = s.seen.length;
+			const res = await emu.fetch('/u?fresh=1');
+			await res.text();
 			await emu.settled();
-			expect(s.seen.length).toBeGreaterThan(0);
+			expect(res.headers.get('x-og-emulator')).not.toBeNull();
+			expect(s.seen.length).toBeGreaterThan(before);
 			expect(s.seen.every((r) => r.proven)).toBe(true);
 		});
 
@@ -229,6 +234,7 @@ export function edgeConformance(o: EdgeConformanceOptions): void {
 			const key = await boundKey(edgeKey('n', '/p', [], []));
 			const res = await emu.fetch(node_url(endpoint, key, '/p'));
 			const body = await res.text();
+			expect(res.headers.get('x-og-emulator')).not.toBeNull();
 			expect(body).not.toContain('<p>');
 		});
 	});

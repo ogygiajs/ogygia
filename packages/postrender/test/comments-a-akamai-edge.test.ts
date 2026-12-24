@@ -1,5 +1,6 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { akamai, type AkamaiRequest, type AkamaiResponse } from '../src/edge/akamai.ts';
+import { boundKey, edgeKey } from '../src/edge/key.ts';
 import { parseLogRecord } from '../src/edge/record.ts';
 import type { EdgeNodeSource } from '../src/edge/walk.ts';
 import { node_answer } from '../src/origin-edge.ts';
@@ -121,4 +122,30 @@ it('an EdgeWorker ignores an og-vid whose consent was withdrawn: it keys and log
 	}
 	expect(seen[1]).toEqual(seen[0]);
 	expect(seen[1]).toMatchObject({ vid: null, set: undefined });
+});
+
+it('an EdgeWorker whose node read fails takes it as a cold node: the request goes on keyed by the walk so far', async () => {
+	(globalThis as Record<symbol, unknown>)[PLATFORM] = {
+		httpRequest: async () => {
+			throw new Error('subrequest failed');
+		},
+		logger: { log: () => undefined }
+	};
+	const request = fake_request();
+	await half().onClientRequest(request);
+	expect(request.headers.get('og-key')).toBe(await boundKey(edgeKey('l', '/b', [], [])));
+	expect(request.vars.get('PMUSER_OG_DEPTH')).toBe('0');
+});
+
+it('an EdgeWorker with no platform modules to load fails its request, never answers it unkeyed', async () => {
+	const request = fake_request();
+	await expect(half().onClientRequest(request)).rejects.toThrow(/'http-request'/);
+	expect(request.headers.has('og-key')).toBe(false);
+	vi.doMock('http-request', () => ({ httpRequest: async () => null }));
+	try {
+		await expect(half().onClientRequest(request)).rejects.toThrow(/'log'/);
+	} finally {
+		vi.doUnmock('http-request');
+	}
+	expect(request.headers.has('og-key')).toBe(false);
 });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PURGE_POLICY } from '../src/defaults.ts';
 import { purger } from '../src/purge.ts';
 import type { BackendCaps, EdgeTarget } from '../src/types.ts';
 
@@ -57,4 +58,23 @@ it('a CDN that caps purges in progress is sent more only once the earlier ones a
 		['og.o.a', 'og.o.b'],
 		['og.o.c', 'og.o.d']
 	]);
+});
+
+it('a purge the CDN keeps failing is given up once the purge policy runs out, said, and counted failed', async () => {
+	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	let tries = 0;
+	const failing = {
+		...target([], { perCall: 10, latencyMs: 1 }, 1_000),
+		purge: async () => {
+			tries++;
+			throw new Error('503 Service Unavailable');
+		}
+	} as EdgeTarget;
+	const p = purger({ edges: [failing], backend });
+	await p.purge({ tags: ['t'] });
+	await vi.advanceTimersByTimeAsync(2 * PURGE_POLICY.deadline);
+	expect(tries).toBe(2 * PURGE_POLICY.attempts);
+	expect(p.stats()['cdn']?.failed).toBe(2);
+	expect(warn.mock.calls.flat().join(' ')).toContain('postrender_purge_failed');
+	warn.mockRestore();
 });

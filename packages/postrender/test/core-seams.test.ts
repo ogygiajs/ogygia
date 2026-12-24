@@ -72,6 +72,102 @@ describe('core seams of the page store', () => {
 		expect(fresh.body).toContain('render 2 v=one');
 	});
 
+	/** A store over a backend shared across processes, whose refresh lease `meta` can fail. */
+	type Meta = ReturnType<typeof memory>['meta'];
+	const leased = (over: (meta: Meta) => Partial<Meta>) => {
+		const b = memory({ maxBytes: 1 << 20 });
+		const meta = over(b.meta);
+		return postrender({
+			backend: {
+				...b,
+				caps: { ...b.caps, shared: true, atomicCompare: true },
+				meta: { ...b.meta, ...meta }
+			},
+			header: true,
+			fresh: { ttl: 10, swr: 30 }
+		});
+	};
+	const stale_then_idle = async (postrender_: ReturnType<typeof postrender>) => {
+		let n = 0;
+		const a = app(
+			{ postrender: postrender_, vary: { owners: [ownerHandle(header_owner())] } },
+			(event) => reads_v(event, `render ${++n}`)
+		);
+		await a.serve('/p', { headers: { 'x-v': 'one' } });
+		await idle();
+		vi.setSystemTime(T0 + 15_000);
+		await a.serve('/p', { headers: { 'x-v': 'one' } });
+		await idle(20);
+		return n;
+	};
+
+	it('a refresh whose lease the store cannot take is said, and is not run', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const renders = await stale_then_idle(
+			leased((meta) => ({
+				put: async (key, value, o) => {
+					if (o.ifAbsent) throw new Error('lease store down');
+					return meta.put(key, value, o);
+				}
+			}))
+		);
+		expect(renders).toBe(1);
+		expect(warn.mock.calls.flat().map(String).join('\n')).toContain('refresh lease failed');
+	});
+
+	it('a refresh whose lease the store cannot let go is said, and the page is still refreshed', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const renders = await stale_then_idle(
+			leased(() => ({
+				delete: async () => {
+					throw new Error('lease store down');
+				}
+			}))
+		);
+		expect(renders).toBe(2);
+		expect(warn.mock.calls.flat().map(String).join('\n')).toContain('refresh lease failed');
+	});
+
+	it('a refresh still waiting for a place when its store closes lets its lease go', async () => {
+		const b = memory({ maxBytes: 1 << 20 });
+		const let_go: string[] = [];
+		const plugin = postrender({
+			backend: {
+				...b,
+				caps: { ...b.caps, shared: true, atomicCompare: true },
+				meta: {
+					...b.meta,
+					delete: async (key, value) => {
+						if (key.startsWith('\0og:lease:')) let_go.push(key);
+						return b.meta.delete(key, value);
+					}
+				}
+			},
+			header: true,
+			fresh: { ttl: 10, swr: 30 },
+			refreshConcurrency: 1
+		});
+		const hold = Promise.withResolvers<void>();
+		let refreshing = false;
+		const a = app(
+			{ postrender: plugin, vary: { owners: [ownerHandle(header_owner())] } },
+			async (event) => {
+				if (refreshing && event.url.pathname === '/a') await hold.promise;
+				return reads_v(event, `render ${event.url.pathname}`);
+			}
+		);
+		for (const path of ['/a', '/b']) await a.serve(path, { headers: { 'x-v': 'one' } });
+		await idle();
+		vi.setSystemTime(T0 + 15_000);
+		refreshing = true;
+		await Promise.all(['/a', '/b'].map((path) => a.serve(path, { headers: { 'x-v': 'one' } })));
+		await idle(20);
+		app({ postrender: plugin, vary: { owners: [ownerHandle(header_owner())] } });
+		hold.resolve();
+		await idle(20);
+		expect(new Set(let_go).size).toBe(2);
+	});
+
 	it('a hole request passes the page store\u2019s stages as a hole', async () => {
 		const traces: PostrenderTrace[] = [];
 		const a = app({

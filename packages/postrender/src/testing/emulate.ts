@@ -222,10 +222,11 @@ export function to_origin(
 		);
 		out.on('error', reject);
 		if (request.body === null) out.end();
-		else
-			Readable.fromWeb(request.body as never)
-				.pipe(out)
-				.on('error', reject);
+		else {
+			const body = Readable.fromWeb(request.body as never);
+			body.on('error', (error) => out.destroy(error));
+			body.pipe(out);
+		}
 	});
 }
 
