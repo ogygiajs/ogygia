@@ -143,7 +143,7 @@ export function edgeConformance(o: EdgeConformanceOptions): void {
 
 		it('a client-sent og-key never reaches origin as sent', async () => {
 			const before = s.seen.length;
-			const res = await emu.fetch('/u', {
+			const res = await emu.fetch('/u?forged=1', {
 				headers: { 'og-key': 'l.%2Fforged', 'og-rid': 'mine' }
 			});
 			await res.text();
@@ -185,13 +185,17 @@ export function edgeConformance(o: EdgeConformanceOptions): void {
 			expect((res.headers.get('vary') ?? '').toLowerCase()).not.toContain('og-key');
 		});
 
-		it('no kept copy carries a Set-Cookie', () => {
+		it('no kept copy carries a Set-Cookie', async () => {
+			await ask_until_hit('/u', '');
+			await ask_until_hit('/p', 'v=a');
+			expect(emu.store.entries().length).toBeGreaterThan(0);
 			for (const [, k] of emu.store.entries())
 				expect(k.headers.some(([n]) => n.toLowerCase() === 'set-cookie')).toBe(false);
 		});
 
 		it("one tag purge of the page's resource tag reaches every variant", async () => {
 			const PAGE_RE = /\/p(?:\?__og=|\s)/;
+			for (const v of ['a', 'b']) await ask_until_hit('/p', `v=${v}`);
 			const pages = emu.store.entries().filter(([key, k]) => PAGE_RE.test(key) && k.tags.length);
 			expect(pages.length).toBeGreaterThanOrEqual(2);
 			const tag = pages[0]![1].tags[0]!;
