@@ -1,3 +1,4 @@
+import { bug } from 'anumana/code';
 import * as rt from './run.ts';
 import { definition } from './run.ts';
 import { machine_error, report } from './messages.ts';
@@ -86,56 +87,73 @@ class Staged<B> implements Stage<B> {
 		const life = (this._life = (owner as Life).child());
 		life.defer(() => {
 			const kind = this._m.$kind;
-			if (kind === BUILDING || kind === BUILT) this._discard();
+			if (
+				bug('close_discards_committing')
+					? kind !== COMMITTED && kind !== DISCARDED
+					: kind === BUILDING || (!bug('close_skips_built') && kind === BUILT)
+			)
+				this._discard();
 		});
 		const staging: Staging = {
 			signal: life.signal,
 			discard: (step) => {
 				const kind = this._m.$kind;
-				if (kind === DISCARDED) run([step], this._name);
+				if (!bug('late_give_kept') && kind === DISCARDED) run([step], this._name);
 				else if (kind !== COMMITTED) this._steps.push(step);
 			}
 		};
-		this.ready = life
-			.task(() => o.build(staging))
-			.then(
-				(built) => {
-					if (built === STALE) this._discard();
-					else this._m.$move((RULES ? 'building' : 0) as 'building', BUILT, { value: built });
-					return built;
-				},
-				(error: unknown) => {
-					this._discard();
-					throw error;
-				}
-			);
+		this.ready = (
+			bug('close_keeps_ready')
+				? Promise.resolve().then(() => o.build(staging))
+				: life.task(() => o.build(staging))
+		).then(
+			(built) => {
+				if (bug('land_keeps_ready')) return new Promise<never>(() => {});
+				if (built === STALE) {
+					if (!bug('stale_keeps_building')) this._discard();
+				} else this._m.$move((RULES ? 'building' : 0) as 'building', BUILT, { value: built });
+				return built;
+			},
+			(error: unknown) => {
+				this._discard();
+				throw error;
+			}
+		);
 	}
 
 	_discard(): void {
 		const kind = this._m.$kind;
-		if (kind === COMMITTED || kind === DISCARDED) return;
+		if (kind === COMMITTED || (bug('rerun_on_late_throw') ? false : kind === DISCARDED)) return;
 		this._m.$go(DISCARDED);
 		const steps = this._steps;
-		this._steps = [];
-		run(steps, this._name);
+		if (!bug('rerun_on_late_throw')) this._steps = [];
+		run(bug('discard_oldest_first') ? [...steps].reverse() : steps, this._name);
 		this._life.close();
 	}
 
 	commit(): boolean {
 		const s = this._m.now;
-		if (s.kind !== BUILT || this._life.closed) return false;
+		if (
+			(bug('commit_unbuilt') ? s.kind === COMMITTED || s.kind === DISCARDED : s.kind !== BUILT) ||
+			(!bug('commit_after_close') && this._life.closed)
+		)
+			return false;
 		this._m.$go(COMMITTING);
 		const undo: (() => void)[] = [];
 		try {
-			this._commit(s.value as B, (step) => void undo.push(step));
+			this._commit((s as { value?: unknown }).value as B, (step) => void undo.push(step));
 		} catch (error) {
-			run(undo, this._name);
+			if (bug('discard_before_undo')) this._discard();
+			run(bug('undo_oldest_first') ? [...undo].reverse() : undo, this._name);
 			this._discard();
+			if (bug('throw_returns_false')) return false;
 			throw error;
 		}
 		this._m.$go(COMMITTED);
+		if (bug('commit_runs_undo')) run(undo, this._name);
+		if (bug('commit_runs_discards')) run(this._steps, this._name);
 		this._steps = [];
-		this._life.close();
+		if (!bug('commit_keeps_life')) this._life.close();
 		return true;
 	}
 }
@@ -145,7 +163,8 @@ function run(steps: (() => void)[], name: string): void {
 		try {
 			steps[i]();
 		} catch (error) {
-			report('machine_stage_step_failed', { name }, error);
+			if (!bug('step_throw_unsaid')) report('machine_stage_step_failed', { name }, error);
+			if (bug('throw_stops_rest')) return;
 		}
 	}
 }

@@ -1,0 +1,44 @@
+bug: commit_unbuilt
+in: src/stage.ts
+model: stage
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 2 (commit) throws MachineError("[ogygia] machine stage: cannot go from \"0\" to \"2\" (not in its steps).\nhttps://ogygiajs.dev/e/machine_illegal_move?name=stage&from=0&to=2")
+spec:
+  call 2 (commit) returns false
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]'
+1. user: make
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]'
+2. user: commit · picks 'returns'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]' -> 'failed'

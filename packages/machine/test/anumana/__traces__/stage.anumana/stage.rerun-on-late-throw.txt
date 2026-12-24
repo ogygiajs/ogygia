@@ -1,0 +1,64 @@
+bug: rerun_on_late_throw
+in: src/stage.ts
+model: stage
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  aborts request 1
+  call 3 (close) returns undefined
+  call 2 (ready) rejects MachineError("[ogygia] machine stage: cannot go from \"4\" to \"4\" (not in its steps).\nhttps://ogygiajs.dev/e/machine_illegal_move?name=stage&from=4&to=4")
+spec:
+  aborts its request 1
+  call 3 (close) returns undefined
+  call 2 (ready) resolves "stale"
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]'
+1. user: make
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]'
+2. user: ready
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]' -> 'calls=[["ready",null]]
+handed=[]
+each=[1,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"},{"name":"ready","call":call 0,"at":"157:4","waits":"until"}]
+locals=[{"s":@s},{"s":@s}]
+rules=[]'
+3. user: close
+   spec: 'calls=[["ready",null]]
+handed=[]
+each=[1,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"},{"name":"ready","call":call 0,"at":"157:4","waits":"until"}]
+locals=[{"s":@s},{"s":@s}]
+rules=[]' -> 'failed'

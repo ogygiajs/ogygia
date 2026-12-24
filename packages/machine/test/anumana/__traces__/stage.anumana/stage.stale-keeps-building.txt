@@ -1,0 +1,60 @@
+bug: stale_keeps_building
+in: src/stage.ts
+model: stage
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  request 1 is answered 200
+spec:
+  calls step("d1")
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]'
+1. user: make
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"none","given":0,"steps":[],"ready":null,"owner_closed":false,"build":null}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]'
+2. user: give · picks false
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":0,"steps":[],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":1,"steps":[{"id":"d1","throws":false}],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]'
+3. world: net: the answer to GET /build · picks result 'arrives', '"stale"'
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0]
+--
+s={"phase":"building","given":1,"steps":[{"id":"d1","throws":false}],"ready":null,"owner_closed":false,"build":process 0}
+generators=[{"name":"build","call":null,"at":"84:14","waits":"request 0"}]
+locals=[{"s":@s}]
+rules=[]' -> 'failed'
