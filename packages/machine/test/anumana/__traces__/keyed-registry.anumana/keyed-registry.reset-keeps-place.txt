@@ -1,0 +1,76 @@
+bug: reset_keeps_place
+in: src/registry.ts
+model: keyed-registry
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 4 (entries) returns [["a", "v3"], ["b", "v2"]]
+spec:
+  call 4 (entries) returns [["b", "v2"], ["a", "v3"]]
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"open":{"o0":true,"o1":true},"sets":0,"held":[]}
+generators=[]
+locals=[]
+rules=[]'
+1. user: set · picks 'a', 'o0'
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"open":{"o0":true,"o1":true},"sets":0,"held":[]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[false]
+each=[1]
+--
+s={"open":{"o0":true,"o1":true},"sets":1,"held":[{"k":"a","v":"v1","o":"o0","j":1}]}
+generators=[]
+locals=[]
+rules=[]'
+2. user: set · picks 'b', 'o0'
+   spec: 'calls=[]
+handed=[false]
+each=[1]
+--
+s={"open":{"o0":true,"o1":true},"sets":1,"held":[{"k":"a","v":"v1","o":"o0","j":1}]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[false,false]
+each=[2]
+--
+s={"open":{"o0":true,"o1":true},"sets":2,"held":[{"k":"a","v":"v1","o":"o0","j":1},{"k":"b","v":"v2","o":"o0","j":2}]}
+generators=[]
+locals=[]
+rules=[]'
+3. user: set · picks 'a', 'o0'
+   spec: 'calls=[]
+handed=[false,false]
+each=[2]
+--
+s={"open":{"o0":true,"o1":true},"sets":2,"held":[{"k":"a","v":"v1","o":"o0","j":1},{"k":"b","v":"v2","o":"o0","j":2}]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[false,false,false]
+each=[3]
+--
+s={"open":{"o0":true,"o1":true},"sets":3,"held":[{"k":"b","v":"v2","o":"o0","j":2},{"k":"a","v":"v3","o":"o0","j":3}]}
+generators=[]
+locals=[]
+rules=[]'
+4. user: entries
+   spec: 'calls=[]
+handed=[false,false,false]
+each=[3]
+--
+s={"open":{"o0":true,"o1":true},"sets":3,"held":[{"k":"b","v":"v2","o":"o0","j":2},{"k":"a","v":"v3","o":"o0","j":3}]}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'

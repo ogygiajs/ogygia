@@ -1,0 +1,76 @@
+bug: old_removal_takes_new
+in: src/registry.ts
+model: keyed-registry
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 4 (get) returns undefined
+spec:
+  call 4 (get) returns "v2"
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"open":{"o0":true,"o1":true},"sets":0,"held":[]}
+generators=[]
+locals=[]
+rules=[]'
+1. user: set · picks 'a', 'o0'
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"open":{"o0":true,"o1":true},"sets":0,"held":[]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[false]
+each=[1]
+--
+s={"open":{"o0":true,"o1":true},"sets":1,"held":[{"k":"a","v":"v1","o":"o0","j":1}]}
+generators=[]
+locals=[]
+rules=[]'
+2. user: set · picks 'a', 'o0'
+   spec: 'calls=[]
+handed=[false]
+each=[1]
+--
+s={"open":{"o0":true,"o1":true},"sets":1,"held":[{"k":"a","v":"v1","o":"o0","j":1}]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[false,false]
+each=[2]
+--
+s={"open":{"o0":true,"o1":true},"sets":2,"held":[{"k":"a","v":"v2","o":"o0","j":2}]}
+generators=[]
+locals=[]
+rules=[]'
+3. user: removal() · picks 'value 1 handed out'
+   spec: 'calls=[]
+handed=[false,false]
+each=[2]
+--
+s={"open":{"o0":true,"o1":true},"sets":2,"held":[{"k":"a","v":"v2","o":"o0","j":2}]}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[true,false]
+each=[2]
+--
+s={"open":{"o0":true,"o1":true},"sets":2,"held":[{"k":"a","v":"v2","o":"o0","j":2}]}
+generators=[]
+locals=[]
+rules=[]'
+4. user: get · picks 'a'
+   spec: 'calls=[]
+handed=[true,false]
+each=[2]
+--
+s={"open":{"o0":true,"o1":true},"sets":2,"held":[{"k":"a","v":"v2","o":"o0","j":2}]}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'
