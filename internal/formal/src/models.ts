@@ -1065,7 +1065,7 @@ export const MODELS: readonly Model[] = [
 		name: 'Cache',
 		code: ['packages/machine/src/cache.ts', 'packages/machine/src/lru.ts'],
 		states: 16950,
-		constants: { Keys: '{1, 2, 3}', Pinned: '{1}', Max: '2', MaxSets: '3', MaxStamp: '1' },
+		constants: { Keys: '{1, 2, 3, 4}', Pinned: '{1, 2}', Max: '2', MaxSets: '3', MaxStamp: '1' },
 		invariants: ['Bounded', 'KeepsNothing'],
 		properties: ['ExpiredFirst', 'LeastRecentFirst', 'PinnedStays', 'NeverOlder'],
 		liveness: [],
