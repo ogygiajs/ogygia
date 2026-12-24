@@ -39,6 +39,7 @@ import type { DevtoolsEventInput } from '@ogygia/core/plugin';
 import { sourceTag } from '@ogygia/core/plugin/utils';
 import { postrender_app } from './app.ts';
 import { OgygiaError, warn } from './messages.ts';
+import { RETRACT, TICKET, new_ticket, retracts, type Ticket } from './ticket.ts';
 
 declare const __OGYGIA_RULES__: boolean | undefined;
 /** Dev and rules builds (a buggify point); folded out of any other. */
@@ -115,6 +116,7 @@ export function reset_for_tests(): void {
 	slot.handled = new WeakMap();
 	slot.fallback = null;
 	replica_blindspot.ok(BLINDSPOT);
+	unfenced_said = new WeakSet();
 	store_health = $machine.$run(health_def);
 	renders.drop(() => true);
 	taking_life.close();
@@ -248,15 +250,18 @@ export function store_get(runtime: Runtime, key: string): Promise<PostrenderEntr
 
 /** Write `entry` under `key`: true when the store answered that it took it; false when the put
  *  failed, which may still have landed in whole or in part (a reply lost after the write, a page
- *  written before its tags), so a render's page is taken back out after it (#3083, #3084). Its
- *  failure is said, never thrown. */
+ *  written before its tags), or may land later, so a render's page is taken back out after it
+ *  (#3083, #3084, #3089). With a `ticket`, the put carries it on its options, where a store that
+ *  fences its puts reads it. Its failure is said, never thrown. */
 export function store_put(
 	runtime: Runtime,
 	key: string,
 	entry: PostrenderEntry,
-	options: PostrenderPutOptions
+	options: PostrenderPutOptions,
+	ticket?: Ticket
 ): Promise<boolean> {
-	return guarded('put', key, () => runtime.store.put(key, entry, options).then(() => true), false);
+	const sent = ticket ? { ...options, [TICKET]: ticket } : options;
+	return guarded('put', key, () => runtime.store.put(key, entry, sent).then(() => true), false);
 }
 
 type Taking = { evicts: Evicts; flight: null } | { evicts: { url: string }; flight: Flight };
@@ -282,10 +287,11 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * flight (it may have read what the invalidation changes), and its evict may run before the write
  * lands: the page is then taken back out, through the same tried-again evict a post waits for.
  * A put that fails may still have landed, in whole or in part (a page without the tags a clear
- * finds it by), so its page is taken back out too, stale or not (#3083, #3084); a render no
- * publish made stale does not wait for that take-back (see {@link take_back}). `'kept'` when it
- * stays stored; `'evict-out'` when an evict of the page was out; `'not-kept'` when its flight was
- * stale or the put failed.
+ * finds it by), or land later, so its page is taken back out too, stale or not (#3083, #3084); a
+ * render no publish made stale does not wait for that take-back (see {@link take_back}). On a
+ * store that fences its puts, a take-back also keeps the put from landing after it (#3089).
+ * `'kept'` when it stays stored; `'evict-out'` when an evict of the page was out; `'not-kept'` when
+ * its flight was stale or the put failed.
  *
  * From the moment its flight goes stale until that evict ends, the page is RETRACTING: what the
  * store holds for it may be the page from before the invalidation, so no hit is served from it
@@ -314,28 +320,39 @@ async function write_render(
 	options: PostrenderPutOptions,
 	flight: Flight
 ): Promise<boolean> {
-	const stored = await store_put(runtime, key, entry, options);
+	const ticket = new_ticket(options.ttl);
+	const stored = await store_put(runtime, key, entry, options, ticket);
+	const fence = fence_for(runtime.store, ticket, stored);
 	if (stored && !flight.stale) return true;
-	if (!flight.stale) {
-		take_back(runtime, key);
-		return false;
-	}
-	const mark = store_health.now;
-	if (await self_evicts.put({ runtime, key })) store_answered(mark, 'writes');
+	const taken = take_back(runtime, key, fence);
+	if (flight.stale) await taken;
 	return false;
 }
 
 // @why a render no publish made stale has a fresh page, so its visitor does not wait for the take-back (test: test/postrender.test.ts › a failed put of a render no publish made stale answers without waiting for its page to be taken back out (#3084))
 // @why the take-back counts as an evict of the page while it is out, so no render stores under it (test: test/postrender.test.ts › a render of the same page for another host stores nothing while a failed put’s page is being taken back out (#3084))
 // @why a page another host stored before the take-back started is taken out with it, a lost cache entry and never a stale one (test: test/postrender.test.ts › a page another host stored while a failed put was out is taken out with it, a lost cache entry and never a stale one (#3084))
-function take_back(runtime: Runtime, key: string): void {
+// @why a put that fails may land after its take-back, so the take-back fences the put where the store can (test: test/postrender.test.ts › a put that fails and then lands after its take-back, for a render a publish made stale, leaves no page stored on Valkey (#3089))
+async function take_back(runtime: Runtime, key: string, ticket?: Ticket): Promise<void> {
 	const mark = store_health.now;
-	// oxlint-disable-next-line ogygia/no-silent-failures -- the outbox never rejects: a take-back it gives up on is said by store_failed
-	void taking_out({ evicts: { url: key }, flight: null }, self_evicts.put({ runtime, key })).then(
-		(taken) => {
-			if (taken) store_answered(mark, 'writes');
-		}
+	const taken = await taking_out(
+		{ evicts: { url: key }, flight: null },
+		self_evicts.put({ runtime, key, ticket })
 	);
+	if (taken) store_answered(mark, 'writes');
+}
+
+let unfenced_said = new WeakSet<PostrenderStore>();
+
+// @why only a ticket the store's put claimed is fenced, so a put an override sent with other options keeps its own TTL and is taken back as on a store without fences (test: test/postrender.test.ts › a subclass whose put passes on another TTL keeps that TTL, unfenced, and is told once to pass its options through (#3089))
+// @why a store that fences puts and stored a render's put without its ticket was given an override that drops it, which leaves its failed puts unfenced: said once per store (test: test/postrender.test.ts › a subclass whose put drops the options it was given is told once that its puts are not fenced, and its failed put is still taken back out (#3089))
+function fence_for(store: PostrenderStore, ticket: Ticket, stored: boolean): Ticket | undefined {
+	if (ticket.claimed) return ticket;
+	if (stored && retracts(store) && !unfenced_said.has(store)) {
+		unfenced_said.add(store);
+		warn('postrender_put_unfenced', { store: store.constructor.name });
+	}
+	return undefined;
 }
 
 /** A stale render's page is being taken back out of the store: a hit for it is a miss. */
@@ -531,13 +548,16 @@ export async function invalidateWhere(filter: { prefix: string }): Promise<void>
 const STORE_POLICY = policy({ attempts: 3, backoff: [50, 250], jitter: 0.2, deadline: 2000 });
 
 /** One page's stored copy to take out of one runtime's store. */
-type Evict = { runtime: Runtime; key: string };
+type Evict = { runtime: Runtime; key: string; ticket?: Ticket };
 
 /** A post's evicts: tried again, kept alive by the platform past the response when the post does
  *  not wait (it does: `self_evict`'s caller), and said with the store's failure when given up. */
 const self_evicts = outbox<Evict>({
 	name: 'postrender self-evict',
-	send: (e) => e.runtime.store.evict(e.key),
+	send: (e) => {
+		const { store } = e.runtime;
+		return e.ticket && retracts(store) ? store[RETRACT](e.key, e.ticket) : store.evict(e.key);
+	},
 	retry: STORE_POLICY,
 	giveUp: (e, error) => store_failed('evict', e.key, error),
 	waitUntil: (work) => postrender_app()?.keepAlive(work)

@@ -7430,6 +7430,12 @@
 			"name": "answers that a shared cache may keep it"
 		},
 		{
+			"site": "packages/postrender/src/adapters/tag-index.ts > put_indexed > throw:0",
+			"reason": "a page that had already expired by the store's clock when its put arrived: nothing is stored, and the put throws postrender_put_expired, which the registry says as the cause of postrender_store_failed, so the render is not reported as stored",
+			"test": "packages/postrender/test/postrender.test.ts",
+			"name": "a page that has expired by the store’s clock when its put arrives is not kept, and says the app’s clock is behind (#3089)"
+		},
+		{
 			"site": "packages/postrender/src/adapters/tag-index.ts > scripted > .catch:0",
 			"reason": "a put or tag eviction script the server rejects: its error is read to tell a refusal of scripts from any other failure",
 			"test": "packages/postrender/test/kv-tag-sets.test.ts",

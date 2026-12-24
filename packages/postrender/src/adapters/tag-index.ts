@@ -1,5 +1,6 @@
 import type { PostrenderEntry, PostrenderPutOptions } from '../types.ts';
 import { OgygiaError } from '../messages.ts';
+import { ticket_of, type Ticket } from '../ticket.ts';
 
 /** A stored page's key: `og:a:<path>`. */
 export const KEY_NS = 'og:a:';
@@ -10,25 +11,48 @@ export const TAG_NS = 'og:t:';
 export type RunScript = (script: string, keys: string[], args: string[]) => Promise<unknown>;
 
 const FILED_NS = 'og:g:';
+/** A taken-back put's fence: `og:f:<id>`, kept until the put's page would have expired. */
+export const FENCE_NS = 'og:f:';
 
 // @why the tag sets go first, so a put that fails part way leaves a tag pointing at no page, never a page no tag reaches (test: test/kv-tag-sets.test.ts › a put whose tag write fails leaves no page an invalidation cannot reach)
-// @why `TTL` answers -1 for a set with no expiry yet, so a fresh set gets one; `EXPIRE … GT` (Redis 7) would treat it as never expiring (test: test/postrender.test.ts › a longer-lived entry extends the tag set)
+// @why `PTTL` answers -1 for a set with no expiry yet, so a fresh set gets one; `PEXPIREAT … GT` (Redis 7) would treat it as never expiring (test: test/postrender.test.ts › a longer-lived entry extends the tag set)
+// @why the page expires at the put's own time, never a TTL counted from when it lands, so a put that lands after its fence expired lands expired (test: test/postrender.test.ts › a put that lands after its fence expired stores nothing (#3089))
+// @why the expiry is tried on the free fence key before anything else is written, so an expired put leaves the page stored before it as it was (test: test/postrender.test.ts › a put that arrives expired leaves the page stored before it, and that page’s sources, as they were (#3089))
 /**
- * One put, run whole on the server: each tag set gets the path, and an expiry no shorter than the
- * page's; the page's own list (`og:g:<path>`) is rewritten to name exactly those sets, with an
- * empty member so a page that read none still has one, and the same expiry as the page; then the
- * page is stored. KEYS: the page, its list, then each tag set. ARGV: path, ttl, entry.
+ * One put, run whole on the server. It lands nothing, and answers 0, when its put was taken back
+ * (its fence key exists); it lands nothing, and answers -1, when its page has already expired.
+ * Else each tag set gets the path, and an expiry no earlier than the page's; the page's own list
+ * (`og:g:<path>`) is rewritten to name exactly those sets, with an empty member so a page that read
+ * none still has one, and the same expiry as the page; then the page is stored, and it answers 1.
+ * Expiries are wall-clock ms (`PEXPIREAT`). KEYS: the page, its list, its fence, then each tag set.
+ * ARGV: path, the ms it expires at, entry.
  */
-export const PUT_SCRIPT = `local ttl = tonumber(ARGV[2])
+export const PUT_SCRIPT = `if redis.call('EXISTS', KEYS[3]) == 1 then return 0 end
+local at = tonumber(ARGV[2])
+redis.call('SET', KEYS[3], '')
+redis.call('PEXPIREAT', KEYS[3], at)
+local left = redis.call('PTTL', KEYS[3])
+redis.call('DEL', KEYS[3])
+if left <= 0 then return -1 end
 redis.call('DEL', KEYS[2])
 redis.call('SADD', KEYS[2], '')
-for i = 3, #KEYS do
+redis.call('PEXPIREAT', KEYS[2], at)
+for i = 4, #KEYS do
   redis.call('SADD', KEYS[i], ARGV[1])
-  if redis.call('TTL', KEYS[i]) < ttl then redis.call('EXPIRE', KEYS[i], ttl) end
+  if redis.call('PTTL', KEYS[i]) < left then redis.call('PEXPIREAT', KEYS[i], at) end
   redis.call('SADD', KEYS[2], KEYS[i])
 end
-redis.call('EXPIRE', KEYS[2], ttl)
-redis.call('SET', KEYS[1], ARGV[3], 'EX', ttl)
+redis.call('SET', KEYS[1], ARGV[3])
+redis.call('PEXPIREAT', KEYS[1], at)
+return 1`;
+
+/**
+ * One put's fence, run whole on the server: set, to expire when the put's page would. A put that
+ * lands after finds it and lands nothing; one that lands after it expired lands expired. KEYS: the
+ * fence. ARGV: the ms the put's page expires at.
+ */
+export const FENCE_SCRIPT = `redis.call('SET', KEYS[1], '1')
+redis.call('PEXPIREAT', KEYS[1], tonumber(ARGV[1]))
 return 1`;
 
 // @why the pages go in the same script as their tag set, so a connection lost after it leaves no page stored that a retry cannot find (test: test/kv-tag-sets.test.ts › a tag eviction whose connection drops after the take leaves no tagged page stored)
@@ -67,20 +91,30 @@ function scripted(run: RunScript, client: string): RunScript {
 		});
 }
 
-/** Stores `entry` under `key` and files it under exactly the tags it read, as one script. */
-export function put_indexed(
+/** Stores `entry` under `key` until its ticket's time, filed under exactly the tags it read, as one
+ *  script; nothing lands once the put was taken back. A page that has expired before the script
+ *  runs throws `postrender_put_expired`: nothing is stored, and the app's clock is behind. */
+export async function put_indexed(
 	run: RunScript,
 	client: string,
 	key: string,
 	entry: PostrenderEntry,
-	{ ttl, tags }: PostrenderPutOptions
-): Promise<unknown> {
-	const sets = (tags ?? []).map((tag) => TAG_NS + tag);
-	return scripted(run, client)(
+	options: PostrenderPutOptions
+): Promise<void> {
+	const ticket = ticket_of(options);
+	const sets = (options.tags ?? []).map((tag) => TAG_NS + tag);
+	const landed = await scripted(run, client)(
 		PUT_SCRIPT,
-		[KEY_NS + key, FILED_NS + key, ...sets],
-		[key, String(ttl), JSON.stringify(entry)]
+		[KEY_NS + key, FILED_NS + key, FENCE_NS + ticket.id, ...sets],
+		[key, String(ticket.until), JSON.stringify(entry)]
 	);
+	if (Number(landed) === -1)
+		throw new OgygiaError('postrender_put_expired', { client, key, ttl: options.ttl });
+}
+
+/** Fences the put `ticket` names, so it never lands after. */
+export async function fence_put(run: RunScript, client: string, ticket: Ticket): Promise<void> {
+	await scripted(run, client)(FENCE_SCRIPT, [FENCE_NS + ticket.id], [String(ticket.until)]);
 }
 
 /** Evicts every page whose stored copy read `tag` and returns their paths; a page filed after stays filed. */

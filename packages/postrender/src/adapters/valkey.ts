@@ -1,7 +1,8 @@
 import type { PostrenderEntry, PostrenderPutOptions, PostrenderStore } from '../types.ts';
 import { normalize_prefix, subtree_prefix } from '../key.ts';
 import { OgygiaError } from '../messages.ts';
-import { KEY_NS, evict_tag, put_indexed, type RunScript } from './tag-index.ts';
+import { KEY_NS, evict_tag, fence_put, put_indexed, type RunScript } from './tag-index.ts';
+import { RETRACT, type Retracts } from '../ticket.ts';
 
 const GLOB_ACTIVE_G = /[*?[\]\\]/g;
 
@@ -88,11 +89,13 @@ const is_node_redis = (client: ValkeyLike): client is NodeRedis =>
 
 /**
  * A store on Valkey or Redis, with the app's own client (ioredis or node-redis v4, both fit
- * {@link ValkeyLike}; ogygia takes no Redis dependency). Keys are `og:a:<path>` with `EX` as the
- * TTL backstop; prefix eviction is a cursor SCAN of ogygia's keys alone, so no index can drift.
+ * {@link ValkeyLike}; ogygia takes no Redis dependency). Keys are `og:a:<path>`, expiring at the
+ * app's wall-clock time plus the TTL (`PEXPIREAT`); prefix eviction is a cursor SCAN of ogygia's
+ * keys alone, so no index can drift.
  * Each `og.source` tag is a SET of paths whose expiry a put only ever extends, to the longest
  * lifetime among its members. A put and a tag eviction are each one Lua script (`EVAL`), so
- * replicas sharing the server never leave a page that no tag reaches.
+ * replicas sharing the server never leave a page that no tag reaches. A take-back of a render's
+ * put leaves a fence `og:f:<id>` until the page would have expired, so the put never lands after.
  */
 export class ValkeyStore implements PostrenderStore {
 	#client: ValkeyLike;
@@ -116,6 +119,15 @@ export class ValkeyStore implements PostrenderStore {
 
 	async put(key: string, entry: PostrenderEntry, options: PostrenderPutOptions): Promise<void> {
 		await put_indexed(this.#speak.eval, 'valkey', key, entry, options);
+	}
+
+	// @why a take-back sets the put's fence first, then takes the page out through this store's own evict, so a subclass that keys its pages its own way is taken back too (test: test/postrender.test.ts › a subclass of the Valkey store that keeps its pages under its own keys has a failed put’s page taken back out under those keys (#3089))
+	static {
+		const retract: Retracts[typeof RETRACT] = async function (this: ValkeyStore, key, ticket) {
+			await fence_put(this.#speak.eval, 'valkey', ticket);
+			await this.evict(key);
+		};
+		Object.defineProperty(this.prototype, RETRACT, { value: retract });
 	}
 
 	async evict(key: string): Promise<void> {
