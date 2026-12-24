@@ -10,6 +10,7 @@
  * Without the variables the plugin list is empty: an ordinary test run is untouched.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -49,8 +50,9 @@ export function heisenbench_record(): Array<{
 	const load = (): Promise<TransformPlugin> =>
 		(inner ??= (
 			import(
-				pathToFileURL(join(REPO_ROOT, 'node_modules/@bench/heisenbench/src/coverage/plugin.ts'))
-					.href
+				pathToFileURL(
+					createRequire(join(REPO_ROOT, 'package.json')).resolve('@bench/heisenbench/coverage')
+				).href
 			) as Promise<RecordPluginFactory>
 		).then((m) =>
 			m.heisenbench_record_plugin({
