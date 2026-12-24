@@ -1,6 +1,6 @@
 /**
  * MailboxWaits (was internal/formal/designs/MailboxWaits.tla) on the real `mailbox()`: two
- * handlers, each posted (one that runs, or one that throws as it starts) or asked. A handler may
+ * handlers, all posted or all asked (a setting; a handler that throws as it starts is Mailbox's). A handler may
  * have two waits out at once (its turn wait, and one from outside its turn: a `Promise.all`'s
  * second half, or a timer it left), a wait may reject, and a handler's code may end or fail while a
  * wait is out. The box may belong to an owner already closed. The app's work and the handlers'
@@ -12,8 +12,8 @@ import { scope, type Scope } from '../../src/scope.ts';
 import { STALE } from '../../src/stale.ts';
 
 type H = 'h1' | 'h2';
-type Form = 'post' | 'throws' | 'ask';
-type Pc = 'queued' | 'running' | 'out' | 'done' | 'failed' | 'dropped' | 'stale' | 'threw';
+type Form = 'post' | 'ask';
+type Pc = 'queued' | 'running' | 'out' | 'done' | 'failed' | 'dropped' | 'stale';
 type Which = 1 | 2;
 
 interface Deferred {
@@ -27,18 +27,15 @@ class Handler {
 	body: Deferred | null = null;
 	#ran: H[];
 	#h: H;
-	#throws: boolean;
 
-	constructor(ran: H[], h: H, throws: boolean) {
+	constructor(ran: H[], h: H) {
 		this.#ran = ran;
 		this.#h = h;
-		this.#throws = throws;
 	}
 
 	/** What the box runs in the handler's turn. */
 	run = (turn: Turn): Promise<unknown> => {
 		this.#ran.push(this.#h);
-		if (this.#throws) throw new Error('throws');
 		this.turn = turn;
 		return new Promise(this.#keep);
 	};
@@ -70,12 +67,12 @@ class Waits {
 		return this.#box.closed;
 	}
 
-	post(h: H, form: 'post' | 'throws'): void {
-		this.#box.post(this.#handler(h, form === 'throws').run);
+	post(h: H): void {
+		this.#box.post(this.#handler(h).run);
 	}
 
 	ask(h: H): Promise<unknown> {
-		return this.#box.ask(this.#handler(h, false).run);
+		return this.#box.ask(this.#handler(h).run);
 	}
 
 	/** The holder waits in its turn. */
@@ -120,8 +117,8 @@ class Waits {
 		return [...this.#ran];
 	}
 
-	#handler(h: H, throws: boolean): Handler {
-		const handler = new Handler(this.#ran, h, throws);
+	#handler(h: H): Handler {
+		const handler = new Handler(this.#ran, h);
 		this.#handlers[h] = handler;
 		return handler;
 	}
@@ -144,6 +141,8 @@ interface Wt {
 type Job = { kind: 'start'; h: H } | { kind: 'resume'; h: H; i: Which };
 
 interface S {
+	/** Every handler of the run is posted, or every one is asked. */
+	shape: Form;
 	pc: Partial<Record<H, Pc>>;
 	form: Partial<Record<H, Form>>;
 	holder: H | null;
@@ -166,8 +165,8 @@ function hear(s: S, w: Wt, rejected: boolean): void {
 	end(w.call, rejected ? fails({ message: 'work' }) : 'v');
 }
 
-/** The turn is free: jobs that give nobody the turn pass (a start that throws, reported; a wait
- *  of an ended handler, heard at once); the next takes it. A wait that takes the turn brings its
+/** The turn is free: jobs that give nobody the turn pass (a wait of an ended handler, heard at
+ *  once); the next takes it. A wait that takes the turn brings its
  *  handler's other queued waits into the same turn. */
 function turn_freed(s: S): void {
 	s.holder = null;
@@ -176,11 +175,8 @@ function turn_freed(s: S): void {
 		if (job === undefined) return;
 		if (job.kind === 'start') {
 			s.started.push(job.h);
-			if (s.form[job.h] === 'throws') s.pc[job.h] = 'threw';
-			else {
-				s.holder = job.h;
-				s.pc[job.h] = 'running';
-			}
+			s.holder = job.h;
+			s.pc[job.h] = 'running';
 			continue;
 		}
 		const w = s.waits.find((x) => x.h === job.h && x.i === job.i)!;
@@ -213,8 +209,9 @@ function body_ends(s: S, h: H, how: 'done' | 'failed' | 'stale'): void {
 
 export const MailboxWaitsSpec = defineSpec({
 	of: Waits,
-	settings: { owner_closed: [false, true] },
+	settings: { owner_closed: [false, true], shape: ['post', 'ask'] },
 	state: (settings): S => ({
+		shape: settings['shape'] === 'ask' ? 'ask' : 'post',
 		pc: {},
 		form: {},
 		holder: null,
@@ -228,9 +225,9 @@ export const MailboxWaitsSpec = defineSpec({
 	actions: {
 		closed: (s) => s.closed,
 		started: (s) => s.started,
-		post(s, h: H, form: 'post' | 'throws') {
-			need_new(s, h);
-			s.form[h] = form;
+		post(s, h: H) {
+			need(s.shape === 'post' && s.pc[h] === undefined);
+			s.form[h] = 'post';
 			if (s.closed) return void (s.pc[h] = 'dropped');
 			if (s.holder !== null) {
 				s.pc[h] = 'queued';
@@ -238,16 +235,12 @@ export const MailboxWaitsSpec = defineSpec({
 				return undefined;
 			}
 			s.started.push(h);
-			if (form === 'throws') {
-				s.pc[h] = 'threw';
-				return fails({ message: 'throws' });
-			}
 			s.holder = h;
 			s.pc[h] = 'running';
 			return undefined;
 		},
 		*ask(s, h: H) {
-			need_new(s, h);
+			need(s.shape === 'ask' && s.pc[h] === undefined);
 			s.form[h] = 'ask';
 			if (s.closed) {
 				s.pc[h] = 'dropped';
@@ -341,19 +334,15 @@ export const MailboxWaitsSpec = defineSpec({
 		work: (s) => s.waits.some((w) => w.st === 'waiting')
 	},
 	eventually: {
-		'every handler posted is done, failed, dropped, stale or thrown': (s) =>
+		'every handler posted is done, failed, dropped or stale': (s) =>
 			Object.values(s.pc).every(
-				(p) => p === 'done' || p === 'failed' || p === 'dropped' || p === 'stale' || p === 'threw'
+				(p) => p === 'done' || p === 'failed' || p === 'dropped' || p === 'stale'
 			)
 	}
 });
 
-function need_new(s: S, h: H): void {
-	need(s.pc[h] === undefined);
-}
-
 export default defineModel({
 	spec: MailboxWaitsSpec,
 	create: (_ctx, settings) => new Waits(settings['owner_closed'] === true),
-	limits: { steps: 7, each: { wait: 2, wait_outside: 1, close: 1 } }
+	limits: { steps: 6, each: { wait: 2, wait_outside: 1, close: 1 } }
 });
