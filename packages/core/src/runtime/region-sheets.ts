@@ -1,8 +1,10 @@
 import type { Run } from '@ogygia/machine';
+import { ISLAND_SHEETS_EXPORT } from '../contract/island-sheets.ts';
 import { connected_regions } from './connected.ts';
 import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { runtime_session } from './session.ts';
 import { resolved_urls } from './resolved-url.ts';
+import { warn } from '../messages/core.ts';
 
 type SheetStates = {
 	loading: {};
@@ -101,63 +103,120 @@ export function place_sheet(sheet: Element, same: SameSheet): Element {
 	return placed;
 }
 
-const brought_by = new WeakMap<object, readonly Element[]>();
-const code_sheets = new WeakSet<Element>();
-const code_used_by = new WeakMap<Element, readonly Element[]>();
+/**
+ * The sheets island files' loads bring, by URL: what each module lists, the head link that stands
+ * for each URL once claimed, what each region runs, and the URLs listed with no stylesheet link in
+ * the head yet (a dynamic import's CSS comes when the import runs). Those are claimed when a
+ * navigation reads the head, the only time a claim counts, so nothing watches the head between: a
+ * sheet that never comes, or that its code moves out of the head as it comes, holds nothing
+ * (test/browser/region-sheets-watch.test.ts). A URL whose link comes, whoever owns it, is no longer
+ * wanted.
+ */
+export class CodeSheets {
+	readonly #brought_by = new WeakMap<object, readonly string[]>();
+	readonly #links = new Map<string, Element>();
+	readonly #used_by = new WeakMap<Element, readonly string[]>();
+	readonly #wanted = new Set<string>();
+
+	/** `module` (the island file at `file`) landed: note the sheets it lists and claim those in the
+	 *  head; the rest at the first navigation after the preloader adds them. */
+	note(module: unknown, file: string): void {
+		const hrefs = listed_sheets(module, file);
+		if (hrefs.length === 0) return;
+		this.#brought_by.set(module as object, hrefs);
+		for (const href of hrefs) if (!this.#links.has(href)) this.#wanted.add(href);
+		this.claim();
+	}
+
+	/** `region` runs `module`: it uses the sheets the module lists, and one a navigation took out
+	 *  goes back. */
+	use(region: Element, module: object): void {
+		const hrefs = this.#brought_by.get(module);
+		if (hrefs === undefined) return;
+		this.#used_by.set(region, hrefs);
+		for (const href of hrefs) {
+			const s = this.#links.get(href);
+			if (s !== undefined && !s.isConnected) this.#links.set(href, place_sheet(s, { href }));
+		}
+	}
+
+	/** Add the head links `region` uses to `used`. */
+	add_used(region: Element, used: Set<Element>): void {
+		const hrefs = this.#used_by.get(region);
+		if (hrefs === undefined) return;
+		for (const href of hrefs) {
+			const s = this.#links.get(href);
+			if (s?.isConnected) used.add(s);
+		}
+	}
+
+	/** Claim the unowned stylesheet links in the head whose URL a loaded island file lists. */
+	claim(): void {
+		if (this.#wanted.size === 0) return;
+		const session = runtime_session;
+		for (const n of document.head.children) {
+			const href = (n as HTMLLinkElement).href;
+			if (n.localName !== 'link' || !this.#wanted.has(href)) continue;
+			if (!STYLESHEET_REL_RE.test((n as HTMLLinkElement).rel)) continue;
+			this.#wanted.delete(href);
+			if (session.page_head.has(n) || session.island_head.has(n)) continue;
+			n.setAttribute(OGYGIA_REGION_CSS, '');
+			session.claim_page_head(n);
+			this.#links.set(href, n);
+		}
+	}
+}
+
+const say_unread: (file: string) => void = $rules(function say_unread(file: string): void {
+	warn('island_sheets_unread', { file });
+});
+
+function listed_sheets(module: unknown, file: string): readonly string[] {
+	if (typeof module !== 'object' || module === null) return [];
+	const list = (module as Record<string, unknown>)[ISLAND_SHEETS_EXPORT];
+	if (!Array.isArray(list) || list.some((href) => typeof href !== 'string')) {
+		if (list !== undefined) say_unread(file);
+		return [];
+	}
+	const out: string[] = [];
+	for (const href of list) {
+		const url = resolved_urls.resolve(href, file);
+		if (url !== null) out.push(url.href);
+	}
+	return out;
+}
+
+const code_sheets = new CodeSheets();
 
 /**
- * Note the stylesheets `loading` (the load of the island file at `url`) puts in the head: each new
- * link under the file's own folder (the build's, where its CSS assets live) that no one else owns
- * becomes a page-owned region sheet, for the regions that run the module it resolves to. A bundler's
- * preloader adds the CSS a file's chunks need as the file runs, and nothing else marks it (#966):
- * these code sheets follow the rule of an answer's sheets, in while one region that runs the file is
- * on the page, out after a navigation that leaves none.
+ * Note the stylesheets the island file at `url` brings, once `loading` (its load) lands: the URLs
+ * its module lists under `__og_css` (contract/island-sheets.ts: the build lists every CSS file the
+ * file's chunks preload, dynamic imports included). A head link with one of those URLs that no one
+ * else owns becomes a page-owned region sheet, now or, added later, at the next navigation, for the
+ * regions that run the module: in while one of them is on the page, out after a navigation that
+ * leaves none (#966). A link with another URL is not this file's, whatever loads at the same time
+ * (#3068). A module that lists none (dev, whose CSS is no link; a peer's build from before the
+ * list), or lists them in a shape other than an array of strings (a peer's build after a change to
+ * it: `island_sheets_unread` in dev and rules builds), claims no sheet: what its load added stays
+ * the page's third party's, as a router keeps any head node it did not place
+ * (test/browser/region-sheets-place.test.ts, test/browser/region-sheets-watch.test.ts).
  */
 export function note_code_sheets<T>(url: string, loading: Promise<T>): Promise<T> {
 	if (typeof document === 'undefined') return loading;
-	const before = new Set<Element>(document.head.children);
 	return loading.then((module) => {
 		const file = resolved_urls.resolve(url, document.baseURI);
-		if (file === null) return module;
-		let dir: string;
-		try {
-			dir = new URL('.', file.href).href;
-			// oxlint-disable-next-line ogygia/no-silent-failures -- not a base URL (data:, blob:), so no folder of its own to own sheets in
-		} catch {
-			return module;
-		}
-		const sheets: Element[] = [];
-		const session = runtime_session;
-		for (const n of document.head.children) {
-			if (before.has(n) || n.localName !== 'link') continue;
-			if (!code_sheets.has(n)) {
-				if (!STYLESHEET_REL_RE.test(n.getAttribute('rel') ?? '')) continue;
-				if (session.page_head.has(n) || session.island_head.has(n)) continue;
-				if (!(n as HTMLLinkElement).href.startsWith(dir)) continue;
-				n.setAttribute(OGYGIA_REGION_CSS, '');
-				session.claim_page_head(n);
-				code_sheets.add(n);
-			}
-			sheets.push(n);
-		}
-		if (sheets.length > 0 && typeof module === 'object' && module !== null)
-			brought_by.set(module, sheets);
+		if (file !== null) code_sheets.note(module, file.href);
 		return module;
 	});
 }
 
 /**
- * `region` runs `module`: it uses the sheets the module's load brought, and a navigation that took
- * them out (the module stays loaded, so its preloader never adds them again) puts them back, as a
- * fresh load of this page has them.
+ * `region` runs `module`: it uses the sheets the module lists, and a navigation that took them out
+ * (the module stays loaded, so its preloader never adds them again) puts them back, as a fresh load
+ * of this page has them.
  */
 export function use_code_sheets(region: Element, module: object): void {
-	const sheets = brought_by.get(module);
-	if (sheets === undefined) return;
-	code_used_by.set(
-		region,
-		sheets.map((s) => (s.isConnected ? s : place_sheet(s, { href: (s as HTMLLinkElement).href })))
-	);
+	code_sheets.use(region, module);
 }
 
 /** The head nodes the regions on the page use, and the islands they are (fingerprints). */
@@ -166,19 +225,20 @@ export interface SheetsInUse {
 	readonly owners: ReadonlySet<string>;
 }
 
-/** What the regions on the page use and own, read for a navigation's release of the head nodes it
- *  left (./head-release.ts). "On the page" is read from the document: a region the swap took out
+/** What the regions on the page use and own, read for a navigation's reads of the page's head and
+ *  its release of the head nodes it left (./head-release.ts), after claiming the sheets island files' code added since the
+ *  last read (`CodeSheets`). "On the page" is read from the document: a region the swap took out
  *  leaves `connected_regions` only at its teardown, a microtask later, and uses no sheet from the
  *  moment it left (#799, test/browser/nav-region-sheet-left.test.ts). */
 export function sheets_in_use(): SheetsInUse {
+	code_sheets.claim();
 	const used = new Set<Element>();
 	const owners = new Set<string>();
 	for (const region of connected_regions) {
 		if (!region.isConnected) continue;
 		const sheets = used_by.get(region);
 		if (sheets !== undefined) for (const s of sheets) used.add(s);
-		const code = code_used_by.get(region);
-		if (code !== undefined) for (const s of code) used.add(s);
+		code_sheets.add_used(region, used);
 		const fp = region.getAttribute(OG_FP);
 		if (fp) owners.add(fp);
 	}
