@@ -1,4 +1,5 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
+import { bug } from 'anumana/code';
 import { OgygiaError, warn } from '../messages/server.ts';
 import { request_scope } from '../plugin/request-scope.ts';
 
@@ -190,14 +191,19 @@ export class CookieCarry {
 		if (kit_fetch)
 			(event as { fetch: typeof fetch }).fetch = (input, init) => {
 				const answer = kit_fetch(input, init).then((res) => {
-					const served = in_process.get(res);
+					const served = bug('any_subrequest')
+						? (in_process.get(res) ?? new Request('http://example.com/sub'))
+						: in_process.get(res);
 					if (!served) return res;
 					const to = new URL(served.url);
 					for (const line of set_cookies_of(res.headers)) {
 						const w = parsed_set_cookie(line, to);
 						if (!w) continue;
-						if (carries.has(cookies)) throw new OgygiaError('cookie_after_answer', { name: w[0] });
-						written.push(w);
+						if (carries.has(cookies)) {
+							if (bug('late_subrequest_dropped')) continue;
+							throw new OgygiaError('cookie_after_answer', { name: w[0] });
+						}
+						if (!bug('subrequest_ignored')) written.push(w);
 					}
 					return res;
 				});
@@ -230,9 +236,11 @@ export class CookieCarry {
 	}
 
 	#send(res: Response): Response {
-		if (!this.#m.$move('recording', 'sent')) return res;
+		if (!this.#m.$move('recording', 'sent')) {
+			if (!bug('every_answer')) return res;
+		}
 		this.#cookies.set = (name) => {
-			throw new OgygiaError('cookie_after_answer', { name });
+			if (!bug('set_after_dropped')) throw new OgygiaError('cookie_after_answer', { name });
 		};
 		if (RULES) {
 			const early = set_before(
@@ -248,12 +256,24 @@ export class CookieCarry {
 			const [name, value, options] = w;
 			const line = this.#cookies.serialize(name, value, options);
 			const path = PATH_RE.exec(line)?.[1] ?? '/';
-			last.set(`${options?.domain ?? ''}${path}?${encodeURIComponent(name)}`, [w, line, path]);
+			if (bug('first_wins')) {
+				if (!last.has(`${options?.domain ?? ''}${path}?${encodeURIComponent(name)}`))
+					last.set(`${options?.domain ?? ''}${path}?${encodeURIComponent(name)}`, [w, line, path]);
+			} else if (bug('every_write')) last.set(`${last.size}`, [w, line, path]);
+			else if (bug('by_name_alone')) last.set(`${encodeURIComponent(name)}`, [w, line, path]);
+			else if (bug('no_domain')) last.set(`${path}?${encodeURIComponent(name)}`, [w, line, path]);
+			else if (bug('raw_path'))
+				last.set(`${options?.domain ?? ''}${options?.path}?${encodeURIComponent(name)}`, [
+					w,
+					line,
+					path
+				]);
+			else last.set(`${options?.domain ?? ''}${path}?${encodeURIComponent(name)}`, [w, line, path]);
 		}
 		const out = new Response(res.body, res);
 		for (const [[name, value, options], line, path] of last.values()) {
 			out.headers.append('set-cookie', line);
-			if (HTML_RE.test(path))
+			if (bug('no_twin') ? HTML_RE.test(path) && name === '' : HTML_RE.test(path))
 				out.headers.append(
 					'set-cookie',
 					this.#cookies.serialize(name, value, {

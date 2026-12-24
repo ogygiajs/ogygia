@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
+import type { Plugin } from 'vite';
 import type { ViteUserConfig } from 'vitest/config';
 import { core_macros } from '../../core/macros.config.ts';
 import { package_macros } from '../../../internal/macros/src/plugin.ts';
@@ -190,11 +191,53 @@ export function package_sources_macros(): ReturnType<typeof package_macros>[] {
  * later PR paid a rerun (#1157, #1473, #2020, #2027, #2084, #2678). A limit here only catches a
  * hang; speed is counted by Heisenbench, never by a timeout.
  */
+const PACKAGES = fileURLToPath(new URL('../../', import.meta.url));
+
+function source_of(name: string, subpath: string): string | null {
+	const manifest = `${PACKAGES}${name}/package.json`;
+	if (!existsSync(manifest)) return null;
+	const exports = (
+		JSON.parse(readFileSync(manifest, 'utf8')) as { exports?: Record<string, unknown> }
+	).exports;
+	const entry = exports?.[`.${subpath}`];
+	const target =
+		typeof entry === 'string' ? entry : (entry as { default?: unknown } | undefined)?.default;
+	if (typeof target !== 'string') return null;
+	const file = target.replace(/^\.\/dist\/(.+)\.js$/, './src/$1.ts');
+	if (!file.startsWith('./src/')) return null;
+	const path = `${PACKAGES}${name}/${file.slice(2)}`;
+	return existsSync(path) ? path : null;
+}
+
+/**
+ * For the anumana models only (`OGYGIA_ANUMANA=1`): `@ogygia/<name>` and each of its subpaths load
+ * from the package's source, not its build. The build strips every `bug()` (`strip()` from
+ * `anumana/build`), so a model that read a package's build could never turn on a bug planted in it.
+ * An export `./dist/x.js` loads as `./src/x.ts`. In {@link pluginTests}'s root plugins (the loader
+ * reads only the root's), and only when `OGYGIA_ANUMANA=1`.
+ */
+export function anumana_sources(): Plugin {
+	return {
+		name: 'ogygia:anumana-sources',
+		enforce: 'pre',
+		resolveId(id) {
+			const m = /^@ogygia\/([a-z-]+)(\/[^?]*)?$/.exec(id);
+			return m === null ? null : source_of(m[1]!, m[2] ?? '');
+		}
+	};
+}
+
 export const TEST_TIMEOUTS = { testTimeout: 30_000, hookTimeout: 30_000 } as const;
 
 export function pluginTests(): ViteUserConfig {
 	return {
-		plugins: [core_macros(), ...package_sources_macros(), svelte(), ...heisenbench_record()],
+		plugins: [
+			...(process.env.OGYGIA_ANUMANA === '1' ? [anumana_sources()] : []),
+			core_macros(),
+			...package_sources_macros(),
+			svelte(),
+			...heisenbench_record()
+		],
 		define: sim_define(process.env),
 		resolve: { alias: stub_aliases(), conditions: ['ogygia-source', ...defaultClientConditions] },
 		ssr: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } },
