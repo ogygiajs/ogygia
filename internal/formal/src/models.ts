@@ -52,6 +52,9 @@ interface Unrigged {
  * - `unseen`: the planted bugs no step of the rig can tell from the design, each with why. Every
  *   other planted bug the rig must tell: walked along the graph of the design with that bug
  *   planted, the code differs from it at some step.
+ * - `hidden`: the planted bugs `today` hides, each with why: planted beside `today`, the bug adds no
+ *   step the design takes, so no walk can tell it. `test/walks.test.ts` holds each to that, so a
+ *   bug stops being hidden (and its rig must tell it) the day `today` changes.
  */
 export interface Rig {
 	readonly sizes: Readonly<Record<string, string>>;
@@ -60,6 +63,7 @@ export interface Rig {
 	readonly apart: string;
 	readonly bug_sizes?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 	readonly unseen: Readonly<Record<string, string>>;
+	readonly hidden?: Readonly<Record<string, string>>;
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
@@ -131,6 +135,19 @@ function late_stream_rests(s: Readonly<Record<string, unknown>>): boolean {
 function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
 	const ph = s.ph as string[];
 	return s.cph === 'idle' && ph.every((p) => p === 'idle' || p === 'done');
+}
+
+/** IslandCodeLoad: no island waiting (on a load, the map, its HEAD or its wait between rounds), so
+ *  a walk goes on until what a step started shows in each island's answer. */
+function island_code_load_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const waiting = ['load', 'map', 'head', 'pause'];
+	return (s.ph as string[]).every((p) => !waiting.includes(p));
+}
+
+/** TagIndex: no GET out and no clear's take out. */
+function tag_index_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const pph = s.pph as string[];
+	return s.rph === 'idle' && s.bph === 'none' && pph.every((p) => p === 'idle' || p === 'done');
 }
 
 /** QueueRules: every job pushed, no start running and no resume due at once: nothing of the
@@ -2063,11 +2080,12 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/core/src/runtime/core.ts',
 			'packages/core/src/runtime/hydrate-core.ts',
+			'packages/core/src/runtime/load-scheduler.ts',
 			'packages/core/src/runtime/render-catcher.ts',
 			'packages/core/src/runtime/region-machines.ts',
 			'packages/core/src/runtime/schedule.ts'
 		],
-		states: 206590,
+		states: 275193,
 		constants: {
 			Regions: '{"r1", "r2"}',
 			MaxVisits: '2',
@@ -2193,6 +2211,16 @@ export const MODELS: readonly Model[] = [
 				name: 'throw_keeps_stack',
 				breaks: DEADLOCK,
 				what: 'a component that throws as it mounts leaves its turn held, so no other load, turn or teardown ever runs'
+			},
+			{
+				name: 'slot_skips_stale',
+				breaks: 'LeftAtRest',
+				what: 'a downloads slot that comes after its region left is not checked STALE: the wake asks for its code all the same, for a lifetime that ended'
+			},
+			{
+				name: 'slot_kept',
+				breaks: 'LeftAtRest',
+				what: 'a downloads slot that comes after its region left is never handed back, so the region holds a place of the line for ever'
 			}
 		],
 		today: [],
@@ -2206,10 +2234,12 @@ export const MODELS: readonly Model[] = [
 			rests: (s) =>
 				(s.call as { kind: string }).kind === 'none' &&
 				!wake_pending(s) &&
-				Object.values(s.late as ByRegion<unknown[]>).every((l) => l.length === 0),
+				Object.values(s.late as ByRegion<unknown[]>).every((l) => l.length === 0) &&
+				Object.values(s.late_slot as ByRegion<unknown[]>).every((l) => l.length === 0) &&
+				Object.values(s.run as ByRegion<string>).every((r) => r !== 'slot'),
 			test: 'packages/core/test/browser/formal-region-wake.test.ts',
 			apart: 'packages/core/test/browser/formal-region-wake-apart.test.ts',
-			bug_sizes: { no_detached_check: { MaxLeaves: '2' } },
+			bug_sizes: { no_detached_check: { MaxLeaves: '2', MaxRenders: '0' } },
 			unseen: {
 				throw_keeps_stack:
 					'the rig gives each turn by hand, so a drain that would give no later turn is not one it sees (the model holds it, by DEADLOCK)'
@@ -2313,6 +2343,81 @@ export const MODELS: readonly Model[] = [
 		}
 	},
 	{
+		name: 'LiveTick',
+		code: [
+			'packages/core/src/runtime/live-program.ts',
+			'packages/core/src/runtime/core.ts',
+			'packages/core/src/runtime/frame-store.ts'
+		],
+		states: 25558,
+		constants: {
+			Addresses: '{"a1", "a2"}',
+			MaxData: '2',
+			MaxStamps: '4',
+			MaxVisits: '2',
+			MaxIslands: '1'
+		},
+		invariants: ['ShowsItsValue', 'ListensWhereItShows'],
+		properties: ['KeepsNewest'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'live_url_kept',
+				breaks: 'ListensWhereItShows',
+				what: 'a static value at another address stays in its visit: it keeps listening at its first address and never listens at the new one, so a refresh of the old address paints over the new region and the new one never updates (#3067)'
+			},
+			{
+				name: 'order_shared',
+				breaks: 'ShowsItsValue',
+				what: "what is on screen keeps one order for every address, so a value at another address with an older data version, or its answers, are dropped as older than the old address's answer"
+			},
+			{
+				name: 'old_listener_kept',
+				breaks: 'ListensWhereItShows',
+				what: 'a static value at another address listens at the new one, but the subscription at the old one is not ended with the old visit'
+			},
+			{
+				name: 'leave_keeps_listener',
+				breaks: 'ListensWhereItShows',
+				what: 'a static region taken off the page keeps its visit, so its subscription outlives it'
+			},
+			{
+				name: 'island_keeps_listener',
+				breaks: 'ListensWhereItShows',
+				what: "an interactive value after a static one keeps the static visit's subscription, so a refresh of the old address morphs over the island"
+			},
+			{
+				name: 'tick_unordered',
+				breaks: 'KeepsNewest',
+				what: 'a static value paints its own HTML without comparing its order, over a newer answer at its address'
+			},
+			{
+				name: 'put_back_forgets',
+				breaks: 'ShowsItsValue',
+				what: 'a region put back on the page does not take its last value again: it listens nowhere and shows what it showed when it left'
+			},
+			{
+				name: 'island_never_mounts',
+				breaks: 'Settles',
+				what: "an island's code lands, but the region hydrating it never mounts it: it stays hydrating"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {
+				Addresses: '{"a1", "a2"}',
+				MaxData: '2',
+				MaxStamps: '2',
+				MaxVisits: '2',
+				MaxIslands: '1'
+			},
+			rests: (s) => s.code !== 'asked',
+			test: 'packages/core/test/browser/formal-live-tick.test.ts',
+			apart: 'packages/core/test/browser/formal-live-tick-apart.test.ts',
+			unseen: {}
+		}
+	},
+	{
 		name: 'PageRetry',
 		code: ['packages/core/src/runtime/hole-retries.ts'],
 		states: 30095,
@@ -2357,6 +2462,76 @@ export const MODELS: readonly Model[] = [
 				try_timer_lost:
 					"it only takes the page's try away, so the design with it takes no step the design without it does not: the rig compares the page's timer at every step (one while it waits), so code that set none differs on the rig's own walks"
 			}
+		}
+	},
+	{
+		name: 'IslandCodeLoad',
+		code: [
+			'packages/core/src/runtime/entry-locations.ts',
+			'packages/core/src/runtime/import-again.ts'
+		],
+		states: 100780,
+		constants: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '2' },
+		invariants: [
+			'OtherBuildOnlyNamed',
+			'FailsOnlyWhenHurt',
+			'ReloadOnlyWhenBroken',
+			'ReloadSaidOnce',
+			'FreshUrl',
+			'RoundsHearTheirRead'
+		],
+		properties: [],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'jumps_unasked',
+				breaks: 'OtherBuildOnlyNamed',
+				what: "after a deploy, an island loads the current build's file without its own file failing first and without reading the map: it runs the new build's code on the old build's page, its own file never asked for"
+			},
+			{
+				name: 'gone_not_recovered',
+				breaks: 'FailsOnlyWhenHurt',
+				what: "a file the server answered 404 for fails the island at once: it never reads the current build's map, and an island whose page outlived its build stays as its server HTML"
+			},
+			{
+				name: 'gone_reads_stuck',
+				breaks: 'ReloadOnlyWhenBroken',
+				what: 'a retry the server answered 404 for reads as a file that came and still failed: the page says it needs a reload though no file it imports failed'
+			},
+			{
+				name: 'reload_said_each',
+				breaks: 'ReloadSaidOnce',
+				what: 'each file that gets stuck says the page needs a reload again, where one reload loads them all'
+			},
+			{
+				name: 'attempt_reused',
+				breaks: 'FreshUrl',
+				what: "each retry asks under the first retry's URL, which the browser keeps failed once it failed: a file is never asked for again"
+			},
+			{
+				name: 'head_drops_read',
+				breaks: 'RoundsHearTheirRead',
+				what: "an island that finds the file its map named gone lets the map go, and with it the read another island has out: that island's round reads as an unreadable map, so it waits a round more, and in its last round fails (#3077)"
+			},
+			{
+				name: 'last_round_waits',
+				breaks: 'Settles',
+				what: "an island whose map could not be read in the rollover's last round waits for another round instead of failing: while the map stays unreadable it never wakes or fails"
+			},
+			{
+				name: 'gone_target_fails',
+				breaks: 'FailsOnlyWhenHurt',
+				what: 'a file the map named whose import is gone (a later deploy took it) fails its island at once: it never asks whether the file is gone, so the map is not read again, and an island the build current now would wake stays as its server HTML (#3078)'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '1' },
+			bug_sizes: { gone_target_fails: { MaxAsks: '1', MaxDeploys: '2' } },
+			rests: island_code_load_rests,
+			test: 'packages/core/test/formal-island-code-load.test.ts',
+			apart: 'packages/core/test/formal-island-code-load-apart.test.ts',
+			unseen: {}
 		}
 	},
 	{
@@ -3408,6 +3583,86 @@ export const MODELS: readonly Model[] = [
 			test: 'packages/postrender/test/formal-stored-page.test.ts',
 			apart: 'packages/postrender/test/formal-stored-page-apart.test.ts',
 			unseen: {}
+		}
+	},
+	{
+		name: 'TagIndex',
+		code: [
+			'packages/postrender/src/registry.ts',
+			'packages/postrender/src/server.ts',
+			'packages/postrender/src/adapters/tag-index.ts',
+			'packages/postrender/src/adapters/cloudflare-kv.ts'
+		],
+		states: 12567,
+		constants: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
+		invariants: ['NotBefore', 'NotKept', 'Filed', 'OnlyItsPages'],
+		properties: [],
+		liveness: ['Answered', 'Settles'],
+		bugs: [
+			{
+				name: 'failed_put_kept',
+				breaks: 'NotKept',
+				what: 'a render a clear by source ended while its put was out keeps its page stored when the put fails after it landed (the connection drops after the script ran): nothing takes it back out, and a GET after the clear answered is served the page from before it'
+			},
+			{
+				name: 'old_tags_kept',
+				breaks: 'OnlyItsPages',
+				what: 'a put files the page under the sources its render read and leaves it in the tag sets of the sources an earlier render read, so a clear of a source the stored page no longer reads clears it'
+			},
+			{
+				name: 'page_before_tags',
+				breaks: 'Filed',
+				what: "a put writes the page before it files it under its source's tag, so a put that fails between the two leaves a page no clear of that source reaches, served after the clear answered"
+			},
+			{
+				name: 'unfiled',
+				breaks: 'Filed',
+				what: 'a put stores the page without filing it under the source its render read, so a clear of that source misses it'
+			},
+			{
+				name: 'no_stale',
+				breaks: 'NotBefore',
+				what: 'a clear by source leaves the render in flight open, so it stores the page from before the clear once the clear answered, and the next GET is served that'
+			},
+			{
+				name: 'stale_kept',
+				breaks: 'NotKept',
+				what: 'a render a clear by source ended while its put was out keeps its page stored once the put answers, instead of taking it back out'
+			},
+			{
+				name: 'take_keeps_pages',
+				breaks: 'NotBefore',
+				what: "a clear's take deletes the tag's set and leaves the pages filed under it stored, so a GET after the clear answered is served the page from before it"
+			},
+			{
+				name: 'publish_unanswered',
+				breaks: 'Settles',
+				what: 'a clear by source never answers once its take answered'
+			},
+			{
+				name: 'back_unanswered',
+				breaks: 'Answered',
+				what: "a render's take-back never answers, so the GET that rendered it is never answered"
+			}
+		],
+		today: [
+			{
+				bug: 'old_tags_kept',
+				issue: 3086,
+				note: "the Workers KV store's put keeps the tag keys an earlier render wrote until they expire (KV over-clears, as the docs say; Valkey and Upstash are exact): the rig's store puts through a real CloudflareKvStore over a namespace of the rig's own, and gets, takes and takes back through the ValkeyStore over the same keys, so the Valkey store's one-script put is not walked"
+			}
+		],
+		rig: {
+			sizes: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
+			rests: tag_index_rests,
+			test: 'packages/postrender/test/formal-tag-index.test.ts',
+			apart: 'packages/postrender/test/formal-tag-index-apart.test.ts',
+			unseen: {
+				publish_unanswered:
+					"it only takes the clear's answer away; the rig's own walks compare every clear's answer at every step",
+				back_unanswered:
+					"it only takes the take-back's answer away; the rig's own walks compare the GET's answer at every step"
+			}
 		}
 	},
 	{

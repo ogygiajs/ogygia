@@ -9,7 +9,17 @@ import {
 	source_tag,
 	set_source_recorder
 } from '../../core/src/source.ts';
-import { install, reset_for_tests, store_put, store_get, invalidate } from '../src/registry.ts';
+import {
+	install,
+	reset_for_tests,
+	store_put,
+	store_get,
+	store_render,
+	enter_flight,
+	invalidate,
+	invalidate_tags,
+	type Flight
+} from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import { UpstashStore } from '../src/adapters/upstash.ts';
 import { PUT_SCRIPT, TAKE_TAG_SCRIPT } from '../src/adapters/tag-index.ts';
@@ -83,6 +93,7 @@ describe('upstash store (REST command shapes)', () => {
 				if (cmd === 'DEL') results.delete(k);
 				if (cmd === 'SMEMBERS') return ['/fr/fr/a'];
 				if (cmd === 'TTL') return ttls.get(k) ?? -1;
+				if (cmd === 'PTTL') return -1;
 				if (cmd === 'EXPIRE') ttls.set(k, Number(a[0]));
 				return 1;
 			};
@@ -102,8 +113,9 @@ describe('upstash store (REST command shapes)', () => {
 			[
 				'EVAL',
 				PUT_SCRIPT,
-				'2',
+				'3',
 				'og:a:/fr/fr/a',
+				'og:g:/fr/fr/a',
 				'og:t:s:x#f:1',
 				'/fr/fr/a',
 				'120',
@@ -114,7 +126,7 @@ describe('upstash store (REST command shapes)', () => {
 		calls.length = 0;
 		const keys = await store.evictByTag!('s:x#f:1');
 		expect(keys).toEqual(['/fr/fr/a']);
-		expect(calls).toEqual([['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1', 'og:a:']]);
+		expect(calls).toEqual([['EVAL', TAKE_TAG_SCRIPT, '1', 'og:t:s:x#f:1', 'og:a:', 'og:g:']]);
 		expect(await store.get('/fr/fr/a')).toBeNull();
 	});
 
@@ -194,7 +206,7 @@ describe('cloudflare KV store', () => {
 		};
 	}
 
-	it('clamps a TTL under 60 seconds up to KV’s 60-second floor, for the page and its tag keys', async () => {
+	it('clamps a TTL under 60 seconds up to KV’s 60-second floor, for the page and its tag keys (which outlive it by a minute)', async () => {
 		const ttls: unknown[] = [];
 		const kv = fake_kv();
 		const store = new CloudflareKvStore({
@@ -205,7 +217,153 @@ describe('cloudflare KV store', () => {
 			}
 		});
 		await store.put('/a', page_entry(), { ttl: 10, tags: ['t'] });
-		expect(ttls).toEqual([60, 60]);
+		expect(ttls).toEqual([120, 60]);
+	});
+
+	it('a clear of a source reaches its page until the page expires, though its tag keys were written a second earlier', async () => {
+		let now = 0;
+		const kept = new Map<string, { value: string; until: number }>();
+		const live = (key: string) => {
+			const k = kept.get(key);
+			return k !== undefined && now < k.until ? k.value : null;
+		};
+		const store = new CloudflareKvStore({
+			async get(key) {
+				return live(key);
+			},
+			async put(key, value, opts) {
+				if (key.startsWith('og:a:')) now += 1000;
+				kept.set(key, { value, until: now + (opts?.expirationTtl ?? 0) * 1000 });
+			},
+			async delete(key) {
+				kept.delete(key);
+			},
+			async list({ prefix }) {
+				return {
+					keys: [...kept.keys()]
+						.filter((k) => k.startsWith(prefix) && live(k) !== null)
+						.map((name) => ({ name })),
+					list_complete: true
+				};
+			}
+		});
+		await store.put('/a', page_entry(), { ttl: 120, tags: ['t'] });
+		now += 119_500;
+		expect(await store.get('/a')).not.toBeNull();
+		expect(await store.evictByTag!('t')).toEqual(['/a']);
+		expect(await store.get('/a')).toBeNull();
+	});
+
+	describe('a put that fails part way', () => {
+		beforeEach(() => reset_for_tests());
+		afterEach(() => reset_for_tests());
+
+		const open = (key: string): Flight => {
+			const f = enter_flight(key);
+			if (!('opened' in f)) throw new Error(`a flight is already out for ${key}`);
+			return f.opened;
+		};
+
+		it('a tag key write that fails, with the store too far down to take the page back out, leaves no page that a clear of its source cannot reach (#3084)', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const kv = fake_kv();
+			let deletes = 0;
+			const store = new CloudflareKvStore({
+				...kv,
+				async put(key, value, opts) {
+					if (key.startsWith('og:t:')) throw new Error('tag write failed');
+					return kv.put(key, value, opts);
+				},
+				async delete() {
+					deletes++;
+					throw new Error('the store is down');
+				}
+			});
+			const runtime = install({ store });
+			const flight = open('/p/');
+			await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t'] }, flight);
+			flight.settle({ stored: null });
+			await vi.waitFor(() => expect(deletes).toBe(3), { timeout: 3000 });
+			await invalidate_tags(['s:t'], runtime);
+			expect(await store.get('/p/')).toBeNull();
+			warn.mockRestore();
+		});
+
+		it('a tag key write that fails leaves no page that a clear of its source cannot reach (#3084)', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const kv = fake_kv();
+			const store = new CloudflareKvStore({
+				...kv,
+				async put(key, value, opts) {
+					if (key.startsWith('og:t:')) throw new Error('tag write failed');
+					return kv.put(key, value, opts);
+				}
+			});
+			const runtime = install({ store });
+			const flight = open('/p/');
+			expect(
+				await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t'] }, flight)
+			).toBe('not-kept');
+			flight.settle({ stored: null });
+			await invalidate_tags(['s:t'], runtime);
+			expect(await store_get(runtime, '/p/')).toBeNull();
+			warn.mockRestore();
+		});
+
+		it('a put that stores the page and then fails, for a render no publish made stale, leaves no page stored (#3084)', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const store = new MemoryStore();
+			const put = store.put.bind(store);
+			store.put = async (key, entry, options) => {
+				await put(key, entry, { ...options, tags: [] });
+				throw new Error('the tag write failed after the page landed');
+			};
+			const runtime = install({ store });
+			const flight = open('/p/');
+			expect(
+				await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t'] }, flight)
+			).toBe('not-kept');
+			flight.settle({ stored: null });
+			await vi.waitFor(async () => expect(await store_get(runtime, '/p/')).toBeNull());
+			warn.mockRestore();
+		});
+
+		it('a failed put’s take-back deletes the page and keeps its tag keys', async () => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const kv = fake_kv();
+			const store = new CloudflareKvStore({
+				...kv,
+				async put(key, value, opts) {
+					await kv.put(key, value, opts);
+					if (key === 'og:t:s:u:/p/') throw new Error('the put failed after its tag keys landed');
+				}
+			});
+			const evict_where = vi.spyOn(store, 'evictWhere');
+			const evict_by_tag = vi.spyOn(store, 'evictByTag');
+			const runtime = install({ store });
+			const flight = open('/p/');
+			expect(
+				await store_render(runtime, '/p/', page_entry(), { ttl: 60, tags: ['s:t', 's:u'] }, flight)
+			).toBe('not-kept');
+			flight.settle({ stored: null });
+			await vi.waitFor(() => expect(kv.data.has('og:a:/p/')).toBe(false));
+			await new Promise((r) => setTimeout(r, 0));
+			expect(evict_where).not.toHaveBeenCalled();
+			expect(evict_by_tag).not.toHaveBeenCalled();
+			expect([...kv.data.keys()].filter((k) => k.startsWith('og:t:'))).toEqual([
+				'og:t:s:t:/p/',
+				'og:t:s:u:/p/'
+			]);
+			warn.mockRestore();
+		});
+	});
+
+	it('a publish of a source still clears a page whose earlier copy read it, as KV keeps tag keys until they expire', async () => {
+		const store = new CloudflareKvStore(fake_kv());
+		await store.put('/a', page_entry(), { ttl: 60, tags: ['t'] });
+		await store.put('/a', page_entry(), { ttl: 60, tags: ['u'] });
+		expect(await store.evictByTag!('t')).toEqual(['/a']);
+		expect(await store.get('/a')).toBeNull();
 	});
 
 	it('round-trips, prefix-evicts, and runs the sentinel-key tag index', async () => {

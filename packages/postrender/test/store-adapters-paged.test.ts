@@ -80,6 +80,7 @@ const commands =
 		if (cmd === 'SADD') return r.sadd(k, a[0]);
 		if (cmd === 'SMEMBERS') return r.smembers(k);
 		if (cmd === 'TTL') return r.ttl(k);
+		if (cmd === 'PTTL') return -1;
 		if (cmd === 'EXPIRE') return r.expire(k, Number(a[0]));
 		throw new Error(`ERR unknown command '${cmd}'`);
 	};
@@ -195,7 +196,7 @@ describe('a tag set expiry is set only when it grows', () => {
 		const store = new ValkeyStore(valkey_client(r));
 		await store.put('/a/', page(), { ttl: 600, tags: ['t'] });
 		await store.put('/b/', page(), { ttl: 600, tags: ['t'] });
-		expect(r.expires).toEqual([['og:t:t', 600]]);
+		expect(r.expires.filter(([key]) => key.startsWith('og:t:'))).toEqual([['og:t:t', 600]]);
 	});
 
 	it('upstash: a put with the same ttl as the set has left sets no expiry', async () => {
@@ -204,7 +205,7 @@ describe('a tag set expiry is set only when it grows', () => {
 		const store = new UpstashStore({ url: 'https://x.example', token: 't' });
 		await store.put('/a/', page(), { ttl: 600, tags: ['t'] });
 		await store.put('/b/', page(), { ttl: 600, tags: ['t'] });
-		expect(r.expires).toEqual([['og:t:t', 600]]);
+		expect(r.expires.filter(([key]) => key.startsWith('og:t:'))).toEqual([['og:t:t', 600]]);
 	});
 });
 
