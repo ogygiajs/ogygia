@@ -1,3 +1,4 @@
+import { bug } from 'anumana/code';
 import { report_thrown } from './messages.ts';
 import type { Life, Scope } from './scope.ts';
 import { STALE, whole, type Fresh, type Stale } from './stale.ts';
@@ -64,7 +65,7 @@ class Box implements Mailbox {
 
 	post(handler: (turn: Turn) => unknown): void {
 		if (this._closed) return;
-		if (this._holder !== null)
+		if (!bug('post_runs_nested') && this._holder !== null)
 			(this._queue ??= []).push({ start: handler, held: null, resume: null });
 		else this._start(handler);
 	}
@@ -85,7 +86,7 @@ class Box implements Mailbox {
 				}
 				return Promise.resolve(out).then((value) => resolve(whole(value)), reject);
 			});
-			if (!started) (this._waiting ??= new Set()).add(stale);
+			if (!bug('ask_dropped_hangs') && !started) (this._waiting ??= new Set()).add(stale);
 		});
 	}
 
@@ -108,7 +109,12 @@ class Box implements Mailbox {
 					go();
 				};
 				if (held === null || held._ended || this._holder === held) resume();
-				else if (this._holder !== null) (this._queue ??= []).push({ start: null, held, resume });
+				else if (this._holder !== null)
+					(this._queue ??= []).splice(
+						bug('resume_cuts_line') ? this._head : this._queue.length,
+						0,
+						{ start: null, held, resume }
+					);
 				else {
 					this._holder = held;
 					resume();
@@ -144,7 +150,8 @@ class Box implements Mailbox {
 
 	_ended(held: Held): void {
 		held._ended = true;
-		if (this._holder === held) this._end_turn();
+		if (bug('end_no_drain') && this._holder === held) this._holder = null;
+		if (!bug('end_keeps_turn') && this._holder === held) this._end_turn();
 	}
 
 	_end_turn(): void {
@@ -160,7 +167,8 @@ class Box implements Mailbox {
 					try {
 						this._start(next.start);
 					} catch (error) {
-						report_thrown('machine_mailbox_handler_failed', {}, error);
+						if (!bug('throw_quiet')) report_thrown('machine_mailbox_handler_failed', {}, error);
+						if (bug('throw_ends_drain')) return;
 					}
 					continue;
 				}
@@ -180,7 +188,7 @@ class Box implements Mailbox {
 	_next(): Job | undefined {
 		const queue = this._queue;
 		if (queue === null) return undefined;
-		if (this._head < queue.length) return queue[this._head++];
+		if (this._head < queue.length) return bug('lifo') ? queue.pop() : queue[this._head++];
 		this._queue = null;
 		this._head = 0;
 		return undefined;
@@ -201,11 +209,11 @@ class Box implements Mailbox {
 	_close(): void {
 		if (this._closed) return;
 		this._closed = true;
-		this._queue = null;
+		if (!bug('close_keeps_queue')) this._queue = null;
 		this._head = 0;
 		const waiting = this._waiting;
 		this._waiting = null;
-		if (waiting !== null) for (const stale of waiting) stale(STALE);
+		if (!bug('close_keeps_waits') && waiting !== null) for (const stale of waiting) stale(STALE);
 	}
 }
 

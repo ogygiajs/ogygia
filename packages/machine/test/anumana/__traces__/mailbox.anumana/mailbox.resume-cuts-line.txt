@@ -1,0 +1,97 @@
+bug: resume_cuts_line
+in: src/mailbox.ts
+model: mailbox
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  request 2 is answered 200
+  calls back("j2", "held")
+  calls back("j1", "ok")
+  calls ran("j3")
+spec:
+  calls back("j2", "held")
+  calls ran("j3")
+  calls back("j1", "ok")
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":0,"holder":null,"queue":[],"waiting":[],"draining":false,"closed":false,"answers":{}}
+generators=[]
+locals=[]
+rules=[]'
+1. user: post · picks 'waits'
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":0,"holder":null,"queue":[],"waiting":[],"draining":false,"closed":false,"answers":{}}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":1,"holder":null,"queue":[],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"67:2","waits":"request 0"}]
+locals=[{"s":@s,"n":"j1","asked":false}]
+rules=[]'
+2. user: post · picks 'holds'
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":1,"holder":null,"queue":[],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"67:2","waits":"request 0"}]
+locals=[{"s":@s,"n":"j1","asked":false}]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":2,"holder":"j2","queue":[],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"67:2","waits":"request 0"},{"name":"holding","call":null,"at":"61:2","waits":"request 1"}]
+locals=[{"s":@s,"n":"j1","asked":false},{"s":@s,"n":"j2","asked":false}]
+rules=[]'
+3. user: post · picks 'returns'
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":2,"holder":"j2","queue":[],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"67:2","waits":"request 0"},{"name":"holding","call":null,"at":"61:2","waits":"request 1"}]
+locals=[{"s":@s,"n":"j1","asked":false},{"s":@s,"n":"j2","asked":false}]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":3,"holder":"j2","queue":[{"start":true,"n":"j3","kind":"returns","asked":false}],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"67:2","waits":"request 0"},{"name":"holding","call":null,"at":"61:2","waits":"request 1"}]
+locals=[{"s":@s,"n":"j1","asked":false},{"s":@s,"n":"j2","asked":false}]
+rules=[]'
+4. world: net: the answer to GET /w/j1
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":3,"holder":"j2","queue":[{"start":true,"n":"j3","kind":"returns","asked":false}],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"67:2","waits":"request 0"},{"name":"holding","call":null,"at":"61:2","waits":"request 1"}]
+locals=[{"s":@s,"n":"j1","asked":false},{"s":@s,"n":"j2","asked":false}]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":3,"holder":"j2","queue":[{"start":true,"n":"j3","kind":"returns","asked":false},{"start":false,"n":"j1"}],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"75:3","waits":"until"},{"name":"holding","call":null,"at":"61:2","waits":"request 0"}]
+locals=[{"s":@s,"n":"j1","asked":false},{"s":@s,"n":"j2","asked":false}]
+rules=[]'
+5. world: net: the answer to GET /h/j2
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":3,"holder":"j2","queue":[{"start":true,"n":"j3","kind":"returns","asked":false},{"start":false,"n":"j1"}],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"75:3","waits":"until"},{"name":"holding","call":null,"at":"61:2","waits":"request 0"}]
+locals=[{"s":@s,"n":"j1","asked":false},{"s":@s,"n":"j2","asked":false}]
+rules=[]' -> 'failed'

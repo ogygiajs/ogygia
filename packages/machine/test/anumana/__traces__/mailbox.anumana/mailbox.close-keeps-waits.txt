@@ -1,0 +1,45 @@
+bug: close_keeps_waits
+in: src/mailbox.ts
+model: mailbox
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  call 2 (close) returns undefined
+spec:
+  calls back("j1", "stale")
+  call 2 (close) returns undefined
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":0,"holder":null,"queue":[],"waiting":[],"draining":false,"closed":false,"answers":{}}
+generators=[]
+locals=[]
+rules=[]'
+1. user: post · picks 'waits'
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":0,"holder":null,"queue":[],"waiting":[],"draining":false,"closed":false,"answers":{}}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":1,"holder":null,"queue":[],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"67:2","waits":"request 0"}]
+locals=[{"s":@s,"n":"j1","asked":false}]
+rules=[]'
+2. user: close
+   spec: 'calls=[]
+handed=[]
+each=[0]
+--
+s={"made":1,"holder":null,"queue":[],"waiting":[{"handler":true,"n":"j1","asked":false}],"draining":false,"closed":false,"answers":{}}
+generators=[{"name":"handler","call":null,"at":"67:2","waits":"request 0"}]
+locals=[{"s":@s,"n":"j1","asked":false}]
+rules=[]' -> 'failed'
