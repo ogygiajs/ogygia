@@ -185,7 +185,6 @@ export function publisher(o: PublisherOptions): Publisher {
 	const sent = { bytes: 0, keys: 0 };
 	const bytes_of = (s: string): number => new TextEncoder().encode(s).length;
 
-	/** Waits `ms` (one turn at 0); at once when the owner closed (the loop then stops). */
 	const tick = async (ms = 0): Promise<void> => {
 		const wait = o.wait;
 		if (wait !== undefined) return wait(ms);

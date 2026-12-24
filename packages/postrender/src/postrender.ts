@@ -423,11 +423,8 @@ const OUTCOMES: readonly Outcome[] = [
 
 const DAY_MS = 86_400_000;
 
-/** One KV edge's publication in this process (§9.6): its publisher and its route election. */
 type Publishing = { readonly target: string; readonly p: Publisher; readonly nodes: RouteNodes };
 
-/** A KV edge's store as its publisher writes it: the target's own ETag reads and writes where it
- *  has them (CloudFront's), else one `publish` per batch, the target handling its ETag inside. */
 function kvs_store(target: EdgeTarget): KvsStore {
 	const own = target as EdgeTarget & Partial<Pick<KvsStore, 'describe' | 'update'>>;
 	const list = (prefix: string) => target.list!(prefix);
@@ -442,7 +439,6 @@ function kvs_store(target: EdgeTarget): KvsStore {
 		list
 	};
 }
-/** The old build's node sweep runs after the deploy drain, and once more an hour later (§9.6). */
 const SWEEP_AGAIN_MS = 3_600_000;
 const path_of_id = (id: string): string => id.replace(/[?#].*$/, '');
 
@@ -1322,7 +1318,6 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		return { sMaxage: ttl, swr: 0, sie: 0, until: expires, read: now, headers, tags: fit.kept };
 	}
 
-	/** The nodes of origin's walk, in order, through the first one no edge can read (no hash). */
 	function walk_nodes(varies: Walk): { member: string; hash: string }[] {
 		const nodes: { member: string; hash: string }[] = [];
 		for (const [n] of varies) {
@@ -1333,8 +1328,6 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		return nodes;
 	}
 
-	/** The walk's steps as a KV edge reads them (§9.6): each node an edge can read, then `leaf`
-	 *  when they reach it. */
 	function kv_steps(varies: Walk): NodeStep[] {
 		const steps: NodeStep[] = [];
 		const hashes: string[] = [];
@@ -1347,11 +1340,6 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		return steps;
 	}
 
-	/**
-	 * Offers a page's walk to every KV edge's publisher (§9.6), on every answer from the store or a
-	 * render it stored: the route election counts it, and only what changes what this process
-	 * already queued is queued, so a put given up is queued again by the next answer that reads it.
-	 */
 	function publish_nodes(ctx: Ctx, varies: Walk): void {
 		const s = ctx.state;
 		if (publishing.length === 0 || s.resource === null || s.form !== 'document') return;
