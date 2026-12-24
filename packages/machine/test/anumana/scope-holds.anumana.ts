@@ -5,11 +5,16 @@
  * scope it does not listen at all." A close aborts its signal first, then lets go what it holds
  * in the order it came, each once, and throws what a removal threw once all have gone. Each target
  * says when a listener is added or removed, and the signal when it aborts, so the order is checked.
+ * Tasks: "a closed scope gives `STALE` without running `work`", and closing settles a waiting task
+ * with `STALE` right then; its answer lands only while the scope is open.
  */
 import {
 	call,
 	defineModel,
 	defineSpec,
+	need,
+	wait,
+	waiting,
 	end,
 	ref,
 	sleep,
@@ -19,6 +24,7 @@ import {
 	type Ref
 } from 'anumana';
 import { scope, type Scope } from '../../src/scope.ts';
+import { STALE } from '../../src/stale.ts';
 
 type Target = 'dom' | 'dom-throws' | 'emitter' | 'emitter-throws';
 const TIMER_MS = 1000;
@@ -34,6 +40,8 @@ interface Hold {
 interface S {
 	closed: boolean;
 	holds: Hold[];
+	/** Tasks made, by number from 1: the calls still waiting on their work. */
+	tasks: number;
 }
 
 /** What a removal that throws throws. */
@@ -97,6 +105,8 @@ class Emitter {
 class Holds {
 	#scope: Scope = scope();
 	#given = 0;
+	#tasks = 0;
+	#answers: Record<number, (answer: string) => void> = {};
 	#said: (what: string, h: number) => void;
 
 	constructor(ctx: CreateContext) {
@@ -131,6 +141,26 @@ class Holds {
 
 	/** "Closes it: its children, then its signal, then what it holds and its cleanups. Throws what
 	 *  the releases of what it holds threw." */
+	/** "Runs `work` for this scope": its work says it ran, and waits for the world's answer. */
+	task(): Promise<unknown> {
+		const n = ++this.#tasks;
+		return this.#scope.task(this.#work.bind(this, n));
+	}
+
+	#work(n: number): Promise<string> {
+		this.#said('work', n);
+		return new Promise(this.#keep.bind(this, n));
+	}
+
+	#keep(n: number, resolve: (answer: string) => void): void {
+		this.#answers[n] = resolve;
+	}
+
+	/** Task `n`'s work answers. */
+	static land(this: void, real: Holds, n: 1 | 2): void {
+		real.#answers[n]?.(`answer ${n}`);
+	}
+
 	close(): number[] {
 		return Holds.#threw(this.#scope.close.bind(this.#scope));
 	}
@@ -197,7 +227,7 @@ function give(s: S, timer: boolean, throws: boolean): Ref<'release'> {
 
 const spec = defineSpec({
 	of: Holds.make,
-	state: { closed: false, holds: [] } as S,
+	state: { closed: false, holds: [], tasks: 0 } as S,
 	actions: {
 		on: (s: S, target: Target) => give(s, false, target.endsWith('throws')),
 		timeout: (s: S) => give(s, true, false),
@@ -212,6 +242,7 @@ const spec = defineSpec({
 			if (s.closed) return [];
 			s.closed = true;
 			void call('aborted');
+			for (const n of [1, 2]) for (const h of waiting(`task ${n}`)) end(h, STALE);
 			const threw: number[] = [];
 			for (const x of s.holds.filter((y) => y.st === 'live')) {
 				x.st = 'freed';
@@ -219,7 +250,25 @@ const spec = defineSpec({
 			}
 			return threw;
 		},
-		closed: (s: S) => s.closed
+		closed: (s: S) => s.closed,
+		/** "Closing aborts `signal` and settles the task with `STALE` right then, even when `work`
+		 *  never finishes: an answer only lands while its scope is open. A closed scope gives
+		 *  `STALE` without running `work`." */
+		*task(s: S) {
+			const n = ++s.tasks;
+			if (s.closed) return STALE;
+			void call_said('work', n);
+			yield wait(`task ${n}`);
+			return undefined;
+		}
+	},
+	world: {
+		/** Task `n`'s work answers while its scope is open. */
+		'work.lands'(s: S, n: 1 | 2) {
+			const h = waiting(`task ${n}`)[0];
+			need(h !== undefined);
+			end(h!, `answer ${n}`);
+		}
 	},
 	outside: { said: { returns: [undefined] }, aborted: { returns: [undefined] } },
 	always: {
@@ -231,5 +280,6 @@ const spec = defineSpec({
 export default defineModel({
 	spec,
 	create: Holds.make,
-	limits: { steps: 7, each: { on: 2, timeout: 1, close: 2 } }
+	world: { 'work.lands': Holds.land },
+	limits: { steps: 7, each: { on: 2, timeout: 1, close: 2, task: 2 } }
 });

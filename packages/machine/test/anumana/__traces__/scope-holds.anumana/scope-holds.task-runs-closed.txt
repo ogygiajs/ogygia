@@ -1,0 +1,47 @@
+bug: task_runs_closed
+in: src/scope.ts
+model: scope-holds
+breaks: the code does what the spec says
+message: the code did not do what the spec says. In this step:
+code:
+  calls said("work", 1)
+  call 2 (task) returns a promise
+  call 2 (task) resolves Symbol(ogygia.machine.stale)
+spec:
+  call 2 (task) returns a promise
+  call 2 (task) resolves Symbol(ogygia.machine.stale)
+
+0. start
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":false,"holds":[],"tasks":0}
+generators=[]
+locals=[]
+rules=[]'
+1. user: close
+   spec: 'calls=[]
+handed=[]
+each=[0,0,0,0]
+--
+s={"closed":false,"holds":[],"tasks":0}
+generators=[]
+locals=[]
+rules=[]' -> 'calls=[]
+handed=[]
+each=[0,0,1,0]
+--
+s={"closed":true,"holds":[],"tasks":0}
+generators=[]
+locals=[]
+rules=[]'
+2. user: task
+   spec: 'calls=[]
+handed=[]
+each=[0,0,1,0]
+--
+s={"closed":true,"holds":[],"tasks":0}
+generators=[]
+locals=[]
+rules=[]' -> 'failed'
