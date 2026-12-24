@@ -143,6 +143,7 @@ import { preprocess_component_for_css } from './style-preprocess.ts';
 import { app_preprocess } from './app-preprocess.ts';
 import { needs_csr_false_full_reload, needs_island_entry_full_reload } from '../dev/hmr.ts';
 import { derive_css_scope_owners, type DevGraphModule } from '../dev/css-scope.ts';
+import { add_island_sheets, type SheetChunk } from '../link/island-sheets.ts';
 import {
 	collectIslandDepModulepreloads,
 	collect_inline_css,
@@ -1175,6 +1176,10 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				}
 				for (const file of compiler.location_maps(leg, (ref) => this.getFileName(ref)))
 					this.emitFile({ type: 'asset', fileName: file.fileName, source: file.source });
+				add_island_sheets(
+					bundle as Record<string, SheetChunk>,
+					compiler.entry_locations(leg, (ref) => this.getFileName(ref)).islands.keys()
+				);
 				const modules = markup.flatMap((m) => (m.modules ? [...m.modules] : []));
 				if (!modules.length) return;
 				const client = new Set<string>();
