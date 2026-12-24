@@ -284,7 +284,8 @@ class PlainLine<J> extends Line<J> {
 			if (bug('lifo')) {
 				let last = this._jobs.length - 1;
 				while (last > this._head && this._jobs[last] === GONE) last--;
-				const [j, d] = [this._jobs[last], this._deadlines[last]];
+				const j = this._jobs[last];
+				const d = this._deadlines[last];
 				this._jobs[last] = this._jobs[this._head];
 				this._deadlines[last] = this._deadlines[this._head];
 				this._jobs[this._head] = j;
