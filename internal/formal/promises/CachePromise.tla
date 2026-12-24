@@ -17,6 +17,15 @@ LeastRecentFirst(gone_at, stays_at) == \A p \in stays_at : gone_at < p
 \* `pinned`: "it counts against `max` but never goes for size".
 PinnedStays(went_for_size, pinned) == went_for_size => ~pinned
 
+\* `max`: "A value heavier than `max` (...), or one only pinned values could make room for, is not
+\* kept: `set` says `false`, nothing goes for size, and what the key held stays." / `set`: "`false`
+\* when it was not kept (...), and then what the key held stays."
+Refused(kept, went_for_size, key_stays) == ~kept => ~went_for_size /\ key_stays
+
+\* The same lines: `set` says `false` only for what they name. Past `max` the expired go first,
+\* then the least recently used not pinned, so a set those can make room for is kept.
+KeptWhenRoom(room, kept) == room => kept
+
 \* `world`: "Values carry the stamp they were made at (`set(key, value, { stamp })`): an older one
 \* never replaces a newer."
 NeverOlder(replaced, older) == replaced => ~older

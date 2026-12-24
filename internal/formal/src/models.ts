@@ -1081,16 +1081,36 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Cache',
 		code: ['packages/machine/src/cache.ts', 'packages/machine/src/lru.ts'],
-		states: 16950,
-		constants: { Keys: '{1, 2, 3}', Pinned: '{1}', Max: '2', MaxSets: '3', MaxStamp: '1' },
+		states: 44722,
+		constants: { Keys: '{1, 2, 3, 4}', Pinned: '{1, 2}', Max: '2', MaxSets: '3', MaxStamp: '1' },
 		invariants: ['Bounded', 'KeepsNothing'],
-		properties: ['ExpiredFirst', 'LeastRecentFirst', 'PinnedStays', 'NeverOlder'],
+		properties: ['ExpiredFirst', 'LeastRecentFirst', 'PinnedStays', 'NeverOlder', 'SetsAnswered'],
 		liveness: [],
 		bugs: [
 			{
 				name: 'no_room',
 				breaks: 'Bounded',
-				what: 'a set past `max` keeps its value without letting any go'
+				what: 'a set past `max` that values not pinned could make room for keeps its value without letting any go'
+			},
+			{
+				name: 'keeps_over_pinned',
+				breaks: 'Bounded',
+				what: 'a set only pinned values could make room for keeps its own value past `max`'
+			},
+			{
+				name: 'refuses_with_room',
+				breaks: 'SetsAnswered',
+				what: 'a set past `max` is refused although values not pinned could make the room'
+			},
+			{
+				name: 'refused_sizes',
+				breaks: 'SetsAnswered',
+				what: 'a set lets the least recently used go for size, then says `false` and keeps nothing'
+			},
+			{
+				name: 'refused_drops_own',
+				breaks: 'SetsAnswered',
+				what: 'a set refused for a newer value lets what its key held go'
 			},
 			{
 				name: 'size_before_age',
@@ -1141,8 +1161,8 @@ export const MODELS: readonly Model[] = [
 		},
 		today: [],
 		rig: {
-			sizes: { Keys: '{1, 2, 3}', Pinned: '{1}', Max: '2', MaxSets: '3', MaxStamp: '0' },
-			bug_sizes: { stamp_ignored: { MaxStamp: '1' } },
+			sizes: { Keys: '{1, 2, 3, 4}', Pinned: '{1, 2}', Max: '2', MaxSets: '3', MaxStamp: '0' },
+			bug_sizes: { stamp_ignored: { MaxStamp: '1' }, refused_drops_own: { MaxStamp: '1' } },
 			rests: (s) => !(s.held as { aged: boolean }[]).some((e) => e.aged),
 			test: 'packages/machine/test/formal-cache.node.test.ts',
 			apart: 'packages/machine/test/formal-cache-apart.node.test.ts',
@@ -1199,6 +1219,8 @@ export const MODELS: readonly Model[] = [
 				'what goes and why is Cache: CacheNotices models the notices',
 			'CachePromise!PinnedStays': 'what goes and why is Cache: CacheNotices models the notices',
 			'CachePromise!NeverOlder': 'what goes and why is Cache: CacheNotices models the notices',
+			'CachePromise!Refused': 'what goes and why is Cache: CacheNotices models the notices',
+			'CachePromise!KeptWhenRoom': 'what goes and why is Cache: CacheNotices models the notices',
 			'CachePromise!KeepsNothing': 'what goes and why is Cache: CacheNotices models the notices'
 		},
 		today: [],
