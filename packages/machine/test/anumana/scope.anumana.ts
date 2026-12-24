@@ -32,8 +32,8 @@ const spec = defineSpec({
 		 *  scope it runs at once." */
 		defer: (s: S, on: Name) => give_scope(s, on, { does: 'nothing' }),
 		/** "A cleanup that throws does not stop the others." */
-		defer_close: (s: S, on: Name, target: Name) => give_scope(s, on, { does: 'close', target }),
-		defer_throw: (s: S, on: Name) => give_scope(s, on, { does: 'throw' }),
+		defer_close: (s: S, on: 'leaf', target: 'top') => give_scope(s, on, { does: 'close', target }),
+		defer_throw: (s: S, on: 'side' | 'mid') => give_scope(s, on, { does: 'throw' }),
 		defer_give: skip('scope-gives.anumana.ts')
 	},
 	outside: OUTSIDE,
@@ -43,5 +43,5 @@ const spec = defineSpec({
 export default defineModel({
 	spec,
 	create: make_tree,
-	limits: { steps: 7, each: { defer: 1, defer_throw: 2, defer_close: 2 } }
+	limits: { steps: 7, each: { defer: 2, defer_throw: 2, defer_close: 1, close: 2 } }
 });

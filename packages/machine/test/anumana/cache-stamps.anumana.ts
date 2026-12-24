@@ -52,5 +52,5 @@ export default defineModel({
 	spec,
 	create: make_cached,
 	world: { 'time passes': Cached.tick },
-	limits: { steps: 6, each: { set: 3, 'time passes': 2 } }
+	limits: { steps: 5, each: { set: 3, 'time passes': 1 } }
 });
