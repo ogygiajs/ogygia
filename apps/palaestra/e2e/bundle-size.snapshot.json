@@ -1,102 +1,122 @@
 {
   "Static content": {
     "boot": {
-      "raw": 77347,
-      "brotli": 23244
+      "raw": 74144,
+      "brotli": 23229
     },
     "total": {
-      "raw": 114591,
-      "brotli": 33790
+      "raw": 149149,
+      "brotli": 44721
     }
   },
   "Interactive": {
     "boot": {
-      "raw": 77347,
-      "brotli": 23244
+      "raw": 74144,
+      "brotli": 23229
     },
     "total": {
-      "raw": 114591,
-      "brotli": 33790
+      "raw": 149149,
+      "brotli": 44721
     }
   },
   "Forms": {
     "boot": {
-      "raw": 79022,
-      "brotli": 23702
+      "raw": 77337,
+      "brotli": 24227
     },
     "total": {
-      "raw": 116266,
-      "brotli": 34173
+      "raw": 152342,
+      "brotli": 45708
     }
   },
   "SPA router": {
     "boot": {
-      "raw": 97287,
-      "brotli": 28486
+      "raw": 98376,
+      "brotli": 30130
     },
     "total": {
-      "raw": 147530,
-      "brotli": 42268
+      "raw": 187749,
+      "brotli": 55410
+    }
+  },
+  "Deferred regions": {
+    "boot": {
+      "raw": 111604,
+      "brotli": 34082
+    },
+    "total": {
+      "raw": 185297,
+      "brotli": 55007
     }
   },
   "Frozen regions": {
     "boot": {
-      "raw": 85260,
-      "brotli": 25409
+      "raw": 102133,
+      "brotli": 31314
     },
     "total": {
-      "raw": 121476,
-      "brotli": 35582
+      "raw": 174719,
+      "brotli": 52070
     }
   },
   "Live regions": {
     "boot": {
-      "raw": 91977,
-      "brotli": 27520
+      "raw": 114096,
+      "brotli": 34884
     },
     "total": {
-      "raw": 129137,
-      "brotli": 38070
+      "raw": 192375,
+      "brotli": 56948
     }
   },
   "Context": {
     "boot": {
-      "raw": 77347,
-      "brotli": 23244
+      "raw": 74157,
+      "brotli": 23291
     },
     "total": {
-      "raw": 114591,
-      "brotli": 33790
+      "raw": 150482,
+      "brotli": 45177
+    }
+  },
+  "Rewrite": {
+    "boot": {
+      "raw": 77665,
+      "brotli": 24327
+    },
+    "total": {
+      "raw": 178453,
+      "brotli": 53527
     }
   },
   "Everything": {
     "boot": {
-      "raw": 112278,
-      "brotli": 32708
+      "raw": 145074,
+      "brotli": 43520
     },
     "total": {
-      "raw": 162701,
-      "brotli": 46496
+      "raw": 241600,
+      "brotli": 70323
     }
   },
   "One island": {
     "boot": {
-      "raw": 135481,
-      "brotli": 47326
+      "raw": 135246,
+      "brotli": 47279
     },
     "total": {
-      "raw": 135481,
-      "brotli": 47326
+      "raw": 135246,
+      "brotli": 47279
     }
   },
   "Devtools off": {
     "boot": {
-      "raw": 135481,
-      "brotli": 47326
+      "raw": 135246,
+      "brotli": 47279
     },
     "total": {
-      "raw": 135481,
-      "brotli": 47326
+      "raw": 135246,
+      "brotli": 47279
     }
   }
 }
