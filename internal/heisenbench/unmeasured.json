@@ -617,10 +617,6 @@
 			"reason": "browser only: a dev server fetch of one app file, then the map parse (lines_of_map, measured on its own)"
 		},
 		{
-			"id": "packages/machine/src/cache.ts > Store > get weight",
-			"reason": "the cache's total kept weight: one field read, constant work; run by packages/machine/test/cache.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/frame-nav.ts > gather",
 			"reason": "the holes of one task sorted into batches: a DOM read and the frame store (not recorded), linear in the holes that joined; run by packages/core/test/browser/hole-batch.test.ts"
 		},
@@ -2969,10 +2965,6 @@
 			"reason": "the streamed page's Kit reader is cancelled when the request ends: a cancel when its owner ends, constant work"
 		},
 		{
-			"id": "packages/core/src/hooks.ts > owned",
-			"reason": "wraps the handle with the request's owner (a Kit request event nothing can clone); its parts are proven in packages/core/test/request-scope.test.ts"
-		},
-		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > request_cleanup_failed > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -3001,16 +2993,8 @@
 			"reason": "the page-facts reader is cancelled when the request ends: a cancel when its owner ends, constant work"
 		},
 		{
-			"id": "packages/core/src/hooks.ts > OgygiaHandle > #serve > request_contexts:4~a844f7",
-			"reason": "the handle's per-request wrap that ends a write in the kept facts' write world (a RequestEvent, not cloneable), constant work; run by packages/core/test/render-page-kept.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/render-page.ts > keeps_facts",
 			"reason": "one lookup in the build's route table (held in the process's server ports, not replayable), constant work; run by packages/core/test/render-page-kept.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > page_facts_began > <anonymous>~7d7871",
-			"reason": "a write's end: one bump of the kept facts' write world for one browser key, constant work; run by packages/core/test/render-page-kept.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > page_kept",
@@ -5225,10 +5209,6 @@
 			"reason": "a warning's longer wording for its error page, constant text"
 		},
 		{
-			"id": "packages/federation/src/peer.ts > HopFailed > constructor",
-			"reason": "a failed hop's error: its message and a status picked from three, constant work; thrown in packages/federation/test/peer-answer-invalid.test.ts and peer-unreachable.test.ts"
-		},
-		{
 			"id": "packages/federation/src/peer.ts > hop_failure_status",
 			"reason": "the status a failed hop answers with: one class check (hidden state: the error's class), constant work; run by packages/federation/test/hole-peer-failure.test.ts"
 		},
@@ -5873,28 +5853,8 @@
 			"reason": "one rate-limit check over a RequestEvent (not cloneable): the probe or render bucket the region hole already pays, constant work; proven in packages/core/test/plugin-hole-budgets.test.ts"
 		},
 		{
-			"id": "packages/core/src/plugin/capability.ts > plugin_signer > plain > sign",
-			"reason": "prefixes the plugin's domain and hands the message to the app's signer (a closure over the app key, not replayable), constant work over the HMAC; proven in packages/core/test/plugin-signing.test.ts"
-		},
-		{
-			"id": "packages/core/src/plugin/capability.ts > plugin_signer > plain > verify",
-			"reason": "prefixes the plugin's domain and hands the check to the app's signer (a closure over the app key, not replayable), constant work over the HMAC; proven in packages/core/test/plugin-signing.test.ts"
-		},
-		{
-			"id": "packages/core/src/plugin/capability.ts > plugin_signer > capabilities > sign",
-			"reason": "prefixes the plugin's domain and `cap|`, then hands the message to the app's signer (a closure over the app key, not replayable), constant work over the HMAC; proven in packages/core/test/plugin-capability-key.test.ts"
-		},
-		{
 			"id": "packages/core/src/plugin/capability.ts > plugin_signer > capabilities > verify",
 			"reason": "prefixes the plugin's domain and `cap|`, then hands the check to the app's signer (a closure over the app key, not replayable), constant work over the HMAC; proven in packages/core/test/plugin-capability-key.test.ts"
-		},
-		{
-			"id": "packages/core/src/plugin/capability.ts > plugin_signer > plain_message",
-			"reason": "one prefix check and one concat (or a coded throw), constant work, inside a signer closure that is not replayable; proven in packages/core/test/plugin-signing.test.ts"
-		},
-		{
-			"id": "packages/core/src/plugin/capability.ts > plugin_capabilities > refuse",
-			"reason": "wraps a refusal Response (not cloneable) in a result, constant work; proven in packages/core/test/plugin-hole-budgets.test.ts"
 		},
 		{
 			"id": "packages/core/src/plugin/testing.ts > TEST_SIGNER > charge",
@@ -7063,10 +7023,6 @@
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > kit_start_ungated > text",
 			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/server/kit-request-store.ts > KitRequestStore > static run",
-			"reason": "hands the call to Kit's with_request_store, constant work of its own; test/canary/kit-request-store.test.ts and plugin-request-end.test.ts run it"
 		},
 		{
 			"id": "packages/devtools/src/devtools/highlight.ts > Highlighter > show > defer:0~248bad",
@@ -9565,10 +9521,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > constructor",
-			"reason": "once per handle (with the frames feature): stores its host and takes the process's render gate, constant work; proven in packages/core/test/endpoint-unbuilt.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > render_batch",
 			"reason": "moved unchanged from hooks.ts OgygiaHandle: one batch POST on a Kit request event nothing can clone; the stream is benched (packages/core/bench/server.bench.ts batch stream) and the body cap proven in packages/core/test/batch-body-cap.test.ts"
 		},
@@ -9581,20 +9533,8 @@
 			"reason": "moved unchanged from hooks.ts: a type test per call of a batch (at most 32), constant work; proven in packages/core/test/batch-render-budget.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > render_hole",
-			"reason": "moved unchanged from hooks.ts: a plugin's stitch of one hole, on a Kit request event nothing can clone; proven in packages/core/test/endpoint-unbuilt.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > #render_capability",
-			"reason": "moved unchanged from hooks.ts: one batched or stitched hole's request machine around its parcel, constant work; the machine is benched (packages/core/bench/region-capability.bench.ts region_request)"
-		},
-		{
 			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > #renew_capability",
 			"reason": "moved unchanged from hooks.ts: an expired anonymous hole's re-sign, once per renewal; verify and sign are benched (packages/core/bench/region-capability.bench.ts) and the renewal proven in packages/core/test/older-build-capability.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/region-response.ts > region_denied",
-			"reason": "moved unchanged from hooks.ts: an error path, one 403 Response (not cloneable), constant work; proven in packages/core/test/older-build-capability.test.ts"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > server_word",
@@ -11693,10 +11633,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > is_stranger",
-			"reason": "one WeakSet lookup of the running request per hole minted or answered, over a live Kit request; packages/core/test/hole-public-cache.test.ts runs it"
-		},
-		{
 			"id": "packages/core/src/server/hole-view.ts > public_cache_off",
 			"reason": "one environment read per public hole request; packages/core/test/hole-public-cache.test.ts runs it"
 		},
@@ -11807,10 +11743,6 @@
 		{
 			"id": "packages/core/src/server/kit-request-store.ts > KitRequestStore > static run_apart > state > map:0~d276d7",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
-		},
-		{
-			"id": "packages/core/src/server/region-endpoint.ts > in_public_render",
-			"reason": "one WeakSet lookup of the running request per hole minted or answered, over a live Kit request; packages/core/test/hole-public-cache.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/store.ts > FileStore > mark_used",
@@ -12981,10 +12913,6 @@
 			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/postrender.ts > postrender > note_written > merge > filter:0~d52401",
-			"reason": "once per deploy or new build: the previous build's snapshot of written leaves (and the 60 s flush that feeds it), its drain purge and its warm list; proven in test/deploy.test.ts and test/comments-b-postrender.test.ts"
-		},
-		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > invalidate",
 			"reason": "once per tag invalidation the app makes (core's invalidate): the evict by tags measured in serve.bench.ts; proven in test/comments-b-postrender.test.ts"
 		},
@@ -13046,10 +12974,6 @@
 		},
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > views > once:1~0b9128",
-			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/postrender.ts > postrender > plugin > views > once:1~e52a50",
 			"reason": "only when something fails or is misconfigured: a store, bus, region, observer, edge check, warm render or refresh lease that rejected, or a route config or remote policy that is wrong; one coded warning, said once per streak, constant work; proven in test/comments-b-postrender.test.ts, test/postrender.test.ts, test/core-seams.test.ts, test/forms.test.ts and test/views.test.ts"
 		},
 		{
