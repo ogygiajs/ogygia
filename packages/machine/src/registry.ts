@@ -13,6 +13,7 @@
  *   behind in the owner.
  * - Iteration is in add order, and an entry removed while it is walked is not walked after.
  */
+import { bug } from 'anumana/code';
 import { noop } from './noop.ts';
 import type { Life, Scope } from './scope.ts';
 
@@ -40,21 +41,36 @@ function make_registry<T>(): Registry<T> {
 		},
 		add(entry: T, owner: Scope | Life): () => void {
 			const o = owner as Life;
-			if (o.closed) return noop;
-			const life = o.child();
+			if (!bug('add_to_ended') && o.closed) return noop;
+			const life =
+				bug('add_to_ended') && o.closed ? new (o.constructor as new () => Life)() : o.child();
 			entries.set(life, entry);
 			list = null;
 			life.defer(() => {
-				entries.delete(life);
-				list = null;
+				if (bug('end_takes_all')) entries.clear();
+				else entries.delete(life);
+				if (bug('snap_live')) {
+					if (list !== null) (list as T[]).splice((list as T[]).indexOf(entry), 1);
+				}
+				if (!bug('snap_stale')) list = null;
 			});
-			return () => life.close();
+			return bug('removal_noop') ? () => {} : () => life.close();
 		},
 		[Symbol.iterator](): Iterator<T> {
-			return entries.values();
+			if (!bug('walk_by_owner'))
+				return bug('walk_gives_removed') ? [...entries.values()].values() : entries.values();
+			const by = new Map<unknown, T[]>();
+			for (const [l, v] of entries) {
+				const k = l._parent;
+				if (!by.has(k)) by.set(k, []);
+				by.get(k)!.push(v);
+			}
+			return [...by.values()].flat().values();
 		},
 		snapshot(): readonly T[] {
-			return (list ??= [...entries.values()]);
+			return bug('snap_always_copies')
+				? (list = [...entries.values()])
+				: (list ??= [...entries.values()]);
 		}
 	};
 }
@@ -88,21 +104,32 @@ function make_keyed<K, V>(): KeyedRegistry<K, V> {
 		},
 		set(key: K, value: V, owner: Scope | Life): () => void {
 			const o = owner as Life;
-			if (o.closed) return noop;
+			if (!bug('set_after_end') && o.closed) return noop;
 			const old = lives.get(key);
 			// (the values' order is the order last set; the lives' order is nobody's)
-			values.delete(key);
-			if (old !== undefined) old.close();
+			if (!bug('reset_keeps_place')) {
+				values.delete(key);
+				if (!bug('end_takes_key') && old !== undefined) old.close();
+			}
 			const life = o.child();
 			lives.set(key, life);
+			if (bug('reset_keeps_place')) {
+				if (old !== undefined) old.close();
+			}
 			values.set(key, value);
 			// (only its own: a later set under the key holds another)
 			life.defer(() => {
-				if (lives.get(key) !== life) return;
+				if (!bug('end_takes_key') && lives.get(key) !== life) return;
 				values.delete(key);
 				lives.delete(key);
 			});
-			return () => life.close();
+			return bug('old_removal_takes_new')
+				? () => {
+						values.delete(key);
+						lives.delete(key);
+						life.close();
+					}
+				: () => life.close();
 		},
 		get(key: K): V | undefined {
 			return values.get(key);
