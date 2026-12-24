@@ -10,8 +10,8 @@
  * time of the rig's clock that set gives it (10 s a step of age, so a sweep is never held back by
  * the one-a-second rule); a value the walk never puts past its age is kept for ever. Beside it, an
  * `lru()` takes the same calls for as long as the walk sets no value with a stamp past 0, puts none
- * past its age, and lets go for size only the least recently used (a pinned value held changed
- * nothing): what `lru()` is, `cache()` with only `max`. What it holds is compared too. After each step it compares the notices the step gave (key, value, why, in
+ * past its age, lets go for size only the least recently used and has no set refused (a pinned
+ * value held changed nothing): what `lru()` is, `cache()` with only `max`. What it holds is compared too. After each step it compares the notices the step gave (key, value, why, in
  * order), what `set` answered, what `get` gave, `entries()` (the values not past their age, least
  * recently used first), `size` (every value held, past its age or not), and `peek` and `has` of
  * every key, with the design's. A second cache with no `onEvict` takes the same calls, and what it
@@ -219,7 +219,8 @@ function walk_cache(plan: Sized, path: number[]): string | null {
 						.filter((e) => s.made[e.v - 1]!.k !== step.k)
 						.slice(0, sized.length)
 						.map((e) => e.v);
-					if (step.st > 0 || sized.join() !== least.join()) lru_on = false;
+					// (a set refused, since only pinned values could make room: `lru()` pins nothing)
+					if (step.st > 0 || t.ans !== 'true' || sized.join() !== least.join()) lru_on = false;
 					if (lru_on) l.set(step.k, v);
 					if (String(kept) !== t.ans)
 						return `${at}: set answered ${kept} in the code, ${t.ans} in the design`;

@@ -1064,7 +1064,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Cache',
 		code: ['packages/machine/src/cache.ts', 'packages/machine/src/lru.ts'],
-		states: 16950,
+		states: 44722,
 		constants: { Keys: '{1, 2, 3, 4}', Pinned: '{1, 2}', Max: '2', MaxSets: '3', MaxStamp: '1' },
 		invariants: ['Bounded', 'KeepsNothing'],
 		properties: ['ExpiredFirst', 'LeastRecentFirst', 'PinnedStays', 'NeverOlder'],
@@ -1073,7 +1073,12 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'no_room',
 				breaks: 'Bounded',
-				what: 'a set past `max` keeps its value without letting any go'
+				what: 'a set past `max` that values not pinned could make room for keeps its value without letting any go'
+			},
+			{
+				name: 'keeps_over_pinned',
+				breaks: 'Bounded',
+				what: 'a set only pinned values could make room for lets every value not pinned go for size and keeps its own past `max`'
 			},
 			{
 				name: 'size_before_age',
@@ -1124,7 +1129,7 @@ export const MODELS: readonly Model[] = [
 		},
 		today: [],
 		rig: {
-			sizes: { Keys: '{1, 2, 3}', Pinned: '{1}', Max: '2', MaxSets: '3', MaxStamp: '0' },
+			sizes: { Keys: '{1, 2, 3, 4}', Pinned: '{1, 2}', Max: '2', MaxSets: '3', MaxStamp: '0' },
 			bug_sizes: { stamp_ignored: { MaxStamp: '1' } },
 			rests: (s) => !(s.held as { aged: boolean }[]).some((e) => e.aged),
 			test: 'packages/machine/test/formal-cache.node.test.ts',

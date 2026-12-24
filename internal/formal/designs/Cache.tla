@@ -5,11 +5,13 @@
 \* recently used first: each value and whether it is past its age. A set replaces what its key
 \* holds (noticed 'delete'), unless the key holds a value not past its age made at a newer stamp;
 \* past `max` the values past their age other than the key's go first ('age'), then the least
-\* recently used that are not the key's and not pinned ('size'). A get of a value not past its
-\* age is a use; a peek is not. Time passing puts a value past its age, and the age timer then
-\* lets every value past its age go. The owner's end lets every value go ('end'), and an ended
-\* cache refuses every set. `last` is what the last step let go, in order, each with why. The
-\* notices, the app's code they call and what it does there are CacheNotices.
+\* recently used that are not the key's and not pinned ('size'). When those not pinned cannot
+\* make the room, the set answers false: none goes for size and what the key held stays, but what
+\* went for age stays gone. A get of a value not past its age is a use; a peek is not. Time
+\* passing puts a value past its age, and the age timer then lets every value past its age go.
+\* The owner's end lets every value go ('end'), and an ended cache refuses every set. `last` is
+\* what the last step let go, in order, each with why. The notices, the app's code they call and
+\* what it does there are CacheNotices.
 EXTENDS Prelude, Planted
 
 CONSTANTS Keys, Pinned, Max, MaxSets, MaxStamp
@@ -56,7 +58,11 @@ Set(k, s) ==
                                          \/ Bug("size_takes_pinned"))
            cs == LET c == SelectSeq(rest, may) IN IF Bug("mru_first") THEN Rev(c) ELSE c
            n == over - Len(swept)
-           go == IF n > 0 /\ ~Bug("no_room") THEN SubSeq(cs, 1, n) ELSE <<>>
+           \* only pinned values could make the room
+           pinned_only == n > Len(cs)
+           go == IF n <= 0 THEN <<>>
+                 ELSE IF pinned_only THEN cs
+                 ELSE IF Bug("no_room") THEN <<>> ELSE SubSeq(cs, 1, n)
            kept == SelectSeq(rest, LAMBDA e : e \notin Range(go))
            old == SelectSeq(kept, LAMBDA e : KeyOf(e.v) = k)
        IN
@@ -65,6 +71,11 @@ Set(k, s) ==
           THEN /\ ans' = "false"
                /\ last' = <<>>
                /\ UNCHANGED <<held, uses>>
+          ELSE IF pinned_only /\ ~Bug("keeps_over_pinned")
+          THEN /\ ans' = "false"
+               /\ held' = rest
+               /\ uses' = UsesOf(uses, rest)
+               /\ last' = Notices(swept, "age")
           ELSE /\ ans' = "true"
                /\ held' = Append(SelectSeq(kept, LAMBDA e : KeyOf(e.v) # k),
                                  [v |-> v, aged |-> FALSE])

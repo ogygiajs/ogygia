@@ -420,7 +420,7 @@ state graph, and after each step compares what the code shows with the design's 
 | FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                           | 111    | 482   | 1762   | 1     |
 | Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                          | 2618   | 3979  | 5664   | 1327  |
 | World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                | 585    | 584   | 576    | 512   |
-| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp        | 2095   | 7403  | 22799  | 10940 |
+| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 4 keys, 2 pinned, a max of 2, 3 values, 1 stamp        | 5518   | 19869 | 61432  | 30058 |
 | CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                           | 9581   | 14392 | 22296  | 4773  |
 | Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                       | 2302   | 7448  | 22962  | 7209  |
 | KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                               | 6484   | 15796 | 33018  | 12064 |
@@ -1073,8 +1073,8 @@ rig takes the app's steps the design takes there, a set, the same value set agai
 clear or the owner's close, then returns or throws, read ahead from the walk as the Stage rig
 does). A value's `keep` is read ahead from the walk: the step that puts it past its age is at the
 time of the rig's clock its set gives it. Beside Cache's cache an `lru()` takes the same calls for
-as long as nothing past its age, no stamp and no pin changes what goes, and what it holds is
-compared too, and so is a second cache with no `onEvict` that takes the same calls. After each
+as long as nothing past its age, no stamp and no pin changes what goes or refuses a set, and what
+it holds is compared too, and so is a second cache with no `onEvict` that takes the same calls. After each
 step the Cache rig compares the notices the step gave, what `set` answered and `get` gave,
 `entries()`, `size`, and `peek` and `has` of every key; the CacheNotices rig compares every notice
 heard, `entries()`, `size`, `has` of every key and how many times `machine_evict_failed` was said,
@@ -2345,9 +2345,9 @@ bug yet, tracked in #2375:
   owner weakly); a `world()` made without keys (the same class, asked with no keys, is walked);
   keys handed as anything but an array; the real `KEYS_KEPT` of 4096 (the design remembers 2 of 4
   keys, so one bump can fold two, and the rig walks each key as 2048 real ones).
-- **Cache:** weights other than 1 (`weigh`, so a value heavier than `max`, and a set refused
-  because only pinned values could make room for it: at a weight of 1 a refusal for room has
-  nothing it could let go); a `keep` of 0 or made by a function; a `get` of a value past its age
+- **Cache:** weights other than 1 (`weigh`, so a value heavier than `max`, and a set refused for
+  room after values past their age went: at a weight of 1 one value past its age always makes the
+  room, so a set refused because only pinned values could make room for it lets nothing go); a `keep` of 0 or made by a function; a `get` of a value past its age
   (which lets every value past its age go: a `peek` of one is walked); the one-a-second rule of
   the age timer; `[Symbol.dispose]`; and a refused `max`. The same value set again with an age
   ("it stays, its age starting over") is not walked: Cache sets only new values, and CacheNotices
