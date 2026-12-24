@@ -56,19 +56,17 @@ export function stands_at(
 	return { v: over !== null && over.v > f.v ? over.v : f.v, d: f.d };
 }
 
-/** The order a decoded region value's HTML was written at its address with (transport.ts), kept
- *  beside the value: a live tick paints its own HTML unless the store holds this write or a newer
- *  one, by the store's one ordering (runtime/core.ts `#apply_live`). */
-const written = new WeakMap<object, FrameOrder>();
+// @why a decoded value's order rides on the value as data, a symbol beside its brand, not beside it by identity: an app holds the value through a `$state` proxy or a copy, a new object that must still carry it; one key for every copy of this module, and never on the wire, as the encoder writes only the fields it names (test: test/browser/live-value-judged.test.ts › after the store moved past shows the store’s answer)
+const WRITTEN: unique symbol = Symbol.for('ogygia.region.written') as never;
 
 /** Transport: `value`'s HTML was written to the frame store at `order`. */
 export function mark_written(value: object, order: FrameOrder): void {
-	written.set(value, order);
+	(value as { [WRITTEN]?: FrameOrder })[WRITTEN] = order;
 }
 
 /** The order `value`'s HTML was written at, or undefined when it never went through the store. */
 export function written_order(value: object): FrameOrder | undefined {
-	return written.get(value);
+	return (value as { [WRITTEN]?: FrameOrder })[WRITTEN];
 }
 
 /** A capability's own parameters: its expiry, MAC, key fingerprint, lifetime and a renewal flag.

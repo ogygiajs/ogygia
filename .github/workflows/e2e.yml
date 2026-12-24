@@ -153,6 +153,11 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: node .github/scripts/lint-base.ts
 
+      # no commit a pull request adds names Claude or Anthropic as a co-author: only a pull request is
+      # judged, deepening the shallow checkout to its first commit (internal/checks/no-ai-coauthor.ts)
+      - name: No Claude co-author trailer
+        run: node internal/checks/no-ai-coauthor.ts --base "$LINT_BASE"
+
       # a comment the change adds in packages/*/src is one of structured-comments' shapes; old ones are
       # the #512 sweep's (internal/checks/new-comments.ts)
       - name: No new unstructured comments
