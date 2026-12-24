@@ -224,8 +224,6 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 		MaxStamp: 1
 	},
 	CacheNotices: { Keys: 3, Max: 2, MaxSets: 3 },
-	Registry: { Owners: 2, MaxAdds: 3 },
-	KeyedRegistry: { Owners: 2, Keys: 2, MaxSets: 3 },
 	Policy: {
 		Attempts: 4,
 		FirstWait: { is: '0', why: 'a wait of 0: the next try goes out at once, with no timer' },

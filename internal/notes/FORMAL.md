@@ -429,8 +429,6 @@ state graph, and after each step compares what the code shows with the design's 
 | World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                    | 585    | 584   | 576    | 512   |
 | Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp            | 2095   | 7403  | 22799  | 10940 |
 | CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                               | 9581   | 14392 | 22296  | 4773  |
-| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                           | 2302   | 7448  | 22962  | 7209  |
-| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                                   | 6484   | 15796 | 33018  | 12064 |
 | Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks          | 223    | 280   | 301    | 218   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
@@ -1121,7 +1119,7 @@ folds at most one key; `fold_first_floor` is walked at 4 (`bug_sizes`), where on
 Their walks, forks and walks told apart take about 30 s in all, most of it the World walks at 4
 keys.
 
-The machine's rigs of Cache, CacheNotices, Registry, KeyedRegistry and Policy run the same way,
+The machine's rigs of Cache, CacheNotices and Policy run the same way,
 beside them. The cache is two designs, so each stays small enough to walk: Cache is what a cache
 holds and lets go, and why (each value weighs 1; the values of a key in `Pinned` are pinned; a
 value's age runs out on the rig's clock and the age timer is the rig's `Timers`, fired on the
@@ -1139,10 +1137,6 @@ and as each notice starts, `entries()`, `size` and `has` of its key against what
 then (the value left before it is heard). A step that changes no state is never a step of a walk:
 Cache's `peek` is still taken after every step (the rig peeks every key), and CacheNotices' set of
 the newest value again is driven by the rig after each of its own calls. `timer_never_set` is in Cache's `unseen` (from where it forks no walk reaches a rest). The
-registry is two designs too: Registry walks `add`, its removal, an owner's close, a walk of the
-registry's own iterator (one `next()` a step) and `snapshot()` (whose array is compared by identity
-with the one before it, and by content after every step), and KeyedRegistry walks `set`, its
-removal and an owner's close, comparing `get`, `has`, `entries()`, `values()` and `size`. The
 Policy rig drives a real `under_policy` under a real `policy()` (the design's tries, its two waits
 as the backoff list, no jitter, its deadline), a tick a second on the rig's clock: each try is held
 until the design answers or fails it, the deadline's timer and each wait's are the rig's, and after
@@ -1431,7 +1425,7 @@ prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, D
 HydrateDrain, PageRetry, PageLookup, IslandCodeLoad, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RegionHole, LiveTick, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
 Queue, QueueRules, Outbox, OutboxRetries, Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
-CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models
+CacheNotices and Policy have a rig: the other machine models
 are unrigged.
 
 ## Read a trace
@@ -2537,11 +2531,6 @@ bug yet, tracked in #2375:
   has no ages. Cache's values are pinned by key, not
   by value. What goes and the notices are two designs, so no design has a notice that throws
   while a value is past its age.
-- **Registry:** whether a walk of the registry's own iterator gives an entry added while it walks
-  (the code does: it walks a `Map`; the docs do not say); `size` is compared, not promised.
-  Definer calls (`defineRun`, `defining`) are not modelled. That each entry is its own child scope
-  of its owner, so a removal that runs early leaves nothing behind in the owner, is not modelled:
-  the rigs compare what the registry holds, never what the owner holds.
 - **Policy:** a backoff that doubles, jitter and a retry budget (the design's waits are a list
   with no jitter); a deadline of `Infinity`; work that throws as it is called; a `signal` already
   aborted when it is called (it answers STALE and makes no try).

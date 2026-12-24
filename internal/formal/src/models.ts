@@ -67,8 +67,8 @@ export interface Rig {
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
- *  Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
- *  KeyedRegistry and Policy have one). */
+ *  Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices
+ *  and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
@@ -1207,125 +1207,6 @@ export const MODELS: readonly Model[] = [
 			rests: (s) => s.fn === 'none',
 			test: 'packages/machine/test/formal-cache.node.test.ts',
 			apart: 'packages/machine/test/formal-cache-apart.node.test.ts',
-			unseen: {}
-		}
-	},
-	{
-		name: 'Registry',
-		code: ['packages/machine/src/registry.ts'],
-		states: 18394,
-		constants: { Owners: '{1, 2}', MaxAdds: '3' },
-		invariants: ['HeldWhileOpen'],
-		properties: ['InAddOrder', 'WalkSafe', 'SnapshotNow', 'NotCutShort', 'CopiesNothing'],
-		liveness: [],
-		bugs: [
-			{
-				name: 'add_to_ended',
-				breaks: 'HeldWhileOpen',
-				what: 'an add with an owner that already ended is held, and nothing ever lets it go'
-			},
-			{
-				name: 'removal_noop',
-				breaks: 'HeldWhileOpen',
-				what: 'the removal add gave back does nothing, so the entry stays until its owner ends'
-			},
-			{
-				name: 'end_takes_all',
-				breaks: 'HeldWhileOpen',
-				what: "an owner's end lets go every entry, its own and those of owners still open"
-			},
-			{
-				name: 'walk_by_owner',
-				breaks: 'InAddOrder',
-				what: "a walk gives each owner's entries together, the owners in turn, so an older entry of the next owner comes after a newer one"
-			},
-			{
-				name: 'walk_gives_removed',
-				breaks: 'WalkSafe',
-				what: 'a walk still gives an entry removed before the walk reached it'
-			},
-			{
-				name: 'snap_stale',
-				breaks: 'SnapshotNow',
-				what: 'a removal leaves the kept snapshot as it was, so the next snapshot still holds the entry removed'
-			},
-			{
-				name: 'snap_live',
-				breaks: 'NotCutShort',
-				what: 'a walk of a snapshot passes over an entry removed during the walk'
-			},
-			{
-				name: 'snap_always_copies',
-				breaks: 'CopiesNothing',
-				what: 'snapshot() copies the entries again though nothing changed since the last'
-			}
-		],
-		owes_nothing:
-			"every step is the app's: an add, a removal, an owner's end and each step of a walk are each one synchronous call, so nothing is left in flight between steps",
-		unread: {
-			'RegistryPromise!KeyHolds': 'a keyed registry is KeyedRegistry: Registry models add()',
-			'RegistryPromise!LastSetOrder': 'a keyed registry is KeyedRegistry: Registry models add()'
-		},
-		today: [],
-		rig: {
-			sizes: { Owners: '{1, 2}', MaxAdds: '2' },
-			bug_sizes: { walk_by_owner: { MaxAdds: '3' } },
-			rests: () => true,
-			test: 'packages/machine/test/formal-registry.node.test.ts',
-			apart: 'packages/machine/test/formal-registry-apart.node.test.ts',
-			unseen: {}
-		}
-	},
-	{
-		name: 'KeyedRegistry',
-		code: ['packages/machine/src/registry.ts'],
-		states: 6484,
-		constants: { Owners: '{1, 2}', Keys: '{1, 2}', MaxSets: '3' },
-		invariants: ['KeyHolds', 'LastSetOrder'],
-		properties: [],
-		liveness: [],
-		bugs: [
-			{
-				name: 'set_after_end',
-				breaks: 'KeyHolds',
-				what: 'a set with an owner that already ended replaces what the key held, and nothing ever lets it go'
-			},
-			{
-				name: 'end_takes_key',
-				breaks: 'KeyHolds',
-				what: "an owner's end lets go every key it ever set, so a key set again by another owner since is lost"
-			},
-			{
-				name: 'old_removal_takes_new',
-				breaks: 'KeyHolds',
-				what: 'the removal of a set the key has since replaced lets the newer definition go'
-			},
-			{
-				name: 'reset_keeps_place',
-				breaks: 'LastSetOrder',
-				what: 'a key set again keeps its place in the order instead of moving to the back'
-			}
-		],
-		owes_nothing:
-			"every step is the app's: a set, a removal and an owner's end are each one synchronous call, so nothing is left in flight between steps",
-		unread: {
-			'RegistryPromise!HeldWhileOpen':
-				'the entries of add() are Registry: KeyedRegistry models set()',
-			'RegistryPromise!InAddOrder': 'the entries of add() are Registry: KeyedRegistry models set()',
-			'RegistryPromise!WalkSafe': 'the entries of add() are Registry: KeyedRegistry models set()',
-			'RegistryPromise!SnapshotNow':
-				'the entries of add() are Registry: KeyedRegistry models set()',
-			'RegistryPromise!NotCutShort':
-				'the entries of add() are Registry: KeyedRegistry models set()',
-			'RegistryPromise!CopiesNothing':
-				'the entries of add() are Registry: KeyedRegistry models set()'
-		},
-		today: [],
-		rig: {
-			sizes: { Owners: '{1, 2}', Keys: '{1, 2}', MaxSets: '3' },
-			rests: () => true,
-			test: 'packages/machine/test/formal-registry.node.test.ts',
-			apart: 'packages/machine/test/formal-registry-apart.node.test.ts',
 			unseen: {}
 		}
 	},
