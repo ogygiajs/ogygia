@@ -47,6 +47,8 @@ export interface App {
 			/** A Kit data request (`<path>/__data.json`, its `event.url` without either part) or a
 			 *  remote call (`<app_dir>/remote/<hash>/<name>?payload=`), as Kit marks them. */
 			kind?: 'data' | 'remote';
+			/** What Kit hands the app as `event.platform` (adapter-node's `{ req }`). */
+			platform?: unknown;
 		}
 	): Promise<{ response: Response; body: string; facts: RequestFacts }>;
 	renders: number;
@@ -93,7 +95,7 @@ export function app(options: Parameters<typeof handle>[0], render?: Render): App
 				},
 				getClientAddress: () => '203.0.113.7',
 				setHeaders() {},
-				platform: undefined,
+				platform: o.platform,
 				locals: {},
 				fetch: ((input: RequestInfo | URL, init?: RequestInit) =>
 					out

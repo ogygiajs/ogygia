@@ -1,3 +1,4 @@
+import { scope } from '@ogygia/machine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	KVS_HEADROOM_BYTES,
@@ -313,5 +314,21 @@ describe('the KVS publisher', () => {
 		expect(r.lease_calls).toHaveLength(2);
 		await vi.advanceTimersByTimeAsync(10);
 		expect(r.kv.get('a')).toBe('v');
+	});
+
+	it('once its owner closed, settles idle() and sends nothing more, even while it waited on its own timer', async () => {
+		const owner = scope();
+		const r = rig({ wait: undefined, owner });
+		r.take_lease_as('another');
+		r.p.queue([put('a')]);
+		await new Promise((done) => setTimeout(done, 0));
+		owner.close();
+		r.take_lease_as(null);
+		const settled = await Promise.race([
+			r.p.idle().then(() => 'idle'),
+			new Promise((done) => setTimeout(() => done('still waiting'), 50))
+		]);
+		expect(settled).toBe('idle');
+		expect(r.updates).toEqual([]);
 	});
 });
