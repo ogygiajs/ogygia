@@ -1,5 +1,6 @@
 import { backoffAfter, graph, random, retryBudget } from '@ogygia/machine';
 import type { Life, MachineGraph, Policy, RetryBudget, Spent } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import { stream } from '../policies.ts';
 
 type Waiter = {
@@ -123,7 +124,7 @@ export class HoleRetries implements PageRetries {
 		this.#waiting = [];
 		const spread = backoffAfter(this.#rule, 1, 0) * this.#rule.jitter;
 		const batch = waiting.filter((w) => w.together);
-		if (batch.length > 0)
+		if (bug('answer_frees_lone_only') ? batch.length < 0 : batch.length > 0)
 			this.#life.later(
 				() => {
 					for (const w of batch) w.go(true);
@@ -150,8 +151,8 @@ export class HoleRetries implements PageRetries {
 		const s = this.#phase.now;
 		if (s.kind !== 'trying' || !s.going.delete(hole) || s.going.size > 0) return;
 		if (s.failed.size > 0) return this.#wait_for(s.tries);
-		this.#budget.answered(s.spent);
-		this.#wait_for(s.tries - 1, 0);
+		if (!bug('left_keeps_spend')) this.#budget.answered(s.spent);
+		this.#wait_for(bug('left_counts_try') ? s.tries : s.tries - 1, 0);
 	}
 
 	#wait_for(tries: number, backoff = backoffAfter(this.#rule, tries + 1)): void {
@@ -160,7 +161,8 @@ export class HoleRetries implements PageRetries {
 		for (const w of this.#waiting) if (w.at_least > asked) asked = w.at_least;
 		const spread = Math.round(asked * (1 + this.#rule.jitter * random.float()));
 		this.#phase.$go('waiting', { tries, asked });
-		this.#phase.visit().later(() => this.#try(tries), Math.max(backoff, spread));
+		if (!bug('try_timer_lost'))
+			this.#phase.visit().later(() => this.#try(tries), Math.max(backoff, spread));
 	}
 
 	#try(tries: number): void {
@@ -184,6 +186,7 @@ export class HoleRetries implements PageRetries {
 		this.#phase.$go('calm');
 		const waiting = this.#waiting;
 		this.#waiting = [];
-		for (const w of waiting) w.go(false);
+		if (bug('give_up_one')) waiting[0]?.go(false);
+		else for (const w of waiting) w.go(false);
 	}
 }
