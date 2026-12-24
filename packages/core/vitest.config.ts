@@ -277,6 +277,60 @@ function formal_rig_entries(): Plugin {
 	};
 }
 
+/**
+ * Island files whose body breaks mid-download (#3179), each re-exporting the Counter fixture:
+ * `/@broken-body/<name>.js`, or a build's pair, the identity `/@broken-body/ogygia/og-region.<name>.js`
+ * located by `/@broken-body/ogygia.json` (the current build's map) at
+ * `/@broken-body/immutable/og-region.<name>.B0dy.js`. A file's first download sends the head (200,
+ * the whole length) and part of the body, then holds the socket until `break_body(name)` destroys
+ * it: the network failing mid-body, after the browser heard a response. Every later download (a
+ * fresh-URL retry) and every `HEAD` is whole. A real socket, so each engine's module map and
+ * resource timing see what a visitor's would.
+ */
+const BROKEN_BODY = /^\/@broken-body\/(?:immutable\/og-region\.([\w-]+)\.B0dy|([\w-]+))\.js$/;
+const BROKEN_BODY_MAP = '/@broken-body/ogygia.json';
+const BROKEN_BODY_CODE = dedent`
+	export { default } from '/test/browser/fixtures/Counter.svelte';
+	/*${'.'.repeat(8192)}*/
+`;
+/** Each name's first download, held: its response, until the test breaks it. */
+const BROKEN_BODY_HELD = new Map<string, import('node:http').ServerResponse | null>();
+/** Whether the first download of `name` is out, its head and part of its body sent. */
+const broken_body_held: BrowserCommand<[name: string]> = (_ctx, name) =>
+	BROKEN_BODY_HELD.get(name) != null;
+/** Destroys the held socket of `name`'s first download: its body breaks. */
+const break_body: BrowserCommand<[name: string]> = (_ctx, name) => {
+	BROKEN_BODY_HELD.get(name)?.socket?.destroy();
+	BROKEN_BODY_HELD.set(name, null);
+};
+function broken_bodies(): Plugin {
+	return {
+		name: 'broken-bodies',
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const path = new URL(req.url ?? '/', 'http://x').pathname;
+				if (path === BROKEN_BODY_MAP) {
+					const map: Record<string, string> = {};
+					for (const name of BROKEN_BODY_HELD.keys())
+						map[`./ogygia/og-region.${name}.js`] = `./immutable/og-region.${name}.B0dy.js`;
+					return res.setHeader('content-type', 'application/json').end(JSON.stringify(map));
+				}
+				const found = BROKEN_BODY.exec(path);
+				const name = found?.[1] ?? found?.[2];
+				if (name === undefined) return next();
+				res.setHeader('cache-control', 'no-store');
+				res.setHeader('content-type', 'text/javascript');
+				res.setHeader('content-length', String(Buffer.byteLength(BROKEN_BODY_CODE)));
+				if (req.method === 'HEAD') return res.end();
+				if (BROKEN_BODY_HELD.has(name)) return res.end(BROKEN_BODY_CODE);
+				BROKEN_BODY_HELD.set(name, res);
+				res.writeHead(200);
+				res.write(BROKEN_BODY_CODE.slice(0, BROKEN_BODY_CODE.length / 2));
+			});
+		}
+	};
+}
+
 /** Which part of Region's grid runs, `<i>/<n>`; and the fuzz's runs and seed. */
 const GRID = {
 	region_grid_shard: process.env.OGYGIA_REGION_GRID_SHARD ?? '1/1',
@@ -392,7 +446,7 @@ export default defineConfig({
 				extends: true,
 				// each lazy loader's own file, as an app's build hands it over (the ogygia plugin
 				// always carries it): a dropped download is asked for again there
-				plugins: [svelte(), lazy_files(), formal_rig_entries()],
+				plugins: [svelte(), lazy_files(), formal_rig_entries(), broken_bodies()],
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
@@ -415,6 +469,8 @@ export default defineConfig({
 							formal_rig_clean,
 							formal_rig_say,
 							formal_rig_requested,
+							broken_body_held,
+							break_body,
 							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
 						}
 					}
