@@ -8,6 +8,8 @@
 // `setOffline` would fail the load at once in Chromium, which hides this path. The entry is an
 // absolute URL: Vite's dev client adds `?import` to a root-relative one, and the timing entry the
 // runtime reads would then name another URL than the one it asked for (a build adds nothing).
+// WebKit passes on the old code too: it gives the cut download no timing entry, so the runtime
+// heard no response and asked again; the bug was Chromium's and Firefox's (a 200 entry).
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { observe } from '@ogygia/machine';
@@ -26,6 +28,8 @@ const HYDRATED = 'ogygia-region[data-hydrated]';
 const DEV_RELOADED_AT = 'ogygia:dev:dep-reload';
 
 let online = true;
+/** The test's file whose first download is held, broken after the test if it died first. */
+let held: string | null = null;
 let moves: string[] = [];
 let stop = (): void => {};
 beforeEach(() => {
@@ -38,7 +42,9 @@ beforeEach(() => {
 		if (name === 'wake' && to) moves.push(`${from.kind} -> ${to.kind}`);
 	});
 });
-afterEach(() => {
+afterEach(async () => {
+	if (held !== null) await commands.break_body(held);
+	held = null;
 	stop();
 	vi.restoreAllMocks();
 	delete (navigator as unknown as Record<string, unknown>).onLine;
@@ -48,6 +54,7 @@ afterEach(() => {
 /** Boots the Counter island with `entry` (and `src`), and breaks its first download's body after
  *  an outage the tab is back from: what each test then sees is the wake's verdict. */
 async function body_breaks_after_outage(name: string, entry: string, src?: string): Promise<void> {
+	held = name;
 	document.body.innerHTML = from_b64(inject('counter_ssr_b64'));
 	const el = document.querySelector('ogygia-region')!;
 	el.setAttribute('entry', entry);

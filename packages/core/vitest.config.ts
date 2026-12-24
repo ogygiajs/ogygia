@@ -324,8 +324,58 @@ function broken_bodies(): Plugin {
 				if (req.method === 'HEAD') return res.end();
 				if (BROKEN_BODY_HELD.has(name)) return res.end(BROKEN_BODY_CODE);
 				BROKEN_BODY_HELD.set(name, res);
+				res.on('close', () => {
+					if (BROKEN_BODY_HELD.get(name) === res) BROKEN_BODY_HELD.set(name, null);
+				});
 				res.writeHead(200);
 				res.write(BROKEN_BODY_CODE.slice(0, BROKEN_BODY_CODE.length / 2));
+			});
+		}
+	};
+}
+
+/**
+ * An island whose page outlived its build (#3180): the identity `/@moved/ogygia/og-region.<name>.js`,
+ * its old file `/@moved/immutable/og-region.<name>.Old.js` still answered with a 200 that cannot
+ * run, and `/@moved/ogygia.json` (the current build's map) naming the new file
+ * `/@moved/immutable/og-region.<name>.New.js`, which re-exports the Counter fixture. The old file
+ * imports `/@moved/gone.js`, which the deploy took (a 404); a name that starts with `html` gets
+ * the host's fallback page instead, HTML with a 200.
+ */
+const MOVED = /^\/@moved\/immutable\/og-region\.([\w-]+)\.(Old|New)\.js$/;
+const MOVED_MAP = '/@moved/ogygia.json';
+/** The names whose old file the page asked for: each one the current map names. */
+const MOVED_ASKED = new Set<string>();
+function moved_builds(): Plugin {
+	return {
+		name: 'moved-builds',
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const path = new URL(req.url ?? '/', 'http://x').pathname;
+				if (path === '/@moved/gone.js') return res.writeHead(404).end();
+				if (path === MOVED_MAP) {
+					const map: Record<string, string> = {};
+					for (const name of MOVED_ASKED)
+						map[`./ogygia/og-region.${name}.js`] = `./immutable/og-region.${name}.New.js`;
+					return res.setHeader('content-type', 'application/json').end(JSON.stringify(map));
+				}
+				const [, name, build] = MOVED.exec(path) ?? [];
+				if (name === undefined) return next();
+				res.setHeader('cache-control', 'no-store');
+				if (build === 'New') {
+					res.setHeader('content-type', 'text/javascript');
+					return res.end(`export { default } from '/test/browser/fixtures/Counter.svelte';`);
+				}
+				MOVED_ASKED.add(name);
+				if (name.startsWith('html')) {
+					res.setHeader('content-type', 'text/html');
+					return res.end('<!doctype html><title>app</title><p>app shell</p>');
+				}
+				res.setHeader('content-type', 'text/javascript');
+				res.end(dedent`
+					import '/@moved/gone.js';
+					export { default } from '/test/browser/fixtures/Counter.svelte';
+				`);
 			});
 		}
 	};
@@ -446,7 +496,7 @@ export default defineConfig({
 				extends: true,
 				// each lazy loader's own file, as an app's build hands it over (the ogygia plugin
 				// always carries it): a dropped download is asked for again there
-				plugins: [svelte(), lazy_files(), formal_rig_entries(), broken_bodies()],
+				plugins: [svelte(), lazy_files(), formal_rig_entries(), broken_bodies(), moved_builds()],
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
