@@ -686,9 +686,10 @@ through core's answer path (`answer`, as `owned()` calls it) and then the carry,
 compares how many times core asked the owner to persist and the state lines the answer carried; a
 change of its state after the answer is the owner's `app.lateState`, and the rig compares whether
 core said `state_after_answer`. A walk ends only after an answer (`rests`), so what a write
-recorded is always read. Its walks, its walks from where each bug forks and its walks told apart
-are about 150,000 steps, about a second in all, so the one test file runs them all in core's
-`check`, on every pull request.
+recorded is always read. Its walks run in core's `check`, on every pull request. Its walks from
+where each bug forks and its walks told apart (`formal-cookie-carry-forks.test.ts`,
+`formal-cookie-carry-apart.test.ts`) walk in about a second, but drawing each planted bug's graph
+took them past two minutes on a CI runner, so they run in the `formal-rig` job's first part.
 
 The request model's rigs, Vary, Verdict and View, run in core's `node` project too. Vary's walks the real
 owner registry (`packages/core/src/plugin/owners.ts`) and read set (`ReadSet.vary`,

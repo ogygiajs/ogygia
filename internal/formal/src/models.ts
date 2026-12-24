@@ -4207,7 +4207,7 @@ export const MODELS: readonly Model[] = [
 			sizes: { Names: '{"a", "b"}', MaxWrites: '2', MaxStates: '1' },
 			rests: (s) => (s.answers as number) > 0,
 			test: 'packages/core/test/formal-cookie-carry.test.ts',
-			apart: 'packages/core/test/formal-cookie-carry.test.ts',
+			apart: 'packages/core/test/formal-cookie-carry-apart.test.ts',
 			unseen: {}
 		}
 	},

@@ -167,7 +167,7 @@ const VARY_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/server/vary-key.ts'
 ]);
 
-/** The code the request model's rigs (Vary, Verdict, View) drive: the owner registry, the read set,
+/** The code the request model's rigs (Vary, Verdict, View) and the cookie carry's (CookieCarry) drive: the owner registry, the read set, the cookie carry,
  *  the answer path, the view and its ingest, and the hole endpoint a hole's view is taken in. Their walks from where each planted bug forks and their walks told apart run
  *  only in `formal-rig`, so a change to it runs that job too. */
 const REQUEST_RIG_CODE: ReadonlySet<string> = new Set([
@@ -176,7 +176,8 @@ const REQUEST_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/server/request-model.ts',
 	'packages/core/src/server/verdict.ts',
 	'packages/core/src/server/view.ts',
-	'packages/core/src/server/islands-endpoint.ts'
+	'packages/core/src/server/islands-endpoint.ts',
+	'packages/core/src/server/cookie-carry.ts'
 ]);
 
 /** The code the page retry rig (PageRetry) drives: the retries of a page's holes. Its walks from
