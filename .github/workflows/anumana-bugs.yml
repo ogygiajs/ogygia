@@ -1,0 +1,110 @@
+name: anumana bugs
+
+# EVERY PLANTED BUG CAUGHT: each package's anumana models (packages/<pkg>/test/anumana) try every
+# `bug('name')` mark in that package's files, and a mark no model catches fails the run
+# (`bug_not_caught`). The `anumana models` job in e2e.yml runs the same models on every PR with
+# `bugs: 'none'` (fast); this one turns the marks on (`OGYGIA_ANUMANA_BUGS=1`), so it is too slow
+# for every PR: nightly and by hand, one job per package with models, side by side.
+#
+# Schedule and manual runs ONLY: never on a pull request or a push, so no fork's code runs here.
+# `ci ok` does not wait for it.
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The ref to check
+        default: main
+
+permissions: {}
+
+concurrency:
+  group: anumana-bugs
+  cancel-in-progress: false
+
+jobs:
+  # the packages with anumana models: each has a `test/anumana/*.anumana.ts` and an `anumana`
+  # project in its vitest config
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+          persist-credentials: false
+
+      - name: Packages with models
+        id: list
+        run: |
+          packages=$(ls packages/*/test/anumana/*.anumana.ts | cut -d/ -f2 | sort -u | jq -R . | jq -sc .)
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+          echo "packages with models: $packages"
+
+  bugs:
+    name: anumana bugs (${{ matrix.package }})
+    needs: models
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.models.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.4'
+          cache: pnpm
+
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile
+
+      # one file at a time: anumana spreads each model over workers of its own. A mark no model
+      # catches makes vitest exit 1.
+      - name: The anumana models, with every bug of the package
+        working-directory: packages/${{ matrix.package }}
+        run: |
+          set -o pipefail
+          pnpm exec vitest run --project anumana --no-file-parallelism 2>&1 | tee "$RUNNER_TEMP/anumana.log"
+        env:
+          OGYGIA_ANUMANA: '1'
+          OGYGIA_ANUMANA_BUGS: '1'
+
+      # loud: each bug no model caught is an error on the run's page and in its summary
+      - name: The bugs no model caught
+        if: failure()
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          lines=$(grep -E 'bug_not_caught' "$RUNNER_TEMP/anumana.log" || true)
+          {
+            echo "## anumana bugs: @ogygia/$PACKAGE failed"
+            echo
+            if [ -n "$lines" ]; then
+              echo '```'
+              echo "$lines"
+              echo '```'
+            else
+              echo 'No `bug_not_caught` line: the models themselves failed. See the step above.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$lines" ]; then
+            echo "$lines" | while IFS= read -r line; do echo "::error title=anumana bug not caught (@ogygia/$PACKAGE)::$line"; done
+          else
+            echo "::error title=anumana models failed (@ogygia/$PACKAGE)::see the models step"
+          fi

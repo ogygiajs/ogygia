@@ -30,6 +30,7 @@
  *   { stamp })`, default the world now), and a value made before the one a key holds never
  *   replaces it.
  */
+import { bug } from 'anumana/code';
 import { DEV } from 'esm-env';
 import { clock } from './ports.ts';
 import { bad_option, machine_error, report } from './messages.ts';
@@ -239,14 +240,17 @@ class Store<K, V> implements CacheStore<K, V> {
 		let over = this._weight - room;
 		if (over <= 0) return true;
 		// (not `key`'s own: the set replaces it, whatever its age, noticed 'delete')
-		this._sweep(now, key);
-		over = this._weight - room;
-		if (over <= 0) return true;
+		if (!bug('cache_size_before_age')) {
+			this._sweep(now, key);
+			over = this._weight - room;
+			if (over <= 0) return true;
+		}
 		const held = this._held;
 		const in_use = this._pinned;
 		const go: K[] = [];
-		for (const [k, h] of held) {
-			if (k === key || (in_use !== undefined && in_use(h.value, k))) continue;
+		for (const [k, h] of bug('mru_first') ? [...held].reverse() : held) {
+			if (k === key || (!bug('size_takes_pinned') && in_use !== undefined && in_use(h.value, k)))
+				continue;
 			go.push(k);
 			over -= h.weight;
 			if (over <= 0) break;
@@ -309,7 +313,7 @@ class Store<K, V> implements CacheStore<K, V> {
 
 	/** Tells the notices due, in order; a notice's own calls queue theirs behind. */
 	_tell(): void {
-		if (this._telling) return;
+		if (!bug('nested_tell') && this._telling) return;
 		const due = this._due;
 		const on_evict = this._on_evict;
 		if (on_evict === undefined) {
@@ -319,12 +323,16 @@ class Store<K, V> implements CacheStore<K, V> {
 		this._telling = true;
 		try {
 			for (let i = 0; i < due.length; i++) {
-				const d = due[i]!;
-				try {
-					on_evict(d[0], d[1], d[2]);
-				} catch (error) {
-					report('machine_evict_failed', { name: this._name, why: d[2] }, error);
-				}
+				const d = due[bug('tell_newest_first') ? due.length - 1 - i : i]!;
+				if (bug('throw_ends_call')) on_evict(d[0], d[1], d[2]);
+				else
+					try {
+						on_evict(d[0], d[1], d[2]);
+					} catch (error) {
+						if (!bug('throw_unsaid'))
+							report('machine_evict_failed', { name: this._name, why: d[2] }, error);
+						if (bug('notice_throw_stops_rest')) break;
+					}
 			}
 		} finally {
 			due.length = 0;
@@ -342,7 +350,7 @@ class Store<K, V> implements CacheStore<K, V> {
 			this._tell();
 			return undefined;
 		}
-		if (!is_newest) {
+		if (!bug('get_no_use') && !is_newest) {
 			const held = this._held;
 			held.delete(key);
 			held.set(key, h);
@@ -353,6 +361,9 @@ class Store<K, V> implements CacheStore<K, V> {
 	}
 
 	peek(key: K): V | undefined {
+		if (bug('peek_uses')) {
+			if (this._held.has(key)) return this.get(key);
+		}
 		const h = key === this._newest ? this._newest_h : this._held.get(key);
 		// (a value kept for ever needs no clock)
 		return h === undefined || (h.until !== Infinity && h.until <= clock.mono())
@@ -366,7 +377,7 @@ class Store<K, V> implements CacheStore<K, V> {
 	}
 
 	set(key: K, value: V, options?: SetOptions): boolean {
-		if (this._life.closed) return false;
+		if (!bug('cache_set_after_end') && this._life.closed) return false;
 		const world = this._world;
 		let stamp = 0;
 		let ms: number | undefined;
@@ -384,7 +395,13 @@ class Store<K, V> implements CacheStore<K, V> {
 		const held = this._held;
 		const is_newest = key === this._newest;
 		const old = is_newest ? this._newest_h : held.get(key);
-		if (old !== undefined && old.until > now && old.stamp > stamp) return false;
+		if (
+			!bug('stamp_ignored') &&
+			old !== undefined &&
+			old.until > now &&
+			(bug('stamp_refuses_equal') ? old.stamp >= stamp : old.stamp > stamp)
+		)
+			return false;
 		if (ms === undefined) {
 			const keep = this._keep;
 			ms = typeof keep === 'function' ? keep(value, key) : keep;
@@ -394,7 +411,7 @@ class Store<K, V> implements CacheStore<K, V> {
 		if (!(ms > 0) || !(weight >= 0 && weight <= this._max)) return false;
 		// (room to spare, the common case, needs no call)
 		const over = this._weight - (this._max - weight + (old === undefined ? 0 : old.weight));
-		if (over > 0 && !this._room_for(now, key, weight, old)) {
+		if (!bug('no_room') && over > 0 && !this._room_for(now, key, weight, old)) {
 			this._tell();
 			return false;
 		}
@@ -407,7 +424,7 @@ class Store<K, V> implements CacheStore<K, V> {
 			this._weight -= old.weight;
 			// (a replace, whatever the old value's age: the key goes on holding a value. The value it
 			// already holds, set again, is kept on, not let go)
-			if (this._on_evict !== undefined && old.value !== value)
+			if (this._on_evict !== undefined && (bug('again_noticed') || old.value !== value))
 				this._due.push([key, old.value, 'delete']);
 			// (the key's record, written in place: room_for never lets `key` go, so the newest is
 			// still last and stays put; any other moves to the end)
@@ -430,7 +447,7 @@ class Store<K, V> implements CacheStore<K, V> {
 		this._weight += weight;
 		// (the new value due before the timer: the timer moves to it, no walk of the others)
 		const at = Math.max(until, this._swept_at + SWEEP_MS);
-		if (at < this._timer_at) this._set_timer(at, now);
+		if (!bug('timer_never_set') && at < this._timer_at) this._set_timer(at, now);
 		if (this._due.length !== 0) this._tell();
 		return true;
 	}

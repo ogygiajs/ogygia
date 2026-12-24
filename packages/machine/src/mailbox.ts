@@ -1,3 +1,4 @@
+import { bug } from 'anumana/code';
 import { report_thrown } from './messages.ts';
 import type { Life, Scope } from './scope.ts';
 import { STALE, whole, type Fresh, type Stale } from './stale.ts';
@@ -64,7 +65,7 @@ class Box implements Mailbox {
 
 	post(handler: (turn: Turn) => unknown): void {
 		if (this._closed) return;
-		if (this._holder !== null)
+		if (!bug('post_runs_nested') && this._holder !== null)
 			(this._queue ??= []).push({ start: handler, held: null, resume: null });
 		else this._start(handler);
 	}
@@ -85,7 +86,7 @@ class Box implements Mailbox {
 				}
 				return Promise.resolve(out).then((value) => resolve(whole(value)), reject);
 			});
-			if (!started) (this._waiting ??= new Set()).add(stale);
+			if (!bug('ask_dropped_hangs') && !started) (this._waiting ??= new Set()).add(stale);
 		});
 	}
 
@@ -94,7 +95,11 @@ class Box implements Mailbox {
 	}
 
 	_wait<T>(held: Held | null, work: PromiseLike<T> | T): Promise<Fresh<T> | Stale> {
-		if (held !== null && this._holder === held) this._end_turn();
+		if (
+			held !== null &&
+			(bug('late_wait_ends_turn') ? this._holder !== null : this._holder === held)
+		)
+			this._end_turn();
 		if (this._closed) return Promise.resolve(STALE);
 		return new Promise<Fresh<T> | Stale>((resolve, reject) => {
 			const waiting = (this._waiting ??= new Set());
@@ -108,8 +113,12 @@ class Box implements Mailbox {
 					go();
 				};
 				if (held === null || held._ended || this._holder === held) resume();
-				else if (this._holder !== null) (this._queue ??= []).push({ start: null, held, resume });
-				else {
+				else if (this._holder !== null) {
+					if (bug('resume_cuts_line'))
+						(this._queue ??= []).splice(this._head, 0, { start: null, held, resume });
+					else if (!bug('busy_take_back_lost'))
+						(this._queue ??= []).push({ start: null, held, resume });
+				} else {
 					this._holder = held;
 					resume();
 				}
@@ -144,11 +153,15 @@ class Box implements Mailbox {
 
 	_ended(held: Held): void {
 		held._ended = true;
-		if (this._holder === held) this._end_turn();
+		if (
+			bug('end_keeps_turn') ? this._holder === held && this._queue === null : this._holder === held
+		)
+			this._end_turn();
 	}
 
 	_end_turn(): void {
 		this._holder = null;
+		if (bug('end_no_drain')) return;
 		// @why one loop hands out turns, on a flat stack: a sync handler that ends inside it only frees the turn (test: test/mailbox.test.ts › runs a long run of sync events queued in one turn, on a flat stack (#342))
 		if (this._draining) return;
 		this._draining = true;
@@ -160,7 +173,9 @@ class Box implements Mailbox {
 					try {
 						this._start(next.start);
 					} catch (error) {
-						report_thrown('machine_mailbox_handler_failed', {}, error);
+						if (!bug('mailbox_throw_quiet'))
+							report_thrown('machine_mailbox_handler_failed', {}, error);
+						if (bug('throw_ends_drain')) return;
 					}
 					continue;
 				}
@@ -180,7 +195,7 @@ class Box implements Mailbox {
 	_next(): Job | undefined {
 		const queue = this._queue;
 		if (queue === null) return undefined;
-		if (this._head < queue.length) return queue[this._head++];
+		if (this._head < queue.length) return bug('out_of_order') ? queue.pop() : queue[this._head++];
 		this._queue = null;
 		this._head = 0;
 		return undefined;
@@ -201,11 +216,13 @@ class Box implements Mailbox {
 	_close(): void {
 		if (this._closed) return;
 		this._closed = true;
-		this._queue = null;
-		this._head = 0;
+		if (!bug('close_keeps_queue')) {
+			this._queue = null;
+			this._head = 0;
+		}
 		const waiting = this._waiting;
 		this._waiting = null;
-		if (waiting !== null) for (const stale of waiting) stale(STALE);
+		if (!bug('close_keeps_waits') && waiting !== null) for (const stale of waiting) stale(STALE);
 	}
 }
 

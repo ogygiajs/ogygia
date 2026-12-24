@@ -312,6 +312,28 @@ const region_grid_ssr_specs: BrowserCommand<[inputs: unknown[]]> = async (ctx, i
 	return (mod.ssr_specs as (i: unknown[]) => unknown)(inputs);
 };
 
+/** The anumana models (test/anumana/*.anumana.ts): run only in the `anumana` job (e2e.yml), with
+ *  `OGYGIA_ANUMANA=1`, on the Node anumana needs (26.4), so other jobs never load it. */
+const ANUMANA = process.env.OGYGIA_ANUMANA === '1';
+const ANUMANA_PROJECTS = ANUMANA
+	? [
+			{
+				extends: true as const,
+				plugins: [(await import('anumana/vite')).anumana({ time: 300_000 })],
+				test: {
+					name: 'anumana',
+					include: ['test/anumana/*.anumana.ts'],
+					environment: 'node' as const
+				}
+			}
+		]
+	: [];
+/** anumana loads every module through Vite with nothing pre-bundled, and Kit's `cookie` is
+ *  CommonJS: it is bundled for the models. */
+const ANUMANA_ENVIRONMENTS = {
+	anumana: { optimizeDeps: { include: ['@sveltejs/kit > cookie'] } }
+};
+
 // Two projects, one config:
 //
 // - `node`   — unit tests for the library internals (the transform, the content pipeline, the pure
@@ -348,13 +370,15 @@ export default defineConfig({
 	// condition): every other reader of the package gets dist
 	ssr: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } },
 	environments: {
-		__vitest__: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } }
+		__vitest__: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } },
+		...(ANUMANA ? ANUMANA_ENVIRONMENTS : {})
 	},
 	test: {
 		...TEST_TIMEOUTS,
 		// @why expect.poll and expect.element give up after 1 s by default, shorter than a dev-mode module load on a loaded runner running the full suite (test: test/browser/region-left-mid-wake.test.ts › a region taken out while it waits for its hydrate turn never comes alive)
 		expect: { poll: { timeout: 5_000 } },
 		projects: [
+			...ANUMANA_PROJECTS,
 			{
 				extends: true,
 				plugins: [svelte()],
