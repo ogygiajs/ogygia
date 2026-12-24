@@ -186,7 +186,7 @@ const PROFILES: Array<{
 		name: 'Deferred regions',
 		blurb: 'server-rendered holes',
 		marks: { complete: true, hydrate: ['load'], defer: ['load'], forms: false },
-		budget: 34_000
+		budget: 34_300
 	},
 	{
 		name: 'Frozen regions',
@@ -198,7 +198,7 @@ const PROFILES: Array<{
 		name: 'Live regions',
 		blurb: 'streaming held regions',
 		marks: { complete: true, hydrate: ['load'], live: true, morph: true },
-		budget: 34_800
+		budget: 35_100
 	},
 	{
 		name: 'Context',
@@ -216,7 +216,7 @@ const PROFILES: Array<{
 	{
 		name: 'Everything',
 		blurb: 'kitchen sink, with the profiler beacon and a client plugin',
-		budget: 43_500,
+		budget: 43_800,
 		kit: true,
 		clients: [EVERY_HOOK_CLIENT],
 		marks: {

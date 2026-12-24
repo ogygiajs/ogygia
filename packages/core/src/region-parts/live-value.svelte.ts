@@ -43,6 +43,7 @@ export class LiveValue {
 			url: f.url,
 			hydrate: f.hydrate,
 			hydrateMargin: f.hydrateMargin,
+			version: f.version,
 			written: written_order(f)
 		});
 	};

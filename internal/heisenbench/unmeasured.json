@@ -1745,10 +1745,6 @@
 			"reason": "browser only: a hole put back with its answer binds again, or paints its own last answer (#336), and asks its address when that answer is another's, constant work; proven in packages/core/test/browser/region-orderings.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~e5193e",
-			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/core.ts > hand_back",
 			"reason": "a constant one-liner: gives back a download slot whose region left while it queued"
 		},
@@ -11973,10 +11969,6 @@
 			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > LiveState > painted_at",
-			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and region-orderings.test.ts (#774)"
-		},
-		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > note",
 			"reason": "browser only (a live head and its links): one pass over the URLs an island file's module lists and one over the head's children, once per island file loaded; packages/core/test/browser/nav-code-sheet-own-load.test.ts and nav-code-sheet-shared.test.ts run it in three engines (#3068)"
 		},
@@ -15439,6 +15431,26 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > kvs_store > list",
 			"reason": "a KV edge's key listing for the old build's sweep, once per deploy: it closes over the edge target, whose input does not clone for replay; run by test/cloudfront-publish.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~77197d",
+			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > LiveState > at",
+			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and live-put-back-store.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > show_stored",
+			"reason": "browser only: the live feature, a static live region painting its address's stored answer, one store read per tick or frame, constant work besides the morph; proven in packages/core/test/browser/live-put-back-store.test.ts and live-static-switch-address.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > adopt_baked",
+			"reason": "browser only: the live feature, one attribute read on a static live region's tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > said_live",
+			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
 		}
 	]
 }
