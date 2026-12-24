@@ -252,7 +252,10 @@ export function on_file_load(note: <T>(url: string, loading: Promise<T>) => Prom
  * URL after a success would be a second copy of the module). A retry whose own file came and still
  * failed is a dependency's failure, which no URL fixes: from then on every call fails at once with
  * its error, asking nothing. Pair it with `flights()` from `@ogygia/machine`, which calls it again
- * on a failure and never keeps one.
+ * on a failure and never keeps one. `on_stuck` is what the loader's owner does once its file is
+ * stuck: the page says it needs a reload, as nothing else loads it. An island's file says nothing
+ * there (`noop`): its load can still wake the island on the current build's file, and says it only
+ * where that recovery gives up.
  */
 export function import_again<T>(
 	load: () => Promise<T>,
@@ -265,9 +268,6 @@ export function import_again<T>(
 	file?: string | null,
 	/** The URL of the module that holds the loader (its `import.meta.url`). */
 	base?: string,
-	/** What the loader's owner does once its file is stuck: the page says it needs a reload, as
-	 *  nothing else loads it. An island's file says nothing here (`noop`): its load can still wake
-	 *  the island on the current build's file, and says it only where that recovery gives up. */
 	on_stuck: (url: string, error: unknown) => void = reload_needed
 ): () => Promise<T> {
 	hear_responses();
