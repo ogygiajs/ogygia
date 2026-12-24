@@ -169,6 +169,8 @@ A client build fails (`secret_in_client_chunk`) when a chunk or asset holds a si
 
 **Owned head tags:** a head tag a region writes (its region sheets, the `ogygia-kit-island` stamp) names its owner, `data-og-owner` = the outermost island’s fingerprint. The server skips a region the browser already has (`x-ogygia-known`) and every tag its inner regions write with it, so the merge keeps an unlisted owned tag while a region with that fingerprint stays (`release_head_nodes`, #806, `e2e/head-owner-kept.spec.ts`). The attribute is a space-separated list: a sheet several outer islands share is written once, naming the first, and the page's tail lists the rest (`<script type="application/json" data-og-owners>`, sheet identity → fingerprints); the router adds those, and the owners a later page's copy names, to the tag, and keeps it while any is on the page (#854, `test/browser/shared-sheet-owners.test.ts`).
 
+**Known limit (island file sheets, #3068):** an island file’s load claims the unowned head stylesheet links whose URL its build lists (`__og_css`, `CodeSheets` in `region-sheets.ts`), not only the ones its own preloader added. A link with the same URL that other code placed first (client Kit code, a peer built before the list) is claimed too, and leaves with the last page that runs the file. The browser does not say which script added a link, and the preloader adds none for a URL already in the head, so the URL is the only tie between a file and its sheet. Code that placed such a link and still needs it after that page is left without it until a full load.
+
 **Enforced by:** `rule_head_adopted`, `packages/core/test/browser/spa-head-deny.test.ts > a fetched page’s <base> and refresh / CSP / cookie metas are never adopted, in any case`, `packages/core/test/browser/router-nav-claims.test.ts > a later page of the same build whose runtime script has another address adds none: the head keeps its own, with the newest answer’s mark`
 
 ---
@@ -252,6 +254,18 @@ a kept island’s live query then freezes and its next read throws (#817,
 `e2e/live-query-kept.spec.ts`, `test/remote-cache-holders.test.ts`).
 
 **Enforced by:** `packages/compiler/test/audit-fixes.test.ts > clear_remote_seeds leaves live/query instance maps intact`, `packages/compiler/test/audit-fixes.test.ts > remote_cache is shared via globalThis across re-imports`
+
+---
+
+## LIVE-ORDER — a static held region shows the frame store's answer, recorded as it paints
+
+**What:** A static held region (`packages/core/src/runtime/live-program.ts`) shows what the frame store holds at its address, as the store orders it, and records what it shows in the step that paints it (a baked region's first tick records the value it was served with, which the server already painted): a paint that never lands (the region left while its answer waited on a stylesheet, or another paint took over) records nothing, so that answer paints when it next reaches the region (put back, or the next write).
+
+**Why:** The store's order is not transitive when versioned and unversioned answers mix, so a region follows the store instead of judging answers itself. A record written before its paint lands names an answer the page never got, and the region skips that answer until the store moves past it (#3100).
+
+**Known limit:** an orderless live value (made by hand, never decoded in the browser, so never written to the store) paints only its own region, and a first one never shows over an answer the store already holds at its address (`live-program.ts` `apply_live`: it stands before every answer there).
+
+**Enforced by:** `packages/core/test/browser/live-leave-ready-wait.test.ts > a static held region that leaves while an answer waits on its stylesheet paints that answer once put back`, `packages/core/test/browser/live-baked-first-tick.test.ts > a baked held region shows the store’s answer on its first tick, when the store moved past the value it was served with`, `packages/core/test/browser/live-baked-first-tick.test.ts > a baked held region whose first tick runs after it left says it is live once, when put back`, `packages/core/test/browser/live-put-back-store.test.ts > a put-back does not repaint a tick the store dropped, when an answer asked before the tick lands after it`, `packages/core/test/browser/live-put-back-store.test.ts > a first tick no write judged does not beat newer data in the store`, `packages/core/test/browser/live-value-judged.test.ts > a held value no decode wrote does not repaint an answer the store holds when it reaches a second region`
 
 ---
 

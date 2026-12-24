@@ -71,7 +71,7 @@ test('a page link a code sheet comes back as stays through a navigation that kee
 	brought.rel = 'stylesheet';
 	brought.href = new URL(`${SHEET}?code`, location.href).href;
 	added.push(brought);
-	const module = {};
+	const module = { __og_css: ['./region-sheet.css?code'] };
 	await note_code_sheets(
 		'/test/browser/fixtures/code-sheet-island.ts',
 		Promise.resolve().then(() => {
@@ -81,6 +81,15 @@ test('a page link a code sheet comes back as stays through a navigation that kee
 	);
 	brought.remove();
 	const link = page_link('code');
+	use_code_sheets(kept_region(), module);
+	await new SpaRouter().navigate(new URL('/nav-reused-sheet-next', location.href));
+	expect(link.isConnected).toBe(true);
+});
+
+test('a page link an island file lists stays through a navigation that keeps the region running that file', async () => {
+	const link = page_link('listed');
+	const module = { __og_css: ['./region-sheet.css?listed'] };
+	await note_code_sheets('/test/browser/fixtures/code-sheet-island.ts', Promise.resolve(module));
 	use_code_sheets(kept_region(), module);
 	await new SpaRouter().navigate(new URL('/nav-reused-sheet-next', location.href));
 	expect(link.isConnected).toBe(true);

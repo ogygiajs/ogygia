@@ -1777,7 +1777,7 @@
 			"reason": "a constant one-liner: whether the answer up is for the hole's address now; proven in packages/core/test/browser/hole-lifecycle.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~e5193e",
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~77197d",
 			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
 		},
 		{
@@ -2553,40 +2553,8 @@
 			"reason": "a test seam: drops the critical wait, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~01532a > stale",
-			"reason": "a test seam: a slot still queued when a test resets the document leaves unwatched, constant work per slot"
-		},
-		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadSlot > leave",
 			"reason": "a test seam: a slot still queued when a test resets the document stops watching its element, constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > HeldSlots > holds",
-			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > hold_slots",
-			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > hold_slots > holds",
-			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > give_slot",
-			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > slots_of",
-			"reason": "a test seam, dev and rules builds only: the formal rig reads a lifetime's slots waiting and places held (packages/core/test/browser/formal-rig.ts), linear in the slots waiting"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > lent",
-			"reason": "a test seam, dev and rules builds only: counts a started slot's place out by its label for the formal rig, constant work per slot"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > lent > <anonymous>~db5511",
-			"reason": "a test seam, dev and rules builds only: counts a slot's place back in as it is released, constant work per slot"
 		},
 		{
 			"id": "packages/core/src/runtime/schedule.ts > until_painted",
@@ -3591,10 +3559,6 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > find_same",
 			"reason": "browser only (a live head, and a link's resolved href the node DOM shim does not resolve): one head query, or one pass over the head's links, per sheet place_sheet places; packages/core/test/browser/region-sheets-place.test.ts runs it in three engines (#2583)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-sheets.ts > use_code_sheets > map:0~40ade7",
-			"reason": "browser only: one place_sheet per stylesheet an island file's preloader added, keyed by a live link (not cloneable), constant work each; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#2583)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > place_sheet",
@@ -5610,7 +5574,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > sheets_in_use",
-			"reason": "browser only: walks the connected regions (a module set of live elements, not cloneable) for the sheets and owners in use; linear in them; proven in packages/core/test/browser/head-owner-release.test.ts (#806)"
+			"reason": "browser only: one pass over the head's children to claim island files' late sheets (none when no listed URL waits), then walks the connected regions (a module set of live elements, not cloneable) for the sheets and owners in use; linear in them; proven in packages/core/test/browser/head-owner-release.test.ts (#806) and nav-code-sheet-late-order.test.ts (#3080)"
 		},
 		{
 			"id": "packages/core/src/runtime/head-release.ts > release_head_nodes",
@@ -7179,18 +7143,6 @@
 		{
 			"id": "packages/core/src/runtime/lakes.ts > lake_key",
 			"reason": "browser only: one pass over the page's frozen regions to rank a lake among those sharing its identity, linear in frozen regions (a handful per page); lake-restore-count.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/lakes.ts > keeps_copy",
-			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth; proven in packages/core/test/browser/lake-copy-holes.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/lakes.ts > keep_hole_answer",
-			"reason": "browser only: for each lake around a hole, one query of its kept copy's addressed regions and a clone of the hole's answer per match: lakes around the hole times regions in each copy; proven in packages/core/test/browser/lake-copy-holes.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #keep_answers",
-			"reason": "browser only: after a lake's or hole's answer, each answered hole inside it fills the copies around it: holes inside times the regions in those copies; proven in packages/core/test/browser/lake-copy-holes.test.ts"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > page_reads_claimed > text",
@@ -9797,6 +9749,26 @@
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/live-program.ts > listen_at",
+			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > LiveState > at",
+			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and live-put-back-store.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > show_stored",
+			"reason": "browser only: the live feature, a static live region painting its address's stored answer, one store read per tick or frame, constant work besides the morph; proven in packages/core/test/browser/live-put-back-store.test.ts and live-static-switch-address.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > adopt_baked",
+			"reason": "browser only: the live feature, one attribute read on a static live region's tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > said_live",
+			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/live-program.ts > morph_live",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
@@ -12281,14 +12253,6 @@
 			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > take_back",
-			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
-			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
-		},
-		{
 			"id": "packages/postrender/src/registry.ts > covers > some:0~430331",
 			"reason": "one membership test of a short tag list, constant work per tag; proven in packages/postrender/test/postrender.test.ts (a render stores nothing while an evict by a tag its page carries is out)"
 		},
@@ -12433,12 +12397,100 @@
 			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > listen_at",
-			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
+			"id": "packages/postrender/src/registry.ts > take_back",
+			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > LiveState > painted_at",
-			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and region-orderings.test.ts (#774)"
+			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
+			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~01532a > stale",
+			"reason": "a test seam: a slot still queued when a test resets the document leaves unwatched, constant work per slot"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > HeldSlots > holds",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > hold_slots",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > hold_slots > holds",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > give_slot",
+			"reason": "a test seam, dev and rules builds only: the formal rig holds and gives the downloads line's slots with it (packages/core/test/browser/formal-rig.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > slots_of",
+			"reason": "a test seam, dev and rules builds only: the formal rig reads a lifetime's slots waiting and places held (packages/core/test/browser/formal-rig.ts), linear in the slots waiting"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > lent",
+			"reason": "a test seam, dev and rules builds only: counts a started slot's place out by its label for the formal rig, constant work per slot"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > lent > <anonymous>~db5511",
+			"reason": "a test seam, dev and rules builds only: counts a slot's place back in as it is released, constant work per slot"
+		},
+		{
+			"id": "packages/core/src/runtime/lakes.ts > keeps_copy",
+			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth; proven in packages/core/test/browser/lake-copy-holes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/lakes.ts > keep_hole_answer",
+			"reason": "browser only: for each lake around a hole, one query of its kept copy's addressed regions and a clone of the hole's answer per match: lakes around the hole times regions in each copy; proven in packages/core/test/browser/lake-copy-holes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #keep_answers",
+			"reason": "browser only: after a lake's or hole's answer, each answered hole inside it fills the copies around it: holes inside times the regions in those copies; proven in packages/core/test/browser/lake-copy-holes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > note",
+			"reason": "browser only (a live head and its links): one pass over the URLs an island file's module lists and one over the head's children, once per island file loaded; packages/core/test/browser/nav-code-sheet-own-load.test.ts and nav-code-sheet-shared.test.ts run it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > add_used",
+			"reason": "browser only (a live head and its links): one map read per URL the region's module lists, inside the navigation's sheets_in_use; packages/core/test/browser/nav-code-sheet-own-load.test.ts runs it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > claim",
+			"reason": "browser only (a live head and its links): one pass over the head's children per island file loaded and per read of the page's head while a listed URL waits, claiming the unowned listed ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-watch.test.ts run it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > listed_sheets",
+			"reason": "browser only (a live head and its links): one URL resolve per entry of a module's list (resolved against the page's base, which the node DOM shim does not give); packages/core/test/browser/region-sheets-place.test.ts runs it with every shape in three engines (#3068)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > generateBundle > entry_locations:1~872a42",
+			"reason": "a bundler hook's file-name lookup (this.getFileName on a live plugin context): not replayable; one call per island entry, and test/island-sheets.test.ts measures what it feeds (#3068)"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > island_sheets_unread > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > island_sheets_unread > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > use",
+			"reason": "browser only (a live head and its links): one WeakMap read and write, and one map read per URL the module lists, once per region that runs an island file; packages/core/test/browser/nav-reused-sheet-kept.test.ts runs it in three engines (#3068)"
+		},
+		{
+			"id": "packages/compiler/src/link/island-sheets.ts > island_sheets",
+			"reason": "build time, once per island file of a client build: walks the chunks the file imports, dynamic imports too, each once; proven in packages/compiler/test/island-sheets.test.ts (#3068)"
+		},
+		{
+			"id": "packages/compiler/src/link/island-sheets.ts > add_island_sheets",
+			"reason": "build time, once per client build: one island_sheets and one line split of the file's code per island file; proven in packages/compiler/test/island-sheets.test.ts and island-sheets-build.test.ts (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > say_unread",
+			"reason": "rules tier only (dev and rules builds; production folds it out): one warning for an island file whose sheet list has another shape, constant work; proven in packages/core/test/browser/region-sheets-watch.test.ts (#3080)"
 		}
 	]
 }

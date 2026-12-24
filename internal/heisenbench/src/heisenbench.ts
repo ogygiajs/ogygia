@@ -9,7 +9,16 @@
  *   bench run and its types use the Heisenbench that measures).
  * - otherwise: the installed package.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	symlinkSync
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,7 +56,7 @@ export function heisenbench_cli_file(dir: string): string {
 	return cli;
 }
 
-/** Point `node_modules/@bench/heisenbench` (at the repository root) at `dir`. */
+/** Point `node_modules/@bench/heisenbench` (at the repository root) at `dir`. Safe to call from several processes at once. */
 export function link_heisenbench(dir: string): void {
 	const link = join(REPO_ROOT, 'node_modules', '@bench', 'heisenbench');
 	mkdirSync(dirname(link), { recursive: true });
@@ -57,11 +66,16 @@ export function link_heisenbench(dir: string): void {
 	} catch {
 		stat = null;
 	}
-	if (stat) {
-		if (!stat.isSymbolicLink()) throw new Error(`${link} exists and is not a link`);
-		rmSync(link);
+	if (stat && !stat.isSymbolicLink()) throw new Error(`${link} exists and is not a link`);
+	// @why a delete then a create lets a second process create the link in between (EEXIST), and a reader see no link at all; a rename replaces it in one step (test: processes linking heisenbench at the same moment all succeed)
+	const temporary = `${link}.${process.pid}.${randomBytes(4).toString('hex')}`;
+	symlinkSync(relative(dirname(link), dir), temporary, 'dir');
+	try {
+		renameSync(temporary, link);
+	} catch (error) {
+		rmSync(temporary, { force: true });
+		throw error;
 	}
-	symlinkSync(relative(dirname(link), dir), link, 'dir');
 }
 
 /** Every package with bench files: its directory and its `bench/*.bench.ts` files. */

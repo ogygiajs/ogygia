@@ -1,5 +1,5 @@
 LiveTick, with the planted bug live_url_kept: a static value at another address stays in its visit: it keeps listening at its first address and never listens at the new one, so a refresh of the old address paints over the new region and the new one never updates (#3067)
-It breaks ListensWhereItShows. Main still has this bug: #3067.
+It breaks ListensWhereItShows.
 
 1. It starts.
      ord = [v |-> 0, d |-> 0, addr |-> "none"]
