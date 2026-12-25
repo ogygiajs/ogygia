@@ -198,9 +198,11 @@ const OWN_WARNINGS = {
 	postrender_evict_failed: {
 		text: (a: { what: string }): string => `evict ${a.what} failed at origin`,
 		details: (): string => prose`
-			The backend did not evict after its retries, so copies at origin may stay until their
-			\`ttl\` ends. The edges were still purged and the peers still told; \`evict()\` lists the
-			failure in \`failed\`, with the error beside this message.
+			The backend refused the evict or did not answer within 2 seconds, so copies at origin
+			may stay until their \`ttl\` ends. This server serves none stored before the evict for a
+			day, and other processes may still serve theirs. The edges were still purged and the
+			peers still told; \`evict()\` lists the failure in \`failed\`, with the error beside
+			this message.
 
 			Check the backend's health, then run the same evict again: an evict is safe to repeat.
 		`
