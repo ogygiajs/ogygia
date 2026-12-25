@@ -191,16 +191,20 @@ describe('what the flags plugin writes and reads, and its build errors (ยง4.3, ย
 		]);
 	});
 
-	test('an inventory that is not JSON throws from flagInventory, never reads as empty', () => {
+	test('an inventory that is not JSON fails flagInventory with flags_catalog_unreadable, naming the file', () => {
 		fs.mkdirSync(path.join(root, 'node_modules', '.ogygia'), { recursive: true });
-		fs.writeFileSync(path.join(root, 'node_modules', '.ogygia', 'flags-inventory.json'), '[{');
+		const file = path.join(root, 'node_modules', '.ogygia', 'flags-inventory.json');
+		fs.writeFileSync(file, '[{');
 		vi.spyOn(process, 'cwd').mockReturnValue(root);
-		expect(() => flagInventory()).toThrow(SyntaxError);
+		expect(() => flagInventory()).toThrow(/flags_catalog_unreadable/);
+		expect(() => flagInventory()).toThrow(file);
 	});
 
-	test('a committed catalog snapshot that is not JSON fails the members module in dev', () => {
-		fs.writeFileSync(path.join(root, 'flags.catalog.json'), '{"v":1,');
-		expect(members_load(root, true)).toThrow(SyntaxError);
+	test('a committed catalog snapshot that is not JSON fails the members module in dev with flags_catalog_unreadable, naming the file', () => {
+		const file = path.join(root, 'flags.catalog.json');
+		fs.writeFileSync(file, '{"v":1,');
+		expect(members_load(root, true)).toThrow(/flags_catalog_unreadable/);
+		expect(members_load(root, true)).toThrow(file);
 		expect(members_load(root, false)()).not.toMatch(/snapshot/);
 	});
 
