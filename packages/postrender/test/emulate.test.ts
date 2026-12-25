@@ -462,30 +462,7 @@ describe('an emulator that cannot run as asked', () => {
 		await expect(start('cloudfront')).rejects.toThrow(/a CloudFront edge is/);
 	});
 
-	it("an emulator whose port is taken fails its start, and gives this process's globals back", async () => {
-		const taken = createServer();
-		await new Promise<void>((r) => taken.listen(0, '127.0.0.1', r));
-		const port = (taken.address() as AddressInfo).port;
-		try {
-			await expect(
-				start_emulator(
-					{ profile: 'akamai', edge: akamai_edge(), origin, cert: TEST_EDGE_CERT },
-					port
-				)
-			).rejects.toThrow(/EADDRINUSE/);
-			const next = await start_emulator({
-				profile: 'akamai',
-				edge: akamai_edge(),
-				origin,
-				cert: TEST_EDGE_CERT
-			});
-			await next.close();
-		} finally {
-			await new Promise((r) => taken.close(r));
-		}
-	});
-
-	it('an emulator whose port is taken leaves no server of its own listening', async () => {
+	it("an emulator whose port is taken fails its start, gives this process's globals back, and leaves no server of its own listening", async () => {
 		const made = vi.spyOn(https, 'createServer');
 		const taken = createServer();
 		await new Promise<void>((r) => taken.listen(0, '127.0.0.1', r));
@@ -500,6 +477,13 @@ describe('an emulator that cannot run as asked', () => {
 			const origins = made.mock.results.map((r) => r.value as https.Server);
 			expect(origins).toHaveLength(1);
 			expect(origins.map((s) => s.listening)).toEqual([false]);
+			const next = await start_emulator({
+				profile: 'akamai',
+				edge: akamai_edge(),
+				origin,
+				cert: TEST_EDGE_CERT
+			});
+			await next.close();
 		} finally {
 			made.mockRestore();
 			await new Promise((r) => taken.close(r));

@@ -341,6 +341,27 @@ export async function start_emulator(
 		}
 	})();
 
+	const handle = async (request: Request): Promise<Response> => {
+		const { res, note } = await platform.run(request);
+		const headers = new Headers(res.headers);
+		headers.set(EMULATOR_HEADER, note);
+		return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+	};
+
+	const edge = http.createServer((req, res) => {
+		const url = `http://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`;
+		handle(to_request(req, url))
+			.then((answer) => write_response(res, answer))
+			.catch((error: unknown) => {
+				console.error('emulate: the edge failed', error);
+				if (!res.headersSent) res.writeHead(502);
+				res.end();
+			});
+	});
+	life.defer(() => {
+		for (const server of [edge, origin]) if (server.listening) server.close();
+	});
+
 	const install_api = (): (() => void) => {
 		const g = globalThis as { fetch: typeof fetch };
 		const saved = g.fetch;
@@ -370,26 +391,6 @@ export async function start_emulator(
 		if (in_realm) active = null;
 	});
 
-	const handle = async (request: Request): Promise<Response> => {
-		const { res, note } = await platform.run(request);
-		const headers = new Headers(res.headers);
-		headers.set(EMULATOR_HEADER, note);
-		return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
-	};
-
-	const edge = http.createServer((req, res) => {
-		const url = `http://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`;
-		handle(to_request(req, url))
-			.then((answer) => write_response(res, answer))
-			.catch((error: unknown) => {
-				console.error('emulate: the edge failed', error);
-				if (!res.headersSent) res.writeHead(502);
-				res.end();
-			});
-	});
-	life.defer(() => {
-		for (const server of [edge, origin]) if (server.listening) server.close();
-	});
 	let edge_port: number;
 	try {
 		origin_port = await listening(origin as unknown as http.Server, 0);
