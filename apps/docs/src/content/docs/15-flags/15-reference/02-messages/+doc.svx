@@ -73,5 +73,6 @@ These come from the catalog and split checks, in dev or in CI ([Testing](/docs/f
 | Code | Kind | When |
 | --- | --- | --- |
 | [`flags_catalog_drift`](/e/flags_catalog_drift) | warning | `checkCatalogs` found that your declarations and a vendor's flags disagree. |
+| [`flags_catalog_unreadable`](/e/flags_catalog_unreadable) | error | `flags.catalog.json` (read by the dev server) or the inventory (read by `flagInventory()`) isn't valid JSON. The message names the file. |
 | [`flags_split_moved`](/e/flags_split_moved) | warning | A change would move visitors who already have a variant, without a new `revision`. The dev server warns about it when it starts, comparing against `flags.catalog.json`, and `checkSplit` returns it. |
 | [`flags_metric_untracked`](/e/flags_metric_untracked) | warning | At the end of a dev session, a declared metric no `track` call named. |

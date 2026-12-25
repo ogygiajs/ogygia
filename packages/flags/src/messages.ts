@@ -40,6 +40,22 @@ export const FLAGS_ERRORS = {
 			they are plain, frozen data.
 		`
 	},
+	flags_catalog_unreadable: {
+		text: (a: { file: string; which: 'catalog' | 'inventory'; reason: string }): string =>
+			a.which === 'catalog'
+				? `flags: the committed catalog snapshot ${a.file} is not valid JSON (${a.reason}). Fix it, or write it again from \`await flags.catalog()\`.`
+				: `flags: the inventory ${a.file} is not valid JSON (${a.reason}). Delete it: the flags plugin writes it again at the next dev server or build.`,
+		details: (): string => prose`
+			flags reads two JSON files beside your app. The dev server reads \`flags.catalog.json\`, the
+			catalog snapshot you commit at the app's root, to check the split against it. \`flagInventory()\`
+			reads \`node_modules/.ogygia/flags-inventory.json\`, which the flags plugin writes. One of them
+			could not be read or is not valid JSON, often from a merge conflict or a write cut short.
+
+			For the catalog snapshot, fix the JSON, or write the file again from \`await flags.catalog()\`.
+			For the inventory, delete the file: the flags plugin writes it again at the next dev server or
+			build.
+		`
+	},
 	flags_id_invalid: {
 		text: (a: { id: string }): string =>
 			`flags: the instance id ${JSON.stringify(a.id)} is not a short lowercase id ([a-z0-9-], at most 32 characters).`,

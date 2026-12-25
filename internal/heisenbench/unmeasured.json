@@ -14241,6 +14241,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_catalog_unreadable > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_catalog_unreadable > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/flags/src/messages.ts > FLAGS_ERRORS > flags_id_invalid > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -15073,27 +15081,27 @@
 			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
 		},
 		{
-			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > configureServer",
+			"id": "packages/flags/src/vite.ts > flags > assign:1~ff960a > configureServer",
 			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
 		},
 		{
-			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > configureServer > again",
+			"id": "packages/flags/src/vite.ts > flags > assign:1~ff960a > configureServer > again",
 			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
 		},
 		{
-			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > load",
+			"id": "packages/flags/src/vite.ts > flags > assign:1~ff960a > load",
 			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
 		},
 		{
-			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > load > map:0~8663e8",
+			"id": "packages/flags/src/vite.ts > flags > assign:1~ff960a > load > map:0~8663e8",
 			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
 		},
 		{
-			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > resolveId",
+			"id": "packages/flags/src/vite.ts > flags > assign:1~ff960a > resolveId",
 			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
 		},
 		{
-			"id": "packages/flags/src/vite.ts > flags > assign:1~8d7bbf > transform",
+			"id": "packages/flags/src/vite.ts > flags > assign:1~ff960a > transform",
 			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
 		},
 		{
@@ -15101,8 +15109,8 @@
 			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
 		},
 		{
-			"id": "packages/flags/src/vite.ts > read_catalog_snapshot",
-			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
+			"id": "packages/flags/src/read-json.ts > read_json_file",
+			"reason": "build time and tooling: reads the committed catalog snapshot once per members load on the dev server, and the inventory once per flagInventory() call, never in a request; proven in packages/flags/test/dev-checks.test.ts"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > Unread > constructor",
