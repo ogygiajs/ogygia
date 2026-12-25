@@ -118,11 +118,6 @@ const slot = shared<ModelSlot>({
 	})
 });
 
-/** The request model of the handle made last, or null before any. */
-export function current_model(): HandleModel | null {
-	return slot.current;
-}
-
 /** Core only (hooks.ts): the handle's model becomes the app's, with its registry. */
 export function install_model(model: HandleModel): void {
 	const before = slot.current;
