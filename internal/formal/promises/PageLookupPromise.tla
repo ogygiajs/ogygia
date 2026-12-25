@@ -24,7 +24,7 @@ WaitsOnlyWhenFull(any_waiting, held, max) == any_waiting => held = max
 MissesAtOnce(stuck, was, now, started) ==
     (stuck /\ was = "idle" /\ now # "idle") => (now = "missed" /\ ~started)
 
-\* `outside_page_lookups_stuck`: "lookups miss at once until one ends, or is written off"; #3197: a
+\* `outside_page_lookups_stuck`: "lookups miss at once instead of starting more loads"; #3197: a
 \* lookup already in line when every place becomes stuck misses at once, as a new one does. While
 \* every place is held by a given-up load, no lookup waits.
 NoneWaitsStuck(any_waiting, stuck) == any_waiting => ~stuck

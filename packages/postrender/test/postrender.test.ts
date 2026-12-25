@@ -17,6 +17,7 @@ import {
 	store_get,
 	store_put,
 	store_render,
+	store_hit,
 	enter_flight,
 	type Flight,
 	invalidate,
@@ -716,6 +717,103 @@ describe('postrender/registry', () => {
 		flight.settle({ stored: null });
 		expect(await store_get(runtime, '/p/')).toBeNull();
 		warn.mockRestore();
+	});
+
+	/**
+	 * A store whose evicts hang until `land` resolves (past STORE_POLICY's 2 s, so the take-back is
+	 * given up while its call is still out), and a render of `/p/` that a clear of its tag made stale
+	 * while its put was out: the put lands the page from before the clear, and its take-back is out.
+	 * Fake timers: `done` restores them.
+	 */
+	const given_up_take_back = async () => {
+		vi.useFakeTimers();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const land = Promise.withResolvers<void>();
+		const landing = Promise.withResolvers<void>();
+		const evict = store.evict.bind(store);
+		store.evict = async (key) => {
+			await land.promise;
+			await evict(key);
+		};
+		const put = store.put.bind(store);
+		let first = true;
+		store.put = async (key, entry, options) => {
+			if (first) {
+				first = false;
+				await landing.promise;
+			}
+			await put(key, entry, options);
+		};
+		const runtime = install({ store });
+		const options = { ttl: 60, tags: ['s:t'] };
+		const flight = open('/p/');
+		const write = store_render(runtime, '/p/', page_entry('<html>before</html>'), options, flight);
+		await invalidate_tags(['s:t'], runtime);
+		landing.resolve();
+		await vi.advanceTimersByTimeAsync(2_100); // the take-back's 2 s are up: given up, and said
+		expect(await write).toBe('not-kept');
+		flight.settle({ stored: null });
+		expect(warn.mock.calls.map((c) => String(c[0]))).toContainEqual(
+			expect.stringContaining('postrender_store_failed')
+		);
+		const render = async (html: string) => {
+			const f = open('/p/');
+			const kept = await store_render(runtime, '/p/', page_entry(html), options, f);
+			f.settle({ stored: null });
+			return kept;
+		};
+		const held = async () => {
+			const entry = await store_get(runtime, '/p/');
+			return entry?.kind === 'page' ? entry.html : null;
+		};
+		const landed = async () => {
+			land.resolve();
+			await vi.advanceTimersByTimeAsync(10);
+		};
+		const done = () => {
+			warn.mockRestore();
+			vi.useRealTimers();
+		};
+		return { runtime, render, held, landed, done };
+	};
+
+	it('a page stored after a take-back gives up is not deleted when that take-back lands late', async () => {
+		const rig = await given_up_take_back();
+		try {
+			// a render while the given-up take-back is still out stores nothing (as while any evict of
+			// the page is out): the take-back may land after its write
+			const during = await rig.render('<html>during</html>');
+			await rig.landed();
+			const after_landing = await rig.held();
+			// once it landed, the next render stores, and its page stays
+			const next = await rig.render('<html>next</html>');
+			expect([during, after_landing, next, await rig.held()]).toEqual([
+				'evict-out',
+				null,
+				'kept',
+				'<html>next</html>'
+			]);
+		} finally {
+			rig.done();
+		}
+	});
+
+	it('a GET after a clear is not served the page from before it while that page’s given-up take-back is still out', async () => {
+		const rig = await given_up_take_back();
+		try {
+			const kept_while_out = await rig.held(); // (the store still keeps it)
+			const served_while_out = await store_hit(rig.runtime, '/p/');
+			await rig.landed();
+			const served_after = await store_hit(rig.runtime, '/p/');
+			expect([kept_while_out, served_while_out?.kind ?? null, served_after]).toEqual([
+				'<html>before</html>',
+				null,
+				null
+			]);
+		} finally {
+			rig.done();
+		}
 	});
 
 	it('store failures never throw through store_get/put', async () => {

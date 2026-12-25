@@ -110,27 +110,114 @@ test('a run ends with its exit code, the signal that killed it, or why it could 
 	);
 });
 
+const CLEAN = { code: 0, signal: null };
+
 test('a report with cases is read; none, one that is not JSON, and one with no cases each say what is wrong', () => {
 	const ok = { cases: [{ name: 'n', file: 'f' }] };
-	assert.deepEqual(report_of('r.json', JSON.stringify(ok), ''), { report: ok });
-	assert.deepEqual(report_of('r.json', null, 'Error: boom\n'), {
+	assert.deepEqual(report_of('r.json', JSON.stringify(ok), '', CLEAN), { report: ok });
+	assert.deepEqual(report_of('r.json', null, 'Error: boom\n', CLEAN), {
 		problem: 'it wrote no report, and its error is Error: boom'
 	});
-	assert.deepEqual(report_of('r.json', null, ''), {
+	assert.deepEqual(report_of('r.json', null, '', CLEAN), {
 		problem: 'it wrote no report, and printed no error'
 	});
 	assert.match(
-		(report_of('r.json', '', '') as { problem: string }).problem,
+		(report_of('r.json', '', '', CLEAN) as { problem: string }).problem,
 		/^its report r\.json is not JSON \(/
 	);
 	assert.match(
-		(report_of('r.json', '{"cases": [', '') as { problem: string }).problem,
+		(report_of('r.json', '{"cases": [', '', CLEAN) as { problem: string }).problem,
 		/is not JSON/
 	);
 	for (const text of ['{}', 'null', '[]', '{"cases": []}', '{"cases": {}}'])
 		assert.deepEqual(
-			report_of('r.json', text, ''),
+			report_of('r.json', text, '', CLEAN),
 			{ problem: 'its report r.json has no cases' },
 			text
 		);
+});
+
+test('a report with cases from a run that did not exit 0 is read only when a case in it threw', () => {
+	const ok = { cases: [{ name: 'n', file: 'f', error: null }] };
+	const threw = { cases: [{ name: 'n', file: 'f', error: 'Error: a case threw' }] };
+	const late = 'it failed though no case in its report r.json threw';
+	assert.deepEqual(report_of('r.json', JSON.stringify(ok), '', { code: 0, signal: null }), {
+		report: ok
+	});
+	assert.deepEqual(report_of('r.json', JSON.stringify(ok), '', { code: 1, signal: null }), {
+		problem: late
+	});
+	assert.deepEqual(report_of('r.json', JSON.stringify(ok), '', { code: null, signal: 'SIGKILL' }), {
+		problem: late
+	});
+	assert.deepEqual(report_of('r.json', JSON.stringify(threw), '', { code: 1, signal: null }), {
+		report: threw
+	});
+});
+
+test('a report from a run that failed with no case that threw names the error its log ends with', () => {
+	const ok = JSON.stringify({ cases: [{ name: 'n', file: 'f', error: null }] });
+	assert.deepEqual(
+		report_of('r.json', ok, 'Error: outside any case\n', { code: 1, signal: null }),
+		{
+			problem:
+				'it failed though no case in its report r.json threw, and its error is Error: outside any case'
+		}
+	);
+});
+
+test('a report with a case that is not an object with a text name and file, and an error that is text or null, says which case is malformed', () => {
+	const malformed = [
+		null,
+		1,
+		'n',
+		[],
+		{ name: 'n' },
+		{ file: 'f' },
+		{ name: 1, file: 'f' },
+		{ name: 'n', file: 'f', error: 5 }
+	];
+	for (const c of malformed) {
+		const text = JSON.stringify({ cases: [{ name: 'ok', file: 'f', error: null }, c] });
+		assert.deepEqual(
+			report_of('r.json', text, '', CLEAN),
+			{ problem: `its report r.json has a malformed case at index 1: ${JSON.stringify(c)}` },
+			text
+		);
+	}
+	const fine = {
+		cases: [
+			{ name: 'n', file: 'f' },
+			{ name: 'm', file: 'f', error: null }
+		]
+	};
+	assert.deepEqual(report_of('r.json', JSON.stringify(fine), '', CLEAN), { report: fine });
+});
+
+test('a malformed case is named by its index and a short excerpt, not printed whole', () => {
+	const huge = { name: 5, blob: 'x'.repeat(5_000_000) };
+	const text = JSON.stringify({ cases: [{ name: 'ok', file: 'f' }, huge] });
+	const got = report_of('r.json', text, '', CLEAN);
+	assert.ok('problem' in got, 'the report was read');
+	assert.ok(
+		got.problem.startsWith(
+			'its report r.json has a malformed case at index 1: {"name":5,"blob":"xxx'
+		),
+		got.problem.slice(0, 200)
+	);
+	assert.ok(got.problem.length < 400, `the problem is ${got.problem.length} characters long`);
+	assert.ok(got.problem.endsWith('…'), 'the cut says it is a cut');
+	// A case that fits is printed whole, with no mark of a cut.
+	const small = report_of('r.json', '{"cases":[{"name":5}]}', '', CLEAN);
+	assert.deepEqual(small, {
+		problem: 'its report r.json has a malformed case at index 0: {"name":5}'
+	});
+	// The cut never leaves half of an emoji.
+	const emoji = JSON.stringify({ cases: [{ name: 5, blob: '😀'.repeat(300) }] });
+	const cut = report_of('r.json', emoji, '', CLEAN);
+	assert.ok('problem' in cut);
+	assert.doesNotMatch(
+		cut.problem,
+		/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+	);
 });

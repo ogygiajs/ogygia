@@ -9,7 +9,7 @@ export interface FailedCase {
 
 /** A Heisenbench report, as far as the gate reads it. */
 export type Report = {
-	cases?: { name: string; file: string; error?: string }[];
+	cases?: { name: string; file: string; error?: string | null }[];
 };
 
 /** Every case of `reports` whose run threw (its report carries an `error`). */
@@ -37,9 +37,16 @@ export interface NoReport {
 	log: string;
 }
 
+/** How a process ended: its exit code, or the signal that ended it, or why it could not start. */
+export type Ended = {
+	readonly code: number | null;
+	readonly signal: NodeJS.Signals | null;
+	readonly error?: Error;
+};
+
 /** How a run ended, from its exit code, the signal that killed it, or why it could not start:
  *  `exited 1`, `killed by SIGKILL`, `could not start: spawn x ENOENT`. */
-export function ended_of(e: { code: number | null; signal: string | null; error?: Error }): string {
+export function ended_of(e: Ended): string {
 	if (e.error) return `could not start: ${e.error.message}`;
 	return e.signal ? `killed by ${e.signal}` : `exited ${e.code ?? 1}`;
 }
@@ -54,11 +61,16 @@ export function error_of(log: string): string {
 }
 
 /** The report at `path` (`text`, or `null` when there is none) as the gate reads it, or what is wrong
- *  with it: none written (with the run's error, from its `log`), not JSON, or no cases. */
+ *  with it: none written (with the run's error, from its `log`), not JSON, no cases, a case that is not
+ *  `{ name, file, error? }` (an error is text, or null when the case ran), or written by a
+ *  `run` that failed with no case in it that threw. Heisenbench exits 1 when a case throws, and the
+ *  gate fails on that case; any other failure (a signal, an error outside any case) may have cut the
+ *  report short, so the gate does not read it. */
 export function report_of(
 	path: string,
 	text: string | null,
-	log: string
+	log: string,
+	run: Ended
 ): { report: Report } | { problem: string } {
 	if (text === null) {
 		const error = error_of(log);
@@ -77,7 +89,40 @@ export function report_of(
 	const cases = (report as Report | null)?.cases;
 	if (!Array.isArray(cases) || cases.length === 0)
 		return { problem: `its report ${path} has no cases` };
+	const at = cases.findIndex((c: unknown) => !is_case(c));
+	if (at !== -1)
+		return {
+			problem: `its report ${path} has a malformed case at index ${at}: ${excerpt(JSON.stringify(cases[at]))}`
+		};
+	if (run.code !== 0 && !cases.some((c) => typeof c.error === 'string')) {
+		const error = error_of(log);
+		return {
+			problem: `it failed though no case in its report ${path} threw${error ? `, and its error is ${error}` : ''}`
+		};
+	}
 	return { report: report as Report };
+}
+
+const EXCERPT_LENGTH = 200;
+
+/** The first `EXCERPT_LENGTH` characters of `text`, cut at a whole character, with `…` where it is cut:
+ *  a malformed case may be hundreds of KB, and the problem goes into a message and a link. */
+function excerpt(text: string): string {
+	if (text.length <= EXCERPT_LENGTH) return text;
+	const cut = text.slice(0, EXCERPT_LENGTH);
+	return `${/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut}…`;
+}
+
+/** Whether `c` is a case the gate can read: a text `name` and `file`, and an `error` that is text,
+ *  null or absent. */
+function is_case(c: unknown): c is NonNullable<Report['cases']>[number] {
+	if (typeof c !== 'object' || c === null) return false;
+	const { name, file, error } = c as Record<string, unknown>;
+	return (
+		typeof name === 'string' &&
+		typeof file === 'string' &&
+		(error === undefined || error === null || typeof error === 'string')
+	);
 }
 
 /** The gate's lines for the bench files that left no report it can read: '' when every one did. */

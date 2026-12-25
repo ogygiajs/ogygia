@@ -74,6 +74,7 @@ GivesUp(c) ==
             /\ UNCHANGED <<load, aborted, held>>
        ELSE IF Bug("deadline_frees_place")
        THEN LET h == HandOn([look EXCEPT ![c] = "gave_up"], [load EXCEPT ![c] = "given_up"]) IN
+            /\ look' = [look EXCEPT ![c] = "gave_up"]
             /\ look' = h.look
             /\ load' = h.load
             /\ line' = h.line
