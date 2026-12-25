@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { MapChain } from '../map-chain.ts';
 import { strip_id, type Program } from '../program.ts';
 import { is_generated_specifier } from '../virtual/table.ts';
 
@@ -44,7 +45,8 @@ export function island_sourcemaps_plugin(deps: {
 		transform(code, id) {
 			const bare = strip_id(id);
 			if (!is_island_path(bare)) return null;
-			if (bare.includes('/wrapper/')) return { code, map: { mappings: '' } };
+			if (bare.includes('/wrapper/'))
+				return { code, map: new MapChain().result(program().registry.get(bare)?.hostPath ?? bare) };
 			let map: {
 				version: number;
 				mappings: string;
