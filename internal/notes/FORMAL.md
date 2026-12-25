@@ -387,8 +387,8 @@ state graph, and after each step compares what the code shows with the design's 
 | DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                               | 169    | 845   | 4432   | 644   |
 | ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                       | 2186   | 3206  | 4677   | 1319  |
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure                 | 898    | 1888  | 3365   | 1184  |
-| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                            | 1293   | 2382  | 4423   | 1113  |
-| TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source              | 13871  | 35322 | 84416  | 25252 |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear or post                                    | 3278   | 6277  | 11975  | 3174  |
+| TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source              | 22281  | 55086 | 128480 | 39313 |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                       | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                                  | 2041   | 8762  | 42122  | 14913 |
 | PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                            | 2573   | 9434  | 28126  | 11974 |
@@ -504,19 +504,23 @@ formal area (its `turbo.json`).
 
 The stored page's rig, StoredPage, runs in Node in postrender's own tests: the code it walks is
 postrender's server half (`page`, `response` and `done` in `packages/postrender/src/server.ts`), with
-the page's flight, `store_render`, the self-evict outbox and `invalidate` in
-`packages/postrender/src/registry.ts`. Each walk installs a fresh store of the rig's own. Every call
+the page's flight, `store_render`, its guards and `store_hit`, the self-evict outbox, `self_evict`
+and `invalidate` in `packages/postrender/src/registry.ts`. Each walk installs a fresh store of the rig's own. Every call
 it gets for the page is held: the rig lands it (a get reads, a put writes, an evict deletes) and
 answers it later, each at the design's own step, so a get can read before a take-back lands and
 answer after it; calls for any other key (the deploy check's build marker) answer at once. A
 request's render waits on a gate the rig opens at the design's step and renders the version the
-clears started so far make. After each step it compares the store calls the code sent (by request
-or clear, and by kind), where each request stands (asking the store, waiting, rendering, writing),
-how each was answered (the `x-ogygia-postrender` header and the version it got), what the store
-keeps, the clears answered, and any warning. Its walks (about 1 s) run in postrender's `check` on
-every pull request, which reads the formal area (its `turbo.json`); its forks and its walks told
-apart (`formal-stored-page-forks.test.ts`, `formal-stored-page-apart.test.ts`, about 2 s) run in the
-`formal-rig` job's first part.
+clears and posts started so far make. Timers and the wall clock are fake, and each step is a
+millisecond after the last, so a page rendered after a doubt is stamped after it, as on a real
+clock. The rig runs the outbox's deadline for a post's evict only at the design's give-up (the post's evict is sent 1 ms before anything after it,
+so a stale render's take-back in the same outbox is not given up with it), and then the
+`postrender_store_failed` it says is expected. After each step it compares the store calls the code
+sent (by request, or clear or post, and by kind), where each request stands (asking the store,
+waiting, rendering, writing), how each was answered (the `x-ogygia-postrender` header and the
+version it got), what the store keeps, the clears and posts answered, and any other warning. Its
+walks (about 15 s) run in postrender's `check` on every pull request, which reads the formal area
+(its `turbo.json`); its forks and its walks told apart (`formal-stored-page-forks.test.ts`,
+`formal-stored-page-apart.test.ts`, about 15 s) run in the `formal-rig` job's first part.
 
 The tag index's rig, TagIndex, runs in Node beside StoredPage's: the code it walks is postrender's
 server half and its clears by source (`invalidate_tags` in `packages/postrender/src/registry.ts`,
@@ -537,15 +541,23 @@ no `DEL` of its pages) passes the rig (known limit,
 [#3088](https://github.com/ogygiajs/ogygia/issues/3088); the real-server lane in
 `postrender.test.ts` runs the text). A GET's render waits on a gate the rig opens at the design's
 step; it reads the source the design picks, at the version the clears of it started so far make,
-and notes that source's receipt as a source's wrapper does. After each step it compares where the
+and notes that source's receipt as a source's wrapper does. Timers and the wall clock are fake:
+each step is a millisecond after the last; a take-back refused is refused on each of the
+self-evict's 3 tries, the clock moved past each wait between them; and a held page's TTL passes as
+the next timer, the oldest hold's, with the rig dropping the page from its store as the store's
+own expiry would. After each step it compares where the
 GET stands and the call it has out, a failed put's take-back out after it, each clear's take and whether the clear answered, the source
 and version the GET rendered and was answered with (the `x-ogygia-postrender` header), what the
-store keeps, which sources' tag sets hold the page, and any warning but `postrender_store_failed`
-(a failed put says it). Its walks (about 60 s) run in postrender's `check` on every pull request;
+store keeps, which sources' tag sets hold the page, with no GET or take-back out whether a page is
+held (a guard doubts a copy, through the test-only `doubt_for_tests`), and any warning but
+`postrender_store_failed` (a failed put says it). Its walks (about 75 s) run in postrender's `check`
+on every pull request;
 its forks and its walks told apart (`formal-tag-index-forks.test.ts`,
-`formal-tag-index-apart.test.ts`, about 25 s) run in the `formal-rig` job's first part with
+`formal-tag-index-apart.test.ts`, about 120 s) run in the `formal-rig` job's first part with
 StoredPage's. `publish_unanswered` and `back_unanswered` are `unseen`: each only takes an answer
-away, and the rig's own walks compare every clear's answer and the GET's at every step. Its `today`
+away, and the rig's own walks compare every clear's answer and the GET's at every step. So is
+`no_deadline`: it only takes the TTL's step away, and the rig's own walks compare at every such step
+that the code lets the held page go. Its `today`
 holds one bug of main, walked planted: `old_tags_kept` (below).
 
 The content collection's rig, ContentCollection, runs in Node in the content package's own tests:
@@ -2321,32 +2333,43 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 
 - **StoredPage** (`designs/StoredPage.tla`, from the postrender docs, `12-postrender/04-invalidate`
   and `12-postrender/07-debug`): one stored page, asked for by two GETs while an editor clears it
-  once, over a store that answers each call in two steps (it lands, then its answer comes back), so
-  calls land and answer in any order, because the store contract promises no order. A GET asks the store; a copy is served unless a stale render's
-  take-back of it is out; a miss joins the page's render in flight or opens it. A render puts its
-  page and, once the put answers, serves its joiners. A clear ends the render in flight at once (the
-  joiners are let go, and the first opens a new flight the other joins), then evicts and answers. A
-  stale render that has not put goes to its visitor and is stored nowhere; one whose put was out
-  takes its page back out once the put answers. Each request's store calls and render are owed, and
-  so is the clear's evict. It says a GET that came after a clear answered never gets the page from
-  before it (`NotBefore`), once nothing is out no page from before the last clear is kept
+  or a form posts to it, once, over a store that answers each call in two steps (it lands, then its
+  answer comes back), so calls land and answer in any order, because the store contract promises no
+  order. A GET asks the store; a copy is served unless a guard doubts it: its version is at or
+  before the newest a guard doubts when the get was sent or when it answered. A miss joins the
+  page's render in flight or opens it. A render puts its page and, once the put answers, serves its
+  joiners. A clear ends the render in flight at once (the joiners are let go, and the first opens a
+  new flight the other joins), then evicts and answers. A stale render that has not put goes to its
+  visitor and is stored nowhere; one whose put was out takes its page back out once the put
+  answers, and while its write or take-back is out it doubts its own version and every older one.
+  A post does what a clear does, through the self-evict outbox: the outbox may give its evict up at
+  its deadline while it is still out, and the post answers then; from the give-up until the evict
+  lands, every version before the post is doubted. A GET during a clear's or a post's evict, before
+  it answers, may get either copy. A version after a doubt came from a render that started after
+  it, so it is served. Each request's store calls and render are owed, and so is the clear's or
+  the post's evict. It says a GET that came after a clear or a post answered never gets the page
+  from before it (`NotBefore`), once nothing is out no page from before the last clear is kept
   (`NotKept`), nothing waits on a render a clear ended (`LetGo`), one render of each version is out
   at a time (`Once`), the render after a clear, once it stored, is what the store keeps once
-  nothing is out (`Stored`), and every request is answered (`Answered`). 1293 states, eight planted
-  bugs. `today`
-  is empty. Two were main's until fixed: a hit was held against a take-back only when the store
-  answered the get, so on a store that answers out of order a GET after a clear could be served the
-  stale write it read before the take-back landed (`retract_checked_late`, #2920); and a new
-  render's put went while an evict of its page was out (a clear's, or a stale render's take-back),
-  so that evict could delete the new page, or the stale write land over it (`put_during_evict`,
-  #2921). Now a get misses when a take-back was out when it was sent or when it answered, and a
-  render that ends while an evict of its page is out stores nothing: it goes to its visitor, its
-  joiners render for themselves, and the next render stores (registry.ts `taking`, which also holds
-  evicts by prefix, by tag and of posts). It does not say:
+  nothing is out (`Stored`), and every request is answered (`Answered`). 3278 states, nine planted
+  bugs. `today` is empty. Three were main's until fixed: a post's evict that the outbox gave up
+  while it was still out doubted nothing, so the redirect's GET after the post was served the page
+  from before it (`post_not_retracting`, [#3200](https://github.com/ogygiajs/ogygia/issues/3200)); a
+  hit was held against a take-back only when the store answered the get, so on a store that answers
+  out of order a GET after a clear could be served the stale write it read before the take-back
+  landed (`retract_checked_late`, #2920); and a new render's put went while an evict of its page was
+  out (a clear's, or a stale render's take-back), so that evict could delete the new page, or the
+  stale write land over it (`put_during_evict`, #2921). Now a store effect the store has not
+  confirmed is a guard (registry.ts): no render stores under it while a call of it may still land,
+  and a GET is held to its doubt when the get is sent and when it answers. It does not say:
   refusals (a personal read, a non-200, streamed promises), the build label and the TTL, hosts,
-  clears by prefix or source (each drops this page's flight as a path does), posts' self-evict (the
-  same outbox), the edges' purges, the deploy check (DeployThaw), the store failing, a take-back the
-  outbox gives up (Outbox), HEAD requests, 304s and stitched pages.
+  clears by prefix or source (each drops this page's flight as a path does), a clear and a post out
+  at once (each is a guard of its own), the outbox's retries before its deadline (Outbox), a post's
+  evict given up after it landed or refused on every try, and a clear the store refused (each
+  doubts as a give-up does: `store-guards.test.ts`), a take-back refused on every try and the TTL
+  that ends a guard whose call never answers (TagIndex), a flight that settles before its put
+  answers (`store-guards.test.ts`), the edges' purges, the deploy check (DeployThaw), the store
+  failing, HEAD requests, 304s and stitched pages.
 - **TagIndex** (`designs/TagIndex.tla`, from the postrender docs, `12-postrender/04-invalidate`
   and `12-postrender/05-stores`, and AGENTS.md): the tag index of one stored page, asked for by GETs
   one after another while an editor publishes data sources (clears by source, each one tag), over
@@ -2357,39 +2380,50 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   its source, ends every render in flight, and sends one take of its tag (every page filed under it
   deleted, then the set); it answers once the take answers. A render a clear ended, or one that
   ends while a clear of its source is out, is stored nowhere; any other puts its page, filed under
-  its source and no other. A put answers, or fails before it landed, between its parts, or after. A render a clear
-  ended while its put was out takes its page back out once the put answers or fails; a put that
-  fails for a render no clear ended is answered at once and its page taken back out after, and a
-  render that ends while that take-back is out stores nothing. StoredPage is
-  one page against clears by path, with GETs at once and the store's order of a get against a
-  take-back; this design is what the tag index adds: which source a page is filed under, a put that
-  fails after it landed, and two clears of sources at once. It says a GET that came after a clear
-  by source answered is never answered with the page from before it (`NotBefore`), once nothing is
-  out the store keeps no page that read a source a clear has since replaced (`NotKept`), a stored
-  page is filed under the source it read (`Filed`), a page is filed only under the source its
-  stored render read (`OnlyItsPages`), every GET is answered (`Answered`) and every clear answers
-  (`Settles`). 12567 states, nine planted bugs. One is main's, in `today`: a put
-  files the page under its sources and leaves it in the sets of the sources an earlier render read,
-  so a clear of a source the stored page no longer reads clears it (`old_tags_kept`, the docs'
-  "exactly", [#3086](https://github.com/ogygiajs/ogygia/issues/3086); the Workers KV store keeps an
-  earlier render's tag keys until they expire, as the docs say). Two were main's until fixed: a
-  failed put of a stale render kept its page (`failed_put_kept`,
-  [#3083](https://github.com/ogygiajs/ogygia/issues/3083)), and the Workers KV store wrote the page
-  before its tag keys (`page_before_tags`, [#3084](https://github.com/ogygiajs/ogygia/issues/3084)).
-  It does not say: GETs at
-  once (StoredPage), clears by path or prefix, a render that reads two sources, the build's tag
-  (DeployThaw), the edges' purges, expiry (`kv-tag-sets.test.ts`), a take that fails, the Workers
-  KV store's take (a list of its tag's keys, then a delete per page: a put between them is a page
-  the take does not see) and a take between a KV put's two parts, the memory store (its index is
-  rebuilt on every put), replicas (a clear stops the renders of its own process alone), and the
-  self-evict's retries (Outbox), nor a failed put's take-back that fails or is given up: in the code
-  its page stays stored after 3 tries, as a stale render's does, and is said with
-  `postrender_store_failed`; the KV store writes tag keys first, so that page is still reached by a
-  clear of its source (`postrender-sources-and-adapters.test.ts`, the store too far down to take
-  the page back out). A take-back the self-evict gives up on (3 tries within 2 s) leaves
-  the page from before the clear stored until its TTL, which breaks `NotKept` as `failed_put_kept`
-  does; it is said with `postrender_store_failed`, whose details say "an evict may leave a page
-  stored until it expires", once per failing streak of the store.
+  its source and no other. A put answers, or fails before it landed, between its parts, or after. A
+  render a clear ended while its put was out takes its page back out once the put answers or fails;
+  a put that fails for a render no clear ended is answered at once and its page taken back out
+  after, and a render that ends while that take-back is out stores nothing. A stale render's
+  take-back may be refused on every try (one step for the self-evict's 3): the page from before the
+  clear may stay stored, so it is held (its guard doubts it: a GET that finds it misses) until its
+  TTL passes and the store has dropped it. Nothing of it is out, so a render then stores its own,
+  newer page, which is served. Each refused take-back is a hold of its own; the oldest's TTL passes
+  first. StoredPage is one page against clears by path, with GETs at once and the store's order of
+  a get against a take-back; this design is what the tag index adds: which source a page is filed
+  under, a put that fails after it landed, two clears of sources at once, and a page held past a
+  refused take-back. It says a GET that came after a clear by source answered is never answered
+  with the page from before it (`NotBefore`), once nothing is out the store keeps no page that read
+  a source a clear has since replaced (`NotKept`), a stored page not held is filed under the source
+  it read (`Filed`), a page not held is filed only under the source its stored render read
+  (`OnlyItsPages`), every GET is answered (`Answered`), every clear answers (`Settles`), and a held
+  page is let go (`HeldLetGo`: "A stored page is cleared after `ttl` seconds, whatever happens").
+  19875 states, eleven planted bugs. One is main's, in `today`: a put files the page under its
+  sources and leaves it in the sets of the sources an earlier render read, so a clear of a source
+  the stored page no longer reads clears it (`old_tags_kept`, the docs' "exactly",
+  [#3086](https://github.com/ogygiajs/ogygia/issues/3086); the Workers KV store keeps an earlier
+  render's tag keys until they expire, as the docs say). Four were main's until fixed: a failed put
+  of a stale render kept its page (`failed_put_kept`,
+  [#3083](https://github.com/ogygiajs/ogygia/issues/3083)); the Workers KV store wrote the page
+  before its tag keys (`page_before_tags`, [#3084](https://github.com/ogygiajs/ogygia/issues/3084));
+  a stale render's take-back refused on every try held nothing, so a GET after the clear answered
+  was served the page from before it until its TTL (`refused_served`,
+  [#3201](https://github.com/ogygiajs/ogygia/issues/3201)); and a hold had no end but the store's
+  answer, so a store that never answers held the page from every render for ever (`no_deadline`,
+  [#3202](https://github.com/ogygiajs/ogygia/issues/3202)). It does not say: GETs at once
+  (StoredPage), clears by path or prefix, a render that reads two sources, the build's tag
+  (DeployThaw), the edges' purges, expiry but a held page's (`kv-tag-sets.test.ts`), a held page's
+  TTL passing while a call is out (the code gives each call up within 2 s), a take that fails, the
+  Workers KV store's take (a list of its tag's keys, then a delete per page: a put between them is
+  a page the take does not see) and a take between a KV put's two parts, the memory store (its index
+  is rebuilt on every put), replicas (a clear stops the renders of its own process alone; another
+  process sharing the store may serve a held page until its TTL, and a held page filed under a newer
+  render's source is one its clear misses, no worse), the self-evict's retries one by one (Outbox),
+  a take-back refused after it landed, a clear's take letting a held page go, and a flight that
+  settles before its put answers (`store-guards.test.ts`), nor a failed put's take-back that fails
+  or is given up: in the code its page stays stored after 3 tries and is said with
+  `postrender_store_failed`; that page is the render's own, fresh, and the KV store writes tag keys
+  first, so it is still reached by a clear of its source (`postrender-sources-and-adapters.test.ts`,
+  the store too far down to take the page back out).
 
 ## Decisions
 

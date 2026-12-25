@@ -3524,7 +3524,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'StoredPage',
 		code: ['packages/postrender/src/server.ts', 'packages/postrender/src/registry.ts'],
-		states: 1293,
+		states: 3278,
 		constants: { MaxReqs: '2', MaxClears: '1' },
 		invariants: ['NotBefore', 'NotKept', 'LetGo', 'Once', 'Stored'],
 		properties: [],
@@ -3569,6 +3569,11 @@ export const MODELS: readonly Model[] = [
 				name: 'join_unwoken',
 				breaks: 'Answered',
 				what: 'a render that stored its page never answers the requests that joined it'
+			},
+			{
+				name: 'post_not_retracting',
+				breaks: 'NotBefore',
+				what: "a post's evict that the outbox gave up while it was still out doubts nothing, so the post answers and the redirect's GET is served the page from before the post (#3200)"
 			}
 		],
 		today: [],
@@ -3588,11 +3593,11 @@ export const MODELS: readonly Model[] = [
 			'packages/postrender/src/adapters/tag-index.ts',
 			'packages/postrender/src/adapters/cloudflare-kv.ts'
 		],
-		states: 12567,
+		states: 19875,
 		constants: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
 		invariants: ['NotBefore', 'NotKept', 'Filed', 'OnlyItsPages'],
 		properties: [],
-		liveness: ['Answered', 'Settles'],
+		liveness: ['Answered', 'Settles', 'HeldLetGo'],
 		bugs: [
 			{
 				name: 'failed_put_kept',
@@ -3638,6 +3643,16 @@ export const MODELS: readonly Model[] = [
 				name: 'back_unanswered',
 				breaks: 'Answered',
 				what: "a render's take-back never answers, so the GET that rendered it is never answered"
+			},
+			{
+				name: 'refused_served',
+				breaks: 'NotBefore',
+				what: "a stale render's take-back the store refuses on every try holds nothing, so a GET after the clear answered is served the page from before it until its TTL (#3201)"
+			},
+			{
+				name: 'no_deadline',
+				breaks: 'HeldLetGo',
+				what: 'a page held after its take-back was refused is held for ever, past its TTL, so it is never stored again in this process while the store keeps not confirming (#3202)'
 			}
 		],
 		today: [
@@ -3656,7 +3671,9 @@ export const MODELS: readonly Model[] = [
 				publish_unanswered:
 					"it only takes the clear's answer away; the rig's own walks compare every clear's answer at every step",
 				back_unanswered:
-					"it only takes the take-back's answer away; the rig's own walks compare the GET's answer at every step"
+					"it only takes the take-back's answer away; the rig's own walks compare the GET's answer at every step",
+				no_deadline:
+					"it only takes the TTL's step away; the rig's own walks compare at every expires step that the code lets the held page go"
 			}
 		}
 	},

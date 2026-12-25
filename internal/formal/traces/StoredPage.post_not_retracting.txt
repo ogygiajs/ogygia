@@ -1,0 +1,92 @@
+StoredPage, with the planted bug post_not_retracting: a post's evict that the outbox gave up while it was still out doubts nothing, so the post answers and the redirect's GET is served the page from before the post (#3200)
+It breaks NotBefore.
+
+1. It starts.
+     epoch = 0
+     snap = <<-1, -1>>
+     on = <<0, 0>>
+     ck = "clear"
+     ph = <<"idle", "idle">>
+     cleared = 0
+     ep = <<0, 0>>
+     fl = 0
+     kept = -1
+     stale = <<FALSE, FALSE>>
+     got = <<-1, -1>>
+     cph = "idle"
+     via = <<"none", "none">>
+     held = -1
+     tainted = <<-1, -1>>
+     since = <<0, 0>>
+     call = <<"none", "none">>
+2. Get.
+     ph: <<"idle", "idle">>
+       -> <<"get", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+3. Owed by.
+     call: <<"sent", "none">>
+       -> <<"landed", "none">>
+4. Owed by.
+     ph: <<"get", "idle">>
+       -> <<"render", "idle">>
+     fl: 0
+       -> 1
+     call: <<"landed", "none">>
+       -> <<"none", "none">>
+5. Owed by.
+     ph: <<"render", "idle">>
+       -> <<"put", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+6. Owed by.
+     held: -1
+       -> 0
+     call: <<"sent", "none">>
+       -> <<"landed", "none">>
+7. Owed by.
+     ph: <<"put", "idle">>
+       -> <<"done", "idle">>
+     fl: 1
+       -> 0
+     kept: -1
+       -> 0
+     got: <<-1, -1>>
+       -> <<0, -1>>
+     via: <<"none", "none">>
+       -> <<"stored", "none">>
+     call: <<"landed", "none">>
+       -> <<"none", "none">>
+8. Clear.
+     epoch: 0
+       -> 1
+     ck: "clear"
+       -> "post"
+     cph: "idle"
+       -> "sent"
+9. Owed by.
+     cleared: 0
+       -> 1
+     cph: "sent"
+       -> "gone"
+10. Get.
+     ph: <<"done", "idle">>
+       -> <<"done", "get">>
+     since: <<0, 0>>
+       -> <<0, 1>>
+     call: <<"none", "none">>
+       -> <<"none", "sent">>
+11. Owed by.
+     snap: <<-1, -1>>
+       -> <<-1, 0>>
+     call: <<"none", "sent">>
+       -> <<"none", "landed">>
+12. Owed by.
+     ph: <<"done", "get">>
+       -> <<"done", "done">>
+     got: <<0, -1>>
+       -> <<0, 0>>
+     via: <<"stored", "none">>
+       -> <<"stored", "hit">>
+     call: <<"none", "landed">>
+       -> <<"none", "none">>

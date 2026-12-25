@@ -3,12 +3,14 @@
 \* postrender docs (apps/docs/src/content/docs/12-postrender: 04-invalidate, 07-debug), with no
 \* mechanism. A request is answered with a version of the page: the stored copy, the render it
 \* joined, or its own render. A clear names the page: what it takes out is the page as it was
-\* before it.
+\* before it. A post to the page (a form action that succeeded) is a clear of it.
 EXTENDS Prelude
 
 \* "Clearing takes the page out of the store and purges it at every CDN edge you configured, and
-\* the next request renders it again and stores the new version." A request that came after a
-\* clear answered is never answered with the page from before that clear.
+\* the next request renders it again and stores the new version." And for a post: "A form action
+\* that succeeds clears its page from the store ... The response waits for it, so the `GET` that
+\* follows a form's redirect gets the new page." A request that came after a clear or a post
+\* answered is never answered with the page from before it.
 NotBefore(answered, page, came) == answered => page >= came
 
 \* "Clearing takes the page out of the store". Clears during a render: "Postrender doesn't store that

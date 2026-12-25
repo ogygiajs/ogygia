@@ -5,6 +5,7 @@ It breaks NotBefore.
      epoch = 0
      snap = <<-1, -1>>
      on = <<0, 0>>
+     ck = "clear"
      ph = <<"idle", "idle">>
      cleared = 0
      ep = <<0, 0>>
@@ -15,7 +16,7 @@ It breaks NotBefore.
      cph = "idle"
      via = <<"none", "none">>
      held = -1
-     tainted = <<FALSE, FALSE>>
+     tainted = <<-1, -1>>
      since = <<0, 0>>
      call = <<"none", "none">>
 2. Get.
@@ -38,67 +39,61 @@ It breaks NotBefore.
        -> <<"put", "idle">>
      call: <<"none", "none">>
        -> <<"sent", "none">>
-6. Clear.
-     epoch: 0
-       -> 1
-     fl: 1
-       -> 0
-     stale: <<FALSE, FALSE>>
-       -> <<TRUE, FALSE>>
-     cph: "idle"
-       -> "sent"
-7. Owed by.
-     cph: "sent"
-       -> "landed"
-8. Owed by.
-     cleared: 0
-       -> 1
-     cph: "landed"
-       -> "idle"
-9. Get.
-     ph: <<"put", "idle">>
-       -> <<"put", "get">>
-     tainted: <<FALSE, FALSE>>
-       -> <<FALSE, TRUE>>
-     since: <<0, 0>>
-       -> <<0, 1>>
-     call: <<"sent", "none">>
-       -> <<"sent", "sent">>
-10. Owed by.
+6. Owed by.
      held: -1
        -> 0
-     call: <<"sent", "sent">>
-       -> <<"landed", "sent">>
-11. Owed by.
-     ph: <<"put", "get">>
-       -> <<"evict", "get">>
-     call: <<"landed", "sent">>
-       -> <<"sent", "sent">>
-12. Owed by.
-     snap: <<-1, -1>>
-       -> <<-1, 0>>
-     call: <<"sent", "sent">>
-       -> <<"sent", "landed">>
-13. Owed by.
-     held: 0
-       -> -1
-     call: <<"sent", "landed">>
-       -> <<"landed", "landed">>
-14. Owed by.
-     ph: <<"evict", "get">>
-       -> <<"done", "get">>
+     call: <<"sent", "none">>
+       -> <<"landed", "none">>
+7. Owed by.
+     ph: <<"put", "idle">>
+       -> <<"done", "idle">>
+     fl: 1
+       -> 0
+     kept: -1
+       -> 0
      got: <<-1, -1>>
        -> <<0, -1>>
      via: <<"none", "none">>
-       -> <<"fresh", "none">>
-     call: <<"landed", "landed">>
+       -> <<"stored", "none">>
+     call: <<"landed", "none">>
+       -> <<"none", "none">>
+8. Clear.
+     epoch: 0
+       -> 1
+     ck: "clear"
+       -> "post"
+     cph: "idle"
+       -> "sent"
+9. Owed by.
+     cleared: 0
+       -> 1
+     cph: "sent"
+       -> "gone"
+10. Get.
+     ph: <<"done", "idle">>
+       -> <<"done", "get">>
+     tainted: <<-1, -1>>
+       -> <<-1, 0>>
+     since: <<0, 0>>
+       -> <<0, 1>>
+     call: <<"none", "none">>
+       -> <<"none", "sent">>
+11. Owed by.
+     snap: <<-1, -1>>
+       -> <<-1, 0>>
+     call: <<"none", "sent">>
        -> <<"none", "landed">>
-15. Owed by.
+12. Owed by.
+     cph: "gone"
+       -> "idle"
+     held: 0
+       -> -1
+13. Owed by.
      ph: <<"done", "get">>
        -> <<"done", "done">>
      got: <<0, -1>>
        -> <<0, 0>>
-     via: <<"fresh", "none">>
-       -> <<"fresh", "hit">>
+     via: <<"stored", "none">>
+       -> <<"stored", "hit">>
      call: <<"none", "landed">>
        -> <<"none", "none">>

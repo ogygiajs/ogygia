@@ -17,6 +17,7 @@ It breaks OnlyItsPages. Main still has this bug: #3086.
      page = [tag |-> "none", v |-> 0]
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
+     held = {}
      ptag = <<"none", "none">>
 2. Miss.
      rph: "idle"
@@ -30,35 +31,49 @@ It breaks OnlyItsPages. Main still has this bug: #3086.
        -> "sent"
      rph: "render"
        -> "put"
-4. Owed by.
+4. Publish.
+     rstale: FALSE
+       -> TRUE
+     pph: <<"idle", "idle">>
+       -> <<"sent", "idle">>
+     pv: <<0, 0>>
+       -> <<1, 0>>
+     npubs: 0
+       -> 1
+     ver: [t1 |-> 0, t2 |-> 0]
+       -> [t1 |-> 1, t2 |-> 0]
+     ptag: <<"none", "none">>
+       -> <<"t1", "none">>
+5. Owed by.
      rcall: "sent"
        -> "half"
      idx: [t1 |-> FALSE, t2 |-> FALSE]
        -> [t1 |-> TRUE, t2 |-> FALSE]
-5. Owed by.
+6. Owed by.
      rcall: "half"
-       -> "none"
-     bph: "none"
        -> "sent"
      rph: "put"
+       -> "back"
+7. Owed by.
+     rcall: "sent"
+       -> "none"
+     rstale: TRUE
+       -> FALSE
+     rph: "back"
        -> "idle"
      rtag: "t1"
        -> "none"
      ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
        -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
-6. Miss.
+     held: {}
+       -> {[tag |-> "t1", v |-> 0, g |-> 1]}
+8. Miss.
      rph: "idle"
        -> "render"
      rtag: "none"
        -> "t2"
      gets: 1
        -> 2
-7. Owed by.
-     bph: "sent"
-       -> "landed"
-8. Owed by.
-     bph: "landed"
-       -> "none"
 9. Owed by.
      rcall: "none"
        -> "sent"

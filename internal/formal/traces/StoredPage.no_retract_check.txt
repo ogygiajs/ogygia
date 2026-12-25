@@ -5,6 +5,7 @@ It breaks NotBefore.
      epoch = 0
      snap = <<-1, -1>>
      on = <<0, 0>>
+     ck = "clear"
      ph = <<"idle", "idle">>
      cleared = 0
      ep = <<0, 0>>
@@ -15,7 +16,7 @@ It breaks NotBefore.
      cph = "idle"
      via = <<"none", "none">>
      held = -1
-     tainted = <<FALSE, FALSE>>
+     tainted = <<-1, -1>>
      since = <<0, 0>>
      call = <<"none", "none">>
 2. Get.
@@ -41,6 +42,8 @@ It breaks NotBefore.
 6. Clear.
      epoch: 0
        -> 1
+     ck: "clear"
+       -> "post"
      fl: 1
        -> 0
      stale: <<FALSE, FALSE>>
@@ -48,33 +51,30 @@ It breaks NotBefore.
      cph: "idle"
        -> "sent"
 7. Owed by.
-     cph: "sent"
-       -> "landed"
-8. Owed by.
      cleared: 0
        -> 1
-     cph: "landed"
-       -> "idle"
-9. Get.
+     cph: "sent"
+       -> "gone"
+8. Get.
      ph: <<"put", "idle">>
        -> <<"put", "get">>
-     tainted: <<FALSE, FALSE>>
-       -> <<FALSE, TRUE>>
+     tainted: <<-1, -1>>
+       -> <<-1, 0>>
      since: <<0, 0>>
        -> <<0, 1>>
      call: <<"sent", "none">>
        -> <<"sent", "sent">>
-10. Owed by.
+9. Owed by.
      held: -1
        -> 0
      call: <<"sent", "sent">>
        -> <<"landed", "sent">>
-11. Owed by.
+10. Owed by.
      snap: <<-1, -1>>
        -> <<-1, 0>>
      call: <<"landed", "sent">>
        -> <<"landed", "landed">>
-12. Owed by.
+11. Owed by.
      ph: <<"put", "get">>
        -> <<"put", "done">>
      got: <<-1, -1>>

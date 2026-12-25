@@ -32,4 +32,9 @@ Answered(s) == s = "idle"
 \* "A wait never hangs". A clear that started answers.
 Out(s) == s \in {"sent", "landed"}
 Settled(s) == s = "done"
+
+\* "A stored page is cleared after `ttl` seconds, whatever happens." A page held back from GETs
+\* while the store has not confirmed it gone is let go once its TTL passes.
+Holding(held) == held # {}
+Cleared(held) == held = {}
 ====

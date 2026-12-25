@@ -17,6 +17,7 @@ It breaks Settles.
      page = [tag |-> "none", v |-> 0]
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
+     held = {}
      ptag = <<"none", "none">>
 2. Miss.
      rph: "idle"
