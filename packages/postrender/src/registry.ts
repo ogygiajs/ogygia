@@ -169,7 +169,7 @@ export async function evict_tags(
 			}
 		}
 	};
-	await taking_out({ evicts, flight: null }, evict_each());
+	await taking_out({ evicts, flight: null, retracts: false }, evict_each());
 	const jobs: Job[] = [];
 	for (const key of keys)
 		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
@@ -259,7 +259,9 @@ export function store_put(
 	return guarded('put', key, () => runtime.store.put(key, entry, options).then(() => true), false);
 }
 
-type Taking = { evicts: Evicts; flight: null } | { evicts: { url: string }; flight: Flight };
+type Taking =
+	| { evicts: Evicts; flight: null; retracts: boolean }
+	| { evicts: { url: string }; flight: Flight };
 const taking = registry<Taking>();
 let taking_life: Scope = scope();
 
@@ -289,7 +291,10 @@ function evicting(key: string, tags: readonly string[]): boolean {
  *
  * From the moment its flight goes stale until that evict ends, the page is RETRACTING: what the
  * store holds for it may be the page from before the invalidation, so no hit is served from it
- * (#332).
+ * (#332). An evict ends when the store answers every call sent for it: one the outbox gave up on at
+ * its deadline takes no signal and may land later, so it guards the page until it does (#3198). A
+ * store call that never answers keeps its page unstored in this process: fresh renders, never a
+ * stale page.
  */
 export async function store_render(
 	runtime: Runtime,
@@ -321,7 +326,7 @@ async function write_render(
 		return false;
 	}
 	const mark = store_health.now;
-	if (await self_evicts.put({ runtime, key })) store_answered(mark, 'writes');
+	if (await self_evicts.put({ runtime, key, retracts: true })) store_answered(mark, 'writes');
 	return false;
 }
 
@@ -331,17 +336,18 @@ async function write_render(
 function take_back(runtime: Runtime, key: string): void {
 	const mark = store_health.now;
 	// oxlint-disable-next-line ogygia/no-silent-failures -- the outbox never rejects: a take-back it gives up on is said by store_failed
-	void taking_out({ evicts: { url: key }, flight: null }, self_evicts.put({ runtime, key })).then(
-		(taken) => {
-			if (taken) store_answered(mark, 'writes');
-		}
-	);
+	void taking_out(
+		{ evicts: { url: key }, flight: null, retracts: false },
+		self_evicts.put({ runtime, key, retracts: false })
+	).then((taken) => {
+		if (taken) store_answered(mark, 'writes');
+	});
 }
 
 /** A stale render's page is being taken back out of the store: a hit for it is a miss. */
 function retracting(key: string): boolean {
 	for (const t of taking)
-		if (t.flight !== null && t.flight.stale && t.evicts.url === key) return true;
+		if ((t.flight === null ? t.retracts : t.flight.stale) && covers(t.evicts, key)) return true;
 	return false;
 }
 
@@ -459,7 +465,7 @@ const attempt = (call: () => Promise<unknown>): Promise<unknown> => Promise.reso
 
 const store_job = (op: string, evicts: Evicts, call: () => Promise<unknown>): Job => ({
 	what: `the store failed to ${op}`,
-	run: taking_out({ evicts, flight: null }, attempt(call))
+	run: taking_out({ evicts, flight: null, retracts: false }, attempt(call))
 });
 
 const edge_job = (edge: EdgeAdapter, call: (edge: EdgeAdapter) => Promise<unknown>): Job => ({
@@ -531,13 +537,19 @@ export async function invalidateWhere(filter: { prefix: string }): Promise<void>
 const STORE_POLICY = policy({ attempts: 3, backoff: [50, 250], jitter: 0.2, deadline: 2000 });
 
 /** One page's stored copy to take out of one runtime's store. */
-type Evict = { runtime: Runtime; key: string };
+type Evict = { runtime: Runtime; key: string; retracts: boolean };
 
 /** A post's evicts: tried again, kept alive by the platform past the response when the post does
  *  not wait (it does: `self_evict`'s caller), and said with the store's failure when given up. */
+// @why a try given up at the deadline still holds its page, so no render stores under it until it lands (test: test/postrender.test.ts › a page stored after a take-back gives up is not deleted when that take-back lands late)
+// @why a stale render's take-back given up at the deadline still retracts its page until it lands (test: test/postrender.test.ts › a GET after a clear is not served the page from before it while that page’s given-up take-back is still out)
 const self_evicts = outbox<Evict>({
 	name: 'postrender self-evict',
-	send: (e) => e.runtime.store.evict(e.key),
+	send: (e) =>
+		taking_out(
+			{ evicts: { url: e.key }, flight: null, retracts: e.retracts },
+			attempt(() => e.runtime.store.evict(e.key))
+		),
 	retry: STORE_POLICY,
 	giveUp: (e, error) => store_failed('evict', e.key, error),
 	waitUntil: (work) => postrender_app()?.keepAlive(work)
@@ -552,6 +564,11 @@ export async function self_evict(runtime: Runtime, pathname: string): Promise<vo
 	stale_flights(evicts);
 	record({ domain: 'server', name: 'server.postrender', op: 'self-evict', url: pathname });
 	const mark = store_health.now;
-	if (await taking_out({ evicts, flight: null }, self_evicts.put({ runtime, key: pathname })))
+	if (
+		await taking_out(
+			{ evicts, flight: null, retracts: false },
+			self_evicts.put({ runtime, key: pathname, retracts: false })
+		)
+	)
 		store_answered(mark, 'writes');
 }
