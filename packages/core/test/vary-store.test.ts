@@ -1240,4 +1240,24 @@ describe('an evict the backend did not confirm', () => {
 			{ hit: 'after the ttl', walk: [['f', 'a']] }
 		]);
 	});
+
+	it('an evict of three tags is one backend call, so it waits on the backend once, not once per tag', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await t.store.evict({ tags: ['s:a', 's:b', 's:c'] });
+		expect(a.calls()).toBe(1);
+	});
+
+	it('renders while the backend refuses every put and evict leave no evict held', async () => {
+		const a = answering();
+		a.mode.evict = 'refuse';
+		const t = store({ backend: { ...a.backend, put: refuse } });
+		for (let i = 0; i < 50; i++) {
+			const tk = ticket(await t.get(visit(`v${i}`)));
+			await tk.settle('x', reads(`v${i}`), []).catch(() => {});
+			tick();
+		}
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		expect(t.store.evicts_running()).toBe(0);
+	});
 });
