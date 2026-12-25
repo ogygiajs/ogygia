@@ -259,8 +259,6 @@ class Lookups {
 		now: clock.mono
 	});
 	readonly #given_up = new Set<Scope>();
-	/** The asks waiting in line for a place, each a child: closed once every place is stuck, so
-	 *  each misses at once, as an ask made then does; a new line opens for the asks after. */
 	#line: Scope = this.#life.child();
 	readonly #said = say();
 	readonly #stuck = say();
@@ -271,7 +269,6 @@ class Lookups {
 		return holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up.size >= holding;
 	}
 
-	/** The miss of an ask while every place is stuck: said once until a place comes back. */
 	#stuck_miss(): Missed {
 		this.#stuck.once('stuck', () =>
 			warn('outside_page_lookups_stuck', {
@@ -284,8 +281,6 @@ class Lookups {
 		};
 	}
 
-	/** A lookup gave up on its load, which keeps its place. Once that makes every place stuck, the
-	 *  asks in line are let go in this same step: no place can free in between. */
 	#gave_up(hold: Scope): void {
 		this.#given_up.add(hold);
 		if (!this.#all_given_up()) return;
@@ -311,8 +306,8 @@ class Lookups {
 				done = true;
 				in_line.close();
 				if (hold) {
-					stop.close();
 					this.#gave_up(hold);
+					stop.close();
 				}
 				call.close();
 				resolve(answer);
