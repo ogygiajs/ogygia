@@ -378,60 +378,60 @@ state graph, and after each step compares what the code shows with the design's 
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design            | Rig test                                                          | Sizes                                                      | States | Steps | Pairs  | Walks |
-| ----------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- | ------ | ----- | ------ | ----- |
-| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all     | 31312  | 50291 | 80666  | 13803 |
-| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick          | 470    | 3175  | 21454  | 2766  |
-| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders          | 540    | 840   | 1126   | 792   |
-| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads                  | 2283   | 4334  | 6450   | 2880  |
-| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                               | 169    | 845   | 4432   | 644   |
-| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                       | 2186   | 3206  | 4677   | 1319  |
-| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure                 | 898    | 1888  | 3365   | 1184  |
-| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear or post                                    | 3278   | 6277  | 11975  | 3174  |
-| TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source              | 22281  | 55086 | 128480 | 39313 |
-| BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                       | 123    | 184   | 246    | 163   |
-| HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                                  | 2041   | 8762  | 42122  | 14913 |
-| PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                            | 2573   | 9434  | 28126  | 11974 |
-| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice             | 632    | 1422  | 2958   | 1161  |
-| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)     | 11994  | 20639 | 34981  | 12983 |
-| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                               | 2388   | 4435  | 6887   | 4576  |
-| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers             | 2403   | 3980  | 5161   | 3216  |
-| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                          | 1448   | 3582  | 6918   | 3273  |
-| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's             | 7794   | 11372 | 15946  | 13052 |
-| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                      | 10936  | 20057 | 36456  | 20733 |
-| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                        | 2964   | 4690  | 7498   | 2781  |
-| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                     | 1566   | 5028  | 13818  | 6370  |
-| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region                  | 334    | 658   | 1128   | 541   |
-| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation         | 358    | 864   | 2006   | 594   |
-| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights            | 307    | 901   | 2336   | 1152  |
-| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival       | 17297  | 36079 | 65611  | 27806 |
-| LiveTick          | `packages/core/test/browser/formal-live-tick.test.ts`             | 2 addresses, 2 data versions, 2 stamps, 2 visits, 1 island | 1360   | 3037  | 6278   | 3160  |
-| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                        | 3476   | 6851  | 12571  | 5305  |
-| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks               | 313    | 1285  | 2424   | 1485  |
-| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST           | 947    | 5511  | 24946  | 11931 |
-| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                           | 741    | 1937  | 5496   | 1437  |
-| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                         | 676    | 1147  | 1749   | 495   |
-| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)       | 253    | 313   | 415    | 227   |
-| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                                  | 241    | 254   | 253    | 127   |
-| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                            | 554    | 1133  | 2392   | 900   |
-| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws       | 2993   | 5839  | 10508  | 3638  |
-| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                           | 1466   | 2996  | 6596   | 3512  |
-| OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)             | 1474   | 2488  | 4720   | 1720  |
-| Lock              | `packages/machine/test/formal-lock.node.test.ts`                  | 3 owners, 3 takes or seizes, 3 asks (4: `bug_sizes`)       | 5338   | 15690 | 43008  | 15039 |
-| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                    | 1492   | 2651  | 4264   | 1646  |
-| MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn        | 11060  | 47367 | 164948 | 58064 |
-| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                       | 6110   | 11205 | 24487  | 5448  |
-| ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                        | 13429  | 34412 | 102773 | 20373 |
-| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)      | 531    | 1490  | 3181   | 1509  |
-| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)         | 603    | 3152  | 15242  | 2     |
-| FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                               | 111    | 482   | 1762   | 1     |
-| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                              | 2618   | 3979  | 5664   | 1327  |
-| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                    | 585    | 584   | 576    | 512   |
-| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp            | 2095   | 7403  | 22799  | 10940 |
-| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                               | 9581   | 14392 | 22296  | 4773  |
-| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                           | 2302   | 7448  | 22962  | 7209  |
-| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                                   | 6484   | 15796 | 33018  | 12064 |
-| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks          | 223    | 280   | 301    | 218   |
+| Design            | Rig test                                                          | Sizes                                                      | States | Steps  | Pairs  | Walks  |
+| ----------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- | ------ | ------ | ------ | ------ |
+| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all     | 31312  | 50291  | 80666  | 13803  |
+| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick          | 470    | 3175   | 21454  | 2766   |
+| RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders          | 540    | 840    | 1126   | 792    |
+| FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads                  | 2283   | 4334   | 6450   | 2880   |
+| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                               | 169    | 845    | 4432   | 644    |
+| ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                       | 2186   | 3206   | 4677   | 1319   |
+| ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure                 | 898    | 1888   | 3365   | 1184   |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear or post                                    | 3278   | 6277   | 11975  | 3174   |
+| TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source              | 54341  | 137508 | 319044 | 106312 |
+| BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                       | 123    | 184    | 246    | 163    |
+| HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                                  | 2041   | 8762   | 42122  | 14913  |
+| PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                            | 2573   | 9434   | 28126  | 11974  |
+| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice             | 632    | 1422   | 2958   | 1161   |
+| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)     | 11994  | 20639  | 34981  | 12983  |
+| LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                               | 2388   | 4435   | 6887   | 4576   |
+| CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 cookie names, 2 domains, 2 writes, 2 answers             | 2403   | 3980   | 5161   | 3216   |
+| Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                          | 1448   | 3582   | 6918   | 3273   |
+| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's             | 7794   | 11372  | 15946  | 13052  |
+| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                      | 10936  | 20057  | 36456  | 20733  |
+| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                        | 2964   | 4690   | 7498   | 2781   |
+| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                     | 1566   | 5028   | 13818  | 6370   |
+| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region                  | 334    | 658    | 1128   | 541    |
+| DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation         | 358    | 864    | 2006   | 594    |
+| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights            | 307    | 901    | 2336   | 1152   |
+| RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival       | 17297  | 36079  | 65611  | 27806  |
+| LiveTick          | `packages/core/test/browser/formal-live-tick.test.ts`             | 2 addresses, 2 data versions, 2 stamps, 2 visits, 1 island | 1360   | 3037   | 6278   | 3160   |
+| RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                        | 3476   | 6851   | 12571  | 5305   |
+| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks               | 313    | 1285   | 2424   | 1485   |
+| PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST           | 947    | 5511   | 24946  | 11931  |
+| ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                           | 741    | 1937   | 5496   | 1437   |
+| DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                         | 676    | 1147   | 1749   | 495    |
+| PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)       | 253    | 313    | 415    | 227    |
+| PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                                  | 241    | 254    | 253    | 127    |
+| Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                            | 554    | 1133   | 2392   | 900    |
+| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws       | 2993   | 5839   | 10508  | 3638   |
+| Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                           | 1466   | 2996   | 6596   | 3512   |
+| OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)             | 1474   | 2488   | 4720   | 1720   |
+| Lock              | `packages/machine/test/formal-lock.node.test.ts`                  | 3 owners, 3 takes or seizes, 3 asks (4: `bug_sizes`)       | 5338   | 15690  | 43008  | 15039  |
+| Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                    | 1492   | 2651   | 4264   | 1646   |
+| MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn        | 11060  | 47367  | 164948 | 58064  |
+| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                       | 6110   | 11205  | 24487  | 5448   |
+| ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                        | 13429  | 34412  | 102773 | 20373  |
+| Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)      | 531    | 1490   | 3181   | 1509   |
+| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)         | 603    | 3152   | 15242  | 2      |
+| FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                               | 111    | 482    | 1762   | 1      |
+| Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                              | 2618   | 3979   | 5664   | 1327   |
+| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                    | 585    | 584    | 576    | 512    |
+| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp            | 2095   | 7403   | 22799  | 10940  |
+| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                               | 9581   | 14392  | 22296  | 4773   |
+| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                           | 2302   | 7448   | 22962  | 7209   |
+| KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                                   | 6484   | 15796  | 33018  | 12064  |
+| Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks          | 223    | 280    | 301    | 218    |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
 handle and the page render's kept facts, which need no browser. Its plans are drawn in the test
@@ -542,18 +542,21 @@ no `DEL` of its pages) passes the rig (known limit,
 `postrender.test.ts` runs the text). A GET's render waits on a gate the rig opens at the design's
 step; it reads the source the design picks, at the version the clears of it started so far make,
 and notes that source's receipt as a source's wrapper does. Timers and the wall clock are fake:
-each step is a millisecond after the last; a take-back refused is refused on each of the
-self-evict's 3 tries, the clock moved past each wait between them; and a held page's TTL passes as
-the next timer, the oldest hold's, with the rig dropping the page from its store as the store's
-own expiry would. After each step it compares where the
+each step is a millisecond after the last on both, so guards' TTLs end in the order they opened; a
+take-back refused is refused on each of the self-evict's 3 tries, the clock moved past each wait
+between them; a clear's take refused is refused on its one try, before it landed; and the holds'
+TTLs pass as each guard's timer fires, until none doubts, with the rig dropping the page from its store as the
+store's own expiry would. After each step it compares where the
 GET stands and the call it has out, a failed put's take-back out after it, each clear's take and whether the clear answered, the source
 and version the GET rendered and was answered with (the `x-ogygia-postrender` header), what the
 store keeps, which sources' tag sets hold the page, with no GET or take-back out whether a page is
 held (a guard doubts a copy, through the test-only `doubt_for_tests`), and any warning but
-`postrender_store_failed` (a failed put says it). Its walks (about 75 s) run in postrender's `check`
+`postrender_store_failed` (a failed put says it) and `postrender_tag_evict_failed` (a refused take
+says it). Its walks (about 190 s) run in postrender's `check`
 on every pull request;
 its forks and its walks told apart (`formal-tag-index-forks.test.ts`,
-`formal-tag-index-apart.test.ts`, about 120 s) run in the `formal-rig` job's first part with
+`formal-tag-index-apart.test.ts`, about 17 minutes, most of it the forks) run in the `formal-rig`
+job's first part with
 StoredPage's. `publish_unanswered` and `back_unanswered` are `unseen`: each only takes an answer
 away, and the rig's own walks compare every clear's answer and the GET's at every step. So is
 `no_deadline`: it only takes the TTL's step away, and the rig's own walks compare at every such step
@@ -2366,7 +2369,7 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   clears by prefix or source (each drops this page's flight as a path does), a clear and a post out
   at once (each is a guard of its own), the outbox's retries before its deadline (Outbox), a post's
   evict given up after it landed or refused on every try, and a clear the store refused (each
-  doubts as a give-up does: `store-guards.test.ts`), a take-back refused on every try and the TTL
+  doubts as a give-up does: `store-guards.test.ts`; a clear by source's take refused: TagIndex), a take-back refused on every try and the TTL
   that ends a guard whose call never answers (TagIndex), a flight that settles before its put
   answers (`store-guards.test.ts`), the edges' purges, the deploy check (DeployThaw), the store
   failing, HEAD requests, 304s and stitched pages.
@@ -2383,37 +2386,43 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   its source and no other. A put answers, or fails before it landed, between its parts, or after. A
   render a clear ended while its put was out takes its page back out once the put answers or fails;
   a put that fails for a render no clear ended is answered at once and its page taken back out
-  after, and a render that ends while that take-back is out stores nothing. A stale render's
-  take-back may be refused on every try (one step for the self-evict's 3): the page from before the
-  clear may stay stored, so it is held (its guard doubts it: a GET that finds it misses) until its
-  TTL passes and the store has dropped it. Nothing of it is out, so a render then stores its own,
-  newer page, which is served. Each refused take-back is a hold of its own; the oldest's TTL passes
-  first. StoredPage is one page against clears by path, with GETs at once and the store's order of
+  after, and a render that ends while that take-back is out stores nothing. A page is stamped when
+  its render ends. A stale render's take-back may be refused on every try (one step for the
+  self-evict's 3), and a clear's take on its one try, before it landed: the page from before the
+  clear may stay stored, so a hold (the guard's doubt) keeps every page stamped at or before the
+  stale write, or before the clear started, whatever source it read, from GETs (one that finds it
+  misses) until the TTL from when the guard opened passes and the store has dropped them. Nothing
+  of it is out, so a render then stores its own page, stamped later, which is served. Each refusal
+  is a hold of its own; the holds are let go together when their TTLs pass (the code's end
+  milliseconds apart, each from when its guard opened: `store-guards.test.ts` holds each to its
+  own). StoredPage is one page against clears by path, with GETs at once and the store's order of
   a get against a take-back; this design is what the tag index adds: which source a page is filed
-  under, a put that fails after it landed, two clears of sources at once, and a page held past a
-  refused take-back. It says a GET that came after a clear by source answered is never answered
-  with the page from before it (`NotBefore`), once nothing is out the store keeps no page that read
-  a source a clear has since replaced (`NotKept`), a stored page not held is filed under the source
+  under, a put that fails after it landed, two clears of sources at once, and pages held past a
+  refused take-back or take. It says a GET that came after a clear by source answered is never answered
+  with the page from before it (`NotBefore`), once nothing is out the store keeps no page, not
+  held, that read a source a clear has since replaced (`NotKept`), a stored page not held is filed under the source
   it read (`Filed`), a page not held is filed only under the source its stored render read
   (`OnlyItsPages`), every GET is answered (`Answered`), every clear answers (`Settles`), and a held
   page is let go (`HeldLetGo`: "A stored page is cleared after `ttl` seconds, whatever happens").
-  19875 states, eleven planted bugs. One is main's, in `today`: a put files the page under its
+  47873 states, twelve planted bugs. One is main's, in `today`: a put files the page under its
   sources and leaves it in the sets of the sources an earlier render read, so a clear of a source
   the stored page no longer reads clears it (`old_tags_kept`, the docs' "exactly",
   [#3086](https://github.com/ogygiajs/ogygia/issues/3086); the Workers KV store keeps an earlier
-  render's tag keys until they expire, as the docs say). Four were main's until fixed: a failed put
+  render's tag keys until they expire, as the docs say). Five were main's until fixed: a failed put
   of a stale render kept its page (`failed_put_kept`,
   [#3083](https://github.com/ogygiajs/ogygia/issues/3083)); the Workers KV store wrote the page
   before its tag keys (`page_before_tags`, [#3084](https://github.com/ogygiajs/ogygia/issues/3084));
   a stale render's take-back refused on every try held nothing, so a GET after the clear answered
   was served the page from before it until its TTL (`refused_served`,
-  [#3201](https://github.com/ogygiajs/ogygia/issues/3201)); and a hold had no end but the store's
+  [#3201](https://github.com/ogygiajs/ogygia/issues/3201)); a clear whose take the store refused
+  held nothing, so likewise (`clear_refused_served`,
+  [#3200](https://github.com/ogygiajs/ogygia/issues/3200)); and a hold had no end but the store's
   answer, so a store that never answers held the page from every render for ever (`no_deadline`,
   [#3202](https://github.com/ogygiajs/ogygia/issues/3202)). It does not say: GETs at once
   (StoredPage), clears by path or prefix, a render that reads two sources, the build's tag
   (DeployThaw), the edges' purges, expiry but a held page's (`kv-tag-sets.test.ts`), a held page's
-  TTL passing while a call is out (the code gives each call up within 2 s), a take that fails, the
-  Workers KV store's take (a list of its tag's keys, then a delete per page: a put between them is
+  TTL passing while a call is out (the code gives each call up within 2 s), a take refused after it
+  landed (its pages are gone), the Workers KV store's take (a list of its tag's keys, then a delete per page: a put between them is
   a page the take does not see) and a take between a KV put's two parts, the memory store (its index
   is rebuilt on every put), replicas (a clear stops the renders of its own process alone; another
   process sharing the store may serve a held page until its TTL, and a held page filed under a newer

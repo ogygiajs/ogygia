@@ -10,11 +10,12 @@ It breaks OnlyItsPages. Main still has this bug: #3086.
      pv = <<0, 0>>
      rph = "idle"
      rtag = "none"
+     rs = 0
      rv = 0
      npubs = 0
      ver = [t1 |-> 0, t2 |-> 0]
      ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
-     page = [tag |-> "none", v |-> 0]
+     page = [tag |-> "none", v |-> 0, s |-> 0]
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
      held = {}
@@ -66,7 +67,7 @@ It breaks OnlyItsPages. Main still has this bug: #3086.
      ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
        -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
      held: {}
-       -> {[tag |-> "t1", v |-> 0, g |-> 1]}
+       -> {[d |-> 0, by |-> 0]}
 8. Miss.
      rph: "idle"
        -> "render"
@@ -79,6 +80,8 @@ It breaks OnlyItsPages. Main still has this bug: #3086.
        -> "sent"
      rph: "render"
        -> "put"
+     rs: 0
+       -> 1
 10. Owed by.
      rcall: "sent"
        -> "half"
@@ -87,5 +90,5 @@ It breaks OnlyItsPages. Main still has this bug: #3086.
 11. Owed by.
      rcall: "half"
        -> "landed"
-     page: [tag |-> "none", v |-> 0]
-       -> [tag |-> "t2", v |-> 0]
+     page: [tag |-> "none", v |-> 0, s |-> 0]
+       -> [tag |-> "t2", v |-> 0, s |-> 1]

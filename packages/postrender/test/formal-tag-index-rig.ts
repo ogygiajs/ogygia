@@ -18,9 +18,9 @@
  * put's first part, the page its second, and the page's answer the put's). A get of the page, and every call for any
  * other key (the deploy check's build marker), runs and answers at once. A take-back refused is
  * refused on each of the self-evict's 3 tries, the rig's fake clock moved past each wait between
- * them; each step is a millisecond after the last on that clock, a held page's TTL passes on it (the
- * next timer, the oldest hold's), and the rig drops the page from its store as the store's own
- * expiry would. A take runs through
+ * them; a clear's take refused is refused on its one try. Each step is a millisecond after the last
+ * on that clock; the holds' TTLs pass on it (each guard's timer, until none doubts), and the rig
+ * drops the page from its store as the store's own expiry would. A take runs through
  * `lua-fake.ts`, which knows the take script by identity and runs its own copy of what the script
  * does, never the script's text: a change to the exported script's text passes the rig (known limit,
  * #3088; the real-server lane in postrender.test.ts runs the text). A GET's render waits on a gate the rig
@@ -58,11 +58,11 @@ type State = {
 	rcall: string;
 	rtag: string;
 	rv: number;
-	page: Page;
+	page: Page & { s: number };
 	idx: Record<string, boolean>;
 	ans: { via: string; tag: string; v: number };
 	bph: string;
-	held: Page[];
+	held: { d: number; by: number }[];
 };
 export type Plan = { states: State[]; walks: number[][]; sizes: Readonly<Record<string, string>> };
 
@@ -93,7 +93,7 @@ type Step =
 				| 'expires';
 	  }
 	| { kind: 'miss' | 'publish'; tag: string }
-	| { kind: 'take-lands' | 'take-answers'; p: number };
+	| { kind: 'take-lands' | 'take-answers' | 'take-refused'; p: number };
 
 function step_of(s: State, t: State): Step {
 	if (t.npubs !== s.npubs) return { kind: 'publish', tag: t.ptag[t.npubs - 1]! };
@@ -102,6 +102,7 @@ function step_of(s: State, t: State): Step {
 	for (let p = 0; p < s.pph.length; p++) {
 		if (s.pph[p] === 'sent' && t.pph[p] === 'landed') return { kind: 'take-lands', p };
 		if (s.pph[p] === 'landed' && t.pph[p] === 'done') return { kind: 'take-answers', p };
+		if (s.pph[p] === 'sent' && t.pph[p] === 'done') return { kind: 'take-refused', p };
 	}
 	if (t.held.length < s.held.length && s.rph === t.rph && s.rcall === t.rcall && s.bph === t.bph)
 		return { kind: 'expires' };
@@ -320,9 +321,24 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 			w.call = null;
 			break;
 		}
+		case 'take-refused': {
+			const call = w.takes[step.p];
+			if (!call || call.landed) return 'the code has no take out to refuse';
+			w.takes[step.p] = null;
+			call.reject(new Error('ERR connection reset'));
+			break;
+		}
 		case 'expires':
-			await vi.advanceTimersToNextTimerAsync();
+			// @why the guards' TTLs end one after another, milliseconds apart, and the design lets every hold go in one step: each timer fires until none doubts, and no further, so a page stored after the last guard opened stays within its own TTL (test: test/formal-tag-index.test.ts › the real server half and its clears by source take every step of the design TagIndex at the rig’s sizes, compared with the design after each)
+			for (let i = 0; i < 8 && doubt_for_tests(PATH) !== null; i++)
+				await vi.advanceTimersToNextTimerAsync();
 			if (t.page.tag === 'none') w.pages.delete(PAGE_KEY);
+			else {
+				// @why the design has no expiry of a page not held, and the clock now stands at the last guard's TTL, a few steps from that of a page stored just after it: its age starts again, still before every guard that opens later (test: test/formal-tag-index.test.ts › the real server half and its clears by source take every step of the design TagIndex at the rig’s sizes, compared with the design after each)
+				const kept = w.pages.get(PAGE_KEY);
+				if (kept !== undefined)
+					w.pages.set(PAGE_KEY, JSON.stringify({ ...JSON.parse(kept), created: Date.now() }));
+			}
 			break;
 		case 'hit':
 			void w.request(() => {
@@ -444,7 +460,9 @@ function world_differs(w: World, t: State): string | null {
 	const doubts = doubt_for_tests(PATH) !== null;
 	if (t.rph === 'idle' && t.bph === 'none' && doubts !== t.held.length > 0)
 		return `a page is ${doubts ? '' : 'not '}held, the design ${t.held.length > 0 ? '' : 'not '}`;
-	const other = w.warned.filter((m) => !m.includes('postrender_store_failed'));
+	const other = w.warned.filter(
+		(m) => !m.includes('postrender_store_failed') && !m.includes('postrender_tag_evict_failed')
+	);
 	if (other.length > 0) return `the code warned ${JSON.stringify(other)}`;
 	return null;
 }
@@ -462,8 +480,8 @@ async function walk(plan: Plan, path_: number[]): Promise<string | null> {
 			const s = plan.states[path_[i - 1]!]!;
 			const t = plan.states[path_[i]!]!;
 			const step = step_of(s, t);
-			// @why each step is a millisecond after the last, as on a real clock, so a page rendered after a held one is stamped after it (test: test/formal-tag-index.test.ts › the real server half and its clears by source take every step of the design TagIndex at the rig’s sizes, compared with the design after each)
-			vi.setSystemTime(Date.now() + 1);
+			// @why each step is a millisecond after the last on the timers' clock too, so a page rendered after a held one is stamped after it and each guard's TTL ends in the order its guard opened (test: test/formal-tag-index.test.ts › the real server half and its clears by source take every step of the design TagIndex at the rig’s sizes, compared with the design after each)
+			vi.advanceTimersByTime(1);
 			const d = (await take(w, step, s, t)) ?? world_differs(w, t);
 			if (d !== null) return `step ${i} (${describe_step(step)}): ${d}`;
 		}

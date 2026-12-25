@@ -7,4 +7,4 @@ it('the real server half and its clears by source take every step of the design 
 	const plan = rig_plan(NAME) as unknown as Plan;
 	expect(plan.walks.length).toBeGreaterThan(0);
 	expect(await walks(plan, true)).toEqual([]);
-}, 300_000);
+}, 900_000);

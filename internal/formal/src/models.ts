@@ -3593,7 +3593,7 @@ export const MODELS: readonly Model[] = [
 			'packages/postrender/src/adapters/tag-index.ts',
 			'packages/postrender/src/adapters/cloudflare-kv.ts'
 		],
-		states: 19875,
+		states: 47873,
 		constants: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
 		invariants: ['NotBefore', 'NotKept', 'Filed', 'OnlyItsPages'],
 		properties: [],
@@ -3648,6 +3648,11 @@ export const MODELS: readonly Model[] = [
 				name: 'refused_served',
 				breaks: 'NotBefore',
 				what: "a stale render's take-back the store refuses on every try holds nothing, so a GET after the clear answered is served the page from before it until its TTL (#3201)"
+			},
+			{
+				name: 'clear_refused_served',
+				breaks: 'NotBefore',
+				what: "a clear by source whose take the store refused holds nothing, so a GET after the clear answered is served the page from before it until its TTL (#3200)"
 			},
 			{
 				name: 'no_deadline',

@@ -10,11 +10,12 @@ It breaks HeldLetGo.
      pv = <<0, 0>>
      rph = "idle"
      rtag = "none"
+     rs = 0
      rv = 0
      npubs = 0
      ver = [t1 |-> 0, t2 |-> 0]
      ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
-     page = [tag |-> "none", v |-> 0]
+     page = [tag |-> "none", v |-> 0, s |-> 0]
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
      held = {}
@@ -39,40 +40,9 @@ It breaks HeldLetGo.
        -> [t1 |-> 1, t2 |-> 0]
      ptag: <<"none", "none">>
        -> <<"t1", "none">>
-4. Owed by.
-     rstale: TRUE
-       -> FALSE
-     rph: "render"
-       -> "idle"
-     rtag: "t1"
-       -> "none"
-     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
-       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
-5. Miss.
-     rph: "idle"
-       -> "render"
-     rtag: "none"
-       -> "t1"
-     rv: 0
-       -> 1
-     gets: 1
-       -> 2
-6. Owed by.
+4. Publish.
      pph: <<"sent", "idle">>
-       -> <<"landed", "idle">>
-7. Owed by.
-     pph: <<"landed", "idle">>
-       -> <<"done", "idle">>
-8. Owed by.
-     rcall: "none"
-       -> "sent"
-     rph: "render"
-       -> "put"
-9. Publish.
-     rstale: FALSE
-       -> TRUE
-     pph: <<"done", "idle">>
-       -> <<"done", "sent">>
+       -> <<"sent", "sent">>
      pv: <<1, 0>>
        -> <<1, 2>>
      npubs: 1
@@ -81,28 +51,42 @@ It breaks HeldLetGo.
        -> [t1 |-> 2, t2 |-> 0]
      ptag: <<"t1", "none">>
        -> <<"t1", "t1">>
-10. Owed by.
-     rph: "put"
-       -> "back"
-11. Owed by.
-     rcall: "sent"
-       -> "none"
+5. Owed by.
      rstale: TRUE
        -> FALSE
-     rph: "back"
+     rph: "render"
        -> "idle"
      rtag: "t1"
        -> "none"
-     rv: 1
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
+6. Miss.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     rv: 0
+       -> 2
+     gets: 1
+       -> 2
+7. Owed by.
+     rph: "render"
+       -> "idle"
+     rtag: "t1"
+       -> "none"
+     rv: 2
        -> 0
      ans: [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
-       -> [tag |-> "t1", v |-> 1, via |-> "fresh", came |-> 0]
+       -> [tag |-> "t1", v |-> 2, via |-> "fresh", came |-> 0]
+8. Owed by.
+     pph: <<"sent", "sent">>
+       -> <<"landed", "sent">>
+9. Owed by.
+     pph: <<"landed", "sent">>
+       -> <<"landed", "done">>
      held: {}
-       -> {[tag |-> "t1", v |-> 1, g |-> 2]}
-12. Owed by.
-     pph: <<"done", "sent">>
-       -> <<"done", "landed">>
-13. Owed by.
-     pph: <<"done", "landed">>
+       -> {[d |-> 1, by |-> 2]}
+10. Owed by.
+     pph: <<"landed", "done">>
        -> <<"done", "done">>
 Then nothing more happens, for ever.

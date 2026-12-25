@@ -10,11 +10,12 @@ It breaks Filed.
      pv = <<0, 0>>
      rph = "idle"
      rtag = "none"
+     rs = 0
      rv = 0
      npubs = 0
      ver = [t1 |-> 0, t2 |-> 0]
      ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
-     page = [tag |-> "none", v |-> 0]
+     page = [tag |-> "none", v |-> 0, s |-> 0]
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
      held = {}
@@ -37,5 +38,5 @@ It breaks Filed.
 5. Owed by.
      rcall: "half"
        -> "landed"
-     page: [tag |-> "none", v |-> 0]
-       -> [tag |-> "t1", v |-> 0]
+     page: [tag |-> "none", v |-> 0, s |-> 0]
+       -> [tag |-> "t1", v |-> 0, s |-> 0]
