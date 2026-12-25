@@ -76,15 +76,18 @@ import {
 } from './heisenbench.ts';
 import { gate_markdown, ids_gate, type Exemption, type GateReport } from './stale.ts';
 import {
-	error_of,
+	ended_of,
 	failed_cases,
 	failed_cases_md,
 	no_report_md,
-	type NoReport
+	report_of,
+	type NoReport,
+	type Report
 } from './failed-cases.ts';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { read_ledger_file } from '../../sim/src/ledger-json.ts';
 import { unmirror } from './unmirror.ts';
+import { line as message_line } from './messages.ts';
 import { as_run } from './macros.ts';
 import {
 	changed_files,
@@ -409,12 +412,12 @@ async function in_parallel(tasks: readonly (() => Promise<void>)[], limit: numbe
 	await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, lane));
 }
 
-/** `cmd args` in `cwd`, its output into `log_file`; resolves with its exit status. */
+/** `cmd args` in `cwd`, its output into `log_file`; resolves with how it ended. */
 function run_logged(
 	cmd: string,
 	args: readonly string[],
 	o: { cwd: string; env: NodeJS.ProcessEnv; log_file: string }
-): Promise<number> {
+): Promise<Ended> {
 	mkdirSync(dirname(o.log_file), { recursive: true });
 	writeFileSync(o.log_file, '');
 	return new Promise((done) => {
@@ -428,18 +431,19 @@ function run_logged(
 		child.stderr.on('data', write);
 		child.on('error', (e) => {
 			writeFileSync(o.log_file, `${String(e)}\n`, { flag: 'a' });
-			done(1);
+			done({ code: null, signal: null, error: e });
 		});
-		child.on('close', (code) => done(code ?? 1));
+		child.on('close', (code, signal) => done({ code, signal }));
 	});
 }
 
-/** What a bench run left: the reports written, and each bench file that wrote none. */
-type BenchRuns = { reports: string[]; missing: NoReport[] };
+/** What a bench run left: the reports the gate can read (their paths and what they say), and each
+ *  bench file that left none. */
+type BenchRuns = { reports: string[]; read: Report[]; missing: NoReport[] };
 
 /** Counts `files` (bench files), side by side. */
 async function run_benches(files: readonly string[]): Promise<BenchRuns> {
-	const reports: (string | null)[] = files.map(() => null);
+	const reports: ({ path: string; report: Report } | null)[] = files.map(() => null);
 	const missing: (NoReport | null)[] = files.map(() => null);
 	await in_parallel(
 		files.map((file, i) => async () => {
@@ -447,7 +451,7 @@ async function run_benches(files: readonly string[]): Promise<BenchRuns> {
 			const report = join(out, 'bench', `${i}.json`);
 			mkdirSync(join(out, 'bench'), { recursive: true });
 			const log_file = join(out, 'logs', `bench-${i}.log`);
-			const status = await run_logged(
+			const run = await run_logged(
 				process.execPath,
 				['--no-warnings', CLI, 'run', rel, '--root', '.', '--out', report],
 				{
@@ -456,22 +460,29 @@ async function run_benches(files: readonly string[]): Promise<BenchRuns> {
 					log_file
 				}
 			);
-			if (existsSync(report)) {
-				reports[i] = report;
-				log(`bench ${rel}${status === 0 ? '' : ` (exited ${status})`}`);
+			const ended = ended_of(run);
+			const read = report_of(
+				report,
+				existsSync(report) ? readFileSync(report, 'utf8') : null,
+				readFileSync(log_file, 'utf8')
+			);
+			if ('report' in read) {
+				reports[i] = { path: report, report: read.report };
+				log(`bench ${rel}${run.code === 0 ? '' : ` (${ended})`}`);
 				return;
 			}
-			const error = error_of(readFileSync(log_file, 'utf8'));
-			missing[i] = { file: rel, status, error, log: shown(log_file) };
-			log(`bench ${rel} wrote no report (exited ${status}): ${error}`);
+			missing[i] = { file: rel, ended, problem: read.problem, log: shown(log_file) };
+			log(message_line('bench_no_report', missing[i]!));
 		}),
 		JOBS
 	);
+	const read = reports.filter((r) => r !== null);
 	const runs = {
-		reports: reports.filter((r): r is string => r !== null),
+		reports: read.map((r) => r.path),
+		read: read.map((r) => r.report),
 		missing: missing.filter((m): m is NoReport => m !== null)
 	};
-	log(`${runs.reports.length} of ${files.length} bench files wrote a report`);
+	log(`${runs.reports.length} of ${files.length} bench files wrote a report the gate can read`);
 	return runs;
 }
 
@@ -490,7 +501,7 @@ async function record_tests(
 			const project = readFileSync(config, 'utf8').includes("name: 'node'")
 				? ['--project', 'node']
 				: [];
-			const status = await run_logged(
+			const run = await run_logged(
 				join(dir, 'node_modules', '.bin', 'vitest'),
 				['run', ...project, '--reporter', 'dot'],
 				{
@@ -505,7 +516,7 @@ async function record_tests(
 			);
 			// A failing test still recorded what it ran; the check job is where tests fail a PR.
 			log(
-				`tests of ${pkg}, recorded${status === 0 ? '' : ` (exited ${status}, recorded what ran)`}`
+				`tests of ${pkg}, recorded${run.code === 0 ? '' : ` (${ended_of(run)}, recorded what ran)`}`
 			);
 		}),
 		limit
@@ -568,7 +579,7 @@ const NO_REPORT = `${dedent`
 /** The gate's lines for the bench files of `runs` that wrote no report and the cases that threw,
  *  and whether there are any (they fail the gate). */
 function failures_of(runs: BenchRuns): { md: string; any: boolean } {
-	const threw = failed_cases(runs.reports.map((r) => JSON.parse(readFileSync(r, 'utf8'))));
+	const threw = failed_cases(runs.read);
 	for (const c of threw) log(`bench case threw: ${c.file} › ${c.name}`);
 	return {
 		md: no_report_md(runs.missing) + failed_cases_md(threw),
