@@ -38,14 +38,11 @@ It breaks PlaceComesBack.
        -> <<TRUE, TRUE, FALSE>>
      load: <<"given_up", "running", "none">>
        -> <<"given_up", "given_up", "none">>
-     look: <<"gave_up", "loading", "waiting">>
-       -> <<"gave_up", "gave_up", "waiting">>
-7. Gives up.
      line: <<3>>
        -> <<>>
-     look: <<"gave_up", "gave_up", "waiting">>
-       -> <<"gave_up", "gave_up", "gave_up">>
-8. Owed by.
+     look: <<"gave_up", "loading", "waiting">>
+       -> <<"gave_up", "gave_up", "missed">>
+7. Owed by.
      load: <<"given_up", "given_up", "none">>
        -> <<"given_up", "ended", "none">>
      held: 2
