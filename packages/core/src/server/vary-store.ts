@@ -304,6 +304,7 @@ class Store<E> implements VaryStore<E> {
 	readonly #running = new Map<string, Registry<VaryTicket<E>>>();
 	readonly #evicts: Registry<string | null> = registry();
 	readonly #retracts: Registry<string> = registry();
+	readonly #doubts = new Map<string | null, { at: number; life: Scope }>();
 	readonly #backend: VaryBackend<E>;
 	readonly #caps: BackendCaps;
 	readonly #ttl: (e: E) => number;
@@ -408,6 +409,28 @@ class Store<E> implements VaryStore<E> {
 		return false;
 	}
 
+	// @why an evict the backend did not confirm may have left the copies from before it: until its done mark's day passes, no leaf whose render read before it is served, and a render after it is (test: test/vary-store.test.ts › a GET after an evict the backend refused is not served the page from before it, and a render after it is stored and served (#3200))
+	#doubt(rk: string | null, at: number): void {
+		const was = this.#doubts.get(rk);
+		const life = this.scope.child();
+		const doubt = { at: Math.max(at, was?.at ?? -Infinity), life };
+		was?.life.close();
+		this.#doubts.set(rk, doubt);
+		life.defer(() => {
+			if (this.#doubts.get(rk) === doubt) this.#doubts.delete(rk);
+		});
+		life.timeout(() => life.close(), DONE_MARK_TTL_SEC * 1000);
+	}
+
+	#doubted(rk: string, e: VaryEntry<E>): boolean {
+		if (e.kind !== 'leaf') return false;
+		const at = Math.max(
+			this.#doubts.get(rk)?.at ?? -Infinity,
+			this.#doubts.get(null)?.at ?? -Infinity
+		);
+		return e.read <= at;
+	}
+
 	#moved(t: VaryTicket<E>): boolean {
 		return t.mark_moved || !this.fence.fresh(t.fence_stamp, [t.rk]);
 	}
@@ -468,6 +491,7 @@ class Store<E> implements VaryStore<E> {
 		const e = await this.#backend.get(this.#key(key));
 		if (!this.valid(resource, e)) return null;
 		if (e.kind === 'leaf' && (sent || this.retracting(rk))) return null;
+		if (this.#doubted(rk, e)) return null;
 		return e;
 	}
 
@@ -477,13 +501,18 @@ class Store<E> implements VaryStore<E> {
 		entries: ReadonlyMap<string, VaryEntry<E>> | null
 	): Walked<E> | null {
 		const key = vary_key(resource, from);
+		const rk = resource_key(resource);
 		let e = entries?.get(key) ?? null;
-		if (e !== null && e.kind === 'leaf' && !this.valid(resource, e)) e = null;
+		if (e !== null && e.kind === 'leaf' && (!this.valid(resource, e) || this.#doubted(rk, e)))
+			e = null;
 		if (e === null) {
 			if (this.#backend.getNow === undefined) return null;
 			const now = this.#backend.getNow(this.#key(key));
-			const rk = resource_key(resource);
-			e = this.valid(resource, now) && !(now.kind === 'leaf' && this.retracting(rk)) ? now : null;
+			e =
+				this.valid(resource, now) &&
+				!(now.kind === 'leaf' && (this.retracting(rk) || this.#doubted(rk, now)))
+					? now
+					: null;
 		}
 		if (e === null) return { walk: from };
 		if (e.kind === 'node') return null;
@@ -845,18 +874,18 @@ class Store<E> implements VaryStore<E> {
 			);
 		if (!io.mayHaveWritten) return;
 		const sel = { resource: t.resource };
-		await this.#again(sel, t.rk);
+		await this.#again(sel, t.rk, t.read);
 		const settled = t.scope.task(() => io.writes());
 		if ((await settled) !== STALE) await this.#hold('again', t);
-		await this.#again(sel, t.rk);
+		await this.#again(sel, t.rk, t.read);
 	}
 
 	// @why a take-back outlives its ticket's end, and retracts its page until the backend answers it (test: test/vary-store.test.ts › a GET after a clear is not served the page from before it while that page’s take-back is still out past its ticket’s end)
-	async #again(sel: EvictSel, rk: string): Promise<void> {
+	async #again(sel: EvictSel, rk: string, read: number): Promise<void> {
 		const life = this.scope.child();
 		this.#retracts.add(rk, life);
 		try {
-			await this.evict(sel);
+			await this.#evict(sel, read);
 			// oxlint-disable-next-line ogygia/no-silent-failures -- only its mark failed: its fence, flights and backend steps ran, and another process may graft until its own fence check (a stated limit)
 		} catch {
 		} finally {
@@ -864,7 +893,11 @@ class Store<E> implements VaryStore<E> {
 		}
 	}
 
-	async evict(sel: EvictSel): Promise<readonly Resource[]> {
+	evict(sel: EvictSel): Promise<readonly Resource[]> {
+		return this.#evict(sel, this.now());
+	}
+
+	async #evict(sel: EvictSel, since: number): Promise<readonly Resource[]> {
 		const rk = 'resource' in sel ? resource_key(sel.resource) : null;
 		const life = this.scope.child();
 		this.#evicts.add(rk, life);
@@ -882,7 +915,11 @@ class Store<E> implements VaryStore<E> {
 			if (rk === null) this.fence.bump();
 			else this.fence.bump([rk]);
 			this.#walks.drop((k) => rk === null || `${k.kind}\0${k.host}\0${k.id}` === rk);
-			ids = await this.#backend.evict(backend_evict_of(sel));
+			// @why a take-back's write is the copy its render read, so it doubts from that read, and a render after it is served (test: test/vary-store.test.ts › a GET after a stale write whose take-back the backend refused is not served the stale write (#3201))
+			ids = await this.#backend.evict(backend_evict_of(sel)).catch((error: unknown) => {
+				this.#doubt(rk, since);
+				throw error;
+			});
 			if (id !== null && failed === null && (await this.#mark_now(mark)) === `r.${id}`)
 				failed =
 					prior === null
