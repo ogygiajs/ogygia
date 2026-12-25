@@ -17,12 +17,14 @@ import type { RequestEvent } from '@sveltejs/kit';
 import {
 	buggify,
 	flights,
+	noop,
 	outbox,
 	policy,
 	registry,
 	say,
 	scope,
 	slot as shared,
+	STALE,
 	type Fresh,
 	type Scope,
 	type Stale
@@ -50,8 +52,9 @@ const RULES =
 export interface Runtime {
 	readonly store: PostrenderStore;
 	readonly edges: readonly EdgeAdapter[];
-	/** Open while this store is the server's: a handle made after it, or a test's reset, closes it,
-	 *  and what was out against the store ends with it. */
+	/** Open while this store is the server's: a handle made after it with another store, or a test's
+	 *  reset, closes it, and the guards and waits on the store end with it. A handle given the same
+	 *  store keeps it. */
 	readonly life: Scope;
 }
 
@@ -88,8 +91,14 @@ export function install(options: PostrenderHandleOptions): Runtime {
 	// copy to the CDN's refills. Say it once — multi-instance deploys want valkey/upstash/KV.
 	if (edges.length && !options.store)
 		replica_blindspot.once(BLINDSPOT, () => warn('postrender_edges_without_shared_store'));
-	const runtime: Runtime = { store: options.store ?? new MemoryStore(), edges, life: scope() };
-	retire();
+	const store = options.store ?? new MemoryStore();
+	const was = slot.installed;
+	// @why a dev re-run of hooks.server.ts keeps the store module, so the same store keeps its guards (test: test/store-replaced.test.ts › a GET after the hooks re-ran with the same store is not served the page a stale render wrote before a clear (#3202))
+	const life = was?.store === store ? was.life : scope();
+	if (life !== was?.life) was?.life.close();
+	slot.fallback?.life.close();
+	slot.fallback = null;
+	const runtime: Runtime = { store, edges, life };
 	slot.installed = runtime;
 	return runtime;
 }
@@ -171,6 +180,7 @@ export async function evict_tags(
 	// page they named is still purged at the edges.
 	const keys = new Set<string>();
 	const failed: unknown[] = [];
+	const answered = new Set<string>();
 	const evict_each = async (): Promise<void> => {
 		for (const tag of tags) {
 			try {
@@ -179,14 +189,20 @@ export async function evict_tags(
 				warn('postrender_tag_evict_failed', { tag }, e);
 				failed.push(e);
 			}
+			answered.add(tag);
 		}
 	};
-	await taking_out(runtime, { evicts, flight: null, retracts: false }, evict_each);
+	if ((await taking_out(runtime, { evicts, flight: null, retracts: false }, evict_each)) === STALE)
+		for (const tag of tags) {
+			if (answered.has(tag)) continue;
+			warn('postrender_tag_evict_failed', { tag }, REPLACED);
+			failed.push(REPLACED);
+		}
 	const jobs: Job[] = [];
 	for (const key of keys)
 		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
 	await settle_all('invalidate(tags)', jobs);
-	return { keys: [...keys], failed };
+	return { keys: [...keys], failed: [...failed] };
 }
 
 // ── read/write (hooks-facing; store failures NEVER fail a request) ─────────────────────────────
@@ -276,14 +292,26 @@ type Taking =
 	| { evicts: { url: string }; flight: Flight };
 const taking = registry<Taking>();
 
-// @why a new handle replacing the store ends the guard, and a wait on that store settles STALE (test: test/postrender.test.ts › a post whose evict never answers stops guarding its page once a new handle replaces that store (#3202))
+const REPLACED = new Error(
+	'a new postrender.handle() replaced the store before it answered; it may still land'
+);
+
+function holding<T>(runtime: Runtime, taken: Taking, work: () => Promise<T>): Promise<T> {
+	const settled = taking.add(taken, runtime.life);
+	return work().finally(settled);
+}
+
+// @why a new handle with another store ends the guard and the wait, never the call (test: test/postrender.test.ts › a post whose evict never answers stops guarding its page once a new handle replaces that store (#3202))
+// @why a call made after its store was replaced is still sent (test: test/store-replaced.test.ts › a post that began before the hooks re-ran with the same store still evicts its page (#3202))
 function taking_out<T>(
 	runtime: Runtime,
 	taken: Taking,
 	work: () => Promise<T>
 ): Promise<Fresh<T> | Stale> {
-	const settled = taking.add(taken, runtime.life);
-	return runtime.life.task(() => work().finally(settled));
+	const run = holding(runtime, taken, work);
+	// oxlint-disable-next-line ogygia/no-silent-failures -- a failure after the wait settled STALE: its caller said REPLACED for it
+	run.catch(noop);
+	return runtime.life.task(() => run);
 }
 
 function evicting(key: string, tags: readonly string[]): boolean {
@@ -309,8 +337,8 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * store holds for it may be the page from before the invalidation, so no hit is served from it
  * (#332). An evict ends when the store answers every call sent for it: one the outbox gave up on at
  * its deadline takes no signal and may land later, so it guards the page until it does (#3198). A
- * store call that never answers keeps its page unstored in this process, until a new handle replaces
- * that store: fresh renders, never a stale page.
+ * store call that never answers keeps its page unstored in this process, until a new handle is given
+ * another store: fresh renders, never a stale page.
  */
 export async function store_render(
 	runtime: Runtime,
@@ -341,8 +369,9 @@ async function write_render(
 		return false;
 	}
 	const mark = store_health.now;
+	const put = self_evicts.put({ runtime, key, retracts: true });
 	const taken = $await(
-		runtime.life.task(() => self_evicts.put({ runtime, key, retracts: true })),
+		runtime.life.task(() => put),
 		false
 	);
 	if (taken) store_answered(mark, 'writes');
@@ -501,6 +530,8 @@ async function settle_all(label: string, jobs: readonly Job[]): Promise<void> {
 	results.forEach((r, i) => {
 		if (r.status === 'rejected')
 			warn('postrender_fanout_failed', { label, what: jobs[i].what }, r.reason);
+		else if (r.value === STALE)
+			warn('postrender_fanout_failed', { label, what: jobs[i].what }, REPLACED);
 	});
 }
 
@@ -570,10 +601,11 @@ type Evict = { runtime: Runtime; key: string; retracts: boolean };
  *  not wait (it does: `self_evict`'s caller), and said with the store's failure when given up. */
 // @why a try given up at the deadline still holds its page, so no render stores under it until it lands (test: test/postrender.test.ts › a page stored after a take-back gives up is not deleted when that take-back lands late)
 // @why a stale render's take-back given up at the deadline still retracts its page until it lands (test: test/postrender.test.ts › a GET after a clear is not served the page from before it while that page’s given-up take-back is still out)
+// @why a try is answered by the store, never by a new handle, so a failed try is tried again (test: test/store-replaced.test.ts › a post whose first try failed is tried again after the hooks re-ran with the same store (#3202))
 const self_evicts = outbox<Evict>({
 	name: 'postrender self-evict',
 	send: (e) =>
-		taking_out(e.runtime, { evicts: { url: e.key }, flight: null, retracts: e.retracts }, () =>
+		holding(e.runtime, { evicts: { url: e.key }, flight: null, retracts: e.retracts }, () =>
 			attempt(() => e.runtime.store.evict(e.key))
 		),
 	retry: STORE_POLICY,
