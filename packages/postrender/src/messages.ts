@@ -107,6 +107,10 @@ export const POSTRENDER_WARNINGS = {
 			page stored until it expires. Said once, then again only after a store call worked: a
 			store that stays down does not fill the log.
 
+			An evict that never answers (a client with no command timeout) keeps its page unstored
+			in this process until a new \`postrender.handle()\` replaces the store: every request
+			for that page renders it fresh. Give the store's client a command timeout.
+
 			Check the store's connection and credentials.
 		`
 	},

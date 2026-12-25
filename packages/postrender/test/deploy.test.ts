@@ -5,11 +5,11 @@
  * answer serves both: whichever asks first, the page path or federation's deploy thaw.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { clock } from '@ogygia/machine';
+import { clock, scope } from '@ogygia/machine';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import { ask } from '../../core/src/plugin/hooks.ts';
 import server, { type PostrenderServerOptions } from '../src/server.ts';
-import { install, mark_handled, reset_for_tests } from '../src/registry.ts';
+import { install, mark_handled, reset_for_tests, type Runtime } from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 
 /** The build this "process" runs: a test boots another by changing it. */
@@ -35,7 +35,17 @@ afterEach(() => {
 function boot(version: string, store: MemoryStore) {
 	reset_for_tests();
 	env.version = version;
-	const runtime = install({ store });
+	return visitor(version, install({ store }));
+}
+
+/** Boot `version` on the shared `store` in a second process beside this one: this process's handle
+ *  is not replaced, so the instance booted before keeps running. */
+function boot_beside(version: string, store: MemoryStore) {
+	env.version = version;
+	return visitor(version, { store, edges: [], life: scope() });
+}
+
+function visitor(version: string, runtime: Runtime) {
 	/** A visitor's GET of `path`: the stored copy's HTML, or null when the page renders (and is then
 	 *  stored with `rendered`). */
 	return async (path: string, rendered = `<p>${version}</p>`): Promise<string | null> => {
@@ -108,7 +118,7 @@ describe('a stored page is served only to the build that stored it', () => {
 		const store = new MemoryStore();
 		const v1 = boot('v1', store);
 		expect(await v1('/x/')).toBeNull(); // v1's boot check ran
-		const v2 = boot('v2', store);
+		const v2 = boot_beside('v2', store);
 		expect(await v2('/x/')).toBeNull(); // v2's boot check ran: the marker is v2
 
 		// the old instance, still serving during the rollout, stores /a/

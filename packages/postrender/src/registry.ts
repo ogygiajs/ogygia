@@ -23,6 +23,7 @@ import {
 	say,
 	scope,
 	slot as shared,
+	type Fresh,
 	type Scope,
 	type Stale
 } from '@ogygia/machine';
@@ -49,6 +50,9 @@ const RULES =
 export interface Runtime {
 	readonly store: PostrenderStore;
 	readonly edges: readonly EdgeAdapter[];
+	/** Open while this store is the server's: a handle made after it, or a test's reset, closes it,
+	 *  and what was out against the store ends with it. */
+	readonly life: Scope;
 }
 
 interface Slot {
@@ -84,7 +88,8 @@ export function install(options: PostrenderHandleOptions): Runtime {
 	// copy to the CDN's refills. Say it once — multi-instance deploys want valkey/upstash/KV.
 	if (edges.length && !options.store)
 		replica_blindspot.once(BLINDSPOT, () => warn('postrender_edges_without_shared_store'));
-	const runtime: Runtime = { store: options.store ?? new MemoryStore(), edges };
+	const runtime: Runtime = { store: options.store ?? new MemoryStore(), edges, life: scope() };
+	retire();
 	slot.installed = runtime;
 	return runtime;
 }
@@ -106,19 +111,26 @@ export function installed_runtime(): Runtime | null {
 
 /** This server's runtime: its handle's, else the memory default. */
 export function current_runtime(): Runtime {
-	return slot.installed ?? (slot.fallback ??= { store: new MemoryStore(), edges: [] });
+	return (
+		slot.installed ?? (slot.fallback ??= { store: new MemoryStore(), edges: [], life: scope() })
+	);
+}
+
+function retire(): void {
+	slot.installed?.life.close();
+	slot.fallback?.life.close();
+	slot.fallback = null;
 }
 
 /** Harness/test escape hatch: no handle made, a fresh memory default. */
 export function reset_for_tests(): void {
+	retire();
 	slot.installed = null;
 	slot.handled = new WeakMap();
 	slot.fallback = null;
 	replica_blindspot.ok(BLINDSPOT);
 	store_health = $machine.$run(health_def);
 	renders.drop(() => true);
-	taking_life.close();
-	taking_life = scope();
 }
 
 // ── cross-app thaw (federation) ──────────────────────────────────────────────────────────────
@@ -169,7 +181,7 @@ export async function evict_tags(
 			}
 		}
 	};
-	await taking_out({ evicts, flight: null, retracts: false }, evict_each());
+	await taking_out(runtime, { evicts, flight: null, retracts: false }, evict_each);
 	const jobs: Job[] = [];
 	for (const key of keys)
 		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
@@ -263,11 +275,15 @@ type Taking =
 	| { evicts: Evicts; flight: null; retracts: boolean }
 	| { evicts: { url: string }; flight: Flight };
 const taking = registry<Taking>();
-let taking_life: Scope = scope();
 
-function taking_out<T>(taken: Taking, work: Promise<T>): Promise<T> {
-	const settled = taking.add(taken, taking_life);
-	return work.finally(settled);
+// @why a new handle replacing the store ends the guard, and a wait on that store settles STALE (test: test/postrender.test.ts › a post whose evict never answers stops guarding its page once a new handle replaces that store (#3202))
+function taking_out<T>(
+	runtime: Runtime,
+	taken: Taking,
+	work: () => Promise<T>
+): Promise<Fresh<T> | Stale> {
+	const settled = taking.add(taken, runtime.life);
+	return runtime.life.task(() => work().finally(settled));
 }
 
 function evicting(key: string, tags: readonly string[]): boolean {
@@ -293,8 +309,8 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * store holds for it may be the page from before the invalidation, so no hit is served from it
  * (#332). An evict ends when the store answers every call sent for it: one the outbox gave up on at
  * its deadline takes no signal and may land later, so it guards the page until it does (#3198). A
- * store call that never answers keeps its page unstored in this process: fresh renders, never a
- * stale page.
+ * store call that never answers keeps its page unstored in this process, until a new handle replaces
+ * that store: fresh renders, never a stale page.
  */
 export async function store_render(
 	runtime: Runtime,
@@ -305,11 +321,10 @@ export async function store_render(
 ): Promise<'kept' | 'evict-out' | 'not-kept'> {
 	if (flight.stale) return 'not-kept';
 	if (evicting(key, options.tags ?? [])) return 'evict-out';
-	const kept = await taking_out(
-		{ evicts: { url: key }, flight },
+	const kept = await taking_out(runtime, { evicts: { url: key }, flight }, () =>
 		write_render(runtime, key, entry, options, flight)
 	);
-	return kept ? 'kept' : 'not-kept';
+	return kept === true ? 'kept' : 'not-kept';
 }
 
 async function write_render(
@@ -326,7 +341,11 @@ async function write_render(
 		return false;
 	}
 	const mark = store_health.now;
-	if (await self_evicts.put({ runtime, key, retracts: true })) store_answered(mark, 'writes');
+	const taken = $await(
+		runtime.life.task(() => self_evicts.put({ runtime, key, retracts: true })),
+		false
+	);
+	if (taken) store_answered(mark, 'writes');
 	return false;
 }
 
@@ -336,11 +355,10 @@ async function write_render(
 function take_back(runtime: Runtime, key: string): void {
 	const mark = store_health.now;
 	// oxlint-disable-next-line ogygia/no-silent-failures -- the outbox never rejects: a take-back it gives up on is said by store_failed
-	void taking_out(
-		{ evicts: { url: key }, flight: null, retracts: false },
+	void taking_out(runtime, { evicts: { url: key }, flight: null, retracts: false }, () =>
 		self_evicts.put({ runtime, key, retracts: false })
 	).then((taken) => {
-		if (taken) store_answered(mark, 'writes');
+		if (taken === true) store_answered(mark, 'writes');
 	});
 }
 
@@ -463,9 +481,14 @@ interface Job {
 /** A call as a promise, a synchronous throw included. */
 const attempt = (call: () => Promise<unknown>): Promise<unknown> => Promise.resolve().then(call);
 
-const store_job = (op: string, evicts: Evicts, call: () => Promise<unknown>): Job => ({
+const store_job = (
+	runtime: Runtime,
+	op: string,
+	evicts: Evicts,
+	call: () => Promise<unknown>
+): Job => ({
 	what: `the store failed to ${op}`,
-	run: taking_out({ evicts, flight: null, retracts: false }, attempt(call))
+	run: taking_out(runtime, { evicts, flight: null, retracts: false }, () => attempt(call))
 });
 
 const edge_job = (edge: EdgeAdapter, call: (edge: EdgeAdapter) => Promise<unknown>): Job => ({
@@ -498,8 +521,9 @@ export async function invalidate(target: string | SourceFn, args?: unknown[]): P
 		const evicts: Evicts = { url: key };
 		stale_flights(evicts);
 		record({ domain: 'server', name: 'server.postrender', op: 'invalidate', url: key });
-		const { store, edges } = current_runtime();
-		const jobs = [store_job(`evict ${key}`, evicts, () => store.evict(key))];
+		const runtime = current_runtime();
+		const { store, edges } = runtime;
+		const jobs = [store_job(runtime, `evict ${key}`, evicts, () => store.evict(key))];
 		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
 		await settle_all('invalidate', jobs);
 		// peers file the pages that baked THIS route under `p:<me>:<path>` — tell them
@@ -523,8 +547,11 @@ export async function invalidateWhere(filter: { prefix: string }): Promise<void>
 	const evicts: Evicts = { prefix };
 	stale_flights(evicts);
 	record({ domain: 'server', name: 'server.postrender', op: 'invalidate-where', url: prefix });
-	const { store, edges } = current_runtime();
-	const jobs = [store_job(`evict prefix ${prefix}`, evicts, () => store.evictWhere({ prefix }))];
+	const runtime = current_runtime();
+	const { store, edges } = runtime;
+	const jobs = [
+		store_job(runtime, `evict prefix ${prefix}`, evicts, () => store.evictWhere({ prefix }))
+	];
 	for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeWhere({ prefix })));
 	await settle_all('invalidateWhere', jobs);
 	// a subtree nuke has no per-page receipts to name — peers thaw EVERYTHING they baked from
@@ -546,8 +573,7 @@ type Evict = { runtime: Runtime; key: string; retracts: boolean };
 const self_evicts = outbox<Evict>({
 	name: 'postrender self-evict',
 	send: (e) =>
-		taking_out(
-			{ evicts: { url: e.key }, flight: null, retracts: e.retracts },
+		taking_out(e.runtime, { evicts: { url: e.key }, flight: null, retracts: e.retracts }, () =>
 			attempt(() => e.runtime.store.evict(e.key))
 		),
 	retry: STORE_POLICY,
@@ -564,11 +590,8 @@ export async function self_evict(runtime: Runtime, pathname: string): Promise<vo
 	stale_flights(evicts);
 	record({ domain: 'server', name: 'server.postrender', op: 'self-evict', url: pathname });
 	const mark = store_health.now;
-	if (
-		await taking_out(
-			{ evicts, flight: null, retracts: false },
-			self_evicts.put({ runtime, key: pathname, retracts: false })
-		)
-	)
-		store_answered(mark, 'writes');
+	const taken = await taking_out(runtime, { evicts, flight: null, retracts: false }, () =>
+		self_evicts.put({ runtime, key: pathname, retracts: false })
+	);
+	if (taken === true) store_answered(mark, 'writes');
 }
