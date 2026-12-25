@@ -1,12 +1,15 @@
 // Seeded orderings of postrender's store guards. One backend (a MemoryStore); the clients over it
-// hold every call for the page until the explorer moves it: a get reads (lands) at one step and
-// answers at a later one, a put or an evict lands and answers at once, is refused, or never
-// answers. Renders on two hosts, clears by tag, URL and prefix, posts, 2.1 s ticks, and new handles
-// (the same client, or a new client to the same backend) interleave. Checked at every GET: a GET
-// sent after a clear or a post answered is never served a copy rendered before it. At the end:
-// every clear and post answered (no wait hangs), and past the TTL, with hung calls still hung, a
-// render is stored and served (every guard ended). Pages a render did not keep are counted, never
-// failed: losing a page is allowed, serving a stale one is not.
+// hold every call until the explorer moves it: a get reads (lands) at one step and answers at a
+// later one, a put or an evict lands and answers at once, is refused, or never answers. Two pages,
+// each with a tag of its own. A render opens its flight at one step, reading what the clears so far
+// made, and ends at a later one, stamped then, as the server half stamps its page: a clear may come
+// between. Renders on two hosts, clears by one tag or both, by URL and by prefix, posts, 2.1 s ticks,
+// and new handles (the same client, or a new client to the same backend) interleave. Checked at
+// every GET: a GET sent after a clear or a post of its page answered is never served a copy whose
+// render read the page from before it. At the end: every clear and post answered (no wait hangs),
+// and past the TTL, with hung calls still hung, a render of each page is stored and served (every
+// guard ended). Pages a render did not keep are counted, never failed: losing a page is allowed,
+// serving a stale one is not.
 // OGYGIA_FUZZ_RUNS seeds per mode (300 by default), from OGYGIA_FUZZ_SEED (1).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { MemoryStore } from '../src/memory-store.ts';
@@ -20,12 +23,14 @@ import {
 	invalidateWhere,
 	invalidate_tags,
 	self_evict,
+	type Flight,
 	type Runtime
 } from '../src/registry.ts';
 import type { PostrenderEntry, PostrenderStore } from '../src/types.ts';
 
-const KEY = '/p/';
-const TAGS = ['s:t'];
+const KEYS = ['/p/', '/q/'] as const;
+type Key = (typeof KEYS)[number];
+const TAG: Record<Key, string> = { '/p/': 's:p', '/q/': 's:q' };
 /** The page TTL, and the guards' deadline with no server set up (the longest a page can have). */
 const TTL = 86_400;
 const RUNS = Number(process.env.OGYGIA_FUZZ_RUNS ?? 300);
@@ -38,7 +43,8 @@ const page = (html: string): PostrenderEntry => ({
 	created: Date.now()
 });
 const html_of = (e: PostrenderEntry | null) => (e?.kind === 'page' ? e.html : null);
-const gen_of = (html: string) => Number(/^g(\d+)-/.exec(html)![1]);
+/** The version of its page a render read, from its HTML (`v<version>-…`). */
+const read_of = (html: string) => Number(/^v(\d+)-/.exec(html)![1]);
 /** As the server half reads a hit: a copy past its TTL is a miss. */
 const servable = (e: PostrenderEntry | null) =>
 	e !== null && Date.now() - e.created < TTL * 1000 ? e : null;
@@ -99,7 +105,7 @@ function backend() {
 
 type Mode = { refuse: number; hang: number; swap: boolean };
 
-async function explore(seed: number, mode: Mode, steps = 48) {
+async function explore(seed: number, mode: Mode, steps = 64) {
 	reset_for_tests();
 	const rnd = mulberry32(seed);
 	const pick = <T>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)];
@@ -108,53 +114,67 @@ async function explore(seed: number, mode: Mode, steps = 48) {
 	let runtime: Runtime = install({ store });
 	const log: string[] = [];
 	const stale: string[] = [];
-	let gen = 0;
-	let committed = 0;
+	/** Each page's version: the invalidations of it started. */
+	const ver: Record<Key, number> = { '/p/': 0, '/q/': 0 };
+	/** Each page's newest version an invalidation that answered made. */
+	const committed: Record<Key, number> = { '/p/': 0, '/q/': 0 };
 	let n = 0;
 	let lost = 0;
-	const busy = new Set<string>();
+	const open: { key: Key; host: string; flight: Flight; read: number }[] = [];
 	const waits: { what: string; done: boolean }[] = [];
 
-	const render = (host: string) => {
-		const f = enter_flight(KEY, host);
+	const start_render = (key: Key, host: string) => {
+		const f = enter_flight(key, host);
 		if (!('opened' in f)) return;
-		busy.add(host);
-		const html = `g${gen}-r${++n}`;
-		log.push(`render ${host} ${html}`);
-		void store_render(runtime, KEY, page(html), { ttl: TTL, tags: TAGS }, f.opened).then((r) => {
-			log.push(`  ${html} -> ${r}`);
-			if (r !== 'kept') lost++;
-			f.opened.settle({ stored: null });
-			busy.delete(host);
-		});
+		open.push({ key, host, flight: f.opened, read: ver[key] });
+		log.push(`render ${host} ${key} opens, reads v${ver[key]}`);
 	};
-	const invalidation = (kind: 'tag' | 'url' | 'prefix' | 'post') => {
-		const my = ++gen;
-		const wait = { what: `${kind} g${my}`, done: false };
+	const end_render = () => {
+		const r = open.splice(Math.floor(rnd() * open.length), 1)[0];
+		if (!r) return;
+		const html = `v${r.read}-r${++n}`;
+		log.push(`render ${r.host} ${r.key} ends ${html}`);
+		void store_render(runtime, r.key, page(html), { ttl: TTL, tags: [TAG[r.key]] }, r.flight).then(
+			(kept) => {
+				log.push(`  ${r.key} ${html} -> ${kept}`);
+				if (kept !== 'kept') lost++;
+				r.flight.settle({ stored: null });
+			}
+		);
+	};
+	const invalidation = (kind: 'tag' | 'tags' | 'url' | 'prefix' | 'post') => {
+		const key = pick(KEYS)!;
+		const keys: readonly Key[] = kind === 'tags' || kind === 'prefix' ? KEYS : [key];
+		const made = keys.map((k) => [k, ++ver[k]] as const);
+		const wait = { what: `${kind} ${made.map(([k, v]) => `${k}v${v}`).join(' ')}`, done: false };
 		log.push(wait.what);
 		waits.push(wait);
 		const run =
-			kind === 'tag'
-				? invalidate_tags(TAGS, runtime)
+			kind === 'tag' || kind === 'tags'
+				? invalidate_tags(
+						keys.map((k) => TAG[k]),
+						runtime
+					)
 				: kind === 'url'
-					? invalidate(KEY)
+					? invalidate(key)
 					: kind === 'prefix'
 						? invalidateWhere({ prefix: '/' })
-						: self_evict(runtime, KEY);
+						: self_evict(runtime, key);
 		void run.then(() => {
 			wait.done = true;
-			committed = Math.max(committed, my);
+			for (const [k, v] of made) committed[k] = Math.max(committed[k], v);
 			log.push(`  ${wait.what} answered`);
 		});
 	};
 	const get = () => {
-		const after = committed;
-		log.push(`get sent (after g${after})`);
-		void store_hit(runtime, KEY).then((e) => {
+		const key = pick(KEYS)!;
+		const after = committed[key];
+		log.push(`get ${key} sent (after v${after})`);
+		void store_hit(runtime, key).then((e) => {
 			const hit = html_of(servable(e));
-			log.push(`  get -> ${hit} (after g${after})`);
-			if (hit !== null && gen_of(hit) < after)
-				stale.push(`seed ${seed}: a GET sent after g${after} answered was served ${hit}`);
+			log.push(`  get ${key} -> ${hit} (after v${after})`);
+			if (hit !== null && read_of(hit) < after)
+				stale.push(`seed ${seed}: a GET of ${key} sent after v${after} answered was served ${hit}`);
 		});
 	};
 	const move = async () => {
@@ -188,19 +208,22 @@ async function explore(seed: number, mode: Mode, steps = 48) {
 	for (let s = 0; s < steps; s++) {
 		const r = rnd();
 		vi.setSystemTime(Date.now() + 1);
-		if (r < 0.18) render(pick(['a', 'b'].filter((h) => !busy.has(h))) ?? 'a');
-		else if (r < 0.22) invalidation('tag');
+		if (r < 0.1) start_render(pick(KEYS)!, pick(['a', 'b'])!);
+		else if (r < 0.18) end_render();
+		else if (r < 0.21) invalidation('tag');
+		else if (r < 0.23) invalidation('tags');
 		else if (r < 0.25) invalidation('url');
 		else if (r < 0.27) invalidation('prefix');
-		else if (r < 0.32) invalidation('post');
-		else if (r < 0.62) await move();
-		else if (r < 0.69) {
+		else if (r < 0.31) invalidation('post');
+		else if (r < 0.61) await move();
+		else if (r < 0.67) {
 			log.push('2.1 s pass');
 			await vi.advanceTimersByTimeAsync(2_100);
-		} else if (r < 0.73 && mode.swap) swap();
+		} else if (r < 0.71 && mode.swap) swap();
 		else get();
 		await vi.advanceTimersByTimeAsync(0);
 	}
+	while (open.length) end_render();
 	// every call not hung lands and answers ok, and every deadline runs
 	for (let g = 0; g < 100 && held.length; g++) {
 		await held.shift()!.go(true);
@@ -210,22 +233,25 @@ async function explore(seed: number, mode: Mode, steps = 48) {
 	const hung = waits.filter((w) => !w.done).map((w) => `seed ${seed}: ${w.what} never answered`);
 	// past the TTL every guard has ended, hung calls or not
 	await vi.advanceTimersByTimeAsync(TTL * 1000 + 1);
-	const f = enter_flight(KEY, 'z');
-	let bounded: string[] = [];
-	if ('opened' in f) {
-		const final = `g${gen}-final`;
-		const done = store_render(runtime, KEY, page(final), { ttl: TTL, tags: TAGS }, f.opened);
+	const bounded: string[] = [];
+	for (const key of KEYS) {
+		const f = enter_flight(key, 'z');
+		if (!('opened' in f)) continue;
+		const final = `v${ver[key]}-final`;
+		const done = store_render(runtime, key, page(final), { ttl: TTL, tags: [TAG[key]] }, f.opened);
 		for (let g = 0; g < 10; g++) {
 			while (held.length) await held.shift()!.go(true);
 			await vi.advanceTimersByTimeAsync(0);
 		}
 		const r = await done;
 		f.opened.settle({ stored: null });
-		const hit = store_hit(runtime, KEY);
+		const hit = store_hit(runtime, key);
 		while (held.length) await held.shift()!.go(true);
 		const served = html_of(await hit);
 		if (r !== 'kept' || served !== final)
-			bounded = [`seed ${seed}: past the TTL a render was ${r} and a GET served ${served}`];
+			bounded.push(
+				`seed ${seed}: past the TTL a render of ${key} was ${r} and a GET served ${served}`
+			);
 	}
 	return { bad: [...stale, ...hung, ...bounded], log, lost };
 }
