@@ -738,6 +738,27 @@ describe('views and exposures (§15)', () => {
 		}
 	});
 
+	test('an exposure dropped before it was ever sent is not said to have run out of retries', async () => {
+		const sink = fakeAdapter('sink', { local: true });
+		const flags = defineFlags({ id: 'sink-throws-wording', adapters: [sink] });
+		const hero = flags.flag('hero', { control: 50, bold: 50 });
+		vi.spyOn(instance_of(flags).sinks[0]!, 'put').mockImplementation(() => {
+			throw new Error('the sink is full');
+		});
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const t = testRequest(flags, { browser: 'browser-1' });
+			await flags.read(t.event, { hero });
+			t.answer();
+			await t.end();
+			const said = warn.mock.calls.flat().join(' ');
+			expect(said).toMatch(/events for "\(viewed\)" were dropped/);
+			expect(said).not.toMatch(/retries/);
+		} finally {
+			vi.restoreAllMocks();
+		}
+	});
+
 	test('a track naming an assignment of no instance is said as flags_exposure_failed, and never rejects', async () => {
 		const { flags } = make();
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
