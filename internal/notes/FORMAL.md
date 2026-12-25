@@ -268,8 +268,8 @@ reaches. The `test/run-*.test.ts` files hold the runner to this: for every desig
 added to `App` changes no verdict (checked over the fewest-state model for each way the run differs
 by model, `EVERY_WAY`, so its cost does not grow with each model added); a mailbox that never takes one handler back fails both by its
 liveness and, with that taken away, by `GoesOnOrRests` alone; a close that goes round for ever
-fails by `WhatStartedEnds` with Scope's own liveness taken away; a queue whose deadline timer
-never fires fails although every holder releases; two owed passing work back and forth for ever
+fails by `WhatStartedEnds` with Scope's own liveness taken away; a page lookup whose deadline
+never comes fails although every load ends; two owed passing work back and forth for ever
 fail `OnlyTheAppStartsWork`; a `Busy` copied from the guards of what is owed fails, by name where
 a planted bug shows the stuck state it hides; a design whose `Fires`, `Leaves`, `Connects` or
 `NavigatesAway` is never taken inside app code (a throw or a return still is), a leave refused
@@ -969,29 +969,25 @@ and never awaits its waits: it calls `turn.wait` and hears each on its own, so i
 the design's does; its second wait is the rig's call on the same turn, from outside it; a
 rejection left unhandled is counted by the handler that rejected). Timers are the rig's (`Timers`, in
 `formal-rig.ts`): each one the code sets is kept with its delay and the time it is due on the
-rig's clock, and fires only on the design's step (the queue's deadline timer on `TimerRuns`, and
-only the timers due by then; a send's deadline, the pending timer of the policy's deadline length
-set as its first try went out, on `DeadlineComes`), so no walk waits on the clock. As a queue job's
-deadline comes a timer must be due by then, and after each step the pending timers are counted
-against the design: one while a timed job waits and none otherwise for the queue, one per send
-out for the outbox. So a queue that arms its timer for the latest deadline, or leaves an old timer
-behind, and a policy deadline of the wrong length are seen. The queue's deadlines are read ahead from
-the walk: the jobs whose deadline comes in it get deadlines in that order, so the rig's clock set
-to one makes it and those before it due, and no other. A handler's work is settled on the design's
+rig's clock, and fires only on the design's step (only the timers due by then; a send's deadline,
+the pending timer of the policy's deadline length set as its first try went out, on
+`DeadlineComes`), so no walk waits on the clock. After each step the pending timers are counted
+against the design: one per send out for the outbox. So an outbox that leaves an old timer behind,
+and a policy deadline of the wrong length, are seen. A handler's work is settled on the design's
 step that takes it back: the code settles work and takes the handler back in one run of
 microtasks, so the design's `settled` is the code's wait still out: the design's step from
 `waiting` to `settled` does nothing in the code (see "What the models do not say yet"). After each step the code's
 microtasks run out (two turns of the event loop), and the rig compares each job, item or handler
-as the app's code heard it, the places held and the jobs waiting, each put's answer, each ask's
-answer and the late wait's, the order jobs, sends and handlers started, and each message the code
-said (`machine_queue_start_failed` and `machine_mailbox_handler_failed` by the job or handler
-that threw; any other is a difference). Their walks, forks and walks told apart are about
-310,000 steps and take about 180 s in all (most of it drawing the graphs at three jobs, items or
-handlers, where `lifo`, `throw_stops_line`, `release_twice`, `out_of_order`, `throw_ends_drain`,
-`resume_cuts_line` and `late_wait_ends_turn` are walked). MailboxWaits adds about 610,000 steps
-to the main walks (every pair of its steps) and about 600,000 to its forks and walks told apart,
-about 100 s more in all, most of it drawing its graphs and walking its pairs (two handlers, each
-with two waits that may be out at once).
+as the app's code heard it, each put's answer, each ask's answer and the late wait's, the order
+sends and handlers started, and each message the code said (`machine_mailbox_handler_failed` by
+the handler that threw; any other is a difference). Their walks, forks and walks told apart are about
+130,000 steps and take about 240 s of test time in all (at three items or handlers `out_of_order`,
+`lifo`, `throw_ends_drain`, `resume_cuts_line` and `late_wait_ends_turn` are walked). MailboxWaits
+adds about 610,000 steps to the main walks (every pair of its steps) and about 660,000 to its forks
+and walks told apart, about 250 s more of test time in all (two handlers, each with two waits that
+may be out at once). Measured on a cold plan cache (`OGYGIA_FORMAL_RIG=1 OGYGIA_FORMAL_PLANS=<an
+empty folder> pnpm exec vitest run --project node` over the Outbox and Mailbox rigs' files, in
+`packages/machine`): each rig's own `formal rig <name>: <walks> walks, <steps> steps` lines, summed.
 
 The OutboxRetries rig drives a real `outbox()` with an `id`, a `waitUntil` and a policy of the
 design's tries with a wait of 1 s between them (no jitter, a deadline), in order or not as the
@@ -1480,11 +1476,11 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`Owers == {}`) and rests in every state. It needs no progress bug: there is no progress it
   owes.
 - **Progress past work that never ends.** A flights caller hears its flight once the work ends
-  (`CallerHears`), a lock waiter is served once each holder frees (`WaiterServed`), a queued job
-  starts once each holder releases (`WaiterServed`): each assumes that work ends. Work that never
-  ends holds them for ever, as it would in any code. A queued job with a deadline is the one
-  exception the docs promise: it goes stale by the queue's own timer, even when no holder ever
-  releases (`TimedWaiterServed`, checked under fairness on the timers alone).
+  (`CallerHears`) and a lock waiter is served once each holder frees (`WaiterServed`): each assumes
+  that work ends. Work that never ends holds them for ever, as it would in any code. A queued job
+  with a deadline is the one exception the docs promise: it goes stale by the queue's own timer,
+  even when no holder ever releases. No design here checks it (the queue's anumana model does);
+  PageLookup's `Settles` is the one with the same shape, for a lookup's deadline.
 - **No property of each machine's graph.** The waits design reads a machine's steps, but what it
   checks holds for any graph (the states ahead are read the same way the promise reads them, and
   `stop()` settles every wait), so it runs over one machine, stage, not every one. The docs

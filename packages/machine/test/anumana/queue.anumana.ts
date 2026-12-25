@@ -1,7 +1,8 @@
 /**
- * The plain `queue()` with a `max` of 1 and an owner: three jobs are pushed in turn, each with no deadline or one, and
- * a start that throws or not. A started job's work ends 2 ms later and releases its place; the app
- * releases a place again, cancels a job and closes the owner, in every order.
+ * The plain `queue()` with a `max` of 1 and an owner: three jobs are pushed in turn, each with no
+ * deadline or one, and a start that throws or not. A started job's work ends 2 ms later and
+ * releases its place; the app releases a place again, cancels a job and closes the owner, in every
+ * order.
  */
 import { always, can, eventually, model, notChecked, pick, reaches, state } from 'anumana';
 import { queue, type Place, type Queue } from '../../src/queue.ts';
