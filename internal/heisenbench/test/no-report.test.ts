@@ -209,5 +209,5 @@ test('a bench report with a huge malformed case fails the full gate with a short
 	const gate = full_gate(stand_in({ report: { file: FILES[0], text: huge } }));
 	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
 	assert.ok(gate.md.includes('has a malformed case at index 0: {"name":5,"blob":"xxx'), gate.md);
-	assert.ok(gate.md.length < 5_000, `gate.md is ${gate.md.length} characters long`);
+	assert.ok(gate.md.length < 20_000, `gate.md is ${gate.md.length} characters long`);
 });

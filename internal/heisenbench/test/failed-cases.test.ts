@@ -200,17 +200,24 @@ test('a malformed case is named by its index and a short excerpt, not printed wh
 	const got = report_of('r.json', text, '', CLEAN);
 	assert.ok('problem' in got, 'the report was read');
 	assert.ok(
-		got.problem.startsWith('its report r.json has a malformed case at index 1: {"name":5,"blob":"xxx'),
+		got.problem.startsWith(
+			'its report r.json has a malformed case at index 1: {"name":5,"blob":"xxx'
+		),
 		got.problem.slice(0, 200)
 	);
 	assert.ok(got.problem.length < 400, `the problem is ${got.problem.length} characters long`);
 	assert.ok(got.problem.endsWith('…'), 'the cut says it is a cut');
 	// A case that fits is printed whole, with no mark of a cut.
 	const small = report_of('r.json', '{"cases":[{"name":5}]}', '', CLEAN);
-	assert.deepEqual(small, { problem: 'its report r.json has a malformed case at index 0: {"name":5}' });
+	assert.deepEqual(small, {
+		problem: 'its report r.json has a malformed case at index 0: {"name":5}'
+	});
 	// The cut never leaves half of an emoji.
 	const emoji = JSON.stringify({ cases: [{ name: 5, blob: '😀'.repeat(300) }] });
 	const cut = report_of('r.json', emoji, '', CLEAN);
 	assert.ok('problem' in cut);
-	assert.doesNotMatch(cut.problem, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
+	assert.doesNotMatch(
+		cut.problem,
+		/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+	);
 });

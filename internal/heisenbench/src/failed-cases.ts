@@ -89,11 +89,12 @@ export function report_of(
 	const cases = (report as Report | null)?.cases;
 	if (!Array.isArray(cases) || cases.length === 0)
 		return { problem: `its report ${path} has no cases` };
-	const malformed = cases.find((c: unknown) => !is_case(c));
-	if (malformed !== undefined)
-		return { problem: `its report ${path} has a malformed case: ${JSON.stringify(malformed)}` };
-	const ok = run.code === 0 && run.signal === null && !run.error;
-	if (!ok && !cases.some((c) => typeof c.error === 'string')) {
+	const at = cases.findIndex((c: unknown) => !is_case(c));
+	if (at !== -1)
+		return {
+			problem: `its report ${path} has a malformed case at index ${at}: ${excerpt(JSON.stringify(cases[at]))}`
+		};
+	if (run.code !== 0 && !cases.some((c) => typeof c.error === 'string')) {
 		const error = error_of(log);
 		return {
 			problem: `it failed though no case in its report ${path} threw${error ? `, and its error is ${error}` : ''}`
@@ -102,10 +103,20 @@ export function report_of(
 	return { report: report as Report };
 }
 
+const EXCERPT_LENGTH = 200;
+
+/** The first `EXCERPT_LENGTH` characters of `text`, cut at a whole character, with `…` where it is cut:
+ *  a malformed case may be hundreds of KB, and the problem goes into a message and a link. */
+function excerpt(text: string): string {
+	if (text.length <= EXCERPT_LENGTH) return text;
+	const cut = text.slice(0, EXCERPT_LENGTH);
+	return `${/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut}…`;
+}
+
 /** Whether `c` is a case the gate can read: a text `name` and `file`, and an `error` that is text,
  *  null or absent. */
 function is_case(c: unknown): c is NonNullable<Report['cases']>[number] {
-	if (typeof c !== 'object' || c === null || Array.isArray(c)) return false;
+	if (typeof c !== 'object' || c === null) return false;
 	const { name, file, error } = c as Record<string, unknown>;
 	return (
 		typeof name === 'string' &&
