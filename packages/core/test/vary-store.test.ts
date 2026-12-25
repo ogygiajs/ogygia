@@ -376,6 +376,26 @@ describe('the fence and the evict', () => {
 		expect(got).not.toEqual({ hit: 'before the clear', walk: [['f', 'a']] });
 	});
 
+	it('a GET after a clear is not served the page from before it when that page’s put lands after its ticket’s end and its take-back', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const g = gated(memory_backend());
+		const t = store({ backend: g.backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('before the clear', reads('a'), []);
+		await flush();
+		expect(g.puts.length).toBeGreaterThan(0);
+		await t.store.evict({ resource: RES });
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		// the ticket has ended, its puts still out
+		expect(t.store.running(RES, [])).toBe(0);
+		for (const p of g.puts.splice(0)) p.go();
+		await flush();
+		const got = await t.get(visit('a'));
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		await kept;
+		expect(got).not.toEqual({ hit: 'before the clear', walk: [['f', 'a']] });
+	});
+
 	it('a render begun before an evict stores nothing after it, for every walk of the resource', async () => {
 		const backend = memory_backend<string>();
 		const t = store({ backend });
