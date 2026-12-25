@@ -2,4 +2,5 @@
 declare module '$app/env' {
 	export const building: boolean;
 	export const dev: boolean;
+	export const version: string;
 }

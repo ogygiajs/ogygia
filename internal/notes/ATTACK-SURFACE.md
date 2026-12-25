@@ -7,7 +7,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-149 entries.
+211 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/core/src/contract/switch.ts` | `testing_lean` | `searchParams(TESTING_PARAM)` | 1 |
 | `packages/core/src/early-holes.ts` | `start_early_holes` | `searchParams('exp')` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `cookies.get(TESTING_COOKIE)` | 1 |
+| `packages/core/src/hooks.ts` | `#render_hole` | `headers.get('cache-control')` | 2 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `headers.get('content-type')` | 3 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `headers.get(PAGE_LOOKUP_ID_HEADER)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `searchParams('smax')` | 1 |
@@ -50,8 +51,12 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/core/src/server/region-endpoint.ts` | `region_session` | `cookies.get(session_cookie)` | 1 |
 | `packages/core/src/server/region-endpoint.ts` | `reuse_known_region` | `headers.get('x-ogygia-known')` | 1 |
 | `packages/core/src/server/region-endpoint.ts` | `reuse_known_region` | `headers.get('x-ogygia-spa')` | 1 |
+| `packages/core/src/server/request-model.ts` | `answer` | `headers.get('cache-control')` | 2 |
+| `packages/core/src/server/request-model.ts` | `headers_writable_or_rebuilt` | `headers.get('x-ogygia-probe')` | 1 |
 | `packages/core/src/server/rules.ts` | `region_answer_unsafe` | `headers.get('cache-control')` | 1 |
 | `packages/core/src/server/rules.ts` | `region_answer_unsafe` | `headers.get('referrer-policy')` | 1 |
+| `packages/core/src/server/verdict.ts` | `vary_values` | `headers.get('vary')` | 1 |
+| `packages/core/src/server/verdict.ts` | `write_verdict` | `headers.get('surrogate-control')` | 1 |
 | `packages/devtools/src/devtools/cache-headers.ts` | `probe_cache` | `headers.get('cache-control')` | 1 |
 | `packages/devtools/src/devtools/page.ts` | `hole_batches` | `searchParams('id')` | 1 |
 | `packages/devtools/src/devtools/page.ts` | `hole_waits` | `searchParams('id')` | 1 |
@@ -125,7 +130,16 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(SIG_HEADER)` | 1 |
 | `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(TS_HEADER)` | 1 |
 | `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(USER_HEADER)` | 1 |
-| `packages/flags/src/index.ts` | `override` | `searchParams('og-exp')` | 1 |
+| `packages/flags/src/instance.ts` | `#count` | `headers.get('x-ogygia-view')` | 2 |
+| `packages/flags/src/ofrep.ts` | `ofrep` | `headers.get('etag')` | 1 |
+| `packages/flags/src/overrides.ts` | `forcing_of` | `headers.get('cookie')` | 1 |
+| `packages/flags/src/overrides.ts` | `forcing_of` | `searchParams(AS_PARAM)` | 1 |
+| `packages/flags/src/overrides.ts` | `forcing_of` | `searchParams(c.param)` | 1 |
+| `packages/flags/src/overrides.ts` | `forcing_of` | `searchParams(LINK_PARAM)` | 1 |
+| `packages/flags/src/session.ts` | `#load_traits` | `headers.get('cookie')` | 1 |
+| `packages/flags/src/session.ts` | `#load_traits` | `headers.get(from.header)` | 1 |
+| `packages/flags/src/session.ts` | `jar` | `headers.get('cookie')` | 1 |
+| `packages/flags/src/testing.ts` | `adapterContract` | `headers.get('idempotency-key')` | 1 |
 | `packages/image/src/makers/binding.ts` | `open` | `headers.get('content-length')` | 1 |
 | `packages/image/src/remote-fetch.ts` | `body_of` | `headers.get('content-length')` | 1 |
 | `packages/image/src/remote-fetch.ts` | `fetch_chain` | `headers.get('content-encoding')` | 1 |
@@ -136,22 +150,70 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/insights/src/page-assets.ts` | `weigh_one` | `headers.get('content-encoding')` | 1 |
 | `packages/insights/src/page-assets.ts` | `weigh_one` | `headers.get('content-length')` | 1 |
 | `packages/insights/src/page-assets.ts` | `weigh_one` | `headers.get('vary')` | 1 |
-| `packages/postrender/src/server.ts` | `capture` | `headers.get('location')` | 1 |
-| `packages/postrender/src/server.ts` | `postrender_response` | `headers.get('if-modified-since')` | 1 |
-| `packages/postrender/src/server.ts` | `postrender_response` | `headers.get('if-none-match')` | 1 |
-| `packages/postrender/src/server.ts` | `refusal` | `headers.get('cache-control')` | 1 |
-| `packages/postrender/src/server.ts` | `refusal` | `headers.get('content-type')` | 1 |
-| `packages/postrender/src/server.ts` | `refusal` | `headers.get('location')` | 1 |
-| `packages/postrender/src/server.ts` | `refusal` | `headers.get(h)` | 1 |
-| `packages/postrender/src/server.ts` | `stamp_no_store` | `headers.get('cache-control')` | 1 |
-| `packages/postrender/src/server.ts` | `stamp_no_store` | `headers.get('content-type')` | 1 |
-| `packages/postrender/src/server.ts` | `wrote` | `headers.get('x-sveltekit-action')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `as_origin_sent` | `headers.get(ORIGIN_CACHE_CONTROL)` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `cloudflareHost` | `headers.get(h)` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `edgeAge` | `headers.get('og-edge-cache')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `granted_for` | `headers.get('og-edge-cache')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `granted_for` | `headers.get('og-key-granted')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `hole` | `headers.get('cf-ray')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `hole` | `headers.get('cookie')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `includeRequest` | `headers.get('cookie')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `learn` | `headers.get('og-bypass')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `learn` | `headers.get('og-chain')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `learn` | `headers.get('og-tags')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `put_response` | `headers.get('cache-control')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `put_response` | `headers.get('og-tags')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `read` | `headers.get('cookie')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `read` | `headers.get('sec-purpose')` | 1 |
+| `packages/postrender/src/edge/cloudflare-half.ts` | `read` | `headers.get('user-agent')` | 1 |
+| `packages/postrender/src/edge/egress.ts` | `egressPlan` | `headers.get('og-key-granted')` | 1 |
+| `packages/postrender/src/edge/request.ts` | `edge_request` | `cookies.get(name)` | 1 |
+| `packages/postrender/src/edge/request.ts` | `fetch_edge_request` | `headers.get(n)` | 1 |
+| `packages/postrender/src/entry.ts` | `not_modified` | `headers.get('if-modified-since')` | 1 |
+| `packages/postrender/src/entry.ts` | `not_modified` | `headers.get('if-none-match')` | 1 |
+| `packages/postrender/src/mtls.ts` | `mtls` | `headers.get(o.via.header)` | 1 |
+| `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get('og-key-granted')` | 2 |
+| `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get('og-key')` | 2 |
+| `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get('og-rid')` | 1 |
+| `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get(REFRESH_HEADER)` | 1 |
+| `packages/postrender/src/postrender.ts` | `bus_ids` | `searchParams('key')` | 1 |
+| `packages/postrender/src/postrender.ts` | `bus_ids` | `searchParams('path')` | 1 |
+| `packages/postrender/src/postrender.ts` | `cookie_of` | `headers.get('cookie')` | 1 |
+| `packages/postrender/src/postrender.ts` | `resource_of` | `searchParams('payload')` | 1 |
+| `packages/postrender/src/postrender.ts` | `resource_of` | `searchParams('x-sveltekit-invalidated')` | 1 |
+| `packages/postrender/src/refuse.ts` | `refused_before_body` | `headers.get('content-type')` | 1 |
+| `packages/postrender/src/refuse.ts` | `refused_before_body` | `headers.get(h)` | 1 |
+| `packages/postrender/src/targets/cloudfront.ts` | `cloudfront` | `headers.get('etag')` | 1 |
+| `packages/postrender/src/testing/edge-conformance.ts` | `edgeConformance` | `headers.get('cache-control')` | 1 |
+| `packages/postrender/src/testing/edge-conformance.ts` | `edgeConformance` | `headers.get('vary')` | 1 |
+| `packages/postrender/src/testing/edge-conformance.ts` | `edgeConformance` | `headers.get('x-og-emulator')` | 7 |
+| `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `headers.get('cookie')` | 1 |
+| `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `headers.get('og-key')` | 1 |
+| `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `headers.get(n)` | 1 |
+| `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `searchParams('key')` | 1 |
+| `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `searchParams('path')` | 1 |
+| `packages/postrender/src/testing/edge-store.ts` | `lifetime_of` | `headers.get(f)` | 1 |
+| `packages/postrender/src/testing/edge-store.ts` | `put` | `headers.get(this.tag_header)` | 1 |
+| `packages/postrender/src/testing/emulate.ts` | `akamai_platform` | `headers.get(n)` | 1 |
+| `packages/postrender/src/testing/emulate.ts` | `cloudfront_platform` | `headers.get('og-key')` | 1 |
+| `packages/postrender/src/testing/emulate.ts` | `cloudfront_platform` | `searchParams(k)` | 1 |
+| `packages/postrender/src/testing/emulate.ts` | `tier_platform` | `headers.get('vary')` | 1 |
+| `packages/postrender/src/testing/emulate.ts` | `tier_platform` | `headers.get(n)` | 2 |
+| `packages/postrender/src/testing/vendor-api.ts` | `(module)` | `headers.get('authorization')` | 1 |
+| `packages/postrender/src/testing/vendor-api.ts` | `akamai_api` | `request.json()` | 1 |
+| `packages/postrender/src/testing/vendor-api.ts` | `cloudflare_api` | `request.json()` | 1 |
+| `packages/postrender/src/testing/vendor-api.ts` | `cloudfront_api` | `headers.get('if-match')` | 1 |
+| `packages/postrender/src/testing/vendor-api.ts` | `cloudfront_api` | `request.json()` | 1 |
+| `packages/postrender/src/testing/vendor-api.ts` | `cloudfront_api` | `request.text()` | 1 |
+| `packages/postrender/src/testing/vendor-api.ts` | `cloudfront_api` | `searchParams('MaxResults')` | 1 |
+| `packages/postrender/src/testing/vendor-api.ts` | `cloudfront_api` | `searchParams('NextToken')` | 1 |
 | `packages/router/src/client-api.ts` | `api` | `headers.get('content-type')` | 1 |
 | `packages/router/src/router.ts` | `dispatch` | `headers.get('accept')` | 1 |
 | `packages/router/src/router.ts` | `run_endpoint` | `headers.get('content-type')` | 1 |
 | `packages/router/src/stream.ts` | `stream_document` | `headers.get('cache-control')` | 1 |
 | `packages/tooling/src/cdn/cache.ts` | `#assembles` | `headers.get('surrogate-control')` | 1 |
 | `packages/tooling/src/cdn/cache.ts` | `#find` | `headers.get(h)` | 1 |
+| `packages/tooling/src/cdn/cache.ts` | `#key` | `headers.get(h)` | 1 |
 | `packages/tooling/src/cdn/cache.ts` | `#refresh` | `headers.get('etag')` | 1 |
 | `packages/tooling/src/cdn/cache.ts` | `#refresh` | `headers.get('if-none-match')` | 1 |
 | `packages/tooling/src/cdn/cache.ts` | `#serve` | `headers.get('age')` | 1 |
@@ -163,7 +225,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-132 entries.
+155 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -189,8 +251,10 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/core/src/events/sinks.ts` | `ingest_server_events` | `JSON.parse` | 1 |
 | `packages/core/src/head-owners.ts` | `adopt_owner_record` | `JSON.parse` | 1 |
 | `packages/core/src/hooks.ts` | `decode_pathname` | `decodeURIComponent` | 1 |
+| `packages/core/src/internal-edge-key.ts` | `decode` | `decodeURIComponent` | 1 |
 | `packages/core/src/island-graph-read.ts` | `decode_island_graph` | `JSON.parse` | 1 |
 | `packages/core/src/island-graph-read.ts` | `decode_island_locations` | `JSON.parse` | 1 |
+| `packages/core/src/plugin/owners.ts` | `request_cookies` | `decodeURIComponent` | 1 |
 | `packages/core/src/runtime/hole-facts.ts` | `parse_record` | `JSON.parse` | 1 |
 | `packages/core/src/runtime/kit-env.ts` | `kit_env` | `devalue parse` | 1 |
 | `packages/core/src/runtime/kit-page-thread.svelte.ts` | `kit_boot` | `JSON.parse` | 1 |
@@ -251,7 +315,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/devtools/src/profiler/ui/report-request.ts` | `carried` | `atob` | 1 |
 | `packages/devtools/src/profiler/ui/row-anchor.svelte.ts` | `follow_hash` | `decodeURIComponent` | 1 |
 | `packages/federation/src/peer-probe.ts` | `probe_peer` | `JSON.parse` | 1 |
-| `packages/federation/src/peer.ts` | `constructor` | `JSON.parse` | 1 |
+| `packages/federation/src/peer.ts` | `claims` | `JSON.parse` | 1 |
 | `packages/federation/src/serve.ts` | `serve_thaw` | `JSON.parse` | 1 |
 | `packages/federation/src/shared-state.ts` | `read_seed` | `JSON.parse` | 1 |
 | `packages/federation/src/shared-state.ts` | `snapshot` | `devalue parse` | 1 |
@@ -262,7 +326,15 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/federation/src/wire.ts` | `private_key` | `Buffer.from base64` | 1 |
 | `packages/federation/src/wire.ts` | `public_key` | `Buffer.from base64` | 1 |
 | `packages/federation/src/wire.ts` | `signature_bytes` | `Buffer.from base64` | 1 |
-| `packages/flags/src/inventory-files.ts` | `read_flags_manifest` | `JSON.parse` | 1 |
+| `packages/flags/src/inventory.ts` | `flagInventory` | `JSON.parse` | 1 |
+| `packages/flags/src/overrides.ts` | `json_or_text` | `JSON.parse` | 1 |
+| `packages/flags/src/overrides.ts` | `verify_qa` | `Buffer.from base64url` | 1 |
+| `packages/flags/src/overrides.ts` | `verify_qa` | `JSON.parse` | 1 |
+| `packages/flags/src/stored.ts` | `decode` | `Buffer.from base64url` | 1 |
+| `packages/flags/src/testing.ts` | `cookie_lines` | `decodeURIComponent` | 1 |
+| `packages/flags/src/util.ts` | `cookie_of` | `decodeURIComponent` | 1 |
+| `packages/flags/src/util.ts` | `from_b64url` | `Buffer.from base64url` | 1 |
+| `packages/flags/src/vite.ts` | `read_catalog_snapshot` | `JSON.parse` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `Buffer.from base64` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `decodeURIComponent` | 1 |
 | `packages/image/src/cards/read.ts` | `card_original` | `JSON.parse` | 1 |
@@ -285,9 +357,22 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/insights/src/page-insights.ts` | `defer_keys` | `JSON.parse` | 1 |
 | `packages/insights/src/page-insights.ts` | `encoding_only` | `decodeURIComponent` | 2 |
 | `packages/jumpstart/src/dependencies.ts` | `#manifest` | `JSON.parse` | 1 |
-| `packages/postrender/src/adapters/cloudflare-kv.ts` | `get` | `JSON.parse` | 1 |
-| `packages/postrender/src/adapters/upstash.ts` | `get` | `JSON.parse` | 1 |
-| `packages/postrender/src/adapters/valkey.ts` | `get` | `JSON.parse` | 1 |
+| `packages/postrender/src/backends/cloudflare-kv.ts` | `cloudflareKv` | `JSON.parse` | 2 |
+| `packages/postrender/src/backends/redis.ts` | `redis_backend` | `JSON.parse` | 1 |
+| `packages/postrender/src/deploy.ts` | `read_marker` | `JSON.parse` | 1 |
+| `packages/postrender/src/deploy.ts` | `write_snapshot` | `JSON.parse` | 1 |
+| `packages/postrender/src/edge/cloudfront-runtime.ts` | `og_member` | `JSON.parse` | 1 |
+| `packages/postrender/src/edge/record.ts` | `parseLogRecord` | `decodeURIComponent` | 1 |
+| `packages/postrender/src/edge/wire.ts` | `from_b64` | `atob` | 1 |
+| `packages/postrender/src/edge/wire.ts` | `node_of` | `JSON.parse` | 1 |
+| `packages/postrender/src/postrender.ts` | `build_leaves_still_indexed` | `JSON.parse` | 1 |
+| `packages/postrender/src/postrender.ts` | `bus_ids` | `JSON.parse` | 1 |
+| `packages/postrender/src/postrender.ts` | `note_written` | `JSON.parse` | 1 |
+| `packages/postrender/src/postrender.ts` | `run_refresh` | `JSON.parse` | 1 |
+| `packages/postrender/src/refuse.ts` | `remote_failed` | `JSON.parse` | 1 |
+| `packages/postrender/src/targets/aws.ts` | `(module)` | `decodeURIComponent` | 1 |
+| `packages/postrender/src/views.ts` | `decodeURIComponent_safe` | `decodeURIComponent` | 1 |
+| `packages/postrender/src/views.ts` | `json_of` | `JSON.parse` | 1 |
 | `packages/rewrite/src/restore.ts` | `restore_with` | `JSON.parse` | 3 |
 | `packages/router/src/match.ts` | `safe_decode` | `decodeURIComponent` | 1 |
 | `packages/testing/src/index.ts` | `hydration` | `JSON.parse` | 3 |
@@ -335,7 +420,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Secrets and keys: environment secrets, MACs, key derivation, signatures
 
-25 entries.
+30 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -361,13 +446,18 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/federation/src/tools.ts` | `mintKeys` | `generateKeyPairSync` | 1 |
 | `packages/federation/src/wire.ts` | `private_key` | `createPrivateKey` | 1 |
 | `packages/federation/src/wire.ts` | `public_key` | `createPublicKey` | 1 |
-| `packages/postrender/src/adapters/akamai.ts` | `(module)` | `createHmac` | 1 |
-| `packages/postrender/src/adapters/cloudfront.ts` | `(module)` | `createHmac` | 1 |
-| `packages/postrender/src/adapters/cloudfront.ts` | `#create_invalidation` | `createHmac` | 1 |
+| `packages/flags/src/overrides.ts` | `mac` | `createHmac` | 1 |
+| `packages/flags/src/overrides.ts` | `verify_qa` | `timingSafeEqual` | 1 |
+| `packages/flags/src/stored.ts` | `decode` | `timingSafeEqual` | 1 |
+| `packages/flags/src/stored.ts` | `mac` | `createHmac` | 1 |
+| `packages/postrender/src/targets/akamai.ts` | `(module)` | `createHmac` | 1 |
+| `packages/postrender/src/targets/aws.ts` | `(module)` | `createHmac` | 1 |
+| `packages/postrender/src/targets/aws.ts` | `sigv4` | `createHmac` | 1 |
+| `packages/postrender/src/targets/aws.ts` | `sigv4a_key` | `createPrivateKey` | 1 |
 
 ## Routes: paths ogygia answers on its own
 
-12 entries.
+13 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -382,4 +472,5 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/federation/src/wire.ts` | `FRAGMENT_ROUTES_PATH` | `/og/fragment/page` | 1 |
 | `packages/federation/src/wire.ts` | `THAW_PATH` | `/og/thaw` | 1 |
 | `packages/image/src/recipe.ts` | `IMAGE_PREFIX` | `/__ogygia__/i/` | 1 |
+| `packages/postrender/src/testing/edge-conformance.ts` | `edgeConformance` | `/__ogygia__` | 1 |
 | `packages/testing/src/vite.ts` | `NAMES_PATH` | `/__ogygia_devtools_meta` | 1 |

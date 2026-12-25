@@ -1,0 +1,21 @@
+BatchAsk, with the planted bug local_waits_tick: a local adapter's query waits for the batch's tick, so an override or a stored entry waits on a remote call
+It breaks LocalNoTick.
+
+1. It starts.
+     ctx = 0
+     cur = 1
+     bt = "idle"
+     out = 0
+     spentcall = FALSE
+     rd = <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     late = FALSE
+     calls = <<0, 0, 0, 0>>
+     ended = FALSE
+     budget = "unset"
+2. Read.
+     bt: "idle"
+       -> "collecting"
+     rd: <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "l", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     budget: "unset"
+       -> "running"

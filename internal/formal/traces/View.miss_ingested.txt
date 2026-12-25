@@ -1,0 +1,28 @@
+View, with the planted bug miss_ingested: a `cache=origin` record is ingested, so a miss origin already counted is exposed twice where the target sends no `og-rid`
+It breaks EdgeAndOriginOnce.
+
+1. It starts.
+     made = {}
+     rids = "none"
+     reqs = <<>>
+     said = 0
+     log = {}
+     exp = {}
+     losses = 0
+     got = {}
+2. Edge.
+     made: {}
+       -> {[r |-> 1, part |-> "page", cache |-> "origin", key |-> "right", bot |-> FALSE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "origin", key |-> "right", bot |-> FALSE, hole |-> "none"]}
+     reqs: <<>>
+       -> <<[cache |-> "origin", key |-> "right", bot |-> FALSE, hole |-> "none", via |-> "edge"]>>
+     log: {}
+       -> {[r |-> 1, part |-> "page", cache |-> "origin", key |-> "right", bot |-> FALSE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "origin", key |-> "right", bot |-> FALSE, hole |-> "none"]}
+     exp: {}
+       -> {[r |-> 1, part |-> "page", via |-> "origin", id |-> <<"c", 1, "page">>, right |-> TRUE]}
+3. Deliver.
+     log: {[r |-> 1, part |-> "page", cache |-> "origin", key |-> "right", bot |-> FALSE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "origin", key |-> "right", bot |-> FALSE, hole |-> "none"]}
+       -> {}
+     exp: {[r |-> 1, part |-> "page", via |-> "origin", id |-> <<"c", 1, "page">>, right |-> TRUE]}
+       -> {[r |-> 1, part |-> "page", via |-> "log", id |-> <<"l", 1, "page">>, right |-> TRUE], [r |-> 1, part |-> "page", via |-> "origin", id |-> <<"c", 1, "page">>, right |-> TRUE]}
+     got: {}
+       -> {[r |-> 1, part |-> "page", cache |-> "origin", key |-> "right", bot |-> FALSE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "origin", key |-> "right", bot |-> FALSE, hole |-> "none"]}

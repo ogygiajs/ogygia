@@ -1,5 +1,6 @@
 /**
- * ogygia's real server handle, with postrender in it, behind each fake CDN (`@ogygia/tooling/cdn`).
+ * ogygia's real server handle, with the page store in it (`postrender()`), behind each fake CDN
+ * (`@ogygia/tooling/cdn`).
  *
  * THE ORACLE is differential: whatever a visitor gets through the CDN is what the origin, with no
  * cache of any kind, would answer that visitor now, or would have within the staleness the answer
@@ -20,7 +21,7 @@ vi.mock('ogygia:server/session-cookie', () => ({ session_cookie: 'session' }));
 const { IDS, world, listed, oracle } = vi.hoisted(() => ({
 	/** true while the oracle renders: it reads no kept render and keeps none */
 	oracle: { asking: false },
-	IDS: { prices: 'abcdef0123c1', cart: 'abcdef0123c2', shelf: 'abcdef0123c3' },
+	IDS: { prices: 'abcdef0123c1', cart: 'abcdef0123c2', shelf: 'abcdef0123c3', own: 'abcdef0123c4' },
 	/** what the content is now, and since when each version was */
 	world: { version: 1, history: [{ version: 1, since: 0 }] },
 	listed: { plugins: [] as unknown[] }
@@ -40,6 +41,10 @@ const regions: Record<string, () => Promise<unknown>> = {
 	[IDS.prices]: renders(() => `<p>prices v${world.version}</p>`),
 	[IDS.cart]: renders(
 		(e) => `<p>cart of ${e.cookies.get('who') ?? 'nobody'} v${world.version}</p>`
+	),
+	// a cart that is never kept: it reads where its visitor is
+	[IDS.own]: renders(
+		(e) => `<p>cart of ${e.cookies.get('who') ?? 'nobody'} at ${e.getClientAddress() && 'home'}</p>`
 	),
 	// a public shell around a hole of the visitor's own
 	[IDS.shelf]: async () => {
@@ -78,18 +83,20 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	route_page_nodes: null
 }));
 
-const { postrender } = await import('../../postrender/src/index.ts');
-const { default: server } = await import('../../postrender/src/server.ts');
-const { MemoryStore } = await import('../../postrender/src/memory-store.ts');
-const { reset_for_tests } = await import('../../postrender/src/registry.ts');
-listed.plugins = [{ name: '@ogygia/postrender', options: { ttl: 60, default: true }, server }];
-
 const { handle } = await import('../src/hooks.ts');
 const { mint_server_region } = await import('../src/server/region-endpoint.ts');
 const { render_cache_clear } = await import('../src/server/render-cache.ts');
+// (after core's source: the page store reads core's build, `@ogygia/core`, and the process-wide
+// slots are made by the first copy of core to load. Made by the build's, core's source finds slots
+// of another copy, and every cached hole's render waits forever)
+const { postrender } = await import('../../postrender/src/postrender.ts');
+const { memory } = await import('../../postrender/src/backends/memory.ts');
+type Store = ReturnType<typeof postrender>;
+/** A page store as an app would make one: kept for a minute. */
+const page_store = (): Store =>
+	postrender({ backend: memory({ maxBytes: 1 << 22 }), fresh: { ttl: 60, sie: 0 } });
 
 const ORIGIN = 'https://app.test';
-const ogygia = handle();
 
 interface Visitor {
 	readonly name: string;
@@ -155,25 +162,25 @@ function page(event: RequestEvent): Response {
 			return document(
 				`<h1>stitched v1</h1><ogygia-region entry="" render="defer" when="load" stitch="edge" endpoint="${attr(mint_server_region(IDS.cart, {}))}">loading</ogygia-region>`
 			);
+		case '/stitched-own':
+			return document(
+				`<h1>stitched v1</h1><ogygia-region entry="" render="defer" when="load" stitch="edge" endpoint="${attr(mint_server_region(IDS.own, {}))}">loading</ogygia-region>`
+			);
 		default:
 			return new Response('not found', { status: 404 });
 	}
 }
 
-/** The origin: `postrender.handle()` in front of ogygia's, with the store `live` carries. */
-const origin_with =
-	(live: ReturnType<typeof postrender.handle>): Origin =>
-	(request) => {
+/** The origin: ogygia's handle, with `store` in it, over the app's pages. */
+const origin_with = (store: Store): Origin => {
+	const ogygia = handle({ postrender: store });
+	return (request) => {
 		const event = event_of(request);
 		return with_request_store({ event, state: {} } as never, () =>
-			Promise.resolve(
-				live({
-					event,
-					resolve: (e) => ogygia({ event: e, resolve: async (inner) => page(inner) })
-				})
-			)
+			Promise.resolve(ogygia({ event, resolve: async (inner) => page(inner) }))
 		);
 	};
+};
 
 const request_for = (url: string, who: Visitor): Request =>
 	new Request(new URL(url, ORIGIN), {
@@ -209,8 +216,8 @@ const declared = (cache: string): number => {
 /** An app behind `layers` of CDN (the first nearest the visitor), judged answer by answer. */
 function deploy(layers: readonly Profile[]) {
 	const caches = layers.map((profile) => new FakeCdn(profile, { now: Date.now }));
-	let store = new MemoryStore();
-	let origin = origin_with(postrender.handle({ store }));
+	const store = page_store();
+	const origin = origin_with(store);
 	const through = chain(caches, (request) => origin(request));
 	/** every way an answer differed from the origin's, empty for a CDN that behaves */
 	const wrong: string[] = [];
@@ -220,19 +227,18 @@ function deploy(layers: readonly Profile[]) {
 		const now = world.version;
 		world.version = version;
 		oracle.asking = true;
-		const fresh = origin_with(postrender.handle({ store: new MemoryStore() }));
+		const fresh = origin_with(page_store());
 		// (an ESI edge with nothing in it: assembles, keeps nothing from before)
 		const esi = layers.some((l) => l.esi);
 		const cold = new FakeCdn(esi ? PROFILES.akamai : PROFILES.none, { now: Date.now });
 		try {
-			// (a postrender page is the anonymous render for everyone once someone anonymous asked)
+			// (a stored page is the anonymous render for everyone once someone anonymous asked)
 			if (!url.startsWith('/__ogygia__') && url !== '/account')
 				await (await cold.fetch(request_for(url, anyone), fresh)).text();
 			return await read(await cold.fetch(request_for(url, who), fresh));
 		} finally {
 			world.version = now;
 			oracle.asking = false;
-			postrender.handle({ store });
 		}
 	}
 
@@ -272,13 +278,9 @@ function deploy(layers: readonly Profile[]) {
 			world.history.push({ version: ++world.version, since: Date.now() });
 			render_cache_clear();
 			if (path) {
-				await store.evict(path);
+				await store.evict({ path });
 				for (const cache of caches) cache.purge({ path });
 			}
-		},
-		restart(): void {
-			store = new MemoryStore();
-			origin = origin_with(postrender.handle({ store }));
 		}
 	};
 }
@@ -353,7 +355,7 @@ const SCENARIOS = {
 		wait(400);
 		for (const who of everyone) await app.ask(url, who);
 	},
-	async 'a postrender page'(app: App) {
+	async 'a stored page'(app: App) {
 		// (someone anonymous first: only their render is stored)
 		const crowd = [anyone, ...everyone];
 		for (const who of crowd) await app.ask('/news', who);
@@ -378,7 +380,6 @@ beforeEach(() => {
 	world.version = 1;
 	world.history = [{ version: 1, since: 0 }];
 	render_cache_clear();
-	reset_for_tests();
 });
 afterEach(() => {
 	vi.useRealTimers();
@@ -407,7 +408,7 @@ describe.each(Object.entries(WELL_BEHAVED))('behind %s', (_name, layers) => {
 describe('the CDN really is in the way', () => {
 	it.each<[Scenario, boolean]>([
 		['a public hole', true],
-		['a postrender page', true],
+		['a stored page', true],
 		['a stitched page (ESI)', true],
 		['a private maxAge hole', false],
 		['a page that is its visitor’s own', false],
@@ -450,7 +451,9 @@ describe('a CDN set up wrong, and what it breaks', () => {
 	it('one that caches everything gives one visitor another’s cart: it ignores `private`', async () => {
 		const wrong = await failures([{ ...PROFILES.rfc, force_ttl: 3600 }], 'a private maxAge hole');
 		expect(wrong.join('\n')).toMatch(/dan .*got 200 <p>cart of carol/);
-		expect(wrong.join('\n')).toMatch(/bob .*got 200 <p>cart of alice/);
+		// (a signed-in visitor's cart is private to its browser: `private, no-store` and `Vary:
+		// Cookie`, which this CDN still keys by, so another visitor's request misses it)
+		expect(wrong.join('\n')).not.toMatch(/bob .*got 200 <p>cart of alice/);
 	});
 
 	it('one that caches everything gives one visitor another’s page', async () => {
@@ -473,7 +476,7 @@ describe('a CDN set up wrong, and what it breaks', () => {
 			world.history = [{ version: 1, since: 0 }];
 			if ((await failures([PROFILES.hostile], name)).length > 0) failed.push(name);
 		}
-		// not the postrender page: it is the same for everyone and a publish purges it. Not the
+		// not the stored page: it is the same for everyone and a publish purges it. Not the
 		// stitched page: this CDN has no ESI, so everyone gets the same raw shell
 		expect(failed).toEqual([
 			'a public hole',
@@ -487,9 +490,11 @@ describe('a CDN set up wrong, and what it breaks', () => {
 
 	it('a shared cache in front of the ESI edge keeps one visitor’s assembled page for all', async () => {
 		// the assembled answer still says `public, s-maxage` (the shell's headers), so the ESI edge
-		// must be the one nearest the visitor
-		const wrong = await failures([PROFILES.cloudfront, PROFILES.akamai], 'a stitched page (ESI)');
-		expect(wrong.join('\n')).toMatch(/carol \/stitched: got 200 .*cart of nobody/);
+		// must be the one nearest the visitor. (The hole is one no store keeps: a hole the store
+		// keeps is the anonymous render for everyone, as a stored page is.)
+		const app = deploy([PROFILES.cloudfront, PROFILES.akamai]);
+		for (const who of [anyone, carol]) await app.ask('/stitched-own', who);
+		expect(app.wrong.join('\n')).toMatch(/carol \/stitched-own: got 200 .*cart of nobody/);
 	});
 });
 

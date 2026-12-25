@@ -9,7 +9,7 @@ site. Everything here uses the real `packages/ogygia` and `packages/core` (`work
 | **dash**  | 5191 | a widget catalog (`kpis`) — served static (baked) AND deferred (a per-visitor hole) |
 | **cms**   | 5192 | a whole app (`federate({ expose })`) mounted under `/cms/*`                         |
 
-Plus: `contracts/` (`@corp/contracts` — the shared `SharedState` cart + the `csr_flag`
+Plus: `contracts/` (`@corp/contracts` — the shared `SharedState` cart + the `csrFlags`
 experiment), `foreign-hosts/` (a zero-dependency `node:http` host mounting the cms app — the
 wire is language-agnostic), `chaos/` (a latency/failure proxy for the reliability drills).
 
@@ -33,7 +33,7 @@ not serve: that widget's place shows its boundary card, and the rest of the page
 
 ## The API surface it demos — all of it is `federate()`
 
-- **`federate({ name, key, peers, visitor?, expose?, widgets? })`** — ONE call per app, its whole
+- **`federate({ name, key, peers, vary?, expose?, widgets? })`** — ONE call per app, its whole
   federation identity, in `*/src/lib/federation.server.ts` (dash, shell) / `peers.server.ts` (cms).
   Returns typed peer handles. NO route files: the handle serves `/og/fragment/*`, `/og/thaw`, and
   the deferred-hole endpoint. The `peers` map is symmetric — each peer's public key verifies its
@@ -47,12 +47,16 @@ not serve: that widget's place shows its boundary card, and the rest of the page
   Rendered `<Region of={data.kpis} />`.
 - **Cross-app thaw** — the shell's home is a STORED page (postrender) that bakes a dash fragment. A
   publish or deploy on dash sends a signed `/og/thaw` notice to the shell, which drops the stored
-  pages that embedded dash. `shell/vite.config.ts` turns postrender on and `shell/src/hooks.server.ts`
-  adds its handle; see the `data-state/postrender` doc.
-- **`user(c)`** — verified signature-bound claims inside the cms's exposed loads
-  (`cms/src/lib/router.ts` layout load reads `c.visitor`), unforgeable via HTTP.
-- **`csr_flag`** — picks the cms `/lab` page's csr=true|false as two bindings of ONE file
-  (`cms/src/lib/router.ts`); sticky per visitor; `?og-exp=` override rides the signed claims.
+  pages that embedded dash. `shell/src/hooks.server.ts` wires the store:
+  `ogygia.handle({ postrender: postrender() })`; see the `data-state/postrender` doc.
+- **`visitor`** — the shell's `ogygia.handle({ visitor })` is THE identity; every hop signs it in,
+  and inside the cms's exposed loads `c.visitor` is those verified claims (`cms/src/lib/router.ts`
+  layout load), unforgeable via HTTP.
+- **`csrFlags`** — a factory each app calls on `flags.namespace('@corp/contracts')`, so both
+  sides name one vary. The shell decides the arm (sticky per visitor) and carries it in the cms
+  hop (`peers: { cms: { vary: [csr] } }`); it picks the cms `/lab` page's csr=true|false as two
+  bindings of ONE file (`cms/src/lib/router.ts`). `?og-exp=@corp/contracts/csr-mode:static`
+  forces an arm.
 - **`SharedState`** — the cart (`contracts/src/index.js`) reacts across BUILDS on one page;
   devalue snapshot-on-write membrane keeps live references from crossing runtimes.
 

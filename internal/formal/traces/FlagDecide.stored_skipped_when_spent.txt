@@ -1,0 +1,117 @@
+FlagDecide, with the planted bug stored_skipped_when_spent: a spent budget skips the stored adapter too, so a slow vendor re-buckets a stored visitor
+It breaks LocalNeverSkipped.
+
+1. It starts.
+     phase = "idle"
+     wrote = "none"
+     reads = 0
+     jar = [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
+     sentv = "none"
+     who = "none"
+     viewed = FALSE
+     ovr = "none"
+     noted = 0
+     asks = 0
+     valued = 0
+     car = "none"
+     kept = "none"
+     prior = [v |-> "none", who |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
+     ent = "none"
+     sent = 0
+     past = FALSE
+     got = "none"
+     waiting = FALSE
+     spent = FALSE
+     loaded = FALSE
+     started = 0
+     memo = [v |-> "none", by |-> "none"]
+     timer = "none"
+     call = "none"
+     outside = FALSE
+     hold = FALSE
+2. Starts.
+     phase: "idle"
+       -> "open"
+     started: 0
+       -> 1
+3. First read.
+     who: "none"
+       -> "k1"
+     asks: 0
+       -> 1
+     waiting: FALSE
+       -> TRUE
+     timer: "none"
+       -> "set"
+     call: "none"
+       -> "out"
+4. Owed by.
+     reads: 0
+       -> 1
+     noted: 0
+       -> 1
+     valued: 0
+       -> 1
+     kept: "none"
+       -> "control"
+     got: "none"
+       -> "control"
+     waiting: TRUE
+       -> FALSE
+     memo: [v |-> "none", by |-> "none"]
+       -> [v |-> "control", by |-> "adapter"]
+     timer: "set"
+       -> "cleared"
+     call: "out"
+       -> "ended"
+5. Answers.
+     phase: "open"
+       -> "answered"
+     wrote: "none"
+       -> "control"
+     jar: [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
+       -> [k1 |-> "control", k2 |-> "none", nobody |-> "none"]
+6. Starts.
+     phase: "answered"
+       -> "open"
+     wrote: "control"
+       -> "none"
+     reads: 1
+       -> 0
+     who: "k1"
+       -> "none"
+     noted: 1
+       -> 0
+     asks: 1
+       -> 0
+     valued: 1
+       -> 0
+     kept: "control"
+       -> "none"
+     got: "control"
+       -> "none"
+     spent: FALSE
+       -> TRUE
+     started: 1
+       -> 2
+     memo: [v |-> "control", by |-> "adapter"]
+       -> [v |-> "none", by |-> "none"]
+     timer: "cleared"
+       -> "none"
+     call: "ended"
+       -> "none"
+7. First read.
+     reads: 0
+       -> 1
+     who: "none"
+       -> "k1"
+     noted: 0
+       -> 1
+     valued: 0
+       -> 1
+     ent: "none"
+       -> "control"
+     got: "none"
+       -> "treat"
+     memo: [v |-> "none", by |-> "none"]
+       -> [v |-> "treat", by |-> "weights"]

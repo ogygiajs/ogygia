@@ -8,6 +8,7 @@
  */
 import { federate } from '@ogygia/federation';
 import { cms_router } from './router.ts';
+import { csr } from './flags.server.ts';
 import { env } from '$env/dynamic/private';
 
 export const { dash } = federate({
@@ -17,6 +18,8 @@ export const { dash } = federate({
 	// the host peers sign their calls to cms for (a call made for another app is refused)
 	audience: new URL(env.CMS_ORIGIN ?? 'http://localhost:5192').host,
 	expose: cms_router,
+	// the varies its pages read under a hop: the shell carries the csr arm it decided
+	vary: [csr],
 	peers: {
 		dash: { origin: env.DASH_ORIGIN ?? 'http://localhost:5191', key: env.DASH_PUBLIC_KEY },
 		shell: { origin: env.SHELL_ORIGIN ?? 'http://localhost:5190', key: env.SHELL_PUBLIC_KEY }

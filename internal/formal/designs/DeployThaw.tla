@@ -17,6 +17,11 @@
 \* build's instance may move it to its own build, or the store may lose it; a store call tried
 \* again then writes this build only over the record it read or over none, so it never writes over
 \* the newer build's (writes_over_newer, #2855), and a record lost is written again (empty_kept).
+\* A call that goes on past its read of the build before snapshots that build's pages for `warm`,
+\* then evicts them at origin and queues their edge purges, the last one after the deploy drain
+\* (postrender's deploy check, its spec §14.1): a snapshot written after the evict finds nothing
+\* (snapshot_after_evict), and copies a draining old instance stores after the first purges need
+\* the drain's (no_drain_purge).
 \*
 \* Not modelled: `deploy: 'manual'` (no check at all), other instances of the same build sharing
 \* the store (the store's record is moved by whichever answers first; here one instance asks it), a
@@ -31,16 +36,19 @@
 \* own tries inside a send (ThawNotices), an app with no store (the check ends done, as with none
 \* remembered), a failed answer the store keeps for its own 30 s and shares with the page path (a
 \* retry here always asks anew), a request that is no federation request (it never starts a
-\* check), and the time between requests past the 30 s wait (one step: the wait passes).
+\* check), the time between requests past the 30 s wait (one step: the wait passes), the purges
+\* at once and at `settledMs` (EdgeWalk's and PageFresh's), the purges' own tries, the marker's
+\* `sources` (the edge's keys carry them: EdgeWalk's) and its `previous` (what `lastBuild` answers
+\* once it moved: warm's read, not the check's), and the KV edge's pointer (KvsPublish's).
 EXTENDS Prelude, Planted
 
 CONSTANTS Peers, Rounds
 
 VARIABLES phase, stage, producer, first, marker, read, heard, answers, due, owed, ids, rounds, sends,
-    named, warns
+    named, warns, snap, old, drain
 
 vars == <<phase, stage, producer, first, marker, read, heard, answers, due, owed, ids, rounds, sends,
-          named, warns>>
+          named, warns, snap, old, drain>>
 
 P == INSTANCE DeployThawPromise
 
@@ -53,7 +61,9 @@ Arrows == phase' # phase => phase' \in Machine!Steps[phase]
 \* one before, this one, a newer one, or none it remembers), and first: where it was at the deploy. read: what this
 \* instance first read of the record, kept once a store call failed after reading it ("unread" until then). heard: what the store answered. due: the wait after
 \* the last try has passed. owed: the peers the thaw is owed to (none before it is found due).
-\* sends: each peer's send of this round.
+\* sends: each peer's send of this round. snap: the snapshot of the build before's pages (none
+\* written, full, or written after they were gone: empty). old: whether those pages were evicted at
+\* origin. drain: whether their purge after the deploy drain is queued.
 Init ==
     /\ phase = Machine!Initial
     /\ stage = "none"
@@ -70,6 +80,9 @@ Init ==
     /\ sends = [p \in Peers |-> "none"]
     /\ named = {}
     /\ warns = 0
+    /\ snap = "none"
+    /\ old = "kept"
+    /\ drain = FALSE
 
 \* A round goes out to `to`.
 SendsTo(to) ==
@@ -88,7 +101,8 @@ Request ==
             ELSE IF owed = {}
             THEN stage' = "asking" /\ UNCHANGED <<sends, rounds>>
             ELSE SendsTo(IF Bug("resend_all") THEN Peers ELSE owed)
-         /\ UNCHANGED <<producer, first, marker, read, heard, answers, due, owed, ids, named, warns>>
+         /\ UNCHANGED <<producer, first, marker, read, heard, answers, due, owed, ids, named, warns,
+                        snap, old, drain>>
     ELSE UNCHANGED vars
 
 \* A newer build's instance moves the store's record to its own build, once this instance read the
@@ -96,20 +110,23 @@ Request ==
 NewerDeploys ==
     /\ read # "unread" /\ marker # "newer"
     /\ marker' = "newer"
-    /\ UNCHANGED <<phase, stage, producer, first, read, heard, answers, due, owed, ids, rounds, sends, named, warns>>
+    /\ UNCHANGED <<phase, stage, producer, first, read, heard, answers, due, owed, ids, rounds, sends, named, warns,
+                    snap, old, drain>>
 
 \* The store loses its record of this build or the one before (flushed, or evicted), once this
 \* instance read the record and a call of its failed after, before the store answered it.
 StoreLoses ==
     /\ read # "unread" /\ answers = 0 /\ marker \in {"before", "this"}
     /\ marker' = "none"
-    /\ UNCHANGED <<phase, stage, producer, first, read, heard, answers, due, owed, ids, rounds, sends, named, warns>>
+    /\ UNCHANGED <<phase, stage, producer, first, read, heard, answers, due, owed, ids, rounds, sends, named, warns,
+                    snap, old, drain>>
 
 \* The wait after the last try passes.
 WaitPasses ==
     /\ phase = "unchecked" /\ ~due
     /\ due' = TRUE
-    /\ UNCHANGED <<phase, stage, producer, first, marker, read, heard, answers, owed, ids, rounds, sends, named, warns>>
+    /\ UNCHANGED <<phase, stage, producer, first, marker, read, heard, answers, owed, ids, rounds, sends, named, warns,
+                    snap, old, drain>>
 
 App ==
     \/ Request
@@ -132,7 +149,8 @@ Again ==
 NotProducer ==
     /\ stage = "start"
     /\ Done
-    /\ UNCHANGED <<producer, first, marker, read, heard, answers, due, owed, ids, rounds, sends, named, warns>>
+    /\ UNCHANGED <<producer, first, marker, read, heard, answers, due, owed, ids, rounds, sends, named, warns,
+                    snap, old, drain>>
 
 \* Whether a call of this instance may write this build: only over the record it read, its own, or
 \* none (no build is newer than none).
@@ -144,6 +162,15 @@ Writes(was) ==
 \* Whether a call that read `was` goes on past its read to the evict and the write: it read another
 \* build, and the record is not this build's yet and may be written.
 GoesOn(was) == was # "this" /\ marker # "this" /\ Writes(was)
+
+\* A call that read the build before and writes: it snapshots that build's pages, evicts them at
+\* origin and queues their edge purges, the last after the deploy drain.
+Evicts(was) ==
+    IF was = "before"
+    THEN /\ snap' = IF Bug("snapshot_after_evict") THEN "empty" ELSE "full"
+         /\ old' = "evicted"
+         /\ drain' = (drain \/ ~Bug("no_drain_purge"))
+    ELSE UNCHANGED <<snap, old, drain>>
 
 \* What the check hears the store read: what this instance first read, once a call failed after it.
 Was == IF read = "unread" THEN marker ELSE read
@@ -164,13 +191,14 @@ StoreAnswers ==
                   /\ UNCHANGED phase
              ELSE Done /\ UNCHANGED <<ids, owed, sends, rounds>>
           /\ marker' = IF Writes(was) THEN "this" ELSE marker
+          /\ IF Writes(was) THEN Evicts(was) ELSE UNCHANGED <<snap, old, drain>>
     /\ answers' = answers + 1
     /\ UNCHANGED <<producer, first, read, due, named, warns>>
 
 \* The store fails to answer: before the call read its record, after it read it and before it wrote
-\* (the evict of the build before failed), or after its write landed and its answer was lost. The
-\* check is tried again later, and keeps what the instance first read. A call goes past its read
-\* only when it would write.
+\* (the evict of the build before failed, its snapshot written), or after its write landed and its
+\* answer was lost. The check is tried again later, and keeps what the instance first read. A call
+\* goes past its read only when it would write.
 StoreFails ==
     /\ stage = "asking"
     /\ \E how \in {"unread", "read", "moved"} :
@@ -178,6 +206,10 @@ StoreFails ==
         /\ marker' = IF how = "moved" THEN "this" ELSE marker
         /\ read' = IF how = "unread" \/ read # "unread" \/ (how = "moved" /\ Bug("put_lands_lost"))
                    THEN read ELSE marker
+        /\ CASE how = "moved" -> Evicts(Was)
+             [] how = "read" /\ Was = "before" /\ ~Bug("snapshot_after_evict") ->
+                    snap' = "full" /\ UNCHANGED <<old, drain>>
+             [] OTHER -> UNCHANGED <<snap, old, drain>>
     /\ IF Bug("store_fail_done") THEN Done /\ UNCHANGED due ELSE Again
     /\ UNCHANGED <<producer, first, heard, answers, owed, ids, rounds, sends, named, warns>>
 
@@ -185,7 +217,8 @@ StoreFails ==
 Ends(p, how) ==
     /\ sends[p] = "out"
     /\ sends' = [sends EXCEPT ![p] = how]
-    /\ UNCHANGED <<phase, stage, producer, first, marker, read, heard, answers, due, owed, ids, rounds, named, warns>>
+    /\ UNCHANGED <<phase, stage, producer, first, marker, read, heard, answers, due, owed, ids, rounds, named, warns,
+                    snap, old, drain>>
 
 \* Every send of the round ended: done, the thaw owed to who missed it, or the rounds spent.
 RoundEnds ==
@@ -214,7 +247,7 @@ RoundEnds ==
             /\ warns' = IF Bug("never_warns") THEN warns ELSE warns + 1
             /\ UNCHANGED <<due, ids, rounds>>
     /\ ~(Bug("round_never_ends") /\ \E p \in Peers : sends[p] = "missed")
-    /\ UNCHANGED <<producer, first, marker, read, heard, answers>>
+    /\ UNCHANGED <<producer, first, marker, read, heard, answers, snap, old, drain>>
 
 \* What is owed: a check started ends (the store's call returns or throws, each send ends, the round
 \* ends).
@@ -245,5 +278,7 @@ NeverLost ==
 Moved == P!Moved(phase = "done" /\ producer, marker \in {"this", "newer"})
 KeepsNewer == [][P!KeepsNewer(marker = "newer", marker' = "newer")]_vars
 AfterWait == [][phase = "unchecked" /\ phase' = "checking" => P!AfterWait(TRUE, due)]_vars
+WarmSeesPrevious == P!WarmSeesPrevious(old = "evicted", snap = "full")
+DrainPurged == P!DrainPurged(old = "evicted", drain)
 CheckEnds == ~P!Ended(phase = "checking") ~> P!Ended(phase = "checking")
 ====

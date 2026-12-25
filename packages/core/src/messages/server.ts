@@ -15,6 +15,28 @@ const SECRET_FIX =
 
 /** The errors: `throw new OgygiaError(code, args)`, or `console.error(new OgygiaError(…))`. */
 export const SERVER_ERRORS = {
+	vary_owner_twice: {
+		text: (a: { prefix: string; other: string; what: 'prefix' | 'cookie' }): string =>
+			a.what === 'prefix'
+				? `two vary owners claim overlapping prefixes, \`${a.prefix}\` and \`${a.other}\`.`
+				: `two vary owners both own the cookie \`${a.prefix}\` (\`${a.other}\`).`,
+		details: (): string => prose`
+			Every vary has one owner, found by its name's prefix, and every cookie an owner keeps is
+			that owner's alone: \`ogygia.handle({ vary: { owners } })\` refuses two owners whose
+			prefixes overlap (one starts with the other), or two that both list one cookie. Two
+			flags instances with one \`id\` do this: give one instance another \`id\`. Core's own
+			owners are \`cookie:\`, \`header:\`, \`visitor:\` and \`browser:\`.
+		`
+	},
+	vary_owner_unknown: {
+		text: (a: { prefix: string }): string =>
+			`\`vary.owners\` lists \`${a.prefix}\`, which is not a vary owner handle.`,
+		details: (): string => prose`
+			\`ogygia.handle({ vary: { owners } })\` takes the handles plugins make with
+			\`ownerHandle(owner)\` (a flags instance's \`flags.owner\`). An object written by hand,
+			or one copied, names no owner: pass the plugin's own value.
+		`
+	},
 	plugin_capability_message: {
 		text: (a: { name: string }): string =>
 			`the \`${a.name}\` plugin signed or checked a capability message with its plain \`sign\` / \`verify\`.`,
@@ -211,6 +233,110 @@ export const SERVER_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const SERVER_WARNINGS = {
+	view_record_lost: {
+		text: (a: { lost: number }): string =>
+			`the CDN dropped ${a.lost} edge log record${a.lost === 1 ? '' : 's'}, so ${a.lost === 1 ? 'that view was' : 'those views were'} not counted.`,
+		details: (): string => prose`
+			Edge hits are counted from the CDN's logs. The page store's receiver found fewer hole
+			records than the page record said its edge wrote (a CDN log budget, shared by a page and
+			its holes), or a hole record whose page record never came. Those views are missing from
+			the count. Have the edge log less (fewer edge-assembled holes on the page, shorter
+			records), or accept the undercount. Said once per run of deliveries that lost records.
+		`
+	},
+	view_record_truncated: {
+		text: (a: { path: string }): string =>
+			`an edge log record for ${a.path} needed \`og-a\` and cut it to fit, so its view was not counted.`,
+		details: (): string => prose`
+			The edge dropped the visitor's \`og-a\` from its log record (\`t=1\`) to fit the CDN's record
+			size, and the page's varies need it to be recomputed. Keep fewer recorded entries on this
+			page so \`og-a\` fits the CDN's log record, or accept that its edge views are lost. Said once
+			per run of such records.
+		`
+	},
+	view_key_mismatch: {
+		text: (a: { path: string; gone: string }): string =>
+			a.gone === ''
+				? `an edge log record for ${a.path} names other varies than origin's store does for it.`
+				: `an edge log record for ${a.path} names varies no vary owner has now: ${a.gone}.`,
+		details: (): string => prose`
+			The record's \`og-key\` names the varies of the copy the edge served. After a deploy that
+			changed the page's tree, copies keyed on the old tree are served until they expire, so this
+			is expected for a while; otherwise the edge and origin disagree. Only the varies origin
+			recomputes equal are counted. Said once per run of such records.
+		`
+	},
+	view_unwalkable: {
+		text: (a: { path: string }): string =>
+			`an edge log record for ${a.path} has no \`og-key\`, and the page store has no node for it, so its view was not counted.`,
+		details: (): string => prose`
+			A record without the edge's key is matched by looking its path up in the page store. The
+			store has nothing for this path (it was never stored at origin, or it was evicted). Log
+			\`og-key\` in the edge's records, or let the path be stored at origin. Said once per run of
+			such records.
+		`
+	},
+	state_after_answer: {
+		text: (a: { owner: string; what: string; route: string }): string =>
+			`the vary owner \`${a.owner}\` changed its state (${a.what}) on ${a.route} after the answer left, so the change was not sent.`,
+		details: (): string => prose`
+			Core asks each vary owner for the state it keeps (its \`persist\` lines) once, when it
+			builds the answer's headers. A change after that (a read in a late region, a later part of
+			a streamed page) cannot reach the browser, so the visitor's next request does not see it.
+			Read before the stream starts: await the read in the page's load. Said once per route.
+		`
+	},
+	keyed_after_public_headers: {
+		text: (a: { vary: string; cacheControl: string; route: string }): string =>
+			`${a.route} read the keyed vary \`${a.vary}\` after its answer left with \`cache-control: ${a.cacheControl}\`.`,
+		details: (): string => prose`
+			An answer that read a listed cookie, a listed header or a flag stays private unless an edge
+			proved the key it was stored under. This one was read after the headers had gone out (a
+			late region, a later part of a streamed page), so core couldn't make them private, and a
+			shared cache may keep this visitor's render for others. Read the vary
+			before the stream starts, or drop the \`setHeaders\` that made the answer public. Said once
+			per route.
+		`
+	},
+	visitor_failed: {
+		text: (): string => "the app's `visitor` function threw, so the request has no visitor —",
+		details: (): string => prose`
+			\`ogygia.handle({ visitor })\` names who a request is, once for the request and the
+			requests made on its behalf (a federation forward, for example). It threw,
+			so they all read as having no visitor (anonymous). The error follows the message. Said
+			once per run of failures.
+		`
+	},
+	inert_cookie_read: {
+		text: (a: { cookie: string }): string =>
+			`app code read the cookie \`${a.cookie}\`, which \`vary.inert\` says no render depends on.`,
+		details: (): string => prose`
+			A cookie listed in \`ogygia.handle({ vary: { inert } })\` is neither a credential nor a
+			vary: the app says its renders never read it. This one was read, so the render varies per
+			visitor, as with any cookie read. Remove the cookie from \`inert\`, or stop reading it.
+			Said once per cookie.
+		`
+	},
+	rule_keyed_public_narrowed: {
+		text: (a: { detail: string }): string =>
+			`rule broken, the app made a keyed answer no edge proved public: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only. The answer read a listed cookie, a listed header or a flag, and no
+			edge in front proved the key it was stored under, so core made it private whatever \`cache-control\` the app set. The app
+			had set it public. Remove that \`public\`, or put an edge function in front that proves the
+			key (the page store's edges).
+		`
+	},
+	rule_answer_not_owned: {
+		text: (a: { detail: string }): string =>
+			`rule broken, an answer that read a keyed vary left without core's answer path: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only (a rule ogygia checks on itself). Every answer core serves passes
+			one path that asks the vary owners to persist and writes the cache headers. This request
+			read a listed cookie, a listed header or a flag, and its answer left without that path: a plugin answered outside
+			\`ogygia.handle\`. A bug in that plugin: please report it.
+		`
+	},
 	region_render_failed: {
 		text: (): string => 'region render failed:',
 		details: (): string => prose`
@@ -228,18 +354,6 @@ export const SERVER_WARNINGS = {
 			only to the responses \`resolve()\` builds, so the router sends them itself, but it sees
 			only the cookies set once \`ogygia.handle()\` ran. Put \`ogygia.handle()\` first in
 			\`sequence()\`.
-		`
-	},
-	visitor_not_saved: {
-		text: (a: { cookie: string }): string =>
-			`a new visitor id could not be saved in the ${a.cookie} cookie, because the answer had already gone out:`,
-		details: (): string => prose`
-			Dev only. \`anonymousVisitor()\` met a visitor with no id cookie for the first time in a
-			part of the page streamed after the answer left (a late region, or a streamed page after
-			its first part), so the cookie could not go with it. The id still serves this render, but
-			the next request gets a new one, and an experiment may put the visitor in another group.
-			Read \`c.visitor\` before the answer leaves (in a load, or the page's first part) so the
-			cookie goes with it.
 		`
 	},
 	late_region_failed: {
@@ -484,6 +598,21 @@ export const SERVER_WARNINGS = {
 			is a bug in ogygia: please report it with the build output.
 		`
 	},
+	route_config_key_unclaimed: {
+		text: (a: { key: string; route: string }): string => prose`
+			route ${a.route}: a plugin read \`config.${a.key}\`, but nothing claims that key, so
+			ogygia never read it from the route's files and the plugin gets \`undefined\` on every
+			Kit page.
+		`,
+		details: (): string => prose`
+			ogygia reads a key of a route's \`export const config\` while it builds only when a
+			plugin claims it: \`b.routeConfig(key)\` in the plugin's \`build\`, or
+			\`"ogygia": { "routeConfig": ["<key>"] }\` in the \`package.json\` of a package with no
+			Vite plugin. Install the package that owns the key as a dependency of the app, list its
+			Vite plugin beside \`ogygia()\`, or, writing the plugin yourself, claim the key. Said once
+			per key.
+		`
+	},
 	router_css_inactive: {
 		text: (): string => prose`
 			a page rendered outside Kit's routes, but no plugin declared page modules, so its
@@ -597,10 +726,74 @@ export const SERVER_WARNINGS = {
 			`rule broken, a kept render reads nothing its key leaves out: ${a.detail}`,
 		details: (): string => prose`
 			Dev and e2e builds only (a rule ogygia checks on itself). A cached hole's render is kept
-			for every later caller with the same key. One that read something per visitor (a flag,
-			a cookie, a header, \`locals\`) for an anonymous visitor, or \`page.data\` with no page in
-			its key, was kept anyway, so other visitors get this visitor's answer. An ogygia bug,
+			for every later caller with the same key and the same value of each vary its leaf names.
+			One that read something per visitor (a flag, a cookie, a header, \`locals\`) for an
+			anonymous visitor, \`page.data\` with no page in its key, or a vary its stored copy is
+			not told apart by, was kept anyway, so other visitors get this visitor's answer. An ogygia bug,
 			please report it.
+		`
+	},
+	render_outlived_ttl: {
+		text: (a: { store: string }): string =>
+			`a render of the vary store "${a.store}" took longer than its own freshness, so it was served and not stored.`,
+		details: (): string => prose`
+			A stored copy ages from when its render read its data, so a render slower than the
+			store's \`ttl\` (or one that outlived the \`changesAt\` of a vary it read) is out of date
+			before it could be stored. It was served to its visitor and nothing was written or
+			evicted. Said once until a render of the store is stored again. Make the render faster,
+			or give the store a longer \`ttl\`.
+		`
+	},
+	vary_settle_after_end: {
+		text: (a: { store: string }): string =>
+			`a ticket of the vary store "${a.store}" was settled after it ended, so nothing was stored.`,
+		details: (): string => prose`
+			A ticket's render is its request's: once the request ended (its visitor left, its
+			stream was cut) or the ticket was settled once, the ticket has ended and \`settle\`
+			writes nothing. Call \`settle\` synchronously in the step that sees the render's last
+			chunk, and pass async work (an etag still being hashed) as a promise.
+		`
+	},
+	vary_commit_unproved: {
+		text: (a: { store: string; why: 'timeout' | 'failed'; mayHaveWritten: boolean }): string =>
+			`a commit of the vary store "${a.store}" ended without proving it stored a fresh page (${a.why}${a.mayHaveWritten ? ', and a write may have landed: evicted again' : ''}).`,
+		details: (): string => prose`
+			A ticket's commit writes the page only behind its fence, and records it only once its
+			puts answered and the fence held. This one ended without that proof: \`timeout\` (past
+			\`COMMIT_TIMEOUT_MS\`), or \`failed\` (the entry promise rejected, a mark, fence or node
+			read failed, or a put threw). When \`mayHaveWritten\` is true a write may have landed, so
+			the page was evicted again, at once and after its puts settled. The page renders again
+			on the next miss. See the vary backend's latency and errors.
+		`
+	},
+	vary_evicted_failed: {
+		text: (a: { store: string }): string =>
+			`the \`evicted\` hook of the vary store "${a.store}" rejected: the origin evict stands.`,
+		details: (): string => prose`
+			Every evict of a vary store calls its \`evicted\` hook after the backend evict (the
+			page store fans out to its edges there). It rejected, so the edges may keep their copies
+			until purged or expired; the origin evict stands and \`evict\` still returns what it
+			reached. See the hook's own error.
+		`
+	},
+	postrender_vary_conflict: {
+		text: (a: { store: string }): string =>
+			`a leaf of the vary store "${a.store}" was rendered under other varies than its tree's node says, so it was not served.`,
+		details: (): string => prose`
+			A stored leaf's varies must be the walk's: the varies its nodes name, with the
+			request's values. This one's differ, which a render whose read order changes from one
+			request to the next does (a nondeterministic read order). The request renders without a
+			flight.
+		`
+	},
+	vary_commit_moved_streak: {
+		text: (a: { store: string; streak: number }): string =>
+			`${a.streak} commits of the vary store "${a.store}" in a row were refused because an evict moved their fence: nothing is being stored.`,
+		details: (): string => prose`
+			A commit writes nothing when an evict reached its resource since its render began (a
+			bulk evict, by tags, prefix or vary, reaches every ticket of the store). When bulk
+			evicts arrive faster than renders finish, no render is ever stored. Said once per run of
+			refused commits (a stored commit ends it). Batch the evicts, or evict by resource.
 		`
 	},
 	rule_region_answer_shared: {

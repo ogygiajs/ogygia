@@ -1,0 +1,8 @@
+---
+title: '@ogygia/postrender/cloudflare-kv'
+summary: 'cloudflareKv() is a backend on a Workers KV binding.'
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Workers KV](/docs/postrender/backends/cloudflare-kv) has its limits.
+
+> MODULE: @ogygia/postrender/cloudflare-kv

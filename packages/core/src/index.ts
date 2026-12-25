@@ -99,6 +99,3 @@ export { hydratedBy } from './hydration-info.ts';
 // server and client, so shared code (a store, a helper) can branch on which world it runs in without
 // touching requestEvent itself.
 export { isOgygiaPage } from './context.ts';
-
-// Flags / rollouts / experiments live in their OWN package: `import { flag, decide } from
-// '@ogygia/flags'` (adapters: '@ogygia/flags/openfeature'), plus `flags()` in the Vite plugins.

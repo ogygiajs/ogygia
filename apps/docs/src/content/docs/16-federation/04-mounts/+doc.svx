@@ -1,9 +1,9 @@
 ---
 title: Mounting apps
-summary: mount(peer) is one route-table entry that serves a whole peer app under your layouts, with its status, head, redirects and form posts carried through. Stream it, canary it with a flag, or mount it from a plain SvelteKit route with mount.kit().
+summary: mount(peer) is one route-table entry that serves a whole peer app under your layouts, with its status, head, redirects and form posts carried through. Stream it, choose the peer per request with a Readable such as a flag's pick(), or mount it from a plain SvelteKit route with mount.kit().
 related:
   - router/routes
-  - flags/routing
+  - flags/federation
   - federation/exposing
 ---
 
@@ -13,19 +13,17 @@ A [remote region](/docs/federation/remote-regions) is a slot your page owns. A m
 import { routes, layout } from '@ogygia/router';
 import { mount } from '@ogygia/federation';
 import { cms } from '$lib/server/peers';
-import { sessions } from '$lib/server/sessions';
 import Chrome from '$lib/Chrome.svelte';
 import ChromeError from '$lib/ChromeError.svelte';
 
 const chrome = layout('chrome', Chrome, { error: ChromeError });
 
-export const router = routes(
-  { ...chrome({ +++'/cms/[...rest]': mount(cms)+++ }) },
-  { visitor: (c) => sessions.claims(c.cookies?.get('session')) }
-);
+export const router = routes({
+  ...chrome({ +++'/cms/[...rest]': mount(cms)+++ })
+});
 ```
 
-`sessions.claims()` stands for your own code that turns a session cookie into `{ sub, … }`, or `undefined` for an anonymous visitor. The peer is the cms app, which [exposes](/docs/federation/exposing) its table with `base: '/cms'`.
+The peer is the cms app, which [exposes](/docs/federation/exposing) its table with `base: '/cms'`.
 
 ## Paths
 
@@ -74,16 +72,13 @@ Streaming changes what can arrive late. The status and headers are sent before t
 
 ## Canaries and rollouts
 
-In place of a peer, `mount()` takes a choice made per request. A [flag](/docs/flags/routing#federation)'s `pick()` chooses between two peers, which is a canary or blue-green deploy of another team's app, sticky per visitor:
+To roll out a new version of another team's app to some visitors first, give `mount()` a `Readable` that picks the peer, in place of the peer itself. `mount()` reads it on each request and waits for the answer. A [flag](/docs/flags/federation#choosing-a-peer-with-a-flag)'s `pick()` is one, so choosing between two peers with a flag gives you a canary or blue-green deploy, and each visitor keeps getting the same one.
 
 ```ts title=src/lib/server/router.ts
 import { routes, when } from '@ogygia/router';
-import { flag } from '@ogygia/flags';
 import { mount } from '@ogygia/federation';
 import { cmsV1, cmsV2 } from '$lib/server/peers';
-
-const cmsV2On = flag('cms-v2', 10);
-const cmsBeta = flag('cms-beta');
+import { cmsV2On, cmsBeta } from '$lib/flags';
 
 export const router = routes({
   '/cms/[...rest]': mount(
@@ -93,26 +88,11 @@ export const router = routes({
 });
 ```
 
-`when(gate, mount(peer))` makes the route exist only for the visitors the gate lets through ([Conditional routes](/docs/router/routes#when)). A plain function works too, `mount((c) => peer)`. Each peer keeps its own cache and shared fetches; the choice only picks between handles `federate()` already made. A function or pick that returns something other than a peer throws [`federation_mount_no_peer`](/e/federation_mount_no_peer).
+`when(gate, mount(peer))` makes the route exist only for the visitors the gate lets through ([Conditional routes](/docs/router/routes#when)). Each peer keeps its own cache; the choice only picks between handles `federate()` already made. A `Readable` that gives something other than a peer throws [`federation_mount_no_peer`](/e/federation_mount_no_peer).
 
 ## Identity
 
-A mount signs the visitor into each call: the router's [`c.visitor`](/docs/router/context#visitor), with every flag decision the request has made so far added under `experiments`. `federate({ visitor })` isn't used here, so a table without its own `visitor` sends anonymous calls. The `user` option replaces `c.visitor` for one mount, and the flag decisions are still added:
-
-```ts title=src/lib/server/router.ts
-import { routes } from '@ogygia/router';
-import { mount } from '@ogygia/federation';
-import { cms } from '$lib/server/peers';
-
-export const router = routes({
-  '/cms/[...rest]': mount(cms, {
-    +++ user: (c) =>
-      c.visitor ? { sub: c.visitor.sub } : undefined +++
-  })
-});
-```
-
-[Visitor identity](/docs/federation/identity) has what each kind of call carries.
+Each call a mount makes is signed with the request's visitor, its browser id and the values your app carries to the peer, such as flags. [Visitor identity](/docs/federation/identity) covers what a call carries and how the peer reads it.
 
 ## Response headers
 
@@ -125,17 +105,14 @@ A shell doesn't need the server router. `mount.kit(peer, options)` mounts a peer
 ```ts title=src/routes/cms/[...rest]/+page.server.ts
 import { mount } from '@ogygia/federation';
 import { cms } from '$lib/server/peers';
-import { sessions } from '$lib/server/sessions';
 
-const m = mount.kit(cms, {
-  +++user: (e) => sessions.fromRequest(e.request)+++
-});
+const m = +++mount.kit(cms)+++;
 
 export const load = m.load;
 export const actions = m.actions;
 ```
 
-`user` gets the load's event, typed with only `params`, `url`, `request` and `setHeaders`, so `sessions.fromRequest()` stands for code that reads your session cookie from the request's headers. The page prints the document itself:
+The page prints the document itself:
 
 ```svelte title=src/routes/cms/[...rest]/+page.svelte
 <script lang="ts">
@@ -154,7 +131,6 @@ export const actions = m.actions;
 
 It uses the same peer, signing, cache and timeouts, with these differences:
 
-- *Identity* comes from the `user` option alone, read from the event: there's no `c.visitor` outside the router, and flag decisions aren't added.
 - *Errors* from the peer's page become Kit's `error(status)`: the status is right, but your error page renders, not the peer's. A peer that's down or too slow throws the router's own error, which Kit doesn't know, so it answers 500 ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 6).
 - *`param`* names the catch-all param when it isn't `rest`: `mount.kit(cms, { param: 'path' })` for `[...path]`.
 - *No streaming.* `mount.kit()` takes no `stream` option.

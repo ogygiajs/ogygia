@@ -127,15 +127,48 @@ export type ServerEventInput =
 	| {
 			domain: 'server';
 			name: 'server.postrender';
-			/** hit | join | stored | skip | invalidate | invalidate-where | self-evict. */
-			op: string;
-			/** Store key (URL pathname), or the prefix for the bulk op. */
+			/** What the page store did (postrender §18.2): `lookup` (the resource a request names),
+			 *  `walk` (the varies and values it walked), `node` (a node it reached), `hit`, `stale`,
+			 *  `stored`, `refused`, `evicted`, `purged`, `published`, `edge-key` (the result of the
+			 *  key an edge forwarded). With devtools on, the request is the browser's own and never
+			 *  served from the store: it reports the stored page read-only (`tree`, `fresh`, `tags`). */
+			op:
+				| 'lookup'
+				| 'walk'
+				| 'node'
+				| 'hit'
+				| 'stale'
+				| 'stored'
+				| 'refused'
+				| 'evicted'
+				| 'purged'
+				| 'published'
+				| 'edge-key';
+			/** The page's path (the store key). */
 			url?: string;
-			/** Named refusal for `skip` — the same string the dev note prints, or `evict-out`: an evict
-			 *  of the page was still out, so the render was sent and not stored. */
-			reason?: string;
-			/** Stored html size (bytes) for `stored`. */
+			/** The resource id. */
+			resource?: string;
+			/** `walk`: each vary and the value walked, in order. */
+			walk?: [name: string, value: string | null][];
+			/** `node`: the vary the node names. */
+			vary?: string;
+			/** `lookup`: the keys the backend holds for the resource (its tree), when it can list them. */
+			tree?: string[];
+			/** `hit` / `stale` / `stored`: the leaf's freshness (seconds) and when it read its data and
+			 *  stops (wall ms; `until` null when nothing caps it). */
+			fresh?: { ttl: number; swr: number; sie: number; read: number; until: number | null };
+			/** `hit` / `stale` / `stored`: the leaf's tags. */
+			tags?: string[];
+			/** Stored body size (bytes). */
 			bytes?: number;
+			/** `refused`: the refusal code. */
+			code?: string;
+			/** `edge-key`: covers | not-covered | absent | unproven. */
+			key?: string;
+			/** `evicted`: the selector, as JSON; `purged` / `published`: the edge target. */
+			what?: string;
+			/** `evicted`: resources reached. */
+			count?: number;
 	  };
 
 // ── wire domain ──────────────────────────────────────────────────────────────

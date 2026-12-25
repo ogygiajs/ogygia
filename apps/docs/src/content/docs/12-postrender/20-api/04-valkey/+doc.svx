@@ -1,0 +1,8 @@
+---
+title: '@ogygia/postrender/valkey'
+summary: 'valkey() and valkeyBus() give you a backend and a bus on Valkey or Redis, through your own client.'
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Valkey and Redis](/docs/postrender/backends/valkey) has the setup.
+
+> MODULE: @ogygia/postrender/valkey

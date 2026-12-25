@@ -46,7 +46,7 @@ describe('a peer that gives no answer at all', () => {
 	it('a page read: a 504, and the code said', async () => {
 		const warned = down();
 		const dash = new PeerHandle('dash', { origin: 'https://dash.example' }, 'shell');
-		const e = await dash.doc('/p', '').catch((err: unknown) => err);
+		const e = await dash.doc(undefined, '/p', '').catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(504);
 		expect(said(warned)).toBe(true);
 	});
@@ -96,7 +96,7 @@ describe('a peer that gives no answer at all', () => {
 			'shell'
 		);
 		const e = await dash
-			.postDoc('/p', '', new ArrayBuffer(0), 'text/plain')
+			.postDoc(undefined, '/p', '', new ArrayBuffer(0), 'text/plain')
 			.catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(504);
 		expect(said(warned)).toBe(true);
@@ -131,7 +131,7 @@ describe('a hop the asking request ended itself', () => {
 		const visitor = new AbortController();
 		const request = new Request('http://shell/x', { signal: visitor.signal });
 		set_current_request(() => request);
-		const read = dash.doc('/p', '').catch((e: unknown) => e);
+		const read = dash.doc(undefined, '/p', '').catch((e: unknown) => e);
 		set_current_request(null);
 		await new Promise((r) => setTimeout(r, 0));
 		expect(asked).toEqual(['https://a.example']);
@@ -170,7 +170,7 @@ describe('a hop the asking request ended itself', () => {
 		const visitor = new AbortController();
 		const request = new Request('http://shell/x', { signal: visitor.signal });
 		set_current_request(() => request);
-		const read = dash.doc('/p', '').catch((e: unknown) => e);
+		const read = dash.doc(undefined, '/p', '').catch((e: unknown) => e);
 		set_current_request(null);
 		for (let i = 0; i < 20 && asked.length < 2; i++) await new Promise((r) => setTimeout(r, 0));
 		expect(asked).toEqual(['https://a.example', 'https://b.example']);

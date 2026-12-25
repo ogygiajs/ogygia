@@ -1,6 +1,6 @@
 ---
 title: Remote regions
-summary: peer.page() and peer.widget() turn another app's page or widget into a region you place with <Region>. A static one is baked into your server render; a deferred one is a hole the browser fetches through your own server, with the visitor's claims added there.
+summary: peer.page() and peer.widget() turn another app's page or widget into a region you place with <Region>. A static one is baked into your server render. A deferred one is a hole the browser fetches through your own server, which signs the call with who the visitor is.
 related:
   - regions/held-regions
   - federation/identity
@@ -50,7 +50,6 @@ A region crosses a Kit load through the `transport` hook in `src/hooks.ts` (`exp
 - *`search`* (`page()` only) is the query string the page sees, such as `'page=2'`.
 - *`props`* become the widget call's query string, so every value is a string. The widget receives them as they are ([Props](/docs/federation/widgets#props)).
 - *`render`* is `'static'` (the default) or `'deferred'`, below.
-- *`claims`* are the visitor claims signed into a static call. A deferred region ignores them.
 
 ## Static regions
 
@@ -58,60 +57,19 @@ A static remote region is one signed call during this render. Its HTML and its C
 
 A page region also carries the peer page's head tags, its `description`, `og:*` metas and canonical link, and they land in your body, in the region's place, not in your `<head>` ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 17). Browsers ignore them there, but a canonical link to the peer inside your page can still confuse a crawler. Use a [mount](/docs/federation/mounts) when you want the peer's head.
 
-A static call carries only the `claims` you pass. Without them it's anonymous: it doesn't run `federate({ visitor })` and it doesn't carry your flag decisions. That's on purpose, since an anonymous region can be part of a page [postrender](/docs/postrender/overview) stores once for everyone. To show the signed-in visitor something personal, pass `claims`, or use a deferred region:
-
-```ts title=src/routes/account/+page.server.ts
-import type { PageServerLoad } from './$types';
-import { dash } from '$lib/server/peers';
-import { sessions } from '$lib/server/sessions';
-
-export const load: PageServerLoad = async ({ cookies }) => ({
-  usage: await dash.widget(
-    'usage',
-    {},
-    {
-      +++ claims: sessions.claims(
-        cookies.get('session')
-      ) +++
-    }
-  )
-});
-```
-
-`sessions.claims()` stands for your own code that turns a session cookie into `{ sub, … }`, or `undefined` for an anonymous visitor. The fragment's data-source receipts join this render's, under tags named after the peer. A page postrender stores is filed under them, so a publish or a deploy on the peer clears it ([Cross-app thaw](/docs/federation/thaw)).
+Like every call, a static one is signed with the claims of the request it renders for ([Visitor identity](/docs/federation/identity)). The fragment's answer lists what it read, and your page counts those reads as its own. So if the fragment read nothing personal, your page can still be one that [postrender](/docs/postrender/overview) stores once for everyone. If it read the visitor, your page becomes per visitor too. The fragment's data-source receipts join this render's, under tags named after the peer. A page postrender stores is filed under them, so a publish or a deploy on the peer clears it ([Cross-app thaw](/docs/federation/thaw)).
 
 ## Deferred regions
 
 `render: 'deferred'` makes a hole, the same as a local [server island](/docs/regions/server-islands). The page renders the `placeholder`, and the browser fetches the HTML when the page loads, from *your* app's `/og/frag` endpoint, never from the peer. Your server then:
 
 1. checks the hole's URL, which your app signed when it rendered the page;
-2. runs `federate({ visitor })` with the hole's request, its cookies and `locals`;
+2. works out the claims for the hole's own request: the visitor your `ogygia.handle({ visitor })` returns for it, and the values your app carries to the peer, such as flags ([Visitor identity](/docs/federation/identity));
 3. calls the peer, signed, with those claims, and answers with the fragment's HTML.
 
-So the hole's own fetch goes to your origin, with your cookies, and the claims always come from the visitor's own session at the moment the hole loads. The `claims` dial is ignored here. The fragment's island code, CSS and images still load straight from the peer's asset origin, as for a static region ([Asset origin](/docs/federation/islands#asset-origin)).
+So the hole's own fetch goes to your origin, with your cookies, and the claims always come from the visitor's own session at the moment the hole loads. The fragment's island code, CSS and images still load straight from the peer's asset origin, as for a static region ([Asset origin](/docs/federation/islands#asset-origin)).
 
-The browser can't choose anything about the call. The hole's URL names the peer, the page or widget and its props, and it's signed with your app's [`OGYGIA_SECRET`](/docs/regions/server-islands#limits), so there's no endpoint that turns browser input into a signed call, and nothing to allowlist. The props are readable in the URL, though, so pass ids, not secrets.
-
-```ts title=src/lib/server/peers.ts
-import { federate } from '@ogygia/federation';
-import { env } from '$env/dynamic/private';
-import { sessions } from '$lib/server/sessions';
-
-export const { dash } = federate({
-  name: 'shell',
-  key: env.SHELL_SIGNING_KEY,
-  +++ visitor: ({ cookies }) =>
-    sessions.claims(cookies?.get('session')) +++,
-  peers: {
-    dash: {
-      origin: 'https://dash.internal',
-      key: env.DASH_PUBLIC_KEY
-    }
-  }
-});
-```
-
-`sessions.claims()` stands for your own code: return a plain object, such as `{ sub, roles }`, or `undefined` for an anonymous visitor. A hole's answer is sent with `cache-control: no-store`.
+The browser can't choose anything about the call. The hole's URL names the peer, the page or widget and its props, and it's signed with your app's [`OGYGIA_SECRET`](/docs/regions/server-islands#limits), so there's no endpoint that turns browser input into a signed call, and nothing to allowlist. The props are readable in the URL, though, so pass ids, not secrets. A hole's answer is sent with `cache-control: no-store`.
 
 ## Stored pages
 
@@ -155,9 +113,10 @@ export const load: PageServerLoad = async () => {
 `federate()` returns one handle per peer, typed by the names in `peers`. Besides `page()` and `widget()`, a handle has:
 
 - *`name`*, *`origin`* and *`label`*: the peer's name, its first origin, and its `Server-Timing` label.
-- *`doc(path, search, claims?, traceparent?)`*: the peer's page document itself, through the [cache](/docs/federation/caching#document-cache) and shared fetches. `mount()` reads pages with it.
-- *`postDoc(path, search, body, contentType, claims?, traceparent?)`*: a form post to the peer's page, which skips and then clears the cache.
-- *`widgetDoc(name, props?, { claims?, traceparent? })`*: a widget's raw document, `{ html, origin, … }`.
-- *`drop(tags)`*: drops cached documents that carry any of `tags`, or every one with `'all'`. A [thaw notice](/docs/federation/thaw) calls it for you.
+- *`doc(request, path, search, traceparent?)`*: the peer's page document itself for the shell's `request`, through the [cache](/docs/federation/caching#document-cache). `mount()` reads pages with it.
+- *`postDoc(request, path, search, body, contentType, traceparent?)`*: a form post to the peer's page, which skips the cache and clears it before and after.
+- *`widgetDoc(request, name, props?, traceparent?)`*: a widget's raw document, `{ html, origin, … }`.
+- *`vary`*: the varies a hop to the peer carries ([Carried varies](/docs/federation/identity#carried-varies)).
+- *`drop(tags)`*: drops cached documents that carry any of `tags`, or every one with `'all'`, and resolves once they're gone. A [thaw notice](/docs/federation/thaw) calls it for you.
 
 Use `doc()` when you need the [fragment document](/docs/federation/exposing#fragment-document)'s fields, such as its title, rather than a region. Unlike a region, it doesn't file the render under the peer's [thaw tags](/docs/federation/thaw#tags), so a page built from it and stored by postrender isn't cleared by the peer's publish or deploy ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11).

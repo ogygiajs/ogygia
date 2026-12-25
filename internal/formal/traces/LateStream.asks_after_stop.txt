@@ -8,6 +8,7 @@ It breaks NotAskedAfter.
      src = <<"lr", "lr">>
      ys = 0
      lag = "none"
+     counted = [taken |-> FALSE, names |-> {}]
      pg = "running"
      asked = FALSE
      open = TRUE

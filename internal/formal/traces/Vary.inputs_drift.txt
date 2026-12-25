@@ -1,0 +1,18 @@
+Vary, with the planted bug inputs_drift: an owner's inputs write the entry at another revision than recompute reads, so a warm request renders the default arm under the arm it was asked for
+It breaks InputsRoundTrip.
+
+1. It starts.
+     reqs = <<>>
+     listed = {}
+     reg = [at |-> "none", owners |-> 0]
+     fc = "none"
+     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
+     listq = FALSE
+2. Wire.
+     reg: [at |-> "none", owners |-> 0]
+       -> [at |-> "made", owners |-> 1]
+     fc: "none"
+       -> "entry"
+3. Warm.
+     last: [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
+       -> [listed |-> TRUE, kind |-> "warm", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "b", got |-> "a"]

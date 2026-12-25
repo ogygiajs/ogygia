@@ -1,0 +1,115 @@
+---
+title: Views and exposures
+summary: 'An exposure is sent when a visitor actually saw a variant, once per flag per page view, whether origin served the page or an edge served it from its cache. Conversions go out the same way, with flags.track.'
+related:
+  - core/views
+  - flags/adapters
+  - flags/experiments
+---
+
+An experiment's result is only as good as the visitors it counts. Say the server decides `hero` for a visitor and counts them in `bold` right away. If that request was a prefetch nobody opened, a tab closed while it loaded, or a crawler, the count is wrong, and every arm gets diluted. Now say an edge serves `bold` from its cache and nobody counts it. That visitor saw the test and is missing from your results.
+
+So flags counts an *exposure* only when the visitor saw the page. At the end of each request, core decides whether the response was a [view](/docs/core/views#which-answers-are-views), and tells the flags instance which of its flags the request read. For a view, flags sends one exposure for each flag read, after the request has ended, with the variant the visitor got. Every adapter with `track` receives it.
+
+## What is counted
+
+| Request | Counted |
+| --- | --- |
+| A document, a router answer, a server island or a fragment, `GET`, `2xx` or `304` | yes, with `view.kind` |
+| A prefetch (the router's, or the browser's speculation) | yes, with `view.prefetch: true`, so you can count it once the visitor opens the page |
+| A page served from the page store | yes, with `view.served: 'store'`: the flags the stored copy read count for this request |
+| A page an edge served from its cache | yes, with `view.served: 'edge'`, read from the CDN's logs ([Edge hits](#edge-hits)) |
+| A body the visitor cancelled, a history restore, the page store's warm request | no |
+| A crawler or monitor (`bot: true` from your `visitor`) | no: it gets a variant like anyone else, but it's never counted |
+| A data request, a remote function, a sub-request | no: the view is the page it belongs to |
+| A hop from a federation peer reading a carried value | no: the app that decided the value counts it |
+
+If a request reads `hero` twice, that's still one exposure. A server island counts only what its page didn't: the island's signed URL lists what the page had already read, so a flag read by both is counted once ([Server islands](/docs/core/views#server-islands)).
+
+## The exposure
+
+Each exposure your `track` adapters receive looks like this:
+
+```ts
+interface ExposureEvent {
+  kind: 'exposure';
+  id: string; // the same on every retry
+  instance: string; // 'main'
+  identity: { sub?: string; vid?: string };
+  at: number;
+  flag: string; // 'hero'
+  variant: string; // 'bold'
+  by: DecidedBy; // 'weights', 'stored', 'adapter', 'override' …
+  adapter?: string;
+  reason?: string; // the adapter's reason for its answer
+  vendorId?: string;
+  queryMeta?: Record<string, unknown>; // an assignment's meta
+  answerMeta?: Record<string, unknown>; // what the adapter added
+  revision: number;
+  view: { kind; prefetch; status; path; served; id?; at };
+}
+```
+
+The `id` is a hash of the request, the instance and the flag. A request here means the page request together with any requests made on its behalf, like a federation fragment ([Request chains](/docs/core/request-model#request-chains)). Because the `id` is stable, a retried batch carries the same ids and your sink can drop duplicates.
+
+`view.id` is the browser's view id. The `flags()` Vite plugin turns view ids on, so the runtime sends one with each server island, router answer and remote function fetch it makes. That's how you join a page view to the server islands it fetched ([View ids](/docs/core/views#view-ids)). A document request has none.
+
+`by` says how the variant was decided. For an analysis, you'd usually keep exposures where `by` is `weights`, `rollout`, `stored`, `traffic` or `holdout` (the visitor's arm, or the reason they were kept out), and drop `override` and `default`.
+
+When an adapter decided, `reason` is the one it gave with its answer (`{ variant, reason }`). An adapter that owns eligibility can say why a visitor got the control, like `'no-consent'`, and your analysis can drop those exposures.
+
+## Edge hits
+
+When an edge serves a page from its cache, origin never sees the request, so it can't count it there. Instead, the page store's log receiver reads your CDN's logs. For each edge hit, it rebuilds the request from the logged cookies and asks the flags instance to decide again each flag the page varied on.
+
+An exposure is counted only when origin's decision matches the copy the edge served, so a forged or stale log line counts nothing. The exposure carries origin's decision, `by` included. If the edge served the control because a holdout, a layer or the traffic split kept the visitor out, the exposure has that `by`, just as it would at origin. A sticky assignment the edge looked up by its `og-a` entry is exposed with `by: 'stored'`.
+
+This needs the page store's log receiver reading your CDN's logs ([Edge hits](/docs/core/views#edge-hits)). Without one, edge hits aren't counted, and a page an edge caches is undercounted by exactly its hit rate.
+
+## Conversions
+
+To measure an experiment, you also need to know what visitors did: a purchase, a sign-up. `flags.track(event, name, opts)` sends that conversion to every `track` adapter. It never throws.
+
+```ts title=src/routes/checkout/+page.server.ts
+import { checkoutButton, flags, hero } from '$lib/server/flags';
+
+export const actions = {
+  default: async (event) => {
+    const order = await placeOrder(event);
+    await flags.track(event, 'purchase', {
+      value: order.total,
+      props: { currency: 'EUR' },
+      assignments: [hero, checkoutButton]
+    });
+  }
+};
+```
+
+| Option | What it does |
+| --- | --- |
+| `value` | A number, such as revenue. |
+| `props` | Strings, numbers and booleans. |
+| `assignments` | The sticky flags whose arm the event carries, as `{ [name]: variant }`. Or `'active'`: every valid `og-a` entry, plus every pure sticky flag this visitor is assigned to by hash, including ones they haven't seen. Working these out doesn't count as a read: nothing is added to what the page varies on, no cookie is written and no exposure is sent. |
+
+A `TrackEvent` has `kind: 'track'`, a random `id`, the identity, `name`, `value`, `props`, `assignments`, the `path`, and the `viewId` when the request carried one. Your analysis joins conversions to exposures by the identity. `assignments` is there for convenience, and you don't need it for the join.
+
+An experiment's `metrics` and `guardrails` name the conversions an analysis should read. They're passed to sinks along with the catalog, and nothing checks them on a request.
+
+## Delivery
+
+Each `track` adapter has its own buffer. A batch goes out when it holds 25 events, or 2 seconds after its first event, whichever comes first. Each batch has an `idempotencyKey`, a hash of its event ids, so a sink can drop a retry it has already stored.
+
+If a send is rejected, it's tried three times in all, within 10 seconds. After that the batch is dropped and the server logs [`flags_exposure_failed`](/e/flags_exposure_failed). When the server is shutting down, it's asked to stay up until its batches are sent.
+
+## Metrics
+
+To watch the flags instance itself, pass `defineFlags({ metrics })`, a synchronous function that receives numbers as they happen:
+
+| `kind` | When |
+| --- | --- |
+| `'adapter'` | Each adapter call: `capability`, `ms`, and `outcome` (`ok`, `timeout`, `failed`, `skipped`). |
+| `'chain'` | When a request and the requests made on its behalf end: how many decisions, `ms` from the first decision to the last, whether the budget was spent, and `lookup`: whether a page store lookup asked for a decision. |
+| `'cookie'` | Each `og-a` written: `bytes` and `entries`. |
+| `'exposures'` | When the sample-ratio check runs: the counts per variant. |
+
+If the function throws, the server logs [`flags_metrics_failed`](/e/flags_metrics_failed) once, and the request carries on.

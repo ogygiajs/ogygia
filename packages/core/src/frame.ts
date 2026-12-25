@@ -69,9 +69,14 @@ export function written_order(value: object): FrameOrder | undefined {
 	return (value as { [WRITTEN]?: FrameOrder })[WRITTEN];
 }
 
+const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 /** A capability's own parameters: its expiry, MAC, key fingerprint, lifetime and a renewal flag.
  *  They change per mint; the call they sign does not. */
-const CAPABILITY_PARAMS: ReadonlySet<string> = new Set(['exp', 'sig', 'k', 'ttl', 'smax', 'renew']);
+const CAPABILITY_PARAMS: ReadonlySet<string> = new Set(
+	VIEWS
+		? ['exp', 'sig', 'k', 'ttl', 'smax', 'renew', 'seen']
+		: ['exp', 'sig', 'k', 'ttl', 'smax', 'renew']
+);
 /** An absolute URL's scheme and host: the address is the path it names on its page's origin. */
 const ORIGIN_RE = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i;
 

@@ -6,6 +6,7 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { signing_key } from './signing-key.ts';
+import { unwatched_address } from '../plugin/reads.ts';
 import type { RateLimiter } from './rate-limit.ts';
 
 const REGION_FRAME_HEADERS = {
@@ -55,12 +56,8 @@ export function region_denied(why: RegionDeny): Response {
 	});
 }
 
-/** The visitor's address, or null when the platform gives none (the callers answer 429). */
+/** The visitor's address, or null when the platform gives none (the callers answer 429). A
+ *  budget's read, never the render's: a store watching the hole's reads does not see it. */
 export function client_ip(event: RequestEvent): string | null {
-	try {
-		return event.getClientAddress();
-		// oxlint-disable-next-line ogygia/no-silent-failures -- fail closed: the callers answer 429
-	} catch {
-		return null;
-	}
+	return unwatched_address(event);
 }

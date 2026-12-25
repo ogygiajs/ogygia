@@ -16,6 +16,7 @@ on:
 #         ├─ formal models, formal runner (side by side, whenever check runs), then formal pass
 #         ├─ anumana models (Node 26, whenever check runs)
 #         ├─ formal rig (Chromium, four parts: nightly, and when the formal area or a rig changes)
+#         ├─ vary tree rig (Node, four parts, beside the formal rig and when it runs)
 #         └─ size
 #   lint: alone, on every head (no plan, no needs); required with no bypass
 #   ci ok: after all of them; THE required check
@@ -652,14 +653,21 @@ jobs:
       - name: The server rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/core
-        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-page-retry-forks.test.ts formal-page-retry-apart.test.ts formal-page-lookup-forks.test.ts formal-page-lookup-apart.test.ts formal-island-code-load-forks.test.ts formal-island-code-load-apart.test.ts
+        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-page-retry-forks.test.ts formal-page-retry-apart.test.ts formal-page-lookup-forks.test.ts formal-page-lookup-apart.test.ts formal-island-code-load-forks.test.ts formal-island-code-load-apart.test.ts formal-cookie-carry-forks.test.ts formal-cookie-carry-apart.test.ts formal-vary-forks.test.ts formal-vary-apart.test.ts formal-verdict-forks.test.ts formal-verdict-apart.test.ts formal-view-forks.test.ts formal-view-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
+
+      - name: The peer mount rig from where each planted bug forks, this part's share of the walks
+        working-directory: packages/federation
+        run: pnpm exec vitest run formal-peer-mount-forks.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
 
       - name: The federation's rigs from where each planted bug forks, and the thaw, probe and endpoint rigs told apart from each one
         if: ${{ matrix.shard == 2 }}
         working-directory: packages/federation
-        run: pnpm exec vitest run formal-peer-mount-forks.test.ts formal-thaw-notices-forks.test.ts formal-thaw-notices-apart.test.ts formal-deploy-thaw-forks.test.ts formal-deploy-thaw-apart.test.ts formal-peer-probe-forks.test.ts formal-peer-probe-apart.test.ts formal-peer-endpoint-forks.test.ts formal-peer-endpoint-apart.test.ts
+        run: pnpm exec vitest run formal-thaw-notices-forks.test.ts formal-thaw-notices-apart.test.ts formal-deploy-thaw-forks.test.ts formal-deploy-thaw-apart.test.ts formal-peer-probe-forks.test.ts formal-peer-probe-apart.test.ts formal-peer-endpoint-forks.test.ts formal-peer-endpoint-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 
@@ -670,12 +678,23 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: The flags rig from where each planted bug forks, and told apart from each one
+      - name: The flags rigs from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 4 }}
         working-directory: packages/flags
-        run: pnpm exec vitest run formal-flag-decide-forks.test.ts formal-flag-decide-apart.test.ts
+        run: >-
+          pnpm exec vitest run formal-batch-ask-forks.test.ts formal-batch-ask-apart.test.ts
+          formal-stored-assignment-forks.test.ts formal-stored-assignment-apart.test.ts
+          formal-flag-decide-forks.test.ts formal-flag-decide-apart.test.ts
+          formal-first-visit-race-forks.test.ts formal-first-visit-race-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
+
+      - name: The flags ExperimentFloor rig from where each planted bug forks, and told apart from each one, this part's share of the bugs
+        working-directory: packages/flags
+        run: pnpm exec vitest run formal-experiment-floor-forks.test.ts formal-experiment-floor-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
 
       - name: The image build end rig from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
@@ -691,10 +710,17 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: The stored page and tag index rigs from where each planted bug forks, and told apart from each one
+      - name: postrender's rigs (EdgeWalk, KvsPublish, StoredPage, TagIndex) from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/postrender
-        run: pnpm exec vitest run formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts formal-tag-index-forks.test.ts formal-tag-index-apart.test.ts
+        run: pnpm exec vitest run formal-edge-walk-forks.test.ts formal-edge-walk-apart.test.ts formal-kvs-publish-forks.test.ts formal-kvs-publish-apart.test.ts formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts formal-tag-index-forks.test.ts formal-tag-index-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+
+      - name: The page freshness rig, its walks, from where each planted bug forks, and told apart from each one
+        if: ${{ matrix.shard == 3 }}
+        working-directory: packages/postrender
+        run: pnpm exec vitest run formal-page-fresh.test.ts formal-page-fresh-forks.test.ts formal-page-fresh-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
 
@@ -704,6 +730,57 @@ jobs:
         run: pnpm exec vitest run formal-late-stream-forks.test.ts formal-late-stream-apart.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
+
+  # The vary tree rig's long walks (VaryTree, internal/notes/FORMAL.md): the design walked from
+  # where each planted bug forks, and the code told apart from each one, every planted bug its own
+  # test. Node only, so no browser. It runs whenever `formal-rig` does, in four parts (each every
+  # fourth planted bug), but in its own job, so the two share no clock: in `formal-rig` it took 16
+  # to 41 minutes a part after that job's browser rigs had taken 9 to 37, so parts passed the job's
+  # 60 minute cap and one part's single 30 minute test ran out. Drawing the bugs' graphs is nearly
+  # all of its time, and those plans depend only on the formal area, so they are kept between runs
+  # in their own cache (`plan_for`); a run over the same area draws none (part 2 on an M1 Pro: 406 s
+  # drawing them, 34 s reading them). A 90 minute cap, about twice its slowest part drawing every
+  # graph, with the setup.
+  formal-vary-tree-rig:
+    name: vary tree rig (${{ matrix.shard }}/4)
+    needs: [plan, check]
+    if: ${{ !cancelled() && needs.plan.outputs.formal_rig == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the libraries
+        run: pnpm run build:lib
+
+      - name: The vary tree rig's plans, kept from a run over the same formal area
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/ogygia-formal-plans
+          key: formal-vary-tree-plans-${{ matrix.shard }}-${{ hashFiles('internal/formal/designs/**', 'internal/formal/promises/**', 'internal/formal/machines/**', 'internal/formal/src/**', 'pnpm-workspace.yaml') }}
+
+      - name: The vary tree rig from where this part's planted bugs fork, and told apart from each
+        working-directory: packages/core
+        run: pnpm exec vitest run --project node formal-vary-tree-forks.test.ts formal-vary-tree-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
 
   # The runtime's size against the PR's base branch, both measured here with this PR's tool
   # (apps/palaestra/e2e/bundle-size.ts: per page kind, brotli, as a production browser build ships it).
@@ -808,7 +885,8 @@ jobs:
         e2e-engines,
         browsers,
         size,
-        formal-rig
+        formal-rig,
+        formal-vary-tree-rig
       ]
     if: always()
     runs-on: ubuntu-latest

@@ -1,0 +1,71 @@
+EdgeWalk, with the planted bug chain_unlearned: the edge never keeps the `og-chain` an answer teaches, so with a wrong node it forwards every request and never serves one itself
+It breaks EventuallyEdgeHit.
+
+1. It starts.
+     bad = {}
+     node = "none"
+     persisted = FALSE
+     honoured = FALSE
+     h = 1
+     purged = 0
+     fill = [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     ev = "none"
+     edge = ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+     cookied = FALSE
+     trips = 0
+     urlkeyed = FALSE
+     seeker = "a"
+     seek = "idle"
+2. Deploy.
+     h: 1
+       -> 2
+3. Change.
+     ev: "none"
+       -> "owed"
+4. Owed by.
+     purged: 0
+       -> 1
+     ev: "owed"
+       -> "lag"
+5. Owed by.
+     ev: "lag"
+       -> "settling"
+6. Ask.
+     node: "none"
+       -> "x2"
+     fill: [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+       -> [x |-> 2, v |-> "A", kv |-> "A", kx |-> 2, ver |-> 1, on |-> TRUE, store |-> TRUE, at |-> "post", teach |-> 2, mint |-> FALSE]
+7. Owed by.
+     purged: 1
+       -> 2
+     ev: "settling"
+       -> "done"
+8. Owed by.
+     fill: [x |-> 2, v |-> "A", kv |-> "A", kx |-> 2, ver |-> 1, on |-> TRUE, store |-> TRUE, at |-> "post", teach |-> 2, mint |-> FALSE]
+       -> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     edge: ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+       -> ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 2, v |-> "A", kv |-> "A", kx |-> 2, ver |-> 1, kind |-> "leaf"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+9. Ask.
+     fill: [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+       -> [x |-> 2, v |-> "B", kv |-> "B", kx |-> 2, ver |-> 1, on |-> TRUE, store |-> TRUE, at |-> "post", teach |-> 2, mint |-> FALSE]
+10. Node is.
+     node: "x2"
+       -> "route"
+11. Owed by.
+     fill: [x |-> 2, v |-> "B", kv |-> "B", kx |-> 2, ver |-> 1, on |-> TRUE, store |-> TRUE, at |-> "post", teach |-> 2, mint |-> FALSE]
+       -> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     edge: ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 2, v |-> "A", kv |-> "A", kx |-> 2, ver |-> 1, kind |-> "leaf"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+       -> ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 2, v |-> "A", kv |-> "A", kx |-> 2, ver |-> 1, kind |-> "leaf"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 2, v |-> "B", kv |-> "B", kx |-> 2, ver |-> 1, kind |-> "leaf"])
+12. Seek.
+     seek: "idle"
+       -> "asking"
+13. Owed by.
+     trips: 0
+       -> 1
+14. Owed by.
+     trips: 1
+       -> 2
+15. Owed by.
+     seek: "asking"
+       -> "late"
+Then nothing more happens, for ever.

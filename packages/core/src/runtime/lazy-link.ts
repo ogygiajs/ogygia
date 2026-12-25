@@ -1,4 +1,8 @@
 import type { BootLink } from './boot-link.ts';
+import type { ViewLink } from './view-id.ts';
+import type { L_VIEW } from './boot-link-index.ts';
+
+const VIEW_PLACE: typeof L_VIEW = 68;
 
 let link: BootLink | null = null;
 
@@ -16,6 +20,14 @@ export function init(boot: BootLink): void {
 export function boot_link(): BootLink {
 	if (link === null) throw new Error(code_line('slot_not_linked', { name: 'boot' }));
 	return link;
+}
+
+/** The boot's view, at the end of its link when views are on (./boot-link.ts `link_boot`; read
+ *  only under `__OGYGIA_VIEWS__`). */
+export function view_link(): ViewLink {
+	const view = boot_link()[VIEW_PLACE];
+	if (view === undefined) throw new Error(code_line('slot_not_linked', { name: 'view' }));
+	return view;
 }
 
 /** The boot's link, or `null` where no boot handed one (the server's render, a harness). */

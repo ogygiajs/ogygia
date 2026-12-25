@@ -259,7 +259,9 @@ bench('virtual constants: the define map of two option sets, and their generated
 		kit_major: null,
 		version: '0.0.0',
 		dev_server: false,
-		kit_pages: false
+		kit_pages: false,
+		views: false,
+		route_config: []
 	};
 	const on: ConstantInput = {
 		continuity_forms: true,
@@ -270,7 +272,9 @@ bench('virtual constants: the define map of two option sets, and their generated
 		kit_major: 3,
 		version: '1.2.3',
 		dev_server: true,
-		kit_pages: true
+		kit_pages: true,
+		views: true,
+		route_config: ['ogygia']
 	};
 	let n = 0;
 	for (const input of [base, on]) n += Object.keys(core_defines(input)).length;

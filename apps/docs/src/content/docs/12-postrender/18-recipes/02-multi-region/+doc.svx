@@ -1,0 +1,41 @@
+---
+title: Several regions
+summary: 'Run origin in several regions, each with its own Valkey, a memory tier per process with a bus, and evicts that reach every region.'
+related:
+  - postrender/stores
+  - postrender/backends/valkey
+---
+
+Your app runs in two regions, and you want each one to read from a Valkey close to it. Each process also keeps a small memory tier in front. When you evict a page anywhere, every region should drop it.
+
+```ts title=src/lib/server/postrender.ts
+import { memory, postrender, tiered } from '@ogygia/postrender';
+import { valkey, valkeyBus } from '@ogygia/postrender/valkey';
+import Redis from 'ioredis';
+import { env } from '$env/dynamic/private';
+
+const here = new Redis(env.VALKEY_URL); // this region's
+const regions = env.OTHER_VALKEY_URLS.split(',').map((url) => valkey(new Redis(url)));
+
+export const store = postrender({
+  name: 'shop',
+  backend: tiered([memory({ maxBytes: 32 * 1024 * 1024, ttl: 30 }), valkey(here)]),
+  bus: valkeyBus(here, { name: 'shop' }),
+  regions
+});
+```
+
+- *Reads and writes* go to this region's tiers only. A miss renders here and stores here.
+- *An evict* drops this region's tiers, tells this region's processes over the bus, and goes to each other region's Valkey from an outbox that retries for two minutes (`REGION_POLICY`). A region that stays down is logged, and with `wait: 'regions'` it's listed in `failed`.
+- *A refresh* holds its lease in this region's Valkey, so there's one per page per region.
+- *A deploy* evicts the previous build in this region; each region's first request after the deploy does its own.
+
+Each region's processes need a bus on their own region's Valkey. The bus stays inside one region, and the `regions` outbox carries evicts between them.
+
+If your webhook needs every region to drop the page before it answers, wait for them.
+
+```ts
+const out = await store.evict({ source: getEntry, args: [id] }, { wait: 'regions' });
+```
+
+With edges in front, the purge goes from the region that ran the evict, once.

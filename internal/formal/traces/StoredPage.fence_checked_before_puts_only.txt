@@ -1,0 +1,87 @@
+StoredPage, with the planted bug fence_checked_before_puts_only: the commit checks its fence before its puts and not after them, so a clear whose evict landed while they were out leaves the page from before it stored (was put_during_evict, #2921)
+It breaks NotKept.
+
+1. It starts.
+     epoch = 0
+     wrote = <<FALSE, FALSE>>
+     node = FALSE
+     leaf = [a |-> -1, b |-> -1]
+     fence = 0
+     snap = <<-1, -1>>
+     by = [a |-> 0, b |-> 0, root |-> 0]
+     on = <<0, 0>>
+     w = <<"root", "root">>
+     ph = <<"idle", "idle">>
+     cleared = 0
+     pn = <<FALSE, FALSE>>
+     ep = <<0, 0>>
+     vec = <<"a", "a">>
+     pre = <<{}, {}>>
+     fl = [a |-> 0, b |-> 0, root |-> 0]
+     kept = [a |-> -1, b |-> -1]
+     st = <<0, 0>>
+     gv = <<TRUE, TRUE>>
+     got = <<-1, -1>>
+     cph = "idle"
+     tainted = <<FALSE, FALSE>>
+     since = <<0, 0>>
+     call = <<"none", "none">>
+2. Get.
+     ph: <<"idle", "idle">>
+       -> <<"get", "idle">>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+3. Owed by.
+     call: <<"sent", "none">>
+       -> <<"landed", "none">>
+4. Owed by.
+     ph: <<"get", "idle">>
+       -> <<"render", "idle">>
+     fl: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 0, b |-> 0, root |-> 1]
+     call: <<"landed", "none">>
+       -> <<"none", "none">>
+5. Owed by.
+     ph: <<"render", "idle">>
+       -> <<"put", "idle">>
+     pn: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     call: <<"none", "none">>
+       -> <<"sent", "none">>
+6. Clear.
+     epoch: 0
+       -> 1
+     fence: 0
+       -> 1
+     fl: [a |-> 0, b |-> 0, root |-> 1]
+       -> [a |-> 0, b |-> 0, root |-> 0]
+     cph: "idle"
+       -> "sent"
+7. Owed by.
+     cph: "sent"
+       -> "landed"
+8. Owed by.
+     cleared: 0
+       -> 1
+     cph: "landed"
+       -> "idle"
+9. Owed by.
+     wrote: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     node: FALSE
+       -> TRUE
+     leaf: [a |-> -1, b |-> -1]
+       -> [a |-> 0, b |-> -1]
+     by: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 1, b |-> 0, root |-> 1]
+     call: <<"sent", "none">>
+       -> <<"landed", "none">>
+10. Owed by.
+     ph: <<"put", "idle">>
+       -> <<"done", "idle">>
+     kept: [a |-> -1, b |-> -1]
+       -> [a |-> 0, b |-> -1]
+     got: <<-1, -1>>
+       -> <<0, -1>>
+     call: <<"landed", "none">>
+       -> <<"none", "none">>

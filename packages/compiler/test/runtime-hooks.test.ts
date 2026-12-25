@@ -137,7 +137,9 @@ async function build(subscribed: readonly RuntimeHookName[]): Promise<OutputChun
 					kit_major: 2,
 					kit_pages: true,
 					version: '0.0.0',
-					dev_server: false
+					dev_server: false,
+					views: false,
+					route_config: []
 				})
 			}
 		},
