@@ -225,7 +225,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-155 entries.
+154 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -326,15 +326,14 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/federation/src/wire.ts` | `private_key` | `Buffer.from base64` | 1 |
 | `packages/federation/src/wire.ts` | `public_key` | `Buffer.from base64` | 1 |
 | `packages/federation/src/wire.ts` | `signature_bytes` | `Buffer.from base64` | 1 |
-| `packages/flags/src/inventory.ts` | `flagInventory` | `JSON.parse` | 1 |
 | `packages/flags/src/overrides.ts` | `json_or_text` | `JSON.parse` | 1 |
 | `packages/flags/src/overrides.ts` | `verify_qa` | `Buffer.from base64url` | 1 |
 | `packages/flags/src/overrides.ts` | `verify_qa` | `JSON.parse` | 1 |
+| `packages/flags/src/read-json.ts` | `read_json_file` | `JSON.parse` | 1 |
 | `packages/flags/src/stored.ts` | `decode` | `Buffer.from base64url` | 1 |
 | `packages/flags/src/testing.ts` | `cookie_lines` | `decodeURIComponent` | 1 |
 | `packages/flags/src/util.ts` | `cookie_of` | `decodeURIComponent` | 1 |
 | `packages/flags/src/util.ts` | `from_b64url` | `Buffer.from base64url` | 1 |
-| `packages/flags/src/vite.ts` | `read_catalog_snapshot` | `JSON.parse` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `Buffer.from base64` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `decodeURIComponent` | 1 |
 | `packages/image/src/cards/read.ts` | `card_original` | `JSON.parse` | 1 |
