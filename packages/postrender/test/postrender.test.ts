@@ -816,6 +816,34 @@ describe('postrender/registry', () => {
 		}
 	});
 
+	it('the GET after a post is not served the page from before it while the post’s given-up evict is still out (#3200)', async () => {
+		vi.useFakeTimers();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const store = new MemoryStore();
+			const land = Promise.withResolvers<void>();
+			const evict = store.evict.bind(store);
+			store.evict = async (key) => {
+				await land.promise;
+				await evict(key);
+			};
+			const runtime = install({ store });
+			await store.put('/p/', page_entry('<html>before</html>'), { ttl: 60 });
+			const post = self_evict(runtime, '/p/');
+			await vi.advanceTimersByTimeAsync(2_100); // the evict's 2 s are up: given up, and said
+			await post; // the post answers: its redirect's GET follows
+			const said = warn.mock.calls.some((c) => String(c[0]).includes('postrender_store_failed'));
+			const served_while_out = await store_hit(runtime, '/p/');
+			land.resolve();
+			await vi.advanceTimersByTimeAsync(10);
+			const served_after = await store_hit(runtime, '/p/');
+			expect([said, served_while_out?.kind ?? null, served_after]).toEqual([true, null, null]);
+		} finally {
+			warn.mockRestore();
+			vi.useRealTimers();
+		}
+	});
+
 	it('store failures never throw through store_get/put', async () => {
 		const runtime = install({
 			store: {
