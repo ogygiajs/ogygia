@@ -1,0 +1,83 @@
+TagIndex, with the planted bug refused_served: a stale render's take-back the store refuses on every try holds nothing, so a GET after the clear answered is served the page from before it until its TTL (#3201)
+It breaks NotBefore.
+
+1. It starts.
+     rcall = "none"
+     rcame = 0
+     bph = "none"
+     rstale = FALSE
+     pph = <<"idle", "idle">>
+     pv = <<0, 0>>
+     rph = "idle"
+     rtag = "none"
+     rv = 0
+     npubs = 0
+     ver = [t1 |-> 0, t2 |-> 0]
+     ans = [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+     page = [tag |-> "none", v |-> 0]
+     gets = 0
+     idx = [t1 |-> FALSE, t2 |-> FALSE]
+     held = [tag |-> "none", v |-> 0]
+     ptag = <<"none", "none">>
+2. Miss.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     gets: 0
+       -> 1
+3. Owed by.
+     rcall: "none"
+       -> "sent"
+     rph: "render"
+       -> "put"
+4. Publish.
+     rstale: FALSE
+       -> TRUE
+     pph: <<"idle", "idle">>
+       -> <<"sent", "idle">>
+     pv: <<0, 0>>
+       -> <<1, 0>>
+     npubs: 0
+       -> 1
+     ver: [t1 |-> 0, t2 |-> 0]
+       -> [t1 |-> 1, t2 |-> 0]
+     ptag: <<"none", "none">>
+       -> <<"t1", "none">>
+5. Owed by.
+     pph: <<"sent", "idle">>
+       -> <<"landed", "idle">>
+6. Owed by.
+     rcall: "sent"
+       -> "half"
+     idx: [t1 |-> FALSE, t2 |-> FALSE]
+       -> [t1 |-> TRUE, t2 |-> FALSE]
+7. Owed by.
+     rcall: "half"
+       -> "landed"
+     page: [tag |-> "none", v |-> 0]
+       -> [tag |-> "t1", v |-> 0]
+8. Owed by.
+     rcall: "landed"
+       -> "sent"
+     rph: "put"
+       -> "back"
+9. Owed by.
+     rcall: "sent"
+       -> "none"
+     rstale: TRUE
+       -> FALSE
+     rph: "back"
+       -> "idle"
+     rtag: "t1"
+       -> "none"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
+10. Owed by.
+     pph: <<"landed", "idle">>
+       -> <<"done", "idle">>
+11. Hit.
+     ans: [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "hit", came |-> 1]
+     gets: 1
+       -> 2

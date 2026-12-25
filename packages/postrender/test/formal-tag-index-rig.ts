@@ -7,24 +7,34 @@
  * both over one keyspace of the rig's own (a KV tag key `og:t:<tag>:<path>` is the member `<path>`
  * of the set `og:t:<tag>`), driven along every step of the design TagIndex
  * (internal/formal/designs/TagIndex.tla), comparing the store calls out, how each GET stands and is
- * answered, the clears answered, what the store keeps and what each source's tag set holds with the
- * design's state after each step. The design's `today` plants `old_tags_kept`, the KV put's keeping
+ * answered, the clears answered, what the store keeps, what each source's tag set holds and, with no
+ * GET out, whether the page is held, with the design's state after each step. The design's `today` plants `old_tags_kept`, the KV put's keeping
  * of an earlier render's tag keys, so the Valkey store's one-script put is not walked.
  *
  * Each walk installs a fresh store. The put's writes of its source's key and of the page, a take of
  * a source's tag and a take-back of the page (a stale render's, or a failed put's) are held: the
  * rig lands each and answers it, or fails it, at the design's own step (the source's key is the
  * put's first part, the page its second, and the page's answer the put's). A get of the page, and every call for any
- * other key (the deploy check's build marker), runs and answers at once. A take runs through
+ * other key (the deploy check's build marker), runs and answers at once. A take-back refused is
+ * refused on each of the self-evict's 3 tries, the rig's fake clock moved past each wait between
+ * them; a held page's TTL passes on that clock, and the rig drops the page from its store as the
+ * store's own expiry would. A take runs through
  * `lua-fake.ts`, which knows the take script by identity and runs its own copy of what the script
  * does, never the script's text: a change to the exported script's text passes the rig (known limit,
  * #3088; the real-server lane in postrender.test.ts runs the text). A GET's render waits on a gate the rig
  * opens when the design's render ends; it reads the source the design picks, at the version the
  * clears of it started so far make, and notes its receipt as a source's wrapper does.
  */
+import { vi } from 'vitest';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import server, { type PostrenderServerOptions } from '../src/server.ts';
-import { install, invalidate_tags, mark_handled, reset_for_tests } from '../src/registry.ts';
+import {
+	install,
+	invalidate_tags,
+	mark_handled,
+	reset_for_tests,
+	retracting
+} from '../src/registry.ts';
 import { ValkeyStore, type ValkeyLike } from '../src/adapters/valkey.ts';
 import { CloudflareKvStore, type KvNamespaceLike } from '../src/adapters/cloudflare-kv.ts';
 import type { PostrenderStore } from '../src/types.ts';
@@ -50,6 +60,7 @@ type State = {
 	idx: Record<string, boolean>;
 	ans: { via: string; tag: string; v: number };
 	bph: string;
+	held: Page;
 };
 export type Plan = { states: State[]; walks: number[][]; sizes: Readonly<Record<string, string>> };
 
@@ -75,7 +86,9 @@ type Step =
 				| 'fails'
 				| 'refused'
 				| 'back-lands'
-				| 'back-answers';
+				| 'back-answers'
+				| 'back-refused'
+				| 'expires';
 	  }
 	| { kind: 'miss' | 'publish'; tag: string }
 	| { kind: 'take-lands' | 'take-answers'; p: number };
@@ -88,11 +101,20 @@ function step_of(s: State, t: State): Step {
 		if (s.pph[p] === 'sent' && t.pph[p] === 'landed') return { kind: 'take-lands', p };
 		if (s.pph[p] === 'landed' && t.pph[p] === 'done') return { kind: 'take-answers', p };
 	}
+	if (
+		s.held.tag !== 'none' &&
+		t.held.tag === 'none' &&
+		s.rph === t.rph &&
+		s.rcall === t.rcall &&
+		s.bph === t.bph
+	)
+		return { kind: 'expires' };
 	if (s.bph === 'sent' && t.bph === 'landed') return { kind: 'back-lands' };
 	if (s.bph === 'landed' && t.bph === 'none') return { kind: 'back-answers' };
 	if (s.rph === 'render') return { kind: 'respond' };
 	if (s.rcall === 'sent' && t.rcall === 'half') return { kind: 'half' };
 	if ((s.rcall === 'sent' || s.rcall === 'half') && t.rcall === 'landed') return { kind: 'lands' };
+	if (s.rph === 'back' && s.rcall === 'sent' && t.rph === 'idle') return { kind: 'back-refused' };
 	if (s.rcall === 'sent' || s.rcall === 'half') return { kind: 'refused' };
 	if (s.rcall === 'landed') {
 		if (s.rph === 'back' || t.rph === 'back') return { kind: 'answers' };
@@ -278,10 +300,34 @@ function sent(s: State, t: State, step: Step): { what: Call['what']; to: number 
 	return null;
 }
 
+/** The self-evict's tries (STORE_POLICY's `attempts`), and a wait longer than any between them. */
+const TRIES = 3;
+const PAST_WAIT = 400;
+
 /** Takes `step` on the code; what differs from the design's `t` after it, or null. */
 async function take(w: World, step: Step, s: State, t: State): Promise<string | null> {
-	const before = w.calls.length;
+	let before = w.calls.length;
 	switch (step.kind) {
+		case 'back-refused': {
+			let call = w.call;
+			for (let i = 0; i < TRIES; i++) {
+				if (!call || call.what !== 'back' || call.landed)
+					return `the code has no take-back out for try ${i + 1}`;
+				call.reject(new Error('ERR connection reset'));
+				if (i === TRIES - 1) break;
+				await vi.advanceTimersByTimeAsync(PAST_WAIT);
+				await quiet();
+				const next = w.calls.slice(before);
+				before = w.calls.length;
+				call = next.length === 1 ? next[0]! : null;
+			}
+			w.call = null;
+			break;
+		}
+		case 'expires':
+			await vi.advanceTimersByTimeAsync(options.ttl * 1000);
+			if (t.page.tag === 'none') w.pages.delete(PAGE_KEY);
+			break;
 		case 'hit':
 			void w.request(() => {
 				throw new Error('a hit renders nothing');
@@ -398,6 +444,9 @@ function world_differs(w: World, t: State): string | null {
 	}
 	if (w.ans.via !== t.ans.via || w.ans.tag !== t.ans.tag || w.ans.v !== t.ans.v)
 		return `the last GET was answered ${w.ans.via} with ${w.ans.tag} at ${w.ans.v}, the design ${t.ans.via} with ${t.ans.tag} at ${t.ans.v}`;
+	// (with no GET and no take-back out, only a held page holds a hit back)
+	if (t.rph === 'idle' && t.bph === 'none' && retracting(PATH) !== (t.held.tag !== 'none'))
+		return `the page is ${retracting(PATH) ? '' : 'not '}held, the design ${t.held.tag !== 'none' ? '' : 'not '}`;
 	const other = w.warned.filter((m) => !m.includes('postrender_store_failed'));
 	if (other.length > 0) return `the code warned ${JSON.stringify(other)}`;
 	return null;
@@ -405,6 +454,7 @@ function world_differs(w: World, t: State): string | null {
 
 /** Walks `path` of `plan` with a fresh server; what differed, or null. */
 async function walk(plan: Plan, path_: number[]): Promise<string | null> {
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 	const w = new World();
 	const warn = console.warn;
 	console.warn = (...args: unknown[]) => void w.warned.push(args.map(String).join(' '));
@@ -423,6 +473,7 @@ async function walk(plan: Plan, path_: number[]): Promise<string | null> {
 		await quiet();
 		console.warn = warn;
 		reset_for_tests();
+		vi.useRealTimers();
 	}
 }
 

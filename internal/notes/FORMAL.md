@@ -2360,7 +2360,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   its source and no other. A put answers, or fails before it landed, between its parts, or after. A render a clear
   ended while its put was out takes its page back out once the put answers or fails; a put that
   fails for a render no clear ended is answered at once and its page taken back out after, and a
-  render that ends while that take-back is out stores nothing. StoredPage is
+  render that ends while that take-back is out stores nothing. A stale render's take-back may be
+  refused on every try (one step for the self-evict's 3): the page from before the clear may stay
+  stored, so it is held, as an evict of it still out (no hit, no render stores), until its TTL
+  passes and the store has dropped it. StoredPage is
   one page against clears by path, with GETs at once and the store's order of a get against a
   take-back; this design is what the tag index adds: which source a page is filed under, a put that
   fails after it landed, and two clears of sources at once. It says a GET that came after a clear
@@ -2368,28 +2371,29 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   out the store keeps no page that read a source a clear has since replaced (`NotKept`), a stored
   page is filed under the source it read (`Filed`), a page is filed only under the source its
   stored render read (`OnlyItsPages`), every GET is answered (`Answered`) and every clear answers
-  (`Settles`). 12567 states, nine planted bugs. One is main's, in `today`: a put
+  (`Settles`). 15327 states, ten planted bugs. One is main's, in `today`: a put
   files the page under its sources and leaves it in the sets of the sources an earlier render read,
   so a clear of a source the stored page no longer reads clears it (`old_tags_kept`, the docs'
   "exactly", [#3086](https://github.com/ogygiajs/ogygia/issues/3086); the Workers KV store keeps an
   earlier render's tag keys until they expire, as the docs say). Two were main's until fixed: a
   failed put of a stale render kept its page (`failed_put_kept`,
   [#3083](https://github.com/ogygiajs/ogygia/issues/3083)), and the Workers KV store wrote the page
-  before its tag keys (`page_before_tags`, [#3084](https://github.com/ogygiajs/ogygia/issues/3084)).
+  before its tag keys (`page_before_tags`, [#3084](https://github.com/ogygiajs/ogygia/issues/3084)),
+  and a stale render's take-back refused on every try held nothing, so a GET after the clear
+  answered was served the page from before it until its TTL (`refused_served`,
+  [#3201](https://github.com/ogygiajs/ogygia/issues/3201)).
   It does not say: GETs at
   once (StoredPage), clears by path or prefix, a render that reads two sources, the build's tag
-  (DeployThaw), the edges' purges, expiry (`kv-tag-sets.test.ts`), a take that fails, the Workers
+  (DeployThaw), the edges' purges, expiry but a held page's (`kv-tag-sets.test.ts`), a take that fails, the Workers
   KV store's take (a list of its tag's keys, then a delete per page: a put between them is a page
   the take does not see) and a take between a KV put's two parts, the memory store (its index is
-  rebuilt on every put), replicas (a clear stops the renders of its own process alone), and the
-  self-evict's retries (Outbox), nor a failed put's take-back that fails or is given up: in the code
-  its page stays stored after 3 tries, as a stale render's does, and is said with
-  `postrender_store_failed`; the KV store writes tag keys first, so that page is still reached by a
-  clear of its source (`postrender-sources-and-adapters.test.ts`, the store too far down to take
-  the page back out). A take-back the self-evict gives up on (3 tries within 2 s) leaves
-  the page from before the clear stored until its TTL, which breaks `NotKept` as `failed_put_kept`
-  does; it is said with `postrender_store_failed`, whose details say "an evict may leave a page
-  stored until it expires", once per failing streak of the store.
+  rebuilt on every put), replicas (a clear stops the renders of its own process alone, and another
+  process sharing the store may serve a held page until its TTL), the self-evict's retries one by
+  one (Outbox), a take-back refused after it landed, and a clear's take letting a held page go, nor
+  a failed put's take-back that fails or is given up: in the code its page stays stored after 3
+  tries and is said with `postrender_store_failed`; that page is the render's own, fresh, and the
+  KV store writes tag keys first, so it is still reached by a clear of its source
+  (`postrender-sources-and-adapters.test.ts`, the store too far down to take the page back out).
 
 ## Decisions
 
