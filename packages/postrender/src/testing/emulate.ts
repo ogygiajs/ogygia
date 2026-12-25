@@ -27,7 +27,7 @@ import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { createContext, runInContext } from 'node:vm';
 import { dedent } from '@ogygia/core/contract';
-import { clock } from '@ogygia/machine';
+import { clock, scope } from '@ogygia/machine';
 import type { AkamaiRequest, AkamaiResponse } from '../edge/akamai.ts';
 import type { WaitUntil } from '../edge/cloudflare-half.ts';
 import { TEST_ORIGIN_CERT, type TestCert } from './cert.ts';
@@ -301,6 +301,7 @@ export async function start_emulator(
 	},
 	port = 0
 ): Promise<Emulator> {
+	const life = scope();
 	const origin = origin_server(o);
 	let origin_port = 0;
 	const lines: string[] = [];
@@ -364,7 +365,10 @@ export async function start_emulator(
 		);
 	const uninstall = install?.();
 	if (in_realm) active = o.profile;
-	origin_port = await listening(origin as unknown as http.Server, 0);
+	life.defer(() => {
+		uninstall?.();
+		if (in_realm) active = null;
+	});
 
 	const handle = async (request: Request): Promise<Response> => {
 		const { res, note } = await platform.run(request);
@@ -383,12 +387,18 @@ export async function start_emulator(
 				res.end();
 			});
 	});
-	const edge_port = await listening(edge, port).catch((error: unknown) => {
-		bound.reject(error);
-		uninstall?.();
-		if (in_realm) active = null;
-		throw error;
+	life.defer(() => {
+		for (const server of [edge, origin]) if (server.listening) server.close();
 	});
+	let edge_port: number;
+	try {
+		origin_port = await listening(origin as unknown as http.Server, 0);
+		edge_port = await listening(edge, port);
+	} catch (error) {
+		bound.reject(error);
+		life.close();
+		throw error;
+	}
 	const url = `http://localhost:${edge_port}`;
 	bound.resolve(`localhost:${edge_port}`);
 	return {
@@ -407,8 +417,7 @@ export async function start_emulator(
 		async close() {
 			while (pending.size > 0) await Promise.allSettled(pending);
 			await Promise.all([closed(edge), closed(origin as unknown as http.Server)]);
-			uninstall?.();
-			if (in_realm) active = null;
+			life.close();
 		}
 	};
 }
