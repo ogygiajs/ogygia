@@ -12497,6 +12497,10 @@
 			"reason": "a test-only read of the live guards' doubts (hidden state); run by the TagIndex rig, packages/postrender/test/formal-tag-index-rig.ts"
 		},
 		{
+			"id": "packages/postrender/src/registry.ts > guards_for_tests",
+			"reason": "a test-only count of the live guards (hidden state); run by packages/postrender/test/store-guards.test.ts"
+		},
+		{
 			"id": "packages/postrender/src/registry.ts > doubted",
 			"reason": "reads the live guards (hidden state), a walk of the few the store has not confirmed; proven in packages/postrender/test/store-guards.test.ts and the StoredPage and TagIndex rigs"
 		},

@@ -129,6 +129,14 @@ export function doubt_for_tests(key: string): number | null {
 	return floor === -Infinity ? null : floor;
 }
 
+/** Test-only: how many guards are live, store effects the store has not confirmed whose TTL has
+ *  not passed. */
+export function guards_for_tests(): number {
+	let n = 0;
+	for (const _ of guards) n++;
+	return n;
+}
+
 // ── cross-app thaw (federation) ──────────────────────────────────────────────────────────────
 // Every invalidation that can be expressed as TAGS is announced through the shared `invalidated`
 // hook; a `federate()` implements it and tells the peers that baked this app's fragments (see

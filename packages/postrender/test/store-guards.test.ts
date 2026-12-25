@@ -15,6 +15,7 @@ import {
 	invalidateWhere,
 	invalidate_tags,
 	self_evict,
+	guards_for_tests,
 	type Flight,
 	type Runtime
 } from '../src/registry.ts';
@@ -355,5 +356,27 @@ describe('store guards', () => {
 		land();
 		await vi.advanceTimersByTimeAsync(10);
 		expect([await rendered, await served(now, '/p/')]).toEqual(['not-kept', null]);
+	});
+
+	describe('what a guard costs', () => {
+		it('renders while the store refuses every put and evict leave no guard once their take-backs are given up', async () => {
+			const store = new MemoryStore();
+			store.put = refuse;
+			store.evict = refuse;
+			const runtime = install({ store });
+			const kept: string[] = [];
+			for (let i = 0; i < 200; i++) kept.push(await render(runtime, `/r${i}/`, 'x', MAX_TTL));
+			await vi.advanceTimersByTimeAsync(2_600); // every take-back's 3 tries refused: given up
+			expect([new Set(kept), guards_for_tests()]).toEqual([new Set(['not-kept']), 0]);
+		});
+
+		it('a clear of three tags on a store that never answers settles at 2 s, not 2 s per tag', async () => {
+			const store = new MemoryStore();
+			store.evictByTag = never;
+			const runtime = install({ store });
+			const cleared = evict_tags(['a', 'b', 'c'], runtime).then(({ failed }) => failed.length);
+			await vi.advanceTimersByTimeAsync(2_100);
+			expect(await Promise.race([cleared, still_waiting()])).toBe(3);
+		});
 	});
 });
