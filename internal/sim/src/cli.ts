@@ -92,7 +92,7 @@ import { ddmin, regression_test, slug } from './shrink.ts';
 import type { FaultClass } from './network.ts';
 import type { Tab, Visitor } from './browser.ts';
 import { ORIGIN, World, type Rollover, type WorldOptions } from './world.ts';
-import { builds_of } from './builds.ts';
+import { builds_of, SIM_SECRET } from './builds.ts';
 import { key_pair } from './keys.ts';
 import { MOUNT, type GenPeer } from './gen.ts';
 import type { Build } from './server.ts';
@@ -432,7 +432,7 @@ export async function run(
 		purge: r.chance(0.5)
 	};
 	// and whether the app set a stable secret (most do; without one, a deploy refuses old holes)
-	const secret = r.chance(0.7) || CALM ? 'sim-secret' : undefined;
+	const secret = r.chance(0.7) || CALM ? SIM_SECRET : undefined;
 	const fed = federation(seed);
 	const world = await World.make({
 		seed,
