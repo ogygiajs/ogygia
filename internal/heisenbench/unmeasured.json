@@ -12519,6 +12519,10 @@
 		{
 			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > #hand",
 			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > take_answer",
+			"reason": "browser only: a region takes the answer it paints (use_sheets' WeakMap write keyed by a live element, and its page facts queued on the page visit), work linear in its facts; proven in packages/core/test/browser/dropped-answer-facts.test.ts (#3062)"
 		}
 	]
 }

@@ -88,6 +88,8 @@ A plain lake keeps the HTML it was rendered with. When the island around it hide
 
 A *live* lake can refresh. Mark it `render: 'live'`, and `wake` becomes its revalidation schedule (`load`, `idle`, `visible` or a media query). When the island mounts the lake again, the lake shows the HTML it had at once, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On a page served from [postrender](/docs/postrender/personal-parts#live-lake)'s store, a live lake also revalidates when the page first loads, so a stored page's header can show the visitor's own data.
 
+An island inside a live lake that mounts again wakes once the fresh HTML is in, on the props it brings. If the fetch fails first (the browser is offline, or a retry is still ahead), the island wakes on the remembered HTML, so it never waits for the network. Fresh HTML that arrives later is swapped in around the awake island, which keeps its props and state until the lake next mounts and wakes it on the fresh props. An island that woke on a stored page's copy before the revalidation landed works the same way.
+
 In the example, `Sidebar` is an island the page places with `wake: 'load'`, and `Prices` is a live lake inside it. Each time the visitor opens the panel again, it shows the last prices at once and fetches new ones when the browser is idle.
 
 Tune a live lake in a [preset](/docs/reference/api#ogygiavite-presets):
