@@ -396,6 +396,53 @@ describe('the fence and the evict', () => {
 		expect(got).not.toEqual({ hit: 'before the clear', walk: [['f', 'a']] });
 	});
 
+	it('the platform keeps a take-back alive past its ticket’s end, until its last evict answered', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const g = gated(memory_backend());
+		const kept_alive: { done: boolean }[] = [];
+		const t = store({
+			backend: g.backend,
+			o: {
+				wait_until: () => (work) => {
+					const k = { done: false };
+					kept_alive.push(k);
+					void work.finally(() => (k.done = true));
+				}
+			}
+		});
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('before the clear', reads('a'), []);
+		await flush();
+		await t.store.evict({ resource: RES });
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		await kept;
+		expect(t.store.running(RES, [])).toBe(0);
+		expect(kept_alive.some((k) => !k.done)).toBe(true);
+		for (const p of g.puts.splice(0)) p.go();
+		await flush();
+		expect(kept_alive.every((k) => k.done)).toBe(true);
+	});
+
+	it('a put that never answers keeps its page out of hits and its commits refused: fresh renders, never a stale page', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const g = gated(memory_backend());
+		const t = store({ backend: g.backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('before the clear', reads('a'), []);
+		await flush();
+		await t.store.evict({ resource: RES });
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		await kept;
+		// the puts still out never answer
+		const out = g.puts.length;
+		const next = ticket(await t.get(visit('a')));
+		await next.settle('after the clear', reads('a'), []);
+		expect(ticket_stored(next)).toBe(false);
+		expect(g.puts.length).toBe(out);
+		const got = await t.get(visit('a'));
+		expect(got !== STALE && 'open' in got).toBe(true);
+	});
+
 	it('a store that has ended sends no evict for a take-back still waiting on its puts', async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 		const g = gated(memory_backend());
