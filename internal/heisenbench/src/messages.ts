@@ -11,7 +11,8 @@ export const HEISENBENCH_ERRORS = {
 		details: (): string => prose`
 			The unmeasured gate (\`internal/heisenbench/src/unmeasured.ts\`) runs each bench file and
 			reads the report it writes, a JSON object with a \`cases\` list. A file that writes no
-			report, writes one that is not JSON, or writes one with no cases measures nothing, so the
+			report, writes one that is not JSON, or writes one with no cases or a malformed case (one
+			that is not an object with a text \`name\` and \`file\`) measures nothing, so the
 			functions it runs would count as not run by a bench and the gate could pass on them; it
 			fails instead, and names the file. So does a file whose run fails (exits non-zero, or is
 			killed) after writing a report where no case threw: something outside the cases failed,

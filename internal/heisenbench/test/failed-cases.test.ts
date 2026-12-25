@@ -157,9 +157,13 @@ test('a report with cases from a run that did not exit 0 is read only when a cas
 
 test('a report from a run that failed with no case that threw names the error its log ends with', () => {
 	const ok = JSON.stringify({ cases: [{ name: 'n', file: 'f', error: null }] });
-	assert.deepEqual(report_of('r.json', ok, 'Error: outside any case\n', { code: 1, signal: null }), {
-		problem: 'it failed though no case in its report r.json threw, and its error is Error: outside any case'
-	});
+	assert.deepEqual(
+		report_of('r.json', ok, 'Error: outside any case\n', { code: 1, signal: null }),
+		{
+			problem:
+				'it failed though no case in its report r.json threw, and its error is Error: outside any case'
+		}
+	);
 });
 
 test('a report with a case that is not an object with a text name and file, and an error that is text or null, says which case is malformed', () => {
@@ -181,6 +185,11 @@ test('a report with a case that is not an object with a text name and file, and 
 			text
 		);
 	}
-	const fine = { cases: [{ name: 'n', file: 'f' }, { name: 'm', file: 'f', error: null }] };
+	const fine = {
+		cases: [
+			{ name: 'n', file: 'f' },
+			{ name: 'm', file: 'f', error: null }
+		]
+	};
 	assert.deepEqual(report_of('r.json', JSON.stringify(fine), '', CLEAN), { report: fine });
 });

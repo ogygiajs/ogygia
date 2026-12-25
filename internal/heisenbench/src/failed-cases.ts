@@ -9,7 +9,7 @@ export interface FailedCase {
 
 /** A Heisenbench report, as far as the gate reads it. */
 export type Report = {
-	cases?: { name: string; file: string; error?: string }[];
+	cases?: { name: string; file: string; error?: string | null }[];
 };
 
 /** Every case of `reports` whose run threw (its report carries an `error`). */
@@ -61,7 +61,8 @@ export function error_of(log: string): string {
 }
 
 /** The report at `path` (`text`, or `null` when there is none) as the gate reads it, or what is wrong
- *  with it: none written (with the run's error, from its `log`), not JSON, no cases, or written by a
+ *  with it: none written (with the run's error, from its `log`), not JSON, no cases, a case that is not
+ *  `{ name, file, error? }` (an error is text, or null when the case ran), or written by a
  *  `run` that failed with no case in it that threw. Heisenbench exits 1 when a case throws, and the
  *  gate fails on that case; any other failure (a signal, an error outside any case) may have cut the
  *  report short, so the gate does not read it. */
@@ -88,6 +89,9 @@ export function report_of(
 	const cases = (report as Report | null)?.cases;
 	if (!Array.isArray(cases) || cases.length === 0)
 		return { problem: `its report ${path} has no cases` };
+	const malformed = cases.find((c: unknown) => !is_case(c));
+	if (malformed !== undefined)
+		return { problem: `its report ${path} has a malformed case: ${JSON.stringify(malformed)}` };
 	const ok = run.code === 0 && run.signal === null && !run.error;
 	if (!ok && !cases.some((c) => typeof c.error === 'string')) {
 		const error = error_of(log);
@@ -96,6 +100,18 @@ export function report_of(
 		};
 	}
 	return { report: report as Report };
+}
+
+/** Whether `c` is a case the gate can read: a text `name` and `file`, and an `error` that is text,
+ *  null or absent. */
+function is_case(c: unknown): c is NonNullable<Report['cases']>[number] {
+	if (typeof c !== 'object' || c === null || Array.isArray(c)) return false;
+	const { name, file, error } = c as Record<string, unknown>;
+	return (
+		typeof name === 'string' &&
+		typeof file === 'string' &&
+		(error === undefined || error === null || typeof error === 'string')
+	);
 }
 
 /** The gate's lines for the bench files that left no report it can read: '' when every one did. */
