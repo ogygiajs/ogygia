@@ -215,7 +215,6 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	FlightsRoom: { Keys: 3, Callers: { whole: 1 }, Max: 2 },
 	FlightsWorld: { Keys: 2, Callers: { whole: 2 }, WKeys: 1 },
 	Stage: { MaxSteps: 3 },
-	World: { Keys: 3, KeysKept: 2, MaxMoves: 3 },
 	Cache: {
 		Keys: 3,
 		Pinned: { is: '{1}', why: 'one key whose values are pinned, beside two a set may let go' },
