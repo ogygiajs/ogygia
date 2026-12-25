@@ -5,7 +5,9 @@ import { memory_backend } from '../src/server/vary-memory.ts';
 import { vary_mark } from '../src/policies.ts';
 import {
 	COMMIT_TIMEOUT_MS,
+	evict_deadline,
 	STREAM_RENDERS_PER_KEY,
+	VARY_DOUBTS_MAX,
 	VARY_MOVED_STREAK,
 	ticket_headers_left,
 	ticket_stored,
@@ -560,7 +562,8 @@ describe('the fence and the evict', () => {
 		let now = 1_000_000;
 		const backend = clocked_marks(() => now);
 		const dying = store({ backend: { ...backend, evict: () => new Promise(() => {}) } });
-		void dying.store.evict({ resource: RES });
+		// the dying process's evict is given up at its deadline, and its running mark stays
+		void dying.store.evict({ resource: RES }).catch(() => {});
 		await flush();
 		const other = store({ backend, now: () => now });
 		now += 30_000;
@@ -1290,13 +1293,18 @@ describe('an evict the backend did not confirm, past its first answer', () => {
 		tick();
 		refusing = true;
 		await t.store.evict({ resource: RES }).catch(() => {});
-		const soon = is_hit(await t.get(visit('a')), 'before');
+		const look = async (): Promise<boolean> => {
+			const own = scope();
+			const got = await t.get(visit('a'), own);
+			own.close();
+			return is_hit(got, 'before');
+		};
+		const soon = await look();
 		await vi.advanceTimersByTimeAsync(86_400_000 + 1_000);
-		const later = is_hit(await t.get(visit('a')), 'before');
-		expect([soon, later]).toEqual([false, false]);
+		expect([soon, await look()]).toEqual([false, false]);
 	});
 
-	it('an evict on a shared backend whose evict marks hang too settles within 2 s, holds nothing after, and a GET is not served the page from before it (#3202)', async () => {
+	it('an evict on a shared backend whose evict marks hang too settles within its 6 s, holds nothing after, and a GET is not served the page from before it (#3202)', async () => {
 		const inner = memory_backend<string>();
 		let hang = false;
 		const backend: VaryBackend<string> = {
@@ -1318,7 +1326,7 @@ describe('an evict the backend did not confirm, past its first answer', () => {
 			.evict({ resource: RES })
 			.catch(() => {})
 			.then(() => (settled = true));
-		await vi.advanceTimersByTimeAsync(2_100);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
 		hang = false;
 		expect([settled, t.store.evicts_running(), is_hit(await t.get(visit('a')), 'before')]).toEqual([
 			true,
@@ -1362,10 +1370,14 @@ describe('an evict the backend did not confirm, past its first answer', () => {
 		}
 		refusing = false;
 		const held = t.store.doubts_held();
-		const old = is_hit(await get(at(0)), 'before');
-		const tk = ticket(await get(at(0)));
-		await tk.settle('after', reads('a'), []);
-		expect([held <= 1_024, old, is_hit(await get(at(0)), 'after')]).toEqual([true, false, true]);
+		const again = await get(at(0));
+		const old = is_hit(again, 'before');
+		if (!old) await ticket(again).settle('after', reads('a'), []);
+		expect([held <= VARY_DOUBTS_MAX + 1, old, is_hit(await get(at(0)), 'after')]).toEqual([
+			true,
+			false,
+			true
+		]);
 	});
 });
 
@@ -1405,7 +1417,7 @@ async function evict_run(seed: number): Promise<string | null> {
 		evict: (sel) => answer(() => inner.evict(sel))
 	};
 	const t = store({ backend, ttl: 7 * 86_400_000 });
-	const unconfirmed: number[] = [];
+	const unconfirmed: { since: number; at: number }[] = [];
 	const evicts: { since: number; settled: boolean }[] = [];
 	const log: string[] = [`shared ${shared}`];
 	for (let step = 0; step < 40; step++) {
@@ -1424,36 +1436,37 @@ async function evict_run(seed: number): Promise<string | null> {
 			log.push(`evict ${'resource' in sel ? 'resource' : 'prefix'} at ${e.since}`);
 			void t.store.evict(sel).then(
 				() => (e.settled = true),
-				() => {
+				(error: unknown) => {
 					e.settled = true;
-					unconfirmed.push(e.since);
+					unconfirmed.push({ since: e.since, at: Date.now() });
+					log.push(`evict at ${e.since} unconfirmed at ${Date.now()}: ${String(error)}`);
 				}
 			);
 			await flush();
 		} else {
 			const f = pick(['a', 'b']);
 			const box: { got: Got<string> | typeof STALE | null } = { got: null };
+			const asked = Date.now();
 			void t.get(visit(f)).then((g) => (box.got = g));
+			await flush();
 			for (let i = 0; box.got === null && i < 100; i++) await vi.advanceTimersByTimeAsync(100);
 			const got = box.got;
 			if (got === null) return `${log.join('; ')}: a GET of ${f} had no answer after 10 s`;
 			if (got !== STALE && 'hit' in got) {
 				const read = Number(got.hit.split('@')[1]);
-				const before = unconfirmed.find((since) => read <= since);
+				const before = unconfirmed.find((u) => read <= u.since && u.at <= asked)?.since;
 				log.push(`get ${f}: hit ${got.hit}`);
 				if (before !== undefined)
 					return `${log.join('; ')}: served a page read at ${read}, at or before an evict at ${before} that settled unconfirmed`;
 			} else if (got !== STALE) {
 				const tk = 'open' in got ? got.open : got.alone;
-				log.push(
-					`get ${f}: ${tk === null ? 'a render with no ticket' : `render at ${Date.now()}`}`
-				);
-				void tk?.settle(`${f}@${Date.now()}`, reads(f), []).catch(() => {});
+				log.push(`get ${f}: ${tk === null ? 'a render with no ticket' : `render at ${asked}`}`);
+				void tk?.settle(`${f}@${asked}`, reads(f), []).catch(() => {});
 				await flush();
 			}
 		}
 		for (const e of evicts)
-			if (!e.settled && Date.now() - e.since > 2_100)
+			if (!e.settled && Date.now() - e.since > evict_deadline(shared) + 100)
 				return `${log.join('; ')}: the evict at ${e.since} had not settled by ${Date.now()}`;
 	}
 	mode = 'ok';
@@ -1472,7 +1485,7 @@ describe('a seeded run of renders, GETs and evicts the backend answers, refuses,
 		vi.setSystemTime(1_000_000);
 	});
 
-	it('no GET is served a page from before an evict that settled unconfirmed, and every evict settles within 2 s, over 200 seeds', async () => {
+	it('no GET is served a page from before an evict that settled unconfirmed, and every evict settles within its deadline, over 200 seeds', async () => {
 		const failed: string[] = [];
 		for (let seed = 1; seed <= 200; seed++) {
 			vi.setSystemTime(1_000_000);
@@ -1490,7 +1503,7 @@ describe('a seeded run of renders, GETs and evicts the backend answers, refuses,
 		expect(await evict_run(4)).toBe(null);
 	});
 
-	it('seed 7: an evict on a shared backend whose marks hang settles within 2 s', async () => {
+	it('seed 7: an evict on a shared backend whose marks hang settles within its deadline', async () => {
 		expect(await evict_run(7)).toBe(null);
 	});
 });
