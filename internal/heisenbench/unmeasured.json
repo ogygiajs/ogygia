@@ -3485,8 +3485,12 @@
 			"reason": "escapes one character of a git spec's slug part, constant work; run by packages/content/test/loaders.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > outbox:0~54d733 > giveUp",
+			"id": "packages/postrender/src/registry.ts > outbox:0~f0a74a > giveUp",
 			"reason": "says a store that never took an evict (the store's failing streak), constant work; proven in packages/postrender/test/store-failed.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > outbox:0~f0a74a > send > attempt:0~a471e5",
+			"reason": "one evict through the store adapter (not cloneable), constant work; proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/postrender/src/registry.ts > evict_tags > edge_job:1~e13e32",
