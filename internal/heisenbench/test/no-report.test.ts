@@ -198,8 +198,16 @@ test('a bench report with a case that is not an object with a name and a file fa
 	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
 	assert.ok(
 		gate.md.includes(
-			`the bench file ${FILES[0]} (exited 0) left no report the gate can read: its report ${join(gate.out, 'bench', '0.json')} has a malformed case: null`
+			`the bench file ${FILES[0]} (exited 0) left no report the gate can read: its report ${join(gate.out, 'bench', '0.json')} has a malformed case at index 0: null`
 		),
 		gate.md
 	);
+});
+
+test('a bench report with a huge malformed case fails the full gate with a short message and a short link', () => {
+	const huge = JSON.stringify({ cases: [{ name: 5, blob: 'x'.repeat(500_000) }] });
+	const gate = full_gate(stand_in({ report: { file: FILES[0], text: huge } }));
+	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
+	assert.ok(gate.md.includes('has a malformed case at index 0: {"name":5,"blob":"xxx'), gate.md);
+	assert.ok(gate.md.length < 5_000, `gate.md is ${gate.md.length} characters long`);
 });
