@@ -231,6 +231,29 @@ describe('a fallback is reported (the runtime wires devtools and the beacon to i
 		await new Promise((r) => setTimeout(r, 50));
 		expect(reports).toHaveLength(2);
 	});
+
+	test('not a build’s identity, its location failing: the identity is asked for once, and the report says it recovered, with the location that failed', async () => {
+		const reports: { entry: string; src: string; recovered: boolean }[] = [];
+		on_entry_fallback((r) => reports.push(r));
+		const identity = '/test/browser/fixtures/og-region.0000000000d2.js';
+		const gone = '/test/browser/fixtures/immutable/og-region.0000000000d2.Gone.js';
+		note_entry_location(identity, gone);
+		const m = await import_entry<{ default: string }>(identity);
+		expect(m.default).toBe('identity-retried');
+		await expect.poll(() => reports.length).toBe(1);
+		expect(reports[0]).toEqual({ entry: identity, src: abs(gone), recovered: true });
+	});
+
+	test('not a build’s identity, its location and itself both failing: the failure stands, and the report says it did not recover', async () => {
+		const reports: { entry: string; src: string; recovered: boolean }[] = [];
+		on_entry_fallback((r) => reports.push(r));
+		const identity = '/test/browser/fixtures/og-region.0000000000d3.js';
+		const gone = '/test/browser/fixtures/immutable/og-region.0000000000d3.Gone.js';
+		note_entry_location(identity, gone);
+		await expect(import_entry(identity)).rejects.toThrow();
+		await expect.poll(() => reports.length).toBe(1);
+		expect(reports[0]).toEqual({ entry: identity, src: abs(gone), recovered: false });
+	});
 });
 
 describe('the warmer goes to the location', () => {

@@ -1484,12 +1484,6 @@
 			"name": "fails at once while offline, with the clock stopped and no timer left waiting, asking no map, so the wake hears it offline"
 		},
 		{
-			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > throw:1",
-			"reason": "not a build's identity, and its own file is what failed: there is no other file to try; proved: a retry of the very file that failed turns this test red",
-			"test": "packages/core/test/browser/entry-locations.test.ts",
-			"name": "not a build’s identity (the dev server’s module): itself, and its failure stands"
-		},
-		{
 			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > throw:0",
 			"reason": "a recovery that finds no other file: proved: no recovery at all turns entry-location-fallback.test.ts red, and a retry of the very file that failed turns this test red",
 			"test": "packages/core/test/browser/entry-location-head-dropped.test.ts",
@@ -1802,6 +1796,12 @@
 			"name": "the location 404s: the island wakes on the current build’s file"
 		},
 		{
+			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > .catch:1",
+			"reason": "an island's recovery that gave up while its file's dependency failed: the page says it needs a reload only then; proved: the .catch(gave_up) removed turns the test red (the page said 0 reloads, the design 1)",
+			"test": "packages/core/test/formal-island-code-load.test.ts",
+			"name": "the real loading of an island’s code takes every step of the design IslandCodeLoad at the rig’s sizes, compared with the design after each"
+		},
+		{
 			"site": "packages/core/src/runtime/entry-locations.ts > import_entry > catch:0",
 			"reason": "an identity on an origin the page loads no code from: no app the sim generates writes one; proved: the refusal skipped turns the test red",
 			"test": "packages/core/test/browser/code-origins.test.ts",
@@ -1904,16 +1904,22 @@
 			"name": "a promise that rejects streams as a failure, with its error, never as a value"
 		},
 		{
+			"site": "packages/core/src/runtime/entry-locations.ts > gave_up > throw:0",
+			"reason": "the failure an island's recovery gave up on stands for the wake to hear, after the page said it needs a reload; proved: the throw made a return of nothing turns the test red (island 1 woke, the design's failed), and the reload said removed turns it red too",
+			"test": "packages/core/test/formal-island-code-load.test.ts",
+			"name": "the real loading of an island’s code takes every step of the design IslandCodeLoad at the rig’s sizes, compared with the design after each"
+		},
+		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > catch:0",
 			"reason": "a location on an origin the page loads no code from, handed in for a known identity: no app the sim generates writes one: proved: the refusal thrown instead of rejected turns the test red",
 			"test": "packages/core/test/browser/code-origins.test.ts",
 			"name": "handed in as the location of a known identity: refused as a rejection, never thrown"
 		},
 		{
-			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > reject:0",
-			"reason": "a recovery whose current file fails too: proved: dropping the failure's report turns the test red",
+			"site": "packages/core/src/runtime/entry-locations.ts > recovered > reject:0",
+			"reason": "the identity asked for once after a location that failed, for an identity that is not a build's, and that fails too; proved: dropping the failure's report turns the test red, and so does dropping the success's report (the other test)",
 			"test": "packages/core/test/browser/entry-locations.test.ts",
-			"name": "recovered, and not: each once, with the identity and the location that failed"
+			"name": "not a build’s identity, its location and itself both failing: the failure stands, and the report says it did not recover"
 		},
 		{
 			"site": "packages/core/src/policies.ts > (module) > policy:8",
