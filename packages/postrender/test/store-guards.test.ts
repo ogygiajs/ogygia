@@ -272,6 +272,24 @@ describe('store guards', () => {
 			expect([failed.length, await served(runtime, '/p/')]).toEqual([1, null]);
 		});
 
+		it('a clear by tag the store refused hides every page stored before it, not only that tag’s pages, and a fresh render of one is served', async () => {
+			const store = new MemoryStore();
+			const runtime = install({ store });
+			await store.put('/x/', page('x'), { ttl: TTL, tags: ['a'] });
+			await store.put('/other/', page('other'), { ttl: TTL, tags: ['b'] });
+			vi.setSystemTime(1_000_010);
+			store.evictByTag = refuse;
+			await evict_tags(['a'], runtime);
+			const hidden = [await served(runtime, '/x/'), await served(runtime, '/other/')];
+			vi.setSystemTime(1_000_020);
+			const kept = await render(runtime, '/other/', 'other again');
+			expect([hidden, kept, await served(runtime, '/other/')]).toEqual([
+				[null, null],
+				'kept',
+				'other again'
+			]);
+		});
+
 		it('a failed put whose take-back is refused, then a refused clear of its page: the GET after the clear is not served that page', async () => {
 			const store = new MemoryStore();
 			const runtime = install({ store });

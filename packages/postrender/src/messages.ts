@@ -92,9 +92,10 @@ export const POSTRENDER_WARNINGS = {
 		details: (): string => prose`
 			The store's \`evictByTag\` threw for one tag, or did not answer within 2 s (the error
 			follows the message). The other tags were still evicted and purged at the edges; this
-			tag's pages may stay stored until they expire. This process does not serve a copy
-			stored before the clear meanwhile (see \`postrender_store_failed\`), and a peer's thaw
-			hears this tag as failed.
+			tag's pages may stay stored until they expire. Until the store confirms the evict, or
+			the TTL passes, this process serves no copy stored before the clear, of any page: a
+			stored copy does not say its tags, so pages of other tags render fresh too (see
+			\`postrender_store_failed\`). A peer's thaw hears this tag as failed.
 		`
 	},
 	postrender_store_failed: {
