@@ -2,6 +2,7 @@
 // with every import bundled in. scripts/engine-script.ts writes it in every build; its tests build
 // it from a file of their own.
 import { build } from 'rolldown';
+import { strip_marks } from '@ogygia/config/tsdown';
 
 /** The engine script built from `entry`, as one minified IIFE. */
 export async function engine_bundle(entry: string): Promise<string> {
@@ -10,6 +11,8 @@ export async function engine_bundle(entry: string): Promise<string> {
 		platform: 'browser',
 		treeshake: true,
 		write: false,
+		// (machine and insights come in from their source: their marks are taken out here)
+		plugins: [strip_marks()],
 		// (no file of its own: the dock files the ledger leaves out by this URL are not on a test's page)
 		transform: { define: { 'import.meta.url': '""' } },
 		// (the banner runs before the bundled modules: the engine charges its own evaluation from it)

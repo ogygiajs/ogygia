@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { UserConfig } from 'tsdown';
 import { svelte, type SvelteOptions } from '@ogygia/tsdown-plugin-svelte';
-import { strip } from 'anumana/build';
+import { strip, type StripPlugin } from 'anumana/build';
 
 /** Imports a package never bundles: the app installs its own copy of each. */
 const SHARED: (string | RegExp)[] = [
@@ -189,6 +189,15 @@ export interface LibraryOptions extends Omit<UserConfig, 'entry' | 'deps' | 'ext
 }
 
 /**
+ * anumana's `bug()` marks taken out of a build, which then fails on any mark left in what it emits.
+ * Every bundler that writes a published file runs it: `library()` here, and the builds outside
+ * tsdown that bundle workspace source (the testing engine script).
+ */
+export function strip_marks(): StripPlugin {
+	return strip({ check: true });
+}
+
+/**
  * The build every ogygia package shares: ESM, one output file per source file (the structure is
  * kept: a `/vite` entry must load in plain node, the rest is compiled again by the app's Vite),
  * `.d.ts` beside each, `.svelte` components shipped preprocessed with their `.svelte.d.ts`, and
@@ -215,7 +224,7 @@ export function library(options: LibraryOptions = {}): UserConfig {
 			svelte(svelte_options),
 			resolve_to_js(),
 			inline_markup_names(),
-			strip({ check: true }),
+			strip_marks(),
 			...(Array.isArray(plugins) ? plugins : [plugins])
 		],
 		deps: { neverBundle: [...SHARED, ...external] }
