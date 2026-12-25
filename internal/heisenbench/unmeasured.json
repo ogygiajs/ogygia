@@ -15378,23 +15378,19 @@
 		},
 		{
 			"id": "packages/core/src/server/vary-store.ts > Store > #doubt",
-			"reason": "constant work: replaces one map entry and arms its scope (the store's own scope, so its inputs do not clone); runs only on an evict the backend refused or did not answer; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm)"
-		},
-		{
-			"id": "packages/core/src/server/vary-store.ts > Store > #doubt > defer:0~c08676",
-			"reason": "a doubt's cleanup: one map compare and delete when its scope closes, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm)"
-		},
-		{
-			"id": "packages/core/src/server/vary-store.ts > Store > #doubt > timeout:0~c63984",
-			"reason": "a doubt's end: closes its scope once DONE_MARK_TTL_SEC passed, a day after a failed evict, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm)"
-		},
-		{
-			"id": "packages/core/src/server/vary-store.ts > Store > #evict > Promise:0~d2ae75 > timeout:0~051427",
-			"reason": "an evict's give-up: resolves STALE when the backend has not answered within vary_evict's deadline, so it fires only on a hung backend, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm)"
+			"reason": "runs only on an evict the backend refused or did not finish in time (its input is the store itself, which does not clone); bounded by VARY_DOUBTS_MAX: one map write, and past the cap one sweep of at most VARY_DOUBTS_MAX entries as the oldest folds into the store-wide doubt; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
 		},
 		{
 			"id": "packages/core/src/server/vary-store.ts > Store > #evict > catch:0~7179ca",
-			"reason": "a refused backend evict: records a doubt and rethrows, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm)"
+			"reason": "a refused backend evict: records a doubt (see Store > #doubt) and rethrows, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
+		},
+		{
+			"id": "packages/core/src/server/vary-store.ts > Store > #evict > timeout:0~061b33",
+			"reason": "an evict's deadline: closes its scope at evict_deadline, so it fires only on a backend that has not finished, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
+		},
+		{
+			"id": "packages/core/src/server/vary-store.ts > Store > doubts_held",
+			"reason": "a test reader: one map size, constant work; no production caller"
 		},
 		{
 			"id": "packages/core/src/server/view.ts > ViewIngest > #one > once:1~ae98a5",
