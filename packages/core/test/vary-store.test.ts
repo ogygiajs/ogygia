@@ -346,6 +346,36 @@ describe('the walk, the flight and the store', () => {
 });
 
 describe('the fence and the evict', () => {
+	it('a GET after a clear is not served the page from before it while that page’s take-back is still out past its ticket’s end', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const g = gated(memory_backend());
+		const held: (() => void)[] = [];
+		let evicts = 0;
+		const backend: VaryBackend<string> = {
+			...g.backend,
+			evict: (sel) =>
+				++evicts === 1
+					? g.backend.evict(sel)
+					: new Promise((resolve) => held.push(() => resolve(g.backend.evict(sel))))
+		};
+		const t = store({ backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('before the clear', reads('a'), []);
+		await flush();
+		expect(g.puts.length).toBeGreaterThan(0);
+		await t.store.evict({ resource: RES });
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		expect(held.length).toBe(1);
+		for (const p of g.puts) p.go();
+		await flush();
+		const got = await t.get(visit('a'));
+		for (const go of held.splice(0)) go();
+		await flush();
+		for (const go of held.splice(0)) go();
+		await kept;
+		expect(got).not.toEqual({ hit: 'before the clear', walk: [['f', 'a']] });
+	});
+
 	it('a render begun before an evict stores nothing after it, for every walk of the resource', async () => {
 		const backend = memory_backend<string>();
 		const t = store({ backend });
