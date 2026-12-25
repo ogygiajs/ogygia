@@ -140,6 +140,7 @@ test("the size job's skip key hashes every file the size gate reads", () => {
 	assert.deepEqual(size_tool_files(REPO), [
 		'.github/scripts/size-pages.ts',
 		'apps/palaestra/e2e/_programs.ts',
+		'apps/palaestra/e2e/_size-vite.config.ts',
 		'apps/palaestra/e2e/_sourcemap.ts',
 		'apps/palaestra/e2e/bundle-size.snapshot.json',
 		'apps/palaestra/e2e/bundle-size.ts'
