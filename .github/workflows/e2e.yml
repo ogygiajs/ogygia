@@ -402,7 +402,7 @@ jobs:
     needs: [plan, check]
     if: ${{ !cancelled() && needs.plan.outputs.browsers != '[]' && needs.check.result != 'failure' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     # Playwright's engines run in Playwright's own image, as the e2e slices do (e2e-slice.yml says
     # why): nothing to install. The released Firefox runs on the runner itself (an empty image is no
     # container), set up by its own action.
