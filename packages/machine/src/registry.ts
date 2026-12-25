@@ -13,6 +13,7 @@
  *   behind in the owner.
  * - Iteration is in add order, and an entry removed while it is walked is not walked after.
  */
+import { bug } from 'anumana/code';
 import { noop } from './noop.ts';
 import type { Life, Scope } from './scope.ts';
 
@@ -40,21 +41,36 @@ function make_registry<T>(): Registry<T> {
 		},
 		add(entry: T, owner: Scope | Life): () => void {
 			const o = owner as Life;
-			if (o.closed) return noop;
-			const life = o.child();
+			if (!bug('add_to_ended') && o.closed) return noop;
+			const life =
+				bug('add_to_ended') && o.closed ? new (o.constructor as new () => Life)() : o.child();
 			entries.set(life, entry);
 			list = null;
 			life.defer(() => {
-				entries.delete(life);
-				list = null;
+				if (bug('end_takes_all')) entries.clear();
+				else entries.delete(life);
+				if (bug('snap_live')) {
+					if (list !== null) (list as T[]).splice((list as T[]).indexOf(entry), 1);
+				}
+				if (!bug('snap_stale')) list = null;
 			});
-			return () => life.close();
+			return bug('removal_noop') ? () => {} : () => life.close();
 		},
 		[Symbol.iterator](): Iterator<T> {
-			return entries.values();
+			if (!bug('walk_by_owner'))
+				return bug('walk_gives_removed') ? [...entries.values()].values() : entries.values();
+			const by = new Map<unknown, T[]>();
+			for (const [l, v] of entries) {
+				const k = l._parent;
+				if (!by.has(k)) by.set(k, []);
+				by.get(k)!.push(v);
+			}
+			return [...by.values()].flat().values();
 		},
 		snapshot(): readonly T[] {
-			return (list ??= [...entries.values()]);
+			return bug('snap_always_copies')
+				? (list = [...entries.values()])
+				: (list ??= [...entries.values()]);
 		}
 	};
 }
