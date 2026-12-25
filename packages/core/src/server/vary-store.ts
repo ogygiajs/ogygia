@@ -303,6 +303,7 @@ class Store<E> implements VaryStore<E> {
 	readonly tickets: Registry<VaryTicket<E>> = registry();
 	readonly #running = new Map<string, Registry<VaryTicket<E>>>();
 	readonly #evicts: Registry<string | null> = registry();
+	readonly #retracts: Registry<string> = registry();
 	readonly #backend: VaryBackend<E>;
 	readonly #caps: BackendCaps;
 	readonly #ttl: (e: E) => number;
@@ -401,6 +402,7 @@ class Store<E> implements VaryStore<E> {
 	}
 
 	retracting(rk: string, but: VaryTicket<E> | null = null): boolean {
+		for (const r of this.#retracts) if (r === rk) return true;
 		for (const t of this.tickets)
 			if (t !== but && t.rk === rk && t.life.$kind === 'committing' && this.#moved(t)) return true;
 		return false;
@@ -843,17 +845,23 @@ class Store<E> implements VaryStore<E> {
 			);
 		if (!io.mayHaveWritten) return;
 		const sel = { resource: t.resource };
-		await this.#again(sel);
+		await this.#again(sel, t.rk);
 		const settled = t.scope.task(() => io.writes());
 		if ((await settled) !== STALE) await this.#hold('again', t);
-		await this.#again(sel);
+		await this.#again(sel, t.rk);
 	}
 
-	async #again(sel: EvictSel): Promise<void> {
+	// @why a take-back outlives its ticket's end, and retracts its page until the backend answers it (test: test/vary-store.test.ts › a GET after a clear is not served the page from before it while that page’s take-back is still out past its ticket’s end)
+	async #again(sel: EvictSel, rk: string): Promise<void> {
+		const life = this.scope.child();
+		this.#retracts.add(rk, life);
 		try {
 			await this.evict(sel);
 			// oxlint-disable-next-line ogygia/no-silent-failures -- only its mark failed: its fence, flights and backend steps ran, and another process may graft until its own fence check (a stated limit)
-		} catch {}
+		} catch {
+		} finally {
+			life.close();
+		}
 	}
 
 	async evict(sel: EvictSel): Promise<readonly Resource[]> {
