@@ -8,6 +8,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
+	readlinkSync,
 	readFileSync,
 	rmSync,
 	symlinkSync,
@@ -112,6 +113,8 @@ function full_gate(heisenbench: string): {
 	};
 }
 
+const SHARED_LINK = join(REPO_ROOT, 'node_modules', '@bench', 'heisenbench');
+
 const FILES = bench_packages().flatMap((p) => p.files.map((f) => relative(REPO_ROOT, f)));
 
 test('a bench file that throws after counting writes no report, and the full gate fails, naming the file, its exit, its error and its log', () => {
@@ -210,4 +213,11 @@ test('a bench report with a huge malformed case fails the full gate with a short
 	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
 	assert.ok(gate.md.includes('has a malformed case at index 0: {"name":5,"blob":"xxx'), gate.md);
 	assert.ok(gate.md.length < 20_000, `gate.md is ${gate.md.length} characters long`);
+});
+
+test('the full gate run on a stand-in Heisenbench leaves the shared node_modules link as it was', () => {
+	link_heisenbench(REAL);
+	const before = readlinkSync(SHARED_LINK);
+	full_gate(stand_in({ throws: FILES[0] }));
+	assert.equal(readlinkSync(SHARED_LINK), before);
 });
