@@ -1192,6 +1192,21 @@ describe('an evict the backend did not confirm', () => {
 		]);
 	});
 
+	it('an evict whose backend call never answers settles within 2 s, and a GET after it is not served the page from before it (#3200, #3202)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await stored(t, 'a', 'before');
+		tick();
+		a.mode.evict = 'never';
+		let settled = false;
+		void t.store
+			.evict({ resource: RES })
+			.catch(() => {})
+			.then(() => (settled = true));
+		await vi.advanceTimersByTimeAsync(2_100);
+		expect([settled, is_hit(await t.get(visit('a')), 'before')]).toEqual([true, false]);
+	});
+
 	it('a GET after a stale write whose take-back the backend refused is not served the stale write (#3201)', async () => {
 		const inner = answering();
 		const g = gated(inner.backend);
@@ -1208,5 +1223,20 @@ describe('an evict the backend did not confirm', () => {
 		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
 		inner.mode.evict = 'ok';
 		expect(is_hit(await t.get(visit('a')), 'stale')).toBe(false);
+	});
+
+	it('an evict whose backend call never answers stops holding the resource once the TTL passed: a render is stored and served (#3202)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		a.mode.evict = 'never';
+		void t.store.evict({ resource: RES }).catch(() => {});
+		await vi.advanceTimersByTimeAsync(TTL + 1);
+		a.mode.evict = 'ok';
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle('after the ttl', reads('a'), []);
+		expect([ticket_stored(tk), await t.get(visit('a'))]).toEqual([
+			true,
+			{ hit: 'after the ttl', walk: [['f', 'a']] }
+		]);
 	});
 });
