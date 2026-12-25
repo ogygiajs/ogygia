@@ -219,6 +219,72 @@ describe('a page lookup', () => {
 		await Promise.all(stuck);
 	});
 
+	it('already in line misses at once when every place becomes stuck, the same as a new one, and starts no load', async () => {
+		vi.useFakeTimers();
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		let started = 0;
+		const fetch = kit_fetch(() => {
+			started++;
+			return new Promise<Response>(() => {});
+		});
+		const running = Array.from({ length: PAGE_LOOKUPS_AT_ONCE }, () => hole_request(fetch));
+		const looks = running.map((e) => Promise.resolve(prepare_render_page(e, undefined, true)));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(started).toBe(PAGE_LOOKUPS_AT_ONCE);
+		const waiting = hole_request(fetch, 'https://a.test/waiting');
+		let settled = false;
+		void Promise.resolve(prepare_render_page(waiting, undefined, true)).then(
+			() => (settled = true)
+		);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(settled).toBe(false);
+
+		for (const e of running) end_request_scope(request_scope(e.request));
+		await Promise.all(looks);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(settled).toBe(true);
+		expect(started).toBe(PAGE_LOOKUPS_AT_ONCE);
+		expect(render_page(undefined, waiting)!.data).toEqual({});
+		const miss = said.mock.calls.map((c) => c.join(' ')).find((t) => t.includes('/waiting'));
+		expect(miss).toContain(
+			`all ${PAGE_LOOKUPS_AT_ONCE} page loads for lookups are still running past their deadline`
+		);
+		expect(count_of(said, 'outside_page_lookups_stuck')).toBe(1);
+	});
+
+	it('already in line takes a place that frees before every place is stuck, and is answered', async () => {
+		vi.useFakeTimers();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const ends: (() => void)[] = [];
+		const fetch = kit_fetch(
+			() =>
+				new Promise<Response>((resolve) =>
+					ends.push(() => resolve(new Response(kit_data({ who: 'visitor' }))))
+				)
+		);
+		const running = Array.from({ length: PAGE_LOOKUPS_AT_ONCE }, () => hole_request(fetch));
+		const looks = running.map((e) => Promise.resolve(prepare_render_page(e, undefined, true)));
+		await vi.advanceTimersByTimeAsync(0);
+		const waiting = hole_request(fetch, 'https://a.test/waiting');
+		let settled = false;
+		const looking = Promise.resolve(prepare_render_page(waiting, undefined, true)).then(
+			() => (settled = true)
+		);
+		await vi.advanceTimersByTimeAsync(0);
+
+		// every place but the last gives up; the last one's load ends: its place goes to the one in line
+		for (const e of running.slice(0, -1)) end_request_scope(request_scope(e.request));
+		ends[PAGE_LOOKUPS_AT_ONCE - 1]!();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(ends).toHaveLength(PAGE_LOOKUPS_AT_ONCE + 1);
+		expect(settled).toBe(false);
+		ends.at(-1)!();
+		await looking;
+		expect(render_page(undefined, waiting)!.data).toEqual({ who: 'visitor' });
+		while (ends.length) ends.shift()!();
+		await Promise.all(looks);
+	});
+
 	it('runs only a few at once per process: the rest wait their turn and each still answers', async () => {
 		const total = 12;
 		let running = 0;
