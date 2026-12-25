@@ -1,20 +1,22 @@
 /**
  * THE STORED PAGE RIG (internal/notes/FORMAL.md, "Rigs"): postrender's real server half
  * (packages/postrender/src/server.ts `page`, `response` and `done`, over registry.ts's flights,
- * `store_render`, the self-evict outbox and `invalidate`) driven along every step of the design
- * StoredPage (internal/formal/designs/StoredPage.tla), comparing the store calls it makes, how
- * each request stands and is answered, and what the store keeps with the design's state after
- * each step.
+ * `store_render`, the self-evict outbox, `self_evict` and `invalidate`) driven along every step of
+ * the design StoredPage (internal/formal/designs/StoredPage.tla), comparing the store calls it
+ * makes, how each request stands and is answered, and what the store keeps with the design's state
+ * after each step.
  *
  * Each walk installs a fresh store of the rig's own. Every call it gets for the page is held: the
  * rig lands it (a get reads, a put writes, an evict deletes) and later answers it, each at the
  * design's own step. Calls for any other key (the deploy check's build marker) are answered at
  * once. A request's render waits on a gate the rig opens when the design's render ends; it renders
- * the version of the page the clears started so far make.
+ * the version of the page the clears and posts started so far make. Timers are fake: the rig runs
+ * the self-evict outbox's deadline for the post's evict only at the design's give-up.
  */
+import { vi } from 'vitest';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import server, { type PostrenderServerOptions } from '../src/server.ts';
-import { install, invalidate, mark_handled, reset_for_tests } from '../src/registry.ts';
+import { install, invalidate, mark_handled, reset_for_tests, self_evict } from '../src/registry.ts';
 import type { PostrenderEntry, PostrenderStore } from '../src/types.ts';
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
@@ -32,6 +34,7 @@ type State = {
 	epoch: number;
 	cleared: number;
 	cph: string;
+	ck: string;
 };
 export type Plan = { states: State[]; walks: number[][]; sizes: Readonly<Record<string, string>> };
 
@@ -41,7 +44,7 @@ const options: PostrenderServerOptions = { ttl: 60, default: true };
 const { ctx } = startPlugin(server, { name: '@ogygia/postrender', options });
 const jar = { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} };
 
-/** Who a store call is of: a request (1, 2, …) or the clear (0). */
+/** Who a store call is of: a request (1, 2, …) or the clear or post (0). */
 type Actor = number;
 const CLEAR: Actor = 0;
 
@@ -49,7 +52,9 @@ const CLEAR: Actor = 0;
 type Step = { kind: string; a: Actor };
 
 function step_of(s: State, t: State): Step {
-	if (t.epoch !== s.epoch) return { kind: 'clear', a: CLEAR };
+	if (t.epoch !== s.epoch) return { kind: t.ck, a: CLEAR };
+	if (s.cph === 'sent' && t.cph === 'gone') return { kind: 'gives-up', a: CLEAR };
+	if (s.cph === 'gone' && t.cph === 'idle') return { kind: 'lands-late', a: CLEAR };
 	if (s.cph === 'sent' && t.cph === 'landed') return { kind: 'lands', a: CLEAR };
 	if (s.cph === 'landed' && t.cph === 'idle') return { kind: 'answers', a: CLEAR };
 	for (let i = 0; i < s.ph.length; i++) {
@@ -65,7 +70,7 @@ function step_of(s: State, t: State): Step {
 }
 
 const describe_step = (step: Step) =>
-	step.a === CLEAR ? `${step.kind} of the clear` : `${step.kind} ${step.a}`;
+	step.a === CLEAR ? `${step.kind} of the clear or post` : `${step.kind} ${step.a}`;
 
 /** The version a page's HTML carries, or -1 for none. */
 function version_of(html: string | undefined): number {
@@ -91,7 +96,8 @@ type Req = {
 	got: number;
 };
 
-/** One walk's world: the store, the calls it holds, the requests and the clears answered. */
+/** One walk's world: the store, the calls it holds, the requests and the clears and posts
+ *  answered. */
 class World {
 	epoch = 0;
 	cleared = 0;
@@ -170,6 +176,13 @@ class World {
 			this.cleared++;
 		});
 	}
+
+	post(): void {
+		this.epoch++;
+		void self_evict(this.runtime, PATH).then(() => {
+			this.cleared++;
+		});
+	}
 }
 
 const quiet = async (): Promise<void> => {
@@ -198,6 +211,29 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 		case 'clear':
 			w.clear();
 			break;
+		case 'post':
+			w.post();
+			await quiet();
+			// @why a stale render's take-back sent after the post (the same outbox, the same 2 s) is due after the post's evict, so the give-up runs that deadline alone (test: test/formal-stored-page.test.ts)
+			vi.advanceTimersByTime(1);
+			break;
+		case 'gives-up': {
+			if (!w.of.get(CLEAR)) return 'the code has no evict out to give up';
+			await vi.advanceTimersToNextTimerAsync();
+			const said = w.warned.filter((m) => m.includes('postrender_store_failed'));
+			if (said.length === 0) return 'the code gave the evict up without saying so';
+			w.warned.splice(0, w.warned.length, ...w.warned.filter((m) => !said.includes(m)));
+			break;
+		}
+		case 'lands-late': {
+			const call = w.of.get(CLEAR);
+			if (!call || call.landed) return 'the code has no given-up evict out to land';
+			call.landed = true;
+			w.kept.delete(PATH);
+			w.of.delete(CLEAR);
+			call.answer();
+			break;
+		}
 		case 'lands': {
 			const call = w.of.get(step.a);
 			if (!call || call.landed) return 'the code has no call out to land';
@@ -273,6 +309,7 @@ async function walk(plan: Plan, path_: number[]): Promise<string | null> {
 	const w = new World(plan.states[path_[0]!]!.ph.length);
 	const warn = console.warn;
 	console.warn = (...args: unknown[]) => void w.warned.push(args.map(String).join(' '));
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 	try {
 		for (let i = 1; i < path_.length; i++) {
 			const s = plan.states[path_[i - 1]!]!;
@@ -289,6 +326,7 @@ async function walk(plan: Plan, path_: number[]): Promise<string | null> {
 		}
 		for (const req of w.reqs) req.gate?.resolve();
 		await quiet();
+		vi.useRealTimers();
 		console.warn = warn;
 		reset_for_tests();
 	}

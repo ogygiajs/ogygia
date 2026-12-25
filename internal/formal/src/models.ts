@@ -3524,7 +3524,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'StoredPage',
 		code: ['packages/postrender/src/server.ts', 'packages/postrender/src/registry.ts'],
-		states: 1293,
+		states: 4111,
 		constants: { MaxReqs: '2', MaxClears: '1' },
 		invariants: ['NotBefore', 'NotKept', 'LetGo', 'Once', 'Stored'],
 		properties: [],
@@ -3569,6 +3569,11 @@ export const MODELS: readonly Model[] = [
 				name: 'join_unwoken',
 				breaks: 'Answered',
 				what: 'a render that stored its page never answers the requests that joined it'
+			},
+			{
+				name: 'post_not_retracting',
+				breaks: 'NotBefore',
+				what: "a hit is never held against a post's evict, so when the outbox gives that evict up while it is still out, the post answers and the redirect's GET is served the page from before the post (#3200)"
 			}
 		],
 		today: [],

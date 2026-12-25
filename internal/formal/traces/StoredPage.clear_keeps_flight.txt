@@ -5,6 +5,7 @@ It breaks NotBefore.
      epoch = 0
      snap = <<-1, -1>>
      on = <<0, 0>>
+     ck = "clear"
      ph = <<"idle", "idle">>
      cleared = 0
      ep = <<0, 0>>

@@ -1,7 +1,8 @@
 ---- MODULE StoredPage ----
 \* One stored page of postrender (packages/postrender/src/server.ts: `page` and `response`;
 \* packages/postrender/src/registry.ts: the page's flight, `store_render`, `retracting`, the
-\* self-evict outbox and `invalidate`), asked for by GETs while an editor clears it.
+\* self-evict outbox, `self_evict` and `invalidate`), asked for by GETs while an editor clears it or
+\* a form posts to it.
 \*
 \* A GET asks the store for the page. A copy that answers is served (a hit), unless a stale
 \* render's write of it is being taken back out (`retracting`). A miss joins the page's render in
@@ -12,6 +13,12 @@
 \* others join. Then the clear evicts the page from the store, and answers once the evict answers.
 \* A stale render that has not put is sent to its visitor and stored nowhere. One whose put was out
 \* takes its page back out (the self-evict outbox) once the put answers, and is sent to its visitor.
+\* A post (a form action that succeeded on the page) changes what the page shows: like a clear it
+\* ends the render in flight and evicts the page (the self-evict outbox), and its answer waits for
+\* that evict, so the redirect's GET after it gets the new page (#283). The outbox gives that evict
+\* up at its deadline while it is still out: the post answers then, and the evict may land later.
+\* Until it answers, the store may hold the page from before the post, so while a post's evict is
+\* out, the page is retracting as while a stale render's take-back is (#3200).
 \*
 \* The store answers each call in two steps: the call lands (a get reads, a put writes, an evict
 \* deletes), then its answer comes back. Calls may land and answer in any order, because the store
@@ -28,10 +35,12 @@
 \* no flight is stored, and Flights holds the joins), the build label and the TTL (another
 \* build's copy, or one past its age, is a miss), hosts (one host's render is never another's),
 \* clears by prefix or source (a prefix stales the flights it names, a source every flight: both
-\* drop this page's flight as a path does), posts' self-evict (the same outbox as a take-back,
-\* waited for by the post's answer), the edges' purges, the deploy check (DeployThaw), the store
-\* failing (said once per streak, and a read is a miss: store-failed.test.ts), a store that gives
-\* up a take-back (the outbox's retries: Outbox), HEAD requests, 304s and stitched pages.
+\* drop this page's flight as a path does), a clear and a post out at once (each holds the page as
+\* it would alone: registry.ts `taking`), the edges' purges, the deploy check (DeployThaw), the store
+\* failing (said once per streak, and a read is a miss: store-failed.test.ts), the outbox's retries
+\* before its deadline (Outbox), a post's evict given up after it landed (the page is out then), a
+\* store that gives up a stale render's take-back (postrender.test.ts), HEAD requests, 304s and
+\* stitched pages.
 EXTENDS Prelude, Planted, Integers
 
 CONSTANTS MaxReqs, MaxClears
@@ -49,13 +58,15 @@ None == -1
 \* request whose flight it joined. since: the clears answered when it came. got: the version it
 \* was answered with (None: not yet). via: how ("none", "hit", "join", "stored", "fresh": its own
 \* render, stored nowhere). fl: the request whose render is the page's flight (0: none). held: the
-\* version the store keeps (None: nothing). epoch: clears started; cleared: clears answered; cph:
-\* the clear's evict ("idle", "sent", "landed"). kept: the version the last stored render stored.
+\* version the store keeps (None: nothing). epoch: clears and posts started; cleared: clears and
+\* posts answered; cph: the clear's or the post's evict ("idle", "sent", "landed", "gone": the
+\* outbox gave up a post's evict while it was out, and the post answered); ck: which ("clear",
+\* "post"). kept: the version the last stored render stored.
 VARIABLES ph, call, snap, tainted, ep, stale, on, since, got, via, fl, held, epoch, cleared, cph,
-          kept
+          ck, kept
 
 vars == <<ph, call, snap, tainted, ep, stale, on, since, got, via, fl, held, epoch, cleared, cph,
-          kept>>
+          ck, kept>>
 
 P == INSTANCE StoredPagePromise
 
@@ -75,14 +86,19 @@ Init ==
     /\ epoch = 0
     /\ cleared = 0
     /\ cph = "idle"
+    /\ ck = "clear"
     /\ kept = None
 
 Min(S) == CHOOSE x \in S : \A y \in S : x <= y
 
-\* A stale render's write, or its take-back, is out (`retracting`).
-Retracting == \E r \in Reqs : ph[r] \in {"put", "evict"} /\ stale[r]
+\* A stale render's write, or its take-back, is out, or a post's evict (`retracting`; with
+\* post_not_retracting, a post's evict is not).
+Retracting ==
+    \/ \E r \in Reqs : ph[r] \in {"put", "evict"} /\ stale[r]
+    \/ ck = "post" /\ cph # "idle" /\ ~Bug("post_not_retracting")
 
-\* An evict of the page is out: a clear's, or a stale render's take-back (its write first).
+\* An evict of the page is out: a clear's or a post's, or a stale render's take-back (its write
+\* first).
 Evicting == Retracting \/ cph # "idle"
 
 \* The requests in J ask for a flight again, in the order they joined, at version e, while the
@@ -111,12 +127,12 @@ Get(r) ==
     /\ call' = [call EXCEPT ![r] = "sent"]
     /\ since' = [since EXCEPT ![r] = cleared]
     /\ tainted' = [tainted EXCEPT ![r] = Retracting]
-    /\ UNCHANGED <<snap, ep, stale, on, got, via, fl, held, epoch, cleared, cph, kept>>
+    /\ UNCHANGED <<snap, ep, stale, on, got, via, fl, held, epoch, cleared, cph, ck, kept>>
 
-\* A clear starts: the render in flight goes stale and its flight is dropped; the requests that
-\* joined it ask again (with clear_keeps_flight, the flight stays; with joiners_hang, they wait on
-\* the stale render). Its evict is sent.
-Clear ==
+\* A clear or a post (`k`) starts: the render in flight goes stale and its flight is dropped; the
+\* requests that joined it ask again (with clear_keeps_flight, the flight stays; with joiners_hang,
+\* they wait on the stale render). Its evict is sent.
+Clear(k) ==
     LET drop == fl # 0 /\ ~Bug("clear_keeps_flight")
         J == IF drop /\ ~Bug("joiners_hang") THEN Joined(fl) ELSE {}
     IN
@@ -124,13 +140,14 @@ Clear ==
     /\ epoch < MaxClears
     /\ epoch' = epoch + 1
     /\ cph' = "sent"
+    /\ ck' = k
     /\ stale' = IF drop THEN [stale EXCEPT ![fl] = TRUE] ELSE stale
     /\ Enter(J, IF drop THEN 0 ELSE fl, epoch + 1)
     /\ UNCHANGED <<call, snap, tainted, since, got, via, held, cleared, kept>>
 
 App ==
     \/ \E r \in Reqs : Get(r)
-    \/ Clear
+    \/ \E k \in {"clear", "post"} : Clear(k)
 
 \* r's get reads the store.
 GetLands(r) ==
@@ -138,7 +155,8 @@ GetLands(r) ==
     /\ call[r] = "sent"
     /\ call' = [call EXCEPT ![r] = "landed"]
     /\ snap' = [snap EXCEPT ![r] = held]
-    /\ UNCHANGED <<ph, tainted, ep, stale, on, since, got, via, fl, held, epoch, cleared, cph, kept>>
+    /\ UNCHANGED <<ph, tainted, ep, stale, on, since, got, via, fl, held, epoch, cleared, cph, ck,
+                   kept>>
 
 \* r's get answers: a copy is served, unless a take-back is out now or was when the get was sent
 \* (with retract_checked_late, only now; with no_retract_check, never); else r joins the flight or
@@ -162,7 +180,7 @@ GetAnswers(r) ==
                     /\ UNCHANGED <<on, fl>>
                ELSE Enter({r}, fl, epoch)
             /\ UNCHANGED <<got, via>>
-    /\ UNCHANGED <<snap, tainted, stale, since, held, epoch, cleared, cph, kept>>
+    /\ UNCHANGED <<snap, tainted, stale, since, held, epoch, cleared, cph, ck, kept>>
 
 \* r's render ends: a stale one is sent to its visitor and settles its flight with nothing, and
 \* its joiners ask again. One that ends while an evict of its page is out is sent to its visitor
@@ -194,7 +212,7 @@ Respond(r) ==
                ELSE /\ ph' = [ph EXCEPT ![r] = "put"]
                     /\ UNCHANGED <<ep, on, fl, got, via>>
     /\ call' = IF ph[r] = "render" /\ ~stale[r] /\ ~skip THEN [call EXCEPT ![r] = "sent"] ELSE call
-    /\ UNCHANGED <<snap, tainted, stale, since, held, epoch, cleared, cph, kept>>
+    /\ UNCHANGED <<snap, tainted, stale, since, held, epoch, cleared, cph, ck, kept>>
 
 \* r's put, or its take-back, lands.
 Lands(r) ==
@@ -202,7 +220,8 @@ Lands(r) ==
     /\ call[r] = "sent"
     /\ call' = [call EXCEPT ![r] = "landed"]
     /\ held' = IF ph[r] = "put" THEN ep[r] ELSE None
-    /\ UNCHANGED <<ph, snap, tainted, ep, stale, on, since, got, via, fl, epoch, cleared, cph, kept>>
+    /\ UNCHANGED <<ph, snap, tainted, ep, stale, on, since, got, via, fl, epoch, cleared, cph, ck,
+                   kept>>
 
 \* r's put answers: a stale render takes its page back out (with no_retract, it is stored);
 \* any other settles its flight with its page, served to its joiners (with join_unwoken, they are
@@ -227,7 +246,7 @@ PutAnswers(r) ==
                                       ELSE via[q]]
             /\ fl' = IF fl = r THEN 0 ELSE fl
             /\ kept' = ep[r]
-    /\ UNCHANGED <<snap, tainted, ep, stale, on, since, held, epoch, cleared, cph>>
+    /\ UNCHANGED <<snap, tainted, ep, stale, on, since, held, epoch, cleared, cph, ck>>
 
 \* r's take-back answers: its render is sent to its visitor, and settles its flight with nothing.
 EvictAnswers(r) ==
@@ -237,31 +256,50 @@ EvictAnswers(r) ==
     /\ got' = [got EXCEPT ![r] = ep[r]]
     /\ via' = [via EXCEPT ![r] = "fresh"]
     /\ EnterAs(Joined(r), fl, epoch, r)
-    /\ UNCHANGED <<snap, tainted, stale, since, held, epoch, cleared, cph, kept>>
+    /\ UNCHANGED <<snap, tainted, stale, since, held, epoch, cleared, cph, ck, kept>>
 
-\* The clear's evict lands, then answers.
+\* The clear's or the post's evict lands, then answers: the clear or the post answers.
 ClearLands ==
     /\ cph = "sent"
     /\ cph' = "landed"
     /\ held' = None
-    /\ UNCHANGED <<ph, call, snap, tainted, ep, stale, on, since, got, via, fl, epoch, cleared, kept>>
+    /\ UNCHANGED <<ph, call, snap, tainted, ep, stale, on, since, got, via, fl, epoch, cleared, ck,
+                   kept>>
 
 ClearAnswers ==
     /\ cph = "landed"
     /\ cph' = "idle"
     /\ cleared' = cleared + 1
-    /\ UNCHANGED <<ph, call, snap, tainted, ep, stale, on, since, got, via, fl, held, epoch, kept>>
+    /\ UNCHANGED <<ph, call, snap, tainted, ep, stale, on, since, got, via, fl, held, epoch, ck,
+                   kept>>
+
+\* The outbox gives a post's evict up at its deadline while it is still out: the post answers.
+GiveUp ==
+    /\ ck = "post"
+    /\ cph = "sent"
+    /\ cph' = "gone"
+    /\ cleared' = cleared + 1
+    /\ UNCHANGED <<ph, call, snap, tainted, ep, stale, on, since, got, via, fl, held, epoch, ck,
+                   kept>>
+
+\* The given-up evict lands late, and answers (nothing waits for its answer).
+GoneLands ==
+    /\ cph = "gone"
+    /\ cph' = "idle"
+    /\ held' = None
+    /\ UNCHANGED <<ph, call, snap, tainted, ep, stale, on, since, got, via, fl, epoch, cleared, ck,
+                   kept>>
 
 \* Each request is owed what it started: its store calls land and answer, its render ends. The
-\* clear is owed its evict.
+\* clear or the post is owed its evict, or, for a post, the outbox's deadline that gives it up.
 Owers == {<<"clear", 0>>} \cup {<<"req", r>> : r \in Reqs}
 Busy(o) == IF o[1] = "clear" THEN cph # "idle" ELSE P!Asked(ph[o[2]])
 OwedBy(o) ==
-    \/ o[1] = "clear" /\ (ClearLands \/ ClearAnswers)
+    \/ o[1] = "clear" /\ (ClearLands \/ ClearAnswers \/ GiveUp \/ GoneLands)
     \/ o[1] = "req" /\ (GetLands(o[2]) \/ GetAnswers(o[2]) \/ Respond(o[2]))
     \/ o[1] = "req" /\ (Lands(o[2]) \/ PutAnswers(o[2]) \/ EvictAnswers(o[2]))
 
-\* Nothing is out: no store call and no clear.
+\* Nothing is out: no store call, and no clear or post.
 Quiet == cph = "idle" /\ \A r \in Reqs : call[r] = "none"
 
 NotBefore == \A r \in Reqs : P!NotBefore(ph[r] = "done", got[r], since[r])

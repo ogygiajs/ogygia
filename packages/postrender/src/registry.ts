@@ -344,7 +344,7 @@ function take_back(runtime: Runtime, key: string): void {
 	});
 }
 
-/** A stale render's page is being taken back out of the store: a hit for it is a miss. */
+/** A stale render's page, or a post's, is being taken out of the store: a hit for it is a miss. */
 function retracting(key: string): boolean {
 	for (const t of taking)
 		if ((t.flight === null ? t.retracts : t.flight.stale) && covers(t.evicts, key)) return true;
@@ -558,7 +558,9 @@ const self_evicts = outbox<Evict>({
 /** Action self-evict: a successful non-GET on a page URL evicts that URL (origin only — the edge
  *  copy follows via its s-maxage or the app's explicit invalidate). Settles once the store took it
  *  out, or gave up (it never rejects): the response waits for it, so the redirect's GET right after
- *  cannot be answered with the page from before the post (#283). */
+ *  cannot be answered with the page from before the post (#283). Until the store answers, even past
+ *  a give-up, the page is RETRACTING (see {@link store_render}): a GET renders it fresh (#3200). */
+// @why a post's evict given up while still out retracts its page until it lands (test: test/postrender.test.ts › the GET after a post is not served the page from before it while the post’s given-up evict is still out (#3200))
 export async function self_evict(runtime: Runtime, pathname: string): Promise<void> {
 	const evicts: Evicts = { url: pathname };
 	stale_flights(evicts);
@@ -566,8 +568,8 @@ export async function self_evict(runtime: Runtime, pathname: string): Promise<vo
 	const mark = store_health.now;
 	if (
 		await taking_out(
-			{ evicts, flight: null, retracts: false },
-			self_evicts.put({ runtime, key: pathname, retracts: false })
+			{ evicts, flight: null, retracts: true },
+			self_evicts.put({ runtime, key: pathname, retracts: true })
 		)
 	)
 		store_answered(mark, 'writes');

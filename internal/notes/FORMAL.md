@@ -387,7 +387,7 @@ state graph, and after each step compares what the code shows with the design's 
 | DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                               | 169    | 845   | 4432   | 644   |
 | ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                       | 2186   | 3206  | 4677   | 1319  |
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure                 | 898    | 1888  | 3365   | 1184  |
-| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear                                            | 1293   | 2382  | 4423   | 1113  |
+| StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs, 1 clear or post                                    | 4111   | 7657  | 14341  | 3807  |
 | TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source              | 13871  | 35322 | 84416  | 25252 |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                       | 123    | 184   | 246    | 163   |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                                  | 2041   | 8762  | 42122  | 14913 |
@@ -504,19 +504,22 @@ formal area (its `turbo.json`).
 
 The stored page's rig, StoredPage, runs in Node in postrender's own tests: the code it walks is
 postrender's server half (`page`, `response` and `done` in `packages/postrender/src/server.ts`), with
-the page's flight, `store_render`, the self-evict outbox and `invalidate` in
+the page's flight, `store_render`, the self-evict outbox, `self_evict` and `invalidate` in
 `packages/postrender/src/registry.ts`. Each walk installs a fresh store of the rig's own. Every call
 it gets for the page is held: the rig lands it (a get reads, a put writes, an evict deletes) and
 answers it later, each at the design's own step, so a get can read before a take-back lands and
 answer after it; calls for any other key (the deploy check's build marker) answer at once. A
 request's render waits on a gate the rig opens at the design's step and renders the version the
-clears started so far make. After each step it compares the store calls the code sent (by request
-or clear, and by kind), where each request stands (asking the store, waiting, rendering, writing),
-how each was answered (the `x-ogygia-postrender` header and the version it got), what the store
-keeps, the clears answered, and any warning. Its walks (about 1 s) run in postrender's `check` on
-every pull request, which reads the formal area (its `turbo.json`); its forks and its walks told
-apart (`formal-stored-page-forks.test.ts`, `formal-stored-page-apart.test.ts`, about 2 s) run in the
-`formal-rig` job's first part.
+clears and posts started so far make. Timers are fake: the rig runs the outbox's deadline for a
+post's evict only at the design's give-up (the post's evict is sent 1 ms before anything after it,
+so a stale render's take-back in the same outbox is not given up with it), and then the
+`postrender_store_failed` it says is expected. After each step it compares the store calls the code
+sent (by request, or clear or post, and by kind), where each request stands (asking the store,
+waiting, rendering, writing), how each was answered (the `x-ogygia-postrender` header and the
+version it got), what the store keeps, the clears and posts answered, and any other warning. Its
+walks (about 15 s) run in postrender's `check` on every pull request, which reads the formal area
+(its `turbo.json`); its forks and its walks told apart (`formal-stored-page-forks.test.ts`,
+`formal-stored-page-apart.test.ts`, about 20 s) run in the `formal-rig` job's first part.
 
 The tag index's rig, TagIndex, runs in Node beside StoredPage's: the code it walks is postrender's
 server half and its clears by source (`invalidate_tags` in `packages/postrender/src/registry.ts`,
@@ -2321,20 +2324,26 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 
 - **StoredPage** (`designs/StoredPage.tla`, from the postrender docs, `12-postrender/04-invalidate`
   and `12-postrender/07-debug`): one stored page, asked for by two GETs while an editor clears it
-  once, over a store that answers each call in two steps (it lands, then its answer comes back), so
+  or a form posts to it, once, over a store that answers each call in two steps (it lands, then its answer comes back), so
   calls land and answer in any order, because the store contract promises no order. A GET asks the store; a copy is served unless a stale render's
   take-back of it is out; a miss joins the page's render in flight or opens it. A render puts its
   page and, once the put answers, serves its joiners. A clear ends the render in flight at once (the
   joiners are let go, and the first opens a new flight the other joins), then evicts and answers. A
   stale render that has not put goes to its visitor and is stored nowhere; one whose put was out
-  takes its page back out once the put answers. Each request's store calls and render are owed, and
-  so is the clear's evict. It says a GET that came after a clear answered never gets the page from
+  takes its page back out once the put answers. A post does what a clear does, through the
+  self-evict outbox: the outbox may give its evict up at its deadline while it is still out, and the
+  post answers then; while a post's evict is out, a hit is held against it as against a stale
+  render's take-back. Each request's store calls and render are owed, and so is the clear's or the
+  post's evict. It says a GET that came after a clear or a post answered never gets the page from
   before it (`NotBefore`), once nothing is out no page from before the last clear is kept
   (`NotKept`), nothing waits on a render a clear ended (`LetGo`), one render of each version is out
   at a time (`Once`), the render after a clear, once it stored, is what the store keeps once
-  nothing is out (`Stored`), and every request is answered (`Answered`). 1293 states, eight planted
+  nothing is out (`Stored`), and every request is answered (`Answered`). 4111 states, nine planted
   bugs. `today`
-  is empty. Two were main's until fixed: a hit was held against a take-back only when the store
+  is empty. Three were main's until fixed: a post's evict that the outbox gave up while it was
+  still out did not hold a hit against it, so the redirect's GET after the post was served the
+  page from before it (`post_not_retracting`,
+  [#3200](https://github.com/ogygiajs/ogygia/issues/3200)); a hit was held against a take-back only when the store
   answered the get, so on a store that answers out of order a GET after a clear could be served the
   stale write it read before the take-back landed (`retract_checked_late`, #2920); and a new
   render's put went while an evict of its page was out (a clear's, or a stale render's take-back),
@@ -2344,9 +2353,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   joiners render for themselves, and the next render stores (registry.ts `taking`, which also holds
   evicts by prefix, by tag and of posts). It does not say:
   refusals (a personal read, a non-200, streamed promises), the build label and the TTL, hosts,
-  clears by prefix or source (each drops this page's flight as a path does), posts' self-evict (the
-  same outbox), the edges' purges, the deploy check (DeployThaw), the store failing, a take-back the
-  outbox gives up (Outbox), HEAD requests, 304s and stitched pages.
+  clears by prefix or source (each drops this page's flight as a path does), a clear and a post
+  out at once, the outbox's retries before its deadline (Outbox), a post's evict given up after it
+  landed, the edges' purges, the deploy check (DeployThaw), the store failing, a stale render's
+  take-back the outbox gives up (`postrender.test.ts`), HEAD requests, 304s and stitched pages.
 - **TagIndex** (`designs/TagIndex.tla`, from the postrender docs, `12-postrender/04-invalidate`
   and `12-postrender/05-stores`, and AGENTS.md): the tag index of one stored page, asked for by GETs
   one after another while an editor publishes data sources (clears by source, each one tag), over

@@ -166,7 +166,7 @@ export const getProduct = import.meta.og.source(
 
 ## Form posts {#posts}
 
-A form action that succeeds clears its page from the store, as Kit's form actions rerun a page's loads. An action that returns `fail()` changed nothing, so its page stays stored. The response waits for it, so the `GET` that follows a form's redirect gets the new page. A store that's down is tried three times within two seconds, and then the response goes out anyway.
+A form action that succeeds clears its page from the store, as Kit's form actions rerun a page's loads. An action that returns `fail()` changed nothing, so its page stays stored. The response waits for it, so the `GET` that follows a form's redirect gets the new page. A store that's down is tried three times within two seconds, and then the response goes out anyway; until the store takes the page out, it's rendered fresh, never served from the store.
 
 A [remote function](/docs/data-state/remote-functions) `command` or `form` isn't a request for the page it was called from, so it clears nothing. Call `postrender.invalidate()` in it for the pages it changes. A `HEAD` or an `OPTIONS` request never clears a page either, so uptime and link checkers don't make it render again.
 
