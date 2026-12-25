@@ -1143,8 +1143,8 @@ until the design answers or fails it, the deadline's timer and each wait's are t
 each step it compares the tries sent, what the run gave (the answer, which try's error, a
 `TimeoutError`, STALE), whether the tries' signal aborted, and the timers pending. `wait_never_ends`
 is in its `unseen`. Their main walks take a few seconds; their forks and walks told apart take about
-2 minutes on a cold plan cache, most of it drawing the graphs of `walk_by_owner` at 3 adds and
-`stamp_ignored` at 2 stamps.
+50 s together on a cold plan cache (`OGYGIA_FORMAL_RIG=1 OGYGIA_FORMAL_PLANS=<an empty folder> pnpm exec vitest run
+--project node` over those files, in `packages/machine`), most of it CacheNotices' walks.
 
 The machine's rig of Lock runs the same way, beside them. The design bounds takes and seizes by
 their own count (`MaxTokens`), apart from hand-offs, so a take or a seize after hand-offs mints a
