@@ -911,7 +911,7 @@ class Store<E> implements VaryStore<E> {
 		return this.#evict(sel, this.now());
 	}
 
-	// @why the whole evict, its marks included, is given up at vary_evict's deadline or when its store closes, and one the backend did not confirm doubts its resource from `since` (a take-back's from its render's read); its hold ends then, so a late landing may take out a page stored since, never leave a stale one (test: test/vary-store.test.ts › an evict on a shared backend whose evict marks hang too settles within 2 s, holds nothing after, and a GET is not served the page from before it (#3202))
+	// @why the whole evict, its marks included, is given up at vary_evict's deadline or when its store closes, and one the backend did not confirm doubts its resource from `since` (a take-back's from its render's read); its hold ends then, so a late landing may take out a page stored since, never leave a stale one (test: test/vary-store.test.ts › an evict on a shared backend whose evict marks hang too settles within its 6 s, holds nothing after, and a GET is not served the page from before it (#3202))
 	async #evict(sel: EvictSel, since: number): Promise<readonly Resource[]> {
 		const rk = 'resource' in sel ? resource_key(sel.resource) : null;
 		const life = this.scope.child();
@@ -980,6 +980,7 @@ class Store<E> implements VaryStore<E> {
 		io: Scope
 	): Promise<readonly string[] | Stale> {
 		const sent = this.#backend.evict(backend_evict_of(sel));
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the task below hears the refusal while the evict is waited on, and a later one was already doubted at its give-up
 		sent.then(() => this.#confirm(rk, since), noop);
 		const ids = $await(
 			io.task(() => sent),
