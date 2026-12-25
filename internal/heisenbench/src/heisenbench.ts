@@ -1,103 +1,59 @@
 /**
  * Where Heisenbench comes from, and where the bench files are.
  *
- * Heisenbench lives in ogygiajs/bench (packages/heisenbench), not on npm. A bench file imports its API as
- * `@bench/heisenbench/bench`; `link_heisenbench` makes that name resolve by linking the root
- * `node_modules/@bench/heisenbench` to a Heisenbench checkout:
+ * Heisenbench is the `heisenbench` package from npm, in the catalog (pnpm-workspace.yaml) and installed
+ * for this package. A bench file imports its API as `@bench/heisenbench/bench`; `link_heisenbench` makes
+ * that name resolve by linking the root `node_modules/@bench/heisenbench` to the Heisenbench that runs:
  *
- * - `HEISENBENCH_DIR` set: that directory (the bench repo's runner sets it to its own packages/heisenbench, so a
+ * - `HEISENBENCH_DIR` set: that directory (the bench repo's runner sets it to its own Heisenbench, so a
  *   bench run and its types use the Heisenbench that measures).
- * - otherwise: a clone of the bench repo at the ref pinned in this package's package.json, kept in
- *   the gitignored `.heisenbench/` at the repository root and installed once per ref.
- *
- * The checkout stays outside node_modules on purpose: Node strips TypeScript types only outside
- * node_modules, and Heisenbench ships its source as .ts.
+ * - otherwise: the installed package.
  */
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
 	existsSync,
 	lstatSync,
 	mkdirSync,
-	readFileSync,
 	readdirSync,
 	renameSync,
 	rmSync,
-	symlinkSync,
-	writeFileSync
+	symlinkSync
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FileLock } from './file-lock.ts';
 
 export const REPO_ROOT: string = fileURLToPath(new URL('../../../', import.meta.url));
 
-export interface HeisenbenchPin {
-	repo: string;
-	ref: string;
+/** A Heisenbench package's command line: its built `dist/cli.js`, or `src/cli.ts` in a source checkout. */
+function cli_in(dir: string): string | null {
+	for (const at of [join(dir, 'dist', 'cli.js'), join(dir, 'src', 'cli.ts')])
+		if (existsSync(at)) return at;
+	return null;
 }
 
-function read_pin(): HeisenbenchPin {
-	const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
-		heisenbench: HeisenbenchPin;
-	};
-	return pkg.heisenbench;
-}
-
-function run(cmd: string, args: string[], cwd: string): void {
-	execFileSync(cmd, args, { cwd, stdio: 'inherit' });
-}
-
-function has_commit(dir: string, ref: string): boolean {
-	try {
-		execFileSync('git', ['cat-file', '-e', `${ref}^{commit}`], { cwd: dir, stdio: 'ignore' });
-		return true;
-	} catch {
-		return false;
-	}
-}
-
-/** The Heisenbench package directory (packages/heisenbench of a bench checkout), fetched when needed. */
+/** The Heisenbench package directory: `HEISENBENCH_DIR`, else the installed package. */
 export function heisenbench_dir(): string {
 	const from_env = process.env.HEISENBENCH_DIR;
 	if (from_env) {
 		const dir = resolve(from_env);
-		if (!existsSync(join(dir, 'src', 'cli.ts')))
-			throw new Error(`HEISENBENCH_DIR=${from_env} is not a Heisenbench package (no src/cli.ts)`);
+		if (cli_in(dir) === null)
+			throw new Error(
+				`HEISENBENCH_DIR=${from_env} is not a Heisenbench package (no dist/cli.js or src/cli.ts)`
+			);
 		return dir;
 	}
-	return heisenbench_checkout(join(REPO_ROOT, '.heisenbench'), read_pin());
+	return dirname(
+		createRequire(new URL('../package.json', import.meta.url)).resolve('heisenbench/package.json')
+	);
 }
 
-/**
- * The Heisenbench package directory of a bench checkout at `pin`, kept in `cache` and fetched when
- * needed. Safe to call from several processes at once: they share one checkout, prepared once.
- */
-export function heisenbench_checkout(cache: string, pin: HeisenbenchPin): string {
-	const clone = join(cache, 'bench');
-	const stamp = join(cache, 'ready');
-	const ready = (): boolean => existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === pin.ref;
-	if (!ready()) {
-		mkdirSync(cache, { recursive: true });
-		new FileLock(join(cache, 'lock')).hold(() => {
-			if (!ready()) prepare(clone, stamp, pin);
-		});
-	}
-	return join(clone, 'packages', 'heisenbench');
-}
-
-function prepare(clone: string, stamp: string, pin: HeisenbenchPin): void {
-	if (!existsSync(join(clone, '.git'))) {
-		run(
-			'git',
-			['clone', '--quiet', '--filter=blob:none', '--no-checkout', pin.repo, clone],
-			dirname(clone)
-		);
-	}
-	if (!has_commit(clone, pin.ref)) run('git', ['fetch', '--quiet', 'origin', pin.ref], clone);
-	run('git', ['checkout', '--quiet', '--force', pin.ref], clone);
-	run('pnpm', ['install', '--frozen-lockfile', '--filter', 'heisenbench'], clone);
-	writeFileSync(stamp, `${pin.ref}\n`);
+/** The command line of the Heisenbench package in `dir` (see {@link heisenbench_dir}). */
+export function heisenbench_cli_file(dir: string): string {
+	const cli = cli_in(dir);
+	if (cli === null)
+		throw new Error(`${dir} is not a Heisenbench package (no dist/cli.js or src/cli.ts)`);
+	return cli;
 }
 
 /** Point `node_modules/@bench/heisenbench` (at the repository root) at `dir`. Safe to call from several processes at once. */

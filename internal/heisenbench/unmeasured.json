@@ -1782,11 +1782,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #gave_up",
-			"reason": "browser only, failure path: a hole that ran out of tries moves to failed and tells its lakes, constant work; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #gave_up > after_fetch_exhausted:2~8260b4",
-			"reason": "browser only, failure path: the lakes' callback to wake the regions a failed hole holds; proven in packages/core/test/browser/lake-connect.test.ts"
+			"reason": "browser only, failure path: a hole that ran out of tries moves to failed, constant work; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #said_failed",
@@ -7517,10 +7513,6 @@
 			"reason": "a setter Svelte writes for a $derived class field; Region only reads the field, never assigns it"
 		},
 		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~fcbdf9",
-			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
-		},
-		{
 			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > attach",
 			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
 		},
@@ -11917,10 +11909,6 @@
 			"reason": "browser only: makes the Record tab's one probe flights, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_fetch_exhausted:2~8260b4",
-			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~01532a > stale",
 			"reason": "a test seam: a slot still queued when a test resets the document leaves unwatched, constant work per slot"
 		},
@@ -15451,6 +15439,26 @@
 		{
 			"id": "packages/core/src/runtime/live-program.ts > said_live",
 			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_refresh_failed:1~8260b4",
+			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/lakes.ts > after_refresh_failed",
+			"reason": "browser only, failure path: a lake whose refresh failed settles and wakes the regions that waited on it (one machine move, one DOM walk); proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c",
+			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c > untrack:0~eb7e87",
+			"reason": "browser only: reads the value a hydrated live element was served with; test/browser/live-baked-changed-before-effect.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > #hand",
+			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
 		}
 	]
 }

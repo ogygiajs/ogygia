@@ -5,7 +5,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { heisenbench_dir, link_heisenbench, REPO_ROOT } from '../src/heisenbench.ts';
+import {
+	heisenbench_cli_file,
+	heisenbench_dir,
+	link_heisenbench,
+	REPO_ROOT
+} from '../src/heisenbench.ts';
 
 const PRELOAD = fileURLToPath(new URL('../src/preload.ts', import.meta.url));
 const CORE_TEST = new URL('../../../packages/core/test/', import.meta.url).href;
@@ -44,7 +49,7 @@ function bench_run(files: readonly string[], ...args: string[]): string {
 		[
 			'--import',
 			PRELOAD,
-			join(engine, 'src', 'cli.ts'),
+			heisenbench_cli_file(engine),
 			'run',
 			...files.map((f) =>
 				f.includes('/') ? f : fileURLToPath(new URL(`./fixtures/${f}`, import.meta.url))
