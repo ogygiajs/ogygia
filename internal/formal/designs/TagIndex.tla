@@ -38,7 +38,8 @@
 \* or prefix (StoredPage), keyed varies (VaryTree: a node and a leaf per value), a render that reads
 \* two sources (each is filed under each, as one), the tags every page carries (the build's:
 \* DeployThaw; the resource's, the host's, the prefixes'), the edges' purges, expiry, a take or an
-\* evict again that fails (said, and its pages stay until their ttl), a backend shared by processes
+\* evict again that is refused or not answered in 2 s (said; this process then serves no copy read
+\* before it: core's vary-store tests, "an evict the backend did not confirm"), a backend shared by processes
 \* (the evict marks: VaryTree), a commit's timeout (VaryTree), the Workers KV store's take (a list of
 \* its tag's keys, then a delete per page: a put between them is a page the take does not see) and
 \* its eventual reads, the Valkey store's one-script put (both parts in one step), and the memory
