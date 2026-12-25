@@ -37,9 +37,16 @@ export interface NoReport {
 	log: string;
 }
 
+/** How a process ended: its exit code, or the signal that ended it, or why it could not start. */
+export type Ended = {
+	readonly code: number | null;
+	readonly signal: NodeJS.Signals | null;
+	readonly error?: Error;
+};
+
 /** How a run ended, from its exit code, the signal that killed it, or why it could not start:
  *  `exited 1`, `killed by SIGKILL`, `could not start: spawn x ENOENT`. */
-export function ended_of(e: { code: number | null; signal: string | null; error?: Error }): string {
+export function ended_of(e: Ended): string {
 	if (e.error) return `could not start: ${e.error.message}`;
 	return e.signal ? `killed by ${e.signal}` : `exited ${e.code ?? 1}`;
 }
@@ -54,11 +61,15 @@ export function error_of(log: string): string {
 }
 
 /** The report at `path` (`text`, or `null` when there is none) as the gate reads it, or what is wrong
- *  with it: none written (with the run's error, from its `log`), not JSON, or no cases. */
+ *  with it: none written (with the run's error, from its `log`), not JSON, no cases, or written by a
+ *  `run` that failed with no case in it that threw. Heisenbench exits 1 when a case throws, and the
+ *  gate fails on that case; any other failure (a signal, an error outside any case) may have cut the
+ *  report short, so the gate does not read it. */
 export function report_of(
 	path: string,
 	text: string | null,
-	log: string
+	log: string,
+	run: Ended
 ): { report: Report } | { problem: string } {
 	if (text === null) {
 		const error = error_of(log);
@@ -77,6 +88,13 @@ export function report_of(
 	const cases = (report as Report | null)?.cases;
 	if (!Array.isArray(cases) || cases.length === 0)
 		return { problem: `its report ${path} has no cases` };
+	const ok = run.code === 0 && run.signal === null && !run.error;
+	if (!ok && !cases.some((c) => typeof c.error === 'string')) {
+		const error = error_of(log);
+		return {
+			problem: `it failed though no case in its report ${path} threw${error ? `, and its error is ${error}` : ''}`
+		};
+	}
 	return { report: report as Report };
 }
 

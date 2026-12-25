@@ -13,7 +13,9 @@ export const HEISENBENCH_ERRORS = {
 			reads the report it writes, a JSON object with a \`cases\` list. A file that writes no
 			report, writes one that is not JSON, or writes one with no cases measures nothing, so the
 			functions it runs would count as not run by a bench and the gate could pass on them; it
-			fails instead, and names the file.
+			fails instead, and names the file. So does a file whose run fails (exits non-zero, or is
+			killed) after writing a report where no case threw: something outside the cases failed,
+			and the report may be cut short. (A case that throws fails the gate on its own.)
 
 			The message says how the run ended (its exit code, or the signal that killed it, such as
 			\`SIGKILL\` from a machine out of memory) and what was wrong with its report. The run's log

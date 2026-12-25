@@ -110,26 +110,28 @@ test('a run ends with its exit code, the signal that killed it, or why it could 
 	);
 });
 
+const CLEAN = { code: 0, signal: null };
+
 test('a report with cases is read; none, one that is not JSON, and one with no cases each say what is wrong', () => {
 	const ok = { cases: [{ name: 'n', file: 'f' }] };
-	assert.deepEqual(report_of('r.json', JSON.stringify(ok), ''), { report: ok });
-	assert.deepEqual(report_of('r.json', null, 'Error: boom\n'), {
+	assert.deepEqual(report_of('r.json', JSON.stringify(ok), '', CLEAN), { report: ok });
+	assert.deepEqual(report_of('r.json', null, 'Error: boom\n', CLEAN), {
 		problem: 'it wrote no report, and its error is Error: boom'
 	});
-	assert.deepEqual(report_of('r.json', null, ''), {
+	assert.deepEqual(report_of('r.json', null, '', CLEAN), {
 		problem: 'it wrote no report, and printed no error'
 	});
 	assert.match(
-		(report_of('r.json', '', '') as { problem: string }).problem,
+		(report_of('r.json', '', '', CLEAN) as { problem: string }).problem,
 		/^its report r\.json is not JSON \(/
 	);
 	assert.match(
-		(report_of('r.json', '{"cases": [', '') as { problem: string }).problem,
+		(report_of('r.json', '{"cases": [', '', CLEAN) as { problem: string }).problem,
 		/is not JSON/
 	);
 	for (const text of ['{}', 'null', '[]', '{"cases": []}', '{"cases": {}}'])
 		assert.deepEqual(
-			report_of('r.json', text, ''),
+			report_of('r.json', text, '', CLEAN),
 			{ problem: 'its report r.json has no cases' },
 			text
 		);
