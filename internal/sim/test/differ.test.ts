@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { Window } from 'happy-dom';
 import { ear, snapshot, type Observed, type TabSeen } from '@ogygia/tooling/e2e/sim-observe.ts';
-import { compare, differences, plain, report, steps_of } from '../src/differ.ts';
+import { compare, differences, PLAYED_BUILD_ENV, plain, report, steps_of } from '../src/differ.ts';
+import { BUILD_IDS, SIM_SECRET } from '../src/builds.ts';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +28,12 @@ const run = (by: string, tabs: TabSeen[], requests: string[] = []): Observed => 
 });
 
 describe('the differential', () => {
+	it('both sides play one build made under one secret a production server accepts', () => {
+		expect(PLAYED_BUILD_ENV.VITE_SIM_BUILD).toBe(BUILD_IDS[0]);
+		expect(PLAYED_BUILD_ENV.OGYGIA_SECRET).toBe(SIM_SECRET);
+		expect(Buffer.byteLength(SIM_SECRET, 'utf8')).toBeGreaterThanOrEqual(16);
+	});
+
 	it('an origin, a content hash and a hole expiry and signature are no difference', () => {
 		expect(plain('https://app.test/_app/immutable/chunks/GJfZijeJ.js')).toBe(
 			plain('http://localhost:3151/_app/immutable/chunks/AbCd_e-1.js')

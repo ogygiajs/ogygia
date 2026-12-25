@@ -319,6 +319,11 @@ jobs:
       - name: No eval in the built libraries
         run: node .github/scripts/built-no-eval.ts
 
+      # anumana is a devDependency only: no published package's dist/ names it, and no packed
+      # manifest depends on it (.github/scripts/anumana-free.ts)
+      - name: No anumana in what ships
+        run: node .github/scripts/anumana-free.ts
+
       # every module-level Map / Set / growing array in packages/*/src is a cache(), owned by a
       # scope, or a marked fixed table (internal/checks/module-maps.ts, #414): its own tests, then the
       # scan, which fails on any finding (#413)
