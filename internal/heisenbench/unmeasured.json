@@ -7901,10 +7901,6 @@
 			"reason": "a setter Svelte writes for a $derived class field; Region only reads the field, never assigns it"
 		},
 		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~fcbdf9",
-			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
-		},
-		{
 			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > attach",
 			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
 		},
@@ -12511,6 +12507,18 @@
 		{
 			"id": "packages/core/src/runtime/lakes.ts > after_refresh_failed",
 			"reason": "browser only, failure path: a lake whose refresh failed settles and wakes the regions that waited on it (one machine move, one DOM walk); proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c",
+			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c > untrack:0~eb7e87",
+			"reason": "browser only: reads the value a hydrated live element was served with; test/browser/live-baked-changed-before-effect.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > #hand",
+			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
 		}
 	]
 }

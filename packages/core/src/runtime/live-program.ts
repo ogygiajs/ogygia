@@ -96,10 +96,11 @@ type Shown = { address: string; order: FrameOrder; from: 'store' | 'own' } | nul
 // @why what a region shows is either the store's answer, named by its order, or HTML of its own the store never held, which stands at the order it came at; an order names an answer only within its address, so it keeps the address it was painted at, past the region leaving the page (test: test/browser/live-static-switch-address.test.ts › a held region switched to another address and back shows the first address again)
 class LiveState {
 	shown: Shown = null;
+	given: Shown = null;
 	ready = false;
 
-	at(address: string): Shown {
-		return this.shown?.address === address ? this.shown : null;
+	at(address: string, of: Shown = this.shown): Shown {
+		return of?.address === address ? of : null;
 	}
 }
 
@@ -151,24 +152,27 @@ export async function apply_live(
 			if (baked) st.shown = null;
 			return own(null);
 		}
-		// @why a static region put back listens at its address again, and the store's answer reaches it only if it moved past what the region shows; its last tick is not applied again, which would paint a value the store moved past (test: test/browser/live-put-back-store.test.ts › two held regions at one address show what the store holds after one is put back, when versioned and unversioned answers mix)
 		// @why a baked region adopted at put-back never had its first tick applied (that turn ended with the lifetime it left), so its first tick runs now and says it is live (test: test/browser/live-baked-first-tick.test.ts › a baked held region whose first tick runs after it left says it is live once, when put back)
-		if (arrival === 'put back' && !baked) return;
+		const again = arrival === 'put back' && !baked;
 		const stored = peek(address);
 		const from = desc.written ? 'store' : 'own';
 		// @why a value that never went through the store is never written to it, so it can bring back no answer the store moved past; the region's first value stands before every answer there (it says nothing about when it was made), and a later one at the moment it came, so it shows over the answer it replaces (test: test/browser/live-value-judged.test.ts › a held value no decode wrote does not repaint an answer the store holds when it reaches a second region)
-		const order = desc.written ?? {
-			v: arrival === 'first' || baked ? 0 : ticket(address),
-			d: desc.version
-		};
+		// @why a static region put back weighs its last tick at the order it was given when it came, not as a new value, so it brings back no value the store or the region moved past (test: test/browser/live-put-back-store.test.ts › two held regions at one address show what the store holds after one is put back, when versioned and unversioned answers mix)
+		const order = desc.written ??
+			(again ? st.at(address, st.given)?.order : undefined) ?? {
+				v: arrival === 'first' || baked ? 0 : ticket(address),
+				d: desc.version
+			};
+		st.given = { address, order, from };
 		if (stored !== null && (desc.written || link.older_by(order, stored) !== null)) {
 			if (baked) st.shown = { address, order, from };
 			return (
 				show_stored(el, address, stored, st, turn, link) ?? (baked ? said_live(el) : undefined)
 			);
 		}
-		// @why the store let the address go: a region that shows an answer there keeps it, and one that shows none yet paints the value's own HTML at the order the store judged it at (test: test/browser/region-orderings.test.ts › shows what it showed when it left, not its last tick)
-		if (desc.written && st.at(address) !== null) return;
+		// @why the store holds no newer answer: the region keeps what it shows unless the tick stands after it, so a tick whose paint never landed paints when put back, and one the region moved past does not (test: test/browser/live-put-back-forgotten.test.ts › a static held region put back after the store let its address go shows its last tick, which it never painted)
+		const o = st.at(address);
+		if (o !== null && link.older_by(order, o.order) !== null) return;
 		const shows: Shown = { address, order, from };
 		if (baked) st.shown = shows;
 		return own(shows);
@@ -284,7 +288,6 @@ async function morph_live(
 	paint.$go('idle');
 	link.use_sheets(el, sheets);
 	link.settle_in(frag);
-	st.shown = shows;
 	if (!st.ready) {
 		el.replaceChildren(frag);
 		st.ready = true;
@@ -296,6 +299,7 @@ async function morph_live(
 		else el.replaceChildren(...nodes);
 		for (const inner of el.querySelectorAll('ogygia-region')) link.renew(inner);
 	}
+	st.shown = shows;
 	if (HOOK_ANSWER_PLACED) hooks().answerPlaced!({ el });
 	link.init_shadow_registries(el);
 	link.absorb_page_facts_now();
