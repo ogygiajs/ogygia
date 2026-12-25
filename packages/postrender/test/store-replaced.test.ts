@@ -10,9 +10,10 @@ import {
 	enter_flight,
 	evict_tags,
 	invalidate_tags,
+	invalidateWhere,
 	self_evict
 } from '../src/registry.ts';
-import type { PostrenderEntry } from '../src/types.ts';
+import type { PostrenderEntry, PostrenderStore } from '../src/types.ts';
 
 const page = (html: string): PostrenderEntry => ({
 	kind: 'page',
@@ -21,6 +22,14 @@ const page = (html: string): PostrenderEntry => ({
 	created: Date.now()
 });
 const html = (e: PostrenderEntry | null) => (e && e.kind === 'page' ? e.html : null);
+/** A second client object on the same `backend`: another connection to one shared store. */
+const client = (backend: MemoryStore): PostrenderStore => ({
+	get: (k) => backend.get(k),
+	put: (k, e, o) => backend.put(k, e, o),
+	evict: (k) => backend.evict(k),
+	evictWhere: (f) => backend.evictWhere(f),
+	evictByTag: (t) => backend.evictByTag(t)
+});
 
 describe('a new postrender.handle() made while store calls are out', () => {
 	beforeEach(() => reset_for_tests());
@@ -97,5 +106,46 @@ describe('a new postrender.handle() made while store calls are out', () => {
 		install({ store: new MemoryStore() });
 		const { failed } = await thaw;
 		expect(failed.length).toBe(1);
+	});
+
+	it('a GET after a new handle with another client to the same store is not served the page a stale render wrote before a clear (#3202)', async () => {
+		const backend = new MemoryStore();
+		const a = client(backend);
+		let land!: () => void;
+		a.put = (k, e, o) => new Promise<void>((r) => (land = () => r(backend.put(k, e, o))));
+		let evicted!: () => void;
+		a.evict = (k) => new Promise<void>((r) => (evicted = () => r(backend.evict(k))));
+		const old = install({ store: a });
+		const f = enter_flight('/p/');
+		if (!('opened' in f)) throw new Error('no flight');
+		const rendered = store_render(
+			old,
+			'/p/',
+			page('pre-clear'),
+			{ ttl: 60, tags: ['t'] },
+			f.opened
+		);
+		await invalidate_tags(['t'], old); // the flight goes stale; the put is still out
+		land();
+		await new Promise((r) => setTimeout(r, 5)); // the put landed, its take-back is out
+		const now = install({ store: client(backend) }); // hooks re-ran and made a new client
+		const hit = html(await store_hit(now, '/p/'));
+		evicted();
+		await rendered;
+		f.opened.settle({ stored: null });
+		expect(hit).toBeNull();
+	});
+
+	it('a prefix clear cut short by a new handle with another store is said as a failure, not done (#3202)', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		store.evictWhere = () => new Promise<void>(() => {});
+		install({ store });
+		const cleared = invalidateWhere({ prefix: '/docs/' });
+		install({ store: new MemoryStore() });
+		await cleared;
+		expect(warn.mock.calls.map((c) => String(c[0]))).toContainEqual(
+			expect.stringContaining('postrender_fanout_failed')
+		);
 	});
 });
