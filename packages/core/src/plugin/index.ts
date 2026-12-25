@@ -171,6 +171,9 @@ export interface ServerApp<Options = undefined> {
 	/** The URL's query split by `vary.query`: the listed parameters, sorted (part of the resource),
 	 *  and the names of the rest. */
 	listedQuery(url: URL): { listed: [string, string][]; unlisted: string[] };
+	/** Every parameter `vary.query` lists, sorted: what a check reads when the URL cannot show it
+	 *  (an edge strips the parameter before origin sees the request). */
+	listedQueryNames(): readonly string[];
 }
 
 /** The page store, as `ogygia.handle({ postrender })` takes it: a server plugin with the vary

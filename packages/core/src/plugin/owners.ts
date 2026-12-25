@@ -248,6 +248,11 @@ export class OwnerRegistry {
 		return { listed, unlisted };
 	}
 
+	/** Every parameter `vary.query` lists, sorted. */
+	listedQueryNames(): string[] {
+		return [...this.#query].sort();
+	}
+
 	/** The union of the owners' `bypass` cookies. */
 	bypass(): string[] {
 		const out = new Set<string>();
