@@ -53,8 +53,8 @@ export interface Runtime {
 	readonly store: PostrenderStore;
 	readonly edges: readonly EdgeAdapter[];
 	/** Open while this store is the server's: a handle made after it with another store, or a test's
-	 *  reset, closes it, and the guards and waits on the store end with it. A handle given the same
-	 *  store keeps it. */
+	 *  reset, closes it: the evict guards and the waits on the store end with it (a retract guard lasts
+	 *  until the store answers). A handle given the same store keeps it. */
 	readonly life: Scope;
 }
 
@@ -134,6 +134,8 @@ function retire(): void {
 /** Harness/test escape hatch: no handle made, a fresh memory default. */
 export function reset_for_tests(): void {
 	retire();
+	process_life.close();
+	process_life = scope();
 	slot.installed = null;
 	slot.handled = new WeakMap();
 	slot.fallback = null;
@@ -195,8 +197,9 @@ export async function evict_tags(
 	if ((await taking_out(runtime, { evicts, flight: null, retracts: false }, evict_each)) === STALE)
 		for (const tag of tags) {
 			if (answered.has(tag)) continue;
-			warn('postrender_tag_evict_failed', { tag }, REPLACED);
-			failed.push(REPLACED);
+			const reason = replaced();
+			warn('postrender_tag_evict_failed', { tag }, reason);
+			failed.push(reason);
 		}
 	const jobs: Job[] = [];
 	for (const key of keys)
@@ -291,14 +294,23 @@ type Taking =
 	| { evicts: Evicts; flight: null; retracts: boolean }
 	| { evicts: { url: string }; flight: Flight };
 const taking = registry<Taking>();
+const retracts = registry<Taking>();
+let process_life: Scope = scope();
 
-const REPLACED = new Error(
-	'a new postrender.handle() replaced the store before it answered; it may still land'
-);
+const replaced = (): Error =>
+	new Error(
+		'a new postrender.handle() was given another store before this one answered; the call may still land'
+	);
 
+// @why a retract guard outlives the handle, so another client to the same store never serves a pre-clear page (test: test/store-replaced.test.ts › a GET after a new handle with another client to the same store is not served the page a stale render wrote before a clear (#3202))
 function holding<T>(runtime: Runtime, taken: Taking, work: () => Promise<T>): Promise<T> {
-	const settled = taking.add(taken, runtime.life);
-	return work().finally(settled);
+	const held = taking.add(taken, runtime.life);
+	const retract =
+		taken.flight !== null || taken.retracts ? retracts.add(taken, process_life) : noop;
+	return work().finally(() => {
+		held();
+		retract();
+	});
 }
 
 // @why a new handle with another store ends the guard and the wait, never the call (test: test/postrender.test.ts › a post whose evict never answers stops guarding its page once a new handle replaces that store (#3202))
@@ -309,7 +321,7 @@ function taking_out<T>(
 	work: () => Promise<T>
 ): Promise<Fresh<T> | Stale> {
 	const run = holding(runtime, taken, work);
-	// oxlint-disable-next-line ogygia/no-silent-failures -- a failure after the wait settled STALE: its caller said REPLACED for it
+	// oxlint-disable-next-line ogygia/no-silent-failures -- a failure after the wait settled STALE: its caller said replaced() for it
 	run.catch(noop);
 	return runtime.life.task(() => run);
 }
@@ -393,7 +405,7 @@ function take_back(runtime: Runtime, key: string): void {
 
 /** A stale render's page is being taken back out of the store: a hit for it is a miss. */
 function retracting(key: string): boolean {
-	for (const t of taking)
+	for (const t of retracts)
 		if ((t.flight === null ? t.retracts : t.flight.stale) && covers(t.evicts, key)) return true;
 	return false;
 }
@@ -531,7 +543,7 @@ async function settle_all(label: string, jobs: readonly Job[]): Promise<void> {
 		if (r.status === 'rejected')
 			warn('postrender_fanout_failed', { label, what: jobs[i].what }, r.reason);
 		else if (r.value === STALE)
-			warn('postrender_fanout_failed', { label, what: jobs[i].what }, REPLACED);
+			warn('postrender_fanout_failed', { label, what: jobs[i].what }, replaced());
 	});
 }
 

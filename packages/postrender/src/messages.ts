@@ -90,9 +90,10 @@ export const POSTRENDER_WARNINGS = {
 			pages stay stored until they expire —
 		`,
 		details: (): string => prose`
-			The store's \`evictByTag\` threw for one tag (the error follows the message). The other
-			tags were still evicted and purged at the edges; this tag's pages stay stored until
-			they expire.
+			The store's \`evictByTag\` threw for one tag, or a new \`postrender.handle()\` was given
+			another store before it answered (the error follows the message, and says which). The
+			other tags were still evicted and purged at the edges; this tag's pages may stay stored
+			until they expire.
 		`
 	},
 	postrender_store_failed: {
@@ -109,7 +110,10 @@ export const POSTRENDER_WARNINGS = {
 
 			An evict that never answers (a client with no command timeout) keeps its page unstored
 			in this process until a new \`postrender.handle()\` is given another store: every
-			request for that page renders it fresh. Give the store's client a command timeout.
+			request for that page renders it fresh. A take-back of a page from before an
+			invalidation that never answers makes every GET of that page a miss until the process
+			restarts: the page is lost from the store, never served stale. Give the store's client a
+			command timeout.
 
 			Check the store's connection and credentials.
 		`
@@ -131,8 +135,9 @@ export const POSTRENDER_WARNINGS = {
 		text: (a: { label: string; what: string }): string => `postrender.${a.label}: ${a.what} —`,
 		details: (): string => prose`
 			An invalidation reaches the store and every edge adapter at once. One of those calls
-			failed (\`what\` names it; the error follows the message); the others still ran. The
-			page may stay stored, or cached at that edge, until it expires.
+			failed, or a new \`postrender.handle()\` was given another store before the store
+			answered (\`what\` names the call; the error follows the message, and says which); the
+			others still ran. The page may stay stored, or cached at that edge, until it expires.
 		`
 	},
 	postrender_stays_per_request: {
