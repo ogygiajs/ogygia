@@ -816,6 +816,64 @@ describe('postrender/registry', () => {
 		}
 	});
 
+	/**
+	 * A store that refuses every evict of a page, and a render of `/p/` that a clear of its tag made
+	 * stale while its put was out: the put lands the page from before the clear, and its take-back is
+	 * refused on each of its 3 tries. Fake timers: `done` restores them.
+	 */
+	const refused_take_back = async () => {
+		vi.useFakeTimers();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const landing = Promise.withResolvers<void>();
+		store.evict = async () => {
+			throw new Error('ERR connection reset');
+		};
+		const put = store.put.bind(store);
+		let first = true;
+		store.put = async (key, entry, options) => {
+			if (first) {
+				first = false;
+				await landing.promise;
+			}
+			await put(key, entry, options);
+		};
+		const runtime = install({ store });
+		const options = { ttl: 60, tags: ['s:t'] };
+		const flight = open('/p/');
+		const write = store_render(runtime, '/p/', page_entry('<html>before</html>'), options, flight);
+		await invalidate_tags(['s:t'], runtime);
+		landing.resolve();
+		await vi.advanceTimersByTimeAsync(2_100); // all 3 tries refused: given up, and said
+		expect(await write).toBe('not-kept');
+		flight.settle({ stored: null });
+		expect(warn.mock.calls.map((c) => String(c[0]))).toContainEqual(
+			expect.stringContaining('postrender_store_failed')
+		);
+		const served = async () => {
+			const entry = await store_hit(runtime, '/p/');
+			return entry?.kind === 'page' ? entry.html : null;
+		};
+		const held = async () => {
+			const entry = await store_get(runtime, '/p/');
+			return entry?.kind === 'page' ? entry.html : null;
+		};
+		const done = () => {
+			warn.mockRestore();
+			vi.useRealTimers();
+		};
+		return { runtime, served, held, done };
+	};
+
+	it('a GET after a clear is not served the page from before it when that page’s take-back is refused on every try (#3201)', async () => {
+		const rig = await refused_take_back();
+		try {
+			expect([await rig.held(), await rig.served()]).toEqual(['<html>before</html>', null]);
+		} finally {
+			rig.done();
+		}
+	});
+
 	it('store failures never throw through store_get/put', async () => {
 		const runtime = install({
 			store: {
