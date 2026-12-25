@@ -13,8 +13,8 @@ import type { Page } from '@playwright/test';
 import { test, expect, while_open } from '@ogygia/tooling/e2e';
 
 const HOLD_MS = 4000;
-/** What only each held file carries in a production build. */
-const REPLAY = 'setSelectionRange';
+// @why `setSelectionRange` is also in the hydrate chunk, so holding by it holds hydration too; only the replay chunk exports `after_wake` (test: replay-ahead.spec.ts › an early click wakes the island without waiting for the replay half to download)
+const REPLAY = 'as after_wake';
 const SWITCH = 'data-wake-switch';
 
 /** Holds the switch's code and the replay half HOLD_MS each; returns when each was asked for. */
