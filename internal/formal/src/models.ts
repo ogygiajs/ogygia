@@ -93,14 +93,19 @@ function wake_pending(s: Readonly<Record<string, unknown>>): boolean {
 	);
 }
 
-/** VaryTree: no evict out, and every request answered or gone with its ticket ended (a commit
- *  half done is still to be compared where its puts land). */
+/** VaryTree: no evict out, and every request answered or gone with its ticket ended and no put
+ *  or take-back of it out (a commit half done is still to be compared where its puts land). */
 function vary_tree_rests(s: Readonly<Record<string, unknown>>): boolean {
-	const q = s.q as { ph: string; tk: string }[];
+	const q = s.q as { ph: string; tk: string; cp: string; pn: string; pl: string }[];
 	return (
 		s.ev === 'idle' &&
 		q.every(
-			(x) => ['idle', 'done', 'gone'].includes(x.ph) && !['rendering', 'committing'].includes(x.tk)
+			(x) =>
+				['idle', 'done', 'gone'].includes(x.ph) &&
+				!['rendering', 'committing'].includes(x.tk) &&
+				x.cp !== 'wait' &&
+				x.pn !== 'out' &&
+				x.pl !== 'out'
 		)
 	);
 }
@@ -3590,8 +3595,9 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/server/vary-commit.ts',
 			'packages/core/src/server/vary-plan.ts'
 		],
-		// 82502 since a commit writes again a node that would end before its leaf.
-		states: 82502,
+		// 83783 since a take-back outlives its ticket: a put still out at the ticket's 2x bound
+		// lands, and the second evict runs after it (#3240).
+		states: 83783,
 		constants: { MaxReqs: '3', Cap: '2', Ttl: '2', MaxTime: '2', Shares: 'TRUE' },
 		invariants: [
 			'NeverWrongLeaf',
@@ -3778,9 +3784,9 @@ export const MODELS: readonly Model[] = [
 				what: "the commit's evict again goes to the backend and the edges alone, not through the evict's fence and flights, so another ticket open at that moment stores its page as fresh and the second evict again takes it out"
 			},
 			{
-				name: 'second_reevict_lost',
+				name: 'takeback_ends_with_ticket',
 				breaks: 'NoGraftAfterClear',
-				what: "the second evict again waits for every put, so when one put lands after the first and another never answers, the ticket's 2x bound ends the commit without it, and the stale leaf stays"
+				what: "the take-back is its ticket's: at the ticket's 2x bound it evicts again and lets its page go with a put still out, so the put lands after the last evict and the page from before a clear is kept (#3240)"
 			},
 			{
 				name: 'final_miss_unstored',

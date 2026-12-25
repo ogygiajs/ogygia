@@ -396,6 +396,28 @@ describe('the fence and the evict', () => {
 		expect(got).not.toEqual({ hit: 'before the clear', walk: [['f', 'a']] });
 	});
 
+	it('a store that has ended sends no evict for a take-back still waiting on its puts', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+		const g = gated(memory_backend());
+		let evicts = 0;
+		const backend: VaryBackend<string> = {
+			...g.backend,
+			evict: (sel) => (evicts++, g.backend.evict(sel))
+		};
+		const t = store({ backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('before the clear', reads('a'), []);
+		await flush();
+		await t.store.evict({ resource: RES });
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		await kept;
+		const before = evicts;
+		t.stores.scope.close();
+		for (const p of g.puts.splice(0)) p.go();
+		await flush();
+		expect(evicts).toBe(before);
+	});
+
 	it('a render begun before an evict stores nothing after it, for every walk of the resource', async () => {
 		const backend = memory_backend<string>();
 		const t = store({ backend });

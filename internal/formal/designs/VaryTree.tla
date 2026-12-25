@@ -31,10 +31,11 @@
 \* them together (the node where the root is absent, and the leaf with `ifOlderThan: started`),
 \* waits for them, and checks the fence again. Each put lands in a step of its own, and the
 \* task's timeout may come at any point (the body then issues nothing more: `CommitIO`). The
-\* wrapper records a stored outcome, says an unproved one, and evicts again, now and once every
-\* put settled, when a put may have written. The ticket's one end answers its flight (if still
-\* out), gives its count back and is `ended`; the scope's 2x timeout ends a ticket whose puts
-\* never answer.
+\* wrapper records a stored outcome, says an unproved one, and takes the page back when a put may
+\* have written: it evicts again now and once every put settled, and the page is retracting from
+\* the first to the end of the second. The ticket's one end answers its flight (if still out),
+\* gives its count back and is `ended`; the scope's 2x timeout ends a ticket whose puts are still
+\* out, and its take-back (the store's, not the ticket's) goes on until they land.
 \*
 \* An evict marks the resource in `meta`, bumps the local fence, drops the resource's flights,
 \* evicts at the backend and calls `evicted` (the edges' purge), in that order; one from the
@@ -63,9 +64,9 @@
 \* Not modelled: more than one vary or resource (another resource's leaf sits at the key a
 \* colliding id would read), owners' `changesAt` and a node's own ttl, `stale-while-revalidate`,
 \* the moved streak, the mark's TTL, its retries and its coalescing, `walk` (read-only), a request
-\* that leaves while it waits, a put that lands after its ticket's 2x timeout (a stated limit),
-\* tickets in the second process, and the modes' moves together (each mode keeps the state small
-\* enough to check every order of its own moves).
+\* that leaves while it waits, tickets in the second process, a store call that never answers
+\* (its take-back keeps its page retracting until the store ends: a stated limit), and the modes'
+\* moves together (each mode keeps the state small enough to check every order of its own moves).
 EXTENDS Prelude, Planted, Integers
 
 CONSTANTS MaxReqs, Cap, Ttl, MaxTime, Shares
@@ -217,8 +218,10 @@ Does(s, t) ==
 Moved(o) ==
     LET x == q[o] IN x.bmp \/ (x.mvd /\ (~Bug("mark_compared_by_clock") \/ markT > x.st))
 
-\* A ticket of the resource is taking a stale write back: committing, its stamp moved.
-Retracting == \E o \in Reqs : q[o].tk = "committing" /\ Moved(o)
+\* A ticket of the resource is taking a stale write back: committing, its stamp moved, or its
+\* take-back is out (from its first evict again to its second, past the ticket's end).
+TakingBack(o) == (q[o].tk = "committing" /\ Moved(o)) \/ q[o].cp = "wait"
+Retracting == \E o \in Reqs : TakingBack(o)
 
 \* An evict of the resource is running where process 1 can see it (evr): its own, from its start
 \* until its backend evict answered; the second process's, from its mark until its backend evict
@@ -235,7 +238,7 @@ Fresh(o) ==
     \/ Bug("put_after_evict_during_stream") /\ x.op /\ x.hl
     \/ /\ ~Moved(o)
        /\ ~Running \/ Bug("fresh_during_clear")
-       /\ ~(\E p \in Reqs \ {o} : q[p].tk = "committing" /\ Moved(p)) \/ Bug("fresh_during_takeback")
+       /\ ~(\E p \in Reqs \ {o} : TakingBack(p)) \/ Bug("fresh_during_takeback")
 
 \* The flight of o is out at key k (with flight_by_key, any flight of the resource).
 Flying(o, k) == q[o].fly /\ (q[o].w = k \/ Bug("flight_by_key"))
@@ -730,30 +733,36 @@ Kept(r) ==
     /\ h' = IF oc # "stored" /\ again /\ ~MayHaveWritten(x) THEN [h EXCEPT !.casc = TRUE] ELSE h
     /\ UNCHANGED <<mode, streamed, now, build, ev, evp, evk, evr, evs, eva>>
 
-\* Every put the commit issued settled: it evicts again, and its ticket ends.
+\* Every put the commit issued settled: it evicts again, and the take-back ends; its ticket ends
+\* with it, unless its 2x bound ended it already.
 Re2(r) ==
-    /\ q[r].cp = "wait"
-    /\ q[r].pn # "out"
-    /\ q[r].pl # "out"
-    /\ ReEvict(r, Ended(q[r], q[r].oc, FALSE))
-    /\ cnt' = [cnt EXCEPT ![q[r].w] = @ - 1]
+    LET x == q[r] IN
+    /\ x.cp = "wait"
+    /\ x.pn # "out"
+    /\ x.pl # "out"
+    /\ IF x.tk = "committing"
+       THEN /\ ReEvict(r, Ended(x, x.oc, FALSE))
+            /\ cnt' = [cnt EXCEPT ![x.w] = @ - 1]
+       ELSE /\ ReEvict(r, [x EXCEPT !.cp = "-", !.pn = "-", !.pl = "-", !.st = 0])
+            /\ UNCHANGED cnt
     /\ UNCHANGED h
     /\ UNCHANGED <<mode, streamed, now, build, ev, evp, evk, evr, evs, eva>>
 
-\* The wait for the puts gives up within the ticket's 2x bound with a put that never answers: the
-\* second evict runs then (with second_reevict_lost, it waits on that put for ever, and never runs),
-\* and the put still out never lands.
+\* The ticket's 2x bound comes with a put still out: the ticket ends, and its take-back goes on,
+\* the page retracting, until the put lands and the second evict runs (with
+\* takeback_ends_with_ticket, the second evict runs now and the take-back ends with the ticket, so
+\* the put still out lands after it).
 TwiceTimesOut(r) ==
-    LET x == q[r] IN
+    LET x == q[r]
+        y == [Ended(x, x.oc, FALSE) EXCEPT !.pn = x.pn, !.pl = x.pl, !.st = x.st]
+    IN
     /\ x.tk = "committing"
     /\ x.cp = "wait"
     /\ x.pn = "out" \/ x.pl = "out"
-    /\ LET y == Ended([x EXCEPT !.pn = IF x.pn = "out" THEN "-" ELSE x.pn,
-                               !.pl = IF x.pl = "out" THEN "-" ELSE x.pl], x.oc, FALSE)
-       IN IF Bug("second_reevict_lost")
-          THEN /\ q' = [q EXCEPT ![r] = y]
-               /\ UNCHANGED <<be, edge, markT>>
-          ELSE ReEvict(r, y)
+    /\ IF Bug("takeback_ends_with_ticket")
+       THEN ReEvict(r, y)
+       ELSE /\ q' = [q EXCEPT ![r] = [y EXCEPT !.cp = "wait"]]
+            /\ UNCHANGED <<be, edge, markT>>
     /\ cnt' = [cnt EXCEPT ![x.w] = @ - 1]
     /\ UNCHANGED h
     /\ UNCHANGED <<mode, streamed, now, build, ev, evp, evk, evr, evs, eva>>
@@ -805,13 +814,14 @@ LeafKey(x) == IF x.vec = "b" THEN "b" ELSE "a"
 \* was refused for a reason.
 Excused(x) == x.dis \/ x.oc \in {"moved", "expired", "failed", "stale"}
 
-\* A request's walk, render or commit is out, or its render settled whole and storable and the
-\* walk cannot reach a copy of its page, with nothing excusing it.
+\* A request's walk, render, commit, put or take-back is out, or its render settled whole and
+\* storable and the walk cannot reach a copy of its page, with nothing excusing it.
 Busy(o) ==
     IF o[1] = "ev" THEN ev # "idle"
     ELSE LET x == q[o[2]] IN
          \/ x.ph \notin {"idle", "done", "gone"}
          \/ x.tk \in {"rendering", "committing"}
+         \/ x.cp = "wait" \/ x.pn = "out" \/ x.pl = "out"
          \/ P!Rendered(x.rend, Reach(LeafKey(x)), Excused(x))
             /\ ~P!Hits(x.rend, Reach(LeafKey(x)), Excused(x))
 
@@ -825,8 +835,10 @@ OwedBy(o) ==
     \/ o[1] = "req" /\ \E how \in {"lands", "rate", "nw", "unk_landed", "unk_lost"} : LeafPut(o[2], how)
     \/ o[1] = "req" /\ (Kept(o[2]) \/ Re2(o[2]) \/ TwiceTimesOut(o[2]))
 
-\* No evict out and no commit running.
-Quiet == ev = "idle" /\ \A r \in Reqs : q[r].tk # "committing"
+\* No evict out, no commit running, and no put or take-back out.
+Quiet ==
+    /\ ev = "idle"
+    /\ \A r \in Reqs : q[r].tk # "committing" /\ q[r].cp # "wait" /\ q[r].pn # "out" /\ q[r].pl # "out"
 
 NeverWrongLeaf ==
     \A r \in Reqs : P!NeverWrongLeaf(q[r].ph = "done", q[r].gok)
