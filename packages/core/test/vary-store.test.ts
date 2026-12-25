@@ -365,7 +365,8 @@ describe('the fence and the evict', () => {
 		expect(g.puts.length).toBeGreaterThan(0);
 		await t.store.evict({ resource: RES });
 		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
-		expect(held.length).toBe(1);
+		// the first take-back is given up at vary_evict's deadline (its page doubted), and the second sent
+		expect(held.length).toBe(2);
 		for (const p of g.puts) p.go();
 		await flush();
 		const got = await t.get(visit('a'));

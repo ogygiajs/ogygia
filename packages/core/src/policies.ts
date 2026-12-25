@@ -72,6 +72,15 @@ export const render: Policy = /* @__PURE__ */ policy({
 	deadline: RENDER_MS
 });
 
+/** A vary store's backend evict: one try, waited on for 2 s (a post's answer and a clear wait on
+ *  it); one not answered by then is given up and doubts as a refused one does. */
+export const vary_evict: Policy = /* @__PURE__ */ policy({
+	attempts: 1,
+	backoff: 0,
+	jitter: 0,
+	deadline: 2_000
+});
+
 /** A vary store's evict mark write: three tries within 2 s. */
 export const vary_mark: Policy = /* @__PURE__ */ policy({
 	attempts: 3,

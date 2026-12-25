@@ -53,7 +53,7 @@ import {
 	type Stale
 } from '@ogygia/machine';
 import { warn } from '../messages/server.ts';
-import { render, vary_mark } from '../policies.ts';
+import { render, vary_evict, vary_mark } from '../policies.ts';
 import { request_scope } from '../plugin/request-scope.ts';
 import { note_kept_leaf } from './rules.ts';
 import { wait_until_of } from '../plugin/server.ts';
@@ -916,10 +916,23 @@ class Store<E> implements VaryStore<E> {
 			else this.fence.bump([rk]);
 			this.#walks.drop((k) => rk === null || `${k.kind}\0${k.host}\0${k.id}` === rk);
 			// @why a take-back's write is the copy its render read, so it doubts from that read, and a render after it is served (test: test/vary-store.test.ts › a GET after a stale write whose take-back the backend refused is not served the stale write (#3201))
-			ids = await this.#backend.evict(backend_evict_of(sel)).catch((error: unknown) => {
+			// @why a backend call that never answers is given up at vary_evict's deadline and doubts as a refusal does; its hold ends then, so a late landing may take out a page stored since, never leave a stale one (test: test/vary-store.test.ts › an evict whose backend call never answers stops holding the resource once the TTL passed: a render is stored and served (#3202))
+			const wait = life.child();
+			const given_up = new Promise<typeof STALE>((r) =>
+				wait.timeout(() => r(STALE), vary_evict.deadline)
+			);
+			const got = await Promise.race([
+				this.#backend.evict(backend_evict_of(sel)).catch((error: unknown) => {
+					this.#doubt(rk, since);
+					throw error;
+				}),
+				given_up
+			]).finally(() => wait.close());
+			if (got === STALE) {
 				this.#doubt(rk, since);
-				throw error;
-			});
+				throw new Error(`the backend did not answer the evict within ${vary_evict.deadline} ms`);
+			}
+			ids = got;
 			if (id !== null && failed === null && (await this.#mark_now(mark)) === `r.${id}`)
 				failed =
 					prior === null
