@@ -3085,11 +3085,11 @@
 			"reason": "the route reader's query for one universal module's `load` export (its run is load_of_text over the file text, read through the query database, not replayable); run by packages/compiler/test/page-reads-build.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > timeout:0~41c41f",
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > enter > timeout:0~41c41f",
 			"reason": "a page lookup past its deadline: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > gone",
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > gone",
 			"reason": "a page lookup that found no place or whose request ended while it waited: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
@@ -3105,12 +3105,20 @@
 			"reason": "hands a page lookup's waiter its end: one call, constant work"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > timeout:0~b879a3",
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > enter > timeout:0~b879a3",
 			"reason": "a page load written off after 60 s: one warn line and one scope close, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > once:1~3a14fd",
+			"id": "packages/core/src/server/render-page.ts > Lookups > #stuck_miss > once:1~3a14fd",
 			"reason": "one warn line when every lookup place is held by a given-up load, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > #stuck_miss",
+			"reason": "the miss a page lookup gets when every lookup place is held by a given-up load: one warn call and one miss string, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > #gave_up",
+			"reason": "notes a page load as given up and, once every place is, closes the line of waiting lookups: one set add, one count check and, once, one scope close; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > get tag",
