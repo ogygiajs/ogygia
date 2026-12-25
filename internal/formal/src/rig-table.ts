@@ -112,10 +112,18 @@ export async function rig_rows(
 					(resolve, reject) => {
 						worker.once('message', resolve);
 						worker.once('error', reject);
+						worker.once('exit', (code) =>
+							reject(
+								new Error(
+									`rig-table: the worker drawing the plan of ${rig.name} ended (exit code ${code}) before it answered`
+								)
+							)
+						);
 						worker.postMessage({ id: at, name: rig.name });
 					}
 				);
 				worker.removeAllListeners('error');
+				worker.removeAllListeners('exit');
 				if (answer.plan === undefined)
 					throw new Error(`rig-table: the plan of ${rig.name} could not be drawn: ${answer.error}`);
 				rows[at] = rig_row(rig, answer.plan);
