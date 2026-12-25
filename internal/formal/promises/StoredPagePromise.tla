@@ -1,6 +1,6 @@
 ---- MODULE StoredPagePromise ----
 \* What postrender owes the requests for one stored page and the clears of it, from the
-\* postrender docs (apps/docs/src/content/docs/12-postrender: 04-invalidate, 07-debug), with no
+\* postrender docs (apps/docs/src/content/docs/12-postrender: 06-invalidate, 15-debug), with no
 \* mechanism. A request is answered with a version of the page: the stored copy, the render it
 \* joined, or its own render. A clear names the page: what it takes out is the page as it was
 \* before it.

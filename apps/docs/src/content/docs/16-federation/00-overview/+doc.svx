@@ -106,7 +106,7 @@ Module federation shares JavaScript modules between builds at runtime, which tie
 | [Mounting apps](/docs/federation/mounts) | `mount()` in a route table, status, head, redirects and forms, streamed mounts, canaries, and `mount.kit()`. |
 | [Exposing routes](/docs/federation/exposing) | `federate({ expose, base })`, what the exposed table gets, the fragment document and its limits. |
 | [Widgets and catalog](/docs/federation/widgets) | `federate({ widgets })`, props, the catalog, and typed stubs with `widgetStubs()`. |
-| [Visitor identity](/docs/federation/identity) | Which claims each kind of hop carries, `user(c)`, `c.visitor` on the far side, flag decisions and chains. |
+| [Visitor identity](/docs/federation/identity) | What a hop carries, `c.visitor` on the far side, carried varies and chains. |
 | [Cross-app thaw](/docs/federation/thaw) | How a publish or a deploy on one team clears other teams' stored pages: tags, notices, retries and chains. |
 | [Caching and failover](/docs/federation/caching) | The document cache, shared fetches, replicas, timeouts, what each failure shows, and tracing. |
 | [Foreign islands](/docs/federation/islands) | How a peer's islands wake on your page, code origins, CORS, and what crosses between builds. |
@@ -117,9 +117,9 @@ Module federation shares JavaScript modules between builds at runtime, which tie
 
 ## Integrations {#with-other-packages}
 
-- *[@ogygia/router](/docs/router/overview)* is what [`mount(peer)`](/docs/federation/mounts) plugs into: one table entry serves another team's app under your layouts, and the table's `c.visitor` is the identity it signs into each hop.
+- *[@ogygia/router](/docs/router/overview)* is what [`mount(peer)`](/docs/federation/mounts) plugs into: one table entry serves another team's app under your layouts, and each call to it is signed with the request's visitor.
 - *[@ogygia/postrender](/docs/postrender/overview)* stores pages that baked a static fragment like any other page. A publish or a deploy on the team that made the fragment clears them ([Cross-app thaw](/docs/federation/thaw)); mounted pages aren't cleared this way yet ([Stored pages](/docs/federation/mounts#stored-pages)). A deferred remote region keeps a stored page personal ([Stored pages](/docs/federation/remote-regions#stored-pages)).
-- *[@ogygia/flags](/docs/flags/overview)* decisions ride a mount's signed claims, so the visitor gets the same variant in every team's part of the page ([Routing and federation](/docs/flags/routing#federation)).
+- *[@ogygia/flags](/docs/flags/overview)*: when a peer lists a flag it reads, each call to it carries the shell's value in its signed claims, so the visitor gets the same variant in every team's part of the page ([Carried varies](/docs/federation/identity#carried-varies)).
 - *`@ogygia/federation/tools`* makes key pairs with [`mintKeys()`](/docs/federation/keys#make-a-key-pair), probes a peer's origin with `probePeer()`, and writes typed widget stubs with [`widgetStubs()`](/docs/federation/widgets#typed-stubs).
 
 ## Messages
@@ -134,6 +134,7 @@ Every message the package prints is a code with its own page. Each is explained 
 | [`federation_peer_answer_invalid`](/e/federation_peer_answer_invalid) | warning | [Caching and failover](/docs/federation/caching#failures) |
 | [`federation_peer_unreachable`](/e/federation_peer_unreachable) | warning | [Caching and failover](/docs/federation/caching#failures) |
 | [`federation_peer_read_dropped`](/e/federation_peer_read_dropped) | warning | [Caching and failover](/docs/federation/caching#failures) |
+| [`federation_read_undeclared`](/e/federation_read_undeclared) | warning (dev) | [Visitor identity](/docs/federation/identity#carried-varies) |
 | [`federation_thaw_notice_failed`](/e/federation_thaw_notice_failed) | warning | [Cross-app thaw](/docs/federation/thaw#delivery) |
 | [`federation_deploy_thaw_undelivered`](/e/federation_deploy_thaw_undelivered) | warning | [Cross-app thaw](/docs/federation/thaw#deploys) |
 | [`federation_mount_no_peer`](/e/federation_mount_no_peer) | error | [Mounting apps](/docs/federation/mounts#canaries-and-rollouts) |

@@ -6,15 +6,11 @@
  * loads/handlers Kit-shaped). `c.params` is typed from the route pattern.
  */
 import type { RequestEvent } from '@sveltejs/kit';
+import { visitor as core_visitor, type Visitor } from '@ogygia/core/server';
 import type { Simplify } from './view.ts';
 import { json_response, redirect_response, text_response } from './respond.ts';
 
-/** The visitor's identity — plain claims (`sub`, roles, whatever the app's session carries). A
- *  logged-out visitor has no `sub`: `anonymousVisitor()` gives `vid`, a random id from a cookie. */
-export type Visitor = Record<string, unknown> & { sub?: string; vid?: string };
-
-/** Signature-bound claims attached by the federation handle after verification (fragment federation). */
-const CLAIMS = Symbol.for('ogygia.claims');
+export type { Visitor };
 
 export interface Ctx<
 	P = Record<string, string | undefined>,
@@ -44,11 +40,9 @@ export interface Ctx<
 	setHeaders?: RequestEvent['setHeaders'];
 	/** @internal headers collected via setHeaders — the dispatcher merges them onto the response. */
 	collected_headers?: Map<string, string>;
-	/** WHO is this request? THE identity — derived ONCE. Precedence: signature-bound claims from
-	 *  an upstream shell (fragment federation — unforgeable, they arrived inside an Ed25519
-	 *  signature) → the table's `visitor` resolver (`routes(table, { visitor })`) → undefined.
-	 *  Everything downstream READS this instead of re-deriving: experiments stick on it, mounts
-	 *  sign it onward, loads personalize with it. */
+	/** Who the request is: core's `visitor(c)` from `ogygia/server` (the app's `visitor` option to
+	 *  `ogygia.handle()`, or a verified federation hop's claims). An observed read: a page that reads
+	 *  it varies per visitor. */
 	readonly visitor?: Visitor;
 	platform?: Readonly<RequestEvent['platform']>;
 	getClientAddress?: RequestEvent['getClientAddress'];
@@ -72,25 +66,15 @@ export function make_ctx(
 	request: Request,
 	event: RequestEvent | undefined,
 	href: (pattern: string, params?: Record<string, string | number>) => string,
-	routeId: string,
-	visitor_resolver?: (c: Ctx) => Visitor | undefined
+	routeId: string
 ): Ctx {
 	const search: Record<string, string> = {};
 	for (const [k, v] of url.searchParams) if (!(k in search)) search[k] = v;
 	const collected_headers = new Map<string, string>();
-	// lazy, memoized identity — endpoints that never ask never pay
-	let visitor_memo: Visitor | undefined;
-	let visitor_resolved = false;
 	const ctx: Ctx = {
 		collected_headers,
 		get visitor(): Visitor | undefined {
-			if (!visitor_resolved) {
-				visitor_resolved = true;
-				// signature-bound claims from an upstream shell win (they are PROOF, not config)
-				const claims = (request as unknown as Record<symbol, Visitor | undefined>)[CLAIMS];
-				visitor_memo = claims ?? visitor_resolver?.(ctx);
-			}
-			return visitor_memo;
+			return core_visitor(ctx);
 		},
 		params,
 		search,

@@ -1,7 +1,7 @@
 {
 	"name": "@ogygia/flags",
 	"version": "0.19.4",
-	"description": "Feature flags and A/B tests for ogygia: one flag() primitive, decided server-side, zero JS",
+	"description": "Feature flags and experiments for ogygia: decided on the server, noted as varies, recorded at the answer, counted at the view",
 	"keywords": [
 		"ab-testing",
 		"feature-flags",
@@ -26,54 +26,80 @@
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
+			"browser": "./dist/browser.js",
 			"default": "./dist/index.js"
 		},
-		"./openfeature": {
-			"types": "./dist/openfeature.d.ts",
-			"default": "./dist/openfeature.js"
+		"./pure": {
+			"types": "./dist/pure.d.ts",
+			"default": "./dist/pure.js"
+		},
+		"./testing": {
+			"types": "./dist/testing.d.ts",
+			"default": "./dist/testing.js"
 		},
 		"./vite": {
 			"types": "./dist/vite.d.ts",
 			"default": "./dist/vite.js"
 		},
+		"./devtools": {
+			"types": "./dist/devtools.d.ts",
+			"default": "./dist/devtools.js"
+		},
+		"./openfeature": {
+			"types": "./dist/openfeature.d.ts",
+			"default": "./dist/openfeature.js"
+		},
+		"./ofrep": {
+			"types": "./dist/ofrep.d.ts",
+			"default": "./dist/ofrep.js"
+		},
 		"./inventory": {
-			"types": "./dist/flag-inventory.d.ts",
-			"default": "./dist/flag-inventory.js"
+			"types": "./dist/inventory.d.ts",
+			"default": "./dist/inventory.js"
 		},
 		"./internal/messages": {
 			"types": "./dist/messages.d.ts",
 			"default": "./dist/messages.js"
-		},
-		"./internal/inventory": {
-			"types": "./dist/inventory.d.ts",
-			"default": "./dist/inventory.js"
 		}
 	},
 	"publishConfig": {
 		"exports": {
 			".": {
 				"types": "./dist/index.d.ts",
+				"browser": "./dist/browser.js",
 				"default": "./dist/index.js"
 			},
-			"./openfeature": {
-				"types": "./dist/openfeature.d.ts",
-				"default": "./dist/openfeature.js"
+			"./pure": {
+				"types": "./dist/pure.d.ts",
+				"default": "./dist/pure.js"
+			},
+			"./testing": {
+				"types": "./dist/testing.d.ts",
+				"default": "./dist/testing.js"
 			},
 			"./vite": {
 				"types": "./dist/vite.d.ts",
 				"default": "./dist/vite.js"
 			},
+			"./devtools": {
+				"types": "./dist/devtools.d.ts",
+				"default": "./dist/devtools.js"
+			},
+			"./openfeature": {
+				"types": "./dist/openfeature.d.ts",
+				"default": "./dist/openfeature.js"
+			},
+			"./ofrep": {
+				"types": "./dist/ofrep.d.ts",
+				"default": "./dist/ofrep.js"
+			},
 			"./inventory": {
-				"types": "./dist/flag-inventory.d.ts",
-				"default": "./dist/flag-inventory.js"
+				"types": "./dist/inventory.d.ts",
+				"default": "./dist/inventory.js"
 			},
 			"./internal/messages": {
 				"types": "./dist/messages.d.ts",
 				"default": "./dist/messages.js"
-			},
-			"./internal/inventory": {
-				"types": "./dist/inventory.d.ts",
-				"default": "./dist/inventory.js"
 			}
 		},
 		"access": "public"
@@ -85,14 +111,13 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@ogygia/machine": "workspace:^",
-		"esm-env": "catalog:",
-		"estree-walker": "catalog:"
+		"@ogygia/machine": "workspace:^"
 	},
 	"devDependencies": {
 		"@ogygia/compiler": "workspace:*",
 		"@ogygia/config": "workspace:*",
 		"@ogygia/core": "workspace:*",
+		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"ogygia-internal-macros": "workspace:*",
 		"svelte": "catalog:",
@@ -104,6 +129,12 @@
 	},
 	"peerDependencies": {
 		"@ogygia/compiler": "workspace:^",
-		"@ogygia/core": "workspace:^"
+		"@ogygia/core": "workspace:^",
+		"vitest": "catalog:peers"
+	},
+	"peerDependenciesMeta": {
+		"vitest": {
+			"optional": true
+		}
 	}
 }

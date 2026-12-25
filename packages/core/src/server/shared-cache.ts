@@ -30,16 +30,19 @@ export { RENEW_WINDOW_SEC };
  * The capability lifetime to mint with: prerender-grade for a stored page (prerender / postrender);
  * for an anonymous hole on a document shared caches keep for `shared` seconds, twice that (so the
  * window-aligned expiry still covers the whole cache life), capped at prerender-grade; else
- * `ttl`. A session-bound hole is never extended — its document is the visitor's own.
+ * `ttl`. A session-bound hole is never extended — its document is the visitor's own — and neither
+ * is one on a page that read a keyed vary (`keyed`): the verdict answers it `private` unless an
+ * edge proves its varies, so the app's `s-maxage` is no shared life.
  */
 export function mint_ttl_sec(o: {
 	stored: boolean;
 	session: string;
 	shared: number;
 	region_ttl: number;
+	keyed?: boolean;
 }): number {
 	if (o.stored) return PRERENDER_REGION_TTL_SEC;
-	if (o.session !== '' || o.shared <= 0) return o.region_ttl;
+	if (o.session !== '' || o.shared <= 0 || o.keyed === true) return o.region_ttl;
 	return Math.min(PRERENDER_REGION_TTL_SEC, Math.max(o.region_ttl, 2 * o.shared));
 }
 

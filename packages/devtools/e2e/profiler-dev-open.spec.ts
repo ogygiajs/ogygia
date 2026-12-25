@@ -22,7 +22,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => srv?.kill());
 
-test('the dev server opens what a build keeps shut: the profiler with no key, ?og-exp from an installed flags with no plugin, a short secret (#2697)', async ({
+test('the dev server opens what a build keeps shut: the profiler with no key, ?og-exp from an installed flags Node loads itself, a short secret (#2697)', async ({
 	request
 }) => {
 	const page = await request.get(`${base}/dev-flag`);

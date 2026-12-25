@@ -11,7 +11,8 @@
 		"compiler-stress": "node compiler-stress.ts",
 		"server-cost": "node server-cost.ts",
 		"client-boot": "node client-boot.ts",
-		"prop-contract": "node integration-prop-contract.ts"
+		"prop-contract": "node integration-prop-contract.ts",
+		"old-new": "node old-new.ts"
 	},
 	"devDependencies": {
 		"@ogygia/core": "workspace:*",

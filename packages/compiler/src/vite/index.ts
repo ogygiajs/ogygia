@@ -291,6 +291,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 		server_delta
 	} = resolve_options(options, DEFAULT_REGION_TTL_SEC, RENEW_WINDOW_SEC);
 	let devtools_effective = false;
+	let views_on = false;
 	let devtools_lazy = false;
 
 	const build_secret = crypto.randomBytes(32).toString('hex');
@@ -592,6 +593,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					listed_plugins = app_plugins.map((p) => p.name);
 					measure = resolved.measure;
 					devtools_effective = resolved.events !== false;
+					views_on = resolved.views;
 					devtools_lazy = resolved.events !== false && resolved.events.lazy;
 					page_importers = resolved.page_modules.importers;
 					page_files = resolved.page_modules.files.map(real_posix);
@@ -642,7 +644,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 							foreign_hydrate ||
 							kit_may_hydrate(route_files, kit.dirs.routes_dir),
 						version: OGYGIA_VERSION,
-						dev_server: env.command === 'serve'
+						dev_server: env.command === 'serve',
+						views: views_on,
+						route_config
 					};
 					return {
 						ssr: { noExternal: ['esm-env', ...OWN_PACKAGE_NAMES, ...declared_pkg_names] },

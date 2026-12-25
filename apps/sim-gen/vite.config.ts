@@ -3,7 +3,6 @@ import { definePlugin, ogygia } from 'ogygia/vite';
 import { federation } from '@ogygia/federation/vite';
 import { router } from '@ogygia/router/vite';
 import { flags } from '@ogygia/flags/vite';
-import { postrender } from '@ogygia/postrender/vite';
 import { datashake } from '@ogygia/datashake/vite';
 import { rewrite } from '@ogygia/rewrite/vite';
 import { defineConfig } from 'vite';
@@ -13,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 // THE SIMULATOR'S GENERATED APP (internal/sim/src/gen.ts writes its pages and regions from a seed).
 // The router is on (unless the seed drew it off), so a link followed is a client navigation, as in
 // most apps. Federation and the server router are there for a seed that draws a peer
-// (apps/sim-gen-peer): its widgets on the app's pages, its pages mounted under /peer. Postrender is there for a command that publishes
-// (`postrender.invalidate`, which a federated app announces to its peers), opt-in: no page is
-// stored unless it says so. The presets are for a hole whose render the server keeps (`maxAge` is a
+// (apps/sim-gen-peer): its widgets on the app's pages, its pages mounted under /peer. The page store
+// (src/hooks.server.ts, no Vite plugin) is there for a command that publishes (`store.evict`, which
+// a federated app announces to its peers), opt-in: no page is stored unless it says so. The presets are for a hole whose render the server keeps (`maxAge` is a
 // preset's option, never an inline one): `hole-<age>[-<fetch>]`.
 const presets = Object.fromEntries(
 	['2s', '30s'].flatMap((maxAge) =>
@@ -48,7 +47,6 @@ export default defineConfig({
 		router(),
 		// (a seed's flag: its reads reported, its exposures flushed at each request's end)
 		flags(),
-		postrender({ default: false }),
 		datashake(),
 		// (a seed's reshape pass: src/lib/gen/reshape.server.ts)
 		...(plan.reshape ? [rewrite()] : []),

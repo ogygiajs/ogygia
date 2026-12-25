@@ -1,0 +1,77 @@
+---
+title: Messages
+summary: Every error and warning @ogygia/flags can show you, grouped by when you'd see it. Each code links to a page with the cause and the fix.
+related:
+  - flags/reference/defaults
+  - flags/how-it-works
+---
+
+When flags throws or warns, the message starts with a code. Find it below, then follow the link for why it happens and what to do about it.
+
+## When an instance or member is declared
+
+These throw as the module that declares the flag loads, so the mistake shows up right away and points at the line that made it.
+
+| Code | When |
+| --- | --- |
+| [`flags_id_invalid`](/e/flags_id_invalid) | The instance `id` isn't `[a-z0-9-]`, up to 32 characters. |
+| [`flags_name_invalid`](/e/flags_name_invalid) | A name, namespace, variant, the `header` option, a weight or a percent breaks its rule; the message names the rule. |
+| [`flags_name_taken`](/e/flags_name_taken) | A name is declared twice on one instance. |
+| [`flags_adapter_name_taken`](/e/flags_adapter_name_taken) | Two adapters of one instance share a name. |
+| [`flags_adapter_read_request`](/e/flags_adapter_read_request) | An adapter says `request: false` but has a `when`, or a `needs` other than `'none'`. |
+| [`flags_secret_missing`](/e/flags_secret_missing) | `stored()` or `overrides()` got no defined secret. |
+| [`flags_layer_overlap`](/e/flags_layer_overlap) | Two experiments in one layer take the same lanes. |
+| [`flags_lanes_invalid`](/e/flags_lanes_invalid) | An experiment's lanes are empty or fall outside the layer. |
+| [`flags_identity_mixed`](/e/flags_identity_mixed) | An experiment in a layer buckets on a different identity than the layer does. |
+| [`flags_schedule_invalid`](/e/flags_schedule_invalid) | A schedule time doesn't parse, or its start isn't before its end. |
+| [`flags_member_unbuilt`](/e/flags_member_unbuilt) | A flag is declared in a module the flags plugin didn't find. |
+| [`flags_imported_in_browser`](/e/flags_imported_in_browser) | `@ogygia/flags` was imported in a browser bundle. |
+
+## When a request reads
+
+These come up while a request is being served. Errors throw. Warnings are logged, and the request carries on.
+
+| Code | Kind | When |
+| --- | --- | --- |
+| [`flags_not_wired`](/e/flags_not_wired) | error in dev, warning in production | An instance is read, but no handle lists its `owner`. Dev throws at every read. Production warns once per instance. |
+| [`flags_read_while_prerendering`](/e/flags_read_while_prerendering) | error | A flag is read in a prerendered page. |
+| [`flags_catalog_in_declaration`](/e/flags_catalog_in_declaration) | error | `catalog()` is awaited while a module that declares flags is still loading. |
+| [`flags_assign_invalid`](/e/flags_assign_invalid) | error | An assignment's spec is invalid. |
+| [`flags_assign_conflict`](/e/flags_assign_conflict) | error | One request reads two different assignments with the same name, or the name belongs to a declared flag. |
+| [`flags_record_cookie_unowned`](/e/flags_record_cookie_unowned) | error | A `record` set a cookie not in its adapter's `cookies`. |
+| [`flags_adapter_read_request`](/e/flags_adapter_read_request) | error in dev, warning in production | An adapter that says `request: false` read a cookie, the event, the URL or the identity. Dev throws, so the adapter gives no answer. Production warns once per adapter and decides that flag per visitor. |
+| [`flags_adapter_failed`](/e/flags_adapter_failed) | warning | An adapter threw, rejected, or returned something flags can't read as an answer. |
+| [`flags_adapter_timeout`](/e/flags_adapter_timeout) | warning | An adapter didn't answer within its timeout. |
+| [`flags_budget_spent`](/e/flags_budget_spent) | warning | The request's adapter `budget` ran out. |
+| [`flags_adapter_unknown_variant`](/e/flags_adapter_unknown_variant) | warning | An adapter answered a variant the flag doesn't declare. |
+| [`flags_holdout_ignored`](/e/flags_holdout_ignored) | warning | An adapter answered a treatment to a held-out visitor (dev). |
+| [`flags_trait_unprovided`](/e/flags_trait_unprovided) | warning | A context adapter returned a trait not in its `provides` (dev). |
+| [`flags_trait_invalid`](/e/flags_trait_invalid) | warning | A trait failed its schema. |
+| [`flags_value_invalid`](/e/flags_value_invalid) | warning | A payload failed its `value` schema. |
+| [`flags_cookie_forged`](/e/flags_cookie_forged) | warning | An `og-a` cookie no listed secret verifies. |
+| [`flags_cookie_full`](/e/flags_cookie_full) | warning | `og-a` was past its bounds and dropped its oldest entries. |
+| [`flags_qa_link_invalid`](/e/flags_qa_link_invalid) | warning | An override cookie or QA link has a bad signature or is past its time. |
+| [`flags_memo_full`](/e/flags_memo_full) | warning | More than 4096 decisions in one request. |
+| [`flags_read_after_end`](/e/flags_read_after_end) | warning | A read came after its request ended. |
+| [`flags_schedule_in_rule`](/e/flags_schedule_in_rule) | warning | On the dev server, a flag's `rule`, `target` or `eligible` gives a different answer at another `now`. |
+
+## After the request
+
+These come from work that runs once the response has gone, such as sending exposures.
+
+| Code | Kind | When |
+| --- | --- | --- |
+| [`flags_exposure_failed`](/e/flags_exposure_failed) | warning | A batch of events still failed after its retries, and was given up. |
+| [`flags_sample_ratio`](/e/flags_sample_ratio) | warning | An experiment's exposures are off its weights. |
+| [`flags_metrics_failed`](/e/flags_metrics_failed) | warning | The `metrics` sink threw. |
+| [`flags_change_unknown`](/e/flags_change_unknown) | warning | A `changes` stream named a flag the app doesn't declare (dev). |
+
+## From a check
+
+These come from the catalog and split checks, in dev or in CI ([Testing](/docs/flags/testing)).
+
+| Code | Kind | When |
+| --- | --- | --- |
+| [`flags_catalog_drift`](/e/flags_catalog_drift) | warning | `checkCatalogs` found that your declarations and a vendor's flags disagree. |
+| [`flags_split_moved`](/e/flags_split_moved) | warning | A change would move visitors who already have a variant, without a new `revision`. The dev server warns about it when it starts, comparing against `flags.catalog.json`, and `checkSplit` returns it. |
+| [`flags_metric_untracked`](/e/flags_metric_untracked) | warning | At the end of a dev session, a declared metric no `track` call named. |

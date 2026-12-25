@@ -1,0 +1,117 @@
+---
+title: A/B test on a cached page
+summary: 'Test a new hero headline on a page your CDN caches. The page is stored once per variant, the CDN picks the right copy for each visitor, and every view is counted.'
+related:
+  - flags/caching
+  - flags/experiments
+  - postrender/overview
+---
+
+Say your home page is served from a CDN and you want to test a bolder hero headline against the current one. You want three things at once. Every visitor sees their own variant every time, the page keeps coming from the CDN instead of your server, and your analytics counts every view.
+
+This recipe gets you all three with an experiment the CDN can decide on its own.
+
+## Declare a pure experiment
+
+Declare `hero` with two variants, split 50/50, and the metric you'll count:
+
+```ts title=src/lib/server/flags.ts
+import { env } from '$env/dynamic/private';
+import { defineFlags, overrides } from '@ogygia/flags';
+import { analytics } from './flags/analytics';
+
+export const flags = defineFlags({
+  id: 'main',
+  adapters: [overrides({ secret: env.FLAGS_SECRET }), analytics]
+});
+
+export const hero = flags.experiment('hero', {
+  variants: { control: 50, bold: 50 },
+  metrics: ['signup']
+});
+```
+
+`hero` has no `rule` and no `eligible`, it buckets by browser, and no adapter can answer it, since `analytics` only tracks. That makes it *pure*, and `hero.keep` is `'hash'`. A visitor's variant is just a hash of their browser id, `og-vid`, so there's no `og-a` cookie to write and the CDN can work out the variant itself.
+
+## Wire the page store
+
+Create a page store and list both it and the flags owner in your handle:
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+
+export const store = postrender({ fresh: { ttl: 600 } });
+```
+
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+import { flags } from '$lib/server/flags';
+import { store } from '$lib/server/postrender';
+
+export const handle = ogygia.handle({
+  vary: { owners: [flags.owner] },
+  postrender: store
+});
+```
+
+## Read it in the load
+
+Read `hero` in the page's load like any other flag:
+
+```ts title=src/routes/+page.server.ts
+import { flags, hero } from '$lib/server/flags';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+  const { hero: variant } = await flags.read(event, { hero });
+  return { variant };
+};
+```
+
+Here's what happens as visitors arrive:
+
+1. The first visitor who lands in `bold` gets a fresh render. The render read `flag@main:hero` as `bold`, so the page store keeps the copy under that value. The response's `og-vary` header carries the small program that decides `hero`.
+2. The next visitor in `bold` gets the stored copy. Before looking it up, the page store decides `hero` for them, which is only a hash and calls no adapter.
+3. If you list a CDN in `postrender({ edges })`, the CDN reads that program from `og-vary`, hashes each visitor's `og-vid` itself, and serves the right copy without asking your server. Two copies of the page, one per variant, serve everyone.
+4. Every view sends one exposure to `analytics`, whether your server or the CDN served it. Views the CDN served are counted from its logs.
+
+## Or keep the page whole
+
+If the test only changes one block, you don't need a copy of the whole page per variant. Put the block in a server island instead. The page reads no flag, so it's stored once for everyone, and only the island is stored per variant:
+
+```svelte title=src/routes/+page.svelte
+<script lang="ts">
+  import Hero from '$lib/Hero.svelte' with { render: 'deferred' };
+</script>
+
+<Hero />
+<!-- the rest of the page reads no flag: stored once for everyone -->
+```
+
+```svelte title=src/lib/Hero.svelte
+<script lang="ts">
+  import { requestEvent } from 'ogygia';
+  import { flags, hero } from '$lib/server/flags';
+
+  const { hero: variant } = await flags.read(requestEvent()!, { hero });
+</script>
+
+<h1 class={variant}>{variant === 'bold' ? 'Ship today.' : 'Everything you need'}</h1>
+```
+
+## Count a conversion
+
+When a visitor signs up, track the `signup` metric with the experiment it belongs to:
+
+```ts title=src/routes/signup/+page.server.ts
+import { flags, hero } from '$lib/server/flags';
+
+export const actions = {
+  default: async (event) => {
+    // … create the account
+    await flags.track(event, 'signup', { assignments: [hero] });
+  }
+};
+```
+
+To ramp the test later, raise `bold` and lower `control` by the same amount. That only moves visitors from `control` into `bold`, so nobody who saw `bold` goes back. Any other change to the split needs a new `revision` ([Ramps and revisions](/docs/flags/experiments#ramps-and-revisions)).

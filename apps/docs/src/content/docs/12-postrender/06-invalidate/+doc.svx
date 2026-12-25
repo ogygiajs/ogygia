@@ -1,0 +1,224 @@
+---
+title: Invalidation
+summary: 'Evict stored pages when their content changes, by path, prefix, host, data source, tag, vary, build or everything. Covers what an evict reaches, writes that clear their page, deploys, and pages that are rendering while you evict.'
+related:
+  - postrender/freshness
+  - core/vary-store
+  - postrender/recipes/cms-webhook
+---
+
+An editor publishes a fix to a blog post, and the stored page still shows the typo. You don't want to wait an hour for `ttl` to run out. You want the store to drop that page now, at origin and at every CDN, so the next visitor gets the new version.
+
+That's `store.evict()`:
+
+```ts title=src/routes/api/publish/+server.ts
+import { store } from '$lib/server/postrender';
+import type { RequestHandler } from './$types';
+
+export const POST: RequestHandler = async () => {
+  const out = await +++store.evict({ path: '/blog/hello' })+++;
+  // { resources: 3, failed: [] }
+  return new Response(null, { status: 204 });
+};
+```
+
+`evict` takes the pages out of the store and purges them at every CDN you configured. The next request renders them again and stores the new version.
+
+`evict` settles once origin has evicted, and it never rejects. `resources` counts the stored copies origin took out, so a page kept under three flag arms counts as three. `failed` lists what didn't evict, as `{ where, name, error }`, and each one is also logged with its message code. `where` is `'origin'` for your backend, or `'region'` for another region's backend when you pass `wait: 'regions'`.
+
+CDN purges and notices to other processes go out after `evict` settles. They're sent from outboxes that retry on their own. If one gives up, you get [`postrender_purge_failed`](/e/postrender_purge_failed).
+
+## Selectors
+
+You tell `evict` which pages to drop with a selector:
+
+| Selector | Evicts |
+| --- | --- |
+| `{ path, host? }` | One page, all its forms and every copy under every vary. |
+| `{ prefix, host? }` | Every page under a path prefix. |
+| `{ host }` | Every page of one host. |
+| `{ source, args }` | Every page whose render read that data. |
+| `{ tags }` | Every page carrying one of those tags. |
+| `{ varies }` | Every page that read one of those varies, such as an experiment that ended. |
+| `{ build }` | Every page a build stored. |
+| `'all'` | Everything this app stored. |
+
+Use one kind of selector per call. `{ path, source }` is a type error.
+
+### By path {#path}
+
+```ts
+await store.evict({ path: '/pricing' });
+await store.evict({ path: '/pricing', host: 'de.example.com' });
+```
+
+Paths are compared in one spelling. `%7E` becomes `~`, other escapes are upper case, and the trailing slash counts, so `/pricing/` and `/pricing` are two pages. Without `host`, the page is evicted on every host this app serves.
+
+A page with a listed query parameter has the same path. Evicting `/list` evicts `/list?page=2` too.
+
+### By prefix {#prefix}
+
+```ts
+await store.evict({ prefix: '/docs/' });
+```
+
+This evicts every page whose path starts with the prefix. At origin it's exact.
+
+At a CDN, every copy carries a tag for its prefix up to three segments deep (`PREFIX_TAG_DEPTH`), so those prefixes are purged by that tag. For a deeper prefix on a CDN without prefix purge, the store purges the tags of the pages origin still holds. A copy whose origin entry has already expired stays at the edge until its lifetime ends, and [`postrender_prefix_purge_partial`](/e/postrender_prefix_purge_partial) tells you so.
+
+### By host {#host}
+
+```ts
+await store.evict({ host: 'shop.example.com' });
+```
+
+### By data source {#sources}
+
+Some content shows up on many pages, like a promo banner, a price or the footer links. You can't list every page that shows it. Instead, declare the function that loads it as a *data source*:
+
+```ts title=src/lib/server/cms.ts
+export const getDoc = +++import.meta.og.source+++(async (slug: string) => {
+  const res = await fetch(`https://cms.example.com/docs/${slug}`);
+  return (await res.json()) as { title: string; html: string };
+});
+```
+
+Then evict by the function and its arguments when the CMS tells you something changed:
+
+```ts title=src/routes/api/publish/+server.ts
+import { error } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
+import { store } from '$lib/server/postrender';
+import { getDoc } from '$lib/server/cms';
+import type { RequestHandler } from './$types';
+
+export const POST: RequestHandler = async ({ request }) => {
+  if (request.headers.get('x-webhook-secret') !== env.WEBHOOK_SECRET) error(401);
+  const { slug } = (await request.json()) as { slug: string };
+  await store.evict({ +++source: getDoc, args: [slug]+++ });
+  return new Response(null, { status: 204 });
+};
+```
+
+`evict({ source: getDoc, args: ['promo'] })` reaches exactly the pages whose render called `getDoc('promo')`, at origin and at every edge. Each call of `getDoc` in a render leaves a receipt for that function and those arguments, and the stored page keeps it as a tag.
+
+The same evict also reaches the region render cache and every other store core keeps. A cached region that read the promo goes too.
+
+- Declare the source as `export const` at the top level of a module, as `export const name = import.meta.og.source(fn)` or `(fn, { key })`. Anything else fails the build ([`macro_source_misuse`](/e/macro_source_misuse)). It follows the [macro rules](/docs/macros/overview).
+- Evict with the declared function. `args` is typed from it, so a wrong argument is a type error.
+- Only renders that can be stored leave receipts. A call from a remote `command` or from a refused render isn't counted, and it doesn't need to be, since nothing from it is stored.
+
+#### Matching arguments {#source-args}
+
+Arguments match by value. `getDoc('promo')` matches `args: ['promo']`, and an object matches another with the same keys and values in any order.
+
+Sometimes the arguments carry more than what identifies the content. A product looked up in two currencies is still one product. Give the source a `key`, and `evict` runs the same `key` over its `args`:
+
+```ts title=src/lib/server/products.ts
+export const getProduct = import.meta.og.source(
+  async (q: { id: string; currency: string }) => {
+    const res = await fetch(`https://api.example.com/products/${q.id}?currency=${q.currency}`);
+    return (await res.json()) as { name: string; price: number };
+  },
+  { +++key: (q) => q.id+++ }
+);
+```
+
+`evict({ source: getProduct, args: [{ id: 'p1', currency: 'EUR' }] })` evicts every page that read product `p1`, in any currency.
+
+### By tag {#tags}
+
+```ts
+await store.evict({ tags: receipts }); // receipt tags a peer reported, `s:<source>:<args>`
+```
+
+Tags are how the store finds pages. There's one for a source's receipt, a resource, a prefix, a vary and a build. Evict by tag when you recorded a receipt somewhere else, such as a federated fragment's. Otherwise use `source`, which writes the tag for you.
+
+### By vary {#varies}
+
+```ts
+await store.evict({ varies: ['flag@main:hero'] });
+```
+
+This evicts every page that read the vary, under every value. Use it when an experiment ends or a flag's arms change, so the pages that showed it render again.
+
+### By build {#build}
+
+```ts
+await store.evict({ build: '1734567890' });
+```
+
+This evicts every page a build stored, by Kit's `version.name`. A deploy already does this for the previous build ([Deploys](#deploy)).
+
+### Everything {#all}
+
+```ts
+await store.evict('all');
+```
+
+This evicts every page this app (`name`) stored, at origin and at every edge. Another app sharing the backend or the CDN zone keeps its pages.
+
+## Where an evict goes {#where}
+
+One call reaches every place a copy might be, in this order:
+
+1. *Origin.* The backend drops the pages, and a render that began before the evict can't store its copy after it ([While a page renders](#while-rendering)).
+2. *Other processes.* With a `bus`, every process drops its in-memory tier ([Backends](/docs/postrender/stores#bus)).
+3. *Other regions.* Each backend in `regions` is evicted from an outbox that retries. With `wait: 'regions'`, `evict` settles once every region has evicted or given up ([Regions](/docs/postrender/stores#regions)).
+4. *Edges.* Each CDN is purged by tag, from an outbox that retries for up to ten minutes (`PURGE_POLICY`). The purge starts only after origin has evicted, so a refill can't read origin's old copy back. Each CDN is purged twice, once right away and again after its `settledMs`, which is its longest fill plus its purge delay. A fill that started before the first purge can't outlive the second.
+5. *Peers and owners.* Federation peers holding your fragment hear about it through core's `notify.invalidated`, and so do the plugins that keep views or thaws.
+
+Purges are batched to each CDN's API limits (`purge.maxPerCall`, `purge.ratePerSec`).
+
+## Writes clear their page {#posts}
+
+A visitor submits a form on a page, and the action changes what that page shows. Kit reruns the page's loads after an action, so the stored copy is now out of date.
+
+So a request that writes (`POST`, `PUT`, `PATCH`, `DELETE`) to a page or a router answer, and succeeds with a status below 400, evicts that page on its host before its answer goes out. The response waits for origin's evict, so the `GET` after the form's redirect gets the new page. The edge purge follows. The writer gets `og-fresh`, so their own edge skips its copy until the purge lands ([Read your own writes](/docs/postrender/freshness#read-your-writes)).
+
+An action that returns `fail()` answers 400 and changed nothing, so the page stays stored.
+
+A [remote function](/docs/data-state/remote-functions) `command` or `form` isn't a request for the page it was called from, so it evicts nothing. Call `store.evict()` in it for whatever it changed. `HEAD` and `OPTIONS` never evict.
+
+## While a page renders {#while-rendering}
+
+A page can be rendering when you evict it, and that render may have read the content from before the publish. Postrender doesn't store that render. It's sent to the visitor who asked for it, with `private, no-store`, and the requests that were waiting for it are let go to render the page again, together, once. That render is stored.
+
+Clearing takes the page out of the store and purges it at every CDN edge you configured, and the next request renders it again and stores the new version.
+
+## Deploys {#deploy}
+
+A new release ships new hashed assets, and the old ones may be gone. A page stored by the old build would point at files that no longer exist.
+
+So every stored page belongs to the build that rendered it (Kit's `version.name`), and a copy from another build is never served. When a server first starts with a new build, the page store:
+
+1. reads which build was there before, from the backend's metadata;
+2. writes down the previous build's pages, so `store.warm({ from: 'previous-build' })` can render them again;
+3. evicts the previous build at origin, and purges its tag (`og.b.<build>`) at every edge, right away and again after the deploy drain (`deployDrainMs`, ten minutes by default, never below a CDN's `settledMs`).
+
+Before a deploy evicts the previous build's pages, it writes down which pages they were, so `warm` renders them again for the new build.
+
+The previous build's copies are purged at every edge at once, and again after the deploy drain, so copies an old instance stored while it drained are gone too.
+
+To fill the store again, have your deploy pipeline call an endpoint once the new build answers:
+
+```ts title=src/routes/api/after-deploy/+server.ts
+import { error } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
+import { store } from '$lib/server/postrender';
+import type { RequestHandler } from './$types';
+
+export const POST: RequestHandler = async ({ request }) => {
+  if (request.headers.get('authorization') !== `Bearer ${env.DEPLOY_TOKEN}`) error(401);
+  const out = await +++store.warm({ from: 'previous-build', concurrency: 2 })+++;
+  return Response.json({ rendered: out.rendered, skipped: out.skipped.length });
+};
+```
+
+`warm` returns `{ rendered, skipped }`. It renders through the app's own server, which it learns from the first request this process answered. If you call it before any request, from Kit's `init` for example, it skips every path and gives the reason for each in `skipped`.
+
+It renders each path once, under no vary. The other variants of a page are stored by the requests that ask for them. The snapshot holds at most `SNAPSHOT_MAX_LEAVES` pages ([`postrender_snapshot_capped`](/e/postrender_snapshot_capped)). To render a list of your own, pass it: `warm({ from: ['/', '/pricing'] })`.
+
+## When nothing evicts {#ttl}
+
+Content that no source or webhook evicts is as stale as `ttl` allows, an hour by default. Lower `ttl` for that route ([Freshness](/docs/postrender/freshness)), or declare the data as a source and evict it when it changes.

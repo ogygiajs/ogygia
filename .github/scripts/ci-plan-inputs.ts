@@ -157,6 +157,29 @@ const BATCH_RIG_CODE: ReadonlySet<string> = new Set([
  *  runs that job too. */
 const HYDRATE_RIG_CODE: ReadonlySet<string> = new Set(['packages/core/src/runtime/schedule.ts']);
 
+/** The code the vary tree's rig (VaryTree) drives: the vary store, its commit and its plan. Its
+ *  walks from where each planted bug forks and its walks told apart run only in
+ *  `formal-vary-tree-rig`, which runs when `formal-rig` does, so a change to it runs that job too. */
+const VARY_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/core/src/server/vary-store.ts',
+	'packages/core/src/server/vary-commit.ts',
+	'packages/core/src/server/vary-plan.ts',
+	'packages/core/src/server/vary-key.ts'
+]);
+
+/** The code the request model's rigs (Vary, Verdict, View) and the cookie carry's (CookieCarry) drive: the owner registry, the read set, the cookie carry,
+ *  the answer path, the view and its ingest, and the hole endpoint a hole's view is taken in. Their walks from where each planted bug forks and their walks told apart run
+ *  only in `formal-rig`, so a change to it runs that job too. */
+const REQUEST_RIG_CODE: ReadonlySet<string> = new Set([
+	'packages/core/src/plugin/owners.ts',
+	'packages/core/src/plugin/reads.ts',
+	'packages/core/src/server/request-model.ts',
+	'packages/core/src/server/verdict.ts',
+	'packages/core/src/server/view.ts',
+	'packages/core/src/server/islands-endpoint.ts',
+	'packages/core/src/server/cookie-carry.ts'
+]);
+
 /** The code the page retry rig (PageRetry) drives: the retries of a page's holes. Its walks from
  *  where each planted bug forks and its walks told apart run only in `formal-rig`, so a change to it
  *  runs that job too. */
@@ -198,7 +221,7 @@ const ROUTER_RIG_CODE: ReadonlySet<string> = new Set([
 ]);
 
 /** The code the federation's rigs (PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint)
- *  drive (DeployThaw's store is postrender's own deploy check): their walks from where each planted bug forks, and the thaw, probe and endpoint rigs'
+ *  drive: their walks from where each planted bug forks, and the thaw, probe and endpoint rigs'
  *  walks told apart, run only in `formal-rig`, so a change to it runs that job too. */
 const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/federation/src/peer.ts',
@@ -208,9 +231,9 @@ const FEDERATION_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/federation/src/hop.ts',
 	'packages/federation/src/peer-probe.ts',
 	'packages/federation/src/tools.ts',
-	'packages/postrender/src/server.ts',
-	'packages/postrender/src/registry.ts',
-	'packages/postrender/src/memory-store.ts'
+	// (DeployThaw drives postrender's deploy check)
+	'packages/postrender/src/deploy.ts',
+	'packages/postrender/src/postrender.ts'
 ]);
 
 /** The code the devtools dock's rig (DevtoolsDock) drives: the launcher, the dock, its Page tab and
@@ -229,11 +252,20 @@ const DEVTOOLS_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/insights/src/page-insights.ts'
 ]);
 
-/** The code the flags' rig (FlagDecide) drives: its walks from where each planted bug forks and its
- *  walks told apart run only in `formal-rig`, so a change to it runs that job too. */
+/** The code the flags' rigs (BatchAsk, ExperimentFloor, StoredAssignment, FlagDecide,
+ *  FirstVisitRace; core's request model and postrender's edge walk are in their own sets) drive: their
+ *  walks from where each planted bug forks and their walks told apart run only in `formal-rig`, so a
+ *  change to it runs that job too. */
 const FLAGS_RIG_CODE: ReadonlySet<string> = new Set([
-	'packages/flags/src/index.ts',
-	'packages/flags/src/source-health.ts'
+	'packages/flags/src/session.ts',
+	'packages/flags/src/instance.ts',
+	'packages/flags/src/model.ts',
+	'packages/flags/src/pure-core.ts',
+	'packages/flags/src/pure.ts',
+	'packages/flags/src/stored.ts',
+	'packages/flags/src/overrides.ts',
+	'packages/flags/src/builtins.ts',
+	'packages/flags/src/testing.ts'
 ]);
 
 /** The code the image build end's rig (ImageBuildEnd) drives: its walks from where each planted bug
@@ -248,31 +280,39 @@ const CONTENT_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/content/src/factory.ts'
 ]);
 
-/** The code the stored page's and the tag index's rigs (StoredPage, TagIndex) drive: postrender's
- *  server half and every module of the package it loads, the Valkey and Workers KV stores, the tag
- *  index, and the fake server that stands in for the store's scripts. Their walks from where each
- *  planted bug forks and their walks told apart run only in `formal-rig`, so a change to it runs
- *  that job too. */
+/** The code postrender's rigs (EdgeWalk, KvsPublish, StoredPage, PageFresh, TagIndex) and core's
+ *  View rig drive: the edge walk, the key grammar, the wire formats, origin's side of the edge, the
+ *  purges, the KeyValueStore publisher, the Cloudflare half, the page store's lookup, write and
+ *  freshness over core's vary store, the log receiver with the record it reads, and the Valkey and
+ *  Workers KV backends' tag indexes with the keyspace fake they run on. Their walks
+ *  from where each planted bug forks and their walks told apart run only in `formal-rig`, so a
+ *  change to it runs that job too. */
 const POSTRENDER_RIG_CODE: ReadonlySet<string> = new Set([
-	'packages/postrender/src/server.ts',
-	'packages/postrender/src/registry.ts',
-	'packages/postrender/src/types.ts',
-	'packages/postrender/src/requests.ts',
-	'packages/postrender/src/key.ts',
-	'packages/postrender/src/observe.ts',
-	'packages/postrender/src/stitch.ts',
-	'packages/postrender/src/app.ts',
-	'packages/postrender/src/messages.ts',
-	'packages/postrender/src/memory-store.ts',
-	'packages/postrender/src/adapters/valkey.ts',
-	'packages/postrender/src/adapters/tag-index.ts',
-	'packages/postrender/src/adapters/cloudflare-kv.ts',
-	'packages/postrender/test/lua-fake.ts'
+	'packages/postrender/src/edge/walk.ts',
+	'packages/postrender/src/edge/key.ts',
+	'packages/postrender/src/edge/wire.ts',
+	'packages/postrender/src/edge/strip.ts',
+	'packages/postrender/src/edge/request.ts',
+	'packages/postrender/src/origin-edge.ts',
+	'packages/postrender/src/purge.ts',
+	'packages/postrender/src/tags.ts',
+	'packages/postrender/src/kvs.ts',
+	'packages/postrender/src/targets/kvs-limits.ts',
+	'packages/postrender/src/edge/cloudflare-half.ts',
+	'packages/postrender/src/postrender.ts',
+	'packages/postrender/src/page-backend.ts',
+	'packages/postrender/src/fresh.ts',
+	'packages/postrender/src/views.ts',
+	'packages/postrender/src/edge/record.ts',
+	'packages/postrender/src/backends/redis.ts',
+	'packages/postrender/src/backends/cloudflare-kv.ts',
+	'packages/postrender/test/redis-fake.ts'
 ]);
 
 /** The code the late stream's rig (LateStream) drives: the router's streamed page, the router that
  *  composes it (the model's `code`), and the core modules it calls that a walk runs (the late wire,
- *  the markup cuts, the escape, the request's cleanup report, the server's messages). Its walks from where each planted bug forks and its walks told apart run only in
+ *  the markup cuts, the escape, the request's cleanup report, the server's messages, the stream's
+ *  note in the answer's facts and the view taken at the request's end). Its walks from where each planted bug forks and its walks told apart run only in
  *  `formal-rig`, so a change to it runs that job too. */
 const LATE_STREAM_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/router/src/stream.ts',
@@ -282,15 +322,18 @@ const LATE_STREAM_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/core/src/messages/server.ts',
 	'packages/core/src/markup-walk.ts',
 	'packages/core/src/escape.ts',
-	'packages/core/src/plugin/request-scope.ts'
+	'packages/core/src/plugin/request-scope.ts',
+	'packages/core/src/plugin/facts.ts',
+	'packages/core/src/server/personal-response.ts',
+	'packages/core/src/server/view.ts'
 ]);
 
 /** The files the `formal-rig` job's walks check apart from the runtime (internal/notes/FORMAL.md):
  *  the formal area, the rigs themselves (their walks, the browser's and the server's, their
  *  fixtures, the setup that renders their server markup, the config that draws their plans), and
- *  the server rig's, the batch stream rig's, the hydrate drain rig's, the page retry rig's, the island code load rig's, the page lookup rig's, the router rig's, the devtools dock rig's, the
- *  federation rig's, the flags rig's, the image build end rig's, the content collection rig's, the
- *  stored page rig's, the tag index rig's and the late stream rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
+ *  the server rig's, the batch stream rig's, the hydrate drain rig's, the page retry rig's, the island code load rig's, the page lookup rig's, the vary tree rig's, the request model's rigs', the router rig's, the devtools dock rig's, the
+ *  federation rig's, the flags rig's, the image build end rig's, the content collection rig's,
+ *  postrender's rigs' and the late stream rig's code, and the machine primitives the machine rigs walk. A change to the rest of the browser runtime is
  *  walked by the rigs at their own sizes, in `check`, on every pull request; the long walks see it
  *  nightly. */
 function formal_rig_input(f: string): boolean {
@@ -304,6 +347,8 @@ function formal_rig_input(f: string): boolean {
 		PAGE_RETRY_RIG_CODE.has(f) ||
 		ISLAND_CODE_LOAD_RIG_CODE.has(f) ||
 		PAGE_LOOKUP_RIG_CODE.has(f) ||
+		VARY_RIG_CODE.has(f) ||
+		REQUEST_RIG_CODE.has(f) ||
 		ROUTER_RIG_CODE.has(f) ||
 		DEVTOOLS_RIG_CODE.has(f) ||
 		FEDERATION_RIG_CODE.has(f) ||

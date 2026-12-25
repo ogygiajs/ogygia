@@ -3,12 +3,15 @@ It breaks NewBuild.
 
 1. It starts.
      phase = "unchecked"
+     snap = "none"
      stage = "none"
      heard = "none"
      answers = 0
      marker = "this"
+     old = "kept"
      due = TRUE
      first = "this"
+     drain = FALSE
      warns = 0
      read = "unread"
      ids = 0

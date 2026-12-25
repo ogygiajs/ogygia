@@ -24,9 +24,10 @@
  * of this file (src beside dist, a dual install), and both must find the same owner.
  */
 import { noop, scope, slot as shared, type Scope } from '@ogygia/machine';
-import { current_request } from './facts.ts';
+import { current_request, facts_of, type RequestFacts } from './facts.ts';
 import { warn } from '../messages/server.ts';
-import { note_response_end } from '../server/rules.ts';
+import { note_response_end, note_scope_closed } from '../server/rules.ts';
+import { cut_render } from '../server/personal-response.ts';
 
 // the server's rules (../server/rules.ts): dev, and a build made with OGYGIA_RULES=1; folds out
 // of any other build
@@ -46,6 +47,7 @@ function entry_of(request: Request): Entry {
 	let entry = slot.by_request.get(request);
 	if (entry === undefined) {
 		const owner = scope();
+		if (RULES) owner.defer(() => note_scope_closed(request));
 		const signal = request.signal;
 		if (signal.aborted) owner.close();
 		else owner.on(signal, 'abort', () => end_request_scope(owner));
@@ -104,7 +106,7 @@ export function end_request_scope(owner: Scope): void {
  * returns, dropping the body (the same match as its respond: a `W/` prefix on the asked etag
  * ignored). Nobody reads or cancels such a body, so its end would never come.
  */
-function body_unread(request: Request, response: Response): boolean {
+export function body_unread(request: Request, response: Response): boolean {
 	if (request.method === 'HEAD') return true;
 	if (response.status !== 200) return false;
 	const etag = response.headers.get('etag');
@@ -122,7 +124,14 @@ function body_unread(request: Request, response: Response): boolean {
  */
 export function own_response(owner: Scope, response: Response, request: Request): Response {
 	const body = response.body;
+	const ended = (how: NonNullable<RequestFacts['ended']>) => {
+		const facts = facts_of(request);
+		if (facts.ended !== null) return;
+		facts.ended = how;
+		if (how === 'cancelled' && facts.streamed) cut_render(facts, 'stream_left');
+	};
 	if (body === null || owner.closed) {
+		ended(body === null ? 'body' : 'cancelled');
 		end_request_scope(owner);
 		if (RULES) note_response_end(owner);
 		return response;
@@ -130,13 +139,17 @@ export function own_response(owner: Scope, response: Response, request: Request)
 	if (body_unread(request, response)) {
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the body is dropped unread, so a failed cancel has nothing to stop
 		body.cancel().catch(noop);
+		ended('unread');
 		end_request_scope(owner);
 		if (RULES) note_response_end(owner);
 		return response;
 	}
 	const reader = body.getReader();
-	// oxlint-disable-next-line ogygia/no-silent-failures -- the request ended; a failed cancel of its body has nothing left to stop
-	owner.defer(() => void reader.cancel().catch(noop));
+	owner.defer(() => {
+		ended('cancelled');
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the request ended; a failed cancel of its body has nothing left to stop
+		void reader.cancel().catch(noop);
+	});
 	const carried = new ReadableStream<Uint8Array>(
 		{
 			async pull(controller) {
@@ -144,18 +157,21 @@ export function own_response(owner: Scope, response: Response, request: Request)
 				try {
 					step = await reader.read();
 				} catch (error) {
+					ended('cancelled');
 					end_request_scope(owner);
 					if (RULES) note_response_end(owner);
 					controller.error(error);
 					return;
 				}
 				if (step.done) {
+					ended('body');
 					controller.close();
 					end_request_scope(owner);
 					if (RULES) note_response_end(owner);
 				} else controller.enqueue(step.value);
 			},
 			cancel() {
+				ended('cancelled');
 				end_request_scope(owner);
 				if (RULES) note_response_end(owner);
 			}

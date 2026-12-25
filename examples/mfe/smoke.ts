@@ -91,7 +91,7 @@ const check = (label, ok, detail = '') => {
 	});
 	const html = await res.text();
 	check('mount: cms home under shell chrome', html.includes('data-testid="cms-home"'));
-	check('identity: c.visitor reached the cms', html.includes('salut puru'));
+	check('identity: c.visitor reached the cms', html.includes('salut demo'));
 	check(
 		'trace: shell trace-id reaches dash 2 hops deep',
 		html.includes(`data-dash-trace="${trace_id}"`)
@@ -120,7 +120,7 @@ const check = (label, ok, detail = '') => {
 	const res = await fetch(`${SHELL}/cms-kit/`);
 	const html = await res.text();
 	check('kitMount: cms home through a plain Kit catchall', html.includes('data-testid="cms-home"'));
-	check('kitMount: identity flows (session claims signed in)', html.includes('salut puru'));
+	check('kitMount: identity flows (session claims signed in)', html.includes('salut demo'));
 	const miss = await fetch(`${SHELL}/cms-kit/definitely-missing-page`);
 	check(
 		'kitMount: upstream 404 → Kit error(404), right status',
@@ -129,7 +129,7 @@ const check = (label, ok, detail = '') => {
 	);
 }
 
-// 3) experiments: sticky assignment auto-carried into the mounted app + QA override
+// 3) experiments: the shell's sticky arm carried into the mounted app + QA override
 {
 	const read_stamp = async (q = '') => {
 		const html = await (await fetch(`${SHELL}/cms/lab${q}`)).text();
@@ -137,12 +137,16 @@ const check = (label, ok, detail = '') => {
 	};
 	const a = await read_stamp();
 	const b = await read_stamp();
-	check('experiment: assigned + carried through the mount', !!a && a.startsWith('csr-mode:'), a);
-	check('experiment: sticky across requests', a === b, `${a} vs ${b}`);
-	const forced = await read_stamp('?og-exp=csr-mode:static');
 	check(
-		'experiment: ?og-exp override rides the signed claims',
-		forced === 'csr-mode:static',
+		'experiment: assigned + carried through the mount',
+		!!a && a.startsWith('@corp/contracts/csr-mode:'),
+		a
+	);
+	check('experiment: sticky across requests', a === b, `${a} vs ${b}`);
+	const forced = await read_stamp('?og-exp=@corp/contracts/csr-mode:static');
+	check(
+		'experiment: ?og-exp override rides the mount to the cms',
+		forced === '@corp/contracts/csr-mode:static',
 		forced
 	);
 }

@@ -1,0 +1,27 @@
+ThawNotices, with the planted bug thaw_answered_on_failed_evict: the peer's invalidate hook swallows its origin evict's failure: the peer answers 200 and keeps the notice's id, nothing was cleared, and the sender never tries it again
+It breaks TookMeansApplied.
+
+1. It starts.
+     said = [p1 |-> 0, p2 |-> 0]
+     how = [p1 |-> "none", p2 |-> "none"]
+     applied = [p1 |-> 0, p2 |-> 0]
+     kept = [p1 |-> FALSE, p2 |-> FALSE]
+     send = [p1 |-> "none", p2 |-> "none"]
+     published = FALSE
+     answered = FALSE
+     named = {}
+     tries = [p1 |-> 0, p2 |-> 0]
+2. Publish.
+     send: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     published: FALSE
+       -> TRUE
+     tries: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 1]
+3. Owed by.
+     how: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "took", p2 |-> "none"]
+     kept: [p1 |-> FALSE, p2 |-> FALSE]
+       -> [p1 |-> TRUE, p2 |-> FALSE]
+     send: [p1 |-> "out", p2 |-> "out"]
+       -> [p1 |-> "took", p2 |-> "out"]

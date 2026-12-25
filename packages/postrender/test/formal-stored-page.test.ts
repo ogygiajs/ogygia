@@ -1,10 +1,18 @@
-import { expect, it, vi } from 'vitest';
-import { NAME, rig_plan, walks, type Plan } from './formal-stored-page-rig.ts';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import {
+	NAME,
+	rig_plan,
+	rig_setup,
+	rig_teardown,
+	walks,
+	type Plan
+} from './formal-stored-page-rig.ts';
 
-vi.mock('$app/env', () => ({ building: false, dev: false, version: 'test' }));
+beforeAll(rig_setup);
+afterAll(rig_teardown);
 
-it('the real server half takes every step of the design StoredPage at the rig’s sizes, compared with the design after each', async () => {
+it('the page store’s lookup and write over core’s vary store take every step of the design StoredPage at the rig’s sizes, compared with the design after each', async () => {
 	const plan = rig_plan(NAME) as unknown as Plan;
 	expect(plan.walks.length).toBeGreaterThan(0);
 	expect(await walks(plan, true)).toEqual([]);
-}, 120_000);
+}, 600_000);

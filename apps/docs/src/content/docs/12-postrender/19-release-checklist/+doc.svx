@@ -1,0 +1,68 @@
+---
+title: Release checklist
+summary: 'The vendor facts the page store relies on that no test in CI can prove. Each one stays unverified until someone checks it against a real CDN or store before a release.'
+related:
+  - postrender/testing
+  - postrender/edges
+  - postrender/stores
+---
+
+The emulator and the conformance kits behave the way each vendor's docs say the real thing does. Some of what the page store relies on, though, you can only see on the real platform. Each line below stays unverified until someone checks it there before a release, with [`store.probe()`](/docs/postrender/debug#probe) and the platform's own tools.
+
+A target whose lines haven't passed may refuse its grants ([`postrender_target_unverified`](/e/postrender_target_unverified)). The other targets ship with these lines listed as limits.
+
+## Cloudflare {#cloudflare}
+
+- A Worker's `fetch()` to a proxied origin hostname in the same zone presents the zone-level Authenticated Origin Pulls certificate.
+- A WAF custom rule on `cf.worker.upstream_zone` blocks another zone's Worker from reaching origin.
+- The zone API fields the check reads: the Authenticated Origin Pulls settings and certificates, Worker routes, the WAF ruleset, and the Logpush job's sample rate and fields.
+- Purge latency. Cloudflare states no bound; the target assumes 5 seconds.
+- A `Cache-Tag` on a Cache API put is purged by tag in every data center.
+- The request budget (Free's 50 Cache API calls and fetches) holds on a real Free zone with four stitched holes.
+- A `waitUntil` registered during the handler and resolved from the body's flush or cancel keeps the invocation alive for its puts, and every body the runtime drops gets its `cancel` called.
+- A Worker's `console.log` record appears once per request in Workers Trace Events, including a line written in a body's `cancel` step after the client left.
+- Whether Workers Trace Events has a per-line limit below 2,000 characters.
+- The Workers Trace Events field names the receiver reads (`Logs[].Message`, `ClientRequestSource`).
+- The ESI parser on real traffic.
+- `workers.dev` has no Cache API, and the Worker keeps nothing there.
+- Workers Cache only: `request.cf.tlsClientAuth` on a purge hostname with mTLS, whether a certificate from another CA verifies there, `ctx.cache.purge`'s scope, and whether the zone purge API reaches Workers Cache. Until these pass, the [Workers Cache target](/docs/postrender/cdns/workers-cache) isn't shipped.
+
+## CloudFront {#cloudfront}
+
+- Origin mTLS against a real origin, and the `OriginMtlsConfig` and `ResponseCompletionTimeout` fields the check reads.
+- The distribution check against a real distribution.
+- A tag invalidation's wire spelling, a `#<tag>` path item.
+- A wildcard invalidation reaches every `og-key` variant of a path.
+- The KeyValueStore endpoint, `<account>.cloudfront-kvs.global.api.aws`, with SigV4A `UpdateKeys` and `If-Match`.
+- `DescribeKeyValueStore`'s size field, `TotalSizeInBytes`.
+- `ListKeys` by prefix.
+- The per-invocation KeyValueStore read limit behind `CLOUDFRONT_MAX_WALK`.
+- Viewer-response sees the request function's `og-set`. Until it does, `CLOUDFRONT_MINTS` stays `false` and the function mints no `og-vid`.
+- `cf.logCustomData` records arrive in real-time logs at 100% sampling, and the result type of a stale-if-error serve.
+- Whether browsers send `Sec-Purpose` to a CloudFront hostname.
+- CloudFront's handling of `Vary`.
+
+## Akamai {#akamai}
+
+- MTLS Edge Server to Origin with a Keystore certificate, and Keystore on the account.
+- The EdgeWorker runs on every path to the proved origin.
+- `cacheKey.includeVariable('PMUSER_OG_KEY')` keys objects.
+- A tag purge reaches objects keyed by that variable. Until it does, pass `cpCode`, which `evict('all')` and the build purge also purge.
+- `Edge-Control` syntax (`max-age=` and `dca=esi` in one value) and its precedence over `cache-control: private`.
+- Removing the `Vary` header before caching (a second request is a hit).
+- The origin timeout times retries behind `akamai({ maxFillMs })`.
+- `setVariable` past 1,024 characters throws or truncates. `MAX_KEY_CHARS` keeps keys under it.
+- The node path refuses client requests that aren't EdgeWorker sub-requests.
+- The cookie header is writable in `onClientRequest`, and the `pass-set-cookie-policy`.
+- The EdgeWorker's query rewrite. Until it passes, stripped parameters are left out of the key but still forwarded.
+- A `PMUSER_OG_VIEW` record appears in a DataStream 2 custom field at 100% sampling with no cookie field, and the DataStream field names the receiver reads (`reqId`, `cacheStatus`, `reqPath`, `reqHost`, `statusCode`, `UA`, `reqTimeSec`, `customField`).
+- Whether EdgeWorkers log lines carry the request id.
+- EdgeWorkers on ESI fragments, and the cookies they see.
+
+## Store backends {#backends}
+
+- Whether an Upstash global database runs a script atomically across its regions. Until it does, `upstash({ global })` declares no atomic compare.
+- Upstash's largest request on each paid plan. The default `maxValueBytes`, 1 MB, is the free plan's.
+- The Valkey and Upstash error replies taken as "not written" (`OOM`, `READONLY`, `NOSCRIPT`, `NOPERM`, `BUSY`, `MASTERDOWN`, `LOADING`, `MISCONF`) all come before the script's write.
+- A Workers KV 429 on a put comes only from the one-write-per-second-per-key limit, never from an account-wide limit. The backend reads it as "another writer won". An account-wide 429 would be a fault instead.
+- A Workers KV `delete` counts toward the same-key write rate.

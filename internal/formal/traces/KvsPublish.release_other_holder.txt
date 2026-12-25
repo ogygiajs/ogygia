@@ -1,0 +1,80 @@
+KvsPublish, with the planted bug release_other_holder: the release deletes the lease whoever holds it, so a process whose lease ran out deletes the next holder's, and a third take writes beside it
+It breaks OneWriterWhileLeased.
+
+1. It starts.
+     proc = [p1 |-> "idle", p2 |-> "idle"]
+     slot2 = "n2"
+     fresh = [p1 |-> FALSE, p2 |-> FALSE]
+     truth = "v"
+     out = [p1 |-> <<>>, p2 |-> <<>>]
+     shown = FALSE
+     kvs = [ptr |-> "b1", n1 |-> "none", n2 |-> "none"]
+     pub2 = {}
+     lease = "none"
+     other = FALSE
+     build = "b1"
+     acked = {}
+     drained = FALSE
+     held = [p1 |-> "none", p2 |-> "none"]
+     waned = FALSE
+     safe = [p1 |-> FALSE, p2 |-> FALSE]
+2. Req.
+     out: [p1 |-> <<>>, p2 |-> <<>>]
+       -> [p1 |-> <<>>, p2 |-> <<[key |-> "n1", val |-> "v", b |-> "b1"]>>]
+     shown: FALSE
+       -> TRUE
+3. Deploy.
+     out: [p1 |-> <<>>, p2 |-> <<[key |-> "n1", val |-> "v", b |-> "b1"]>>]
+       -> [p1 |-> <<[key |-> "n2", val |-> "v", b |-> "b2"], [key |-> "ptr", val |-> "b2", b |-> "b2"]>>, p2 |-> <<[key |-> "n1", val |-> "v", b |-> "b1"]>>]
+     build: "b1"
+       -> "b2"
+4. Owed by.
+     proc: [p1 |-> "idle", p2 |-> "idle"]
+       -> [p1 |-> "has", p2 |-> "idle"]
+     lease: "none"
+       -> "p1"
+     held: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "long", p2 |-> "none"]
+5. Wanes.
+     held: [p1 |-> "long", p2 |-> "none"]
+       -> [p1 |-> "short", p2 |-> "none"]
+     waned: FALSE
+       -> TRUE
+6. Expires.
+     lease: "p1"
+       -> "none"
+7. Owed by.
+     proc: [p1 |-> "has", p2 |-> "idle"]
+       -> [p1 |-> "has", p2 |-> "has"]
+     lease: "none"
+       -> "p2"
+     held: [p1 |-> "short", p2 |-> "none"]
+       -> [p1 |-> "short", p2 |-> "long"]
+8. Owed by.
+     proc: [p1 |-> "has", p2 |-> "has"]
+       -> [p1 |-> "idle", p2 |-> "has"]
+     lease: "p2"
+       -> "none"
+     held: [p1 |-> "short", p2 |-> "long"]
+       -> [p1 |-> "none", p2 |-> "long"]
+9. Owed by.
+     proc: [p1 |-> "idle", p2 |-> "has"]
+       -> [p1 |-> "has", p2 |-> "has"]
+     lease: "none"
+       -> "p1"
+     held: [p1 |-> "none", p2 |-> "long"]
+       -> [p1 |-> "long", p2 |-> "long"]
+10. Owed by.
+     proc: [p1 |-> "has", p2 |-> "has"]
+       -> [p1 |-> "sending", p2 |-> "has"]
+     fresh: [p1 |-> FALSE, p2 |-> FALSE]
+       -> [p1 |-> TRUE, p2 |-> FALSE]
+     safe: [p1 |-> FALSE, p2 |-> FALSE]
+       -> [p1 |-> TRUE, p2 |-> FALSE]
+11. Owed by.
+     proc: [p1 |-> "sending", p2 |-> "has"]
+       -> [p1 |-> "sending", p2 |-> "sending"]
+     fresh: [p1 |-> TRUE, p2 |-> FALSE]
+       -> [p1 |-> TRUE, p2 |-> TRUE]
+     safe: [p1 |-> TRUE, p2 |-> FALSE]
+       -> [p1 |-> TRUE, p2 |-> TRUE]

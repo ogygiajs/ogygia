@@ -124,3 +124,28 @@ bench(
 		setup: () => ({ all: paths(10) })
 	}
 );
+
+// (a cache keyed on a header the edge function sets, and one that refuses to store a varied answer)
+async function keyed(all: string[]): Promise<number> {
+	const keyed_cdn = new FakeCdn('cloudfront', { now: () => 0 });
+	const refusing = new FakeCdn('akamai', { now: () => 0 });
+	const origin: Origin = async () =>
+		page({
+			'cache-control': 'public, s-maxage=60',
+			'edge-control': 'max-age=60',
+			vary: 'Accept-Language, Accept-Encoding'
+		});
+	let served = 0;
+	for (const key of ['n.%2F&exp%3Ahero;x1=wide', 'n.%2F&exp%3Ahero;x1=tall'])
+		for (const path of all) {
+			served += (await keyed_cdn.fetch(get(path, { 'og-key': key }), origin)).status;
+			served += (await refusing.fetch(get(path), origin)).status;
+		}
+	return served + keyed_cdn.hits + refusing.misses;
+}
+
+bench(
+	'fake cdn: twenty pages through a cache keyed on og-key and one that refuses a varied answer',
+	({ all }) => keyed(all),
+	{ setup: () => ({ all: paths(20) }) }
+);

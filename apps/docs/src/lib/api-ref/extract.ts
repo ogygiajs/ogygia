@@ -264,6 +264,7 @@ export async function extractModule(moduleId: string, stamp: DistStamp): Promise
 			const full = stripDeclare(decl.getText());
 			text = `${full.slice(0, full.indexOf('{')).trim()} {/*…*/}`;
 			const container = decl as import('typescript').InterfaceDeclaration;
+			const overloads = new Map<string, { member: ApiMember; texts: string[] }>();
 			for (const m of container.members) {
 				if (
 					ts.isConstructorDeclaration(m) &&
@@ -276,8 +277,19 @@ export async function extractModule(moduleId: string, stamp: DistStamp): Promise
 				if (!name || name.startsWith('__') || name.startsWith('#')) continue;
 				const msym = (m as unknown as { symbol?: import('typescript').Symbol }).symbol;
 				const mdoc = msym ? ts.displayPartsToString(msym.getDocumentationComment(checker)) : '';
-				members.push({ name, text: stripJsdoc(stripDeclare(m.getText())), doc: mdoc });
+				const mtext = stripJsdoc(stripDeclare(m.getText()));
+				// (a method's overloads are one member: one heading, their signatures together)
+				const same = overloads.get(name);
+				if (same) {
+					same.texts.push(mtext);
+					if (!same.member.doc) same.member.doc = mdoc;
+					continue;
+				}
+				const member: ApiMember = { name, text: mtext, doc: mdoc };
+				overloads.set(name, { member, texts: [mtext] });
+				members.push(member);
 			}
+			for (const { member, texts } of overloads.values()) member.text = texts.join('\n');
 		} else if (kind === 'function') {
 			text = decls
 				.filter((d) => ts.isFunctionDeclaration(d) || ts.isVariableDeclaration(d))

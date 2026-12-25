@@ -148,6 +148,20 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/src/runtime/schedule.ts',
 		'packages/core/test/formal-hydrate-drain-rig.ts',
 		'packages/core/test/formal-hydrate-drain-apart.test.ts',
+		'packages/core/src/server/vary-store.ts',
+		'packages/core/src/server/vary-commit.ts',
+		'packages/core/test/formal-vary-tree-rig.ts',
+		'packages/core/test/formal-vary-tree-apart.test.ts',
+		'packages/core/src/plugin/owners.ts',
+		'packages/core/src/plugin/reads.ts',
+		'packages/core/src/server/request-model.ts',
+		'packages/core/src/server/verdict.ts',
+		'packages/core/src/server/view.ts',
+		'packages/core/src/server/islands-endpoint.ts',
+		'packages/core/test/formal-view-rig.ts',
+		'packages/core/test/formal-view-apart.test.ts',
+		'packages/core/test/formal-vary-rig.ts',
+		'packages/core/test/formal-verdict-apart.test.ts',
 		'packages/core/src/runtime/hole-retries.ts',
 		'packages/core/test/formal-page-retry-rig.ts',
 		'packages/core/test/formal-page-retry-apart.test.ts',
@@ -159,8 +173,20 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/src/server/page-facts.ts',
 		'packages/core/test/formal-page-lookup-rig.ts',
 		'packages/core/test/formal-page-lookup-apart.test.ts',
-		'packages/flags/src/index.ts',
-		'packages/flags/src/source-health.ts',
+		'packages/flags/src/session.ts',
+		'packages/flags/src/instance.ts',
+		'packages/flags/test/formal-batch-ask-rig.ts',
+		'packages/flags/test/formal-batch-ask-apart.test.ts',
+		'packages/flags/src/model.ts',
+		'packages/flags/src/pure-core.ts',
+		'packages/flags/src/pure.ts',
+		'packages/flags/src/stored.ts',
+		'packages/flags/src/overrides.ts',
+		'packages/flags/src/builtins.ts',
+		'packages/flags/src/testing.ts',
+		'packages/flags/test/formal-experiment-floor-rig.ts',
+		'packages/flags/test/formal-first-visit-race-rig.ts',
+		'packages/flags/test/formal-stored-assignment-forks.test.ts',
 		'packages/flags/test/formal-flag-decide-rig.ts',
 		'packages/flags/test/formal-flag-decide-apart.test.ts',
 		'packages/flags/vitest.config.ts',
@@ -173,14 +199,23 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/content/test/formal-content-collection-rig.ts',
 		'packages/content/test/formal-content-collection-apart.test.ts',
 		'packages/content/vitest.config.ts',
-		'packages/postrender/src/requests.ts',
-		'packages/postrender/src/types.ts',
+		'packages/postrender/src/edge/walk.ts',
+		'packages/postrender/src/kvs.ts',
+		'packages/postrender/src/edge/cloudflare-half.ts',
+		'packages/postrender/test/formal-edge-walk-rig.ts',
+		'packages/postrender/test/formal-page-fresh-rig.ts',
+		'packages/postrender/test/formal-page-fresh-apart.test.ts',
+		'packages/postrender/src/fresh.ts',
+		'packages/postrender/src/views.ts',
+		'packages/postrender/src/edge/record.ts',
+		'packages/postrender/test/formal-kvs-publish-apart.test.ts',
+		'packages/postrender/src/page-backend.ts',
 		'packages/postrender/test/formal-stored-page-rig.ts',
 		'packages/postrender/test/formal-stored-page-apart.test.ts',
-		'packages/postrender/src/adapters/valkey.ts',
-		'packages/postrender/src/adapters/tag-index.ts',
-		'packages/postrender/src/adapters/cloudflare-kv.ts',
-		'packages/postrender/test/lua-fake.ts',
+		'packages/postrender/src/backends/redis.ts',
+		'packages/postrender/src/backends/cloudflare-kv.ts',
+		'packages/postrender/test/redis-fake.ts',
+		'packages/postrender/test/formal-tag-index-forks.test.ts',
 		'packages/postrender/test/formal-tag-index-rig.ts',
 		'packages/postrender/test/formal-tag-index-apart.test.ts',
 		'packages/postrender/vitest.config.ts',
@@ -260,9 +295,9 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/federation/test/formal-thaw-notices-rig.ts',
 		'packages/federation/test/formal-thaw-notices-apart.test.ts',
 		'packages/federation/test/formal-deploy-thaw-forks.test.ts',
+		'packages/postrender/src/deploy.ts',
+		'packages/postrender/src/postrender.ts',
 		'packages/federation/src/peer-probe.ts',
-		'packages/postrender/src/server.ts',
-		'packages/postrender/src/memory-store.ts',
 		'packages/federation/test/formal-peer-probe-rig.ts',
 		'packages/federation/test/formal-peer-endpoint-apart.test.ts',
 		'packages/federation/vitest.config.ts',
@@ -317,6 +352,25 @@ function needs_of(job: string): string[] {
 test('the formal rig waits for check, so check takes the runners first, and ci ok waits for the formal rig', () => {
 	assert.ok(needs_of('formal-rig').includes('check'));
 	assert.ok(needs_of('ci-ok').includes('formal-rig'));
+});
+
+test('the vary tree rig runs in its own job whenever the formal rig runs, with no browser, and ci ok waits for it', () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const job_of = (name: string) => {
+		const at = yml.indexOf(`\n  ${name}:\n`);
+		assert.ok(at >= 0, `e2e.yml has a ${name} job`);
+		const end = yml.slice(at + 1).search(/\n\n {2}(#|[\w-]+:\n)/);
+		return yml.slice(at, end < 0 ? undefined : at + 1 + end);
+	};
+	const rig = job_of('formal-rig');
+	const vary = job_of('formal-vary-tree-rig');
+	assert.deepEqual(needs_of('formal-vary-tree-rig'), needs_of('formal-rig'));
+	const if_of = (job: string) => /\n {4}if: (.*)\n/.exec(job)?.[1];
+	assert.equal(if_of(vary), if_of(rig));
+	assert.ok(vary.includes('formal-vary-tree-forks.test.ts formal-vary-tree-apart.test.ts'));
+	assert.ok(!rig.includes('formal-vary-tree-'), 'the formal rig no longer walks the vary tree');
+	assert.ok(!vary.includes('playwright'), 'the vary tree rig needs no browser');
+	assert.ok(needs_of('ci-ok').includes('formal-vary-tree-rig'));
 });
 
 test("the formal models and the runner's tests run in CI side by side, ci ok waits for both, and a red formal job is never hidden by check's remembered pass", () => {

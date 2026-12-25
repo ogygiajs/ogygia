@@ -1,32 +1,29 @@
-// `when()` — flag-gated routes, and the flag-picked canary mount. The unification law: a gated
-// route that is OFF does not exist (unmatched contract: 404 under an owned base, fall-through
-// without), a boolean flag() slots straight in as the gate, and the same `pick` verb that chooses
-// components and values chooses INFRASTRUCTURE (mount(v2.pick({ off, on }))).
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+// `when()` and `mount()` over `Readable`s: a gated route that is closed does not exist (404 under an
+// owned base, fall-through without), any `Readable<boolean>` is a gate (a boolean flag is one), and
+// a `Readable` of a peer picks the peer a mount hops to for each request (a canary). The stand-ins
+// are core's `readable()`: the router and federation import nothing from flags.
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { readable } from '@ogygia/core/server';
 import { routes, when } from '@ogygia/router';
-import { startPlugin } from '@ogygia/core/plugin/testing';
 import { mount } from '../src/mount.ts';
 import { PeerHandle } from '../src/peer.ts';
-import { flag, decide } from '../../flags/src/index.ts';
-import flags_server from '../../flags/src/server.ts';
-import { facts_of } from '../../core/src/plugin/facts.ts';
+import type { Peer } from '../src/types.ts';
 
-// a flag read records its decision as a request fact through the started plugin
-startPlugin(flags_server, { name: '@ogygia/flags' });
-
-beforeEach(() => decide({ overrides: () => true, source: undefined, exposure: undefined }));
 afterEach(() => vi.unstubAllGlobals());
 
 const doc_json = () => JSON.stringify({ status: 200, title: 't', css: [], body: 'B' });
 
-describe('when() — a gated-off route does not exist', () => {
-	it('endpoint: off → fall-through (null, no base); on via ?og-exp → served', async () => {
-		const api = flag('when-api'); // kill switch, off
+/** A boolean "flag" for the request: on when the query names it. */
+const flag_on = (name: string) =>
+	readable(async (e) => new URL(e.request.url).searchParams.get('on') === name);
+
+describe('when(): a gated-off route does not exist', () => {
+	it('endpoint: off → fall-through (null, no base); on → served', async () => {
 		const app = routes({
-			'/api/x': when(api, { GET: (c) => c.json({ ok: 1 }) })
+			'/api/x': when(flag_on('api'), { GET: (c) => c.json({ ok: 1 }) })
 		});
-		expect(await app.fetch(new Request('http://s/api/x'))).toBeNull(); // OFF = not ours
-		const on = await app.fetch(new Request('http://s/api/x?og-exp=when-api:on'));
+		expect(await app.fetch(new Request('http://s/api/x'))).toBeNull();
+		const on = await app.fetch(new Request('http://s/api/x?on=api'));
 		expect(on!.status).toBe(200);
 		expect(await on!.json()).toEqual({ ok: 1 });
 	});
@@ -35,11 +32,10 @@ describe('when() — a gated-off route does not exist', () => {
 		vi.stubGlobal('fetch', async () => {
 			throw new Error('gated-off mount must never fetch');
 		});
-		const rollout = flag('when-cms'); // off
 		const app = routes(
 			{
 				'/cms/[...rest]': when(
-					rollout,
+					flag_on('cms'),
 					mount(new PeerHandle('cms', { origin: 'http://never.test' }, 'shell'))
 				)
 			},
@@ -49,39 +45,29 @@ describe('when() — a gated-off route does not exist', () => {
 		expect(res!.status).toBe(404);
 	});
 
-	it('the gate is any (c) => boolean — a plain predicate works', async () => {
+	it('the gate may be an async predicate over c', async () => {
 		const app = routes({
-			'/maybe': when((c) => c.url.searchParams.has('yes'), { GET: (c) => c.json({ hi: true }) })
+			'/maybe': when(async (c) => c.url.searchParams.has('yes'), { GET: (c) => c.json({}) })
 		});
 		expect(await app.fetch(new Request('http://s/maybe'))).toBeNull();
 		expect((await app.fetch(new Request('http://s/maybe?yes')))!.status).toBe(200);
 	});
-
-	it('the gate decision self-registers for federation carry (like any flag read)', async () => {
-		const gate = flag('when-carried');
-		const app = routes({
-			'/g': when(gate, { GET: (c) => c.json({}) })
-		});
-		const req = new Request('http://s/g?og-exp=when-carried:on');
-		await app.fetch(req);
-		expect(facts_of(req).assignments).toEqual({ 'when-carried': 'on' });
-	});
 });
 
-describe('mount(pick) — the flag-picked canary', () => {
-	it('routes the hop through the picked client, stickily per visitor', async () => {
+describe('mount(Readable<Peer>): the per-request peer', () => {
+	it('hops to the peer the Readable gives for each request', async () => {
 		const seen: string[] = [];
 		vi.stubGlobal('fetch', async (u: URL | string) => {
 			seen.push(String(u));
 			return new Response(doc_json());
 		});
-		const v2 = flag('cms-v2-canary'); // off by default; forced per-request via ?og-exp
-		const v1_peer = new PeerHandle('cms', { origin: 'http://a.test' }, 'shell');
-		const v2_peer = new PeerHandle('cms', { origin: 'http://b.test' }, 'shell');
-		const app = routes({
-			'/cms/[...rest]': mount(v2.pick({ off: v1_peer, on: v2_peer }))
-		});
-		const on = await app.fetch(new Request('http://shell/cms/x?og-exp=cms-v2-canary:on'));
+		const v1 = new PeerHandle('cms', { origin: 'http://a.test' }, 'shell');
+		const v2 = new PeerHandle('cms', { origin: 'http://b.test' }, 'shell');
+		const canary = readable(async (e): Promise<Peer> =>
+			new URL(e.request.url).searchParams.has('canary') ? v2 : v1
+		);
+		const app = routes({ '/cms/[...rest]': mount(canary) });
+		const on = await app.fetch(new Request('http://shell/cms/x?canary'));
 		expect(on!.status).toBe(200);
 		expect(seen[0]).toContain('http://b.test');
 		const off = await app.fetch(new Request('http://shell/cms/x'));
@@ -89,30 +75,12 @@ describe('mount(pick) — the flag-picked canary', () => {
 		expect(seen[1]).toContain('http://a.test');
 	});
 
-	it('a resolver function picks the peer for each request', async () => {
-		const seen: string[] = [];
-		vi.stubGlobal('fetch', async (u: URL | string) => {
-			seen.push(String(u));
-			return new Response(doc_json());
-		});
-		const blue = new PeerHandle('cms', { origin: 'http://blue.test' }, 'shell');
-		const green = new PeerHandle('cms', { origin: 'http://green.test' }, 'shell');
+	it('a Readable that gives no peer throws, naming the fix', async () => {
 		const app = routes({
-			'/cms/[...rest]': mount((c) => (c.url.searchParams.has('green') ? green : blue))
+			'/cms/[...rest]': mount(readable(() => 'not-a-peer' as unknown as Peer))
 		});
-		await app.fetch(new Request('http://shell/cms/x?green'));
-		await app.fetch(new Request('http://shell/cms/x'));
-		expect(seen[0]).toContain('http://green.test');
-		expect(seen[1]).toContain('http://blue.test');
-	});
-
-	it('a pick that yields a non-client throws loudly, naming the fix', async () => {
-		const v2 = flag('cms-v2-bad');
-		const app = routes({
-			'/cms/[...rest]': mount(v2.pick({ off: 'not-a-client', on: 'nope' }))
-		});
-		// the throw happens inside the page load → the host's 500 pipeline (a rejection, not a
-		// silently-wrong hop), with the fix in the message
+		// the throw happens inside the page load → the host's 500 pipeline, with the fix in its
+		// message
 		await expect(app.fetch(new Request('http://shell/cms/x'))).rejects.toThrow(/must yield a peer/);
 	});
 });

@@ -37,9 +37,12 @@ import { current_federation, set_federation } from '../src/registry.ts';
 import { deploy_thaw_check, reset_deploy_thaw_for_tests } from '../src/serve.ts';
 import fed_server from '../src/server.ts';
 import type { Federation } from '../src/types.ts';
-import postrender from '../../postrender/src/server.ts';
-import { install, reset_for_tests } from '../../postrender/src/registry.ts';
-import { MemoryStore } from '../../postrender/src/memory-store.ts';
+import { INTERNALS, postrender, type Internals } from '../../postrender/src/postrender.ts';
+import { memory } from '../../postrender/src/backends/memory.ts';
+import { MARKER_KEY, read_marker, snapshot_key, written_key } from '../../postrender/src/deploy.ts';
+import { build_tag } from '../../postrender/src/tags.ts';
+import { mtls } from '../../postrender/src/mtls.ts';
+import type { EdgeTarget, PageEntry, VaryEntry } from '../../postrender/src/types.ts';
 import { settle, walk_all, type Plan, type State } from '../../machine/test/formal-rig.ts';
 
 export {
@@ -51,6 +54,8 @@ export {
 } from '../../machine/test/formal-rig.ts';
 
 startPlugin(fed_server, { name: '@ogygia/federation' });
+/** The app the page store is set up with (its stores, its keepAlive). */
+const { app: store_app } = startPlugin({}, { name: 'formal-rig-app' });
 
 export const NAME = 'DeployThaw';
 
@@ -60,12 +65,28 @@ const WAIT_MS = 30_000;
 const UNDELIVERED = 'federation_deploy_thaw_undelivered';
 const STORE_FAILED = 'plugin_hook_failed';
 /** What postrender says of a store call that failed: at most once each per store that threw. */
-const POSTRENDER_SAYS: readonly string[] = [
-	'postrender_store_failed',
-	'postrender_tag_evict_failed'
-];
-/** The build marker's key in postrender's store. */
-const MARKER_KEY = '\0og:build';
+const POSTRENDER_SAYS: readonly string[] = ['postrender_store_failed', 'postrender_evict_failed'];
+/** The build before's one page, kept in the store at the deploy: what the snapshot, the evict and
+ *  the drain purge are of. */
+const OLD_PAGE = { kind: 'page' as const, id: '/old', host: 'app.test' };
+/** An edge in front, so the deploy's purges are queued (it purges nothing the rig can see). */
+const EDGE: EdgeTarget = {
+	name: 'rig-edge',
+	caps: {
+		nodes: 'put',
+		tags: { header: 'cache-tag', max: 100, maxTagBytes: 128, maxHeaderBytes: 8000 },
+		purge: { perCall: 100, perSecond: 1000, latencyMs: 1 },
+		maxFillMs: 1,
+		freshness: 'cache-control',
+		stale: { sie: true, swr: 'none' },
+		esi: 'none',
+		views: 'none',
+		prefixPurge: false
+	},
+	grant: () => ({}),
+	purge: async () => {}
+};
+const PIN = 'ab'.repeat(32);
 /** The build each of the design's markers stands for. */
 const BUILDS: Readonly<Record<string, string | undefined>> = {
 	before: 'the build before',
@@ -90,6 +111,9 @@ type S = {
 	sends: Record<string, string>;
 	named: string[];
 	warns: number;
+	snap: string;
+	old: string;
+	drain: boolean;
 };
 
 const PEERS = { p1: { origin: 'http://p1.test' }, p2: { origin: 'http://p2.test' } };
@@ -207,31 +231,69 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 	});
 	const asks: Ask[] = [];
 	let ask_out: Ask | null = null;
-	reset_for_tests();
-	const store = new MemoryStore();
-	install({ store });
-	const marker_entry = (build: string) =>
-		({ kind: 'page', html: build, headers: {}, created: 0 }) as const;
-	const marker_options = { ttl: 10 * 365 * 24 * 3600, tags: [] };
+	const backend = memory({ maxBytes: 1 << 20 });
+	const before = BUILDS.before!;
+	const old_leaf: VaryEntry<PageEntry> = {
+		kind: 'leaf',
+		varies: [],
+		value: { tags: [build_tag(before)] } as unknown as PageEntry,
+		build: '',
+		host: OLD_PAGE.host,
+		read: 0,
+		written: 0,
+		expires: 8.64e15
+	};
+	await backend.put('old', old_leaf, { ttl: 8.64e15, id: OLD_PAGE.id, tags: [build_tag(before)] });
+	await backend.meta.put(written_key(before), JSON.stringify([OLD_PAGE]), { ttl: 3600 });
+	const marker_of = (build: string) => JSON.stringify({ build, previous: null, sources: {} });
 	const first_build = BUILDS[first.marker];
 	if (first_build !== undefined)
-		await store.put(MARKER_KEY, marker_entry(first_build), marker_options);
+		await backend.meta.put(MARKER_KEY, marker_of(first_build), { ttl: 3600 });
 	let mode: Mode = 'answers';
 	const down = () => Promise.reject(new Error('formal rig: the store is down'));
-	const get = store.get.bind(store);
-	const put_marker = store.put.bind(store);
-	const evict = store.evictByTag.bind(store);
-	store.get = (key) => (mode === 'down' ? down() : get(key));
-	store.evictByTag = (tag) => (mode === 'down' || mode === 'after_read' ? down() : evict(tag));
-	store.put = async (key, entry, options) => {
-		if (mode === 'down' || mode === 'after_read') return down();
-		await put_marker(key, entry, options);
+	const meta_get = backend.meta.get.bind(backend.meta);
+	const meta_put = backend.meta.put.bind(backend.meta);
+	const meta_delete = backend.meta.delete.bind(backend.meta);
+	const evict = backend.evict.bind(backend);
+	backend.meta.get = (key) => (mode === 'down' ? down() : meta_get(key));
+	backend.meta.put = async (key, value, o) => {
+		if (mode === 'down') return down();
+		// (after the read, the snapshot is written; the evict and the marker's write fail)
+		if (mode === 'after_read' && key === MARKER_KEY) return down();
+		const wrote = await meta_put(key, value, o);
 		if (mode === 'lands_lost' && key === MARKER_KEY)
 			throw new Error('formal rig: the write landed and its answer was lost');
+		return wrote;
 	};
-	const marker_now = async (): Promise<string | undefined> => {
-		const entry = await get(MARKER_KEY);
-		return entry?.kind === 'page' ? entry.html : undefined;
+	(backend as { evict: typeof evict }).evict = (sel) =>
+		mode === 'down' || mode === 'after_read' ? down() : evict(sel);
+	const marker_now = async (): Promise<string | undefined> =>
+		read_marker(await meta_get(MARKER_KEY))?.build;
+	const store = postrender({
+		backend,
+		edges: [EDGE],
+		edgeOrigin: mtls({ pins: [PIN], via: 'socket' }),
+		bus: { publish: async () => {}, subscribe: () => {} }
+	});
+	store.setup!(store_app as never);
+	const internals = (store as unknown as { [INTERNALS]: Internals })[INTERNALS];
+	let drained = false;
+	const purger = internals.purger()!;
+	const purge = purger.purge.bind(purger);
+	purger.purge = (sel, o) => {
+		if ('build' in sel && sel.build === before && o?.drainMs !== undefined) drained = true;
+		return purge(sel, o);
+	};
+	const snap_now = async (): Promise<string> => {
+		const raw = await meta_get(snapshot_key(before, 0));
+		if (raw === null) return 'none';
+		return (JSON.parse(raw) as { id: string }[]).some((l) => l.id === OLD_PAGE.id)
+			? 'full'
+			: 'empty';
+	};
+	const old_now = async (): Promise<string> => {
+		for await (const _ of backend.keys!(OLD_PAGE.id)) return 'kept';
+		return 'evicted';
 	};
 	const leave = register_hooks({
 		lastBuild: (build: string) =>
@@ -239,7 +301,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 				const a: Ask = {
 					run: () => {
 						ask_out = null;
-						Promise.resolve(postrender.lastBuild!(build)).then(resolve, reject);
+						Promise.resolve(store.lastBuild!(build)).then(resolve, reject);
 					}
 				};
 				asks.push(a);
@@ -274,6 +336,14 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 		const check = async (t: S): Promise<string | null> => {
 			if (phase !== t.phase) return `the machine is ${phase} in the code, ${t.phase} in the design`;
 			const marker = await marker_now();
+			const snap = await snap_now();
+			if (snap !== t.snap)
+				return `the snapshot of the build before is ${snap} in the code, ${t.snap} in the design`;
+			const old = await old_now();
+			if (old !== t.old)
+				return `the build before's page is ${old} in the code, ${t.old} in the design`;
+			if (drained !== t.drain)
+				return `the drain purge is ${drained ? '' : 'not '}queued in the code, ${t.drain ? '' : 'not '}in the design`;
 			if (marker !== BUILDS[t.marker])
 				return `the store's marker holds ${marker ?? 'nothing'} in the code, ${BUILDS[t.marker] ?? 'nothing'} in the design`;
 			if (asks.length !== store_asked)
@@ -365,10 +435,10 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 					now = retry_at;
 					break;
 				case 'newer':
-					await put_marker(MARKER_KEY, marker_entry(BUILDS.newer!), marker_options);
+					await meta_put(MARKER_KEY, marker_of(BUILDS.newer!), { ttl: 3600 });
 					break;
 				case 'lost':
-					await store.evict(MARKER_KEY);
+					await meta_delete(MARKER_KEY);
 					break;
 				case 'store_answers':
 				case 'store_fails': {
@@ -408,7 +478,7 @@ async function walk(states: S[], path: number[]): Promise<string | null> {
 		return `a step threw: ${e instanceof Error ? e.stack : String(e)}`;
 	} finally {
 		leave();
-		reset_for_tests();
+		internals.close();
 		put.mockRestore();
 		warn.mockRestore();
 		error.mockRestore();

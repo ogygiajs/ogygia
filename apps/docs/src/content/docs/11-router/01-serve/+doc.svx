@@ -70,7 +70,7 @@ Under a `base`, the table answers every path inside it, matched or not; see [An 
 
 Both ways run the same table and render the same pages. In the hook the router answers without Kit's `resolve()`, so it finishes the response itself:
 
-- *Cookies.* Served either way, a cookie set with `c.cookies.set()` or `delete()` reaches the browser, the cookie [`anonymousVisitor()`](/docs/router/context#anonymous) sets included. From the hook, `ogygia.handle()` collects them and adds them to the router's answer; see [Set cookies](/docs/router/context#cookies).
+- *Cookies.* Served either way, a cookie set with `c.cookies.set()` or `delete()` reaches the browser. From the hook, `ogygia.handle()` collects them and adds them to the router's answer; see [Set cookies](/docs/router/context#cookies).
 - *Headers set with `c.setHeaders()`.* From the hook, the router adds them only where the response has no such header yet, so the `cache-control: no-store` a page carries stays. From a catch-all route, Kit applies them on top, so `c.setHeaders({ 'cache-control': … })` does replace it. See [Set response headers](/docs/router/context#headers) ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
 ## Table options {#options}
@@ -84,8 +84,6 @@ Both ways run the same table and render the same pages. In the hook the router a
 | `error` | none | The root [error page](/docs/router/errors#error-pages). |
 | `miss` | none | What an unmatched path under `base` answers. See [miss](/docs/router/errors#miss). |
 | `load` | none | A [table-wide load](/docs/router/loads#table-load) that runs before every route. |
-| `visitor` | none | How to work out who's asking, read as [`c.visitor`](/docs/router/context#visitor). |
-| `flags` | none | Flags to [decide on every request](/docs/router/context#flags), so federation hops carry them. |
 | `config` | none | Kit's [`config`](/docs/router/pages#config) for every page in the table. |
 
 ### Mount under a prefix with base {#base}

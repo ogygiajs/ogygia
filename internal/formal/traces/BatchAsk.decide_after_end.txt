@@ -1,0 +1,46 @@
+BatchAsk, with the planted bug decide_after_end: a call still out when the chain ends decides its flags as it lands, so the memo of a chain that ended changes
+It breaks StaleOnEnd.
+
+1. It starts.
+     ctx = 0
+     cur = 1
+     bt = "idle"
+     out = 0
+     spentcall = FALSE
+     rd = <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     late = FALSE
+     calls = <<0, 0, 0, 0>>
+     ended = FALSE
+     budget = "unset"
+2. Read.
+     bt: "idle"
+       -> "collecting"
+     rd: <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     budget: "unset"
+       -> "running"
+3. Owed by.
+     cur: 1
+       -> 2
+     bt: "collecting"
+       -> "asking"
+     out: 0
+       -> 1
+     rd: <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> TRUE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     calls: <<0, 0, 0, 0>>
+       -> <<1, 0, 0, 0>>
+4. End.
+     bt: "asking"
+       -> "ended"
+     rd: <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> TRUE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "stale", n |-> "h", b |-> 1, asked |-> TRUE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     ended: FALSE
+       -> TRUE
+     budget: "running"
+       -> "cleared"
+5. Owed by.
+     out: 1
+       -> 0
+     late: FALSE
+       -> TRUE

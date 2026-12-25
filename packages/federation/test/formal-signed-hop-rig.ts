@@ -15,7 +15,12 @@
  * `federation_replay_full`, with the design's `last`. A hop is `peer_fetch` to a real local server
  * that answers the design's document, or each redirect in turn (301, 302, 303, 307 and 308 to a
  * second local server, and a 302 with no `location`); the rig compares whether each threw
- * `Redirected`, and whether the second server heard a signed request, with the design's.
+ * `Redirected`, and whether the second server heard a signed request, with the design's. Its
+ * claims are `hop_claims` (carry.ts, as a peer handle builds them) for a shell request of the
+ * design's visitor, on which the shell read the design's `before` first; the rig compares the
+ * varies they carry and their values with the design's `claims`, and the shell's read set once
+ * they are built with its `after`. The varies are a stand-in owner's (`t:`): its value is the
+ * visitor's, and every carrier but `t:local`'s crosses a hop.
  *
  * The replay memory is the real `nonces()`, one per walk, held to the `Max` its plan was drawn at
  * (the code's holds 100,000): `@ogygia/machine`'s `nonces` is replaced by one that hands each take
@@ -29,6 +34,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import { vi } from 'vitest';
 import type { Nonces } from '@ogygia/machine';
+import type { Claims } from '../src/wire.ts';
 
 const memory = vi.hoisted(() => ({
 	current: null as Nonces | null,
@@ -54,11 +60,32 @@ vi.mock('@ogygia/machine', async (actual) => {
 
 const { nonces } = await vi.importActual<typeof import('@ogygia/machine')>('@ogygia/machine');
 const { startPlugin } = await import('@ogygia/core/plugin/testing');
+const { handle } = await import('@ogygia/core/server');
+const { ownerHandle } = await import('@ogygia/core/plugin');
 const { default: fed_server } = await import('../src/server.ts');
 const { sign_headers, verify_signed_request } = await import('../src/wire.ts');
 const { peer_fetch, Redirected } = await import('../src/hop.ts');
+const { carried_of, hop_claims } = await import('../src/carry.ts');
 
-startPlugin(fed_server, { name: '@ogygia/federation' });
+const { app } = startPlugin(fed_server, { name: '@ogygia/federation' });
+
+/** The design's vary `d`, by the stand-in owner's name for it. */
+const vary_of = (d: string) => `t:${d}`;
+/** The varies the peer declares: one a hop carries, and one whose carrier does not cross a hop. */
+const DECLARED = ['hop', 'local'].map(vary_of);
+/** The value the owner recomputes for each vary of a visitor (the design's `Value`). */
+const VALUE: Record<string, string> = { va: 'control', vb: 'treat' };
+handle({
+	vary: {
+		owners: [
+			ownerHandle({
+				prefix: 't:',
+				recompute: (request) => VALUE[request.headers.get('who') ?? ''],
+				carrier: (name) => (name === vary_of('local') ? {} : { hop: true })
+			})
+		]
+	}
+});
 vi.useFakeTimers({ toFake: ['Date'] });
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
@@ -74,7 +101,16 @@ type Last =
 	| { kind: 'none' | 'tick' | 'sign' }
 	| { kind: 'send'; c: number; f: string; t: string; verdict: string; said: boolean }
 	| { kind: 'foreign'; by: string; f: string; verdict: string }
-	| { kind: 'hop'; answer: string; failed: boolean; elsewhere: boolean };
+	| {
+			kind: 'hop';
+			answer: string;
+			failed: boolean;
+			elsewhere: boolean;
+			who: string;
+			claims: [string, string][];
+			before: string[];
+			after: string[];
+	  };
 type Entry = { c: number; rec: string; until: number };
 type State = {
 	now: number;
@@ -186,7 +222,7 @@ type Step =
 	| { kind: 'sign'; ts: number }
 	| { kind: 'send'; c: number; f: string; t: string }
 	| { kind: 'foreign'; by: string; f: string }
-	| { kind: 'hop'; answer: string };
+	| { kind: 'hop'; answer: string; who: string; before: string[] };
 
 function step_of(s: State, t: State): Step {
 	const l = t.last;
@@ -195,7 +231,7 @@ function step_of(s: State, t: State): Step {
 		return { kind: 'sign', ts: t.calls[t.calls.length - 1]!.ts };
 	if (l.kind === 'send') return { kind: 'send', c: l.c, f: l.f, t: l.t };
 	if (l.kind === 'foreign') return { kind: 'foreign', by: l.by, f: l.f };
-	if (l.kind === 'hop') return { kind: 'hop', answer: l.answer };
+	if (l.kind === 'hop') return { kind: 'hop', answer: l.answer, who: l.who, before: l.before };
 	throw new Error(`formal rig: no step from ${JSON.stringify(s)} to ${JSON.stringify(t)}`);
 }
 
@@ -208,7 +244,7 @@ const describe_step = (step: Step): string =>
 				? `call ${step.c} is delivered with ${step.f}${step.t === 'sig' ? ', its signature changed' : step.t === 'field' ? ', a signed field changed' : ''}`
 				: step.kind === 'foreign'
 					? `a call signed by the ${step.by} key is delivered with ${step.f}`
-					: `a signed request to the peer is answered with a ${step.answer}`;
+					: `visitor ${step.who}'s shell, having read ${step.before.join(', ') || 'nothing'}, sends a signed request to the peer, answered with a ${step.answer}`;
 
 /** `headers` in form `f`: all of them, only the token, or only the older headers. */
 function in_form(headers: Record<string, string>, f: string): Record<string, string> {
@@ -283,14 +319,41 @@ function verdict_differs(
 	return out.length === 0 ? null : out.join('; ');
 }
 
-/** `peer_fetch` to the peer answering `redirect` (or its document): whether it threw `Redirected`. */
-async function hop(redirect: Redirect | null): Promise<boolean> {
+/** The claims a hop of visitor `who` signs, built on a shell request that read `before` first;
+ *  what differs from the design's `claims` and `after`, or null. */
+async function claims_differ(
+	who: string,
+	before: readonly string[],
+	l: Extract<Last, { kind: 'hop' }>
+): Promise<{ claims: Claims | undefined; differs: string | null }> {
+	const request = new Request('http://shell.test/x', { headers: { who } });
+	for (const d of before) app.vary(request, vary_of(d), VALUE[who]!);
+	const claims = await hop_claims(app, request, DECLARED);
+	const out: string[] = [];
+	const got = Object.entries(carried_of(claims)).map(([n, v]) => `${n}=${v}`);
+	const want = l.claims.map(([d, v]) => `${vary_of(d)}=${v}`);
+	if (JSON.stringify(got.sort()) !== JSON.stringify(want.sort()))
+		out.push(
+			`the claims carried ${got.join(', ') || 'no vary'}, the design's ${want.join(', ') || 'no vary'}`
+		);
+	const read = [...app.reads(request).varies.keys()];
+	const after = l.after.map(vary_of);
+	if (JSON.stringify(read.sort()) !== JSON.stringify(after.sort()))
+		out.push(
+			`once the claims were built the shell had read ${read.join(', ') || 'nothing'}, the design's ${after.join(', ') || 'nothing'}`
+		);
+	return { claims, differs: out.length === 0 ? null : out.join('; ') };
+}
+
+/** `peer_fetch` to the peer answering `redirect` (or its document), signing `claims`: whether it
+ *  threw `Redirected`. */
+async function hop(redirect: Redirect | null, claims: Claims | undefined): Promise<boolean> {
 	net.redirect = redirect;
 	let failed: boolean;
 	try {
 		const res = await peer_fetch(new URL(`${origin(peer)}/og/fragment/page?path=/`), {
 			key: LISTED.priv,
-			claims: { sub: 'u1' },
+			claims,
 			timeout: 5000
 		});
 		await res.text();
@@ -358,10 +421,12 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 	}
 	const l = t.last as Extract<Last, { kind: 'hop' }>;
 	const out: string[] = [];
+	const { claims, differs } = await claims_differ(step.who, step.before, l);
+	if (differs !== null) out.push(differs);
 	for (const r of step.answer === 'doc' ? [null] : REDIRECTS) {
 		const what =
 			r === null ? 'its document' : `a ${r.status}${r.location ? '' : ' with no location'}`;
-		const failed = await hop(r);
+		const failed = await hop(r, claims);
 		if (failed !== l.failed)
 			out.push(
 				`answered ${what}, the request ${failed ? 'failed' : 'was read'}, the design's ${l.failed ? 'failed' : 'was read'}`

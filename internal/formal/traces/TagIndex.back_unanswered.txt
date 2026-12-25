@@ -1,8 +1,9 @@
-TagIndex, with the planted bug back_unanswered: a render's take-back never answers, so the GET that rendered it is never answered
+TagIndex, with the planted bug back_unanswered: a ticket's evict again never answers, so the ticket never ends and the page's reads stay refused
 It breaks Answered.
 
 1. It starts.
      rcall = "none"
+     byid = FALSE
      rcame = 0
      bph = "none"
      rstale = FALSE
@@ -18,7 +19,7 @@ It breaks Answered.
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
      ptag = <<"none", "none">>
-2. Miss.
+2. Get.
      rph: "idle"
        -> "render"
      rtag: "none"
@@ -30,6 +31,8 @@ It breaks Answered.
        -> "sent"
      rph: "render"
        -> "put"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
 4. Publish.
      rstale: FALSE
        -> TRUE
@@ -55,21 +58,47 @@ It breaks Answered.
      ptag: <<"t1", "none">>
        -> <<"t1", "t1">>
 6. Owed by.
-     rph: "put"
-       -> "back"
-7. Owed by.
      rcall: "sent"
-       -> "landed"
+       -> "none"
+     bph: "none"
+       -> "sent"
+     rstale: TRUE
+       -> FALSE
+     rph: "put"
+       -> "idle"
+     rtag: "t1"
+       -> "none"
+7. Get.
+     rph: "idle"
+       -> "render"
+     rtag: "none"
+       -> "t1"
+     rv: 0
+       -> 2
+     gets: 1
+       -> 2
 8. Owed by.
+     rph: "render"
+       -> "idle"
+     rtag: "t1"
+       -> "none"
+     rv: 2
+       -> 0
+     ans: [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
+       -> [tag |-> "t1", v |-> 2, via |-> "fresh", came |-> 0]
+9. Owed by.
+     bph: "sent"
+       -> "landed"
+10. Owed by.
      pph: <<"sent", "sent">>
        -> <<"landed", "sent">>
-9. Owed by.
+11. Owed by.
      pph: <<"landed", "sent">>
        -> <<"done", "sent">>
-10. Owed by.
+12. Owed by.
      pph: <<"done", "sent">>
        -> <<"done", "landed">>
-11. Owed by.
+13. Owed by.
      pph: <<"done", "landed">>
        -> <<"done", "done">>
 Then nothing more happens, for ever.

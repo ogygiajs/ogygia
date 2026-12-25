@@ -1,10 +1,14 @@
 /**
- * `ogygia/plugin/utils` — small pure helpers several plugins need. No context, no state: safe to
- * import anywhere (a browser bundle included).
+ * `ogygia/plugin/utils` — small helpers several plugins need. No context, and nothing Vite must
+ * compile: safe to import anywhere (a browser bundle, Node with no Vite).
  */
 
 /** Sticky 32-bit FNV-1a — uniform and deterministic, not cryptographic. */
 export { fnv1a32 } from '../contract/hash.ts';
+/** A plugin's opaque handle for its vary owner (`ogygia/plugin`'s `ownerHandle`), from the entry
+ *  Node loads with no Vite: a plugin package an app keeps external (`ssr.external`) imports it
+ *  here, as `ogygia/plugin` reaches `.svelte` files. */
+export { ownerHandle } from './owners.ts';
 /** Running under the Vite dev server: never a build, whatever `NODE_ENV` said. */
 export { dev_server as isDevServer } from '../dev-server.ts';
 /** An attribute value with `&` and `"` escaped (unchanged, uncopied, when it has neither). */
@@ -41,3 +45,6 @@ export { dedent } from '../contract/dedent.ts';
 export type { StandardSchemaV1, StandardResult, StandardIssue } from './standard-schema.ts';
 /** The stable cross-build key for a markup module's own scoped CSS. */
 export { content_css_key, content_css_key as contentCssKey } from '../contract/content.ts';
+/** A vary's `og-vary` member, and the hash of its edge sources (the `x` a proving edge returns
+ *  with its key), for a vary's carrier under the app's `VidMint`. */
+export { source_hash as sourceHash, vary_member as varyMember } from '../server/vary-member.ts';

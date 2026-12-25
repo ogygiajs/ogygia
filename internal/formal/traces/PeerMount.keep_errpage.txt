@@ -2,27 +2,28 @@ PeerMount, with the planted bug keep_errpage: the peer's error page (a document 
 It breaks KeptIsGood.
 
 1. It starts.
-     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     entry = [has |-> FALSE, ver |-> 0, expired |-> FALSE, got |-> "ok"]
      pv = 0
-     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     rd = <<[st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
      notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
-     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     others = 0
+     flight = [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
      last = [kind |-> "none"]
      known = 0
      post = [out |-> FALSE, at |-> 1, n |-> 0]
 2. Starts.
-     rd: <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
-       -> <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
-     flight: [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
-       -> [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     rd: <<[st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
+       -> <<[st |-> "waiting", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
+     flight: [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
+       -> [out |-> TRUE, from |-> 0, at |-> 1, sent |-> "nothing"]
      last: [kind |-> "none"]
-       -> [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+       -> [ver |-> 0, expired |-> FALSE, kind |-> "read", r |-> 1, k |-> "load", served |-> FALSE, found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
 3. Owed by.
-     entry: [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
-       -> [has |-> TRUE, ver |-> 0, stale |-> FALSE, got |-> "errpage"]
-     rd: <<[kind |-> "load", st |-> "waiting", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
-       -> <<[kind |-> "load", st |-> "over", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
-     flight: [out |-> TRUE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
-       -> [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
-     last: [ver |-> 0, kind |-> "read", r |-> 1, k |-> "load", found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
-       -> [o |-> "errpage", kind |-> "lands", at |-> 1, sent |-> "nothing", v |-> 0, status |-> 0, seen |-> {[got |-> "errpage", kind |-> "load", shown |-> "page", r |-> 1, status |-> 0, code |-> 500]}, said |-> 0, ended |-> TRUE, answered |-> TRUE, failed |-> FALSE]
+     entry: [has |-> FALSE, ver |-> 0, expired |-> FALSE, got |-> "ok"]
+       -> [has |-> TRUE, ver |-> 0, expired |-> FALSE, got |-> "errpage"]
+     rd: <<[st |-> "waiting", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
+       -> <<[st |-> "over", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
+     flight: [out |-> TRUE, from |-> 0, at |-> 1, sent |-> "nothing"]
+       -> [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
+     last: [ver |-> 0, expired |-> FALSE, kind |-> "read", r |-> 1, k |-> "load", served |-> FALSE, found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
+       -> [o |-> "errpage", at |-> 1, sent |-> "nothing", v |-> 0, kind |-> "lands", status |-> 0, seen |-> {[got |-> "errpage", kind |-> "load", shown |-> "page", r |-> 1, status |-> 0, code |-> 500]}, said |-> 0, ended |-> TRUE, answered |-> TRUE, failed |-> FALSE]

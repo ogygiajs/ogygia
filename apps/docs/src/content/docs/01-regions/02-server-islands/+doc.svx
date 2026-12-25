@@ -88,6 +88,8 @@ A server island renders in its own request, the one the browser makes for the ho
 
 Call it during setup, before the first `await`, the way you'd call `getContext`. It returns `null` in the browser. The same call works in a lake, in a layout, and in an island's server render.
 
+A server island can set a cookie with `event.cookies.set`, and its answer carries the cookie. A render that sets one belongs to that visitor, so the server never keeps it for a hole with a `maxAge`, and a page store never keeps the answer. `event.setHeaders` doesn't reach the answer: ogygia writes a hole's headers itself. Holes that share a batch request can't set cookies at all ([Batches](#batches)).
+
 The hole's request isn't the page's request, but `page.url`, `page.route`, `page.params` and `page.data` still read the page the hole sits on: ogygia looks that page up through Kit's own data request, with the visitor's cookies. Only server loads count there. A key from a universal load (`+page.ts`, `+layout.ts`) isn't in it, and dev names the key a hole reads ([`outside_page_data_key`](/e/outside_page_data_key)).
 
 The example below reads `locals.user`, so declare `user` on `App.Locals` in `src/app.d.ts`. It also uses top-level `await`, which needs Svelte's async mode: set `compilerOptions: { experimental: { async: true } }` in `svelte.config.js`. A new `sv create` app doesn't have it.
@@ -166,9 +168,17 @@ A server island fetches on its `fetch` schedule, which uses the same words as an
 
 `fetch` is when the HTML arrives. `wake` is when an island's JavaScript runs, and a hole has none, so `render: 'deferred'` with `wake` fails the build ([`hole_wake_removed`](/e/hole_wake_removed)) and names the `fetch` to write instead. A hole always fetches, so `fetch: 'none'` fails the build ([`region_import_invalid`](/e/region_import_invalid)).
 
-On a full page load, each hole is its own request. On an SPA navigation, the router fetches the next page's `load` holes together, up to 32 in one request, streamed back in whatever order they finish, so many holes don't make a waterfall. See [single-flight navigation](/docs/app/spa-router#single-flight).
+On a full page load, holes that start fetching at the same moment share one request, and a lone hole goes on its own. On an SPA navigation, the router fetches the next page's `load` holes together. Either way a batch holds up to 32 holes, streamed back in whatever order they finish, so many holes don't make a waterfall. See [single-flight navigation](/docs/app/spa-router#single-flight).
 
 In the example, the unread count arrives when the browser is idle, and the reviews when the visitor scrolls to them.
+
+### Batches {#batches}
+
+A batch's response headers leave before any of its holes render, so a hole in a batch can't set a cookie. If it calls `event.cookies.set`, the call throws [`cookie_after_answer`](/e/cookie_after_answer), the server logs [`region_render_failed`](/e/region_render_failed), and the hole fetches again on its own. That second answer carries the cookie, but the visitor waits for two requests and your log fills with errors.
+
+So a hole that needs to set a cookie, or anything else that lives in a response header, shouldn't ride a batch. There's no option to keep a hole out of one. Today a hole never batches when it has a `maxAge` or is [public](#public), because its answer may be cached and a batch never is. Every other hole may share a batch with the holes that fetch beside it. Set the cookie in the page's load instead, or in a form action or endpoint the hole calls.
+
+The same goes for the browser id on a first visit: an id minted for a batch can't be sent ([First visits](/docs/flags/identity#first-visits)).
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -298,6 +308,10 @@ export default defineConfig({
 <Pricing />
 ```
 
+Your server keeps the render too, for the same `maxAge`, so a second request for the same hole doesn't render it again. It's kept by the island, its props and the visitor's session, and requests that arrive at the same time for one key share one render.
+
+With the [request model](/docs/core/request-model) on, a render that read a listed cookie or header, or another value a cache can key on, is kept once per value of what it read. It's served only to requests with the same values. A render that read something per visitor, for a visitor with no session, is rendered for that request alone and not kept. The cache lives in the server's memory and holds at most 64 MB of HTML ([Vary store](/docs/core/vary-store#server-islands)).
+
 ## Caching on a CDN {#public}
 
 A hole that shows every visitor the same thing, such as a price list, can be kept by a CDN (Akamai, Cloudflare, Fastly). Give its preset `sMaxAge`, how long the CDN may keep it, and `public`, your declaration that it's the same for everyone.
@@ -357,15 +371,15 @@ export const prerender = true;
 - *A render that throws keeps the fallback.* The endpoint answers `500` and logs the error on the server only ([`region_render_failed`](/e/region_render_failed)).
 - *A render has 10 seconds.* Past that, it's abandoned: the endpoint answers `500`, the page keeps the fallback, and the server logs [`region_render_failed`](/e/region_render_failed) (and [`region_render_abandoned`](/e/region_render_abandoned) the first time). Give a slow upstream fetch a timeout of its own.
 - *A redirected answer keeps the fallback.* When a handle in front of `ogygia.handle()` answers the hole's request itself, say an auth redirect to `/login` or a 404 page, the browser refuses the answer, doesn't retry, and warns [`region_answer_redirected`](/e/region_answer_redirected). Let the endpoint path (`/__ogygia__` by default) through that handle.
-- *The endpoint is rate limited* per client address, 60 requests a minute by default. Each hole counts as one request, including each hole in a batch. A request with no client address gets `429`. Behind a proxy, tell your adapter which header holds the visitor's address. Change the limit with `ogygia({ rateLimit: { max, windowMs } })`, or turn it off with `rateLimit: false`. See [`rateLimit`](/docs/reference/api#ogygiavite-ratelimit).
+- *The endpoint is rate limited* per client address, 60 requests a minute by default. Each hole counts as one request, including each hole in a batch. A request with no client address gets `429`. Behind a proxy, tell your adapter which header holds the visitor's address. Many people can share one public address (an office, a mobile carrier), and the server can't detect that, so size the limit for them. Change it with `ogygia({ rateLimit: { max, windowMs } })`, or turn it off with `rateLimit: false`. [`rateLimit`](/docs/reference/api#ogygiavite-ratelimit) shows how to size it.
 - *Context set by the page doesn't reach it.* The hole renders alone, so it doesn't see the page's context. Read context in a nested `wake` island instead. See [Context](/docs/data-state/state-context#context).
 
-When the HTML lands, the region gets `data-hydrated` and fires a bubbling `ogygia:server` event. A kept fallback fires the same event.
+When the HTML lands, the region gets `data-hydrated` and fires a bubbling `ogygia:server` event. A kept fallback fires the same event, and the islands inside the fallback stay interactive. The event tells you the swap happened. It isn't cancelable, so calling `preventDefault()` on it changes nothing, and it doesn't fire when the hole fails and keeps its fallback after an error.
 
 ## Do and don't
 
 - *Do* give every server island an `ogygiaFallback` the same size as its content.
-- *Do* use server islands where a part is personal. On an SPA navigation, the next page's `load` holes arrive in one request. On a full page load each hole is its own request, and every hole counts against the [rate limit](#limits).
+- *Do* use server islands where a part is personal. On an SPA navigation, the next page's `load` holes arrive in one request. Every hole counts against the [rate limit](#limits), batched or not.
 - *Do* use `keepFallback()` when the fallback is right for most visitors.
 - *Don't* use a server island for interactive UI. That's a [client island](/docs/regions/client-islands). For content that is personal and interactive, nest a `wake` island inside it.
 - *Don't* pass whole records as props. Pass ids.

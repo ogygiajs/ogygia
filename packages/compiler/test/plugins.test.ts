@@ -43,10 +43,17 @@ const APP = path.resolve(
 	fileURLToPath(new URL('.', import.meta.url)),
 	'../../../examples/mfe/dash'
 );
-/** a real server realm module */
-const FLAGS_SERVER = path.resolve(
-	fileURLToPath(new URL('.', import.meta.url)),
-	'../../flags/src/server.ts'
+/** a realm module on disk: a server realm, and a client realm whose hooks the build reads */
+const FLAGS_SERVER = path.join(
+	fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-realm-'))),
+	'realm.ts'
+);
+fs.writeFileSync(
+	FLAGS_SERVER,
+	`${dedent`
+		import { defineClient } from 'ogygia/plugin/client';
+		export default defineClient({ boot() {} });
+	`}\n`
 );
 
 /** a definition as `resolve_plugins` takes it */
@@ -605,6 +612,25 @@ describe('route config', () => {
 		// a claimed path whose config lacks the key never falls through to the file world
 		set_page_route_config({ '/bare': { postrender: true } });
 		expect(route_config('postrender', '/bare', '/bare')).toBeUndefined();
+	});
+	it('a key nobody claimed, read on a Kit page, is said once by its code and answers undefined', () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			set_page_route_config({ '/docs': { stamp: 1 } }, ['stamp']);
+			expect(route_config('stamp', '/docs', '/docs')).toBe(1);
+			expect(said).not.toHaveBeenCalled();
+			expect(route_config('postrender', '/docs', '/docs')).toBeUndefined();
+			expect(route_config('postrender', '/other', '/other')).toBeUndefined();
+			expect(said).toHaveBeenCalledTimes(1);
+			expect(String(said.mock.calls[0][0])).toMatch(/route_config_key_unclaimed/);
+			// (a router table answers its own paths with any key; an endpoint has no route)
+			register_route_config('t', (pathname) => (pathname === '/app' ? { other: 2 } : undefined));
+			expect(route_config('other', null, '/app')).toBe(2);
+			expect(route_config('other', null, '/endpoint')).toBeUndefined();
+			expect(said).toHaveBeenCalledTimes(1);
+		} finally {
+			said.mockRestore();
+		}
 	});
 	it('the virtual module is server-only and empty without claimed keys', () => {
 		expect(route_config_module(false, R, '/r', ['postrender'])).toBe(

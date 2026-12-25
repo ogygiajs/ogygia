@@ -1,0 +1,58 @@
+FlagDecide, with the planted bug records_kept_out: a holdout's or a layer's control is recorded in `og-a`, so a visitor kept out stays out after a ramp or a holdout change would admit them
+It breaks PersistedAtAnswer.
+
+1. It starts.
+     phase = "idle"
+     wrote = "none"
+     reads = 0
+     jar = [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
+     sentv = "none"
+     who = "none"
+     viewed = FALSE
+     ovr = "none"
+     noted = 0
+     asks = 0
+     valued = 0
+     car = "none"
+     kept = "none"
+     prior = [v |-> "none", who |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
+     ent = "none"
+     sent = 0
+     past = FALSE
+     got = "none"
+     waiting = FALSE
+     spent = FALSE
+     loaded = FALSE
+     started = 0
+     memo = [v |-> "none", by |-> "none"]
+     timer = "none"
+     call = "none"
+     outside = FALSE
+     hold = FALSE
+2. Starts.
+     phase: "idle"
+       -> "open"
+     spent: FALSE
+       -> TRUE
+     started: 0
+       -> 1
+3. First read.
+     reads: 0
+       -> 1
+     who: "none"
+       -> "k2"
+     noted: 0
+       -> 1
+     valued: 0
+       -> 1
+     got: "none"
+       -> "control"
+     memo: [v |-> "none", by |-> "none"]
+       -> [v |-> "control", by |-> "layer"]
+4. Answers.
+     phase: "open"
+       -> "answered"
+     wrote: "none"
+       -> "control"
+     jar: [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
+       -> [k1 |-> "none", k2 |-> "control", nobody |-> "none"]
