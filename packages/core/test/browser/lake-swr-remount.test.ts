@@ -348,3 +348,74 @@ test('the islands inside a remounted swr lake wake on its copy while its refresh
 	expect(lake_state.lake_settled(remounted)).toBe(true);
 	expect(again.n, 'giving up wakes nothing a second time').toBe(0);
 });
+
+test("an island that woke on a remounted swr lake's copy keeps its props and state when the refresh lands, and the next remount paints the refresh", async () => {
+	/** The island as a refresh answers it, `start: n`, with fresh markup beside it. */
+	const answered = (n: number) =>
+		`${island().replace('[{"start":1},3]', `[{"start":1},${n}]`).replace('>3<', `>${n}<`)}<p data-fresh>${n}</p>`;
+	const COUNT = '[data-testid="count"]';
+	const entry = 'lake-swr-woke-on-copy';
+	let online = true;
+	Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+	try {
+		let start = 7;
+		window.fetch = async () => {
+			if (!online) throw new TypeError('Failed to fetch');
+			return new Response(answered(start), {
+				status: 200,
+				headers: { 'content-type': 'text/html' }
+			});
+		};
+		// the first remount's refresh lands with 7: that answer is the copy the next remount paints
+		const first = await remount_lake(entry);
+		await expect.poll(() => first.querySelector('[data-fresh]')?.textContent).toBe('7');
+		document.body.innerHTML = '';
+		await new Promise((r) => setTimeout(r, 50));
+		// the frame store lets that frame go (EVICT_TTL), so only the kept copy holds 7
+		_reset();
+		// offline: the remount shows the copy (7), its refresh fails, so the island wakes on the copy
+		online = false;
+		start = 9;
+		const box = document.createElement('div');
+		box.innerHTML = lake('', entry);
+		document.body.append(box);
+		const remounted = box.querySelector('ogygia-region')!;
+		const inner = remounted.querySelector(ISLAND)!;
+		await expect.poll(() => inner.hasAttribute('data-hydrated'), { timeout: 5_000 }).toBe(true);
+		expect(remounted.querySelector(COUNT)?.textContent, 'the island woke on the copy').toBe('7');
+		remounted.querySelector('button')!.click();
+		await expect.poll(() => remounted.querySelector(COUNT)?.textContent).toBe('8');
+		// the network comes back and the remount's own refresh lands with 9
+		online = true;
+		window.dispatchEvent(new Event('online'));
+		await expect
+			.poll(() => remounted.querySelector('[data-fresh]')?.textContent, {
+				timeout: 5_000,
+				message: "the refresh's markup around the island is morphed in"
+			})
+			.toBe('9');
+		expect(remounted.querySelector(ISLAND), 'the refresh morphs the awake island in place').toBe(
+			inner
+		);
+		await new Promise((r) => setTimeout(r, 100));
+		expect(
+			remounted.querySelector(COUNT)?.textContent,
+			'the awake island keeps its props and state: the refresh never enters it'
+		).toBe('8');
+		// the next remount paints the refresh's answer, and its island wakes on 9
+		document.body.innerHTML = '';
+		await new Promise((r) => setTimeout(r, 50));
+		const box2 = document.createElement('div');
+		box2.innerHTML = lake('', entry);
+		document.body.append(box2);
+		const again = box2.querySelector('ogygia-region')!;
+		expect(again.querySelector(COUNT)?.textContent, 'the next remount paints the refresh').toBe(
+			'9'
+		);
+		const next = again.querySelector(ISLAND)!;
+		await expect.poll(() => next.hasAttribute('data-hydrated'), { timeout: 5_000 }).toBe(true);
+		expect(again.querySelector(COUNT)?.textContent, 'its island wakes on the props of 9').toBe('9');
+	} finally {
+		delete (navigator as unknown as Record<string, unknown>).onLine;
+	}
+});
