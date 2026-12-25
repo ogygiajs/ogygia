@@ -4,10 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	ended_of,
 	error_of,
 	failed_cases,
 	failed_cases_md,
 	no_report_md,
+	report_of,
 	type NoReport
 } from '../src/failed-cases.ts';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
@@ -64,28 +66,71 @@ test('a log with no Error line gives its last line; an empty log gives nothing',
 	assert.equal(error_of(''), '');
 });
 
-const missing = (file: string, error = 'Error: boom'): NoReport => ({
+const missing = (
+	file: string,
+	problem = 'it wrote no report, and its error is Error: boom'
+): NoReport => ({
 	file,
-	status: 1,
-	error,
+	ended: 'exited 1',
+	problem,
 	log: `logs/${file}.log`
 });
 
-test("the gate's text names each bench file with no report, its exit, its error and its log", () => {
+test("the gate's text names each bench file with no report it can read, how it ended, what was wrong, its log and the message's page", () => {
 	assert.equal(no_report_md([]), '');
 	const one = no_report_md([missing('a.bench.ts')]);
-	assert.match(one, /\*\*1 bench file wrote no report\.\*\* What it runs counts as not run/);
+	assert.match(
+		one,
+		/\*\*1 bench file left no report the gate can read\.\*\* What it runs counts as not run/
+	);
 	assert.match(one, /fix it so it runs to the end/);
 	assert.match(
 		one,
-		/^- `a\.bench\.ts` \(exited 1\): Error: boom; its log: `logs\/a\.bench\.ts\.log`$/m
+		/^- \[ogygia\] the bench file a\.bench\.ts \(exited 1\) left no report the gate can read: it wrote no report, and its error is Error: boom\. Its log: logs\/a\.bench\.ts\.log$/m
+	);
+	assert.match(one, /^ {2}https:\/\/ogygiajs\.dev\/e\/bench_no_report\?file=a\.bench\.ts&/m);
+});
+
+test('two bench files with no report the gate can read are counted as two', () => {
+	const md = no_report_md([missing('a.bench.ts'), missing('b.bench.ts')]);
+	assert.match(
+		md,
+		/\*\*2 bench files left no report the gate can read\.\*\* What they run count as not run/
+	);
+	assert.match(md, /fix each so it runs to the end/);
+});
+
+test('a run ends with its exit code, the signal that killed it, or why it could not start', () => {
+	assert.equal(ended_of({ code: 1, signal: null }), 'exited 1');
+	assert.equal(ended_of({ code: 0, signal: null }), 'exited 0');
+	assert.equal(ended_of({ code: null, signal: 'SIGKILL' }), 'killed by SIGKILL');
+	assert.equal(
+		ended_of({ code: null, signal: null, error: new Error('spawn x ENOENT') }),
+		'could not start: spawn x ENOENT'
 	);
 });
 
-test('a bench file with no report and no error says no error was printed; two are counted as two', () => {
-	const md = no_report_md([missing('a.bench.ts', ''), missing('b.bench.ts')]);
-	assert.match(md, /\*\*2 bench files wrote no report\.\*\* What they run count as not run/);
-	assert.match(md, /fix each so it runs to the end/);
-	assert.match(md, /`a\.bench\.ts` \(exited 1\): no error printed;/);
-	assert.match(md, /`b\.bench\.ts` \(exited 1\): Error: boom;/);
+test('a report with cases is read; none, one that is not JSON, and one with no cases each say what is wrong', () => {
+	const ok = { cases: [{ name: 'n', file: 'f' }] };
+	assert.deepEqual(report_of('r.json', JSON.stringify(ok), ''), { report: ok });
+	assert.deepEqual(report_of('r.json', null, 'Error: boom\n'), {
+		problem: 'it wrote no report, and its error is Error: boom'
+	});
+	assert.deepEqual(report_of('r.json', null, ''), {
+		problem: 'it wrote no report, and printed no error'
+	});
+	assert.match(
+		(report_of('r.json', '', '') as { problem: string }).problem,
+		/^its report r\.json is not JSON \(/
+	);
+	assert.match(
+		(report_of('r.json', '{"cases": [', '') as { problem: string }).problem,
+		/is not JSON/
+	);
+	for (const text of ['{}', 'null', '[]', '{"cases": []}', '{"cases": {}}'])
+		assert.deepEqual(
+			report_of('r.json', text, ''),
+			{ problem: 'its report r.json has no cases' },
+			text
+		);
 });
