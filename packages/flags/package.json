@@ -94,6 +94,7 @@
 		"@ogygia/config": "workspace:*",
 		"@ogygia/core": "workspace:*",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"anumana": "catalog:",
 		"ogygia-internal-macros": "workspace:*",
 		"svelte": "catalog:",
 		"tsdown": "catalog:",

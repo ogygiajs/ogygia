@@ -1508,6 +1508,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
@@ -1645,6 +1648,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 4.1.12(playwright@1.62.1)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       ogygia-internal-macros:
         specifier: workspace:*
         version: link:../../internal/macros
@@ -1740,6 +1746,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 4.1.12(playwright@1.62.1)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       happy-dom:
         specifier: catalog:sim
         version: 21.0.4
@@ -1858,6 +1867,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       ogygia-internal-macros:
         specifier: workspace:*
         version: link:../../internal/macros
@@ -1995,6 +2007,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       ogygia-internal-macros:
         specifier: workspace:*
         version: link:../../internal/macros
@@ -2041,6 +2056,9 @@ importers:
       '@sveltejs/vite-plugin-svelte':
         specifier: 'catalog:'
         version: 7.2.0(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       ogygia-internal-macros:
         specifier: workspace:*
         version: link:../../internal/macros
@@ -2099,6 +2117,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
@@ -2618,6 +2639,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       ogygia-internal-macros:
         specifier: workspace:*
         version: link:../../internal/macros
@@ -2716,6 +2740,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 4.1.12(playwright@1.62.1)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       happy-dom:
         specifier: catalog:sim
         version: 21.0.4
@@ -2805,6 +2832,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
+      anumana:
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/PuruVJ/anumana@b0aa482(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))(vitest@4.1.12)
       svelte:
         specifier: 'catalog:'
         version: 5.57.3
