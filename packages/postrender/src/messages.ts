@@ -90,9 +90,11 @@ export const POSTRENDER_WARNINGS = {
 			pages stay stored until they expire —
 		`,
 		details: (): string => prose`
-			The store's \`evictByTag\` threw for one tag (the error follows the message). The other
-			tags were still evicted and purged at the edges; this tag's pages stay stored until
-			they expire.
+			The store's \`evictByTag\` threw for one tag, or did not answer within 2 s (the error
+			follows the message). The other tags were still evicted and purged at the edges; this
+			tag's pages may stay stored until they expire. This process does not serve a copy
+			stored before the clear meanwhile (see \`postrender_store_failed\`), and a peer's thaw
+			hears this tag as failed.
 		`
 	},
 	postrender_store_failed: {
@@ -101,11 +103,19 @@ export const POSTRENDER_WARNINGS = {
 			while it does —
 		`,
 		details: (): string => prose`
-			A call to the store given to \`postrender.handle({ store })\` threw (the error follows the
-			message). A store that is down never fails a render: a read is a miss, a write or an
-			evict is skipped. So every page renders fresh, nothing is kept, and an evict may leave a
-			page stored until it expires. Said once, then again only after a store call worked: a
-			store that stays down does not fill the log.
+			A call to the store given to \`postrender.handle({ store })\` threw, or an evict did
+			not answer within 2 s (the error follows the message). A store that is down never fails
+			a render: a read is a miss, a write or an evict is skipped. So every page renders fresh,
+			nothing is kept, and an evict may leave a page stored until it expires. Said once, then
+			again only after a store call worked: a store that stays down does not fill the log.
+
+			Until the store confirms such an evict, or the TTL passes, this process serves no copy
+			of the page stored before it: the next render is stored and served at once, unless a
+			call of the evict may still land, when the page is rendered fresh and not stored. Other
+			processes sharing the store do not know, and may serve that copy until it expires.
+			Copies are told apart by the wall-clock time they were stored, as their age is: a clock
+			stepped back can make an old copy look new. An evict that lands after the TTL may take
+			out a page stored since: a lost page, never a stale one.
 
 			Check the store's connection and credentials.
 		`
@@ -127,8 +137,10 @@ export const POSTRENDER_WARNINGS = {
 		text: (a: { label: string; what: string }): string => `postrender.${a.label}: ${a.what} —`,
 		details: (): string => prose`
 			An invalidation reaches the store and every edge adapter at once. One of those calls
-			failed (\`what\` names it; the error follows the message); the others still ran. The
-			page may stay stored, or cached at that edge, until it expires.
+			failed, or the store did not answer within 2 s (\`what\` names it; the error follows the
+			message); the others still ran. The page may stay stored, or cached at that edge, until
+			it expires. This process does not serve a copy stored before the invalidation meanwhile
+			(see \`postrender_store_failed\`).
 		`
 	},
 	postrender_stays_per_request: {

@@ -16,6 +16,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import {
 	buggify,
+	clock,
 	flights,
 	outbox,
 	policy,
@@ -117,8 +118,15 @@ export function reset_for_tests(): void {
 	replica_blindspot.ok(BLINDSPOT);
 	store_health = $machine.$run(health_def);
 	renders.drop(() => true);
-	taking_life.close();
-	taking_life = scope();
+	guard_life.close();
+	guard_life = scope();
+}
+
+/** Test-only: the newest page stamp a GET of `key` is not served now (null: none), as `store_hit`
+ *  reads it. */
+export function doubt_for_tests(key: string): number | null {
+	const floor = doubted(key);
+	return floor === -Infinity ? null : floor;
 }
 
 // ── cross-app thaw (federation) ──────────────────────────────────────────────────────────────
@@ -155,21 +163,23 @@ export async function evict_tags(
 		warn('postrender_store_no_evict_by_tag');
 		return { keys: [], failed: [] };
 	}
-	// A tag the store fails to evict is reported and skipped: the other tags still evict, and every
-	// page they named is still purged at the edges.
 	const keys = new Set<string>();
 	const failed: unknown[] = [];
-	const evict_each = async (): Promise<void> => {
-		for (const tag of tags) {
-			try {
+	const each = tags.map((tag) => ({ tag, guard: invalidation_guard({ tags: [tag] }) }));
+	// @why a tag the store fails to evict, or does not answer in 2 s, is reported and skipped: the other tags still evict, and every page they named is still purged (test: test/store-guards.test.ts › a clear by tag on a store that never answers settles at 2 s, the tag said failed (#3202))
+	for (const { tag, guard } of each) {
+		const why = await evict_until(clears_out, {
+			guard,
+			key: tag,
+			call: async () => {
 				for (const key of await evict_by_tag(tag)) keys.add(key);
-			} catch (e) {
-				warn('postrender_tag_evict_failed', { tag }, e);
-				failed.push(e);
 			}
+		});
+		if (why !== null) {
+			warn('postrender_tag_evict_failed', { tag }, why);
+			failed.push(why);
 		}
-	};
-	await taking_out({ evicts, flight: null, retracts: false }, evict_each());
+	}
 	const jobs: Job[] = [];
 	for (const key of keys)
 		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
@@ -259,21 +269,82 @@ export function store_put(
 	return guarded('put', key, () => runtime.store.put(key, entry, options).then(() => true), false);
 }
 
-type Taking =
-	| { evicts: Evicts; flight: null; retracts: boolean }
-	| { evicts: { url: string }; flight: Flight };
-const taking = registry<Taking>();
-let taking_life: Scope = scope();
+const guard_def = $machine<{ writing: {}; out: {}; answered: {} }>()({
+	name: 'postrender guard',
+	initial: 'writing',
+	steps: { writing: ['out'], out: ['answered'], answered: ['out'] }
+});
+const start_phase = () => $machine.$run(guard_def);
 
-function taking_out<T>(taken: Taking, work: Promise<T>): Promise<T> {
-	const settled = taking.add(taken, taking_life);
-	return work.finally(settled);
+type Guard = {
+	readonly cover: Evicts;
+	readonly page_tags: readonly string[] | undefined;
+	readonly written: number | null;
+	readonly since: number | null;
+	readonly phase: ReturnType<typeof start_phase>;
+	doubts: number | null;
+	readonly life: Scope;
+};
+
+const guards = registry<Guard>();
+let guard_life: Scope = scope();
+const MAX_TTL = 86_400;
+const server_ttl = (): number => postrender_app()?.options.ttl ?? MAX_TTL;
+
+// @why every copy a guard doubts was stamped before it opened, so once the TTL from then has passed no read serves it, however late its write lands (test: test/store-guards.test.ts › a post whose evict never answers stops holding its page once the TTL passed (#3202))
+function open_guard(
+	cover: Evicts,
+	page: { tags: readonly string[]; written: number; ttl: number } | null
+): Guard {
+	const life = guard_life.child();
+	const phase = start_phase();
+	if (page === null) phase.$go('out');
+	const guard: Guard = {
+		cover,
+		page_tags: page?.tags,
+		written: page?.written ?? null,
+		since: page === null ? clock.wall() : null,
+		phase,
+		doubts: null,
+		life
+	};
+	guards.add(guard, life);
+	life.defer(() => phase.stop());
+	life.timeout(() => life.close(), (page?.ttl ?? server_ttl()) * 1000);
+	return guard;
 }
 
+const invalidation_guard = (cover: Evicts): Guard => open_guard(cover, null);
+
+function doubt(guard: Guard, at: number): void {
+	guard.doubts = Math.max(guard.doubts ?? -Infinity, at);
+}
+
+// @why a write an invalidation covers while its put is out is doubted by the invalidation, not by its flight, so it holds after the flight settled (test: test/store-guards.test.ts › a stale render’s put that lands after its flight settled is not served after the clear)
+function doubt_writes(evicts: Evicts): void {
+	for (const g of guards)
+		if (
+			g.written !== null &&
+			g.phase.now.kind === 'writing' &&
+			'url' in g.cover &&
+			covers(evicts, g.cover.url)
+		)
+			doubt(g, g.written);
+}
+
+const blocks_stores = (g: Guard): boolean =>
+	g.phase.now.kind === 'out' || (g.phase.now.kind === 'writing' && g.doubts !== null);
+
 function evicting(key: string, tags: readonly string[]): boolean {
-	for (const t of taking)
-		if ((t.flight === null || t.flight.stale) && covers(t.evicts, key, tags)) return true;
+	for (const g of guards) if (blocks_stores(g) && covers(g.cover, key, tags)) return true;
 	return false;
+}
+
+function doubted(key: string): number {
+	let floor = -Infinity;
+	for (const g of guards)
+		if (g.doubts !== null && covers(g.cover, key)) floor = Math.max(floor, g.doubts);
+	return floor;
 }
 
 /**
@@ -285,16 +356,18 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * lands: the page is then taken back out, through the same tried-again evict a post waits for.
  * A put that fails may still have landed, in whole or in part (a page without the tags a clear
  * finds it by), so its page is taken back out too, stale or not (#3083, #3084); a render no
- * publish made stale does not wait for that take-back (see {@link take_back}). `'kept'` when it
- * stays stored; `'evict-out'` when an evict of the page was out; `'not-kept'` when its flight was
- * stale or the put failed.
+ * publish made stale does not wait for that take-back. `'kept'` when it stays stored;
+ * `'evict-out'` when an evict of the page was out; `'not-kept'` when its flight was stale or the
+ * put failed.
  *
- * From the moment its flight goes stale until that evict ends, the page is RETRACTING: what the
- * store holds for it may be the page from before the invalidation, so no hit is served from it
- * (#332). An evict ends when the store answers every call sent for it: one the outbox gave up on at
- * its deadline takes no signal and may land later, so it guards the page until it does (#3198). A
- * store call that never answers keeps its page unstored in this process: fresh renders, never a
- * stale page.
+ * Each such store effect is a GUARD until the store confirms it (a call of it answers ok) or the
+ * TTL from when it opened passes; nothing else ends it: not a wait, a flight or a new handle. While
+ * a call of it may still land (#3198), no render stores under it. A write an invalidation covered
+ * while its put was out is DOUBTED from its own stamp, and an invalidation the store did not
+ * confirm (refused, or given up at 2 s) from when it started: a GET is not served a copy stamped at
+ * or before a doubt (#332, #3200, #3201). A copy stamped later came from a render that started
+ * after, so it is stored and served at once. A store call that never answers keeps its page
+ * unstored in this process until that TTL (#3202): fresh renders, never a stale page.
  */
 export async function store_render(
 	runtime: Runtime,
@@ -305,59 +378,52 @@ export async function store_render(
 ): Promise<'kept' | 'evict-out' | 'not-kept'> {
 	if (flight.stale) return 'not-kept';
 	if (evicting(key, options.tags ?? [])) return 'evict-out';
-	const kept = await taking_out(
-		{ evicts: { url: key }, flight },
-		write_render(runtime, key, entry, options, flight)
-	);
-	return kept ? 'kept' : 'not-kept';
+	return (await write_render(runtime, key, entry, options)) ? 'kept' : 'not-kept';
 }
 
 async function write_render(
 	runtime: Runtime,
 	key: string,
 	entry: PostrenderEntry,
-	options: PostrenderPutOptions,
-	flight: Flight
+	options: PostrenderPutOptions
 ): Promise<boolean> {
+	const guard = open_guard(
+		{ url: key },
+		{ tags: options.tags ?? [], written: entry.created, ttl: options.ttl }
+	);
 	const stored = await store_put(runtime, key, entry, options);
-	if (stored && !flight.stale) return true;
-	if (!flight.stale) {
-		take_back(runtime, key);
-		return false;
+	if (stored && guard.doubts === null) {
+		guard.life.close();
+		return true;
 	}
 	const mark = store_health.now;
-	if (await self_evicts.put({ runtime, key, retracts: true })) store_answered(mark, 'writes');
-	return false;
-}
-
-// @why a render no publish made stale has a fresh page, so its visitor does not wait for the take-back (test: test/postrender.test.ts › a failed put of a render no publish made stale answers without waiting for its page to be taken back out (#3084))
-// @why the take-back counts as an evict of the page while it is out, so no render stores under it (test: test/postrender.test.ts › a render of the same page for another host stores nothing while a failed put’s page is being taken back out (#3084))
-// @why a page another host stored before the take-back started is taken out with it, a lost cache entry and never a stale one (test: test/postrender.test.ts › a page another host stored while a failed put was out is taken out with it, a lost cache entry and never a stale one (#3084))
-function take_back(runtime: Runtime, key: string): void {
-	const mark = store_health.now;
-	// oxlint-disable-next-line ogygia/no-silent-failures -- the outbox never rejects: a take-back it gives up on is said by store_failed
-	void taking_out(
-		{ evicts: { url: key }, flight: null, retracts: false },
-		self_evicts.put({ runtime, key, retracts: false })
-	).then((taken) => {
-		if (taken) store_answered(mark, 'writes');
+	// @why the take-back counts as an evict of the page while it is out, so no render stores under it (test: test/postrender.test.ts › a render of the same page for another host stores nothing while a failed put’s page is being taken back out (#3084))
+	// @why a page another host stored before the take-back started is taken out with it, a lost cache entry and never a stale one (test: test/postrender.test.ts › a page another host stored while a failed put was out is taken out with it, a lost cache entry and never a stale one (#3084))
+	const taken = evict_until(evicts_out, {
+		guard,
+		key,
+		call: () => runtime.store.evict(key)
 	});
-}
-
-/** A stale render's page is being taken back out of the store: a hit for it is a miss. */
-function retracting(key: string): boolean {
-	for (const t of taking)
-		if ((t.flight === null ? t.retracts : t.flight.stale) && covers(t.evicts, key)) return true;
+	if (guard.doubts === null) {
+		// @why a render no publish made stale has a fresh page, so its visitor does not wait for the take-back (test: test/postrender.test.ts › a failed put of a render no publish made stale answers without waiting for its page to be taken back out (#3084))
+		// oxlint-disable-next-line ogygia/no-silent-failures -- evict_until never rejects: a take-back given up is said by store_failed
+		void taken.then((why) => {
+			if (why === null) store_answered(mark, 'writes');
+		});
+		return false;
+	}
+	if ((await taken) === null) store_answered(mark, 'writes');
 	return false;
 }
 
-/** What the store keeps for the page `key`, as a GET may serve it: null when a stale render's page
- *  was being taken back out when the get was sent, or when it answered, since the store may have
- *  read the stale write before the take-back landed and answered after it (#332, #2920). */
+/** What the store keeps for the page `key`, as a GET may serve it: null when a guard doubts its
+ *  stamp, when the get was sent or when it answered, since the store may have read the copy before
+ *  an evict landed and answered after it (#332, #2920). */
 export async function store_hit(runtime: Runtime, key: string): Promise<PostrenderEntry | null> {
-	const before = retracting(key);
+	const before = doubted(key);
 	const hit = await store_get(runtime, key);
-	return before || retracting(key) ? null : hit;
+	const floor = Math.max(before, doubted(key));
+	return hit !== null && hit.created <= floor ? null : hit;
 }
 
 // ── single-flight ──────────────────────────────────────────────────────────────────────────────
@@ -446,6 +512,7 @@ function covers(evicts: Evicts, key: string, tags?: readonly string[]): boolean 
  *  changes. It ends the renders whose page it would have evicted, had it been stored; the others go
  *  on and store. */
 function stale_flights(evicts: Evicts): void {
+	doubt_writes(evicts);
 	renders.drop(({ key }) => covers(evicts, key));
 }
 
@@ -465,7 +532,9 @@ const attempt = (call: () => Promise<unknown>): Promise<unknown> => Promise.reso
 
 const store_job = (op: string, evicts: Evicts, call: () => Promise<unknown>): Job => ({
 	what: `the store failed to ${op}`,
-	run: taking_out({ evicts, flight: null, retracts: false }, attempt(call))
+	run: evict_until(clears_out, { guard: invalidation_guard(evicts), key: op, call }).then((why) => {
+		if (why !== null) throw why;
+	})
 });
 
 const edge_job = (edge: EdgeAdapter, call: (edge: EdgeAdapter) => Promise<unknown>): Job => ({
@@ -536,39 +605,62 @@ export async function invalidateWhere(filter: { prefix: string }): Promise<void>
  *  2 s. The post's answer waits for it, so a store that is down costs the visitor that, not more. */
 const STORE_POLICY = policy({ attempts: 3, backoff: [50, 250], jitter: 0.2, deadline: 2000 });
 
-/** One page's stored copy to take out of one runtime's store. */
-type Evict = { runtime: Runtime; key: string; retracts: boolean };
+type Evict = { guard: Guard; key: string; call: () => Promise<unknown>; error?: unknown };
 
-/** A post's evicts: tried again, kept alive by the platform past the response when the post does
- *  not wait (it does: `self_evict`'s caller), and said with the store's failure when given up. */
+const evicts_by = (name: string, retry: ReturnType<typeof policy>, said: boolean) =>
+	outbox<Evict>({
+		name,
+		send: (e) => {
+			if (!e.guard.phase.$move('writing', 'out')) e.guard.phase.$move('answered', 'out');
+			return attempt(e.call).then(
+				() => e.guard.life.close(),
+				(error: unknown) => {
+					e.guard.phase.$move('out', 'answered');
+					throw error;
+				}
+			);
+		},
+		retry,
+		giveUp: (e, error) => {
+			e.error = error;
+			if (said) store_failed('evict', e.key, error);
+		},
+		waitUntil: (work) => postrender_app()?.keepAlive(work)
+	});
+
 // @why a try given up at the deadline still holds its page, so no render stores under it until it lands (test: test/postrender.test.ts › a page stored after a take-back gives up is not deleted when that take-back lands late)
 // @why a stale render's take-back given up at the deadline still retracts its page until it lands (test: test/postrender.test.ts › a GET after a clear is not served the page from before it while that page’s given-up take-back is still out)
-const self_evicts = outbox<Evict>({
-	name: 'postrender self-evict',
-	send: (e) =>
-		taking_out(
-			{ evicts: { url: e.key }, flight: null, retracts: e.retracts },
-			attempt(() => e.runtime.store.evict(e.key))
-		),
-	retry: STORE_POLICY,
-	giveUp: (e, error) => store_failed('evict', e.key, error),
-	waitUntil: (work) => postrender_app()?.keepAlive(work)
-});
+const evicts_out = evicts_by('postrender self-evict', STORE_POLICY, true);
+// @why a clear's evict is tried once, as before its wait had a deadline: a store error is the clear's failure, said by its warning (test: test/deploy.test.ts › an old build’s check tried again after its evict failed, with nothing written, does not write over the marker a newer build wrote since)
+const clears_out = evicts_by(
+	'postrender clear',
+	policy({ attempts: 1, backoff: 0, deadline: 2000 }),
+	false
+);
+
+// @why an invalidation answered without the store's ok (refused, or given up at 2 s) doubts every copy stamped before it started, for a GET that comes after it (test: test/store-guards.test.ts › a GET after a clear whose evict the store refused is not served the page from before it, and a fresh render is stored and served)
+async function evict_until(out: typeof evicts_out, e: Evict): Promise<unknown> {
+	if (await out.put(e)) return null;
+	if (e.guard.since !== null) doubt(e.guard, e.guard.since);
+	return e.error ?? new Error('the store did not answer the evict in time');
+}
 
 /** Action self-evict: a successful non-GET on a page URL evicts that URL (origin only — the edge
  *  copy follows via its s-maxage or the app's explicit invalidate). Settles once the store took it
  *  out, or gave up (it never rejects): the response waits for it, so the redirect's GET right after
- *  cannot be answered with the page from before the post (#283). */
+ *  cannot be answered with the page from before the post (#283). Given up, it guards the page as
+ *  {@link store_render} says: the GET after the post renders it fresh until the store confirms the
+ *  evict or the TTL passes (#3200). */
+// @why a post's evict given up, while out or refused, doubts the page from before the post (test: test/store-guards.test.ts › the GET after a post is not served the page from before it while the post’s given-up evict is still out (#3200))
 export async function self_evict(runtime: Runtime, pathname: string): Promise<void> {
 	const evicts: Evicts = { url: pathname };
 	stale_flights(evicts);
 	record({ domain: 'server', name: 'server.postrender', op: 'self-evict', url: pathname });
 	const mark = store_health.now;
-	if (
-		await taking_out(
-			{ evicts, flight: null, retracts: false },
-			self_evicts.put({ runtime, key: pathname, retracts: false })
-		)
-	)
-		store_answered(mark, 'writes');
+	const why = await evict_until(evicts_out, {
+		guard: invalidation_guard(evicts),
+		key: pathname,
+		call: () => runtime.store.evict(pathname)
+	});
+	if (why === null) store_answered(mark, 'writes');
 }

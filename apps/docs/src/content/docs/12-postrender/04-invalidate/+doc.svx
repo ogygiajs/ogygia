@@ -37,7 +37,7 @@ export const POST: RequestHandler = async ({ request }) => {
 - decoded or encoded: `'/café'` and `'/caf%C3%A9'` name the same page, while `'/a%2Fb'` and `'/a/b'` are two pages;
 - with the trailing slash the page has. `invalidate('/docs/intro')` doesn't clear `/docs/intro/`.
 
-It resolves once the store and every edge have answered. A store or an edge that fails doesn't make it reject: each failure is logged ([`postrender_fanout_failed`](/e/postrender_fanout_failed)), and the page may stay at that store or edge until its TTL ends.
+It resolves once the store and every edge have answered, or the store has had two seconds. A store or an edge that fails doesn't make it reject: each failure is logged ([`postrender_fanout_failed`](/e/postrender_fanout_failed)), and the page may stay at that store or edge until its TTL ends. Until the store takes it out or its TTL ends, this server doesn't serve the copy from before the clear: it renders the page again and stores that render. Another server sharing the store may still serve the old copy.
 
 The example above clears one post. To clear a page under both its slash forms, call it twice.
 
@@ -166,7 +166,7 @@ export const getProduct = import.meta.og.source(
 
 ## Form posts {#posts}
 
-A form action that succeeds clears its page from the store, as Kit's form actions rerun a page's loads. An action that returns `fail()` changed nothing, so its page stays stored. The response waits for it, so the `GET` that follows a form's redirect gets the new page. A store that's down is tried three times within two seconds, and then the response goes out anyway.
+A form action that succeeds clears its page from the store, as Kit's form actions rerun a page's loads. An action that returns `fail()` changed nothing, so its page stays stored. The response waits for it, so the `GET` that follows a form's redirect gets the new page. A store that's down is tried three times within two seconds, and then the response goes out anyway; until the store takes the page out or its TTL ends, this server renders it fresh rather than serve the copy from before the post.
 
 A [remote function](/docs/data-state/remote-functions) `command` or `form` isn't a request for the page it was called from, so it clears nothing. Call `postrender.invalidate()` in it for the pages it changes. A `HEAD` or an `OPTIONS` request never clears a page either, so uptime and link checkers don't make it render again.
 

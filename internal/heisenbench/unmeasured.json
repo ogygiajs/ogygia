@@ -1321,10 +1321,6 @@
 			"reason": "runs when the garbage collector frees a flights: one Set delete, never on a timeline a bench can drive; proven in packages/machine/test/process.node.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > retracting",
-			"reason": "reads the module's store calls in flight that take pages out (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
-		},
-		{
 			"id": "packages/postrender/src/registry.ts > store_render",
 			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},
@@ -3483,14 +3479,6 @@
 		{
 			"id": "packages/content/src/macros/git.ts > slug_part > replace:1~7e580f",
 			"reason": "escapes one character of a git spec's slug part, constant work; run by packages/content/test/loaders.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > outbox:0~f0a74a > giveUp",
-			"reason": "says a store that never took an evict (the store's failing streak), constant work; proven in packages/postrender/test/store-failed.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > outbox:0~f0a74a > send > attempt:0~a471e5",
-			"reason": "one evict through the store adapter (not cloneable), constant work; proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/postrender/src/registry.ts > evict_tags > edge_job:1~e13e32",
@@ -12246,23 +12234,15 @@
 		},
 		{
 			"id": "packages/postrender/src/registry.ts > store_hit",
-			"reason": "one store read through the store adapter (not replayable) between two reads of the calls in flight (hidden state), constant work besides the store's; proven in packages/postrender/test/plugin.test.ts (#2920) and the StoredPage rig"
+			"reason": "one store read through the store adapter (not replayable) between two reads of the live guards' doubts (hidden state), constant work besides the store's; proven in packages/postrender/test/plugin.test.ts (#2920), packages/postrender/test/store-guards.test.ts and the StoredPage rig"
 		},
 		{
 			"id": "packages/postrender/src/registry.ts > evicting",
-			"reason": "reads the module's store calls in flight that take pages out (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts (#2921), packages/postrender/test/postrender.test.ts and the StoredPage rig"
+			"reason": "reads the live guards (hidden state), a walk of the few the store has not confirmed; proven in packages/postrender/test/plugin.test.ts (#2921), packages/postrender/test/postrender.test.ts and the StoredPage rig"
 		},
 		{
 			"id": "packages/postrender/src/registry.ts > write_render",
-			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > take_back",
-			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
-			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
+			"reason": "a store write under a guard and the outbox take-back after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3083, #3084) and packages/postrender/test/store-guards.test.ts (#3201)"
 		},
 		{
 			"id": "packages/postrender/src/registry.ts > covers > some:0~430331",
@@ -12503,6 +12483,30 @@
 		{
 			"id": "packages/core/src/runtime/live-program.ts > said_live",
 			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > blocks_stores",
+			"reason": "reads one guard's phase machine and doubt (not cloneable), constant work; proven in packages/postrender/test/store-guards.test.ts and packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > doubt",
+			"reason": "raises one guard's doubt (hidden state, not cloneable), constant work; proven in packages/postrender/test/store-guards.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > doubt_for_tests",
+			"reason": "a test-only read of the live guards' doubts (hidden state); run by the TagIndex rig, packages/postrender/test/formal-tag-index-rig.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > doubted",
+			"reason": "reads the live guards (hidden state), a walk of the few the store has not confirmed; proven in packages/postrender/test/store-guards.test.ts and the StoredPage and TagIndex rigs"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > evicts_by",
+			"reason": "makes an outbox whose sends are evicts through the app's store and whose give-ups are said (not cloneable); proven in packages/postrender/test/store-guards.test.ts and packages/postrender/test/store-failed.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > open_guard",
+			"reason": "opens a guard in the module's guard registry with its phase machine and TTL timer (hidden state), constant work; proven in packages/postrender/test/store-guards.test.ts (#3202)"
 		}
 	]
 }

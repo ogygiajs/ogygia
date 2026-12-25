@@ -157,6 +157,12 @@ describe('store guards', () => {
 				null
 			]);
 		});
+
+		it('a fresh render after a refused take-back is stored and served at once; the page from before the clear is not', async () => {
+			const { runtime } = await refused_take_back();
+			const fresh = await render(runtime, '/p/', 'fresh');
+			expect([fresh, await served(runtime, '/p/')]).toEqual(['kept', 'fresh']);
+		});
 	});
 
 	describe('every hold and every wait ends (#3202)', () => {
@@ -280,6 +286,57 @@ describe('store guards', () => {
 			store.evictByTag = refuse;
 			await invalidate_tags(['s:t'], runtime);
 			expect([kept, await served(runtime, '/p/')]).toEqual(['not-kept', null]);
+		});
+	});
+
+	describe('a GET while an invalidation is out, before it answers, may get either copy', () => {
+		it('a GET during a clear’s evict, before the clear answers, is a hit', async () => {
+			const store = new MemoryStore();
+			const runtime = install({ store });
+			await store.put('/p/', page('before'), { ttl: TTL, tags: ['s:t'] });
+			const land = Promise.withResolvers<void>();
+			const by_tag = store.evictByTag.bind(store);
+			store.evictByTag = async (t) => {
+				await land.promise;
+				return by_tag(t);
+			};
+			const cleared = invalidate_tags(['s:t'], runtime);
+			const during = await served(runtime, '/p/');
+			land.resolve();
+			await cleared;
+			expect([during, await served(runtime, '/p/')]).toEqual(['before', null]);
+		});
+
+		it('a GET during a post’s evict, before the post answers, is a hit', async () => {
+			const store = new MemoryStore();
+			const runtime = install({ store });
+			await store.put('/p/', page('before'), { ttl: TTL });
+			const land = Promise.withResolvers<void>();
+			const evict = store.evict.bind(store);
+			store.evict = async (k) => {
+				await land.promise;
+				await evict(k);
+			};
+			const post = self_evict(runtime, '/p/');
+			const during = await served(runtime, '/p/');
+			land.resolve();
+			await post;
+			expect([during, await served(runtime, '/p/')]).toEqual(['before', null]);
+		});
+
+		it('a GET between a post’s refused try and the next one, before the post answers, is a hit', async () => {
+			const store = new MemoryStore();
+			const runtime = install({ store });
+			await store.put('/p/', page('before'), { ttl: TTL });
+			const evict = store.evict.bind(store);
+			let tries = 0;
+			store.evict = (k) => (++tries === 1 ? refuse() : evict(k));
+			const post = self_evict(runtime, '/p/');
+			await vi.advanceTimersByTimeAsync(1); // try 1 refused, waiting its backoff
+			const during = await served(runtime, '/p/');
+			await vi.advanceTimersByTimeAsync(2_000);
+			await post;
+			expect([tries, during, await served(runtime, '/p/')]).toEqual([2, 'before', null]);
 		});
 	});
 
