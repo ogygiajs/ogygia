@@ -190,7 +190,7 @@ describe('a page lookup', () => {
 		expect(render_page(undefined, after)!.data).toEqual({ who: 'visitor' });
 	});
 
-	it('behind a full set of running lookups waits its own deadline for a place, never starts a load, and is said', async () => {
+	it('behind a full set of running lookups waits for a place until they all give up stuck, never starts a load, and is said', async () => {
 		vi.useFakeTimers();
 		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const pages: string[] = [];
@@ -208,7 +208,7 @@ describe('a page lookup', () => {
 		const ninth = hole_request(fetch, 'https://a.test/ninth');
 		let settled = false;
 		void Promise.resolve(prepare_render_page(ninth, undefined, true)).then(() => (settled = true));
-		await vi.advanceTimersByTimeAsync(DEADLINE_MS - 1);
+		await vi.advanceTimersByTimeAsync(DEADLINE_MS - 1_000 - 1);
 		expect(settled).toBe(false);
 		await vi.advanceTimersByTimeAsync(1);
 		expect(settled).toBe(true);

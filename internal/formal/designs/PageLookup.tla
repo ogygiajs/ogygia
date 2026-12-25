@@ -7,7 +7,9 @@
 \* by a load its lookup gave up on, it misses at once and starts no load. Else it takes a free
 \* place, its page load starting, or waits in line for one. Its request may end (the app's step):
 \* waiting, it leaves the line; loading, it misses, its data request is aborted and its load gives
-\* up, holding its place. Its deadline comes (the timer's step): the same. A load ends (the
+\* up, holding its place. Its deadline comes (the timer's step): the same. A give-up that leaves
+\* every place held by a given-up load lets the whole line go in that step: each lookup in it
+\* misses at once, as one asking then would (#3197). A load ends (the
 \* upstream's step: Kit's data request and ogygia's handle answering it are both over): a lookup
 \* still loading is answered (or misses, a failed answer), and the load's place goes to the next
 \* lookup in line, in the same step. A load its lookup gave up on is written off once its time is up
@@ -59,24 +61,34 @@ HandOn(lk, ld) ==
           line |-> Tail(line),
           held |-> held]
 
+\* Every place is stuck once `ld` holds them all with given-up loads: each lookup in line misses.
+LetGo(lk) == [x \in Lookups |-> IF \E i \in 1..Len(line) : line[i] = x THEN "missed" ELSE lk[x]]
+
 \* A lookup gives up: waiting, it leaves the line; loading, its data request is aborted and its load
-\* runs on, given up, holding its place.
+\* runs on, given up, holding its place, and if that leaves every place stuck the line is let go.
 GivesUp(c) ==
     /\ look[c] \in {"waiting", "loading"}
-    /\ look' = [look EXCEPT ![c] = "gave_up"]
     /\ IF look[c] = "waiting"
-       THEN /\ line' = SelectSeq(line, LAMBDA x : x # c)
+       THEN /\ look' = [look EXCEPT ![c] = "gave_up"]
+            /\ line' = SelectSeq(line, LAMBDA x : x # c)
             /\ UNCHANGED <<load, aborted, held>>
        ELSE IF Bug("deadline_frees_place")
        THEN LET h == HandOn([look EXCEPT ![c] = "gave_up"], [load EXCEPT ![c] = "given_up"]) IN
+            /\ look' = [look EXCEPT ![c] = "gave_up"]
             /\ look' = h.look
             /\ load' = h.load
             /\ line' = h.line
             /\ held' = h.held
             /\ aborted' = [aborted EXCEPT ![c] = TRUE]
-       ELSE /\ load' = [load EXCEPT ![c] = "given_up"]
+       ELSE LET ld == [load EXCEPT ![c] = "given_up"]
+                lk == [look EXCEPT ![c] = "gave_up"]
+                stuck == held >= Max /\ Cardinality({x \in Lookups : ld[x] = "given_up"}) >= held
+                lets_go == stuck /\ ~Bug("stuck_keeps_line") IN
+            /\ load' = ld
             /\ aborted' = [aborted EXCEPT ![c] = ~Bug("give_up_no_abort")]
-            /\ UNCHANGED <<line, held>>
+            /\ look' = IF lets_go THEN LetGo(lk) ELSE lk
+            /\ line' = IF lets_go THEN <<>> ELSE line
+            /\ UNCHANGED held
 
 \* A render outside its page asks for its page's facts.
 Asks(c) ==
@@ -157,6 +169,7 @@ Timers == Lookups \X {"timer"}
 AtMostMax == P!AtMostMax(Cardinality(Counted), Max)
 PlacesAreLoads == P!PlacesAreLoads(held, Cardinality(Counted))
 WaitsOnlyWhenFull == P!WaitsOnlyWhenFull(line # <<>>, held, Max)
+NoneWaitsStuck == P!NoneWaitsStuck(line # <<>>, Stuck)
 GivenUpAborts == \A c \in Lookups : P!GivenUpAborts(load[c] = "given_up", aborted[c])
 OnlyGivenUpAborts == \A c \in Lookups : P!OnlyGivenUpAborts(aborted[c], look[c] = "gave_up")
 MissesAtOnce ==

@@ -259,6 +259,9 @@ class Lookups {
 		now: clock.mono
 	});
 	readonly #given_up = new Set<Scope>();
+	/** The asks waiting in line for a place, each a child: closed once every place is stuck, so
+	 *  each misses at once, as an ask made then does; a new line opens for the asks after. */
+	#line: Scope = this.#life.child();
 	readonly #said = say();
 	readonly #stuck = say();
 	#window = { at: -Infinity, lines: 0, misses: 0 };
@@ -268,23 +271,37 @@ class Lookups {
 		return holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up.size >= holding;
 	}
 
+	/** The miss of an ask while every place is stuck: said once until a place comes back. */
+	#stuck_miss(): Missed {
+		this.#stuck.once('stuck', () =>
+			warn('outside_page_lookups_stuck', {
+				at_once: PAGE_LOOKUPS_AT_ONCE,
+				write_off_s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
+			})
+		);
+		return {
+			miss: `all ${PAGE_LOOKUPS_AT_ONCE} page loads for lookups are still running past their deadline, so no new one was started`
+		};
+	}
+
+	/** A lookup gave up on its load, which keeps its place. Once that makes every place stuck, the
+	 *  asks in line are let go in this same step: no place can free in between. */
+	#gave_up(hold: Scope): void {
+		this.#given_up.add(hold);
+		if (!this.#all_given_up()) return;
+		const line = this.#line;
+		this.#line = this.#life.child();
+		line.close();
+	}
+
 	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed | Differs> {
 		const places = this.#places;
-		if (this.#all_given_up()) {
-			this.#stuck.once('stuck', () =>
-				warn('outside_page_lookups_stuck', {
-					at_once: PAGE_LOOKUPS_AT_ONCE,
-					write_off_s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
-				})
-			);
-			return Promise.resolve({
-				miss: `all ${PAGE_LOOKUPS_AT_ONCE} page loads for lookups are still running past their deadline, so no new one was started`
-			});
-		}
+		if (this.#all_given_up()) return Promise.resolve(this.#stuck_miss());
 		const ms = page_facts_policy.deadline;
 		const deadline = clock.mono() + ms;
 		const call = owner.child();
 		const stop = owner.child();
+		const in_line = this.#line.child();
 		return new Promise((resolve) => {
 			let hold: Scope | null = null;
 			let ended = false;
@@ -292,15 +309,17 @@ class Lookups {
 			const settle = (answer: PageFacts | Missed | Differs) => {
 				if (done) return;
 				done = true;
+				in_line.close();
 				if (hold) {
-					this.#given_up.add(hold);
 					stop.close();
+					this.#gave_up(hold);
 				}
 				call.close();
 				resolve(answer);
 			};
 			const waiter: Waiter = {
 				enter: (place) => {
+					in_line.close();
 					const held = (hold = this.#life.child());
 					held.defer(() => {
 						this.#given_up.delete(held);
@@ -326,13 +345,16 @@ class Lookups {
 						lookup_fetched(id);
 					});
 				},
-				gone: () =>
-					settle({
-						miss: ended
-							? 'its request ended first'
-							: `${PAGE_LOOKUPS_AT_ONCE} lookups were running and none came free within ${ms} ms`
-					})
+				gone: () => {
+					if (ended) settle({ miss: 'its request ended first' });
+					else if (this.#all_given_up()) settle(this.#stuck_miss());
+					else
+						settle({
+							miss: `${PAGE_LOOKUPS_AT_ONCE} lookups were running and none came free within ${ms} ms`
+						});
+				}
 			};
+			in_line.defer(() => places.cancel(waiter));
 			call.defer(() => {
 				ended = true;
 				if (hold) settle({ miss: 'its request ended first' });

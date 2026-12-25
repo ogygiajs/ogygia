@@ -24,6 +24,11 @@ WaitsOnlyWhenFull(any_waiting, held, max) == any_waiting => held = max
 MissesAtOnce(stuck, was, now, started) ==
     (stuck /\ was = "idle" /\ now # "idle") => (now = "missed" /\ ~started)
 
+\* `outside_page_lookups_stuck`: "lookups miss at once until one ends, or is written off"; #3197: a
+\* lookup already in line when every place becomes stuck misses at once, as a new one does. While
+\* every place is held by a given-up load, no lookup waits.
+NoneWaitsStuck(any_waiting, stuck) == any_waiting => ~stuck
+
 \* The changelog of #2419: "A page lookup that gives up now aborts its data request", so the page's
 \* `event.request.signal` fires. A load its lookup gave up on has had its signal aborted.
 GivenUpAborts(given_up, aborted) == given_up => aborted
