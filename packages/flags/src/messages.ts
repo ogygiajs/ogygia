@@ -43,15 +43,17 @@ export const FLAGS_ERRORS = {
 	flags_catalog_unreadable: {
 		text: (a: { file: string; which: 'catalog' | 'inventory'; reason: string }): string =>
 			a.which === 'catalog'
-				? `flags: the committed catalog snapshot ${a.file} is not valid JSON (${a.reason}). Fix it, or write it again from \`await flags.catalog()\`.`
-				: `flags: the inventory ${a.file} is not valid JSON (${a.reason}). Delete it: the flags plugin writes it again at the next dev server or build.`,
+				? `flags: the committed catalog snapshot ${a.file} could not be read or is not valid JSON (${a.reason}). Fix it, or write it again from \`await flags.catalog()\`.`
+				: `flags: the inventory ${a.file} could not be read or is not valid JSON (${a.reason}). Delete it: the flags plugin writes it again at the next dev server or build.`,
 		details: (): string => prose`
 			flags reads two JSON files beside your app. The dev server reads \`flags.catalog.json\`, the
 			catalog snapshot you commit at the app's root, to check the split against it. \`flagInventory()\`
 			reads \`node_modules/.ogygia/flags-inventory.json\`, which the flags plugin writes. One of them
 			could not be read or is not valid JSON, often from a merge conflict or a write cut short.
 
-			For the catalog snapshot, fix the JSON, or write the file again from \`await flags.catalog()\`.
+			The message quotes the reason: a file system error (such as a directory at that path, or no
+			permission to read it) or JSON's own parse error. For the catalog snapshot, fix the file, or
+			write it again from \`await flags.catalog()\`.
 			For the inventory, delete the file: the flags plugin writes it again at the next dev server or
 			build.
 		`

@@ -18,5 +18,5 @@ export interface InventoryEntry {
 /** The inventory under the current working directory's app; empty before the plugin wrote one. */
 export function flagInventory(): readonly InventoryEntry[] {
 	const read = read_json_file(path.join(process.cwd(), INVENTORY_FILE), 'inventory');
-	return (read ?? []) as InventoryEntry[];
+	return (read === undefined ? [] : read) as InventoryEntry[];
 }
