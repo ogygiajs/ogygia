@@ -2,7 +2,9 @@
  * THE RIG TABLE of internal/notes/FORMAL.md, written from the models, never typed by hand: one row
  * per model with a `rig` (src/models.ts), in the models' order: the design, its rig's test, its
  * sizes in words (`sizes_in_words`), and its plan's states, steps, pairs of steps one right after
- * the other, and walks (src/rigs.ts `rig_plan`, src/graph.ts `coverage`). A design that goes takes
+ * the other, and walks (src/rigs.ts `rig_plan`, src/graph.ts `coverage`). The words are a template:
+ * each `{Size}` is filled from the rig's `sizes` (a set gives its count, a number its value), each
+ * `{bug:Size}` from its `bug_sizes`, so a size that changes changes its cell. A design that goes takes
  * its row with it; test/rig-table.test.ts fails while FORMAL.md holds any other table.
  *
  *   node internal/formal/src/rig-table.ts           print the table
@@ -17,7 +19,7 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { coverage, type Graph } from './graph.ts';
 import { ROOT } from './machines.ts';
-import { MODELS } from './models.ts';
+import { MODELS, type Rig } from './models.ts';
 
 export const FORMAL_MD: string = join(ROOT, 'internal', 'notes', 'FORMAL.md');
 
@@ -33,6 +35,39 @@ export interface RigRow {
 	readonly steps: number;
 	readonly pairs: number;
 	readonly walks: number;
+}
+
+/** The value of one size, as the number a cell shows: a set's count, or a number's own. */
+function size_number(value: string, what: string): number {
+	if (/^\d+$/.test(value)) return Number(value);
+	const set = /^\{(.*)\}$/.exec(value);
+	if (set !== null) return set[1]!.trim() === '' ? 0 : set[1]!.split(',').length;
+	throw new Error(`rig-table: ${what} is ${value}, neither a number nor a set`);
+}
+
+/** `rig`'s Sizes words with each `{Size}` filled from its `sizes`, and each `{bug:Size}` from the
+ *  `bug_sizes` that set it (they must agree). A size the rig does not have throws, naming it. */
+export function fill_words(rig: Pick<Rig, 'sizes' | 'sizes_in_words' | 'bug_sizes'>): string {
+	return rig.sizes_in_words.replace(
+		/\{(bug:)?(\w+)\}/g,
+		(_, bug: string | undefined, key: string) => {
+			if (bug === undefined) {
+				const value = rig.sizes[key];
+				if (value === undefined)
+					throw new Error(
+						`rig-table: "${rig.sizes_in_words}" asks for {${key}}, which the rig's sizes lack`
+					);
+				return String(size_number(value, `the size ${key}`));
+			}
+			const given = Object.values(rig.bug_sizes ?? {}).flatMap((s) => (key in s ? [s[key]!] : []));
+			const counts = new Set(given.map((v) => size_number(v, `the bug size ${key}`)));
+			if (counts.size !== 1)
+				throw new Error(
+					`rig-table: "${rig.sizes_in_words}" asks for {bug:${key}}, which ${counts.size === 0 ? 'no bug_sizes sets' : 'the bug_sizes set differently'}`
+				);
+			return String([...counts][0]);
+		}
+	);
 }
 
 const HEADER = ['Design', 'Rig test', 'Sizes', 'States', 'Steps', 'Pairs', 'Walks'];
@@ -90,9 +125,7 @@ export function with_table(formal_md: string, table: string): string {
 
 /** The models with a rig, in the models' order: what a row is made of besides its plan. */
 const RIGGED = MODELS.flatMap((m) =>
-	m.rig === undefined
-		? []
-		: [{ name: m.name, test: m.rig.test, sizes_in_words: m.rig.sizes_in_words }]
+	m.rig === undefined ? [] : [{ name: m.name, test: m.rig.test, sizes_in_words: fill_words(m.rig) }]
 );
 
 /** Every rig's row, in the models' order, its plan drawn by `worker` (src/rig-worker.ts). */

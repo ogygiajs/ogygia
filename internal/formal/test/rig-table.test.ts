@@ -4,6 +4,7 @@ import { it } from 'node:test';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import {
 	FORMAL_MD,
+	fill_words,
 	WRITE,
 	render_table,
 	rig_row,
@@ -103,5 +104,45 @@ it('a worker that exits before it answers fails the table by the name of the rig
 	await assert.rejects(
 		rig_rows([{ name: 'Whole', test: 't', sizes_in_words: 'w' }], fixture('exits-worker.ts')),
 		/rig-table: the worker drawing the plan of Whole ended \(exit code 3\) before it answered/
+	);
+});
+
+it("a size in a rig's words is filled from its sizes, and a number that is none stays as typed", () => {
+	const rig = {
+		sizes: { Callers: '{"c1", "c2"}', Attempts: '3', None: '{}' },
+		bug_sizes: { a: { Callers: '{1, 2, 3}' }, b: { Callers: '{4, 5, 6}', Attempts: '4' } }
+	};
+	assert.equal(
+		fill_words({
+			...rig,
+			sizes_in_words:
+				'{Callers} callers, {Attempts} tries, {None} left, 2 stand-ins ({bug:Callers} callers: `bug_sizes`)'
+		}),
+		'2 callers, 3 tries, 0 left, 2 stand-ins (3 callers: `bug_sizes`)'
+	);
+	assert.equal(
+		fill_words({
+			...rig,
+			sizes: { ...rig.sizes, Attempts: '5' },
+			sizes_in_words: '{Attempts} tries'
+		}),
+		'5 tries',
+		'a size that changes changes its cell'
+	);
+});
+
+it("a size a rig's words ask for and the rig lacks, or that its bugs set differently, fails the table by its name", () => {
+	const rig = { sizes: { Callers: '2' }, bug_sizes: { a: { Callers: '3' }, b: { Callers: '4' } } };
+	assert.throws(
+		() => fill_words({ ...rig, sizes_in_words: '{Keys} keys' }),
+		/asks for \{Keys\}, which the rig's sizes lack/
+	);
+	assert.throws(
+		() => fill_words({ ...rig, sizes_in_words: '{bug:Callers} callers' }),
+		/\{bug:Callers\}, which the bug_sizes set differently/
+	);
+	assert.throws(
+		() => fill_words({ ...rig, sizes_in_words: '{bug:Keys} keys' }),
+		/\{bug:Keys\}, which no bug_sizes sets/
 	);
 });
