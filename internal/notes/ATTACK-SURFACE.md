@@ -174,7 +174,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/postrender/src/mtls.ts` | `mtls` | `headers.get(o.via.header)` | 1 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get('og-key-granted')` | 2 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get('og-key')` | 2 |
-| `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get('og-rid')` | 1 |
+| `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get(n)` | 1 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get(REFRESH_HEADER)` | 1 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `searchParams('key')` | 1 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `searchParams('path')` | 1 |
