@@ -1278,6 +1278,10 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			return new Response(null, { status: 204, headers: nodeAnswerHeaders(null, null, []) });
 		};
 		if (k === null || k === 'bypass' || 'hashed' in k || k.kind !== 'n') return unknown();
+		if (s.strip_conflict.length > 0) {
+			s.code = 'strip_conflict';
+			return unknown();
+		}
 		const resource: Resource = { kind: 'page', id: k.resource, host: ctx.event.url.host };
 		s.resource = resource;
 		const e = await need_store().read(resource, k.walk);
@@ -1613,6 +1617,13 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			const proven = proof.prove(request, ctx.event.platform);
 			ctx.state.proof = proven;
 			ctx.facts.edgeProof = proven.ok;
+			const edge = read_edge_headers((n) => request.headers.get(n), proven.ok);
+			const conflict = strip_overlap(edge.strip, a_of().listedQueryNames());
+			if (conflict.length > 0) {
+				ctx.state.strip_conflict = conflict;
+				const params = conflict.join(', ');
+				said.once(`strip\0${params}`, () => warn('postrender_strip_conflict', { params }));
+			}
 			if (at_node_url) {
 				const path = url.searchParams.get('path');
 				const canonical =
@@ -1628,13 +1639,6 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 					warn('postrender_edge_unproven', {});
 				}
 				return;
-			}
-			const edge = read_edge_headers((n) => request.headers.get(n), proven.ok);
-			const conflict = strip_overlap(edge.strip, a_of().listedQueryNames());
-			if (conflict.length > 0) {
-				ctx.state.strip_conflict = conflict;
-				const params = conflict.join(', ');
-				said.once(`strip\0${params}`, () => warn('postrender_strip_conflict', { params }));
 			}
 			if (edge.rid !== null && edge.rid !== '') log_gap.miss(edge.rid);
 			if (key === null || key === NO_CACHE) return;
