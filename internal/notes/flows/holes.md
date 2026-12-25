@@ -190,3 +190,22 @@ re-minted at an address whose fetch errs retries it, though its old address’s 
    back with its old address’s answer asks its new address, and a refusal there fails it`, › `a
    re-minted hole put back, whose repaint of its old address’s answer lands after its new address
    refused, stays failed`, and the two in 5.8.
+
+### 5.11 A layout hole's answer waits for its sheets across a navigation
+
+Tests: `packages/core/test/browser/layout-hole-sheet-nav.test.ts` › `a layout hole’s answer that
+waits for its sheet across a navigation still waits for it on the next page`, and › `a layout
+hole’s answer that waits for its sheet across a navigation brings its page facts to the next page`.
+
+1. A hole in a layout answers on one page; its answer waits for its sheet.
+2. The visitor goes to the next page. The swap keeps the hole on screen, and the first page's visit
+   ends.
+3. The wait for the sheet is the region's, not the visit's (`region_fragment`'s `owner`), and while
+   it waits the sheet counts as the region's (`wait_on_sheets`): the swap's release of the head
+   nodes the next page does not list keeps it, and its download goes on. The answer paints as that
+   download ends, as it would have on the first page, not at the 5 s cap. Only the region's end
+   makes the wait `STALE`, and then nothing paints.
+4. The answer paints into the next page, so its page facts are queued on the visit on screen as it
+   paints (`take_answer`), and the next page's hydrate merges them into `page.data`. Dropping the
+   paint instead would leave a hole that stays on screen showing its fallback: its fetch already
+   came back, and nothing asks again.

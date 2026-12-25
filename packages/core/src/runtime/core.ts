@@ -168,6 +168,7 @@ import {
 	sheet_of,
 	use_code_sheets,
 	use_sheets,
+	wait_on_sheets,
 	type RegionSheet
 } from './region-sheets.ts';
 import { resolved_urls } from './resolved-url.ts';
@@ -371,12 +372,16 @@ const kit_boot_failed = (err: unknown): boolean =>
  * ships the links and the runtime lifts them to the head — where they load once and stick. (A link
  * left in the body would also fail to load inside a `<template>` batch parcel.) The page facts it
  * carries are taken out too, and wait for the region that paints it ({@link take_answer}).
+ *
+ * `region` will paint it, and `owner` is its lifetime: the wait for its sheets is the region's, not
+ * the page's, and while it waits they count as the region's sheets (./region-sheets.ts
+ * `wait_on_sheets`). A region a navigation keeps on screen (a hole in a layout) keeps them and still
+ * waits for them on the next page; once `owner` closes, `ready` gives `STALE`, and the answer is
+ * never painted.
  */
-export function region_fragment(html: VerifiedHtml): RegionAnswer {
+export function region_fragment(html: VerifiedHtml, region: Element, owner: Life): RegionAnswer {
 	const frag = parse_region_html(html);
 	devalue_lane_stale();
-	const visit = runtime_session.visit;
-	const page = visit.scope;
 	const facts: string[] = [];
 	for (const script of frag.querySelectorAll(PAGE_FACTS_SELECTOR)) {
 		script.remove();
@@ -409,7 +414,9 @@ export function region_fragment(html: VerifiedHtml): RegionAnswer {
 				l as HTMLLinkElement
 			])
 		);
-		const until_settled = (sheet: RegionSheet) => sheet.$wait('loaded').then(() => undefined);
+		// @why a sheet whose download failed can never load, so its `$wait` gives STALE: the answer paints without it, as soon as the download ends (test: packages/core/test/browser/region-sheet-failed.test.ts › an answer after a failed region sheet fetches it again, and paints styled without the 5 s wait)
+		const until_settled = (sheet: RegionSheet): Promise<void> =>
+			sheet.$wait('loaded').then(() => undefined);
 		for (const link of links) {
 			const href = link.getAttribute('href');
 			link.remove();
@@ -451,21 +458,19 @@ export function region_fragment(html: VerifiedHtml): RegionAnswer {
 			place_sheet(el, `style[${OGYGIA_REGION_CSS}="${q}"],link[rel=stylesheet][href="${q}"]`)
 		);
 	}
-	const ready = pending.length
-		? page
-				.task(
-					() =>
-						new Promise<void>((resolve) => {
-							const wait = page.child();
-							wait.later(resolve, 5000);
-							// oxlint-disable-next-line ogygia/no-silent-failures -- every pending wait above resolves, failed or not
-							void Promise.all(pending).then(() => {
-								wait.close();
-								resolve();
-							});
-						})
-				)
-				.then(() => undefined)
+	const ready: Promise<void | Stale> = pending.length
+		? owner.task(
+				() =>
+					new Promise<void>((resolve) => {
+						const wait = owner.child();
+						wait.later(resolve, 5000);
+						// oxlint-disable-next-line ogygia/no-silent-failures -- every pending wait above resolves, failed or not
+						void Promise.all(pending).then(() => {
+							wait.close();
+							resolve();
+						});
+					})
+			)
 		: Promise.resolve();
 	if (answerParsed)
 		for (const node of frag.querySelectorAll(`[${OG_HEAD}], style[${OG_STAND_INS}]`)) {
@@ -489,34 +494,44 @@ export function region_fragment(html: VerifiedHtml): RegionAnswer {
 			}
 		}
 	};
-	if (!parsed) {
-		keep_pristine();
-		return { frag, ready, sheets, facts, visit };
+	if (!parsed) keep_pristine();
+	const answer_ready: Promise<void | Stale> = parsed
+		? Promise.all([ready, parsed]).then(([sheets_in]) =>
+				sheets_in === STALE ? STALE : keep_pristine()
+			)
+		: ready;
+	if (sheets.length) {
+		const done = wait_on_sheets(region, sheets, owner);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- only ends the hold on the sheets: the region's own wait on `ready` gets the rejection
+		void answer_ready.then(done, done);
 	}
-	return { frag, ready: Promise.all([ready, parsed]).then(keep_pristine), sheets, facts, visit };
+	return { frag, ready: answer_ready, sheets, facts };
 }
 
 /** A region's answer, parsed ({@link region_fragment}): it paints once `ready`. */
 export type RegionAnswer = {
 	readonly frag: DocumentFragment;
-	readonly ready: Promise<void>;
+	/** Its sheets are in (or their wait is over) and `answerParsed` is done; `STALE` once the region
+	 *  that was to paint it closed. */
+	readonly ready: Promise<void | Stale>;
 	/** The head nodes it uses, already in the head so they load before it paints. */
 	readonly sheets: readonly Element[];
-	/** The page facts it brought, for the page it was parsed on (`visit`). */
+	/** The page facts it brought, for the page it paints into ({@link take_answer}). */
 	readonly facts: readonly string[];
-	readonly visit: PageVisit;
 };
 
 /**
  * `region` paints `answer`: it uses the answer's sheets (./region-sheets.ts `use_sheets`), and the
- * answer's page facts wait for the next hydrate of the page it was parsed on. An answer dropped before
+ * answer's page facts wait for the next hydrate of the page on screen, the one it paints into, which
+ * a navigation that kept the region may have swapped in since the answer came
+ * (test/browser/layout-hole-sheet-nav.test.ts). An answer dropped before
  * it paints (a newer one painted first, its hole moved away from its address, the region left) is
  * never taken: its facts reach no page, and no region uses its sheets, so a navigation takes them out
  * like any sheet no region uses (test/browser/dropped-answer-facts.test.ts).
  */
 export function take_answer(region: Element, answer: RegionAnswer): void {
 	use_sheets(region, answer.sheets);
-	answer.visit.facts.push(...answer.facts);
+	runtime_session.visit.facts.push(...answer.facts);
 }
 
 /** TEST: the pristine server markup {@link region_fragment} stashed on a nested island, if any. */
@@ -1130,7 +1145,7 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const revalidate = is_frozen(this) || this.#answer.$kind === 'answered';
-		const answer = region_fragment(html);
+		const answer = region_fragment(html, this, this.#life);
 		$await(turn.wait(answer.ready));
 		if (this.#paint.epoch !== painting) return;
 		this.#painted(painting);
@@ -1618,6 +1633,7 @@ class OgygiaRegion extends HTMLElement {
 			live: (el) => (el as OgygiaRegion).#live,
 			paint: (el) => (el as OgygiaRegion).#paint,
 			box: (el) => (el as OgygiaRegion).#box,
+			life: (el) => (el as OgygiaRegion).#life,
 			renew: (el) => {
 				if (el instanceof OgygiaRegion) el.#box.post((t) => el.#renew(t));
 			},

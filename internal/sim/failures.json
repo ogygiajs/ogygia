@@ -7456,6 +7456,12 @@
 			"name": "current_location"
 		},
 		{
+			"site": "packages/core/src/runtime/core.ts > region_fragment > reject:1",
+			"why": "`answer_ready` never rejects. The sheets' wait is a task whose work only resolves, `answerParsed` is told()'s, which waits past every subscriber's rejection (`.then(noop, noop)`), and keep_pristine only reads markup. The handler is there so the hold on the sheets ends on any settle.",
+			"by": "packages/core/src/runtime/hook-told.ts",
+			"name": "told"
+		},
+		{
 			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > throw:0",
 			"why": "mdsvex's ctx.id(id, { fixed: true }) throws only a HeadingIdError, for an id another heading already has, so the catch never holds another error to pass on; the test asks for every taken id there is: a slug's, and another explicit one's.",
 			"by": "packages/content/test/heading-id-taken.test.ts",
@@ -7644,6 +7650,10 @@
 		{
 			"site": "packages/core/src/runtime/live-program.ts > apply_live > stale:0",
 			"why": "the sheets' wait is STALE only when the region's mailbox closed (`ready` itself never settles STALE), and the mailbox closes only in the region's teardown, which first moves the live region off this hydrating visit (to idle: a new epoch). Without the check, the `live.epoch !== mine` test right after it returns at the same point: nothing is painted, nothing moves (test: live-region-leaves.test.ts › a live region taken off the page while its island loads goes back to rest, and nothing hydrates)."
+		},
+		{
+			"site": "packages/core/src/runtime/core.ts > region_fragment > stale:0",
+			"why": "the sheets' wait is STALE only when `owner` closed, and every caller passes the region's own life, whose mailbox is the one the paint's turn belongs to (new_lifetime: `mailbox(life)`). So when `ready` is STALE, the caller's `turn.wait(answer.ready)` answers STALE by itself. Without the check, keep_pristine marks the nested regions of a fragment nobody paints and `ready` gives undefined, and the caller's wait returns at the same point (a mutation run: the check made never true leaves nav-lifted-head-sheet, dropped-answer-facts, layout-hole-sheet-nav, region-sheet-waiting, region-sheet-wait, paint-left-mid-wait and hole-lifecycle green in all three engines)."
 		},
 		{
 			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:4",

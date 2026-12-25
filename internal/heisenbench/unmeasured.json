@@ -3201,16 +3201,16 @@
 			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~8e08a3",
-			"reason": "the wait for a region answer's sheets on the page visit (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser)"
+			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8",
+			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~8e08a3 > Promise:0~d38527",
-			"reason": "the wait for a region answer's sheets on the page visit (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser)"
+			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025",
+			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~8e08a3 > Promise:0~d38527 > then:0~26bbc7",
-			"reason": "the wait for a region answer's sheets on the page visit (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser)"
+			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025 > then:0~26bbc7",
+			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
 		},
 		{
 			"id": "packages/core/src/runtime/frame-nav.ts > streamFrames > defer:0~95f179",
@@ -3547,6 +3547,10 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > use_sheets",
 			"reason": "browser only: records the head sheets a region's painted answer uses (a WeakMap write keyed by a live element, not cloneable), constant work; proven in apps/palaestra/e2e/hole-kept-sheet.spec.ts (#275)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > wait_on_sheets",
+			"reason": "browser only: holds the head sheets a region's waiting answer uses (a keyed registry slot by a live element, owned by its lifetime, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-waiting.test.ts (#3119)"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > take_answer",
