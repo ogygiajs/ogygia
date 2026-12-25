@@ -45,8 +45,7 @@ export function island_sourcemaps_plugin(deps: {
 		transform(code, id) {
 			const bare = strip_id(id);
 			if (!is_island_path(bare)) return null;
-			if (bare.includes('/wrapper/'))
-				return { code, map: new MapChain().result(program().registry.get(bare)?.hostPath ?? bare) };
+			if (bare.includes('/wrapper/')) return { code, map: new MapChain().result(bare) };
 			let map: {
 				version: number;
 				mappings: string;
