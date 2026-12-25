@@ -208,6 +208,20 @@ describe('what the flags plugin writes and reads, and its build errors (ยง4.3, ย
 		expect(members_load(root, false)()).not.toMatch(/snapshot/);
 	});
 
+	test('a catalog snapshot path that cannot be read fails with flags_catalog_unreadable, saying it could not be read', () => {
+		const file = path.join(root, 'flags.catalog.json');
+		fs.mkdirSync(file);
+		expect(members_load(root, true)).toThrow(/flags_catalog_unreadable/);
+		expect(members_load(root, true)).toThrow(/could not be read or is not valid JSON \(.*EISDIR/);
+	});
+
+	test('an inventory whose JSON is null reads as null, and only a missing inventory reads as empty', () => {
+		fs.mkdirSync(path.join(root, 'node_modules', '.ogygia'), { recursive: true });
+		fs.writeFileSync(path.join(root, 'node_modules', '.ogygia', 'flags-inventory.json'), 'null');
+		vi.spyOn(process, 'cwd').mockReturnValue(root);
+		expect(flagInventory()).toBe(null);
+	});
+
 	test('a declaring module that awaits a catalog at its top level fails the members module with flags_catalog_in_declaration', () => {
 		fs.mkdirSync(path.join(root, 'src', 'lib'), { recursive: true });
 		fs.writeFileSync(
