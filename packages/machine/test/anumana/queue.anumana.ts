@@ -1,6 +1,5 @@
 /**
- * Queue (internal/formal/designs/Queue.tla, promises/QueuePromise.tla) on the real plain `queue()`
- * with a `max` of 1 and an owner: three jobs are pushed in turn, each with no deadline or one, and
+ * The plain `queue()` with a `max` of 1 and an owner: three jobs are pushed in turn, each with no deadline or one, and
  * a start that throws or not. A started job's work ends 2 ms later and releases its place; the app
  * releases a place again, cancels a job and closes the owner, in every order.
  */
@@ -275,7 +274,7 @@ function two_jobs(): void {
 	always('a job still waiting at its deadline is stale by then', w.gone_at_its_deadline.bind(w));
 	reaches("a work's end at a deadline's moment passes the due job over", w.due_passed_over.bind(w));
 	notChecked(
-		'the passes: priority, ready, windows and budget (QueueRules)',
+		'the passes: priority, ready, windows and budget (`passQueue()`)',
 		'an injected now, and a start that pushes, cancels or releases inside the drain',
 		`more than ${TWO.jobs} jobs with deadlines, cancel and close (the model of three has none), or a max above ${MAX}`
 	);

@@ -318,11 +318,11 @@ describe('pnpm formal', () => {
 
 	it('fails a design that writes its own Spec, and says so', () => {
 		const out = check_models(
-			[model('Queue')],
-			edited('Queue', (text) => before_app(text, 'Spec == Init /\\ [][App]_vars'))
+			[model('PageLookup')],
+			edited('PageLookup', (text) => before_app(text, 'Spec == Init /\\ [][App]_vars'))
 		);
 		assert.deepEqual(out.failures, [
-			'Queue: Queue.tla defines Spec itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
+			'PageLookup: PageLookup.tla defines Spec itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
 		]);
 	});
 });
