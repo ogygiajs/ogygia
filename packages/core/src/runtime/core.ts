@@ -369,20 +369,18 @@ const kit_boot_failed = (err: unknown): boolean =>
  * inlined `<style data-ogygia-region-css="href">`) it carries into `<head>` (deduped by href). A held / server-picked region's component was never
  * imported by the page, so its scoped CSS is in no stylesheet the page loaded; the region response
  * ships the links and the runtime lifts them to the head — where they load once and stick. (A link
- * left in the body would also fail to load inside a `<template>` batch parcel.) `sheets`: the head
- * nodes the answer uses, for the region that paints it (./region-sheets.ts `use_sheets`).
+ * left in the body would also fail to load inside a `<template>` batch parcel.) The page facts it
+ * carries are taken out too, and wait for the region that paints it ({@link take_answer}).
  */
-export function region_fragment(html: VerifiedHtml): {
-	frag: DocumentFragment;
-	ready: Promise<void>;
-	sheets: readonly Element[];
-} {
+export function region_fragment(html: VerifiedHtml): RegionAnswer {
 	const frag = parse_region_html(html);
 	devalue_lane_stale();
-	const { facts: queued, scope: page } = runtime_session.visit;
-	for (const facts of frag.querySelectorAll(PAGE_FACTS_SELECTOR)) {
-		facts.remove();
-		queued.push(facts.textContent ?? '');
+	const visit = runtime_session.visit;
+	const page = visit.scope;
+	const facts: string[] = [];
+	for (const script of frag.querySelectorAll(PAGE_FACTS_SELECTOR)) {
+		script.remove();
+		facts.push(script.textContent ?? '');
 	}
 	const links = frag.querySelectorAll(`link[${OGYGIA_REGION_CSS}]`);
 	const pending: Array<Promise<void>> = [];
@@ -493,9 +491,32 @@ export function region_fragment(html: VerifiedHtml): {
 	};
 	if (!parsed) {
 		keep_pristine();
-		return { frag, ready, sheets };
+		return { frag, ready, sheets, facts, visit };
 	}
-	return { frag, ready: Promise.all([ready, parsed]).then(keep_pristine), sheets };
+	return { frag, ready: Promise.all([ready, parsed]).then(keep_pristine), sheets, facts, visit };
+}
+
+/** A region's answer, parsed ({@link region_fragment}): it paints once `ready`. */
+export type RegionAnswer = {
+	readonly frag: DocumentFragment;
+	readonly ready: Promise<void>;
+	/** The head nodes it uses, already in the head so they load before it paints. */
+	readonly sheets: readonly Element[];
+	/** The page facts it brought, for the page it was parsed on (`visit`). */
+	readonly facts: readonly string[];
+	readonly visit: PageVisit;
+};
+
+/**
+ * `region` paints `answer`: it uses the answer's sheets (./region-sheets.ts `use_sheets`), and the
+ * answer's page facts wait for the next hydrate of the page it was parsed on. An answer dropped before
+ * it paints (a newer one painted first, its hole moved away from its address, the region left) is
+ * never taken: its facts reach no page, and no region uses its sheets, so a navigation takes them out
+ * like any sheet no region uses (test/browser/dropped-answer-facts.test.ts).
+ */
+export function take_answer(region: Element, answer: RegionAnswer): void {
+	use_sheets(region, answer.sheets);
+	answer.visit.facts.push(...answer.facts);
 }
 
 /** TEST: the pristine server markup {@link region_fragment} stashed on a nested island, if any. */
@@ -1109,13 +1130,14 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const revalidate = is_frozen(this) || this.#answer.$kind === 'answered';
-		const { frag, ready, sheets } = region_fragment(html);
-		$await(turn.wait(ready));
+		const answer = region_fragment(html);
+		$await(turn.wait(answer.ready));
 		if (this.#paint.epoch !== painting) return;
 		this.#painted(painting);
 		if (this.#frame_address !== at) return;
 		if (v !== undefined) note_shown(this, v);
-		use_sheets(this, sheets);
+		take_answer(this, answer);
+		const frag = answer.frag;
 		const kept = HAS & F_LAKES && lakes.keeps_copy(this) ? frag.cloneNode(true) : null;
 		this.#shown = { html, address, kept };
 		if (HAS & F_LAKES) {
@@ -1604,7 +1626,7 @@ class OgygiaRegion extends HTMLElement {
 				if (HAS & F_LAKES) lakes.settle_in(frag);
 			},
 			absorb_page_facts_now,
-			use_sheets,
+			take_answer,
 			use_code_sheets,
 			init_shadow_registries,
 			vouch_remote_answer,
