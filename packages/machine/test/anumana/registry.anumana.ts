@@ -1,7 +1,7 @@
 /**
- * Registry (internal/formal/designs/Registry.tla, promises/RegistryPromise.tla) on the real
- * `registry()`, its owners real scopes: adds, removals and owners' ends, in every order with a walk
- * of the registry's own iterator, one entry a step, and a walk of a snapshot.
+ * The registry on the real `registry()`, its owners real scopes: adds, removals and owners' ends,
+ * in every order with a walk of the registry's own iterator, one entry a step, and a walk of a
+ * snapshot.
  */
 import { always, can, model, notChecked, pick, reaches, state } from 'anumana';
 import { registry, type Registry } from '../../src/registry.ts';
