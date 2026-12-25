@@ -38,6 +38,7 @@
  *   ticket's. It evicts the page, waits for every put the commit issued to settle, and evicts it
  *   again; its page is retracting from its start until that last evict answered, past the
  *   ticket's end, so a put that outlives its ticket never lands after the page's last evict.
+ *   The platform's `waitUntil` is handed it too, so a host does not freeze it half done.
  *   Limit: a store call that never answers (a put or an evict) keeps its page out of hits in this
  *   process, and every commit of it refused, until the store ends: fresh renders, never a stale
  *   page.
@@ -282,12 +283,17 @@ class VaryTicket<E> implements Ticket<E> {
 			return Promise.resolve();
 		}
 		const kept = this.#store.commit(this, entry, keys, tags);
+		this.keep(kept);
+		return kept;
+	}
+
+	// @why a take-back runs on past its ticket's end, so the platform is handed it as well as the commit (test: test/vary-store.test.ts › the platform keeps a take-back alive past its ticket’s end, until its last evict answered)
+	keep(work: Promise<unknown>): void {
 		if (this.#keep !== null)
 			try {
-				this.#keep(kept);
-				// oxlint-disable-next-line ogygia/no-silent-failures -- a platform that refuses it: the commit runs on by itself
+				this.#keep(work);
+				// oxlint-disable-next-line ogygia/no-silent-failures -- a platform that refuses it: the work runs on by itself
 			} catch {}
-		return kept;
 	}
 }
 
@@ -852,6 +858,7 @@ class Store<E> implements VaryStore<E> {
 			);
 		if (!io.mayHaveWritten) return;
 		const back = this.#take_back(t, io);
+		t.keep(back);
 		$await(t.scope.task(() => back));
 	}
 

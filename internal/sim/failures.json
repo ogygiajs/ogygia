@@ -8795,7 +8795,7 @@
 			"name": "a commit whose entry comes only after it timed out reads nothing more from the backend"
 		},
 		{
-			"site": "packages/core/src/server/vary-store.ts > VaryTicket > settle > catch:0",
+			"site": "packages/core/src/server/vary-store.ts > VaryTicket > keep > catch:0",
 			"reason": "a platform's waitUntil that throws: proved by hand: the catch made to rethrow turns the test red, twice (settle throws)",
 			"test": "packages/core/test/vary-store.test.ts",
 			"name": "a platform whose waitUntil throws: the commit runs on by itself and stores the page"
