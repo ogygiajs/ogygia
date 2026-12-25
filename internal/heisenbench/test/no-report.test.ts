@@ -192,3 +192,14 @@ test('a bench file that exits 1 after writing a report where no case threw fails
 		gate.md
 	);
 });
+
+test('a bench report with a case that is not an object with a name and a file fails the full gate, naming the file and the case', () => {
+	const gate = full_gate(stand_in({ report: { file: FILES[0], text: '{"cases": [null]}' } }));
+	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
+	assert.ok(
+		gate.md.includes(
+			`the bench file ${FILES[0]} (exited 0) left no report the gate can read: its report ${join(gate.out, 'bench', '0.json')} has a malformed case: null`
+		),
+		gate.md
+	);
+});

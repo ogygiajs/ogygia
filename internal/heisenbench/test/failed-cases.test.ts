@@ -161,3 +161,26 @@ test('a report from a run that failed with no case that threw names the error it
 		problem: 'it failed though no case in its report r.json threw, and its error is Error: outside any case'
 	});
 });
+
+test('a report with a case that is not an object with a text name and file, and an error that is text or null, says which case is malformed', () => {
+	const malformed = [
+		null,
+		1,
+		'n',
+		[],
+		{ name: 'n' },
+		{ file: 'f' },
+		{ name: 1, file: 'f' },
+		{ name: 'n', file: 'f', error: 5 }
+	];
+	for (const c of malformed) {
+		const text = JSON.stringify({ cases: [{ name: 'ok', file: 'f', error: null }, c] });
+		assert.deepEqual(
+			report_of('r.json', text, '', CLEAN),
+			{ problem: `its report r.json has a malformed case: ${JSON.stringify(c)}` },
+			text
+		);
+	}
+	const fine = { cases: [{ name: 'n', file: 'f' }, { name: 'm', file: 'f', error: null }] };
+	assert.deepEqual(report_of('r.json', JSON.stringify(fine), '', CLEAN), { report: fine });
+});
