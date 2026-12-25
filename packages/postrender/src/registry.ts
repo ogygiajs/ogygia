@@ -270,6 +270,14 @@ function taking_out<T>(taken: Taking, work: Promise<T>): Promise<T> {
 	return work.finally(settled);
 }
 
+// @why a refused take-back leaves the page from before the clear stored until its TTL, so it stays out until then (test: test/postrender.test.ts › a GET after a clear is not served the page from before it when that page’s take-back is refused on every try (#3201))
+// @why the store has dropped the page once its TTL passed, so it is stored and served again then (test: test/postrender.test.ts › a page whose take-back was refused is stored and served again once its TTL passed (#3201))
+// @why a try still out at the give-up that lands after it took the page out, so the hold ends there (test: test/postrender.test.ts › a page stored after a take-back gives up is not deleted when that take-back lands late)
+function refused(e: Retract): void {
+	taking.add({ evicts: { url: e.key }, flight: null, retracts: true }, e.held);
+	e.held.timeout(() => e.held.close(), e.ttl * 1000);
+}
+
 function evicting(key: string, tags: readonly string[]): boolean {
 	for (const t of taking)
 		if ((t.flight === null || t.flight.stale) && covers(t.evicts, key, tags)) return true;
@@ -293,8 +301,9 @@ function evicting(key: string, tags: readonly string[]): boolean {
  * store holds for it may be the page from before the invalidation, so no hit is served from it
  * (#332). An evict ends when the store answers every call sent for it: one the outbox gave up on at
  * its deadline takes no signal and may land later, so it guards the page until it does (#3198). A
- * store call that never answers keeps its page unstored in this process: fresh renders, never a
- * stale page.
+ * take-back the store refuses on every try leaves the stale page stored until the TTL it was put
+ * with, so it stays out until then (#3201). A store call that never answers keeps its page unstored
+ * in this process: fresh renders, never a stale page.
  */
 export async function store_render(
 	runtime: Runtime,
@@ -326,7 +335,9 @@ async function write_render(
 		return false;
 	}
 	const mark = store_health.now;
-	if (await self_evicts.put({ runtime, key, retracts: true })) store_answered(mark, 'writes');
+	const held = taking_life.child();
+	if (await self_evicts.put({ runtime, key, retracts: true, ttl: options.ttl, held }))
+		store_answered(mark, 'writes');
 	return false;
 }
 
@@ -344,8 +355,9 @@ function take_back(runtime: Runtime, key: string): void {
 	});
 }
 
-/** A stale render's page is being taken back out of the store: a hit for it is a miss. */
-function retracting(key: string): boolean {
+/** A stale render's page is being taken back out of the store, or its take-back was refused and its
+ *  TTL has not passed: a hit for it is a miss. */
+export function retracting(key: string): boolean {
 	for (const t of taking)
 		if ((t.flight === null ? t.retracts : t.flight.stale) && covers(t.evicts, key)) return true;
 	return false;
@@ -536,8 +548,13 @@ export async function invalidateWhere(filter: { prefix: string }): Promise<void>
  *  2 s. The post's answer waits for it, so a store that is down costs the visitor that, not more. */
 const STORE_POLICY = policy({ attempts: 3, backoff: [50, 250], jitter: 0.2, deadline: 2000 });
 
-/** One page's stored copy to take out of one runtime's store. */
-type Evict = { runtime: Runtime; key: string; retracts: boolean };
+/** A stale render's page to take back out: `held` holds it from hits and stores once the take-back is
+ *  given up, until a try of it lands or the TTL it was put with passes. */
+type Retract = { runtime: Runtime; key: string; retracts: true; ttl: number; held: Scope };
+
+/** One page's stored copy to take out of one runtime's store: a stale render's, or a post's or a
+ *  failed put's. */
+type Evict = Retract | { runtime: Runtime; key: string; retracts: false };
 
 /** A post's evicts: tried again, kept alive by the platform past the response when the post does
  *  not wait (it does: `self_evict`'s caller), and said with the store's failure when given up. */
@@ -549,9 +566,14 @@ const self_evicts = outbox<Evict>({
 		taking_out(
 			{ evicts: { url: e.key }, flight: null, retracts: e.retracts },
 			attempt(() => e.runtime.store.evict(e.key))
-		),
+		).then(() => {
+			if (e.retracts) e.held.close();
+		}),
 	retry: STORE_POLICY,
-	giveUp: (e, error) => store_failed('evict', e.key, error),
+	giveUp: (e, error) => {
+		if (e.retracts) refused(e);
+		store_failed('evict', e.key, error);
+	},
 	waitUntil: (work) => postrender_app()?.keepAlive(work)
 });
 

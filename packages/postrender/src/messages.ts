@@ -104,8 +104,10 @@ export const POSTRENDER_WARNINGS = {
 			A call to the store given to \`postrender.handle({ store })\` threw (the error follows the
 			message). A store that is down never fails a render: a read is a miss, a write or an
 			evict is skipped. So every page renders fresh, nothing is kept, and an evict may leave a
-			page stored until it expires. Said once, then again only after a store call worked: a
-			store that stays down does not fill the log.
+			page stored until it expires. A page from before a clear that stays stored this way is
+			neither served nor stored again by this process until it expires; another process
+			sharing the store may still serve it. Said once, then again only after a store call
+			worked: a store that stays down does not fill the log.
 
 			Check the store's connection and credentials.
 		`

@@ -862,13 +862,39 @@ describe('postrender/registry', () => {
 			warn.mockRestore();
 			vi.useRealTimers();
 		};
-		return { runtime, served, held, done };
+		const render = async (html: string) => {
+			const f = open('/p/');
+			const kept = await store_render(runtime, '/p/', page_entry(html), options, f);
+			f.settle({ stored: null });
+			return kept;
+		};
+		return { runtime, store: put, options, render, served, held, done };
 	};
 
 	it('a GET after a clear is not served the page from before it when that page’s take-back is refused on every try (#3201)', async () => {
 		const rig = await refused_take_back();
 		try {
 			expect([await rig.held(), await rig.served()]).toEqual(['<html>before</html>', null]);
+		} finally {
+			rig.done();
+		}
+	});
+
+	it('a page whose take-back was refused is stored and served again once its TTL passed (#3201)', async () => {
+		const rig = await refused_take_back();
+		try {
+			const before_ttl = await rig.render('<html>during</html>');
+			await vi.advanceTimersByTimeAsync(rig.options.ttl * 1000);
+			// (the store has dropped the page from before the clear by now)
+			await rig.store('/p/', page_entry('<html>other</html>'), rig.options);
+			const served = await rig.served();
+			const after_ttl = await rig.render('<html>next</html>');
+			expect([before_ttl, served, after_ttl, await rig.served()]).toEqual([
+				'evict-out',
+				'<html>other</html>',
+				'kept',
+				'<html>next</html>'
+			]);
 		} finally {
 			rig.done();
 		}
