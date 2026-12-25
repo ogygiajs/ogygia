@@ -7,6 +7,8 @@ import { app_files, app_shape } from '../src/app.ts';
 import { snapshot } from '../src/session.ts';
 import { cold_server, dev_server, edit, grow_only_missing, type Server } from '../src/dev.ts';
 import { ranked } from '../src/order.ts';
+import { dedent } from '../../../packages/core/src/contract/dedent.ts';
+import { LIB, ROUTES } from '../src/app.ts';
 
 const RUNS = (ci: number) => Number(process.env.DST_RUNS) || ci;
 
@@ -72,5 +74,62 @@ describe('dev matches a cold start', () => {
 			),
 			{ numRuns: RUNS(40) }
 		);
+	});
+});
+
+describe('the oracle forgives no fixed bug', () => {
+	const PAGE = `${ROUTES}/+page.svelte`;
+	const page_of = (imports: string[], body: string) =>
+		`${dedent`
+			<script>
+			${imports.join('\n')}
+			</script>
+		`}\n${body}\n`;
+
+	test('a server manifest served with its lines in another order is a mismatch (#1399)', async () => {
+		const files = {
+			[`${LIB}/C0.svelte`]: '<p>C0</p>\n',
+			[`${LIB}/C1.svelte`]: '<p>C1</p>\n',
+			[PAGE]: page_of(
+				[
+					`import C0 from '$lib/C0.svelte' with { render: 'deferred' };`,
+					`import C1 from '$lib/C1.svelte' with { render: 'deferred' };`
+				],
+				'<C0 />\n<C1 />'
+			)
+		};
+		const dev = dev_server(files);
+		await dev.serve();
+		const key = 'ssr \0ogygia:server/server-manifest';
+		const manifest = dev.cache.get(key);
+		expect(typeof manifest).toBe('string');
+		const lines = (manifest as string).split('\n');
+		const rows = lines.filter((l) => l.startsWith('export const region_'));
+		expect(rows.length).toBeGreaterThan(1);
+		// @why #1399 served the manifest in registration order (test: this one)
+		dev.cache.set(
+			key,
+			lines.map((l) => (rows.includes(l) ? rows[rows.length - 1 - rows.indexOf(l)] : l)).join('\n')
+		);
+		expect(seen(dev)).not.toEqual(seen(await cold_server(files, { dev: true, widen: dev.s })));
+	});
+
+	test('a csr=false page whose first idle region names no module to reload is a mismatch (#1376)', async () => {
+		const first = {
+			[`${LIB}/C0.svelte`]: '<p>C0</p>\n',
+			[`${ROUTES}/+layout.ts`]: 'export const csr = false;\n',
+			[PAGE]: '<h1>page</h1>\n'
+		};
+		const dev = dev_server(first);
+		await dev.serve();
+		const files = {
+			...first,
+			[PAGE]: page_of([`import C0 from '$lib/C0.svelte' with { wake: 'idle' };`], '<C0 />')
+		};
+		edit(dev, PAGE, files[PAGE]);
+		// @why #1376: a transform that moved the marks named nothing to reload (test: this one)
+		dev.s.compiler.moved = () => [];
+		await dev.serve();
+		expect(seen(dev)).not.toEqual(seen(await cold_server(files, { dev: true, widen: dev.s })));
 	});
 });

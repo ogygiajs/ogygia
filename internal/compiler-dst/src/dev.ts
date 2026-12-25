@@ -33,38 +33,6 @@ export const VIRTUALS = [
 	'ogygia:server/region-deps'
 ] as const;
 
-/**
- * FILED BUGS THE MODEL WORKS AROUND, so a search goes on past them. Each entry makes the model do
- * what the fix will make the plugin do; it leaves when the fix lands (and the oracle then proves the
- * fix the same way).
- * - #1375: a csr change re-transforms the route hosts (here: every route host is dropped as if
- *   edited).
- * - #1376: a transform that changed the registry or the marks reloads what read them.
- * - #1399: the server manifest's lines are compared sorted (`as_judged`).
- * - #1317: seed shaping misses a page passed as a parameter default (reads.ts `KNOWN_READS`).
- * - #1706: after a lost watcher event and a later save, a lake's wrapper is served `null` (here: the
- *   fault property's watcher loses no event, faults.test.ts).
- */
-export const KNOWN: ReadonlySet<number> = new Set(
-	(process.env.DST_KNOWN ?? '1317,1375,1376,1399,1706').split(',').filter(Boolean).map(Number)
-);
-
-/** A served module as the oracles compare it. #1399 (the server manifest in registration order):
- *  its lines sorted, until the fix lands. */
-export function as_judged(id: string, out: Served): Served {
-	if (KNOWN.has(1399) && typeof out === 'string' && id.includes('ogygia:server/server-'))
-		return out
-			.split('\n')
-			.map((l) => l.replace(/,$/, ''))
-			.sort()
-			.join('\n');
-	return out;
-}
-
-/** The registry and the marks, as text: what a `regions` reload depends on. */
-const regions_print = (s: Session): string =>
-	JSON.stringify([[...s.program.registry.keys()].sort(), s.program.runtime_marks]);
-
 /** A module's source as served: its text, or why it has none. */
 export type Served = string | null | { throws: string };
 
@@ -106,7 +74,7 @@ export class Server {
 
 	/** What the last page load was served, by key. */
 	served(): Map<string, Served> {
-		return new Map([...this.reached].map((k) => [k, as_judged(k, this.cache.get(k) ?? null)]));
+		return new Map([...this.reached].map((k) => [k, this.cache.get(k) ?? null]));
 	}
 	readonly s: Session;
 	readonly fs: MemoryFs;
@@ -161,14 +129,11 @@ export class Server {
 	async #serve_one(id: string, leg: Leg, key: string): Promise<void> {
 		const { compiler } = this.s;
 		const ssr = leg === 'ssr';
-		const before = KNOWN.has(1376) ? regions_print(this.s) : '';
 		let out: Served;
 		const source = id.startsWith('/') ? this.fs.read(id) : await this.#load(id, leg);
 		if (source === null || typeof source === 'object') out = source;
 		else out = (await transform_module(this.s, id, leg, source)) ?? source;
 		this.cache.set(key, out);
-		if (KNOWN.has(1376) && regions_print(this.s) !== before)
-			for (const mid of compiler.changed('regions')) this.invalidate(mid);
 		if (this.s.ctx.is_dev) {
 			for (const mid of compiler.moved()) this.invalidate(mid);
 			for (const marked of compiler.drain_closure_marks()) this.invalidate(marked);
