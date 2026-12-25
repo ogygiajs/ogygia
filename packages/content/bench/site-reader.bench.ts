@@ -4,7 +4,10 @@
 import { bench } from '@bench/heisenbench/bench';
 import * as v from 'valibot';
 import { registry, type Registry } from '@ogygia/machine';
-import { content, type Source, type SourceEntry } from '../src/index.ts';
+// (from its own module, never the package's index, which loads the site's components: see
+// lifecycle.bench.ts)
+import { content } from '../src/factory.ts';
+import type { Source, SourceEntry } from '../src/source.ts';
 import { site } from '../src/site/site.ts';
 import { dimensions } from '../src/site/dimensions.ts';
 import { links } from '../src/site/checks.ts';

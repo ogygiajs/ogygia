@@ -12,7 +12,7 @@ import {
 } from '@ogygia/machine';
 import { plainFlights, say } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
-import { frameAddress, older_by, stands_at } from '../frame.ts';
+import { frameAddress, older_by } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
 import {
 	OG_FP,
@@ -101,7 +101,7 @@ import {
 	region_hydrate_schedule,
 	region_schedule
 } from './region-attrs.ts';
-import type { LiveLink, LiveTick } from './live-program.ts';
+import type { LiveArrival, LiveLink, LiveTick } from './live-program.ts';
 import type { WakeLink } from './hydrate-core.ts';
 import {
 	frames,
@@ -1530,19 +1530,18 @@ class OgygiaRegion extends HTMLElement {
 	 */
 	async applyLive(desc: LiveTick): Promise<void> {
 		if (!(HAS & F_FRAMES) || !(HAS & F_LIVE)) return say_program_missing(desc.id, 'live');
+		const arrival = this.#live_last === null ? 'first' : 'next';
 		this.#live_last = desc;
-		$await(this.#box.ask((turn) => this.#apply_live(desc, turn)));
+		$await(this.#box.ask((turn) => this.#apply_live(desc, arrival, turn)));
 	}
 
 	#live_put_back(turn: Turn): Promise<void> | undefined {
 		const last = this.#live_last;
 		if (last === null || this.#live.$kind !== 'idle') return;
-		return this.#apply_live(last, turn);
+		return this.#apply_live(last, 'put back', turn);
 	}
 
-	async #apply_live(desc: LiveTick, turn: Turn): Promise<void> {
-		if (HAS & F_FRAMES && desc.url && !(desc.hydrate && desc.module))
-			desc.written ??= { v: frames.ticket(frameAddress(desc.url)) };
+	async #apply_live(desc: LiveTick, arrival: LiveArrival, turn: Turn): Promise<void> {
 		let core = loaded_core;
 		if (core === null)
 			try {
@@ -1552,7 +1551,7 @@ class OgygiaRegion extends HTMLElement {
 				return;
 			}
 		const live = (OgygiaRegion.#live_given ??= OgygiaRegion.#live_link());
-		return core.apply_live?.(this, desc, turn, live);
+		return core.apply_live?.(this, desc, arrival, turn, live);
 	}
 
 	static #wake_given: WakeLink | null = null;
@@ -1611,7 +1610,6 @@ class OgygiaRegion extends HTMLElement {
 			vouch_remote_answer,
 			frameAddress,
 			older_by,
-			stands_at,
 			island_entry_of,
 			viewport_class,
 			LoadSlot,

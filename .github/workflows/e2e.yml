@@ -153,6 +153,11 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: node .github/scripts/lint-base.ts
 
+      # no commit a pull request adds names Claude or Anthropic as a co-author: only a pull request is
+      # judged, deepening the shallow checkout to its first commit (internal/checks/no-ai-coauthor.ts)
+      - name: No Claude co-author trailer
+        run: node internal/checks/no-ai-coauthor.ts --base "$LINT_BASE"
+
       # a comment the change adds in packages/*/src is one of structured-comments' shapes; old ones are
       # the #512 sweep's (internal/checks/new-comments.ts)
       - name: No new unstructured comments
@@ -305,7 +310,7 @@ jobs:
           OGYGIA_BROWSERS: chromium
 
       # the bench files (packages/*/bench, run by Heisenbench in ogygiajs/bench): their private-function
-      # types written from Heisenbench at the ref internal/heisenbench pins, then type-checked like the tests are,
+      # types written from the Heisenbench in the catalog (pnpm-workspace.yaml), then type-checked like the tests are,
       # against the libraries the step above built
       - name: Type-check the bench files
         run: pnpm run check:bench
@@ -313,6 +318,11 @@ jobs:
       # every library the check built (dist/, bundled dependencies included) turns no string into code
       - name: No eval in the built libraries
         run: node .github/scripts/built-no-eval.ts
+
+      # anumana is a devDependency only: no published package's dist/ names it, and no packed
+      # manifest depends on it (.github/scripts/anumana-free.ts)
+      - name: No anumana in what ships
+        run: node .github/scripts/anumana-free.ts
 
       # every module-level Map / Set / growing array in packages/*/src is a cache(), owned by a
       # scope, or a marked fixed table (internal/checks/module-maps.ts, #414): its own tests, then the
@@ -397,7 +407,7 @@ jobs:
     needs: [plan, check]
     if: ${{ !cancelled() && needs.plan.outputs.browsers != '[]' && needs.check.result != 'failure' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     # Playwright's engines run in Playwright's own image, as the e2e slices do (e2e-slice.yml says
     # why): nothing to install. The released Firefox runs on the runner itself (an empty image is no
     # container), set up by its own action.
