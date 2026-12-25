@@ -1,8 +1,7 @@
 /**
- * World (internal/formal/designs/World.tla, promises/WorldPromise.tla) on the real
- * `world.keyed()`: every order of whole and keyed bumps of four keys, and after each, `fresh(s,
- * keys)` for every stamp and every set of keys, and `fresh(s)`, judged against the moves made. As
- * in the rig, the design remembers two keys and the code `KEYS_KEPT`: each key of the model is
+ * World on the real `world.keyed()`: every order of whole and keyed bumps of four keys, and after
+ * each, `fresh(s, keys)` for every stamp and every set of keys, and `fresh(s)`, judged against the
+ * moves made. The model remembers two keys and the code `KEYS_KEPT`: each key of the model is
  * `KEYS_KEPT / 2` real keys, bumped together; a read asks about the first of each, which moves
  * with the rest.
  */

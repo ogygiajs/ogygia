@@ -426,7 +426,6 @@ state graph, and after each step compares what the code shows with the design's 
 | FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)         | 603    | 3152  | 15242  | 2     |
 | FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                               | 111    | 482   | 1762   | 1     |
 | Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                              | 2618   | 3979  | 5664   | 1327  |
-| World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                    | 585    | 584   | 576    | 512   |
 | Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, 1 pinned, a max of 2, 3 values, 1 stamp            | 2095   | 7403  | 22799  | 10940 |
 | CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                               | 9581   | 14392 | 22296  | 4773  |
 | Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                           | 2302   | 7448  | 22962  | 7209  |
@@ -1099,7 +1098,7 @@ step away: the rig walks every step of the design, so code that never lands them
 walks, where they land). Its walks, forks and walks told apart take about 7 s
 in all.
 
-The machine's rigs of Stage and World run the same way, beside them. The Stage rig drives a real
+The machine's rig of Stage runs the same way, beside them. The Stage rig drives a real
 `stage()` on a real `scope()`: its build is the rig's (it keeps its `Staging`, listens to its
 signal, and lands with a value, gives `STALE` or throws on the design's step), and so are the app's
 commit, each discard and undo step (called, it must be the step the design calls next, and it
@@ -1111,15 +1110,7 @@ next call into the rig's code. After each act, once the microtasks ran out, it c
 `closed`, the signal's `aborted`, what `ready` settled with, what each `commit()` answered, and how
 many times `machine_stage_step_failed` was said. `close_hangs` is in its `unseen` (from where it
 forks no walk reaches a rest). `stale_keeps_building` (#2844, fixed by #2847) is told apart
-like the others: a build that gives `STALE` discards the real stage, as the design does. The World rig drives a real `world.keyed()`: the code remembers `KEYS_KEPT` (4096) keys and the
-design 2, so each key of the design is 2048 real keys, always bumped and asked about together, and
-the code folds whole groups where the design folds a key. After each bump it compares `stamp()`, and
-`fresh(s, keys)` and `fresh(s)` for every stamp up to one past the newest and every set of keys,
-with the design's answers; a bump of no keys changes nothing, so the graph leaves it out, and the
-rig takes one after every step and compares again. Its main walks are at 3 keys, where one bump
-folds at most one key; `fold_first_floor` is walked at 4 (`bug_sizes`), where one bump folds two.
-Their walks, forks and walks told apart take about 30 s in all, most of it the World walks at 4
-keys.
+like the others: a build that gives `STALE` discards the real stage, as the design does.
 
 The machine's rigs of Cache, CacheNotices, Registry, KeyedRegistry and Policy run the same way,
 beside them. The cache is two designs, so each stays small enough to walk: Cache is what a cache
@@ -1430,7 +1421,7 @@ type says it (a model has a `rig` or an `unrigged`, never both, never neither), 
 prints which, per model. Today RegionWake, KeptFacts, RenderCache, FlagDecide, DevServers, ImageBuildEnd, ContentCollection, StoredPage, TagIndex, BatchStream,
 HydrateDrain, PageRetry, PageLookup, IslandCodeLoad, LateStream, CookieCarry, Navigation, History, HistoryPlace, SoftRefresh, FormContinuity, PageSheets, DevtoolsDock,
 ScrollHold, RegionHole, LiveTick, RewriteScan, SignedHop, PeerMount, ThawNotices, DeployThaw, PeerProbe, PeerEndpoint,
-Queue, QueueRules, Outbox, OutboxRetries, Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache,
+Queue, QueueRules, Outbox, OutboxRetries, Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, Cache,
 CacheNotices, Registry, KeyedRegistry and Policy have a rig: the other machine models
 are unrigged.
 
@@ -2483,7 +2474,7 @@ bug yet, tracked in #2375:
   fresh get nobody waits on) in the room, two callers in the world; neither walks a caller that
   leaves, a flight that fails, a weight below 0 or not a number, a `touches` that throws, a world
   with no `touches` (where any move drops everything: the whole world's move is walked), the
-  world's `KEYS_KEPT` folding (World's), the app's own `drop`, or `[Symbol.dispose]`. A keep is
+  world's `KEYS_KEPT` folding, the app's own `drop`, or `[Symbol.dispose]`. A keep is
   one length for every answer, so time passing puts every kept answer past its time at once. The
   deadline's timer firing with a try out and tries left (`under_policy`, policy.ts) is not walked
   (the rig fails that try by the clock instead); a weight of 0 (an answer `flights.ts` keeps) is not
@@ -2524,10 +2515,6 @@ bug yet, tracked in #2375:
   window is walked only for the owner's close, so a discard step given there (run at once) or a
   `commit()` made there (refused) is not. Code that refuses a commit it should take is seen only by
   the rig, not by a property.
-- **World:** watchers (`watch_world`, which flights uses: each move heard, the world holding its
-  owner weakly); a `world()` made without keys (the same class, asked with no keys, is walked);
-  keys handed as anything but an array; the real `KEYS_KEPT` of 4096 (the design remembers 2 of 4
-  keys, so one bump can fold two, and the rig walks each key as 2048 real ones).
 - **Cache:** weights other than 1 (`weigh`, so a value heavier than `max`, and a set refused
   because only pinned values could make room for it: at a weight of 1 a refusal for room has
   nothing it could let go); a `keep` of 0 or made by a function; a `get` of a value past its age

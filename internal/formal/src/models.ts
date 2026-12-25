@@ -67,7 +67,7 @@ export interface Rig {
 }
 
 /** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
- *  Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
+ *  Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, Cache, CacheNotices, Registry,
  *  KeyedRegistry and Policy have one). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
@@ -998,84 +998,6 @@ export const MODELS: readonly Model[] = [
 				close_hangs:
 					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. The close of a built stage is walked on the main walks, and code whose close never runs the cleanup leaves the discard steps unrun there'
 			}
-		}
-	},
-	{
-		name: 'World',
-		code: ['packages/machine/src/world.ts'],
-		states: 4369,
-		constants: { Keys: '{1, 2, 3, 4}', KeysKept: '2', MaxMoves: '3' },
-		invariants: [
-			'NeverKeptWhenNot',
-			'OnlyWhatReadKeys',
-			'FloorPutsOut',
-			'FutureNeverFresh',
-			'AnythingMoved'
-		],
-		properties: ['OnlyForward', 'EmptyMovesNothing'],
-		liveness: [],
-		bugs: [
-			{
-				name: 'keyed_same_stamp',
-				breaks: 'OnlyForward',
-				what: 'a bump of some keys records them at the stamp the world already shows, without moving it on'
-			},
-			{
-				name: 'empty_moves',
-				breaks: 'EmptyMovesNothing',
-				what: 'a bump of no keys moves the stamp on, so every stamp before it goes out of date though nothing moved'
-			},
-			{
-				name: 'keyed_bump_clears',
-				breaks: 'NeverKeptWhenNot',
-				what: 'a bump of some keys forgets the moves of every other key, so data that read one of those is kept though it moved'
-			},
-			{
-				name: 'whole_keeps_floor',
-				breaks: 'NeverKeptWhenNot',
-				what: 'a bump of the whole world forgets every key but leaves the floor where it was, so a stamp from before it is fresh about keys it never read again'
-			},
-			{
-				name: 'fold_forgets_floor',
-				breaks: 'FloorPutsOut',
-				what: 'a key folded out of the line is forgotten without raising the floor, so a stamp from before its move is fresh about it'
-			},
-			{
-				name: 'fold_first_floor',
-				breaks: 'NeverKeptWhenNot',
-				what: 'a bump that folds two keys out of the line sets the floor from the older of them, so a stamp from between their moves is fresh about the newer one though it moved'
-			},
-			{
-				name: 'fold_newest',
-				breaks: 'OnlyWhatReadKeys',
-				what: 'past the keys it remembers, the newest move folds into the floor instead of the oldest, so data that read none of the moved keys goes out of date'
-			},
-			{
-				name: 'moved_keeps_place',
-				breaks: 'OnlyWhatReadKeys',
-				what: 'a key moved again keeps its place in the line, so its newest move folds first and the floor jumps past moves still remembered'
-			},
-			{
-				name: 'future_fresh',
-				breaks: 'FutureNeverFresh',
-				what: 'fresh(stamp, keys) does not refuse a stamp past the world now, so a stamp from the future is fresh'
-			},
-			{
-				name: 'unkeyed_reads_keys',
-				breaks: 'AnythingMoved',
-				what: 'fresh(stamp) with no keys asks about no keys, so a stamp is fresh though a key moved since'
-			}
-		],
-		owes_nothing:
-			"every step is the app's: a stamp, a bump and a read are each one synchronous call, so nothing is left in flight between steps",
-		today: [],
-		rig: {
-			sizes: { Keys: '{1, 2, 3}', KeysKept: '2', MaxMoves: '3' },
-			bug_sizes: { fold_first_floor: { Keys: '{1, 2, 3, 4}' } },
-			rests: () => true,
-			test: 'packages/machine/test/formal-world.node.test.ts',
-			apart: 'packages/machine/test/formal-world-apart.node.test.ts',
-			unseen: {}
 		}
 	},
 	{
