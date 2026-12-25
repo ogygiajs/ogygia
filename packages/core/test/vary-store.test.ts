@@ -1140,3 +1140,73 @@ describe('the vary store against a key write window, and per-value schedules', (
 		expect(await t.get(visit('b'))).toEqual({ hit: 'page b', walk: [['f', 'b']] });
 	});
 });
+
+describe('an evict the backend did not confirm', () => {
+	const refuse = async (): Promise<never> => {
+		throw new Error('ERR connection reset');
+	};
+	const never = <T>(): Promise<T> => new Promise<T>(() => {});
+	const is_hit = (got: Got<string> | typeof STALE, value: string): boolean =>
+		got !== STALE && 'hit' in got && got.hit === value;
+	/** A memory backend whose evict answers as `mode` says when it is called. */
+	function answering() {
+		const inner = memory_backend<string>();
+		const mode: { evict: 'ok' | 'refuse' | 'never' } = { evict: 'ok' };
+		let calls = 0;
+		const backend: VaryBackend<string> = {
+			...inner,
+			evict: (sel) => {
+				calls++;
+				return mode.evict === 'ok'
+					? inner.evict(sel)
+					: mode.evict === 'refuse'
+						? refuse()
+						: never();
+			}
+		};
+		return { backend, mode, calls: () => calls };
+	}
+	beforeEach(() => {
+		vi.useFakeTimers({
+			toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']
+		});
+		vi.setSystemTime(1_000_000);
+	});
+	const tick = () => vi.setSystemTime(Date.now() + 1);
+
+	it('a GET after an evict the backend refused is not served the page from before it, and a render after it is stored and served (#3200)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await stored(t, 'a', 'before');
+		tick();
+		a.mode.evict = 'refuse';
+		await t.store.evict({ resource: RES }).catch(() => {});
+		a.mode.evict = 'ok';
+		tick();
+		const after = await t.get(visit('a'));
+		const served = is_hit(after, 'before');
+		if (!served) await ticket(after).settle('after', reads('a'), []);
+		expect([served, await t.get(visit('a'))]).toEqual([
+			false,
+			{ hit: 'after', walk: [['f', 'a']] }
+		]);
+	});
+
+	it('a GET after a stale write whose take-back the backend refused is not served the stale write (#3201)', async () => {
+		const inner = answering();
+		const g = gated(inner.backend);
+		const t = store({ backend: g.backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('stale', reads('a'), []);
+		await flush();
+		tick();
+		await t.store.evict({ resource: RES });
+		inner.mode.evict = 'refuse';
+		for (const p of g.puts.splice(0)) p.go();
+		await kept;
+		await flush();
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		inner.mode.evict = 'ok';
+		expect(is_hit(await t.get(visit('a')), 'stale')).toBe(false);
+	});
+});
