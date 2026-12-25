@@ -12,6 +12,8 @@ import {
 	type RigRow
 } from '../src/rig-table.ts';
 
+const fixture = (file: string) => new URL(`./fixtures/${file}`, import.meta.url);
+
 const row = (name: string, words: string, n: number): RigRow => ({
 	name,
 	test: `packages/x/test/formal-${name.toLowerCase()}.test.ts`,
@@ -94,5 +96,12 @@ it("FORMAL.md's rig table is the one the models give, row for row", async () => 
 	assert.ok(
 		with_table(md, table) === md,
 		`internal/notes/FORMAL.md's rig table is not the one src/models.ts gives (a rig added, gone or changed, or its plan drawn anew): run ${WRITE}, and read the diff.`
+	);
+});
+
+it('a worker that exits before it answers fails the table by the name of the rig it was drawing', async () => {
+	await assert.rejects(
+		rig_rows([{ name: 'Whole', test: 't', sizes_in_words: 'w' }], fixture('exits-worker.ts')),
+		/rig-table: the worker drawing the plan of Whole ended \(exit code 3\) before it answered/
 	);
 });

@@ -88,17 +88,22 @@ export function with_table(formal_md: string, table: string): string {
 	return [...lines.slice(0, at[0]), table, ...lines.slice(end)].join('\n');
 }
 
-/** Every rig's row, in the models' order, its plan drawn by src/rig-worker.ts. */
-export async function rig_rows(): Promise<RigRow[]> {
-	const rigged = MODELS.flatMap((m) =>
-		m.rig === undefined
-			? []
-			: [{ name: m.name, test: m.rig.test, sizes_in_words: m.rig.sizes_in_words }]
-	);
+/** The models with a rig, in the models' order: what a row is made of besides its plan. */
+const RIGGED = MODELS.flatMap((m) =>
+	m.rig === undefined
+		? []
+		: [{ name: m.name, test: m.rig.test, sizes_in_words: m.rig.sizes_in_words }]
+);
+
+/** Every rig's row, in the models' order, its plan drawn by `worker` (src/rig-worker.ts). */
+export async function rig_rows(
+	rigged: readonly Pick<RigRow, 'name' | 'test' | 'sizes_in_words'>[] = RIGGED,
+	worker_url: URL = new URL('./rig-worker.ts', import.meta.url)
+): Promise<RigRow[]> {
 	const rows: RigRow[] = [];
 	let next = 0;
 	const draw = async () => {
-		const worker = new Worker(join(import.meta.dirname, 'rig-worker.ts'));
+		const worker = new Worker(worker_url);
 		try {
 			while (next < rigged.length) {
 				const at = next++;
