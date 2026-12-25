@@ -175,19 +175,22 @@ export async function evict_tags(
 	const failed: unknown[] = [];
 	const each = tags.map((tag) => ({ tag, guard: invalidation_guard({ tags: [tag] }) }));
 	// @why a tag the store fails to evict, or does not answer in 2 s, is reported and skipped: the other tags still evict, and every page they named is still purged (test: test/store-guards.test.ts › a clear by tag on a store that never answers settles at 2 s, the tag said failed (#3202))
-	for (const { tag, guard } of each) {
-		const why = await evict_until(clears_out, {
-			guard,
-			key: tag,
-			call: async () => {
-				for (const key of await evict_by_tag(tag)) keys.add(key);
+	// @why the tags evict together, each with its own 2 s, so a clear of any number of tags settles at 2 s (test: test/store-guards.test.ts › a clear of three tags on a store that never answers settles at 2 s, not 2 s per tag)
+	await Promise.all(
+		each.map(async ({ tag, guard }) => {
+			const why = await evict_until(clears_out, {
+				guard,
+				key: tag,
+				call: async () => {
+					for (const key of await evict_by_tag(tag)) keys.add(key);
+				}
+			});
+			if (why !== null) {
+				warn('postrender_tag_evict_failed', { tag }, why);
+				failed.push(why);
 			}
-		});
-		if (why !== null) {
-			warn('postrender_tag_evict_failed', { tag }, why);
-			failed.push(why);
-		}
-	}
+		})
+	);
 	const jobs: Job[] = [];
 	for (const key of keys)
 		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
@@ -624,6 +627,7 @@ const evicts_by = (name: string, retry: ReturnType<typeof policy>, said: boolean
 				() => e.guard.life.close(),
 				(error: unknown) => {
 					e.guard.phase.$move('out', 'answered');
+					end_if_spent(e);
 					throw error;
 				}
 			);
@@ -631,10 +635,23 @@ const evicts_by = (name: string, retry: ReturnType<typeof policy>, said: boolean
 		retry,
 		giveUp: (e, error) => {
 			e.error = error;
+			end_if_spent(e);
 			if (said) store_failed('evict', e.key, error);
 		},
 		waitUntil: (work) => postrender_app()?.keepAlive(work)
 	});
+
+// @why a write's take-back given up and answered, with no doubt, neither holds stores nor doubts a copy, so its guard ends then and not at the TTL (test: test/store-guards.test.ts › renders while the store refuses every put and evict leave no guard once their take-backs are given up)
+function end_if_spent(e: Evict): void {
+	const g = e.guard;
+	if (
+		e.error !== undefined &&
+		g.written !== null &&
+		g.doubts === null &&
+		g.phase.now.kind === 'answered'
+	)
+		g.life.close();
+}
 
 // @why a try given up at the deadline still holds its page, so no render stores under it until it lands (test: test/postrender.test.ts › a page stored after a take-back gives up is not deleted when that take-back lands late)
 // @why a stale render's take-back given up at the deadline still retracts its page until it lands (test: test/postrender.test.ts › a GET after a clear is not served the page from before it while that page’s given-up take-back is still out)
