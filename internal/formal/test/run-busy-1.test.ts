@@ -43,15 +43,15 @@ describe('pnpm formal', () => {
 		assert.match(out.failures[0] ?? '', /^Waits: the design does not hold/);
 	});
 
-	it('fails Queue when the deadline timer never fires, though every holder releases', () => {
+	it('fails PageLookup when the deadline never comes, though every load ends', () => {
 		const out = check_models(
-			[model('Queue')],
-			edited('Queue', (text) =>
-				text.replace(/^DeadlineComes\(j\) ==$/m, 'DeadlineComes(j) ==\n    /\\ FALSE')
+			[model('PageLookup')],
+			edited('PageLookup', (text) =>
+				text.replace(/^Deadline\(c\) ==$/m, 'Deadline(c) ==\n    /\\ FALSE')
 			)
 		);
 		assert.ok(
-			out.failures.some((f) => /^Queue: .*does not hold/.test(f)),
+			out.failures.some((f) => /^PageLookup: .*does not hold/.test(f)),
 			out.failures.join('\n')
 		);
 	});

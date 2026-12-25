@@ -21,31 +21,29 @@ describe('pnpm formal', () => {
 	});
 
 	it('fails fair_only_on that names all of Owers, and says so', () => {
-		const queue = model('Queue');
-		const out = check_models([{ ...queue, fair_only_on: { TimedWaiterServed: 'Owers' } }], MODULES);
+		const lookup = model('PageLookup');
+		const out = check_models([{ ...lookup, fair_only_on: { Settles: 'Owers' } }], MODULES);
 		assert.ok(
 			out.failures.includes(
-				"Queue: fair_only_on gives TimedWaiterServed fairness on Owers, which is all of Owers: its run checks nothing the design's own run does not; name a part of Owers"
+				"PageLookup: fair_only_on gives Settles fairness on Owers, which is all of Owers: its run checks nothing the design's own run does not; name a part of Owers"
 			),
 			out.failures.join('\n')
 		);
 	});
 
 	it('fails a model whose every planted progress bug also breaks a safety property', () => {
-		const queue = model('Queue');
+		const lookup = model('PageLookup');
 		const out = check_models(
 			[
 				{
-					...queue,
-					bugs: queue.bugs.filter(
-						(b) => b.name !== 'release_refused_while_waited' && b.name !== 'timer_never_fires'
-					)
+					...lookup,
+					bugs: lookup.bugs.filter((b) => b.name !== 'no_deadline' && b.name !== 'no_write_off')
 				}
 			],
 			MODULES
 		);
 		assert.ok(
-			out.failures.some((f) => /^Queue: no planted bug .* passes every safety check/.test(f)),
+			out.failures.some((f) => /^PageLookup: no planted bug .* passes every safety check/.test(f)),
 			out.failures.join('\n')
 		);
 	});
