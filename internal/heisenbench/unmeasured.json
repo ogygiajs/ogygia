@@ -12497,6 +12497,10 @@
 			"reason": "a test-only read of the live guards' doubts (hidden state); run by the TagIndex rig, packages/postrender/test/formal-tag-index-rig.ts"
 		},
 		{
+			"id": "packages/postrender/src/registry.ts > end_if_spent",
+			"reason": "reads an evict's live guard (its phase machine and scope, not cloneable) and may close it, constant work; proven in packages/postrender/test/store-guards.test.ts (#3202)"
+		},
+		{
 			"id": "packages/postrender/src/registry.ts > guards_for_tests",
 			"reason": "a test-only count of the live guards (hidden state); run by packages/postrender/test/store-guards.test.ts"
 		},
@@ -12511,14 +12515,6 @@
 		{
 			"id": "packages/postrender/src/registry.ts > open_guard",
 			"reason": "opens a guard in the module's guard registry with its phase machine and TTL timer (hidden state), constant work; proven in packages/postrender/test/store-guards.test.ts (#3202)"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > outbox:0~f0a74a > giveUp",
-			"reason": "says a store that never took an evict (the store's failing streak), constant work; proven in packages/postrender/test/store-failed.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > outbox:0~f0a74a > send > attempt:0~a471e5",
-			"reason": "one evict through the store adapter (not cloneable), constant work; proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > take_answer",

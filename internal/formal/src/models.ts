@@ -3652,7 +3652,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'clear_refused_served',
 				breaks: 'NotBefore',
-				what: "a clear by source whose take the store refused holds nothing, so a GET after the clear answered is served the page from before it until its TTL (#3200)"
+				what: 'a clear by source whose take the store refused holds nothing, so a GET after the clear answered is served the page from before it until its TTL (#3200)'
 			},
 			{
 				name: 'no_deadline',
