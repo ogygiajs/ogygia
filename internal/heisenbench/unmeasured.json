@@ -621,6 +621,22 @@
 			"reason": "the cache's total kept weight: one field read, constant work; run by packages/machine/test/cache.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry",
+			"reason": "an island file's recovery after a deploy: at most the rollover's four rounds, each a map read, a HEAD and an import, all network-bound and seconds apart (a deploy's rollover only)"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51",
+			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51 > Promise:0~d6094a",
+			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
+			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
+		},
+		{
 			"id": "packages/core/src/runtime/frame-nav.ts > gather",
 			"reason": "the holes of one task sorted into batches: a DOM read and the frame store (not recorded), linear in the holes that joined; run by packages/core/test/browser/hole-batch.test.ts"
 		},
@@ -1777,10 +1793,6 @@
 			"reason": "a constant one-liner: whether the answer up is for the hole's address now; proven in packages/core/test/browser/hole-lifecycle.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~77197d",
-			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/core.ts > hand_back",
 			"reason": "a constant one-liner: gives back a download slot whose region left while it queued"
 		},
@@ -1818,15 +1830,15 @@
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #gave_up",
-			"reason": "browser only, failure path: a hole that ran out of tries moves to failed and tells its lakes, constant work; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
+			"reason": "browser only, failure path: a hole that ran out of tries moves to failed, constant work; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #gave_up > after_fetch_exhausted:2~8260b4",
-			"reason": "browser only, failure path: the lakes' callback to wake the regions a failed hole holds; proven in packages/core/test/browser/lake-connect.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_fetch_exhausted:2~8260b4",
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_refresh_failed:1~8260b4",
 			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/lakes.ts > after_refresh_failed",
+			"reason": "browser only, failure path: a lake whose refresh failed settles and wakes the regions that waited on it (one machine move, one DOM walk); proven in packages/core/test/browser/lake-swr-remount.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #said_failed",
@@ -9749,26 +9761,6 @@
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > listen_at",
-			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > LiveState > at",
-			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and live-put-back-store.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > show_stored",
-			"reason": "browser only: the live feature, a static live region painting its address's stored answer, one store read per tick or frame, constant work besides the morph; proven in packages/core/test/browser/live-put-back-store.test.ts and live-static-switch-address.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > adopt_baked",
-			"reason": "browser only: the live feature, one attribute read on a static live region's tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > said_live",
-			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/live-program.ts > morph_live",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
@@ -12253,6 +12245,14 @@
 			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},
 		{
+			"id": "packages/postrender/src/registry.ts > take_back",
+			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
+			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
 			"id": "packages/postrender/src/registry.ts > covers > some:0~430331",
 			"reason": "one membership test of a short tag list, constant work per tag; proven in packages/postrender/test/postrender.test.ts (a render stores nothing while an evict by a tag its page carries is out)"
 		},
@@ -12381,30 +12381,6 @@
 			"reason": "browser only: makes the Record tab's one probe flights, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry",
-			"reason": "an island file's recovery after a deploy: at most the rollover's four rounds, each a map read, a HEAD and an import, all network-bound and seconds apart (a deploy's rollover only)"
-		},
-		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51",
-			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51 > Promise:0~d6094a",
-			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
-			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > take_back",
-			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
-			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
-		},
-		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~01532a > stale",
 			"reason": "a test seam: a slot still queued when a test resets the document leaves unwatched, constant work per slot"
 		},
@@ -12449,6 +12425,10 @@
 			"reason": "browser only: after a lake's or hole's answer, each answered hole inside it fills the copies around it: holes inside times the regions in those copies; proven in packages/core/test/browser/lake-copy-holes.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/live-program.ts > listen_at",
+			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > note",
 			"reason": "browser only (a live head and its links): one pass over the URLs an island file's module lists and one over the head's children, once per island file loaded; packages/core/test/browser/nav-code-sheet-own-load.test.ts and nav-code-sheet-shared.test.ts run it in three engines (#3068)"
 		},
@@ -12491,6 +12471,26 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > say_unread",
 			"reason": "rules tier only (dev and rules builds; production folds it out): one warning for an island file whose sheet list has another shape, constant work; proven in packages/core/test/browser/region-sheets-watch.test.ts (#3080)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~77197d",
+			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > LiveState > at",
+			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and live-put-back-store.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > show_stored",
+			"reason": "browser only: the live feature, a static live region painting its address's stored answer, one store read per tick or frame, constant work besides the morph; proven in packages/core/test/browser/live-put-back-store.test.ts and live-static-switch-address.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > adopt_baked",
+			"reason": "browser only: the live feature, one attribute read on a static live region's tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > said_live",
+			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
 		}
 	]
 }
