@@ -81,6 +81,7 @@ import {
 	failed_cases_md,
 	no_report_md,
 	report_of,
+	type Ended,
 	type NoReport,
 	type Report
 } from './failed-cases.ts';
@@ -227,13 +228,6 @@ function link_modules(checkout: string): void {
 			link(from, join(checkout, unit.dir, 'node_modules'));
 	}
 }
-
-/** How a process ended: its exit code, or the signal that ended it, or why it could not start. */
-type Ended = {
-	readonly code: number | null;
-	readonly signal: NodeJS.Signals | null;
-	readonly error?: Error;
-};
 
 /** A process started by {@link start}. */
 type Started = {
@@ -464,7 +458,8 @@ async function run_benches(files: readonly string[]): Promise<BenchRuns> {
 			const read = report_of(
 				report,
 				existsSync(report) ? readFileSync(report, 'utf8') : null,
-				readFileSync(log_file, 'utf8')
+				readFileSync(log_file, 'utf8'),
+				run
 			);
 			if ('report' in read) {
 				reports[i] = { path: report, report: read.report };
