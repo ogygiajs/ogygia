@@ -1,0 +1,33 @@
+{
+	"name": "flags-example-openfeature",
+	"version": "0.0.0",
+	"private": true,
+	"description": "@ogygia/flags over OpenFeature: openfeature() with a local provider, and ofrep() against a local OFREP service.",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev --port 3144",
+		"build": "vite build",
+		"preview": "vite preview --port 3144",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsrs -p e2e && vitest run",
+		"test": "vitest run",
+		"e2e": "playwright test"
+	},
+	"dependencies": {
+		"@ogygia/flags": "workspace:*",
+		"@openfeature/server-sdk": "^1.23.0",
+		"ogygia": "workspace:*"
+	},
+	"devDependencies": {
+		"@ogygia/tooling": "workspace:*",
+		"@playwright/test": "catalog:",
+		"@sveltejs/adapter-node": "catalog:",
+		"@sveltejs/kit": "catalog:",
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"tsrs": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	}
+}

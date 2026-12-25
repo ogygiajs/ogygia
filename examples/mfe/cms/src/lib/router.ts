@@ -4,7 +4,7 @@
  * a redirect, a miss → everything the shell's mount must translate faithfully.
  */
 import { routes, page, layout, error, redirect } from '@ogygia/router';
-import { csr_flag } from '@corp/contracts';
+import { flags, csr } from './flags.server.ts';
 import CmsShell from './CmsShell.svelte';
 import PostsShell from './PostsShell.svelte';
 import Home from './Home.svelte';
@@ -13,8 +13,8 @@ import Message from './Message.svelte';
 import ThemePage from './ThemePage.svelte';
 import SetThemePage from './SetThemePage.svelte';
 // The boss's test, as two BINDINGS of one file: plain = pure server HTML (zero JS ships);
-// `wake: 'load'` = the whole page is one island (the csr=true experience). The experiment
-// picks per visitor; `$infer` never notices (types come from the load).
+// `wake: 'load'` = the whole page is one island (the csr=true experience). The flag picks per
+// visitor; `$infer` never notices (types come from the load).
 import Lab from './Lab.svelte';
 import LabLive from './Lab.svelte' with { wake: 'load' };
 
@@ -28,8 +28,8 @@ const POSTS = [
 const COMMENTS: Record<string, string[]> = { '1': ['first!'], '2': [] };
 
 const shell = layout('cms', CmsShell, {
-	// `c.visitor`: THE identity — here the signature-bound claims an upstream shell signed in
-	// (they win over any local resolver); undefined on the standalone door
+	// `c.visitor`: THE identity — here the signature-bound claims an upstream shell signed in;
+	// undefined on the standalone door
 	load: (c) => ({ site: 'ACME CMS', base: BASE, viewer: c.visitor ?? null }),
 	// layout-level boundary: thrown errors render INSIDE the cms chrome (Kit's nearest +error.svelte)
 	error: Message
@@ -46,8 +46,11 @@ export const cms_router = routes(
 			}),
 			'/theme': page(ThemePage),
 			'/theme-set': page(SetThemePage),
-			'/lab': page(csr_flag.pick({ static: Lab, hydrated: LabLive }), {
-				load: (c) => ({ mode: csr_flag(c), stamp: csr_flag.stamp(c) })
+			'/lab': page(csr.pick({ static: Lab, hydrated: LabLive }), {
+				load: async (c) => {
+					const { csr: mode } = await flags.read(c, { csr });
+					return { mode, stamp: `${csr.name}:${mode}` };
+				}
 			}),
 			...posts_shell({
 				'/posts/[id]': page(Post, {

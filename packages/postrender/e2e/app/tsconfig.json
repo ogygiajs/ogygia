@@ -9,6 +9,7 @@
 		"resolveJsonModule": true,
 		"skipLibCheck": true,
 		"strict": true,
+		"noUnusedLocals": true,
 		"moduleResolution": "bundler"
 	}
 }

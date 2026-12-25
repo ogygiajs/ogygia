@@ -1,0 +1,69 @@
+FlagDecide, with the planted bug stored_past_end: the schedule is checked below the adapters, so an ended experiment keeps answering its stored and vendor arms
+It breaks ScheduleWins.
+
+1. It starts.
+     phase = "idle"
+     wrote = "none"
+     reads = 0
+     jar = [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
+     sentv = "none"
+     who = "none"
+     viewed = FALSE
+     ovr = "none"
+     noted = 0
+     asks = 0
+     valued = 0
+     car = "none"
+     kept = "none"
+     prior = [v |-> "none", who |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
+     ent = "none"
+     sent = 0
+     past = FALSE
+     got = "none"
+     waiting = FALSE
+     spent = FALSE
+     loaded = FALSE
+     started = 0
+     memo = [v |-> "none", by |-> "none"]
+     timer = "none"
+     call = "none"
+     outside = FALSE
+     hold = FALSE
+2. Changes.
+     past: FALSE
+       -> TRUE
+3. Starts.
+     phase: "idle"
+       -> "open"
+     started: 0
+       -> 1
+4. First read.
+     who: "none"
+       -> "k1"
+     asks: 0
+       -> 1
+     waiting: FALSE
+       -> TRUE
+     timer: "none"
+       -> "set"
+     call: "none"
+       -> "out"
+5. Owed by.
+     reads: 0
+       -> 1
+     noted: 0
+       -> 1
+     valued: 0
+       -> 1
+     kept: "none"
+       -> "treat"
+     got: "none"
+       -> "treat"
+     waiting: TRUE
+       -> FALSE
+     memo: [v |-> "none", by |-> "none"]
+       -> [v |-> "treat", by |-> "adapter"]
+     timer: "set"
+       -> "cleared"
+     call: "out"
+       -> "ended"

@@ -3,12 +3,15 @@ It breaks KeepsNewer.
 
 1. It starts.
      phase = "unchecked"
+     snap = "none"
      stage = "none"
      heard = "none"
      answers = 0
      marker = "none"
+     old = "kept"
      due = TRUE
      first = "none"
+     drain = FALSE
      warns = 0
      read = "unread"
      ids = 0

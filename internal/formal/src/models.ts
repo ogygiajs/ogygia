@@ -75,6 +75,11 @@ export interface Rig {
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
+/** StoredPage instances VaryTreePromise for its one property of a page's variants
+ *  (JoinOwnVariant); the rest are the vary store's, checked by VaryTree. */
+const VARY_TREE_ITS_OWN =
+	"VaryTree checks it: StoredPage is the vary store's page instance, and reads VaryTreePromise only for a joiner's own variant";
+
 type ByRegion<T> = Readonly<Record<string, T>>;
 
 /** RegionWake: microtasks the runtime queued and has not run (the design's `Pending`). */
@@ -88,6 +93,18 @@ function wake_pending(s: Readonly<Record<string, unknown>>): boolean {
 		any<boolean>(s.fx, (f) => f) ||
 		any<unknown[]>(s.owed_say, (o) => o.length > 0) ||
 		any<string>(s.rr, (r) => r !== 'none')
+	);
+}
+
+/** VaryTree: no evict out, and every request answered or gone with its ticket ended (a commit
+ *  half done is still to be compared where its puts land). */
+function vary_tree_rests(s: Readonly<Record<string, unknown>>): boolean {
+	const q = s.q as { ph: string; tk: string }[];
+	return (
+		s.ev === 'idle' &&
+		q.every(
+			(x) => ['idle', 'done', 'gone'].includes(x.ph) && !['rendering', 'committing'].includes(x.tk)
+		)
 	);
 }
 
@@ -134,12 +151,6 @@ function late_stream_rests(s: Readonly<Record<string, unknown>>): boolean {
 	return s.st !== 'streaming' && s.pg !== 'running' && reg.every((r) => r !== 'pending');
 }
 
-/** StoredPage: no request half done (each idle or answered) and no clear out. */
-function stored_page_rests(s: Readonly<Record<string, unknown>>): boolean {
-	const ph = s.ph as string[];
-	return s.cph === 'idle' && ph.every((p) => p === 'idle' || p === 'done');
-}
-
 /** IslandCodeLoad: no island waiting (on a load, the map, its HEAD or its wait between rounds), so
  *  a walk goes on until what a step started shows in each island's answer. */
 function island_code_load_rests(s: Readonly<Record<string, unknown>>): boolean {
@@ -147,7 +158,7 @@ function island_code_load_rests(s: Readonly<Record<string, unknown>>): boolean {
 	return (s.ph as string[]).every((p) => !waiting.includes(p));
 }
 
-/** TagIndex: no GET out and no clear's take out. */
+/** TagIndex: no GET out, no clear's take out and no evict again out. */
 function tag_index_rests(s: Readonly<Record<string, unknown>>): boolean {
 	const pph = s.pph as string[];
 	return s.rph === 'idle' && s.bph === 'none' && pph.every((p) => p === 'idle' || p === 'done');
@@ -2277,7 +2288,11 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'RegionHole',
-		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
+		code: [
+			'packages/core/src/runtime/core.ts',
+			'packages/core/src/runtime/region-machines.ts',
+			'packages/core/src/server/view.ts'
+		],
 		states: 15813,
 		constants: {
 			Addresses: '{"a1", "a2"}',
@@ -2286,7 +2301,14 @@ export const MODELS: readonly Model[] = [
 			MaxTries: '2',
 			MaxArrivals: '1'
 		},
-		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold', 'FailsOnlyUnanswered'],
+		invariants: [
+			'NoRetryOverAnswer',
+			'LeftAtRest',
+			'FailureTold',
+			'FailsOnlyUnanswered',
+			'ViewPerVisitor',
+			'SeenDedupes'
+		],
 		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'ToldOnlyItsOwn'],
 		liveness: ['Settles'],
 		bugs: [
@@ -2344,6 +2366,16 @@ export const MODELS: readonly Model[] = [
 				name: 'put_back_retry_lost',
 				breaks: 'Settles',
 				what: "a hole put back with an old address's answer, whose fetch failed, is not tried again when the page's try comes: it stays retrying (#3066)"
+			},
+			{
+				name: 'view_in_capability',
+				breaks: 'ViewPerVisitor',
+				what: "the view id is minted into the hole's capability as the page renders, so every visitor a stored copy of the page is served to sends the same one (#82)"
+			},
+			{
+				name: 'seen_dropped',
+				breaks: 'SeenDedupes',
+				what: "the hole's capability carries no `seen`, so its view counts again every vary its document already counted"
 			}
 		],
 		today: [],
@@ -2369,7 +2401,11 @@ export const MODELS: readonly Model[] = [
 			apart: 'packages/core/test/browser/formal-region-hole-apart.test.ts',
 			unseen: {
 				retry_timer_lost:
-					"the rig gives the page's try by hand, so a page whose try never comes is not one it sees (the model holds it, by Settles)"
+					"the rig gives the page's try by hand, so a page whose try never comes is not one it sees (the model holds it, by Settles)",
+				view_in_capability:
+					"the hole's capability is the server's mint, which the rig writes itself, and the runtime sends what it holds: the view id stays out of it on the server (test/hole-seen.test.ts › a hole minted on a page that read no keyed vary carries the capability it did before), and the view the server takes is the browser's header (test/view.test.ts › a hole's view leaves out the varies its capability's seen names, and carries the browser's view id)",
+				seen_dropped:
+					"the hole's `seen` is in the capability the server mints, which the rig writes itself: held by test/hole-seen.test.ts › a hole minted after a keyed read carries seen, signed, and its view leaves those varies out"
 			}
 		}
 	},
@@ -2856,9 +2892,16 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'FlagDecide',
-		code: ['packages/flags/src/index.ts', 'packages/flags/src/source-health.ts'],
-		states: 7803,
-		constants: { Visitors: '{"vc", "vt"}', MaxReqs: '2', MaxReads: '2' },
+		code: [
+			'packages/flags/src/session.ts',
+			'packages/flags/src/model.ts',
+			'packages/flags/src/stored.ts',
+			'packages/flags/src/instance.ts'
+		],
+		// 24364 (was 25732) since a forward chain never reads `og-exp` (§16.1): the states it lost
+		// had a chain carry a value and read an override at once.
+		states: 24364,
+		constants: { Visitors: '{"k1", "k2"}', MaxReqs: '2', MaxReads: '2' },
 		invariants: [
 			'FirstAnswerWins',
 			'DeclaredOnly',
@@ -2866,22 +2909,23 @@ export const MODELS: readonly Model[] = [
 			'NoIdNoSplit',
 			'DecidesOnce',
 			'AskedOnce',
+			'LocalNeverSkipped',
 			'FallsBack',
-			'OncePerStreak',
-			'UnprimedSaid',
-			'Marked',
-			'Recorded',
+			'NotedWithValue',
+			'PersistedAtAnswer',
 			'SentOnce',
-			'GatedOnce'
+			'LaneIndependentOfLoadOrder',
+			'HoldoutWins',
+			'ScheduleWins'
 		],
 		properties: [],
-		liveness: ['PrimeReturns'],
-		fair_only_on: { PrimeReturns: 'Timers' },
+		liveness: ['DecisionComes'],
+		fair_only_on: { DecisionComes: 'Timers' },
 		bugs: [
 			{
 				name: 'override_ignored',
 				breaks: 'FirstAnswerWins',
-				what: 'an override the gate allows is not honored, so the request gets what the claims, the source or the native rule say'
+				what: 'an override the gate allows is not honored, so the read gets what the carried value, the adapters or the floor say'
 			},
 			{
 				name: 'ungated',
@@ -2889,24 +2933,19 @@ export const MODELS: readonly Model[] = [
 				what: 'an override is honored for a request the gate refuses, so any visitor can switch a variant on from the URL'
 			},
 			{
-				name: 'source_over_carried',
+				name: 'vendor_over_carried',
 				breaks: 'FirstAnswerWins',
-				what: "the source's answer outranks a decision carried from an upstream shell, so one visitor sees two variants across a federation mount"
-			},
-			{
-				name: 'second_returns_early',
-				breaks: 'FirstAnswerWins',
-				what: 'a second prime of a request returns while the first still asks the source, so a read after it falls to the native rule and misses the source (#296)'
+				what: "a vendor's answer outranks the value a hop carried from the root, so one visitor sees two variants across a federation mount"
 			},
 			{
 				name: 'typo_invents',
 				breaks: 'DeclaredOnly',
-				what: 'a variant the flag does not declare, from an override or the source, becomes the answer'
+				what: 'a variant the member does not declare, from an override or a vendor, becomes the answer'
 			},
 			{
 				name: 'not_sticky',
 				breaks: 'Sticky',
-				what: "a visitor's bucket depends on the request, so the same visitor lands in another variant on a later request"
+				what: "a visitor's split depends on the request, so the same visitor lands in another variant on a later chain"
 			},
 			{
 				name: 'nobody_split',
@@ -2916,47 +2955,42 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'decides_again',
 				breaks: 'DecidesOnce',
-				what: 'a later read of a request decides again instead of returning the first answer, so a read before priming and one after it disagree'
+				what: 'a later read of a chain decides again instead of returning the memo, so two reads of one chain disagree'
 			},
 			{
 				name: 'second_asks_again',
 				breaks: 'AskedOnce',
-				what: 'a second prime of a request asks the source again'
+				what: 'a later read of a chain asks the vendor again'
+			},
+			{
+				name: 'stored_skipped_when_spent',
+				breaks: 'LocalNeverSkipped',
+				what: 'a spent budget skips the stored adapter too, so a slow vendor re-buckets a stored visitor'
 			},
 			{
 				name: 'late_applies',
 				breaks: 'FallsBack',
-				what: "a source that answers after the deadline has its answer kept, so the request's flags leave the native rule they fell to"
+				what: "a vendor that answers after its timeout has its answer kept, so the chain's memo and what it keeps disagree"
 			},
 			{
-				name: 'said_each_failure',
-				breaks: 'OncePerStreak',
-				what: '`flags_source_failed` is said for every failure, so a source that stays down fills the log'
+				name: 'notes_first_only',
+				breaks: 'NotedWithValue',
+				what: "only a chain's first read notes the member's vary, so a render that reads a memoized member is shared as if it read nothing"
 			},
 			{
-				name: 'timeout_unsaid',
-				breaks: 'OncePerStreak',
-				what: 'a source past its deadline is not said, so a hanging source looks like one that decided nothing'
+				name: 'override_keyed',
+				breaks: 'NotedWithValue',
+				what: 'an override decision is noted with its value, so a QA variant is keyed and reaches a cache'
 			},
 			{
-				name: 'unprimed_only_at_source',
-				breaks: 'UnprimedSaid',
-				what: 'a read before priming says `flags_source_unprimed` only when an override or a carried claim did not answer first, so a read that one of them decided says nothing'
+				name: 'recorded_at_read',
+				breaks: 'PersistedAtAnswer',
+				what: '`og-a` is written as the read decides, not at the answer, so a read after the headers left changes state no answer can send'
 			},
 			{
-				name: 'said_each_early',
-				breaks: 'UnprimedSaid',
-				what: 'a read before priming says `flags_source_unprimed` on every request, not once for the process, so a handle that runs ahead of the plugin fills the log'
-			},
-			{
-				name: 'marks_first_only',
-				breaks: 'Marked',
-				what: "only the first read of a request marks its render as one visitor's, not the later reads"
-			},
-			{
-				name: 'records_native',
-				breaks: 'Recorded',
-				what: "the decision recorded for federation is the native rule's, not what the request decided"
+				name: 'records_kept_out',
+				breaks: 'PersistedAtAnswer',
+				what: "a holdout's or a layer's control is recorded in `og-a`, so a visitor kept out stays out after a ramp or a holdout change would admit them"
 			},
 			{
 				name: 'override_unsent',
@@ -2966,40 +3000,52 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'sends_each_read',
 				breaks: 'SentOnce',
-				what: 'every read of a request sends an exposure, not only the first'
+				what: 'every read sends an exposure as it reads, before the view and once per read'
 			},
 			{
-				name: 'gate_each_read',
-				breaks: 'GatedOnce',
-				what: 'the override gate runs on every read of a request, not only the first'
+				name: 'lanes_from_registry',
+				breaks: 'LaneIndependentOfLoadOrder',
+				what: "a layer's lanes are drawn over the members the process has loaded, so a process that has not loaded the other member gives its lanes away and two processes decide one visitor apart (#94)"
+			},
+			{
+				name: 'stored_before_holdout',
+				breaks: 'HoldoutWins',
+				what: "the stored entry answers a held visitor's query, so raising a holdout leaves its recorded visitors in their treatments (#95)"
+			},
+			{
+				name: 'stored_past_end',
+				breaks: 'ScheduleWins',
+				what: 'the schedule is checked below the adapters, so an ended experiment keeps answering its stored and vendor arms'
 			},
 			{
 				name: 'failure_hangs',
 				breaks: DEADLOCK,
-				what: 'a source that throws leaves its request priming for ever, so the request is never answered (#374)'
+				what: 'a vendor that throws leaves its read waiting for ever, so the request is never answered'
 			},
 			{
 				name: 'deadline_never_fires',
-				breaks: 'PrimeReturns',
-				what: "the source's deadline never fires, so a source that never answers holds its request for ever"
+				breaks: 'DecisionComes',
+				what: "the vendor's timeout never fires, so a vendor that never answers holds its read for ever"
 			}
 		],
 		today: [],
 		rig: {
-			sizes: { Visitors: '{"vc", "vt"}', MaxReqs: '1', MaxReads: '2' },
-			sizes_in_words: '{Visitors} visitors and nobody, {MaxReqs} request, {MaxReads} reads',
-			rests: (s) =>
-				s.call !== 'out' && s.call !== 'late' && s.timer !== 'set' && s.second !== 'waiting',
+			sizes: { Visitors: '{"k1", "k2"}', MaxReqs: '1', MaxReads: '1' },
+			sizes_in_words: '{Visitors} visitors and nobody, {MaxReqs} chain of {MaxReads} read',
+			rests: (s) => !s.waiting && s.call !== 'out' && s.call !== 'late' && s.timer !== 'set',
 			test: 'packages/flags/test/formal-flag-decide.test.ts',
 			apart: 'packages/flags/test/formal-flag-decide-apart.test.ts',
 			bug_sizes: {
-				not_sticky: { MaxReqs: '2' },
-				said_each_failure: { MaxReqs: '2' },
-				said_each_early: { MaxReqs: '2' }
+				decides_again: { Visitors: '{"k1"}', MaxReads: '2' },
+				second_asks_again: { Visitors: '{"k1"}', MaxReads: '2' },
+				notes_first_only: { Visitors: '{"k1"}', MaxReads: '2' },
+				not_sticky: { Visitors: '{"k1"}', MaxReqs: '2' },
+				stored_skipped_when_spent: { Visitors: '{"k1"}', MaxReqs: '2' },
+				stored_before_holdout: { Visitors: '{"k1"}', MaxReqs: '2' }
 			},
 			unseen: {
 				deadline_never_fires:
-					'the rig moves the clock only at the design’s own deadline step, which this bug takes away, so no step of its walks reaches the code’s timer'
+					"it only takes a step away (the vendor's timeout never fires), so no walk of its graph has a step the design without it lacks, and none can tell it. The main walks fire the timeout at the design's `TimesOut`, and code whose timer never fired would leave its read waiting there"
 			}
 		}
 	},
@@ -3500,7 +3546,11 @@ export const MODELS: readonly Model[] = [
 	},
 	{
 		name: 'LateStream',
-		code: ['packages/router/src/stream.ts', 'packages/router/src/router.ts'],
+		code: [
+			'packages/router/src/stream.ts',
+			'packages/router/src/router.ts',
+			'packages/core/src/server/view.ts'
+		],
 		states: 3678,
 		constants: { MaxYields: '2', MaxRegions: '2' },
 		invariants: [
@@ -3511,7 +3561,8 @@ export const MODELS: readonly Model[] = [
 			'Carded',
 			'OwnPart',
 			'Drained',
-			'TailLast'
+			'TailLast',
+			'ExposedAfterRead'
 		],
 		properties: [],
 		liveness: ['SourceEnds'],
@@ -3565,6 +3616,11 @@ export const MODELS: readonly Model[] = [
 				name: 'never_ended',
 				breaks: 'SourceEnds',
 				what: 'after the visitor leaves, the page generator is held at its next yield and never ended, so its `finally` (a cursor closed, say) never runs'
+			},
+			{
+				name: 'exposed_at_shell',
+				breaks: 'ExposedAfterRead',
+				what: 'the view counts the read set as the shell goes out, so a flag a late region or a later page chunk read is never exposed'
 			}
 		],
 		today: [],
@@ -3582,93 +3638,491 @@ export const MODELS: readonly Model[] = [
 		}
 	},
 	{
+		name: 'VaryTree',
+		code: [
+			'packages/core/src/server/vary-store.ts',
+			'packages/core/src/server/vary-commit.ts',
+			'packages/core/src/server/vary-plan.ts'
+		],
+		// 82502 since a commit writes again a node that would end before its leaf.
+		states: 82502,
+		constants: { MaxReqs: '3', Cap: '2', Ttl: '2', MaxTime: '2', Shares: 'TRUE' },
+		invariants: [
+			'NeverWrongLeaf',
+			'LeafOwnsResource',
+			'JoinsItsWalk',
+			'OnceUnderLag',
+			'Once',
+			'ExpiredReplaced',
+			'WritesBounded',
+			'NoCascade',
+			'NoGraftAfterClear',
+			'SettledAfterPuts',
+			'StreamedLeafHasAllReads',
+			'NoJoinerWaits',
+			'RendersBounded',
+			'CutNeverKept',
+			'CommitFenced',
+			'UnprovedSaid',
+			'WithinTtl',
+			'LetGoFresh',
+			'Stored'
+		],
+		properties: [],
+		liveness: ['EventuallyHits'],
+		bugs: [
+			{
+				name: 'join_serves_opener',
+				breaks: 'NeverWrongLeaf',
+				what: "a joiner of a flight is served the opener's entry as it is, without walking its own values over the flight's entries, so a visitor of another value gets the opener's variant"
+			},
+			{
+				name: 'leaf_by_path',
+				breaks: 'NeverWrongLeaf',
+				what: "a leaf is keyed by the resource's path alone, not by the values of its walk, so every value's leaf is one key and a visitor is served another value's page"
+			},
+			{
+				name: 'remote_id_collides',
+				breaks: 'LeafOwnsResource',
+				what: "two resources' ids share a backend key (a 32-bit id), so a walk reads the other resource's leaf and serves it as its own (#134)"
+			},
+			{
+				name: 'flight_by_key',
+				breaks: 'JoinsItsWalk',
+				what: 'the flight is keyed by the resource alone, not by its walk so far, so a request joins the render of another value vector and waits on a render it cannot use'
+			},
+			{
+				name: 'rewalk_reads_store',
+				breaks: 'OnceUnderLag',
+				what: "a joiner walks again over the store instead of the flight's own entries first, so on a backend whose reads lag it misses the completed put and renders the same value vector again (#74)"
+			},
+			{
+				name: 'written_from_read',
+				breaks: 'Once',
+				what: "a leaf's `written` is its render's start, not its put time, so a render that overlapped it but began later replaces it with `ifOlderThan`"
+			},
+			{
+				name: 'expired_leaf_kept',
+				breaks: 'ExpiredReplaced',
+				what: 'a leaf is written only where no entry is (`ifAbsent`), so a leaf past its end but kept by the backend blocks every write, and the page renders on every request from then on (postrender #101)'
+			},
+			{
+				name: 'joiners_unbounded',
+				breaks: 'WritesBounded',
+				what: "a joiner released at a streamed opener's headers takes a ticket past the cap, so without an atomic compare more writers of one key write than its cap lets run"
+			},
+			{
+				name: 'whole_tree_rewrite',
+				breaks: 'NoCascade',
+				what: 'the tree is one entry that a commit rewrites whole, so writing its node drops the leaves of the other values (flags review-1 #8)'
+			},
+			{
+				name: 'expired_render_reevicts',
+				breaks: 'NoCascade',
+				what: 'a render that outlived its ttl is evicted again though it wrote nothing, taking every leaf of the resource out and purging the edges (#158)'
+			},
+			{
+				name: 'rate_refusal_reevicts',
+				breaks: 'NoCascade',
+				what: "a put the backend refused knowing it wrote nothing (`false` at the key's write rate, or `NotWritten`) is counted as may-have-written, so its commit evicts the leaf the other writer just stored (review-7 #144)"
+			},
+			{
+				name: 'retract_checked_late',
+				breaks: 'NoGraftAfterClear',
+				what: 'a leaf is held against a retracting ticket only when its read answers, so a request that came after an evict answered, whose read was sent during the take-back and landed on the stale write, is served it once the take-back ended (#2920)'
+			},
+			{
+				name: 'fence_checked_before_puts_only',
+				breaks: 'NoGraftAfterClear',
+				what: 'the commit checks its fence before its puts and not after them, so an evict that ran while they were out leaves the old leaf stored (#143, #2921)'
+			},
+			{
+				name: 'put_after_evict_during_stream',
+				breaks: 'NoGraftAfterClear',
+				what: 'a ticket is fenced by its flight alone, so a streamed opener whose flight landed at its headers stores the page from before an evict that came during its tail (#143)'
+			},
+			{
+				name: 'reevict_unfanned',
+				breaks: 'NoGraftAfterClear',
+				what: "the commit's evict again goes to the backend alone, not through `evicted`, so an edge that filled from the stale leaf between the put and the evict keeps it (#146)"
+			},
+			{
+				name: 'mark_compared_by_clock',
+				breaks: 'NoGraftAfterClear',
+				what: "the evict mark is compared with the ticket's start by time, so an evict from a process whose clock runs behind does not fence a render in one whose clock runs ahead (F29)"
+			},
+			{
+				name: 'mark_after_backend_evict',
+				breaks: 'NoGraftAfterClear',
+				what: 'the backend evicts before the mark and the local fence move, so a ticket that read the old mark commits after the backend forgot the page, and its old page stays'
+			},
+			{
+				name: 'tags_after_put',
+				breaks: 'NoGraftAfterClear',
+				what: "a leaf's vary tag is added after its put was issued, so no stored leaf carries `og.v.` and a kill switch's evict by vary misses it (review-6 #136)"
+			},
+			{
+				name: 'flights_dropped_before_mark',
+				breaks: 'LetGoFresh',
+				what: 'an evict drops the flights before it marks and bumps the fence, so a joiner it lets go opens a ticket with the stamp from before the evict'
+			},
+			{
+				name: 'settle_before_put',
+				breaks: 'SettledAfterPuts',
+				what: "the flight is answered with the commit's entries as its puts are issued, so a joiner is served them before they resolved"
+			},
+			{
+				name: 'streamed_leaf_head_reads',
+				breaks: 'StreamedLeafHasAllReads',
+				what: "a streamed page is keyed on the reads made before its headers left, so a vary read after the head is missing from its leaf's keys and one copy is served across its values"
+			},
+			{
+				name: 'streamed_joiner_waits',
+				breaks: 'NoJoinerWaits',
+				what: "the flight stays out until a streamed opener's render ends, so its joiners wait out the whole stream (#139)"
+			},
+			{
+				name: 'opener_skips_cap',
+				breaks: 'RendersBounded',
+				what: "the cap is checked only for a released joiner, so a visitor who arrives after a streamed opener's headers left finds no flight and opens another render past the cap (review-6 #135)"
+			},
+			{
+				name: 'stream_count_leaks',
+				breaks: 'RendersBounded',
+				what: "a ticket's running count is given back at its settle as well as at its end, so the count runs below the renders running and the cap lets more through (F31, #157)"
+			},
+			{
+				name: 'left_kept',
+				breaks: 'CutNeverKept',
+				what: 'a render whose visitor left is settled as if whole, so a cut page is stored (#144)'
+			},
+			{
+				name: 'commit_unguarded',
+				breaks: 'CommitFenced',
+				what: 'the commit body holds the backend, not `CommitIO`, so after its task timed out it still issues its puts (#151, #153, #154)'
+			},
+			{
+				name: 'unproved_commit_silent',
+				breaks: 'UnprovedSaid',
+				what: 'a commit that fails before any put says nothing, so a failing backend or etag is never seen (#162)'
+			},
+			{
+				name: 'aged_from_put',
+				breaks: 'WithinTtl',
+				what: "a leaf's end counts from its put, not from when its render read its data, so a slow render is served past its ttl (F30)"
+			},
+			{
+				name: 'expiry_by_native_ttl',
+				breaks: 'WithinTtl',
+				what: "a read trusts the backend's own ttl instead of the entry's `expires`, so a leaf kept for the backend's minimum is served past its end (review-6 #137)"
+			},
+			{
+				name: 'fresh_during_clear',
+				breaks: 'Stored',
+				what: "a ticket made while an evict of its resource runs counts as fresh, so it stores a page rendered after the evict began, and the evict's backend step, landing after the put, takes it out"
+			},
+			{
+				name: 'fresh_during_takeback',
+				breaks: 'Stored',
+				what: "a ticket counts as fresh while another ticket of its resource is taking a stale write back, so it stores its page, and that ticket's evict again takes it out"
+			},
+			{
+				name: 'reevict_skips_fence',
+				breaks: 'Stored',
+				what: "the commit's evict again goes to the backend and the edges alone, not through the evict's fence and flights, so another ticket open at that moment stores its page as fresh and the second evict again takes it out"
+			},
+			{
+				name: 'second_reevict_lost',
+				breaks: 'NoGraftAfterClear',
+				what: "the second evict again waits for every put, so when one put lands after the first and another never answers, the ticket's 2x bound ends the commit without it, and the stale leaf stays"
+			},
+			{
+				name: 'final_miss_unstored',
+				breaks: 'EventuallyHits',
+				what: 'a final miss (a vary its owner could not recompute yet) renders and stores nothing, so that visitor misses for ever (#81)'
+			},
+			{
+				name: 'stale_blocks_graft',
+				breaks: 'EventuallyHits',
+				what: "an old build's node counts as present, so after a deploy no node is written and the new build's leaves are never reached (#57)"
+			},
+			{
+				name: 'shares_unlike',
+				breaks: 'NeverWrongLeaf',
+				what: "a shared render (the region render cache's) answers the calls waiting on it whatever it read, so a call of another value that joined a render that read a keyed vary past its walk is served that value's copy"
+			},
+			{
+				name: 'cut_opener_flight_unsettled',
+				breaks: DEADLOCK,
+				what: "a ticket cut before its settle ends without answering its flight (the answer given outside the ticket's one end), so its joiners wait for ever (#159)"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { MaxReqs: '2', Cap: '2', Ttl: '2', MaxTime: '2', Shares: 'FALSE' },
+			sizes_in_words: '{MaxReqs} requests, a cap of {Cap} renders, a ttl of {Ttl} ticks',
+			rests: vary_tree_rests,
+			test: 'packages/core/test/formal-vary-tree.test.ts',
+			apart: 'packages/core/test/formal-vary-tree-apart.test.ts',
+			bug_sizes: {
+				// at a cap of 2, two requests never meet it
+				opener_skips_cap: { Cap: '1' }
+			},
+			unseen: {
+				shares_unlike:
+					"the rig walks the store's `get` and leaves the design's \"share\" mode out (`Shares: FALSE`): the region render cache's shared renders are driven against the real code by RenderCache's rig (its walks over an opener that leaves, every call leaving, a failure, a render that read the visitor). render-cache-keyed.test.ts's 'a call of another value that joined a keyed render renders its own, never the other value’s' holds it",
+				joiners_unbounded:
+					"a released joiner meets the cap only as the third render of a key (at a cap of one no request joins), and the design's graph at three requests overflows the checker's stack as it is dumped; vary-store.test.ts's 'visitors arriving one by one after each streamed opener's headers leave never run more than STREAM_RENDERS_PER_KEY renders of the key' holds it",
+				remote_id_collides:
+					"the rig's backend holds one resource, so no other resource's leaf sits at a key this one reads: the design's colliding leaf is one no step of the rig can put there. vary-store.test.ts's 'two remote payloads that share a backend key never serve each other's answer' holds it"
+			}
+		}
+	},
+	{
+		name: 'StreamedStore',
+		code: [
+			'packages/postrender/src/server.ts',
+			'packages/core/src/server/vary-store.ts',
+			'packages/core/src/server/vary-commit.ts'
+		],
+		states: 9125,
+		constants: { MaxReqs: '3', Cap: '2' },
+		invariants: [
+			'SettledWhole',
+			'FirstNeverGranted',
+			'HasAllReads',
+			'NoJoinerWaits',
+			'RendersBounded',
+			'CutNeverKept',
+			'ExpiredReplaced',
+			'NoGraftAfterClear',
+			'CommitFenced'
+		],
+		properties: [],
+		liveness: [],
+		bugs: [
+			{
+				name: 'store_on_headers',
+				breaks: 'SettledWhole',
+				what: "the page store settles a streamed page's ticket when its headers leave, so the copy kept is of a stream that had not closed whole"
+			},
+			{
+				name: 'first_answer_granted',
+				breaks: 'FirstNeverGranted',
+				what: "a streamed page's first answer is granted like a whole one, though its headers left before its reads ended"
+			},
+			{
+				name: 'streamed_leaf_head_reads',
+				breaks: 'HasAllReads',
+				what: 'the leaf is keyed on the reads made before the headers left, so a vary read after the head is missing from its keys'
+			},
+			{
+				name: 'streamed_joiner_waits',
+				breaks: 'NoJoinerWaits',
+				what: "the flight stays out until the opener's stream ends, so its joiners wait out the whole stream (#139)"
+			},
+			{
+				name: 'joiners_unbounded',
+				breaks: 'RendersBounded',
+				what: 'a joiner released at the headers takes a ticket without passing the cap, so more renders of the page run than STREAM_RENDERS_PER_KEY'
+			},
+			{
+				name: 'left_kept',
+				breaks: 'CutNeverKept',
+				what: 'a stream whose visitor left is settled as if whole, so a cut page is stored (#144)'
+			},
+			{
+				name: 'expired_leaf_kept',
+				breaks: 'ExpiredReplaced',
+				what: 'a leaf is written only where none is (`ifAbsent`), so an expired leaf the backend still keeps blocks the next whole stream (#101)'
+			},
+			{
+				name: 'put_after_evict_during_stream',
+				breaks: 'NoGraftAfterClear',
+				what: 'a ticket is fenced by its flight alone, so an opener whose flight landed at its headers stores the page from before an evict that came during its tail (#143)'
+			},
+			{
+				name: 'fence_checked_before_puts_only',
+				breaks: 'NoGraftAfterClear',
+				what: 'the commit checks its fence before its put and not after it, so an evict that ran while it was out leaves the old page stored (#143)'
+			},
+			{
+				name: 'reevict_unfanned',
+				breaks: 'NoGraftAfterClear',
+				what: "the commit's evict again goes to the backend alone, so an edge that filled from the stale leaf keeps it (#146)"
+			},
+			{
+				name: 'mark_compared_by_clock',
+				breaks: 'NoGraftAfterClear',
+				what: "the evict mark is compared with the ticket's start by time, so an evict from a process whose clock runs behind does not fence a stream in one whose clock runs ahead (#118)"
+			},
+			{
+				name: 'mark_after_backend_evict',
+				breaks: 'NoGraftAfterClear',
+				what: 'the backend evicts before the mark and the fence move, so a ticket that read the old mark stores the page from before the evict'
+			},
+			{
+				name: 'commit_unguarded',
+				breaks: 'CommitFenced',
+				what: 'the commit body holds the backend, not `CommitIO`, so after its task timed out it still puts (#151)'
+			},
+			{
+				name: 'cut_opener_flight_unsettled',
+				breaks: DEADLOCK,
+				what: 'an opener whose visitor left before its headers ends its ticket without answering its flight, so its joiners wait for ever (#159)'
+			}
+		],
+		unread: {
+			'VaryTreePromise!NeverWrongLeaf': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!LeafOwnsResource': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!JoinsItsWalk': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!OnceUnderLag': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!Once': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!WritesBounded': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!NoCascade': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!SettledAfterPuts': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!StreamedLeafHasAllReads': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!UnprovedSaid': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!WithinTtl': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!LetGoFresh': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!Stored': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!Rendered': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!Hits': VARY_TREE_ITS_OWN
+		},
+		today: [],
+		unrigged:
+			'the code this design stands for (the page store over vary-store.ts and vary-commit.ts) lands in this pull request after it; its rig lands with the page store'
+	},
+	{
 		name: 'StoredPage',
-		code: ['packages/postrender/src/server.ts', 'packages/postrender/src/registry.ts'],
-		states: 1293,
+		code: [
+			'packages/core/src/server/vary-store.ts',
+			'packages/core/src/server/vary-commit.ts',
+			'packages/postrender/src/postrender.ts'
+		],
+		states: 7620,
 		constants: { MaxReqs: '2', MaxClears: '1' },
-		invariants: ['NotBefore', 'NotKept', 'LetGo', 'Once', 'Stored'],
+		invariants: ['NotBefore', 'NotKept', 'LetGo', 'Once', 'Stored', 'JoinOwnVariant'],
 		properties: [],
 		liveness: ['Answered'],
 		bugs: [
 			{
 				name: 'retract_checked_late',
 				breaks: 'NotBefore',
-				what: "a hit is held against a stale render's take-back only when the store answers the get, so a GET that came after a clear answered, and read the stale write before the take-back landed, is served the page from before the clear (#2920)"
+				what: "a hit is held against a retracting ticket only when the walk answers, so a GET that came after a clear answered, and read the stale write before the commit's re-evict landed, is served the page from before the clear (#2920)"
 			},
 			{
 				name: 'no_retract_check',
 				breaks: 'NotBefore',
-				what: "a hit is never held against a stale render's take-back, so a GET is served the stale write while it is being taken back out (#332)"
-			},
-			{
-				name: 'clear_keeps_flight',
-				breaks: 'NotBefore',
-				what: 'a clear leaves the render in flight open, so it stores the page from before the clear and a GET that joined it after the clear is served that'
+				what: 'a hit is never held against a retracting ticket, so a GET is served the stale write while the commit evicts it again (#332)'
 			},
 			{
 				name: 'no_retract',
 				breaks: 'NotKept',
-				what: 'a render a clear ended while its put was out keeps its page stored, instead of taking it back out'
+				what: 'a commit whose fence moved while its puts were out keeps its page stored, instead of evicting it again'
+			},
+			{
+				name: 'fence_checked_before_puts_only',
+				breaks: 'NotKept',
+				what: 'the commit checks its fence before its puts and not after them, so a clear whose evict landed while they were out leaves the page from before it stored (was put_during_evict, #2921)'
 			},
 			{
 				name: 'put_during_evict',
 				breaks: 'Stored',
-				what: "a new render's put goes while an evict of its page is out (a clear's, or a stale render's take-back), so that evict lands after it and takes the new page out, or the stale write lands over it (#2921)"
+				what: "a ticket made while an evict of its page is out (a clear's, or a commit's evict again, or one a retracting ticket will send) counts as fresh, so it puts, and that evict lands after it and takes the new page out (#2921)"
+			},
+			{
+				name: 'clear_keeps_flight',
+				breaks: 'LetGo',
+				what: "a clear leaves the page's flights in place, so the requests that joined a render the clear's fence stopped keep waiting on it"
 			},
 			{
 				name: 'joiners_hang',
 				breaks: 'LetGo',
-				what: 'the requests that joined a render a clear ended keep waiting on it, instead of being let go to render the page again'
+				what: 'a clear drops the flights but never lets their joiners go, so they wait on a render the clear stopped, instead of walking again'
 			},
 			{
 				name: 'no_join',
 				breaks: 'Once',
-				what: 'a miss renders the page itself instead of joining the render in flight, so two renders of one version run at once'
+				what: 'a miss renders the page itself instead of joining the flight of its walk, so two renders of one version and value run at once'
+			},
+			{
+				name: 'join_serves_opener',
+				breaks: 'JoinOwnVariant',
+				what: "a joiner is served the opener's stored copy whatever its value, so a visitor of another value is served the opener's variant (server.ts:651-662)"
 			},
 			{
 				name: 'join_unwoken',
 				breaks: 'Answered',
-				what: 'a render that stored its page never answers the requests that joined it'
+				what: 'a ticket that stored its page never answers the requests that joined its flight'
 			}
 		],
+		unread: {
+			'VaryTreePromise!LeafOwnsResource': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!JoinsItsWalk': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!OnceUnderLag': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!Once': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!ExpiredReplaced': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!WritesBounded': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!NoCascade': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!NoGraftAfterClear': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!SettledAfterPuts': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!StreamedLeafHasAllReads': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!NoJoinerWaits': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!RendersBounded': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!CutNeverKept': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!CommitFenced': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!UnprovedSaid': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!WithinTtl': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!LetGoFresh': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!Stored': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!Rendered': VARY_TREE_ITS_OWN,
+			'VaryTreePromise!Hits': VARY_TREE_ITS_OWN
+		},
 		today: [],
 		rig: {
 			sizes: { MaxReqs: '2', MaxClears: '1' },
-			sizes_in_words: '{MaxReqs} GETs, {MaxClears} clear',
-			rests: stored_page_rests,
+			// @why the numbers in these words that are not in braces are the rig's own stand-ins, not sizes of the design (test: internal/formal/test/rig-table.test.ts › a size in a rig's words is filled from its sizes, and a number that is none stays as typed)
+			sizes_in_words: '{MaxReqs} GETs of 2 values, {MaxClears} clear',
+			// nothing is out and no request is half done
+			rests: (s) =>
+				s.cph === 'idle' && (s.ph as string[]).every((ph) => ph === 'idle' || ph === 'done'),
 			test: 'packages/postrender/test/formal-stored-page.test.ts',
 			apart: 'packages/postrender/test/formal-stored-page-apart.test.ts',
-			unseen: {}
+			unseen: {
+				joiners_hang:
+					"from where it forks no walk reaches a rest: the joiners wait on a flight the clear dropped, and at one clear nothing else lets them go. Code that leaves them waiting differs on the rig's own walks, at every clear with a joiner waiting, where the design sends their walks again (as VaryTree's rig does at each evict that drops a flight with a joiner on it)"
+			}
 		}
 	},
 	{
 		name: 'TagIndex',
 		code: [
-			'packages/postrender/src/registry.ts',
-			'packages/postrender/src/server.ts',
-			'packages/postrender/src/adapters/tag-index.ts',
-			'packages/postrender/src/adapters/cloudflare-kv.ts'
+			'packages/core/src/server/vary-store.ts',
+			'packages/core/src/server/vary-commit.ts',
+			'packages/postrender/src/backends/redis.ts',
+			'packages/postrender/src/backends/cloudflare-kv.ts'
 		],
-		states: 12567,
+		states: 14841,
 		constants: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
-		invariants: ['NotBefore', 'NotKept', 'Filed', 'OnlyItsPages'],
-		properties: [],
+		invariants: ['NotBefore', 'NotKept', 'Filed'],
+		properties: ['OnlyItsPages'],
 		liveness: ['Answered', 'Settles'],
 		bugs: [
 			{
 				name: 'failed_put_kept',
 				breaks: 'NotKept',
-				what: 'a render a clear by source ended while its put was out keeps its page stored when the put fails after it landed (the connection drops after the script ran): nothing takes it back out, and a GET after the clear answered is served the page from before it'
+				what: 'a put that fails is not counted as one that may have written, so a render a clear ended while its put was out, whose put failed after it landed (the connection dropped after the write), keeps its page stored: nothing evicts it again, and a GET after the clear answered is served the page from before it (#3083)'
 			},
 			{
-				name: 'old_tags_kept',
+				name: 'take_ignores_copy',
 				breaks: 'OnlyItsPages',
-				what: 'a put files the page under the sources its render read and leaves it in the tag sets of the sources an earlier render read, so a clear of a source the stored page no longer reads clears it'
+				what: "a clear's take deletes every page filed under its source, whatever the copy stored now read: a put leaves the page in the sets of the sources an earlier render read, so a clear of a source the stored page no longer reads clears it (#3086)"
 			},
 			{
 				name: 'page_before_tags',
 				breaks: 'Filed',
-				what: "a put writes the page before it files it under its source's tag, so a put that fails between the two leaves a page no clear of that source reaches, served after the clear answered"
+				what: 'a put writes the page before its index keys, so a put that fails between the two leaves a page no clear of its source, and no evict again by its resource, reaches (#3084)'
 			},
 			{
 				name: 'unfiled',
@@ -3678,17 +4132,22 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'no_stale',
 				breaks: 'NotBefore',
-				what: 'a clear by source leaves the render in flight open, so it stores the page from before the clear once the clear answered, and the next GET is served that'
+				what: 'a clear by source leaves the fence of the ticket out where it was, so the ticket stores the page from before the clear once the clear answered, and the next GET is served that'
 			},
 			{
 				name: 'stale_kept',
 				breaks: 'NotKept',
-				what: 'a render a clear by source ended while its put was out keeps its page stored once the put answers, instead of taking it back out'
+				what: 'a render a clear ended while its put was out keeps its page stored once the put answers, instead of evicting it again'
+			},
+			{
+				name: 'no_retract_check',
+				breaks: 'NotBefore',
+				what: 'a read of the page is not refused while a ticket evicts a stale write of it again, so a GET after the clear answered is served the stale write before the evict again lands'
 			},
 			{
 				name: 'take_keeps_pages',
 				breaks: 'NotBefore',
-				what: "a clear's take deletes the tag's set and leaves the pages filed under it stored, so a GET after the clear answered is served the page from before it"
+				what: "a clear's take deletes the source's set and leaves the pages filed under it stored, so a GET after the clear answered is served the page from before it"
 			},
 			{
 				name: 'publish_unanswered',
@@ -3698,16 +4157,10 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'back_unanswered',
 				breaks: 'Answered',
-				what: "a render's take-back never answers, so the GET that rendered it is never answered"
+				what: "a ticket's evict again never answers, so the ticket never ends and the page's reads stay refused"
 			}
 		],
-		today: [
-			{
-				bug: 'old_tags_kept',
-				issue: 3086,
-				note: "the Workers KV store's put keeps the tag keys an earlier render wrote until they expire (KV over-clears, as the docs say; Valkey and Upstash are exact): the rig's store puts through a real CloudflareKvStore over a namespace of the rig's own, and gets, takes and takes back through the ValkeyStore over the same keys, so the Valkey store's one-script put is not walked"
-			}
-		],
+		today: [],
 		rig: {
 			sizes: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
 			sizes_in_words: '{Tags} sources, {MaxGets} GETs in turn, {MaxPubs} clears by source',
@@ -3718,21 +4171,45 @@ export const MODELS: readonly Model[] = [
 				publish_unanswered:
 					"it only takes the clear's answer away; the rig's own walks compare every clear's answer at every step",
 				back_unanswered:
-					"it only takes the take-back's answer away; the rig's own walks compare the GET's answer at every step"
+					"it only takes the evict again's answer away; the rig's own walks compare the evicts running and the reads refused at every step"
 			}
 		}
 	},
 	{
 		name: 'CookieCarry',
-		code: ['packages/core/src/server/cookie-carry.ts'],
-		states: 43075,
-		constants: { Names: '{"a", "b"}', MaxWrites: '3' },
-		invariants: ['EachOnce', 'LastWins', 'OwnOnly', 'HtmlTwin', 'FirstCarries', 'RefusedAfter'],
+		code: ['packages/core/src/server/cookie-carry.ts', 'packages/core/src/hooks.ts'],
+		states: 142909,
+		constants: { Names: '{"a", "b"}', MaxWrites: '3', MaxStates: '1' },
+		invariants: [
+			'EachOnce',
+			'LastWins',
+			'OwnOnly',
+			'HtmlTwin',
+			'FirstCarries',
+			'RefusedAfter',
+			'PersistOnce',
+			'StateAfterAnswerSaid'
+		],
 		properties: [],
 		liveness: [],
 		owes_nothing:
-			"a recorder of one request's cookie writes and the answers that carry them: every step is the app's (a write, a sub-request, an answer leaving), each taken in its own step, and nothing it starts waits on the carry",
+			"a recorder of one request's cookie writes and the answers that carry them, with an owner's state persisted at the first answer: every step is the app's (a write, a sub-request, an owner's state changing, an answer leaving), each taken in its own step, and nothing it starts waits on the carry",
 		bugs: [
+			{
+				name: 'persist_twice',
+				breaks: 'PersistOnce',
+				what: "an answer asks an owner to persist twice (once in the plugin's stage, once in `owned()`), so its state line is sent twice and `og-a` is signed twice"
+			},
+			{
+				name: 'hit_skips_persist',
+				breaks: 'PersistOnce',
+				what: "a page store hit answers without asking the owners to persist, so a first visit served from the store never records the visitor's sticky arm"
+			},
+			{
+				name: 'state_dropped_silently',
+				breaks: 'StateAfterAnswerSaid',
+				what: 'an owner whose state changed after the answer persisted it drops the change without a word, so a sticky change a late region made is lost unseen'
+			},
 			{
 				name: 'every_write',
 				breaks: 'EachOnce',
@@ -3791,13 +4268,694 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { Names: '{"a", "b"}', MaxWrites: '2' },
+			sizes: { Names: '{"a", "b"}', MaxWrites: '2', MaxStates: '1' },
 			// @why the numbers in these words that are not in braces are the rig's own stand-ins, not sizes of the design (test: internal/formal/test/rig-table.test.ts › a size in a rig's words is filled from its sizes, and a number that is none stays as typed)
-			sizes_in_words: '{Names} cookie names, 2 domains, {MaxWrites} writes, 2 answers',
+			sizes_in_words: '{Names} names, 2 domains, {MaxWrites} writes, 2 answers, {MaxStates} state',
 			rests: (s) => (s.answers as number) > 0,
 			test: 'packages/core/test/formal-cookie-carry.test.ts',
-			apart: 'packages/core/test/formal-cookie-carry.test.ts',
+			apart: 'packages/core/test/formal-cookie-carry-apart.test.ts',
 			unseen: {}
+		}
+	},
+	{
+		name: 'Vary',
+		code: ['packages/core/src/plugin/reads.ts', 'packages/core/src/plugin/hooks.ts'],
+		states: 2892,
+		constants: { MaxReqs: '2' },
+		invariants: [
+			'NotedWithValue',
+			'OwnerUnique',
+			'UnlistedStaysPerVisitor',
+			'CarrierOnlyWhenRecomputable',
+			'CarrierExact',
+			'InputsRoundTrip',
+			'ResourceIncludesListedQuery',
+			'SameReadsNoRequest'
+		],
+		properties: [],
+		liveness: [],
+		owes_nothing:
+			"what a render's reads note and who owns them: every step is the app's (the handle made, a request, a read, the page store's warm request), and a note is made in the read's own step, so nothing waits on the read set",
+		bugs: [
+			{
+				name: 'keyed_without_recompute',
+				breaks: 'NotedWithValue',
+				what: 'a vary noted with a value is keyed although its owner cannot recompute it, so a cache shares a render among visitors whose values it never checked'
+			},
+			{
+				name: 'two_owners_one_vary',
+				breaks: 'OwnerUnique',
+				what: 'two owners that claim one prefix are both registered, so which one recomputes a vary depends on their order'
+			},
+			{
+				name: 'unlisted_cookie_keyed',
+				breaks: 'UnlistedStaysPerVisitor',
+				what: 'a cookie or header no owner lists is noted with its value and keyed, so a render that read a session cookie is shared by its value'
+			},
+			{
+				name: 'carrier_without_recompute',
+				breaks: 'CarrierOnlyWhenRecomputable',
+				what: 'a vary its owner cannot recompute is given an edge source, so an edge keys on a value origin can never check'
+			},
+			{
+				name: 'whole_cookie_key',
+				breaks: 'CarrierExact',
+				what: 'the flag is carried by the whole `og-a` cookie, so an edge splits visitors who share the arm by every unrelated entry they hold'
+			},
+			{
+				name: 'inputs_drift',
+				breaks: 'InputsRoundTrip',
+				what: "an owner's inputs write the entry at another revision than recompute reads, so a warm request renders the default arm under the arm it was asked for"
+			},
+			{
+				name: 'query_as_vary_private',
+				breaks: 'ResourceIncludesListedQuery',
+				what: 'a read of a listed query parameter notes a vary, so every page with one in its URL needs an edge proof and is private without one'
+			},
+			{
+				name: 'same_flag_reads_request',
+				breaks: 'SameReadsNoRequest',
+				what: "a flag whose deciders all say `request: false` is carried `same` though one of them read a cookie, so every cache shares one visitor's answer"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { MaxReqs: '2' },
+			// @why the numbers in these words that are not in braces are the rig's own stand-ins, not sizes of the design (test: internal/formal/test/rig-table.test.ts › a size in a rig's words is filled from its sizes, and a number that is none stays as typed)
+			sizes_in_words: '{MaxReqs} requests, 5 kinds of read, 1 or 2 owners',
+			rests: () => true,
+			test: 'packages/core/test/formal-vary.test.ts',
+			apart: 'packages/core/test/formal-vary-apart.test.ts',
+			unseen: {
+				whole_cookie_key:
+					"the flags owner's carrier is @ogygia/flags' code: core's rig drives a stand-in owner through the real registry, so a whole-cookie carrier would be the stand-in's (the flags rigs walk the real one)",
+				inputs_drift:
+					"the flags owner's `inputs` and `recompute` are @ogygia/flags' code: core's rig drives a stand-in owner through the real registry, so a drift would be the stand-in's (the flags rigs walk the real one)",
+				same_flag_reads_request:
+					"what a `request: false` decider may read is @ogygia/flags' code: core's rig drives a stand-in owner whose shared flag reads nothing (flags' pipeline tests hold the real guard: `a request: false adapter that reads a cookie gives no answer on the dev server`)"
+			}
+		}
+	},
+	{
+		name: 'Verdict',
+		code: ['packages/core/src/server/verdict.ts', 'packages/core/src/hooks.ts'],
+		states: 19872,
+		constants: {},
+		invariants: [
+			'OneWriter',
+			'NoWiden',
+			'HandshakeCovers',
+			'CarrierMatchesRequest',
+			'PublicKeyedNotBrowserFresh',
+			'NoServePastChange',
+			'VaryNamesWhatWasRead',
+			'QueryResourceProved',
+			'PublicKeyedVariesOnProof',
+			'PersonalPrivate',
+			'KeyedPrivateByDefault',
+			'AppMaxAgeKept',
+			'PublicNoVaryCookie',
+			'ImmutableRebuilt',
+			'UnchangedWithoutOptIn',
+			'PerVisitorNeverPublic',
+			'SameVaryShared'
+		],
+		properties: [],
+		liveness: [],
+		owes_nothing:
+			"one answer's cache headers: what it read and was told is set as it is made, and it leaves through `owned()` in the app's one step; the verdict is a function of those, so nothing waits on it",
+		bugs: [
+			{
+				name: 'per_visitor_seen_loosened',
+				breaks: 'PerVisitorNeverPublic',
+				what: 'a per-visitor answer a page store saw, with no `cache-control` of the app, leaves `private, max-age=0` where it was `private, no-store`, so a browser may keep it on disk'
+			},
+			{
+				name: 'two_writers',
+				breaks: 'OneWriter',
+				what: "the page store's response stage writes its grant into `cache-control` itself, so the header that survives depends on which stage ran last"
+			},
+			{
+				name: 'edge_after_verdict',
+				breaks: 'NoWiden',
+				what: "the grant's edge headers are applied after the verdict, so a keyed answer the verdict made private leaves public"
+			},
+			{
+				name: 'payload_carried',
+				breaks: 'HandshakeCovers',
+				what: 'a keyed vary carried by a cookie counts as proved without any `og-key`, so a cache that never keyed on the cookie stores the answer for everybody'
+			},
+			{
+				name: 'asserted_keys',
+				breaks: 'HandshakeCovers',
+				what: "the app's word about what its CDN keys on counts as proof, so a keyed answer is public behind a CDN that keys on the URL alone"
+			},
+			{
+				name: 'grant_without_key_proof',
+				breaks: 'HandshakeCovers',
+				what: 'a request with no `og-key` for the keyed vary is granted publicly, so the edge stores it under a key that does not hold the vary'
+			},
+			{
+				name: 'proof_ignores_source',
+				breaks: 'HandshakeCovers',
+				what: 'an `og-key` with the right value under another source hash counts as proof, so an edge that keyed by an older program shares the answer by the old split'
+			},
+			{
+				name: 'grant_without_edge_proof',
+				breaks: 'HandshakeCovers',
+				what: 'an `og-key` on a connection whose edge proof did not hold counts, so a client that reaches origin directly chooses the key its answer is stored under'
+			},
+			{
+				name: 'poisoned_by_mismatch',
+				breaks: 'CarrierMatchesRequest',
+				what: 'an `og-key` whose value differs from what origin decided (a forged or stale entry) still makes the answer public, so the edge stores one arm under the other arm’s key'
+			},
+			{
+				name: 'app_max_age_on_public_keyed',
+				breaks: 'PublicKeyedNotBrowserFresh',
+				what: "a proved public answer keeps the app's `max-age`, so a browser keeps one visitor's keyed copy fresh after its values change"
+			},
+			{
+				name: 'ttl_ignores_schedule',
+				breaks: 'NoServePastChange',
+				what: "the grant's lifetimes are not capped at the keyed varies' `changesAt`, so an ended experiment's arm is served from a cache past its end"
+			},
+			{
+				name: 'vary_cookie_for_query',
+				breaks: 'VaryNamesWhatWasRead',
+				what: 'a private answer keyed only by its listed query names `Cookie` in `Vary`, so every cookie change evicts a copy the URL already keys'
+			},
+			{
+				name: 'header_vary_unnamed',
+				breaks: 'VaryNamesWhatWasRead',
+				what: 'a private answer keyed by a header does not name it in `Vary`, so a cache behind the edge serves it for another value of the header'
+			},
+			{
+				name: 'outside_input_browser_cached',
+				breaks: 'VaryNamesWhatWasRead',
+				what: "a private answer keyed by a header or an origin-only rule keeps the app's `max-age`, so the browser keeps it fresh though no `Vary` can key what it read"
+			},
+			{
+				name: 'query_grant_unproved',
+				breaks: 'QueryResourceProved',
+				what: 'a URL with a listed query is granted publicly while `og-key` names another resource, so a cache that keys no query string serves `/list?page=2` for `/list`'
+			},
+			{
+				name: 'proof_header_unvaried',
+				breaks: 'PublicKeyedVariesOnProof',
+				what: 'a proved public answer carries no `Vary: og-key`, so a URL-keyed cache between the edge and origin stores it for every key'
+			},
+			{
+				name: 'lifetime_untargeted',
+				breaks: 'PublicKeyedVariesOnProof',
+				what: 'a proved answer behind an edge with a header of its own puts its shared lifetime in `cache-control`, so a URL-keyed tier that reads it keeps the answer too'
+			},
+			{
+				name: 'personal_kept_public',
+				breaks: 'PersonalPrivate',
+				what: "an answer that persists state keeps the page store's grant, so a cache stores one visitor's `Set-Cookie` for everybody"
+			},
+			{
+				name: 'app_cc_wins',
+				breaks: 'KeyedPrivateByDefault',
+				what: "the app's `public` wins over the verdict on a keyed answer no edge proved, so a cache shares one visitor's render by URL"
+			},
+			{
+				name: 'not_modified_skipped',
+				breaks: 'KeyedPrivateByDefault',
+				what: "a 304 leaves without the verdict, so the app's own `cache-control` makes a keyed copy public on revalidation"
+			},
+			{
+				name: 'app_max_age_dropped',
+				breaks: 'AppMaxAgeKept',
+				what: "a private answer keyed only by cookies or the listed query loses the app's `max-age`, so the browser asks again for a page its key covers"
+			},
+			{
+				name: 'vary_cookie_public',
+				breaks: 'PublicNoVaryCookie',
+				what: 'a proved public answer keyed by a cookie keeps `Vary: Cookie`, so the edge splits it by every cookie a visitor holds'
+			},
+			{
+				name: 'immutable_skipped',
+				breaks: 'ImmutableRebuilt',
+				what: "a fetched `Response`'s immutable headers are not rebuilt, so the verdict cannot be written and the app's public headers leave on a keyed answer"
+			},
+			{
+				name: 'unread_marked',
+				breaks: 'UnchangedWithoutOptIn',
+				what: 'an answer that read nothing, with no page store, is made `private, no-store`, so an app that opted into nothing gets other headers'
+			},
+			{
+				name: 'per_visitor_public',
+				breaks: 'PerVisitorNeverPublic',
+				what: "an answer that read a per-visitor vary keeps the app's `public, s-maxage`, so a CDN serves one visitor's page to everyone"
+			},
+			{
+				name: 'same_vary_keyed',
+				breaks: 'SameVaryShared',
+				what: 'a vary the same for every request counts as keyed, so a page that read only a shared flag is private unless an edge proves a key nobody needs'
+			},
+			{
+				name: 'same_ttl_uncapped',
+				breaks: 'NoServePastChange',
+				what: 'a grant of a page that read a shared flag is not capped at its `changesAt`, so a scheduled switch keeps serving the old answer from a cache'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {},
+			sizes_in_words: 'every answer the design sets up, one step each',
+			rests: (s) => s.done === true,
+			test: 'packages/core/test/formal-verdict.test.ts',
+			apart: 'packages/core/test/formal-verdict-apart.test.ts',
+			unseen: {}
+		}
+	},
+	{
+		name: 'View',
+		code: ['packages/core/src/server/view.ts', 'packages/postrender/src/views.ts'],
+		states: 22166,
+		constants: { MaxReqs: '2' },
+		invariants: ['EdgeHitExposed', 'BotNotExposed', 'EdgeAndOriginOnce', 'IngestOnlyFromLogs'],
+		properties: [],
+		liveness: [],
+		owes_nothing:
+			"views and their exposures: every step is a visitor's request, the CDN dropping a record, or the CDN delivering an invocation's records, and origin's view and the ingest's run in the step that hands them their request or records, so nothing waits on either",
+		bugs: [
+			{
+				name: 'edge_hit_unexposed',
+				breaks: 'EdgeHitExposed',
+				what: 'the ingest skips a `hit` as it skips `origin`, so an experiment on an edge-cached page sees only its misses'
+			},
+			{
+				name: 'edge_view_trusted',
+				breaks: 'EdgeHitExposed',
+				what: "the ingest exposes the value the record's `og-key` names without recomputing it, so a forged or stale record exposes an arm the visitor's identity does not have"
+			},
+			{
+				name: 'ingest_trusts_empty_key',
+				breaks: 'EdgeHitExposed',
+				what: 'a record with no `og-key` is read as a page that read no vary, so a hit whose key was dropped to fit is a silent zero instead of a walk'
+			},
+			{
+				name: 'lost_record_silent',
+				breaks: 'EdgeHitExposed',
+				what: 'a delivery that lost a page or hole record is not said, so an undercount past the CDN’s log budget goes unseen'
+			},
+			{
+				name: 'fallback_hole_ingested',
+				breaks: 'EdgeHitExposed',
+				what: 'a hole record whose include fell back (`e=throw`) is ingested, so a hole the visitor never saw is exposed'
+			},
+			{
+				name: 'bot_exposed',
+				breaks: 'BotNotExposed',
+				what: "the ingest does not ask the app's visitor whether a record is a crawler's, so bots' edge hits become exposures"
+			},
+			{
+				name: 'miss_ingested',
+				breaks: 'EdgeAndOriginOnce',
+				what: 'a `cache=origin` record is ingested, so a miss origin already counted is exposed twice where the target sends no `og-rid`'
+			},
+			{
+				name: 'request_id_unproved',
+				breaks: 'EdgeAndOriginOnce',
+				what: "origin takes `og-rid` as the exposure id on a connection with no edge proof, so a client chooses an id another request's view has, and a sink drops one as a copy"
+			},
+			{
+				name: 'subrequest_ingested',
+				breaks: 'EdgeAndOriginOnce',
+				what: "the receiver hands on the line of the edge's own Cache API lookup, so one visitor request is exposed under two ids"
+			},
+			{
+				name: 'ingest_reachable_by_request',
+				breaks: 'IngestOnlyFromLogs',
+				what: 'a request to origin can deliver records to the ingest, so anyone can post edge hits and choose how many exposures an arm gets'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { MaxReqs: '1' },
+			sizes_in_words: '{MaxReqs} request, its records delivered, lost or not',
+			rests: (s) => (s.log as unknown[]).length === 0,
+			test: 'packages/core/test/formal-view.test.ts',
+			apart: 'packages/core/test/formal-view-apart.test.ts',
+			// (a client's `og-rid` names another request's id only when there is another request)
+			bug_sizes: { request_id_unproved: { MaxReqs: '2' } },
+			unseen: {}
+		}
+	},
+	{
+		name: 'FirstVisitRace',
+		code: [
+			'packages/core/src/server/request-model.ts',
+			'packages/flags/src/session.ts',
+			'packages/flags/src/instance.ts'
+		],
+		// 55817 (was 31940) since each request's page reads one of two sticky flags, its answer writes
+		// the whole `og-a`, and the browser may start as a returning visitor, with or without an old
+		// entry: of two parallel answers, the later `og-a` drops the earlier one's entry.
+		states: 55817,
+		constants: { MaxReqs: '3', MaxReads: '2' },
+		invariants: ['ResponseConsistent', 'ConvergesAfterOne', 'KeepsArm'],
+		properties: [],
+		liveness: [],
+		owes_nothing:
+			"a browser's racing first requests: every step is the browser's (a send, a receive), a render's read, or an answer leaving, each a step of the app's, and a chain's mint, decision and persist happen in the step that asks them, so nothing waits on them",
+		bugs: [
+			{
+				name: 'mint_per_read',
+				breaks: 'ResponseConsistent',
+				what: '`browserId` mints a new `og-vid` on each read of a chain with none, so a page renders the arm of the first id and persists the last'
+			},
+			{
+				name: 'persist_from_other_chain',
+				breaks: 'ResponseConsistent',
+				what: "an answer persists the memo of whichever chain read last (one session for a browser with no id yet), so its cookies name another response's arms"
+			},
+			{
+				name: 'entry_ignored',
+				breaks: 'ConvergesAfterOne',
+				what: 'a later request asks the vendor again instead of reading its `og-a` entry, so a visitor who already has an arm can get the other one'
+			},
+			{
+				name: 'vendor_not_per_visitor',
+				breaks: 'KeepsArm',
+				what: "the app's adapter answers one visitor differently on each ask: two answers sent in parallel each write the whole `og-a`, the browser keeps the later one, and the entry only the earlier one held is decided again, into the other arm"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { MaxReqs: '2', MaxReads: '2' },
+			sizes_in_words: '{MaxReqs} requests of {MaxReads} reads each',
+			rests: () => true,
+			test: 'packages/flags/test/formal-first-visit-race.test.ts',
+			apart: 'packages/flags/test/formal-first-visit-race-apart.test.ts',
+			unseen: {
+				vendor_not_per_visitor:
+					"the vendor is the app's: the rig's answers each ask with the design's arm, so it takes the planted design's answers as readily as the clean one's, and at the rig's two requests no entry is lost. packages/flags/test/parallel-answers.test.ts walks the trace the planted bug gives in the code"
+			}
+		}
+	},
+	{
+		name: 'BatchAsk',
+		code: ['packages/flags/src/session.ts'],
+		states: 1160,
+		constants: { MaxReads: '3' },
+		invariants: [
+			'OneCallPerTick',
+			'NoLostQuery',
+			'BudgetStops',
+			'StaleOnEnd',
+			'HandlesFirst',
+			'LocalNoTick'
+		],
+		properties: [],
+		liveness: ['ReadSettles'],
+		bugs: [
+			{
+				name: 'ask_per_read',
+				breaks: 'OneCallPerTick',
+				what: 'each read in a tick makes its own call to the adapter, so a page that reads ten flags calls its vendor ten times'
+			},
+			{
+				name: 'lost_between_ticks',
+				breaks: 'NoLostQuery',
+				what: 'a read that arrives while a call is out joins the call already out, so its flag is answered by a call that never asked for it'
+			},
+			{
+				name: 'asks_past_budget',
+				breaks: 'BudgetStops',
+				what: 'a batch collected before the budget was spent is still asked once it is, so a slow vendor gates the chain past its budget'
+			},
+			{
+				name: 'decide_after_end',
+				breaks: 'StaleOnEnd',
+				what: 'a call still out when the chain ends decides its flags as it lands, so the memo of a chain that ended changes'
+			},
+			{
+				name: 'context_before_handles',
+				breaks: 'HandlesFirst',
+				what: "a read resolves the adapter's context before asking whether the adapter handles its flag, so a flag no vendor decides waits on a CDP call"
+			},
+			{
+				name: 'local_waits_tick',
+				breaks: 'LocalNoTick',
+				what: "a local adapter's query waits for the batch's tick, so an override or a stored entry waits on a remote call"
+			},
+			{
+				name: 'tick_lost',
+				breaks: 'ReadSettles',
+				what: 'the scheduled move to `asking` never runs, so a read waiting in the batch waits until its request ends'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { MaxReads: '2' },
+			sizes_in_words: '{MaxReads} reads, of a remote, a local and no adapter',
+			rests: (s) => s.out === 0 && (s.bt === 'idle' || s.bt === 'ended') && s.budget !== 'running',
+			test: 'packages/flags/test/formal-batch-ask.test.ts',
+			apart: 'packages/flags/test/formal-batch-ask-apart.test.ts',
+			unseen: {
+				tick_lost:
+					"it only takes steps away (the scheduled move to `asking` never runs): no walk of its graph has a step the design without it lacks, so none can tell it. The main walks take every tick at the design's step, and code whose tick never runs leaves its read waiting there"
+			}
+		}
+	},
+	{
+		name: 'ExperimentFloor',
+		code: [
+			'packages/flags/src/pure-core.ts',
+			'packages/flags/src/model.ts',
+			'packages/flags/src/testing.ts',
+			'packages/core/src/server/request-model.ts',
+			'packages/postrender/src/edge/walk.ts'
+		],
+		// 2036 (was 1460) since a visit may carry an `og-vid` the browser kept: the states it added
+		// are the visits whose sent id is used, or deleted, under the mint rule's consent.
+		states: 2036,
+		constants: { Sites: '{"edge", "origin"}' },
+		invariants: [
+			'LayerExclusive',
+			'PureIsFloor',
+			'ScheduleBounded',
+			'PureExcludesUser',
+			'UserAcrossBrowsers',
+			'KeyIsEdgeKey',
+			'MintOnlyWithConsent',
+			'LogOnlyWithConsent',
+			'UseOnlyWithConsent',
+			'WithdrawnIdDeleted',
+			'HoldoutChangeWarned',
+			'TrafficIndependent'
+		],
+		properties: ['RampMonotone'],
+		liveness: [],
+		owes_nothing:
+			"an experiment's decisions over every key: every step is the app's (a declaration changed, the clock, a first visit), and each decides every key in the step that changes what it decides from, so nothing waits on a decision",
+		bugs: [
+			{
+				name: 'lanes_overlap_ignored',
+				breaks: 'LayerExclusive',
+				what: "a member declared into another member's lanes is taken, so a visitor in the shared lane is in two experiments of one layer"
+			},
+			{
+				name: 'bucket_from_bottom',
+				breaks: 'RampMonotone',
+				what: 'the treatments take their buckets from control up, so raising the last-declared treatment moves visitors from one treatment to another (#106)'
+			},
+			{
+				name: 'traffic_lowered_unwarned',
+				breaks: 'RampMonotone',
+				what: 'lowering the traffic of a member kept by hash is not said, so assigned visitors leave the experiment with no new revision'
+			},
+			{
+				name: 'pure_skips_holdout',
+				breaks: 'PureIsFloor',
+				what: '`decidePure` skips the holdout step, so an edge puts a held visitor in a treatment origin answers control for'
+			},
+			{
+				name: 'schedule_ignored',
+				breaks: 'ScheduleBounded',
+				what: 'the floor does not read the schedule, so an ended experiment keeps splitting visitors'
+			},
+			{
+				name: 'user_flag_pure',
+				breaks: 'PureExcludesUser',
+				what: "an `identity: 'user'` member is given a pure program, so an edge buckets it on `og-vid`, a key origin never hashes for it"
+			},
+			{
+				name: 'user_hashes_vid',
+				breaks: 'UserAcrossBrowsers',
+				what: "an `identity: 'user'` member hashes the browser id, so one person gets two arms on two browsers"
+			},
+			{
+				name: 'key_from_app_visitor',
+				breaks: 'KeyIsEdgeKey',
+				what: "origin buckets a browser member on the id the app's `visitor` returns, so a signed-in visitor's arm flips at sign-in and never matches the edge's (#107)"
+			},
+			{
+				name: 'holdout_change_silent',
+				breaks: 'HoldoutChangeWarned',
+				what: 'raising a holdout while an experiment in its scope runs is not said, so its arms lose visitors unseen (#114)'
+			},
+			{
+				name: 'edge_mints_without_consent',
+				breaks: 'MintOnlyWithConsent',
+				what: "the edge mints `og-vid` without reading the mint rule's consent cookie, so a visitor who never consented is given an id (#132)"
+			},
+			{
+				name: 'vid_logged_without_consent',
+				breaks: 'LogOnlyWithConsent',
+				what: "the edge's record names `og-vid` whatever the mint rule says, so a visitor who withdrew consent is still logged by id (F28)"
+			},
+			{
+				name: 'sent_vid_used_without_consent',
+				breaks: 'UseOnlyWithConsent',
+				what: 'an `og-vid` the browser sends is hashed whatever the mint rule says, so a visitor who withdrew consent is still bucketed by id, at origin and at the edge'
+			},
+			{
+				name: 'withdrawn_vid_kept',
+				breaks: 'WithdrawnIdDeleted',
+				what: "origin's answer leaves a withdrawn visitor's `og-vid` in the browser, so the id comes back on every request after consent is gone"
+			},
+			{
+				name: 'traffic_shares_split_salt',
+				breaks: 'TrafficIndependent',
+				what: 'traffic and split hash one salt, so the visitors a traffic share lets in all land in the bottom buckets, control, and the treatments get nobody'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Sites: '{"edge", "origin"}' },
+			// @why the numbers in these words that are not in braces are the rig's own stand-ins, not sizes of the design (test: internal/formal/test/rig-table.test.ts › a size in a rig's words is filled from its sizes, and a number that is none stays as typed)
+			sizes_in_words: '1 experiment beside a lane member, edge and origin',
+			rests: () => true,
+			test: 'packages/flags/test/formal-experiment-floor.test.ts',
+			apart: 'packages/flags/test/formal-experiment-floor-apart.test.ts',
+			unseen: {}
+		}
+	},
+	{
+		name: 'StoredAssignment',
+		code: [
+			'packages/flags/src/stored.ts',
+			'packages/flags/src/pure-core.ts',
+			'packages/flags/src/instance.ts'
+		],
+		// 10928 (was 11104) since no write drops an entry for its name being outside the catalog (an
+		// assignment's name may have no `:`, and `og-a` holds no kind): the states it lost were
+		// cookies with x cleaned up.
+		states: 10928,
+		constants: {
+			Keys: '{0, 1, 2}',
+			Changes: '{"rotate", "revise", "week"}',
+			Awaits: '{FALSE, TRUE}'
+		},
+		invariants: [
+			'Signed',
+			'RevisionOwn',
+			'Bounded',
+			'ActiveKept',
+			'RotationReads',
+			'EntryParseIsRecompute',
+			'PureSourceIsPure',
+			'PureUnrecorded',
+			'CleanupIndependentOfLoadOrder',
+			'AssignmentKept',
+			'CatalogThrowsInLoad'
+		],
+		properties: [],
+		liveness: ['CatalogNeverHangs'],
+		bugs: [
+			{
+				name: 'unsigned_accepted',
+				breaks: 'Signed',
+				what: 'a cookie no listed secret signed is read, so anyone can pick their own arm by writing `og-a`'
+			},
+			{
+				name: 'revision_ignored',
+				breaks: 'RevisionOwn',
+				what: 'a stored entry decides at any revision, so a member whose revision moved keeps every visitor in the arm it gave before'
+			},
+			{
+				name: 'stamps_unbounded',
+				breaks: 'Bounded',
+				what: 'a write keeps every entry, so a visitor who sees many tests grows `og-a` until the front end refuses the request headers'
+			},
+			{
+				name: 'drops_active',
+				breaks: 'ActiveKept',
+				what: 'the bound drops by name alone, so the entry decided in this request can be the one dropped and the visitor is assigned again next time'
+			},
+			{
+				name: 'rotation_unread',
+				breaks: 'RotationReads',
+				what: 'only the first secret verifies, so a rotation reassigns every visitor whose cookie the old secret signed'
+			},
+			{
+				name: 'stamp_in_key',
+				breaks: 'EntryParseIsRecompute',
+				what: "`readEntry` returns the entry's stamp with its variant, so an edge's cache key changes every week the stamp does"
+			},
+			{
+				name: 'entry_parse_drifts',
+				breaks: 'EntryParseIsRecompute',
+				what: "`readEntry` ignores the entry's revision, so an edge serves a stored arm origin no longer reads"
+			},
+			{
+				name: 'source_form_drifts',
+				breaks: 'PureSourceIsPure',
+				what: "`decidePureSource` decides a key differently from `decidePure`, so an edge that runs the source text serves another arm than origin's"
+			},
+			{
+				name: 'pure_recorded',
+				breaks: 'PureUnrecorded',
+				what: 'a pure decision is written to `og-a`, so the cookie grows with entries no one reads and every pure flag costs a persist'
+			},
+			{
+				name: 'cleanup_by_colon',
+				breaks: 'AssignmentKept',
+				what: "cleanup takes a name with no `:` for a declared member's and drops it when the catalog lacks it, so an assignment named `exp/hero` is never kept and every visitor is assigned again on each answer"
+			},
+			{
+				name: 'cleanup_by_loaded',
+				breaks: 'CleanupIndependentOfLoadOrder',
+				what: "cleanup judges against the members the process has loaded, so a member whose module did not load drops from every visitor's cookie"
+			},
+			{
+				name: 'members_from_transformed',
+				breaks: 'CleanupIndependentOfLoadOrder',
+				what: "the members list is the modules transformed so far (dev), so a request before a route's first visit drops that route's entries"
+			},
+			{
+				name: 'cleanup_on_incomplete',
+				breaks: 'CleanupIndependentOfLoadOrder',
+				what: 'cleanup acts on a load that settled at its bound, so the entries of the module still evaluating are dropped'
+			},
+			{
+				name: 'catalog_waits_on_itself',
+				breaks: 'CatalogThrowsInLoad',
+				what: '`catalog()` called while the members load runs a declaring module joins that load, which waits on the same module'
+			},
+			{
+				name: 'catalog_waits_route_first',
+				breaks: 'CatalogNeverHangs',
+				what: 'the members load has no bound, so a declaring module whose route ran first and awaits `catalog()` hangs the load and every request after it'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: { Keys: '{1}', Changes: '{"rotate", "revise"}', Awaits: '{FALSE, TRUE}' },
+			// @why the numbers in these words that are not in braces are the rig's own stand-ins, not sizes of the design (test: internal/formal/test/rig-table.test.ts › a size in a rig's words is filled from its sizes, and a number that is none stays as typed)
+			sizes_in_words: '2 modules, {Keys} stored entry, a rotation and a revision',
+			rests: (s) => s.ld !== 'loading',
+			test: 'packages/flags/test/formal-stored-assignment.test.ts',
+			apart: 'packages/flags/test/formal-stored-assignment-apart.test.ts',
+			unseen: {
+				catalog_waits_route_first:
+					"it only takes a step away (the load's bound never fires), so no walk of its graph has a step the design without it lacks, and none can tell it. The main walks fire the bound at the design's `Expire`, and code whose load had no bound would leave B evaluating there; members.test.ts's 'a session decides every read under the members load it started, and the next session loads again' fires it too"
+			}
 		}
 	},
 	{
@@ -3933,9 +5091,10 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/federation/src/wire.ts',
 			'packages/federation/src/hop.ts',
+			'packages/federation/src/carry.ts',
 			'packages/machine/src/nonces.ts'
 		],
-		states: 135169,
+		states: 135199,
 		constants: {
 			MaxCalls: '3',
 			MaxSends: '3',
@@ -3949,7 +5108,9 @@ export const MODELS: readonly Model[] = [
 			'RefusedWhenFull',
 			'FullSaid',
 			'OnlyThePeer',
-			'RedirectFails'
+			'RedirectFails',
+			'ClaimsAreDeclared',
+			'ClaimsUnobserved'
 		],
 		properties: [],
 		liveness: [],
@@ -4025,6 +5186,16 @@ export const MODELS: readonly Model[] = [
 				name: 'reads_redirect',
 				breaks: 'RedirectFails',
 				what: "a redirect is read as the peer's answer, so the request does not fail"
+			},
+			{
+				name: 'claims_by_timing',
+				breaks: 'ClaimsAreDeclared',
+				what: "the hop's claims carry what the shell happened to decide before the mount (`facts.assignments` whole), so they name varies the peer never declared, miss ones it did, and the peer's cache key depends on read order"
+			},
+			{
+				name: 'claims_observed',
+				breaks: 'ClaimsUnobserved',
+				what: "building the claims recomputes the declared varies as observed reads, so the shell's page varies on flags only its peer reads"
 			}
 		],
 		today: [],
@@ -4056,11 +5227,10 @@ export const MODELS: readonly Model[] = [
 			'packages/federation/src/peer.ts',
 			'packages/federation/src/mount.ts',
 			'packages/federation/src/serve.ts',
-			'packages/machine/src/flights.ts',
-			'packages/machine/src/flights-full.ts',
-			'packages/machine/src/world.ts'
+			'packages/core/src/server/vary-store.ts',
+			'packages/core/src/server/vary-memory.ts'
 		],
-		states: 53419,
+		states: 92445,
 		constants: {
 			MaxReads: '3',
 			MaxChanges: '1',
@@ -4072,7 +5242,7 @@ export const MODELS: readonly Model[] = [
 			'CancelledWhenAllLeft',
 			'KeptIsGood',
 			'CachedNeverWaits',
-			'NotByAge',
+			'ByAge',
 			'NeverFromBefore',
 			'OtherTagsStay',
 			'CopyAppliedOnce',
@@ -4083,18 +5253,13 @@ export const MODELS: readonly Model[] = [
 			'PlaceholderFirst',
 			'Shows'
 		],
-		properties: ['RefreshKeepsGood'],
+		properties: [],
 		liveness: ['Settles'],
 		bugs: [
 			{
 				name: 'no_join',
 				breaks: 'SharesOneCall',
 				what: 'a read that finds a call out for its page starts its own, so every request asks the peer again'
-			},
-			{
-				name: 'refresh_each',
-				breaks: 'SharesOneCall',
-				what: 'every read that finds a stale copy starts a refresh, even with one out, so a busy page asks the peer once per request'
 			},
 			{
 				name: 'leave_keeps_call',
@@ -4112,19 +5277,14 @@ export const MODELS: readonly Model[] = [
 				what: 'a failed call is kept, so the next reads get the failure without asking the peer'
 			},
 			{
-				name: 'failed_refresh_drops',
-				breaks: 'RefreshKeepsGood',
-				what: 'a refresh that fails or answers an error drops the good copy beside it, so the next read waits on the peer'
-			},
-			{
-				name: 'stale_waits',
+				name: 'kept_unread',
 				breaks: 'CachedNeverWaits',
-				what: 'a read that finds a stale copy waits for its refresh, so a slow peer delays a cached read'
+				what: 'a read that finds a copy within its ttl asks the peer anyway and waits, so a slow peer delays a cached read'
 			},
 			{
-				name: 'ttl_evicts',
-				breaks: 'NotByAge',
-				what: 'a copy whose ttl ran out is dropped, so the next read waits on the peer instead of being served stale'
+				name: 'ttl_ignored',
+				breaks: 'ByAge',
+				what: 'a copy whose ttl ran out is still served, so a read gets a page older than the peer said to keep it'
 			},
 			{
 				name: 'kept_after_notice',
@@ -4132,9 +5292,9 @@ export const MODELS: readonly Model[] = [
 				what: 'a thaw notice for a deploy or a publish leaves the copy kept, so reads after it are served the page from before'
 			},
 			{
-				name: 'land_ignores_move',
+				name: 'notice_keeps_call',
 				breaks: 'NeverFromBefore',
-				what: 'a call out when a notice names its page is kept and answered when it lands, though the peer may have answered from before the change (#294)'
+				what: 'a call out when a notice names its page goes on, and its answer is kept and served when it lands, though the peer may have answered from before the change (#294)'
 			},
 			{
 				name: 'post_end_no_move',
@@ -4144,7 +5304,7 @@ export const MODELS: readonly Model[] = [
 			{
 				name: 'thaw_drops_all',
 				breaks: 'OtherTagsStay',
-				what: "a notice for another page drops this page's copy and its call too"
+				what: "a notice for another page drops this page's copy too"
 			},
 			{
 				name: 'copy_reapplied',
@@ -4221,7 +5381,6 @@ export const MODELS: readonly Model[] = [
 			test: 'packages/federation/test/formal-peer-mount.test.ts',
 			apart: 'packages/federation/test/formal-peer-mount.test.ts',
 			bug_sizes: {
-				refresh_each: { MaxReads: '3' },
 				post_end_no_move: { MaxPosts: '1' },
 				no_failover: { Origins: '2' },
 				post_fails_over: { MaxPosts: '1', Origins: '2' },
@@ -4277,6 +5436,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a 503 is counted as taken (the answer is not checked), so a peer whose store failed is never sent the notice again'
 			},
 			{
+				name: 'thaw_answered_on_failed_evict',
+				breaks: 'TookMeansApplied',
+				what: "the peer's invalidate hook swallows its origin evict's failure: the peer answers 200 and keeps the notice's id, nothing was cleared, and the sender never tries it again"
+			},
+			{
 				name: 'no_dedupe',
 				breaks: 'AppliedOnce',
 				what: 'the peer applies a copy of a notice it applied, so a try sent again after a lost answer clears its pages twice'
@@ -4327,9 +5491,10 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/federation/src/serve.ts',
 			'packages/federation/src/federate.ts',
-			'packages/postrender/src/server.ts'
+			'packages/postrender/src/deploy.ts',
+			'packages/postrender/src/postrender.ts'
 		],
-		states: 676,
+		states: 893,
 		constants: { Peers: '{"p1", "p2"}', Rounds: '10' },
 		invariants: [
 			'OnlyProducers',
@@ -4339,7 +5504,9 @@ export const MODELS: readonly Model[] = [
 			'RoundsCapped',
 			'Named',
 			'NeverLost',
-			'Moved'
+			'Moved',
+			'WarmSeesPrevious',
+			'DrainPurged'
 		],
 		properties: ['SentTo', 'KeepsNewer', 'AfterWait'],
 		liveness: ['CheckEnds'],
@@ -4410,6 +5577,16 @@ export const MODELS: readonly Model[] = [
 				what: 'a request tries a failed check again before 30 s passed since the last try'
 			},
 			{
+				name: 'snapshot_after_evict',
+				breaks: 'WarmSeesPrevious',
+				what: "the snapshot of the build before's pages is written after their evict, so it finds none and `warm` renders nothing for the new build"
+			},
+			{
+				name: 'no_drain_purge',
+				breaks: 'DrainPurged',
+				what: "the build before's copies are purged at once and at `settledMs` only, so a copy an old instance stored while it drained stays at the edge until its ttl"
+			},
+			{
 				name: 'resend_at_once',
 				breaks: 'CheckEnds',
 				what: 'peers that missed the round are sent it again at once, without a request or a wait, for ever'
@@ -4431,6 +5608,339 @@ export const MODELS: readonly Model[] = [
 				round_never_ends:
 					'it leaves the design stuck: from where it forks no walk reaches a rest, so none can be drawn. Every round that ends with a peer that missed is walked on the main walks'
 			}
+		}
+	},
+	{
+		name: 'EdgeWalk',
+		code: [
+			'packages/postrender/src/edge/walk.ts',
+			'packages/postrender/src/edge/cloudflare-half.ts',
+			'packages/postrender/src/origin-edge.ts',
+			'packages/postrender/src/purge.ts',
+			'packages/core/src/server/verdict.ts'
+		],
+		states: 4073,
+		constants: {},
+		invariants: [
+			'EdgeNeverWrongLeaf',
+			'KeyIsProof',
+			'NodeCannotPublish',
+			'NodeNeverPage',
+			'ClientKeyStripped',
+			'PublicKeyedVariesOnProof',
+			'StaleShapeCostsOnly',
+			'EdgePurgeReachesVariants',
+			'PurgeAfterEvict',
+			'MintNeverCached',
+			'EdgeMintNotPersisted'
+		],
+		properties: [],
+		liveness: ['EventuallyEdgeHit'],
+		bugs: [
+			{
+				name: 'asserted_keys',
+				breaks: 'KeyIsProof',
+				what: "origin takes the key's values as given and renders the page for them, so a request whose key names another value is answered public under it"
+			},
+			{
+				name: 'poisoned_by_mismatch',
+				breaks: 'EdgeNeverWrongLeaf',
+				what: "origin grants an answer whose key names another value than the one it decided, so the edge stores origin's page under a key that names another value (an adversary's node or a forged entry)"
+			},
+			{
+				name: 'grant_without_key_proof',
+				breaks: 'NodeCannotPublish',
+				what: 'origin grants an answer that came with no `og-key` at all, so a page is public with no key that covers what it read'
+			},
+			{
+				name: 'route_hint_grants',
+				breaks: 'NodeCannotPublish',
+				what: 'a key made from a CloudFront route node is taken as proof, so a page that also reads a vary the route node leaves out is granted under a key that does not cover it'
+			},
+			{
+				name: 'proof_ignores_source',
+				breaks: 'StaleShapeCostsOnly',
+				what: "origin compares the key's values and not its source hashes, so a key an edge made with the node before a deploy is granted, and other visitors are put under it by the old split"
+			},
+			{
+				name: 'node_served_as_page',
+				breaks: 'NodeNeverPage',
+				what: "node and page objects share a key, so the edge keeps a node read's answer where the page's copy goes, and serves it as the page"
+			},
+			{
+				name: 'client_og_key_kept',
+				breaks: 'ClientKeyStripped',
+				what: "the edge half does not delete the request's own `og-` headers, so origin reads one the client chose"
+			},
+			{
+				name: 'edge_half_bypassed',
+				breaks: 'ClientKeyStripped',
+				what: 'a request reaches the proved origin through the CDN without the edge half running, so nothing strips the `og-` headers the client chose'
+			},
+			{
+				name: 'unproven_rid_trusted',
+				breaks: 'ClientKeyStripped',
+				what: 'origin takes `og-rid` as the exposure id from a request on a connection whose edge proof did not hold, so a client chooses its own id'
+			},
+			{
+				name: 'proof_header_unvaried',
+				breaks: 'PublicKeyedVariesOnProof',
+				what: "a proved public answer carries no `Vary: og-key`, so a cache in front of origin that keys by URL keeps one key's page for every key"
+			},
+			{
+				name: 'purge_by_url_only',
+				breaks: 'EdgePurgeReachesVariants',
+				what: "the purges name the page's URL, not its resource tag, so every copy under a key with a vary is left"
+			},
+			{
+				name: 'refill_after_purge',
+				breaks: 'EdgePurgeReachesVariants',
+				what: 'the edge is purged once, so a refill that read the old page before the evict and landed after the purge stays'
+			},
+			{
+				name: 'refill_after_lagged_read',
+				breaks: 'EdgePurgeReachesVariants',
+				what: "the second purge comes at `maxFillMs` after the evict, without the backend's `lagMs`, so a refill that read a replica still lagging lands after it and stays (#67)"
+			},
+			{
+				name: 'purge_before_evict',
+				breaks: 'PurgeAfterEvict',
+				what: "the edges are purged before origin evicted its store, so a refill between them reads origin's old copy back"
+			},
+			{
+				name: 'set_cookie_cached',
+				breaks: 'MintNeverCached',
+				what: "the edge adds the minted `og-vid`'s `Set-Cookie` before it stores the answer, so every visitor served the copy gets that visitor's id"
+			},
+			{
+				name: 'mint_persisted',
+				breaks: 'EdgeMintNotPersisted',
+				what: 'origin persists state for an `og-vid` the edge minted on the first request, so a visitor who never comes back leaves a record'
+			},
+			{
+				name: 'chain_unlearned',
+				breaks: 'EventuallyEdgeHit',
+				what: 'the edge never keeps the `og-chain` an answer teaches, so with a wrong node it forwards every request and never serves one itself'
+			},
+			{
+				name: 'fill_hangs',
+				breaks: DEADLOCK,
+				what: 'a forwarded answer never lands at the edge (no timeout on the origin fetch), so the request waits for ever'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {},
+			// @why the numbers in these words that are not in braces are the rig's own stand-ins, not sizes of the design (test: internal/formal/test/rig-table.test.ts › a size in a rig's words is filled from its sizes, and a number that is none stays as typed)
+			sizes_in_words: '2 visitors, 1 deploy, 1 content change, 1 seeker',
+			rests: (s) => {
+				const fill = s.fill as { on: boolean };
+				return (
+					!fill.on &&
+					(s.ev === 'none' || s.ev === 'done') &&
+					s.seek !== 'asking' &&
+					s.seek !== 'late'
+				);
+			},
+			test: 'packages/postrender/test/formal-edge-walk.test.ts',
+			apart: 'packages/postrender/test/formal-edge-walk-apart.test.ts',
+			unseen: {
+				edge_half_bypassed:
+					"a CDN path that reaches origin without the edge half is the CDN's configuration, which each target's `check()` refuses (a Worker route on every path and the WAF rule on the origin hostname, both CloudFront functions on every behaviour to the proved origin; and a request that goes around the emulated edge reaches origin unproven, its `og-` headers ignored, in packages/postrender/test/emulate.test.ts); the rig's requests through the edge always run the half",
+				mint_persisted:
+					"what origin persists for an id is core's and flags' (the stand-in origin persists nothing); postrender's code holds no state per visitor",
+				fill_hangs:
+					'it only takes steps away (the fill never lands): no walk of its graph has a step the design without it lacks. The halves bound the origin fetch by `maxFillMs`, checked in their emulator tests'
+			}
+		}
+	},
+	{
+		name: 'PageFresh',
+		code: [
+			'packages/core/src/server/vary-store.ts',
+			'packages/postrender/src/postrender.ts',
+			'packages/postrender/src/fresh.ts',
+			'packages/postrender/src/purge.ts',
+			'packages/postrender/src/edge/cloudflare-half.ts'
+		],
+		// 7620 since a refresh that answers 404 evicts the page and purges the edge, as any 404 does,
+		// one that ends past its own freshness is not stored, and origin answers the edge's own
+		// refresh as any request (it renders when it holds no page fresh or in its swr window, and
+		// the edge deletes its copy when a 404 lands).
+		states: 7620,
+		constants: {},
+		invariants: [
+			'TtlBoundAcrossTiers',
+			'EdgeServesFreshUntilTtl',
+			'NotBefore',
+			'OneRefresh',
+			'NoRefreshAfterClear',
+			'CappedByChange',
+			'SieOnlyAfterFailure',
+			'SieWithoutSwr',
+			'GoneNeverStale',
+			'SwrOnlyMarked'
+		],
+		properties: [],
+		liveness: [],
+		bugs: [
+			{
+				name: 'stale_after_evict',
+				breaks: 'NotBefore',
+				what: 'an evict marks the page expired instead of deleting it, so its stale windows still serve the content from before the evict'
+			},
+			{
+				name: 'refresh_t0_after_fetch',
+				breaks: 'NotBefore',
+				what: "the Cloudflare function takes a fill's start when the fetch answered, not before it, so a fill that read the page before an evict and landed after the second purge is stored (#98)"
+			},
+			{
+				name: 'refresh_per_hit',
+				breaks: 'OneRefresh',
+				what: 'every stale hit starts a refresh, even while the process runs one for the page'
+			},
+			{
+				name: 'refresh_per_process',
+				breaks: 'OneRefresh',
+				what: "a refresh ignores the region's lease, so each process refreshes the same stale page at once"
+			},
+			{
+				name: 'refresh_unfenced',
+				breaks: 'NoRefreshAfterClear',
+				what: 'a refresh that started before an evict writes its page after it, so origin holds the content the evict cleared'
+			},
+			{
+				name: 'uncapped_swr',
+				breaks: 'CappedByChange',
+				what: 'the stale-while-revalidate end is not capped by `changesAt`, so a page is served stale past it'
+			},
+			{
+				name: 'stale_past_change',
+				breaks: 'CappedByChange',
+				what: '`FRESH` ages the stale-if-error window without `changesAt`, so an outage past it answers the ended variant instead of the error'
+			},
+			{
+				name: 'sie_without_failure',
+				breaks: 'SieOnlyAfterFailure',
+				what: 'a page within its stale-if-error window is served stale without a render, though a render would have succeeded'
+			},
+			{
+				name: 'sie_needs_refresh',
+				breaks: 'SieWithoutSwr',
+				what: 'stale-if-error works only with stale-while-revalidate on, so with swr off a failed render answers the error while the page was within `sie`'
+			},
+			{
+				name: 'sie_after_404',
+				breaks: 'GoneNeverStale',
+				what: 'a render that answers 404 leaves the page stored, so a later outage brings the deleted page back stale'
+			},
+			{
+				name: 'grant_full_ttl_on_hit',
+				breaks: 'TtlBoundAcrossTiers',
+				what: 'an edge that ages from its own put is granted the whole ttl on a hit, not what remains, so it serves the page fresh past its read plus ttl (#68)'
+			},
+			{
+				name: 'double_age',
+				breaks: 'EdgeServesFreshUntilTtl',
+				what: 'the Cloudflare function, which ages from `read`, is granted what remains, so a copy granted at age a goes stale at read + ttl − a (#96)'
+			},
+			{
+				name: 'swr_unmarked_granted',
+				breaks: 'SwrOnlyMarked',
+				what: 'an edge whose background refreshes are not marked (CloudFront, Akamai) is granted stale-while-revalidate, so origin counts a visitor twice'
+			},
+			{
+				name: 'refresh_hangs',
+				breaks: DEADLOCK,
+				what: "a refresh's render never settles, so the process's flight and the region's lease are held for ever"
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {},
+			// @why the numbers in these words that are not in braces are the rig's own stand-ins, not sizes of the design (test: internal/formal/test/rig-table.test.ts › a size in a rig's words is filled from its sizes, and a number that is none stays as typed)
+			sizes_in_words: '2 processes, 1 edge of each aging, 1 change, 3 ticks',
+			rests: (s) => {
+				const refresh = s.refresh as Record<string, { n: number }>;
+				const fill = s.fill as { on: boolean };
+				return !fill.on && s.purge2 === 0 && Object.values(refresh).every((r) => r.n === 0);
+			},
+			test: 'packages/postrender/test/formal-page-fresh.test.ts',
+			apart: 'packages/postrender/test/formal-page-fresh-apart.test.ts',
+			unseen: {
+				refresh_hangs:
+					"it only takes steps away (a refresh never ends): no walk of its graph has a step the design without it lacks. The refresh's render is bounded by the vary store's ticket timeout, checked in core's VaryTree rig",
+				double_age:
+					"at the rig's sizes a page is fresh for one tick, so an edge is granted one only at age 0 or past its fresh end: aging it twice moves only an end already past, and no answer differs. `grant_life` giving the Cloudflare function the whole life at any age is postrender's test/fresh.test.ts"
+			}
+		}
+	},
+	{
+		name: 'KvsPublish',
+		code: ['packages/postrender/src/kvs.ts', 'packages/postrender/src/targets/cloudfront.ts'],
+		states: 5247,
+		constants: {},
+		invariants: ['NoLostPut', 'OneWriterWhileLeased', 'SweepAfterDrain', 'PointerAfterNodes'],
+		properties: [],
+		liveness: ['RepairHeals'],
+		bugs: [
+			{
+				name: 'kvs_409',
+				breaks: 'NoLostPut',
+				what: "a 409 (the ETag moved under the batch) is counted done, so the batch's puts are dropped without being written"
+			},
+			{
+				name: 'release_other_holder',
+				breaks: 'OneWriterWhileLeased',
+				what: "the release deletes the lease whoever holds it, so a process whose lease ran out deletes the next holder's, and a third take writes beside it"
+			},
+			{
+				name: 'work_past_lease',
+				breaks: 'OneWriterWhileLeased',
+				what: 'a process sends a batch without checking that enough of its lease is left, so the lease expires under it and another process takes it and writes too'
+			},
+			{
+				name: 'delete_overtakes_new_build_put',
+				breaks: 'SweepAfterDrain',
+				what: "node keys are not scoped by build, so the sweep's delete of the old build's node lands after the new build's put of the same key and deletes it"
+			},
+			{
+				name: 'build_prefix_shared',
+				breaks: 'SweepAfterDrain',
+				what: "two builds' `build8` share a prefix, so the sweep of the old build's keys deletes the new build's node too (#79)"
+			},
+			{
+				name: 'pointer_before_nodes',
+				breaks: 'PointerAfterNodes',
+				what: "the deploy queues the build pointer before the new build's nodes, so edges move to a build whose nodes are not published, and every request there is private until they are"
+			},
+			{
+				name: 'deep_unrepaired',
+				breaks: 'RepairHeals',
+				what: 'origin repairs only an edge walk that stopped short of its own, never one that went deeper, so after the page reads fewer varies the edge keeps reading the deeper node'
+			},
+			{
+				name: 'release_skipped',
+				breaks: DEADLOCK,
+				what: 'a process with its outbox empty keeps the publish lease, so the other region never publishes again until the lease expires'
+			}
+		],
+		today: [],
+		rig: {
+			sizes: {},
+			// @why the numbers in these words that are not in braces are the rig's own stand-ins, not sizes of the design (test: internal/formal/test/rig-table.test.ts › a size in a rig's words is filled from its sizes, and a number that is none stays as typed)
+			sizes_in_words: '2 processes, 1 deploy, a repair each way, 1 sweep',
+			rests: (s) => {
+				const proc = s.proc as Record<string, string>;
+				const out = s.out as Record<string, unknown[]>;
+				return (
+					Object.values(proc).every((p) => p === 'idle') &&
+					Object.values(out).every((o) => o.length === 0)
+				);
+			},
+			test: 'packages/postrender/test/formal-kvs-publish.test.ts',
+			apart: 'packages/postrender/test/formal-kvs-publish-apart.test.ts',
+			unseen: {}
 		}
 	},
 	{

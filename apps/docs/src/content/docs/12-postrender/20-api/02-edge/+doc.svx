@@ -1,0 +1,8 @@
+---
+title: '@ogygia/postrender/edge'
+summary: 'The key grammar, the node lookup, egress, the log record and the other wire formats every edge half and origin share.'
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Edges](/docs/postrender/edges) and [Wire formats](/docs/postrender/reference/wire) explain them.
+
+> MODULE: @ogygia/postrender/edge

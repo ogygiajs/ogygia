@@ -53,27 +53,27 @@ describe('replica failover on a server error', () => {
 	for (const status of [500, 503]) {
 		it(`a page read the first origin answers ${status} is asked of the next`, async () => {
 			const hit = replicas(status);
-			expect((await cms().doc('/p', '')).body).toBe('from-b');
+			expect((await cms().doc(undefined, '/p', '')).body).toBe('from-b');
 			expect(hit).toEqual(['a.test', 'b.test']);
 		});
 
 		it(`a widget read the first origin answers ${status} is asked of the next`, async () => {
 			const hit = replicas(status);
-			expect((await cms().widgetDoc('card')).html).toContain('from-b');
+			expect((await cms().widgetDoc(undefined, 'card')).html).toContain('from-b');
 			expect(hit).toEqual(['a.test', 'b.test']);
 		});
 	}
 
 	it('a page answer below 500 is the answer: the next origin is not asked', async () => {
 		const hit = replicas(404);
-		expect((await cms().doc('/p', '')).body).toBe('from-a');
+		expect((await cms().doc(undefined, '/p', '')).body).toBe('from-a');
 		expect(hit).toEqual(['a.test']);
 	});
 
 	it('a widget answer below 500 is the answer: the next origin is not asked', async () => {
 		const hit = replicas(499);
 		await cms()
-			.widgetDoc('card')
+			.widgetDoc(undefined, 'card')
 			.catch(() => null); // ok: a 499 is an error answer; what counts is who was asked
 		expect(hit).toEqual(['a.test']);
 	});
@@ -82,7 +82,7 @@ describe('replica failover on a server error', () => {
 		const hit = replicas(503);
 		const body = new TextEncoder().encode('a=1').buffer as ArrayBuffer;
 		await cms()
-			.postDoc('/p', '', body, 'application/x-www-form-urlencoded')
+			.postDoc(undefined, '/p', '', body, 'application/x-www-form-urlencoded')
 			.catch(() => null); // ok: the 503 is the answer; what counts is that b.test never saw it
 		expect(hit).toEqual(['a.test']);
 	});
@@ -109,13 +109,13 @@ describe('replica failover on a server error', () => {
 	for (const [name, reason] of CUTS) {
 		it(`a page read whose first origin's 200 body is ${name} is asked of the next`, async () => {
 			const hit = cut_replicas(queueMicrotask, reason);
-			expect((await cms().doc('/p', '')).body).toBe('from-b');
+			expect((await cms().doc(undefined, '/p', '')).body).toBe('from-b');
 			expect(hit).toEqual(['a.test', 'b.test']);
 		});
 
 		it(`a widget read whose first origin's 200 body is ${name} is asked of the next`, async () => {
 			const hit = cut_replicas(queueMicrotask, reason);
-			expect((await cms().widgetDoc('card')).html).toContain('from-b');
+			expect((await cms().widgetDoc(undefined, 'card')).html).toContain('from-b');
 			expect(hit).toEqual(['a.test', 'b.test']);
 		});
 	}
@@ -131,7 +131,7 @@ describe('replica failover on a server error', () => {
 			(...a: unknown[]) => void warned.push(a.join(' '))
 		);
 		const one = new PeerHandle('cms', { origin: 'http://a.test' }, 'shell');
-		const e = await one.doc('/p', '').catch((err: unknown) => err);
+		const e = await one.doc(undefined, '/p', '').catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(504);
 		expect(warned.some((w) => w.includes('federation_peer_unreachable'))).toBe(true);
 	});
@@ -154,7 +154,7 @@ describe('replica failover on a server error', () => {
 		vi.spyOn(console, 'warn').mockImplementation(
 			(...a: unknown[]) => void warned.push(a.join(' '))
 		);
-		await expect(cms().widgetDoc('card')).rejects.toThrow('left');
+		await expect(cms().widgetDoc(undefined, 'card')).rejects.toThrow('left');
 		expect(hit).toEqual(['a.test']);
 		expect(warned).toEqual([]);
 	});
@@ -229,31 +229,6 @@ describe('region endpoint replicas', () => {
 	});
 });
 
-describe('the document cache ttl', () => {
-	it('a copy exactly ttl old is stale: the read starts a refresh', async () => {
-		let calls = 0;
-		vi.stubGlobal('fetch', async () => new Response(doc_json(`v${++calls}`)));
-		const now = vi.spyOn(Date, 'now');
-		const t0 = 1_000_000;
-		now.mockReturnValue(t0);
-		const peer = new PeerHandle(
-			'cms',
-			{ origin: 'http://mfe.test', cache: { ttl: 1000 } },
-			'shell'
-		);
-		await peer.doc('/p', '');
-
-		now.mockReturnValue(t0 + 999); // still fresh
-		expect((await peer.doc('/p', '')).body).toBe('v1');
-		expect(calls).toBe(1);
-
-		now.mockReturnValue(t0 + 1000); // exactly ttl old: stale, served, refreshed
-		expect((await peer.doc('/p', '')).body).toBe('v1');
-		await new Promise((r) => setTimeout(r, 0));
-		expect(calls).toBe(2);
-	});
-});
-
 describe('answers a read skips are let go, not held', () => {
 	/** a fetch that answers each ask with `answer`; at each ask, how many answers before it were
 	 *  neither read nor let go, and how many are now */
@@ -312,7 +287,7 @@ describe('answers a read skips are let go, not held', () => {
 		const seen = asks(
 			(u) => from_b(u, doc_json('from-b')) ?? new Response('oops', { status: 500 })
 		);
-		expect((await cms().doc('/p', '')).body).toBe('from-b');
+		expect((await cms().doc(undefined, '/p', '')).body).toBe('from-b');
 		expect(seen.at_ask).toEqual([0, 0]);
 		expect(seen.held()).toBe(0);
 	});
@@ -321,7 +296,7 @@ describe('answers a read skips are let go, not held', () => {
 		const seen = asks(
 			(u) => from_b(u, doc_json('from-b')) ?? new Response('busy', { status: 503 })
 		);
-		expect((await cms().widgetDoc('card')).html).toContain('from-b');
+		expect((await cms().widgetDoc(undefined, 'card')).html).toContain('from-b');
 		expect(seen.at_ask).toEqual([0, 0]);
 		expect(seen.held()).toBe(0);
 	});
@@ -336,7 +311,7 @@ describe('answers a read skips are let go, not held', () => {
 					})
 				: new Response('oops', { status: 500 })
 		);
-		await expect(cms().doc('/p', '')).rejects.toMatchObject({ status: 502 });
+		await expect(cms().doc(undefined, '/p', '')).rejects.toMatchObject({ status: 502 });
 		expect(seen.held()).toBe(0);
 	});
 });

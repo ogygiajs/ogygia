@@ -1,0 +1,94 @@
+---
+title: OpenFeature and OFREP
+summary: 'Two ready-made adapters for flag services that speak a standard. openfeature() wraps your own OpenFeature server client, and ofrep() calls an OFREP endpoint with one bulk request per page request.'
+related:
+  - flags/adapters
+  - flags/api/openfeature
+  - flags/api/ofrep
+---
+
+If your flag service has an [OpenFeature](https://openfeature.dev) provider or an [OFREP](https://github.com/open-feature/protocol) endpoint, you don't need to write an adapter. Use one of these two.
+
+Both only `decide` (plus `track` and `changes` when you turn them on). You still declare the flags they answer in your code, because the declaration is what gives a flag its type, its control and what the page varies on. The service only chooses among the variants you declared.
+
+## openfeature()
+
+Pass `openfeature()` the client you already set up with your provider:
+
+```ts title=src/lib/server/flags.ts
+import { OpenFeature } from '@openfeature/server-sdk';
+import { defineFlags } from '@ogygia/flags';
+import { openfeature } from '@ogygia/flags/openfeature';
+import { VendorProvider } from './vendor-provider';
+
+await OpenFeature.setProviderAndWait(new VendorProvider());
+
+export const flags = defineFlags({
+  id: 'main',
+  adapters: [
+    openfeature(OpenFeature.getClient(), {
+      handles: { prefix: 'svc/' },
+      timeout: 150,
+      track: true,
+      changes: true
+    })
+  ]
+});
+```
+
+ogygia doesn't depend on any OpenFeature SDK. It types the client by the methods it calls (`getBooleanDetails`, `getStringDetails`, and optionally `getObjectDetails`, `track`, `addHandler` and `removeHandler`), so any SDK version fits.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `name` | `'openfeature'` | The adapter's name in decisions, trails and messages. |
+| `handles` | every flag | Which flags it decides. Set a list or prefix, or every flag of the instance is impure ([handles](/docs/flags/adapters#deciding-handles)). |
+| `timeout` | 200 | ms per call. |
+| `needs` | `'identity'` | `'traits'` loads the traits first, so the default context carries them. |
+| `context(c, query)` | the traits, plus `targetingKey` | The evaluation context. The default's `targetingKey` is the key the query buckets on: `og-vid` for a browser member, `sub` for an `identity: 'user'` one. |
+| `values` | `false` | Also calls `getObjectDetails` and reads the result as the flag's payload. |
+| `track` | `false` | Sends each `flags.track` conversion to `client.track`, with `targetingKey` set to the person, or the browser when there is none. |
+| `changes` | `false` | Listens for the provider's configuration-changed event and evicts the pages that read the flags it names. Whether a provider sends that event, and with which names, depends on the provider. |
+
+Each query is one evaluation: `getBooleanDetails(name, false)` for an on/off flag, and `getStringDetails(name, control)` for a variant flag.
+
+## ofrep()
+
+If your service exposes an OFREP endpoint, `ofrep()` talks to it directly, with no SDK:
+
+```ts
+import { env } from '$env/dynamic/private';
+import { ofrep } from '@ogygia/flags/ofrep';
+
+const service = ofrep({
+  url: 'https://flags.example.com',
+  headers: { authorization: `Bearer ${env.FLAGS_TOKEN}` },
+  handles: { prefix: 'svc/' },
+  poll: 30_000
+});
+```
+
+A page that reads ten flags makes one call. The adapter POSTs `{ context }` to `<url>/ofrep/v1/evaluate/flags` once per request (requests made on its behalf, like a federation fragment, share it), and answers every flag the request reads from that one bulk response.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `url` | required | The service's base URL. |
+| `name` | `'ofrep'` | The adapter's name. |
+| `headers` | none | Sent on every request, such as an authorization header. |
+| `handles`, `timeout`, `needs` | as above | |
+| `context(c)` | the traits, plus `targetingKey` from `og-vid` | The evaluation context. |
+| `fetch` | ogygia's | A fetch to call with, for a test or a proxy. |
+| `poll` | none | ms between conditional bulk fetches (with `If-None-Match`). A flag whose value, variant or reason changed between two fetches is reported as a change. |
+
+## How an answer maps
+
+Both adapters turn an evaluation into an answer the same way:
+
+| The evaluation | The answer |
+| --- | --- |
+| has an `errorCode`, or `reason: 'ERROR'` | none: the read goes on to the next step |
+| an on/off flag with a boolean value | `on` or `off` |
+| a variant flag whose value is a declared variant | that variant |
+| a variant flag whose `variant` is a declared variant | that variant (`ofrep` also takes the value as the payload) |
+| anything else | the value, which is not declared, so it's ignored with [`flags_adapter_unknown_variant`](/e/flags_adapter_unknown_variant) |
+
+`reason: 'DEFAULT'` counts as an answer, because the service chose its default on purpose. The evaluation's `reason` becomes the decision's `reason`, and its `variant` becomes the decision's `vendorId`.

@@ -1,0 +1,20 @@
+---
+title: Workers Cache
+summary: A second Cloudflare target, built on Workers Cache, is designed but not shipped. This page says what it would be and what has to be confirmed first.
+related:
+  - postrender/cdns/cloudflare
+  - postrender/release-checklist
+---
+
+If you're on Cloudflare today, use the [Cloudflare](/docs/postrender/cdns/cloudflare) target. It's built on the Cache API and it ships.
+
+A second Cloudflare target is designed on Workers Cache. A front Worker would work out each visitor's key. Behind it, an inner Worker would sit behind Workers Cache, keyed by the front Worker's props. Purges would go through a route the front Worker serves on a separate hostname with mutual TLS.
+
+It isn't exported yet, because some of what it relies on isn't verified yet:
+
+- the `request.cf.tlsClientAuth` fields on a purge hostname with mTLS on;
+- whether a certificate from another CA verifies there;
+- the scope of `ctx.cache.purge`;
+- whether the zone purge API reaches it.
+
+Until those pass, its `check()` refuses with [`postrender_target_unverified`](/e/postrender_target_unverified) and nothing is granted to it. It ships once those lines of the [release checklist](/docs/postrender/release-checklist#cloudflare) pass.

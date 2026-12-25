@@ -17,7 +17,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - *Mark* (marked import): an import of a component with region attributes in its `with { … }` clause. The build turns the binding into a region. See [Regions](/docs/regions/overview).
 - *Client island* (island): a component that renders on the server and loads its JavaScript on the schedule its `wake` names. See [Client islands](/docs/regions/client-islands).
 - *Server island*: a component marked `render: 'deferred'`. The page ships a fallback in its place, and the browser fetches its HTML from your server after the page loads. It ships no JavaScript. See [Server islands](/docs/regions/server-islands).
-- *Hole*: the spot a server island leaves in the page, filled when its HTML arrives. "Server island" names the component; "hole" names the gap it fills.
+- *Hole*: the spot a server island leaves in the page, filled when its HTML arrives. "Server island" names the component; "hole" names the gap it fills. A page store keeps each hole's HTML as a separate stored copy. See [Holes are resources too](/docs/postrender/personal-parts#holes).
 - *Fallback* (`ogygiaFallback`): the snippet a server island shows until its HTML arrives. The component declares it in its props. See [Show a fallback](/docs/regions/server-islands#fallback).
 - *On-demand hole*: a server island marked `fetch: 'interaction'`. Nothing is fetched until the visitor hovers, focuses, touches or presses a key inside it. See [Load on demand](/docs/regions/server-islands#on-demand).
 - *Lake*: static server HTML inside an island, marked `wake: 'none'`. It ships no JavaScript though the island around it does. See [Lakes](/docs/regions/lakes).
@@ -37,7 +37,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - *`fetch`*: the schedule of a server island's HTML. A server island never takes `wake`.
 - *`prefetch`*: warms a server island's HTML ahead of its `fetch`, so the swap needs no request. See [Warm it before it swaps](/docs/regions/server-islands#prefetch).
 - *`keep`*: keeps a live island's DOM and state across SPA navigations instead of mounting it again. See [Keep an island alive](/docs/regions/client-islands#keep).
-- *`stitch`*: fills a server island into a stored page as it's served, at your server (`'serve'`) or at an ESI-capable CDN (`'edge'`). See [Personalization](/docs/postrender/personal-parts#stitch-serve).
+- *`stitch`*: fills a server island into a stored page as it's served, at your server (`'serve'`) or at the CDN (`'edge'`, with Akamai's ESI or the Cloudflare Worker). See [Personalization](/docs/postrender/personal-parts#stitch-edge).
 - *`preset`*: a named bundle of attributes and tuning options from `ogygia({ presets })`. See [presets](/docs/reference/api#ogygiavite-presets).
 - *`region: 'raw'`*: marks a component for held regions where the build can't see the `region()` call. It bakes no schedule. See [Choose how the component is imported](/docs/regions/held-regions#marks).
 - *Nesting rule*: the closest marked parent decides. An island inside an island hydrates with it; a lake between them gives the inner one its own schedule. See [Nest regions](/docs/regions/timing-nesting#nesting).
@@ -67,9 +67,39 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - *`requestEvent()`*: Kit's `RequestEvent` inside any component during the server render. See [Read the visitor's request](/docs/regions/server-islands#request-event).
 - *`keepFallback()`*: a server island saying the fallback is already right, so it sends nothing. See [Keep the fallback](/docs/regions/server-islands#keep-fallback).
 - *PPR* (partial prerendering): a prerendered page whose server islands fill per visitor. See [Partial prerendering](/docs/app/spa-router#ppr).
-- *Postrender* (stored page): a page rendered once on its first request, stored whole, and served as bytes until something clears it. See [Postrender](/docs/postrender/overview).
+- *Postrender* (stored page): a page rendered once for everyone who would get the same page, kept at origin and at the CDN, and served as bytes until it expires or is evicted. See [Postrender](/docs/postrender/overview).
 - *Rewrite*: your own pass over the HTML ogygia sends, such as a server render of web components. ogygia puts back whatever it moved before anything hydrates. See [Rewrite](/docs/rewrite/overview).
 - *Streamed page*: a server-router page that yields its parts as they're ready, on one response. See [Streaming](/docs/router/streaming).
+
+## Caching and the request model {#request-model}
+
+- *Vary*: an input that changes what a render shows, such as a listed cookie (`cookie:locale`), a listed header, the visitor, the browser id, or a flag. Core records each one a render reads, with the value it saw, so a cache knows which copy goes to whom. See [Request model](/docs/core/request-model#varies).
+- *Keyed vary*: a vary whose value can be worked out again from the next request, such as a cookie's value or a flag's variant. A cache keeps one copy per value. Any other vary is *per-visitor*, and the render belongs to that visitor alone.
+- *Vary owner*: the plugin, or part of core, in charge of the varies whose names start with its prefix. It works out their values for a request, tells an edge how to find them, reports when they change and writes any cookies they need. Listed with `ogygia.handle({ vary: { owners } })`. See [Vary owners](/docs/core/request-model#vary-owners).
+- *Read set*: the list of varies a render or a request read, in order, with the value of each keyed one. In code it's `facts.reads`. See [Per-visitor reads](/docs/core/context#per-visitor-reads).
+- *Resource*: what a store keeps copies of: a page (its path and listed query), a hole, a region, a peer document or a remote call. See [Vary store](/docs/core/vary-store#resources).
+- *Visitor*: who a request is from, as your `visitor` option works it out, once per request chain. `sub` is a signed-in user, `bot` a crawler. See [The visitor](/docs/core/request-model#the-visitor).
+- *Request chain*: a request plus the requests made on its behalf, such as a federation forward or a public server island rendered as a stranger. Anything per visitor is decided once, at the first request. See [Request chains](/docs/core/request-model#request-chains).
+- *`og-vid`*: the browser id. It's a random cookie core sets only when a plugin asks for one and the visitor has given the consent your `vid` option names. See [The browser id](/docs/core/request-model#the-browser-id).
+- *Persist*: a vary owner's hook that writes its state as cookies, once per response, while core builds the headers. A response that sets one is `private, no-store`. See [State at the answer](/docs/core/request-model#state-at-the-answer).
+- *Verdict*: the cache headers core writes once on every response, from what the render read, the cookies it sets, the page store's grant and the edge proof. Plugins never write `cache-control`. See [Caching](/docs/core/caching).
+- *Grant*: what a page store lets shared caches do with a response, in `facts.grant`: how long to keep it, how long to serve it stale, its tags and its edge headers. See [Grants](/docs/core/caching#grants).
+- *Edge proof*: how origin knows the edge in front keyed the request the way origin would. The edge sends its key in `og-key` over a connection with its client certificate (mTLS), and origin pins that certificate's SHA-256 with `mtls({ pins })`. Only a proved keyed answer is public. See [Edge proof](/docs/core/caching#edge-proof) and [The edge proof](/docs/postrender/edges#proof).
+- *`og-vary`*: the header that tells an edge which varies a page read and how to find each one's value. See [Edge headers](/docs/core/caching#edge-headers).
+- *Page store*: the cache that keeps whole pages per vary values, `@ogygia/postrender`, given to `ogygia.handle({ postrender })`. To core it's one vary store, a grant and an edge. See [Postrender](/docs/postrender/overview).
+- *Walk*: how the store finds the right copy of a page. Each node names the next thing the page read, such as a cookie or a flag, and the request's value for it picks a branch. The walk ends at a leaf, or at a branch nobody has rendered yet. Origin and an edge half walk the same tree. See [The walk](/docs/postrender/how-it-works#walk).
+- *Node*: one step of a walk. It names the next vary and how an edge computes it. A node is written once per build, and it's the only thing an edge learns from origin besides pages. See [The walk](/docs/postrender/how-it-works#walk).
+- *Leaf*: the stored answer at the end of a walk. It holds the bytes, shared headers, tags, freshness and the time its render read its data. See [The walk](/docs/postrender/how-it-works#walk).
+- *Refusal*: the page store's decision not to keep one answer, with a code such as `per_visitor_vary` or `set_cookie`. The answer still goes to its visitor. See [Refusal codes](/docs/postrender/what-gets-stored#refusals).
+- *Edge half*: the small function a CDN runs in front of origin, such as a Worker, an EdgeWorker or a CloudFront Function. It walks the page's nodes, builds the key, looks it up and forwards misses. Its other half is the edge target at origin. See [Edges](/docs/postrender/edges).
+- *Evict*: to take stored copies out of a page store and purge them at every CDN. You pick them by path, prefix, host, data source, tag, vary, build or everything. See [Invalidation](/docs/postrender/invalidate).
+- *Vary store*: core's cache of renders, kept once per set of vary values, in one tree per resource. A render that started before an evict can't write its copy back after it. See [Vary store](/docs/core/vary-store).
+- *Flight*: one render shared by every request in a process that misses the same key at the same time. See [Flights and the cap](/docs/core/vary-store#flights-and-the-cap).
+- *Ticket*: a render's right to write its copy, refused when an evict reached its resource since it began. See [Tickets](/docs/core/vary-store#tickets).
+- *Cut render*: a render that didn't finish whole, such as a stream the visitor left. It goes to its visitor and is never kept. See [Streamed renders](/docs/core/vary-store#streamed-renders).
+- *View*: a response a visitor actually saw: a document, a router page or a server island, from a `GET` that finished and didn't come from a crawler. Core tells the owners that count exposures, such as flags. See [Views](/docs/core/views).
+- *View id*: the browser's name for what it shows now, sent as `x-ogygia-view` on the fetches the runtime makes when a plugin calls `b.views()`. See [View ids](/docs/core/views#view-ids).
+- *Edge hit*: a request a CDN answered from its cache, counted from the CDN's logs. See [Edge hits](/docs/core/views#edge-hits).
 
 ## Navigation
 
@@ -97,7 +127,17 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - *Blocks*: a CMS page tree rendered through a registry of components. See [Blocks](/docs/content/blocks).
 - *Site*: collections arranged into navigation, search and pages with `site()`. See [Site](/docs/content/sites/site).
 - *Server router*: `@ogygia/router`, pages and endpoints written as one typed table. See [Server router](/docs/router/overview).
-- *Flag*: a kill switch, rollout or A/B test, declared with `flag()` and decided on the server. See [Feature flags](/docs/flags/overview).
+- *Flag*: a kill switch, rollout, A/B test or personalization, declared on an instance made with `defineFlags()` and decided on the server. Each read is recorded as the vary `flag@<id>:<name>`. See [Feature flags](/docs/flags/overview).
+- *Member*: anything an instance declares and `flags.read()` reads: a flag, an experiment, an assignment, a `pick()` or a `withValue`. See [Declaring flags](/docs/flags/declaring).
+- *Experiment*: a flag for a test you'll analyse, with sticky variants, traffic, eligibility, a schedule and metrics. See [Experiments](/docs/flags/experiments).
+- *Layer*: keeps experiments from overlapping. A layer splits visitors into lanes, each visitor has one lane in each layer, and each experiment in it takes its own range of lanes. See [Layers](/docs/flags/experiments#layers).
+- *Holdout*: a share of visitors kept out of every experiment and weighted flag in its scope, who read the control. See [Holdouts](/docs/flags/experiments#holdouts).
+- *Assignment*: a member made per request from data, such as a CMS entry's test. See [Assignments](/docs/flags/traits#assignments).
+- *Trait*: a value about the visitor that rules read, from a context adapter or a request header or cookie. See [Traits](/docs/flags/traits).
+- *Flags adapter*: what connects a flags instance to a flag service, an audience service or an analytics sink, with capabilities such as `decide`, `context` and `track`. See [Adapters](/docs/flags/adapters).
+- *Pure flag*: a flag decided from `og-vid` and the clock alone, so an edge can decide it exactly as your server does. See [Pure flags](/docs/flags/caching#pure-flags).
+- *`og-a`*: the signed cookie that remembers sticky variants a hash can't work out again, such as a vendor's decision. See [og-a](/docs/flags/caching#og-a).
+- *Exposure*: a flag a visitor saw, sent once per member per view to every `track` adapter. See [Views and exposures](/docs/flags/exposures).
 - *Federation*: another team's app rendered into your pages as signed regions. A *peer* is one of those apps; a *fragment* is a page or widget it serves. See [Federation](/docs/federation/overview).
 - *Dock*: the in-page devtools panel that shows each region, its cost and when it woke. See [Dock](/docs/devtools/dock/overview).
 - *Profiler*: the server-render profiler at `/__profiler`. See [SSR profiler](/docs/devtools/profiler/overview).

@@ -1,0 +1,21 @@
+Verdict, with the planted bug same_ttl_uncapped: a grant of a page that read a shared flag is not capped at its `changesAt`, so a scheduled switch keeps serving the old answer from a cache
+It breaks NoServePastChange.
+
+1. It starts.
+     done = FALSE
+     final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     i = [key |-> "same", query |-> "none", edge |-> "equal", grant |-> "grant", app |-> "none", targeted |-> FALSE, resp |-> "immutable", soon |-> TRUE]
+     rebuilt = FALSE
+     writers = {}
+     verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+2. Answer.
+     done: FALSE
+       -> TRUE
+     final: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "public", ma |-> -1, sma |-> 300, sie |-> 600], vary |-> {}, tgt |-> -1]
+     rebuilt: FALSE
+       -> TRUE
+     writers: {}
+       -> {"core"}
+     verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "public", ma |-> -1, sma |-> 300, sie |-> 600], vary |-> {}, tgt |-> -1]

@@ -98,7 +98,7 @@ describe('a signed request a peer answers with a redirect to another origin', ()
 	it('a page read: the redirect is not followed, the read is a 502, and it is said', async () => {
 		listen();
 		const e = await handle()
-			.doc('/p', '')
+			.doc(undefined, '/p', '')
 			.catch((err: unknown) => err);
 		expect(peer.asked).toMatchObject([{ method: 'GET', signed: true }]);
 		expect(elsewhere.asked).toEqual([]);
@@ -110,7 +110,7 @@ describe('a signed request a peer answers with a redirect to another origin', ()
 		listen();
 		const body = new TextEncoder().encode('a=1').buffer as ArrayBuffer;
 		const e = await handle()
-			.postDoc('/p', '', body, 'application/x-www-form-urlencoded')
+			.postDoc(undefined, '/p', '', body, 'application/x-www-form-urlencoded')
 			.catch((err: unknown) => err);
 		expect(peer.asked).toMatchObject([{ method: 'POST', signed: true }]);
 		expect(elsewhere.asked).toEqual([]);
@@ -121,7 +121,7 @@ describe('a signed request a peer answers with a redirect to another origin', ()
 	it('a widget read: the redirect is not followed, the hop is a 502, and it is said', async () => {
 		listen();
 		const e = await handle()
-			.widgetDoc('kpis')
+			.widgetDoc(undefined, 'kpis')
 			.catch((err: unknown) => err);
 		expect(peer.asked).toMatchObject([{ method: 'GET', signed: true }]);
 		expect(elsewhere.asked).toEqual([]);
@@ -151,7 +151,7 @@ describe('a signed request a peer answers with a redirect to another origin', ()
 			redirect_status = status;
 			const body = new TextEncoder().encode('a=1').buffer as ArrayBuffer;
 			const e = await handle()
-				.postDoc('/p', '', body, 'application/x-www-form-urlencoded')
+				.postDoc(undefined, '/p', '', body, 'application/x-www-form-urlencoded')
 				.catch((err: unknown) => err);
 			expect(peer.asked).toMatchObject([{ method: 'POST', signed: true }]);
 			expect(elsewhere.asked).toEqual([]);
@@ -171,7 +171,7 @@ describe('an opaque redirect (status 0, as a browser fetch gives one in manual m
 			return res;
 		});
 		const e = await handle()
-			.doc('/p', '')
+			.doc(undefined, '/p', '')
 			.catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(502);
 		expect(

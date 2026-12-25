@@ -80,18 +80,6 @@ test.describe('a router served from the hook', () => {
 		expect(res.headers()['location']).toBe('/hk/set');
 		expect(cookies_of(res).join('\n')).toMatch(/^hk-session=from-action;/m);
 	});
-
-	test('anonymousVisitor() gives a logged-out visitor one id that sticks across requests', async ({
-		page
-	}) => {
-		await page.goto('/hk/who');
-		const first = await page.locator('[data-hk]').textContent();
-		expect(first).not.toBe('nobody');
-		const jar = await page.context().cookies();
-		expect(jar.find((c) => c.name === 'og-vid')?.value).toBe(first);
-		await page.goto('/hk/who');
-		await expect(page.locator('[data-hk]')).toHaveText(first!);
-	});
 });
 
 test.describe('a table-wide guard that turns a visitor away', () => {

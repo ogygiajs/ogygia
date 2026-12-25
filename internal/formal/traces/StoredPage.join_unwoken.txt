@@ -1,20 +1,28 @@
-StoredPage, with the planted bug join_unwoken: a render that stored its page never answers the requests that joined it
+StoredPage, with the planted bug join_unwoken: a ticket that stored its page never answers the requests that joined its flight
 It breaks Answered.
 
 1. It starts.
      epoch = 0
+     wrote = <<FALSE, FALSE>>
+     node = FALSE
+     leaf = [a |-> -1, b |-> -1]
+     fence = 0
      snap = <<-1, -1>>
+     by = [a |-> 0, b |-> 0, root |-> 0]
      on = <<0, 0>>
+     w = <<"root", "root">>
      ph = <<"idle", "idle">>
      cleared = 0
+     pn = <<FALSE, FALSE>>
      ep = <<0, 0>>
-     fl = 0
-     kept = -1
-     stale = <<FALSE, FALSE>>
+     vec = <<"a", "a">>
+     pre = <<{}, {}>>
+     fl = [a |-> 0, b |-> 0, root |-> 0]
+     kept = [a |-> -1, b |-> -1]
+     st = <<0, 0>>
+     gv = <<TRUE, TRUE>>
      got = <<-1, -1>>
      cph = "idle"
-     via = <<"none", "none">>
-     held = -1
      tainted = <<FALSE, FALSE>>
      since = <<0, 0>>
      call = <<"none", "none">>
@@ -30,6 +38,8 @@ It breaks Answered.
        -> <<"sent", "sent">>
 4. Clear.
      epoch: 0
+       -> 1
+     fence: 0
        -> 1
      cph: "idle"
        -> "sent"
@@ -52,8 +62,10 @@ It breaks Answered.
        -> <<"get", "render">>
      ep: <<0, 0>>
        -> <<0, 1>>
-     fl: 0
-       -> 2
+     fl: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 0, b |-> 0, root |-> 2]
+     st: <<0, 0>>
+       -> <<0, 1>>
      call: <<"landed", "landed">>
        -> <<"landed", "none">>
 10. Owed by.
@@ -66,24 +78,30 @@ It breaks Answered.
 11. Owed by.
      ph: <<"wait", "render">>
        -> <<"wait", "put">>
+     pn: <<FALSE, FALSE>>
+       -> <<FALSE, TRUE>>
      call: <<"none", "none">>
        -> <<"none", "sent">>
 12. Owed by.
-     held: -1
-       -> 1
+     wrote: <<FALSE, FALSE>>
+       -> <<FALSE, TRUE>>
+     node: FALSE
+       -> TRUE
+     leaf: [a |-> -1, b |-> -1]
+       -> [a |-> 1, b |-> -1]
+     by: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 2, b |-> 0, root |-> 2]
      call: <<"none", "sent">>
        -> <<"none", "landed">>
 13. Owed by.
      ph: <<"wait", "put">>
        -> <<"wait", "done">>
-     fl: 2
-       -> 0
-     kept: -1
-       -> 1
+     fl: [a |-> 0, b |-> 0, root |-> 2]
+       -> [a |-> 0, b |-> 0, root |-> 0]
+     kept: [a |-> -1, b |-> -1]
+       -> [a |-> 1, b |-> -1]
      got: <<-1, -1>>
        -> <<-1, 1>>
-     via: <<"none", "none">>
-       -> <<"none", "stored">>
      call: <<"none", "landed">>
        -> <<"none", "none">>
 Then nothing more happens, for ever.

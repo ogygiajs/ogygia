@@ -1,8 +1,9 @@
-TagIndex, with the planted bug take_keeps_pages: a clear's take deletes the tag's set and leaves the pages filed under it stored, so a GET after the clear answered is served the page from before it
+TagIndex, with the planted bug take_keeps_pages: a clear's take deletes the source's set and leaves the pages filed under it stored, so a GET after the clear answered is served the page from before it
 It breaks NotBefore.
 
 1. It starts.
      rcall = "none"
+     byid = FALSE
      rcame = 0
      bph = "none"
      rstale = FALSE
@@ -18,7 +19,7 @@ It breaks NotBefore.
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
      ptag = <<"none", "none">>
-2. Miss.
+2. Get.
      rph: "idle"
        -> "render"
      rtag: "none"
@@ -30,9 +31,13 @@ It breaks NotBefore.
        -> "sent"
      rph: "render"
        -> "put"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
 4. Owed by.
      rcall: "sent"
        -> "half"
+     byid: FALSE
+       -> TRUE
      idx: [t1 |-> FALSE, t2 |-> FALSE]
        -> [t1 |-> TRUE, t2 |-> FALSE]
 5. Owed by.
@@ -47,8 +52,6 @@ It breaks NotBefore.
        -> "idle"
      rtag: "t1"
        -> "none"
-     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
-       -> [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
 7. Publish.
      pph: <<"idle", "idle">>
        -> <<"sent", "idle">>
@@ -68,8 +71,8 @@ It breaks NotBefore.
 9. Owed by.
      pph: <<"landed", "idle">>
        -> <<"done", "idle">>
-10. Hit.
-     ans: [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
+10. Get.
+     ans: [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
        -> [tag |-> "t1", v |-> 0, via |-> "hit", came |-> 1]
      gets: 1
        -> 2

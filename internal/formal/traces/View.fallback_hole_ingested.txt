@@ -1,0 +1,26 @@
+View, with the planted bug fallback_hole_ingested: a hole record whose include fell back (`e=throw`) is ingested, so a hole the visitor never saw is exposed
+It breaks EdgeHitExposed.
+
+1. It starts.
+     made = {}
+     rids = "sent"
+     reqs = <<>>
+     said = 0
+     log = {}
+     exp = {}
+     losses = 0
+     got = {}
+2. Edge.
+     made: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"]}
+     reqs: <<>>
+       -> <<[cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw", via |-> "edge"]>>
+     log: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"]}
+3. Deliver.
+     log: {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"]}
+       -> {}
+     exp: {}
+       -> {[r |-> 1, part |-> "hole", via |-> "log", id |-> <<"r", 1, "hole">>, right |-> TRUE], [r |-> 1, part |-> "page", via |-> "log", id |-> <<"r", 1, "page">>, right |-> TRUE]}
+     got: {}
+       -> {[r |-> 1, part |-> "hole", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"], [r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> FALSE, hole |-> "throw"]}

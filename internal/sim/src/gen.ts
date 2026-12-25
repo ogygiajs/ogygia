@@ -45,7 +45,7 @@ export interface GenNode {
 	/** A held region's island host has a button: a command that changes the server's count and
 	 *  answers with the region rendered again (single flight). */
 	readonly command?: boolean;
-	/** Its command publishes too: it invalidates its page's stored copy (`postrender.invalidate`),
+	/** Its command publishes too: it evicts its page's stored copy (`store.evict({ path })`),
 	 *  which a federated app announces to its peers (a thaw notice, through an outbox). */
 	readonly publish?: boolean;
 	/** A held region on a page host shows a placeholder while it waits. */
@@ -169,8 +169,8 @@ export function boxing(seed: number, pass: GenReshape): (page: GenPage) => GenPa
 export interface GenPage {
 	readonly path: string;
 	readonly roots: readonly GenNode[];
-	/** The page opts in to postrender (`config = { postrender: true }`): its HTML is stored and
-	 *  served again until a publish invalidates it. */
+	/** The page opts in to postrender (`config = { postrender: { keep: true } }`): its HTML is
+	 *  stored and served again until a publish evicts it. */
 	readonly postrender?: boolean;
 	/** The page has a server load (`{ who }`), which some of its regions read. */
 	readonly data?: boolean;
@@ -181,8 +181,8 @@ export interface GenPage {
 	 *  document's DOMContentLoaded waits for its download, so the runtime runs while the document
 	 *  is parsed and not yet loaded (the paint gate's window). */
 	readonly late?: boolean;
-	/** The page's server load reads the app's flag (`gate(event)`): each read is an exposure, which the
-	 *  sink takes in batches (`flags exposures`). */
+	/** The page's server load reads the app's flag (`flags.read(event, { gate })`): each read is an
+	 *  exposure, which the sink takes in batches (`flags exposures`). */
 	readonly flagged?: boolean;
 	/** A tall block before root `before` (stream `gen screen`), `height` px: what follows it starts
 	 *  below the fold, or within a margin of it. */
@@ -572,21 +572,52 @@ function flagging(seed: number): (page: GenPage) => GenPage {
 	return (page) => (on && f.chance(0.5) ? { ...page, flagged: true } : page);
 }
 
-/** The app's flags (`src/lib/gen/flags.server.ts`, imported by its hooks): a kill switch, off for
- *  every visitor (so a fresh load decides the same), and an exposure sink that takes batches of 3 or
- *  what came in 500 ms. Empty when no page reads it. */
+/** The app's flags (`src/lib/gen/flags.server.ts`, its `owners` wired by its hooks): a kill switch
+ *  no adapter decides, so off for every visitor (a fresh load decides the same), and an exposure
+ *  sink that takes batches of 3 or what came in 500 ms. No owners when no page reads it. */
 function app_flags(pages: readonly GenPage[]): string {
-	if (!pages.some((p) => p.flagged)) return 'export {};\n';
-	return `import { decide, flag } from '@ogygia/flags';
+	if (!pages.some((p) => p.flagged))
+		return `import type { VaryOwnerHandle } from 'ogygia/server';
 
-export const gate = flag('gen-gate');
+export const owners: readonly VaryOwnerHandle[] = [];
+`;
+	return `import { defineFlags } from '@ogygia/flags';
 
 // (the sink: what an analytics pipeline would take; counted so a run can see it was reached)
 const seen = globalThis as unknown as { __sim_gen_exposures?: number };
 const take = (n: number) => (seen.__sim_gen_exposures = (seen.__sim_gen_exposures ?? 0) + n);
-decide({ exposure: (events) => void take(events.length), batch: { max: 3, ms: 500 } });
+
+export const flags = defineFlags({
+	id: 'gen',
+	adapters: [
+		{
+			name: 'sink',
+			track: {
+				batch: { max: 3, ms: 500 },
+				send: async (events) => void take(events.filter((e) => e.kind === 'exposure').length)
+			}
+		}
+	]
+});
+
+export const gate = flags.flag('gen-gate');
+
+export const owners = [flags.owner];
 `;
 }
+
+/** The app's page store (`src/lib/gen/store.server.ts`): its hooks wire it, and a command that
+ *  publishes evicts from it. One backend for every server instance and build of the run, as a
+ *  shared cache is; no page is stored unless it says so. */
+const APP_STORE = `import { memory, postrender, type Backend } from '@ogygia/postrender';
+
+// (the simulator takes what a world's servers pin on globalThis off when the world ends)
+const shared = globalThis as unknown as { __sim_gen_store?: Backend };
+const backend = (shared.__sim_gen_store ??= memory({ maxBytes: 64 * 1024 * 1024 }));
+
+// (\`header\`: the simulator reads which answers are a stored copy, internal/sim/src/world.ts)
+export const store = postrender({ backend, routes: 'opt-in', header: true });
+`;
 
 /** Some live regions switch (their own stream, `gen live switch`): drawn per live region in tree
  *  order, so every other draw stays where it was. */
@@ -853,14 +884,14 @@ ${indent}</N${n.id}>`;
 }
 
 /** A held or live region's remote module: the query that returns it (and the command that changes
- *  it), importing its component with the schedule it bakes. A command that publishes invalidates
+ *  it), importing its component with the schedule it bakes. A command that publishes evicts
  *  `page`, the page the region is on. */
 function remote(n: GenNode, page: string): string {
 	const mark = n.wake ? `{ wake: '${n.wake}' }` : `{ region: 'raw' }`;
 	const lines = [
 		`import { ${n.kind === 'live' ? 'query' : 'command, query'} } from '$app/server';`,
 		`import { region } from 'ogygia';`,
-		...(n.publish ? [`import { postrender } from '@ogygia/postrender';`] : []),
+		...(n.publish ? [`import { store } from './store.server.ts';`] : []),
 		`import N${n.id} from './N${n.id}.svelte' with ${mark};`,
 		...(n.switches
 			? [
@@ -895,7 +926,7 @@ function remote(n: GenNode, page: string): string {
 			...(n.publish
 				? [
 						`\t// (a publish: the page's stored copy goes, and the app's peers hear of it)`,
-						`\tawait postrender.invalidate('${page}');`
+						`\tawait store.evict({ path: '${page}' });`
 					]
 				: []),
 			`\treturn await region(N${n.id}, { label: label() });`,
@@ -1094,7 +1125,6 @@ import { env } from '$env/dynamic/private';
 export const { peer } = federate({
 \tname: 'app',
 \tkey: env.APP_SIGNING_KEY,
-\tvisitor: () => ({ sub: 'visitor' }),
 \tpeers: { peer: { origin: ${origin}, key: env.PEER_PUBLIC_KEY${cache} } }
 });
 `;
@@ -1114,7 +1144,7 @@ import { routes } from '@ogygia/router';
 import { mount } from '@ogygia/federation';
 import { peer } from './federation.server.ts';
 
-const mounted = routes({ '${MOUNT}/[...rest]': mount(peer) }, { base: '', visitor: () => ({ sub: 'visitor' }) });
+const mounted = routes({ '${MOUNT}/[...rest]': mount(peer) }, { base: '' });
 
 export const handle: Handle = ({ event, resolve }) => mounted.handle({ event, resolve });
 `;
@@ -1289,6 +1319,7 @@ export const prerender = false;
 	writeFileSync(join(routes, 'late.js', '+server.ts'), LATE_ROUTE);
 	writeFileSync(join(lib, 'mount.server.ts'), app_mount(peer));
 	writeFileSync(join(lib, 'flags.server.ts'), app_flags(pages));
+	writeFileSync(join(lib, 'store.server.ts'), APP_STORE);
 	writeFileSync(join(lib, 'reshape.server.ts'), app_reshape(reshape));
 	if (peer) {
 		writeFileSync(join(lib, 'federation.server.ts'), app_federation(peer));
@@ -1300,7 +1331,7 @@ export const prerender = false;
 				`import { mount } from '@ogygia/federation';
 import { peer } from '$lib/gen/federation.server';
 
-const m = mount.kit(peer, { user: () => ({ sub: 'visitor' }) });
+const m = mount.kit(peer);
 export const load = m.load;
 export const actions = m.actions;
 `
@@ -1329,7 +1360,9 @@ export const actions = m.actions;
 			(n) => `\timport ${name(n)} from '$lib/gen/${name(n)}.svelte'${attributes(n)};`
 		);
 		// (a stored page says so in Kit's own `config`, in the page's server load when it has one)
-		const config = page.postrender ? ['export const config = { postrender: true };', ''] : [];
+		const config = page.postrender
+			? ['export const config = { postrender: { keep: true } };', '']
+			: [];
 		const server = slots.length > 0 || page.data || page.flagged;
 		if (!server && config.length > 0) writeFileSync(join(dir, '+page.ts'), config.join('\n'));
 		if (slots.length > 0) imports.push(`\timport { Region } from 'ogygia';`);
@@ -1339,12 +1372,12 @@ export const actions = m.actions;
 				join(dir, '+page.server.ts'),
 				[
 					...(slots.length > 0 ? [`import { peer } from '$lib/gen/federation.server';`] : []),
-					...(page.flagged ? [`import { gate } from '$lib/gen/flags.server';`] : []),
+					...(page.flagged ? [`import { flags, gate } from '$lib/gen/flags.server';`] : []),
 					...(slots.length > 0 || page.flagged ? [''] : []),
 					...config,
 					`export const load = async (${page.flagged ? 'event' : ''}) => ({`,
 					...(page.data ? [`\twho: '${page.path.slice(1)} data',`] : []),
-					...(page.flagged ? [`\tgate: gate(event),`] : []),
+					...(page.flagged ? [`\tgate: (await flags.read(event, { gate })).gate,`] : []),
 					...slots.map(
 						(s) =>
 							`\tr${s.id}: await peer.widget('${s.widget}', { label: 'r${s.id}' }, { render: '${s.render}' }),`
@@ -1454,7 +1487,6 @@ export function write_peer(dir: string, peer: GenPeer, seed: number): void {
 		join(lib, 'router.ts'),
 		[
 			`import { routes, page${peer.edges.moved ? ', redirect' : ''}${peer.edges.bad ? ', error' : ''} } from '@ogygia/router';`,
-			...(peer.edges.who ? [`import { user } from '@ogygia/federation';`] : []),
 			...peer.pages.map((_, i) => `import Q${i} from './Q${i}.svelte';`),
 			...(peer.edges.who ? [`import Who from './Who.svelte';`] : []),
 			'',
@@ -1472,7 +1504,7 @@ export function write_peer(dir: string, peer: GenPeer, seed: number): void {
 				? [`\t\t'/bad': page(Q0, { load: () => error(400, 'a bad request') }),`]
 				: []),
 			...(peer.edges.who
-				? [`\t\t'/who': page(Who, { load: (c) => ({ sub: user(c)?.sub ?? '' }) }),`]
+				? [`\t\t'/who': page(Who, { load: (c) => ({ sub: c.visitor?.sub ?? '' }) }),`]
 				: []),
 			`\t},`,
 			`\t{ base: '${MOUNT}' }`,

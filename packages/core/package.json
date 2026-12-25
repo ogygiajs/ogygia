@@ -94,6 +94,10 @@
 			"svelte": "./dist/internal-reconcile.js",
 			"default": "./dist/internal-reconcile.js"
 		},
+		"./internal/edge-key": {
+			"types": "./dist/internal-edge-key.d.ts",
+			"default": "./dist/internal-edge-key.js"
+		},
 		"./server": {
 			"types": "./dist/hooks.d.ts",
 			"default": "./dist/hooks.js"
@@ -117,6 +121,10 @@
 		"./plugin/client": {
 			"types": "./dist/plugin/client.d.ts",
 			"default": "./dist/plugin/client.js"
+		},
+		"./edge-cookie": {
+			"types": "./dist/edge-cookie.d.ts",
+			"default": "./dist/edge-cookie.js"
 		},
 		"./events": {
 			"types": "./dist/events/index.d.ts",
@@ -191,6 +199,10 @@
 				"svelte": "./dist/internal-reconcile.js",
 				"default": "./dist/internal-reconcile.js"
 			},
+			"./internal/edge-key": {
+				"types": "./dist/internal-edge-key.d.ts",
+				"default": "./dist/internal-edge-key.js"
+			},
 			"./server": {
 				"types": "./dist/hooks.d.ts",
 				"default": "./dist/hooks.js"
@@ -214,6 +226,10 @@
 			"./plugin/client": {
 				"types": "./dist/plugin/client.d.ts",
 				"default": "./dist/plugin/client.js"
+			},
+			"./edge-cookie": {
+				"types": "./dist/edge-cookie.d.ts",
+				"default": "./dist/edge-cookie.js"
 			},
 			"./events": {
 				"types": "./dist/events/index.d.ts",

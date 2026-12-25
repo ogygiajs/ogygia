@@ -12,12 +12,20 @@
  * `finally` ran. Each late region's promise is the rig's too, settled at the design's step (a value
  * that cannot bake is a number, which `bake_yield` refuses); a region that registers another
  * registers it as the request's late regions would (`take` hands it to `until_drained` once). The
- * request is a scope of the rig's, closed when the design's request ends; the visitor leaving is a
- * cancel of the body. The rig reads the body as it is written, to its end or its error. A spy on the stream controllers'
- * `enqueue` counts the writes that throw on a body that ended.
+ * request is a real request's scope (core's `request_scope`), closed when the design's request ends;
+ * the visitor leaving is a cancel of the body. The rig reads the body as it is written, to its end or
+ * its error. A spy on the stream controllers' `enqueue` counts the writes that throw on a body that
+ * ended.
+ *
+ * The view is core's own (`watch_view`, packages/core/src/server/view.ts), watched for the request as
+ * core's handle watches it, by an owner of `f:` whose `viewed` the rig records. The page reads the
+ * vary `f:page` as it yields each chunk after the shell, and a region reads `f:r<n>` as it settles with
+ * html. The handle's part the rig stands in for: as core's `own_response` does, the body read to its
+ * end notes the answer ended whole and ends the request's scope, and a stop notes it cancelled; the
+ * rig compares what the owner was told with the design's `counted`.
  */
 import { vi } from 'vitest';
-import { scope } from '@ogygia/machine';
+import type { Scope } from '@ogygia/machine';
 import {
 	late_region_chunks,
 	merge_chunks,
@@ -30,6 +38,34 @@ import {
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 	await import('../../../internal/formal/src/rigs.ts');
+
+/** One of core's server modules, from source, typed by what the rig calls of it (its types would
+ *  bring core's ambient build constants with them). Their state is in global slots, so the dist copy
+ *  the router's stream imports shares it. */
+const core = <T>(path: string): Promise<T> =>
+	import(/* @vite-ignore */ new URL(`../../core/src/${path}`, import.meta.url).href) as Promise<T>;
+type Registry = { install: () => void; close: () => void };
+const { facts_of } = await core<{
+	facts_of: (request: Request) => { status: number | null; ended: string | null };
+}>('plugin/facts.ts');
+const { OwnerRegistry } = await core<{
+	OwnerRegistry: new (o: { owners: unknown[]; browser: unknown; opted: boolean }) => Registry;
+}>('plugin/owners.ts');
+const { set_vary_keyed } = await core<{ set_vary_keyed: (keyed: null) => void }>('plugin/reads.ts');
+const { request_scope } = await core<{ request_scope: (request: Request) => Scope }>(
+	'plugin/request-scope.ts'
+);
+const { app_vary, browser_owner } = await core<{
+	app_vary: (request: Request, name: string, value?: string) => void;
+	browser_owner: () => unknown;
+}>('server/request-model.ts');
+const { watch_view } = await core<{
+	watch_view: (
+		event: { url: URL; request: Request; isDataRequest: boolean },
+		registry: Registry,
+		visitor_bot: (request: Request) => boolean
+	) => void;
+}>('server/view.ts');
 
 export const NAME = 'LateStream';
 const DOC = '<html><head></head><body><main></main></body></html>';
@@ -48,6 +84,7 @@ type State = {
 	rs: string[];
 	wrote: boolean;
 	unheard: boolean;
+	counted: { taken: boolean; names: Array<readonly [string, number]> };
 };
 export type Plan = { states: State[]; walks: number[][] };
 
@@ -65,6 +102,23 @@ const hear = () => {
 
 type Region = { id: string; promise: Promise<unknown> };
 
+/** What the owner of `f:` was told at each view: the names of its varies. */
+let views_told: string[][] = [];
+const REGISTRY = new OwnerRegistry({
+	owners: [
+		{
+			prefix: 'f:',
+			recompute: () => undefined,
+			viewed: (_view: unknown, varies: ReadonlyMap<string, string | null>) =>
+				void views_told.push([...varies.keys()].sort())
+		}
+	],
+	browser: browser_owner(),
+	opted: true
+});
+/** The vary a design part reads: the page's, or region r's. */
+const vary_of = ([part, r]: readonly [string, number]) => (part === 'page' ? 'f:page' : `f:r${r}`);
+
 /** One streamed page: its generator, its late regions, its request and the rig's reader. */
 class Rig {
 	started = 0;
@@ -78,10 +132,14 @@ class Rig {
 		{ resolve: (v: unknown) => void; reject: (e: unknown) => void }
 	>();
 	#registered: Region[] = [];
-	readonly #request = scope();
+	readonly #answer = new Request('https://app.test/p');
+	readonly #request = request_scope(this.#answer);
 	#reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
 	async start(initial: number[]): Promise<void> {
+		const url = new URL(this.#answer.url);
+		watch_view({ url, request: this.#answer, isDataRequest: false }, REGISTRY, () => false);
+		facts_of(this.#answer).status = 200;
 		for (const r of initial) this.#register(r);
 		const gen = this.#page();
 		await gen.next();
@@ -100,14 +158,20 @@ class Rig {
 			new Response(''),
 			until_drained(chunk_src, take),
 			PAGE_SLOT_ID,
-			this.#request
+			this.#request,
+			this.#answer
 		);
 		const reader = (this.#reader = res.body!.getReader());
 		const decoder = new TextDecoder();
 		void (async () => {
 			for (;;) {
 				const n = await reader.read().catch(() => ({ done: true, value: undefined }) as const);
-				if (n.done) return void (this.done = true);
+				if (n.done) {
+					this.done = true;
+					// (core's own_response: the body read to its end ends the request's scope)
+					if (this.at_stop === null) this.#ends('body');
+					return;
+				}
 				this.chunks.push(decoder.decode(n.value));
 			}
 		})();
@@ -121,6 +185,7 @@ class Rig {
 				const o = await new Promise<string>((resolve) => this.#gates.push(resolve));
 				if (o === 'done') return;
 				if (o === 'throw') throw new Error('the page failed');
+				app_vary(this.#answer, 'f:page', 'v');
 				yield page_html(k);
 			}
 		} finally {
@@ -144,16 +209,26 @@ class Rig {
 		if (o === 'reject') return s.reject(new Error(`region ${r} failed`));
 		if (o === 'unbaked') return s.resolve(42);
 		if (nested !== null) this.#register(nested);
+		app_vary(this.#answer, `f:r${r}`, 'v');
 		s.resolve(region_html(r));
+	}
+
+	/** The answer ended `how`, as core's own_response notes it; a stop leaves the scope to its end. */
+	#ends(how: 'body' | 'cancelled'): void {
+		const facts = facts_of(this.#answer);
+		facts.ended ??= how;
+		if (how === 'body') this.#request.close();
 	}
 
 	leaves(): void {
 		this.at_stop = this.chunks.length;
+		this.#ends('cancelled');
 		void this.#reader!.cancel();
 	}
 
 	request_ends(): void {
 		this.at_stop = this.chunks.length;
+		this.#ends('cancelled');
 		this.#request.close();
 	}
 }
@@ -252,6 +327,10 @@ function differs(rig: Rig, t: State): string | null {
 		t.reg.filter((x) => x === 'rejected' || x === 'unbaked').length;
 	if (warned !== said)
 		return `late_region_failed was said ${warned} times, the design ${said} (the page's failure and each region that rejected or could not bake)`;
+	const names = t.counted.taken ? [...new Set(t.counted.names.map(vary_of))].sort() : [];
+	const counted = names.length > 0 ? [names] : [];
+	if (JSON.stringify(views_told) !== JSON.stringify(counted))
+		return `the view told the owner ${JSON.stringify(views_told)}, the design counted ${JSON.stringify(counted)}`;
 	return null;
 }
 
@@ -280,6 +359,7 @@ async function walk(plan: Plan, path: number[]): Promise<string | null> {
 	failed_writes = 0;
 	warned = 0;
 	unhandled = 0;
+	views_told = [];
 	const first = plan.states[path[0]!]!;
 	const rig = new Rig();
 	await rig.start(first.reg.flatMap((x, i) => (x === 'pending' ? [i + 1] : [])));
@@ -331,6 +411,7 @@ export const told = (): string[] => {
 /** Counts the late failures said, the writes refused by a body that ended and the rejections no
  *  one handled (heard by the rig alone while it walks). */
 export function rig_setup(): void {
+	REGISTRY.install();
 	others = process.listeners('unhandledRejection');
 	process.removeAllListeners('unhandledRejection');
 	process.on('unhandledRejection', hear);
@@ -355,6 +436,8 @@ export function rig_setup(): void {
 }
 
 export function rig_teardown(): void {
+	REGISTRY.close();
+	set_vary_keyed(null);
 	process.off('unhandledRejection', hear);
 	for (const l of others) process.on('unhandledRejection', l);
 	vi.restoreAllMocks();

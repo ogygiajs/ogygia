@@ -6,7 +6,8 @@ import {
 	head_end,
 	late_failed,
 	OG_LATE_ERROR,
-	OgygiaError
+	OgygiaError,
+	stream_note
 } from '@ogygia/core/internal/server';
 import { is_http_error } from './respond.ts';
 import { scope, STALE, type Scope } from '@ogygia/machine';
@@ -46,6 +47,8 @@ const NO_TRANSFORM_RE = /no-transform/i;
 export interface LateChunk {
 	slot: string;
 	html: string;
+	/** The chunk is the slot's error card. */
+	card?: true;
 }
 
 /** A page generator and its one owner: closing `owner` ends `gen`, and `ended` settles once its
@@ -86,7 +89,7 @@ export async function* page_slot_chunks(page: OwnedPage): AsyncGenerator<LateChu
 		page.owner.close();
 		await page.ended;
 	}
-	if (failed) yield { slot: PAGE_SLOT_ID, html: error_card_html(failed.error) };
+	if (failed) yield { slot: PAGE_SLOT_ID, html: error_card_html(failed.error), card: true };
 }
 
 /**
@@ -97,14 +100,16 @@ export async function* page_slot_chunks(page: OwnedPage): AsyncGenerator<LateChu
  * an error card in `error_slot`. The stream ends when the visitor leaves (the body is cancelled)
  * or `request` ends, and its chunk source is ended with it. A request that ends first errors the
  * body with an `AbortError`, so a reader neither waits on it for ever nor takes the cut page for
- * whole.
+ * whole. `answer`: the request it answers, whose facts say it streamed and, when an error card
+ * went out, that it was cut (`stream_card`): only a stream that closed whole is kept.
  */
 export function stream_document(
 	full_html: string,
 	res: Response,
 	rest: AsyncGenerator<LateChunk>,
 	error_slot: string = PAGE_SLOT_ID,
-	request?: Scope
+	request?: Scope,
+	answer?: Request
 ): Response {
 	const at = head_end(full_html);
 	const with_boot =
@@ -116,6 +121,7 @@ export function stream_document(
 
 	const owner = scope(request);
 	owner.defer(() => void rest.return(undefined).catch(cleanup_failed));
+	if (answer !== undefined) stream_note(answer);
 	const body = new ReadableStream<Uint8Array>({
 		async start(controller) {
 			controller.enqueue(enc.encode(head_part));
@@ -124,10 +130,12 @@ export function stream_document(
 					const n = await owner.task(() => rest.next());
 					if (n === STALE || owner.closed) return controller.error(owner.signal.reason);
 					if (n.done) break;
+					if (n.value.card && answer !== undefined) stream_note(answer, 'stream_card');
 					controller.enqueue(enc.encode(late_chunk(n.value.slot, n.value.html)));
 				}
 			} catch (e) {
 				if (owner.closed) return controller.error(owner.signal.reason);
+				if (answer !== undefined) stream_note(answer, 'stream_card');
 				controller.enqueue(enc.encode(late_chunk(error_slot, error_card_html(e))));
 			}
 			controller.enqueue(enc.encode(tail_part));
@@ -174,15 +182,15 @@ export async function* late_region_chunks(
 		list.map(({ id, promise }) => [
 			id,
 			promise.then(bake_yield).then(
-				(html) => ({ id, html }),
-				(e: unknown) => ({ id, html: error_card_html(e) })
+				(html): { id: string; html: string; card?: true } => ({ id, html }),
+				(e: unknown) => ({ id, html: error_card_html(e), card: true as const })
 			)
 		])
 	);
 	while (pending.size) {
-		const { id, html } = await Promise.race(pending.values());
+		const { id, html, card } = await Promise.race(pending.values());
 		pending.delete(id);
-		yield { slot: id, html };
+		yield card ? { slot: id, html, card } : { slot: id, html };
 	}
 }
 

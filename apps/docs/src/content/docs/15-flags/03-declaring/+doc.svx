@@ -1,0 +1,203 @@
+---
+title: Declaring flags
+summary: 'Declare kill switches, rollouts, variant flags and experiments on an instance made with defineFlags. The declaration is the whole rule: its variants, how the visitor keeps one, and the name each read is recorded under.'
+related:
+  - flags/reading
+  - flags/experiments
+  - flags/traits
+---
+
+A flag is a name, a list of variants, and a rule for choosing one. You declare it once, at the top level of a server module, on an instance made with `defineFlags`. There's no separate targeting config to keep in sync, so the code you review is exactly what decides. Anything you declare and read this way (a flag, an experiment, a pick) is called a *member*.
+
+The examples on this page all live in `src/lib/server/flags.ts`, below the instance.
+
+```ts title=src/lib/server/flags.ts
+import * as v from 'valibot';
+import { defineFlags, overrides, stored } from '@ogygia/flags';
+import { env } from '$env/dynamic/private';
+
+export const flags = defineFlags({
+  id: 'main',
+  traits: {
+    segments: v.array(v.string()),
+    plan: v.picklist(['free', 'pro', 'enterprise'])
+  },
+  adapters: [
+    overrides({ secret: [env.FLAGS_SECRET] }),
+    stored({ secret: [env.FLAGS_SECRET, env.FLAGS_SECRET_PREVIOUS] })
+  ]
+});
+
+export const maintenance = flags.flag('maintenance');
+export const newSearch = flags.flag('new-search', 10);
+export const checkout = flags.flag('checkout', { classic: 80, express: 20 });
+```
+
+## The instance
+
+`defineFlags(options)` returns the instance, typed by its `id` and its traits. An app can have more than one. Each has its own `id`, its own adapters and its own owner to list in `vary.owners`. If two instances share an `id`, making the handle fails with [`vary_owner_twice`](/e/vary_owner_twice).
+
+| Option | What it does |
+| --- | --- |
+| `id` | Required. Each read is recorded as `flag@<id>:<name>`, and reading another instance's member through this one is a type error. `[a-z0-9-]`, up to 32 characters, else [`flags_id_invalid`](/e/flags_id_invalid). |
+| `adapters` | The [adapters](/docs/flags/adapters), in the order they're asked. `[]` is fine: then the declarations alone decide. |
+| `traits` | The [traits](/docs/flags/traits) your rules and adapters read, each a Standard Schema. |
+| `holdout` | A share of visitors kept out of every experiment and split of this instance: `{ pct, revision? }`. None by default ([Holdouts](/docs/flags/experiments#holdouts)). |
+| `budget` | Milliseconds every remote adapter of one request may take together. Default 400. |
+| `checks` | `{ sampleRatio: false \| { min?, p? } }`. The [sample-ratio check](/docs/flags/experiments#sample-ratio-check) runs in production by default. |
+| `metrics` | A function called synchronously with each [`FlagMetric`](/docs/flags/exposures#metrics). |
+| `header` | A response header naming the request's decisions, for support. Off by default ([below](#the-instance-the-header-option)). |
+
+A list of secrets may hold `undefined` entries, which are dropped. So `[env.FLAGS_SECRET, env.FLAGS_SECRET_PREVIOUS]` works while the second one is unset. If none are left, the adapter throws [`flags_secret_missing`](/e/flags_secret_missing).
+
+### The header option
+
+When a visitor reports something odd, support wants to know which variants they were served. `defineFlags({ header: 'og-variants' })` adds that header to every response that read this instance's flags: `og-variants: hero=bold, cms:a1=v2`.
+
+Each name is the flag's name without the instance prefix. Payloads aren't listed, and a forced variant is listed as the variant it gave. Page store hits carry the header too, so a stored copy says what it holds. The header doesn't change the cache headers, doesn't count as an exposure, and sends no JavaScript.
+
+The name must be an HTTP field name of up to 64 characters, or `defineFlags` throws [`flags_name_invalid`](/e/flags_name_invalid). It's off by default, and `false` turns it off.
+
+A postrender edge strips `og-*` response headers on the way out. With a name like `og-variants`, the header reaches your CDN's logs and the stored copies, but never the browser.
+
+With `header` set, those responses also carry a `Server-Timing` entry for the time flags took, `flags;dur=<ms>`. On the dev server, every response that read flags carries it, with each decision in its `desc` (`hero=bold by weights, promo=on by rollout`). In production it's only sent with `header` set, and without `desc`.
+
+## Boolean flags
+
+A boolean flag reads as `true` or `false`. Its variants are `'off'` and `'on'`, and `'off'` is the control. The second argument says how it's decided when no override or adapter answers first.
+
+```ts
+// Off unless an override or an adapter says otherwise: a kill switch.
+export const maintenance = flags.flag('maintenance');
+// On for 10% of browsers, by a hash of the browser id.
+export const newSearch = flags.flag('new-search', 10);
+// On or off by a function: undefined means "no opinion", which reads off.
+export const vipBanner = flags.flag('vip-banner', (c) =>
+  c.traits.segments?.includes('vip') ? true : undefined
+);
+```
+
+- *No second argument*: off, unless an override or an adapter turns it on. That's the shape of a kill switch a vendor flips ([Kill switch](/docs/flags/recipes/kill-switch)).
+- *A number*: a rollout to that percent, 0 to 100 with up to two decimals. Raising the number only ever turns more browsers on.
+- *A function*: a target over the [evaluation context](/docs/flags/traits#the-evaluation-context). `true` reads on (`by: 'rule'`), `false` reads off, and `undefined` falls through to off (`by: 'default'`). A flag with a function is impure, which means no edge can decide it.
+
+## Variant flags
+
+When a flag has more than on and off, give it a record of weights. The keys are the variants, in order, and the first is the control. Weights are relative, so `{ classic: 80, express: 20 }` and `{ classic: 4, express: 1 }` split visitors the same way. They're stored in hundredths of a percent.
+
+```ts
+export const checkout = flags.flag(
+  'checkout',
+  { classic: 80, express: 20 },
+  {
+    rule: (c) => (c.traits.plan === 'enterprise' ? 'classic' : undefined),
+    value: v.object({ buttonText: v.string() }),
+    fallback: { buttonText: 'Check out' }
+  }
+);
+```
+
+`rule` runs before the split. If it returns a variant, that variant wins (`by: 'rule'`). If it returns `undefined`, the split decides. Its return type is the flag's variants, so a typo is a type error. If every weight is 0, there's no split at all. The rule decides, and when it returns `undefined` the visitor gets the control (`by: 'default'`). That's how you build a [personalized flag](/docs/flags/traits#personalized-flags).
+
+For an experiment you'll analyse, use [`flags.experiment`](/docs/flags/experiments) instead. It's the same split, plus traffic, eligibility and metrics, and its `kind` is `'experiment'`.
+
+## Options
+
+Every flag takes these in its last argument.
+
+| Option | What it does |
+| --- | --- |
+| `sticky` | Keep the visitor's arm across visits. Default `true` for variant flags and experiments, `false` for boolean flags. |
+| `revision` | Part of the hash and of a stored entry's tag. Default 0. Raising it re-buckets everyone and drops their stored entries ([Ramps and revisions](/docs/flags/experiments#ramps-and-revisions)). |
+| `identity` | `'browser'` (default) buckets on core's browser id; `'user'` on the visitor's `sub` ([Identity](/docs/flags/identity#identity-user)). |
+| `schedule` | `{ start?, end? }`, each an ISO time with an offset or epoch ms. Outside it the flag reads its control ([Schedules](/docs/flags/experiments#schedules)). |
+| `value`, `fallback` | A Standard Schema for the variant's payload, and the payload when there's none or it fails the schema ([Payloads](#payloads)). |
+| `rule` | Variant flags only: a function that may pick a variant first. |
+| `description`, `owner` | Free text, carried into the [catalog](#the-catalog). |
+
+### How a member is kept
+
+A sticky flag keeps the visitor's variant from one visit to the next. Its `keep` says how, and it's fixed when the instance is defined.
+
+| `keep` | When | How the variant is kept |
+| --- | --- | --- |
+| `'hash'` | The flag is pure | The variant depends only on the flag's program and the browser id, so it's worked out again everywhere, the edge included, and nothing is written. It stays put as long as the program does, so a change that would move visitors who already have a variant needs a new `revision`. |
+| `'record'` | The flag isn't pure (a vendor, a function or `identity: 'user'`) | The variant is written to an [`og-a`](/docs/flags/caching#og-a) entry when the response headers are built, and read back on later visits. |
+| `'none'` | The flag isn't sticky | It's decided again each time. A hashed flag still gives the same answer for the same key. |
+
+A flag is *pure* when it has no `rule`, `target` or `eligible` function, buckets on the browser, and no adapter you wrote can decide it. An adapter's `decide.handles` says which flags it can decide, so give each vendor a list or a prefix. An adapter with no `handles`, or with a function there, may decide any flag, and that makes every flag on the instance impure.
+
+## Names
+
+Names travel in cookies, headers and query strings, so they're limited to safe characters. A flag's name is lowercase letters, digits and `@._/-`, up to 96 characters. A variant is letters, digits and `_.:@/-`, up to 64. Anything else throws [`flags_name_invalid`](/e/flags_name_invalid).
+
+An instance declares each name once. In production, a second declaration throws [`flags_name_taken`](/e/flags_name_taken). On the dev server it replaces the first, so editing the module reloads cleanly.
+
+## Payloads
+
+Sometimes a vendor attaches data to a variant, such as the button text to show. Declare the flag with `value`, a schema for that payload. Reading the flag still gives the variant. Reading `flag.withValue` gives `{ variant, value }`, with `value` checked by the schema. If the payload fails the check, you get the `fallback` and the server warns with [`flags_value_invalid`](/e/flags_value_invalid). `withValue` only exists on a flag declared with `value`.
+
+```ts title=src/routes/checkout/+page.server.ts
+import { flags, checkout } from '$lib/server/flags';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+  const { cta } = await flags.read(event, { cta: +++checkout.withValue+++ });
+  return { variant: cta.variant, buttonText: cta.value.buttonText };
+};
+```
+
+The payload is recorded separately, as `flag@main:checkout~v`, and only when it differs from the fallback. A page that reads only the variant isn't cached once per payload. An edge can't find a payload's value, so a page that reads `withValue` is cached at your server, one copy per payload, and private at the edge.
+
+## Picks
+
+Often you don't want the variant itself but something that depends on it, like how many items to show. `flag.pick(map)` gives you `map[variant]`. It reads like any member, and it's a `Readable`, so the router also takes it as a page slot.
+
+```ts title=src/routes/pricing/+page.server.ts
+import { flags, checkout } from '$lib/server/flags';
+import type { PageServerLoad } from './$types';
+
+const limit = checkout.pick({ classic: 3, express: 5 });
+
+export const load: PageServerLoad = async (event) => {
+  const { items } = await flags.read(event, { items: limit });
+  return { items }; // 3 | 5
+};
+```
+
+`flag.force(variant)` names a variant for a [QA link](/docs/flags/overrides#qa-links) or a test. It's typed by the flag, so `checkout.force('fast')` is a type error.
+
+## Namespaces
+
+If two packages both declare `hero`, their names would clash. `flags.namespace(ns)` returns a declarer whose names are `<ns>/<name>`. A package that ships flags exports a function that takes a `Declarer`, and each app calls it with its own namespace.
+
+```ts title=src/lib/checkout-flags.ts
+import type { Declarer } from '@ogygia/flags';
+
+export const checkoutFlags = <I extends string>(
+  d: Declarer<Record<string, unknown>, I>
+) => ({
+  hero: d.experiment('hero', { variants: { control: 50, bold: 50 } }),
+  express: d.flag('express', 20, { sticky: true })
+});
+```
+
+```ts
+import { checkoutFlags } from '$lib/checkout-flags';
+
+export const shop = checkoutFlags(flags.namespace('@x/checkout'));
+// shop.hero reads as the vary flag@main:@x/checkout/hero
+```
+
+A namespace is `[a-z0-9@._/-]`, up to 64 characters, and it has `layer` too. A `Declarer` can't read, so the package declares the flags and the app reads them. [Federation](/docs/flags/federation) uses the same shape to share declarations between apps.
+
+## The catalog
+
+`await flags.catalog()` lists every member the app declares on the instance, each as a `FlagInfo`. A `FlagInfo` has the member's name, vary name, kind, variants, revision, `sticky`, `keep`, identity, layer lanes, schedule, traffic, weights, holdouts, metrics, whether it's pure, and its description and owner.
+
+The catalog is complete from the very first request, whichever routes the process has loaded so far. The flags plugin finds every module that declares members and serves one module that imports them all, and the instance loads it before its first decision. That's what lets `changes` and the [catalog checks](/docs/flags/testing#catalog-checks) see every flag. It also means two rules:
+
+- Declare members at a module's top level. A member declared where the plugin can't see it, such as inside a function called later, fails with [`flags_member_unbuilt`](/e/flags_member_unbuilt). The dev server throws, and production warns.
+- Don't await `catalog()` at the top level of a declaring module, because it would wait for itself. It throws [`flags_catalog_in_declaration`](/e/flags_catalog_in_declaration) instead, naming the modules still loading.
+
+`flags.edgeManifest()` returns the programs an edge runs for the pure flags, and says why each other flag isn't pure. It's for devtools and drift checks. An edge itself gets its programs from `og-vary`.

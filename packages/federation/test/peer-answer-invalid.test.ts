@@ -34,7 +34,7 @@ describe("a peer's answer that is not its JSON document", () => {
 
 	it('a page read: a 502 the page handles, and the code said', async () => {
 		const { dash, warned } = peer(BROKEN);
-		const e = await dash.doc('/p', '').catch((err: unknown) => err);
+		const e = await dash.doc(undefined, '/p', '').catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(502);
 		expect(said(warned)).toBe(true);
 	});
@@ -42,7 +42,7 @@ describe("a peer's answer that is not its JSON document", () => {
 	it('a mutation: a 502, and the code said', async () => {
 		const { dash, warned } = peer('<!doctype html><p>proxy error</p>');
 		const e = await dash
-			.postDoc('/p', '', new ArrayBuffer(0), 'text/plain')
+			.postDoc(undefined, '/p', '', new ArrayBuffer(0), 'text/plain')
 			.catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(502);
 		expect(said(warned)).toBe(true);
@@ -50,7 +50,7 @@ describe("a peer's answer that is not its JSON document", () => {
 
 	it('the raw widget document: a plain Error naming the code, not a SyntaxError', async () => {
 		const { dash } = peer(BROKEN);
-		const e = await dash.widgetDoc('kpis').catch((err: unknown) => err);
+		const e = await dash.widgetDoc(undefined, 'kpis').catch((err: unknown) => err);
 		expect(e).toBeInstanceOf(Error);
 		expect(e).not.toBeInstanceOf(SyntaxError);
 	});
@@ -75,21 +75,21 @@ describe("a peer's answer with an error status", () => {
 
 	it('a page read whose peer answers 500: a 502, and the code said', async () => {
 		const { dash, warned } = peer('upstream down', 500);
-		const e = await dash.doc('/p', '').catch((err: unknown) => err);
+		const e = await dash.doc(undefined, '/p', '').catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(502);
 		expect(said(warned)).toBe(true);
 	});
 
 	it('a page read whose peer is unavailable (503): the 503 passes through', async () => {
 		const { dash } = peer('maintenance', 503);
-		const e = await dash.doc('/p', '').catch((err: unknown) => err);
+		const e = await dash.doc(undefined, '/p', '').catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(503);
 	});
 
 	it('a post whose peer answers 403: a 502, and the code said', async () => {
 		const { dash, warned } = peer('forbidden', 403);
 		const e = await dash
-			.postDoc('/p', '', new ArrayBuffer(0), 'text/plain')
+			.postDoc(undefined, '/p', '', new ArrayBuffer(0), 'text/plain')
 			.catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(502);
 		expect(said(warned)).toBe(true);
@@ -98,7 +98,7 @@ describe("a peer's answer with an error status", () => {
 	for (const status of [200, 300, 304, 305, 399])
 		it(`a page document that moves with ${status}, no redirect status: a 502, and the code said`, async () => {
 			const { dash, warned } = peer(JSON.stringify({ status, location: '/elsewhere', body: '' }));
-			const e = await dash.doc('/p', '').catch((err: unknown) => err);
+			const e = await dash.doc(undefined, '/p', '').catch((err: unknown) => err);
 			expect(isHttpError(e) && e.status).toBe(502);
 			expect(said(warned)).toBe(true);
 		});
@@ -106,12 +106,12 @@ describe("a peer's answer with an error status", () => {
 	for (const status of [301, 302, 303, 307, 308])
 		it(`a page document that moves with ${status}: the move, as the peer said it`, async () => {
 			const { dash } = peer(JSON.stringify({ status, location: '/elsewhere', body: '' }));
-			expect(await dash.doc('/p', '')).toMatchObject({ status, location: '/elsewhere' });
+			expect(await dash.doc(undefined, '/p', '')).toMatchObject({ status, location: '/elsewhere' });
 		});
 
 	it("a page read the peer answers 404 with its document: the peer's own not-found page", async () => {
 		const { dash, warned } = peer(JSON.stringify({ status: 404, body: 'gone', css: [] }), 404);
-		expect((await dash.doc('/p', '')).body).toBe('gone');
+		expect((await dash.doc(undefined, '/p', '')).body).toBe('gone');
 		expect(said(warned)).toBe(false);
 	});
 });

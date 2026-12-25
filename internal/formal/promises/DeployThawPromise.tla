@@ -49,6 +49,16 @@ Moved(done, moved) == done => moved
 \* again starts on a request, and only once that long has passed.
 AfterWait(starts, waited) == starts => waited
 
+\* Proposed (postrender's Deploys page): "Before a deploy evicts the previous build's pages, it
+\* writes down which pages they were, so `warm` renders them again for the new build." Once the
+\* build before's pages were evicted, the snapshot `warm` reads holds them.
+WarmSeesPrevious(evicted, seen) == evicted => seen
+
+\* Proposed (postrender's Deploys page): "The previous build's copies are purged at every edge at
+\* once, and again after the deploy drain, so copies an old instance stored while it drained are
+\* gone too." Once the build before's pages were evicted, the purge after the drain is queued.
+DrainPurged(evicted, queued) == evicted => queued
+
 \* The deploy check's JSDoc: "One check (it never throws)." and "start it, join the one running, or
 \* nothing". A check started ends.
 Ended(checking) == ~checking

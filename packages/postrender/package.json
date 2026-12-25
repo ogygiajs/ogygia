@@ -1,7 +1,7 @@
 {
 	"name": "@ogygia/postrender",
 	"version": "0.19.4",
-	"description": "Prerender at request time for ogygia: a page whose render read nothing personal is stored on its first request and served as bytes",
+	"description": "One page store from origin to edge for ogygia: a page whose render read nothing personal is kept at origin and at the CDN, keyed by the varies it read",
 	"keywords": [
 		"cache",
 		"cdn",
@@ -28,9 +28,53 @@
 			"types": "./dist/index.d.ts",
 			"default": "./dist/index.js"
 		},
-		"./vite": {
-			"types": "./dist/vite.d.ts",
-			"default": "./dist/vite.js"
+		"./defaults": {
+			"types": "./dist/defaults.d.ts",
+			"default": "./dist/defaults.js"
+		},
+		"./edge": {
+			"types": "./dist/edge/index.d.ts",
+			"default": "./dist/edge/index.js"
+		},
+		"./testing": {
+			"types": "./dist/testing/index.d.ts",
+			"default": "./dist/testing/index.js"
+		},
+		"./valkey": {
+			"types": "./dist/backends/valkey.d.ts",
+			"default": "./dist/backends/valkey.js"
+		},
+		"./upstash": {
+			"types": "./dist/backends/upstash.d.ts",
+			"default": "./dist/backends/upstash.js"
+		},
+		"./cloudflare-kv": {
+			"types": "./dist/backends/cloudflare-kv.d.ts",
+			"default": "./dist/backends/cloudflare-kv.js"
+		},
+		"./akamai": {
+			"types": "./dist/targets/akamai.d.ts",
+			"default": "./dist/targets/akamai.js"
+		},
+		"./cloudflare": {
+			"types": "./dist/targets/cloudflare.d.ts",
+			"default": "./dist/targets/cloudflare.js"
+		},
+		"./cloudfront": {
+			"types": "./dist/targets/cloudfront.d.ts",
+			"default": "./dist/targets/cloudfront.js"
+		},
+		"./edge/cloudflare": {
+			"types": "./dist/edge/cloudflare.d.ts",
+			"default": "./dist/edge/cloudflare.js"
+		},
+		"./edge/akamai": {
+			"types": "./dist/edge/akamai.d.ts",
+			"default": "./dist/edge/akamai.js"
+		},
+		"./edge/cloudfront": {
+			"types": "./dist/edge/cloudfront.d.ts",
+			"default": "./dist/edge/cloudfront.js"
 		},
 		"./internal/messages": {
 			"types": "./dist/messages.d.ts",
@@ -43,9 +87,53 @@
 				"types": "./dist/index.d.ts",
 				"default": "./dist/index.js"
 			},
-			"./vite": {
-				"types": "./dist/vite.d.ts",
-				"default": "./dist/vite.js"
+			"./defaults": {
+				"types": "./dist/defaults.d.ts",
+				"default": "./dist/defaults.js"
+			},
+			"./edge": {
+				"types": "./dist/edge/index.d.ts",
+				"default": "./dist/edge/index.js"
+			},
+			"./testing": {
+				"types": "./dist/testing/index.d.ts",
+				"default": "./dist/testing/index.js"
+			},
+			"./valkey": {
+				"types": "./dist/backends/valkey.d.ts",
+				"default": "./dist/backends/valkey.js"
+			},
+			"./upstash": {
+				"types": "./dist/backends/upstash.d.ts",
+				"default": "./dist/backends/upstash.js"
+			},
+			"./cloudflare-kv": {
+				"types": "./dist/backends/cloudflare-kv.d.ts",
+				"default": "./dist/backends/cloudflare-kv.js"
+			},
+			"./akamai": {
+				"types": "./dist/targets/akamai.d.ts",
+				"default": "./dist/targets/akamai.js"
+			},
+			"./cloudflare": {
+				"types": "./dist/targets/cloudflare.d.ts",
+				"default": "./dist/targets/cloudflare.js"
+			},
+			"./cloudfront": {
+				"types": "./dist/targets/cloudfront.d.ts",
+				"default": "./dist/targets/cloudfront.js"
+			},
+			"./edge/cloudflare": {
+				"types": "./dist/edge/cloudflare.d.ts",
+				"default": "./dist/edge/cloudflare.js"
+			},
+			"./edge/akamai": {
+				"types": "./dist/edge/akamai.d.ts",
+				"default": "./dist/edge/akamai.js"
+			},
+			"./edge/cloudfront": {
+				"types": "./dist/edge/cloudfront.d.ts",
+				"default": "./dist/edge/cloudfront.js"
 			},
 			"./internal/messages": {
 				"types": "./dist/messages.d.ts",
@@ -57,7 +145,7 @@
 	"scripts": {
 		"build": "tsdown",
 		"prepublishOnly": "pnpm run build",
-		"check": "tsrs -p . && tsrs -p test && tsrs -p e2e && vitest run",
+		"check": "tsrs -p . && tsrs -p test && vitest run",
 		"test": "vitest run",
 		"e2e": "playwright test"
 	},
@@ -82,8 +170,18 @@
 		"vitest": "catalog:"
 	},
 	"peerDependencies": {
-		"@ogygia/compiler": "workspace:^",
 		"@ogygia/core": "workspace:^",
-		"@sveltejs/kit": "catalog:peers"
+		"@sveltejs/kit": "catalog:peers",
+		"vitest": "catalog:peers"
+	},
+	"peerDependenciesMeta": {
+		"vitest": {
+			"optional": true
+		}
+	},
+	"ogygia": {
+		"routeConfig": [
+			"postrender"
+		]
 	}
 }

@@ -80,7 +80,7 @@ describe.skipIf(!built)('federation in the world', () => {
 			await world.go(tab, 'goto', '/cms/posts/1');
 			const doc = tab.page.mainFrame.document as unknown as Document;
 			expect(doc.querySelector('[data-testid="cms-shell"]')).not.toBeNull();
-			expect(doc.querySelector('[data-testid="cms-greeting"]')?.textContent).toBe('salut puru');
+			expect(doc.querySelector('[data-testid="cms-greeting"]')?.textContent).toBe('salut demo');
 		} finally {
 			await world.end();
 		}

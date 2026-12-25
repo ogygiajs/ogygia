@@ -69,12 +69,18 @@ import {
 	render_page_version
 } from './server/render-page.ts';
 import { set_source_recorder } from './source.ts';
-import { building, dev } from '$app/env';
+import { building, dev, version } from '$app/env';
+import { app_stores, set_store_build } from './server/app-stores.ts';
 import { kit_asset, set_asset_request_reader } from './kit-paths.ts';
 import { sign, verify, secret_has_min_entropy, MIN_SECRET_BYTES } from './server/hmac.ts';
 import { note_cache_control } from './server/cache-control.ts';
 import { app_lifetime, server_delta_on } from './server/region-endpoint.ts';
-import { install_server_rules, note_kit_asset, note_region_answer } from './server/rules.ts';
+import {
+	install_server_rules,
+	note_answer,
+	note_kit_asset,
+	note_region_answer
+} from './server/rules.ts';
 import { ref_names, set_ref_names_reader, type RefNames } from './ref.ts';
 import type { RequestContext } from './plugin/index.ts';
 import { current_facts, facts_of, set_current_request, type RequestFacts } from './plugin/facts.ts';
@@ -82,10 +88,25 @@ import {
 	around,
 	end_request,
 	html_pass,
+	LivePlugins,
+	make_app,
 	request_contexts,
-	start_app_plugins
+	start_app_plugins,
+	type AppSigner,
+	type LivePlugin
 } from './plugin/server.ts';
-import type { HtmlPass } from './plugin/index.ts';
+import type { HtmlPass, PostrenderPlugin } from './plugin/index.ts';
+import { OwnerRegistry, owner_of, type VaryOwnerHandle, type VidMint } from './plugin/owners.ts';
+import {
+	answer,
+	browser_owner,
+	DEFAULT_VID,
+	install_model,
+	KIT_DEFAULT,
+	note_event,
+	type Visitor,
+	type VisitorEvent
+} from './server/request-model.ts';
 import { end_request_scope, own_response, request_scope } from './plugin/request-scope.ts';
 import { CookieCarry } from './server/cookie-carry.ts';
 import { SnippetRender } from './snippet-render.ts';
@@ -361,7 +382,11 @@ set_current_request(() => live_event()?.request);
 set_source_recorder((tag) => {
 	current_facts()?.sources?.push(tag);
 });
-set_page_route_config(route_config);
+const route_config_keys_the_build_read =
+	typeof __OGYGIA_ROUTE_CONFIG_KEYS__ !== 'undefined'
+		? __OGYGIA_ROUTE_CONFIG_KEYS__.split(',').filter(Boolean)
+		: undefined;
+set_page_route_config(route_config, route_config_keys_the_build_read);
 // PLUGINS (listed beside `ogygia()`): each one's server half, live — its app made, its shared hooks
 // registered, its `setup` run — once, when this module loads. A run of this module again (dev) makes
 // the plugins of the run before leave first.
@@ -374,7 +399,7 @@ const hole_budgets = shared<WeakMap<Request, Pick<OgygiaHandle, 'charge_hole'>>>
 	version: 1,
 	make: () => new WeakMap()
 });
-const plugins = start_app_plugins(server_plugins, {
+const signer: AppSigner = {
 	sign: (message) => sign(signing_key().secret, message),
 	verify: (message, signature) => verify(signing_key().secret, message, signature),
 	fingerprint: () => signing_key().fp,
@@ -386,7 +411,8 @@ const plugins = start_app_plugins(server_plugins, {
 			? served_by.charge_hole(event, step)
 			: region_response('Too Many Requests', { status: 429 });
 	}
-});
+};
+const plugins = start_app_plugins(server_plugins, signer, building);
 // DEVTOOLS: per-request event buffers, keyed off the request bag by a side WeakMap so RequestBag stays
 // pristine (and free) when devtools is off. GC'd with the bag; never a global ring (which would mix
 // concurrent SSR requests). Unreferenced ⇒ tree-shaken when the gate is off.
@@ -451,17 +477,21 @@ function csr_page_of(
 
 /** `inner` with the request's owner around it: made before `inner` runs, ended with its response
  *  (or at once when it throws). */
-function owned(inner: Handle): Handle {
+function owned(inner: Handle, first_use: () => void): Handle {
 	return async (input) => {
 		const owner = request_scope(input.event.request);
+		first_use();
+		note_event(input.event);
 		CookieCarry.start(input.event);
 		let response: Response;
 		try {
 			response = await inner(input);
 		} catch (error) {
+			note_answer(input.event.request);
 			end_request_scope(owner);
 			throw error;
 		}
+		response = answer(input.event, response);
 		return CookieCarry.served(input.event, own_response(owner, response, input.event.request));
 	};
 }
@@ -477,6 +507,9 @@ class OgygiaHandle {
 	readonly #handoff_said = say({ max: 2 });
 	readonly #islands: IslandsEndpoint | null;
 	readonly #unbuilt_said = say({ max: 1 });
+	readonly #plugins: readonly LivePlugin[];
+	readonly #store_at: number;
+	readonly #registry: OwnerRegistry;
 
 	#check_handoff(): void {
 		const p = handoff_problem();
@@ -514,6 +547,54 @@ class OgygiaHandle {
 			throw new OgygiaError('handle_secret_too_short', { min: MIN_SECRET_BYTES });
 		}
 		configure_signing_secret(options.secret);
+		const store = options.postrender;
+		const live = store
+			? new LivePlugins(
+					[{ name: store.name ?? 'postrender', options: undefined, server: store }],
+					signer,
+					building
+				)
+			: null;
+		this.#plugins = live === null ? plugins : [...plugins, ...live.plugins];
+		this.#store_at = live === null ? -1 : this.#plugins.length - 1;
+		set_store_build(version);
+		const owners = (options.vary?.owners ?? []).map((handle) => {
+			const owner = owner_of(handle);
+			if (owner === undefined)
+				throw new OgygiaError('vary_owner_unknown', { prefix: handle.prefix });
+			return owner;
+		});
+		this.#registry = new OwnerRegistry({
+			cookies: options.vary?.cookies,
+			headers: options.vary?.headers,
+			query: options.vary?.query,
+			inert: options.vary?.inert,
+			owners: [...owners, ...(store?.owners ?? [])],
+			browser: browser_owner(),
+			opted:
+				options.vary !== undefined ||
+				store !== undefined ||
+				options.visitor !== undefined ||
+				options.vid !== undefined
+		});
+		install_model({
+			registry: this.#registry,
+			visitor: options.visitor,
+			vid: options.vid ?? DEFAULT_VID,
+			secure: !dev,
+			leave: live === null ? undefined : () => live.leave()
+		});
+		this.#handle = owned(
+			around(this.#plugins, (input) => this.#core(input)),
+			() => this.#registry.wire((owner) => make_app(owner.prefix, undefined, signer, building))
+		);
+		this.handle =
+			this.#plugins.length === 0
+				? this.#handle
+				: (input) => {
+						hole_budgets.set(input.event.request, this);
+						return this.#handle(input);
+					};
 		// MPA mode's Speculation Rules leave this endpoint out (one string, built once)
 		this.#speculation_rules = router_enabled ? '' : mpaSpeculationRules(this.#endpoint);
 		this.render_rate = new RateLimiter({
@@ -531,7 +612,7 @@ class OgygiaHandle {
 						probe_rate: this.probe_rate,
 						render_rate: this.render_rate,
 						render_over: (ip) => this.#render_over(ip),
-						pass: (event) => html_pass(plugins, event),
+						pass: (event) => html_pass(this.#plugins, event),
 						reads_page_data: hole_reads_page_data,
 						page_keys: hole_page_keys
 					})
@@ -560,15 +641,9 @@ class OgygiaHandle {
 	// THE REQUEST'S OWNER (plugin/request-scope.ts) is made here, outermost, so every plugin's hook
 	// and the core run under it, and ends with the response (its body read or cancelled) or when the
 	// visitor leaves, whichever is first.
-	readonly #handle: Handle = owned(around(plugins, (input) => this.#core(input)));
+	readonly #handle: Handle;
 	// (whose budgets a plugin's signed hole in this request pays, `charge_hole`; no plugins, no hole)
-	handle: Handle =
-		plugins.length === 0
-			? this.#handle
-			: (input) => {
-					hole_budgets.set(input.event.request, this);
-					return this.#handle(input);
-				};
+	readonly handle: Handle;
 
 	/** A plugin's signed hole (plugin/capability.ts `open`) pays this handle's region budgets, in
 	 *  the region hole's order: `probe` before any HMAC, `render` once the signature checks. */
@@ -598,6 +673,7 @@ class OgygiaHandle {
 		// (flags drain exposures: the serverless-safe tail). No plugins: straight through, no wrapper.
 		if (!dev_server()) this.#check_handoff();
 		const facts = facts_of(event.request);
+		const plugins = this.#plugins;
 		if (plugins.length === 0) return this.#route(event, resolve, path, NO_CTXS, facts);
 		const ctxs = request_contexts(plugins, event, path, facts, (endpoint) =>
 			this.#render_hole(endpoint, event)
@@ -669,7 +745,7 @@ class OgygiaHandle {
 			facts.private = devtools_personal;
 			// (the app's own pass renders a router-fetched page as an ANSWER — every host planned,
 			// `#pass_document` — a form a store keyed by path does not hold)
-			const pass = html_pass(plugins, event);
+			const pass = html_pass(this.#plugins, event);
 			facts.answerForm = (!!pass || server_delta_on()) && router_fetched(event);
 			// Flicker fix: on csr=false pages Kit resolves top-level `await query()` calls during
 			// SSR (populating the internal request store's `remote.implicit`) but only serializes
@@ -715,7 +791,7 @@ class OgygiaHandle {
 			// PLUGINS, `page` stage: before Kit renders (a stored copy answers here — Kit, loads and
 			// Svelte never run; a plugin that may store this render says so in `facts.storable`).
 			for (let i = 0; i < ctxs.length; i++) {
-				const answer = await plugins[i].def.page?.(ctxs[i]);
+				const answer = await this.#plugins[i].def.page?.(ctxs[i]);
 				if (answer) return answer;
 			}
 			// HOLES OUTLIVE A CACHED DOCUMENT: note the `cache-control` a load sets, so a hole minted
@@ -791,9 +867,27 @@ class OgygiaHandle {
 			// plugin sees the one before it left (a plugin may store it and send its copy instead). A
 			// replaced response is final: it goes out as the plugins left it.
 			if (bag.deferred && bag.deferred.length) facts.streamed = true;
-			let out = response;
+			// @why Kit stamps every remote answer `private, no-store` and a remote function cannot set headers, so that stamp is not the app's word (test: test/request-model-handle.test.ts › a remote call's Kit no-store stamp does not refuse a page store's grant)
+			facts.appCacheControl = event.isRemoteRequest
+				? KIT_DEFAULT
+				: response.headers.get('cache-control');
+			const streamed_page = HAS & F_PAGE && bag.deferred !== null && bag.deferred.length > 0;
+			const page_store_gets_whole_stream = streamed_page && this.#store_at !== -1;
+			const first = page_store_gets_whole_stream
+				? stream_page_deferred(
+						request_scope(event.request),
+						response,
+						bag.deferred!,
+						bag.defer_next_id,
+						bag.seed_reducers ?? undefined,
+						event.url.pathname,
+						facts
+					)
+				: response;
+			let out = first;
 			for (let i = 0; i < ctxs.length; i++)
-				out = (await plugins[i].def.response?.(ctxs[i], out)) ?? out;
+				out = (await this.#plugins[i].def.response?.(ctxs[i], out)) ?? out;
+			if (streamed_page) app_stores().headers_left(event.request);
 			if (out !== response) return out;
 			// Stream captured `$page.data` promises into islands (csr=false, real browser load). The doc
 			// — with the pending seed + resolve-global bootstrap — is fully built now (transformPageChunk
@@ -825,12 +919,22 @@ class OgygiaHandle {
 		// of signed region calls and flush each as an out-of-order frame in one response.
 		const islands = this.#islands;
 		if (!islands) return this.#unbuilt();
-		const answer =
-			event.request.method.toUpperCase() === 'POST'
-				? await islands.render_batch(event)
-				: await islands.render_region(event);
+		const post = event.request.method.toUpperCase() === 'POST';
+		const at = post ? -1 : this.#store_at;
+		const store = at === -1 ? null : this.#plugins[at]!.def;
+		if (store !== null) {
+			if (islands.sealed(event)) facts.private = true;
+			const stored = await store.page?.(ctxs[at]!);
+			if (stored) return stored;
+		}
+		const answer = post
+			? await islands.render_batch(event)
+			: CookieCarry.send(event, await islands.render_region(event));
 		note_region_answer(event.url.pathname, answer, event.url.searchParams.has('smax'));
-		return answer;
+		if (store === null) return answer;
+		const cc = answer.headers.get('cache-control');
+		facts.appCacheControl = cc === 'no-store' ? null : cc;
+		return (await store.response?.(ctxs[at]!, answer)) ?? answer;
 	}
 
 	async #pass_document(
@@ -1096,7 +1200,7 @@ class OgygiaHandle {
 		if (!seed) {
 			const memo = bag!.measure_memo;
 			if (analyze(page_snap.data, memo).thenable || analyze(page_snap.form ?? null, memo).thenable)
-				bag!.facts.reads.visitor('streamed load (promise in page data)');
+				bag!.facts.reads.vary('streamed load (promise in page data)');
 			if (tail_html) scripts.push(tail_html);
 		}
 		const page_payload = seed?.payload ?? null;
@@ -1289,6 +1393,30 @@ export interface OgygiaHandleOptions {
 	 * pages or your islands endpoint needs the same secret.
 	 */
 	secret?: string;
+	/** Who the request is. Called once per request chain, sync, unobserved. For a public hole's
+	 *  stranger render, nobody. App code reads it with `visitor(event)`. */
+	visitor?: (event: VisitorEvent) => Visitor | null | undefined;
+	/** What renders may vary on, beyond the visitor. `cookies`/`headers`: request inputs keyed by
+	 *  their value and carried by themselves; `owners`: plugin vary owners. A cookie or header that
+	 *  `vary.cookies` or `vary.headers` does not list varies per visitor, as before. */
+	vary?: {
+		readonly cookies?: readonly string[];
+		readonly headers?: readonly string[];
+		/** Search parameters that are part of the stored resource: the page store's resource id is
+		 *  the path plus these, canonical and sorted. They are not varies. A request with an unlisted
+		 *  parameter is not stored, as before. */
+		readonly query?: readonly string[];
+		readonly owners?: readonly VaryOwnerHandle[];
+		/** Cookies that are neither credentials nor varies (analytics, consent): the app asserts the
+		 *  render never depends on them. An observed read of one is said (`inert_cookie_read`).
+		 *  Trailing `*` = prefix. */
+		readonly inert?: readonly string[];
+	};
+	/** The page store: `@ogygia/postrender`'s `postrender(…)`. */
+	postrender?: PostrenderPlugin;
+	/** How the browser id (`og-vid`) is minted, when a vary owner asks for one. Default: 400 days,
+	 *  no consent cookie. */
+	vid?: VidMint;
 }
 
 /**
@@ -1311,6 +1439,12 @@ export interface OgygiaHandleOptions {
 export { ogygiaServerTransport as transport } from './server/transport.ts';
 // `document()` — render a held region into a complete ogygia document (a `Response`). Server-only.
 export { document, type DocumentOptions } from './document.ts';
+export { app_visitor as visitor } from './server/request-model.ts';
+export type { Visitor, VisitorEvent } from './server/request-model.ts';
+export type { VaryOwnerHandle, VidMint } from './plugin/owners.ts';
+export { READ, readable, type Readable } from './readable.ts';
+/** The options of {@link handle}. */
+export type HandleOptions = OgygiaHandleOptions;
 export function handle(options: OgygiaHandleOptions = {}): Handle {
 	const instance = new OgygiaHandle(options);
 	return (args) => instance.handle(args);

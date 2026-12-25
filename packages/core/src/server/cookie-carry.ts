@@ -140,17 +140,6 @@ function set_cookies_of(headers: Headers): string[] {
 	return header ? split_set_cookie(header) : [];
 }
 
-const AFTER_RESPONSE = 'Cannot use `cookies.set(...)` after the response has been generated';
-
-/** Whether `error` is a cookie write refused because the answer that would carry it had left:
- *  ogygia's `cookie_after_answer`, or Kit's own after-response guard. */
-export function refused_after_answer(error: unknown): boolean {
-	if (!(error instanceof Error)) return false;
-	if ((error as { code?: unknown }).code === 'cookie_after_answer') return true;
-	// @why Kit's after-response guard throws a plain Error with only this message (test: packages/router/test/router-hook-order.test.ts › inside resolve, from a catch-all, renders with its id past Kit’s after-response guard)
-	return error.message === AFTER_RESPONSE;
-}
-
 /**
  * The cookies a request sets, for an answer built outside Kit's `resolve`. Kit adds them to the
  * answers `resolve` builds (and to its own thrown redirects); a plugin that answers from the hook
@@ -205,6 +194,13 @@ export class CookieCarry {
 				answer.catch(() => {});
 				return answer;
 			};
+	}
+
+	/** How many cookie writes `event`'s request has recorded so far (0 when nothing records them):
+	 *  a render that adds one is that visitor's, and is never kept for another call. */
+	static writes(event: unknown): number {
+		const cookies = (event as { cookies?: Cookies } | null)?.cookies;
+		return cookies ? (records.get(cookies)?.length ?? 0) : 0;
 	}
 
 	/** Marks `res` as the app's own answer to `event`, when `event` is a sub-request Kit's fetch
@@ -263,13 +259,5 @@ export class CookieCarry {
 				);
 		}
 		return out;
-	}
-}
-
-/** Says, in dev, that a new visitor id could not be stored in its cookie (the answer that would
- *  carry it had left): the id still serves this render. */
-export function visitor_not_saved(cookie: string, cause: unknown): void {
-	if (RULES) {
-		warn('visitor_not_saved', { cookie }, cause);
 	}
 }

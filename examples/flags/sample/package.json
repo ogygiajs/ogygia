@@ -1,0 +1,33 @@
+{
+	"name": "flags-example-sample",
+	"version": "0.0.0",
+	"private": true,
+	"description": "@ogygia/flags wired end to end: declared flags, the handle, reads in a load, a server island and the router, and an app test.",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev --port 3141",
+		"build": "vite build",
+		"preview": "vite preview --port 3141",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsrs -p e2e && vitest run",
+		"test": "vitest run",
+		"e2e": "playwright test"
+	},
+	"dependencies": {
+		"@ogygia/flags": "workspace:*",
+		"@ogygia/router": "workspace:*",
+		"ogygia": "workspace:*"
+	},
+	"devDependencies": {
+		"@ogygia/tooling": "workspace:*",
+		"@playwright/test": "catalog:",
+		"@sveltejs/adapter-node": "catalog:",
+		"@sveltejs/kit": "catalog:",
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"tsrs": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	}
+}

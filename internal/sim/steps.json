@@ -17,11 +17,6 @@
 				"app": "palaestra",
 				"plan": "internal/sim/sweep-plans/palaestra-form-restore.json",
 				"reaches": ["form-restore: idle -> open", "form-restore: open -> idle"]
-			},
-			{
-				"app": "palaestra",
-				"plan": "internal/sim/sweep-plans/palaestra-render-kept-gone.json",
-				"reaches": ["render cache: flying -> kept", "render cache: kept -> gone"]
 			}
 		]
 	},
@@ -49,14 +44,8 @@
 		"devalue: kept -> gone",
 		"document painted: flying -> gone",
 		"document painted: flying -> kept",
-		"federation peer documents: flying -> gone",
-		"federation peer documents: flying -> kept",
-		"federation peer documents: kept -> flying",
-		"federation peer documents: kept -> gone",
 		"federation thaws applied: flying -> gone",
 		"federation thaws applied: flying -> kept",
-		"flags exposures: buffering -> idle",
-		"flags exposures: idle -> buffering",
 		"form-restore: idle -> open",
 		"form-restore: open -> idle",
 		"frame-part: promised -> landed",
@@ -130,10 +119,6 @@
 		"page facts: flying -> gone",
 		"page facts: flying -> kept",
 		"page facts: kept -> gone",
-		"postrender flight: flying -> gone",
-		"postrender store: failing -> failing",
-		"postrender store: failing -> ok",
-		"postrender store: ok -> failing",
 		"region request: charged -> rendering",
 		"region request: prechecked -> probed",
 		"region request: probed -> refused",
@@ -153,9 +138,6 @@
 		"region-paint: painting -> painting",
 		"region-sheet: loading -> failed",
 		"region-sheet: loading -> loaded",
-		"render cache: flying -> gone",
-		"render cache: flying -> kept",
-		"render cache: kept -> gone",
 		"router load: flying -> gone",
 		"router load: flying -> kept",
 		"router load: kept -> gone",
@@ -608,6 +590,240 @@
 			"reason": "new with #2807: the sim's fake browser has no guard that cancels a Back or Forward, and no entries from before the router, so it takes only the plain steps; a browser test walks every one",
 			"test": "packages/core/test/browser/router-history-guard.test.ts",
 			"name": "with no Navigation API, Backs and Forwards over entries from before the router take every step of the history place, and the page’s entry is never one of those"
+		},
+		{
+			"step": "answer: open -> answered",
+			"reason": "new on this branch and not yet swept: the sweep's servers may take it (a sweep with --write moves it to reached); until then a real test holds it",
+			"test": "packages/core/test/request-model.test.ts",
+			"name": "a vary the same for every request leaves the app headers, and a grant of it is public, capped at its changesAt"
+		},
+		{
+			"step": "vary ticket: rendering -> committing",
+			"reason": "new on this branch and not yet swept: the sweep's servers may take it (a sweep with --write moves it to reached); until then a real test holds it",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a request that misses, renders and stores is followed by hits"
+		},
+		{
+			"step": "vary ticket: committing -> ended",
+			"reason": "new on this branch and not yet swept: the sweep's servers may take it (a sweep with --write moves it to reached); until then a real test holds it",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a request that misses, renders and stores is followed by hits"
+		},
+		{
+			"step": "vary ticket: rendering -> ended",
+			"reason": "new on this branch and not yet swept: the sweep's servers may take it (a sweep with --write moves it to reached); until then a real test holds it",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a left stream is a cut render and is never stored"
+		},
+		{
+			"step": "vary walks: flying -> gone",
+			"reason": "new on this branch and not yet swept: the sweep's servers may take it (a sweep with --write moves it to reached); until then a real test holds it",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a request that misses, renders and stores is followed by hits"
+		},
+		{
+			"step": "postrender kvs publisher: idle -> has",
+			"reason": "the CloudFront KVS publisher: the sweep's apps run no edge target, only an origin memory store",
+			"test": "packages/postrender/test/comments-b-kvs.test.ts",
+			"name": "a deploy publishes the new build’s nodes before it moves the pointer"
+		},
+		{
+			"step": "postrender kvs publisher: has -> sending",
+			"reason": "the CloudFront KVS publisher: the sweep's apps run no edge target, only an origin memory store",
+			"test": "packages/postrender/test/comments-b-kvs.test.ts",
+			"name": "a deploy publishes the new build’s nodes before it moves the pointer"
+		},
+		{
+			"step": "postrender kvs publisher: has -> idle",
+			"reason": "the CloudFront KVS publisher: the sweep's apps run no edge target, only an origin memory store",
+			"test": "packages/postrender/test/comments-b-kvs.test.ts",
+			"name": "a deploy publishes the new build’s nodes before it moves the pointer"
+		},
+		{
+			"step": "postrender kvs publisher: sending -> has",
+			"reason": "the CloudFront KVS publisher: the sweep's apps run no edge target, only an origin memory store",
+			"test": "packages/postrender/test/comments-b-kvs.test.ts",
+			"name": "a deploy publishes the new build’s nodes before it moves the pointer"
+		},
+		{
+			"step": "postrender kvs publisher: sending -> idle",
+			"reason": "the CloudFront KVS publisher: the sweep's apps run no edge target, only an origin memory store",
+			"test": "packages/postrender/test/comments-b-kvs.test.ts",
+			"name": "with too little of its lease left for an attempt, lets the lease go and takes it again before it sends"
+		},
+		{
+			"step": "postrender deploy check: flying -> kept",
+			"reason": "new on this branch and not yet swept: a deploy check runs when a server first meets the page store, which the sweep's postrender apps may take (a sweep with --write moves it to reached); a real test holds it",
+			"test": "packages/postrender/test/deploy.test.ts",
+			"name": "a first deploy finds no build before, and moves the edges and the marker"
+		},
+		{
+			"step": "postrender deploy check: flying -> gone",
+			"reason": "a check whose answer is not kept, as a full cache keeps none: only the buggify point flights.not-kept takes it, which a sweep fires only by luck",
+			"test": "packages/postrender/test/deploy.test.ts",
+			"name": "a check whose answer was not kept runs again on the next ask and answers the same build, evicting nothing twice"
+		},
+		{
+			"step": "postrender deploy check: kept -> gone",
+			"reason": "a failed check's answer kept for DEPLOY_RETRY_MS runs out and the check runs again: the sweep's stores never fail a deploy check",
+			"test": "packages/postrender/test/deploy.test.ts",
+			"name": "a check tried again after it read the marker never writes over a build moved since (#2855)"
+		},
+		{
+			"step": "postrender refresh lease: flying -> gone",
+			"reason": "a background refresh of a stale stored page: the sweep's postrender apps keep pages with no swr window, so none is refreshed in the background",
+			"test": "packages/postrender/test/postrender.test.ts",
+			"name": "a page past its ttl inside swr is served stale and refreshed once"
+		},
+		{
+			"step": "flags exposure buffer: idle -> buffering",
+			"reason": "server-only: of the sweep's apps only the flagged generated ones wire flags, one kill switch read per load with a track sink, new on this branch and not yet swept (a sweep with --write moves it to reached if they take it); a real test holds it",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a prefetch view is flagged, a history refetch is no view"
+		},
+		{
+			"step": "flags exposure buffer: buffering -> idle",
+			"reason": "server-only: of the sweep's apps only the flagged generated ones wire flags, one kill switch read per load with a track sink, new on this branch and not yet swept (a sweep with --write moves it to reached if they take it); a real test holds it",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "exposures are still sent after the handle is made again, as a dev reload of the hooks does"
+		},
+		{
+			"step": "flags session: open -> answered",
+			"reason": "server-only: of the sweep's apps only the flagged generated ones wire flags, one kill switch read per load with a track sink, new on this branch and not yet swept (a sweep with --write moves it to reached if they take it); a real test holds it",
+			"test": "packages/flags/test/header.test.ts",
+			"name": "a forced variant (a per-visitor read) is listed with the variant it answered"
+		},
+		{
+			"step": "flags session: open -> ended",
+			"reason": "server-only, a chain in a public hole's render: the sweep's flagged generated apps read their flag in a page load only",
+			"test": "packages/flags/test/public-hole.test.ts",
+			"name": "an adapter reading cookies or its event in a public hole's render sees none of the visitor's"
+		},
+		{
+			"step": "flags session: answered -> ended",
+			"reason": "server-only: of the sweep's apps only the flagged generated ones wire flags, one kill switch read per load with a track sink, new on this branch and not yet swept (a sweep with --write moves it to reached if they take it); a real test holds it",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a declaring module that throws settles the members load, and a read still decides"
+		},
+		{
+			"step": "flags budget: unset -> running",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "reads in one tick make one call per non-local adapter"
+		},
+		{
+			"step": "flags budget: running -> spent",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "once the budget is spent, later non-local asks are skipped; local ones still answer"
+		},
+		{
+			"step": "flags budget: running -> cleared",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/formal-batch-ask.test.ts",
+			"name": "a real session takes every step of the design BatchAsk at the rig’s sizes, compared with the design after each"
+		},
+		{
+			"step": "flags batch: collecting -> asking",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "reads in one tick make one call per non-local adapter"
+		},
+		{
+			"step": "flags batch: asking -> answered",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "reads in one tick make one call per non-local adapter"
+		},
+		{
+			"step": "flags members: flying -> kept",
+			"reason": "server-only: of the sweep's apps only the flagged generated ones wire flags, one kill switch read per load with a track sink, new on this branch and not yet swept (a sweep with --write moves it to reached if they take it); a real test holds it",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a declaring module that throws settles the members load, and a read still decides"
+		},
+		{
+			"step": "flags members: flying -> gone",
+			"reason": "server-only, a members load still incomplete at its bound: the sweep's flagged generated apps declare no module that stays out",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a session decides every read under the members load it started, and the next session loads again"
+		},
+		{
+			"step": "flags members: kept -> gone",
+			"reason": "server-only, a flags instance closed with its members load kept (its defining module's run ends, as a dev reload does): the sweep's servers never close one",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "an instance closed with its members load kept lets the load go, and a members ask after that settles as incomplete"
+		},
+		{
+			"step": "flags memo: flying -> kept",
+			"reason": "server-only: of the sweep's apps only the flagged generated ones wire flags, one kill switch read per load with a track sink, new on this branch and not yet swept (a sweep with --write moves it to reached if they take it); a real test holds it",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "a rule that does not read the clock says nothing"
+		},
+		{
+			"step": "flags memo: flying -> gone",
+			"reason": "server-only, a chain that ends while that load is still out: the sweep's flagged generated apps read one kill switch with no context adapter or stuck members module, so they take it only by luck of timing if at all",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "a chain that ends while its traits and an io.once are loading answers its read from the floor and never waits for them"
+		},
+		{
+			"step": "flags memo: kept -> gone",
+			"reason": "server-only: of the sweep's apps only the flagged generated ones wire flags, one kill switch read per load with a track sink, new on this branch and not yet swept (a sweep with --write moves it to reached if they take it); a real test holds it",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a declaring module that throws settles the members load, and a read still decides"
+		},
+		{
+			"step": "flags session members: flying -> kept",
+			"reason": "server-only: of the sweep's apps only the flagged generated ones wire flags, one kill switch read per load with a track sink, new on this branch and not yet swept (a sweep with --write moves it to reached if they take it); a real test holds it",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "a rule that does not read the clock says nothing"
+		},
+		{
+			"step": "flags session members: flying -> gone",
+			"reason": "server-only, a chain that ends while that load is still out: the sweep's flagged generated apps read one kill switch with no context adapter or stuck members module, so they take it only by luck of timing if at all",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a session that ends while its members load is out decides its read at once, and the load runs on for the next session"
+		},
+		{
+			"step": "flags session members: kept -> gone",
+			"reason": "server-only: of the sweep's apps only the flagged generated ones wire flags, one kill switch read per load with a track sink, new on this branch and not yet swept (a sweep with --write moves it to reached if they take it); a real test holds it",
+			"test": "packages/flags/test/members.test.ts",
+			"name": "a declaring module that throws settles the members load, and a read still decides"
+		},
+		{
+			"step": "flags traits: flying -> kept",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/pipeline.test.ts",
+			"name": "a rule over traits decides; nothing is written for a non-sticky flag"
+		},
+		{
+			"step": "flags traits: flying -> gone",
+			"reason": "server-only, a chain that ends while that load is still out: the sweep's flagged generated apps read one kill switch with no context adapter or stuck members module, so they take it only by luck of timing if at all",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "a chain that ends while its traits and an io.once are loading answers its read from the floor and never waits for them"
+		},
+		{
+			"step": "flags traits: kept -> gone",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "two adapters of one chain that ask io.once for one key run its work once, and the next chain runs it again"
+		},
+		{
+			"step": "flags io.once: flying -> kept",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "two adapters of one chain that ask io.once for one key run its work once, and the next chain runs it again"
+		},
+		{
+			"step": "flags io.once: flying -> gone",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "a chain that ends while its traits and an io.once are loading answers its read from the floor and never waits for them"
+		},
+		{
+			"step": "flags io.once: kept -> gone",
+			"reason": "server-only: the sweep's flagged generated apps read one kill switch with a track sink and no deciding, remote or context adapter, so they never take it",
+			"test": "packages/flags/test/adapter-io.test.ts",
+			"name": "two adapters of one chain that ask io.once for one key run its work once, and the next chain runs it again"
 		}
 	],
 	"dead": []

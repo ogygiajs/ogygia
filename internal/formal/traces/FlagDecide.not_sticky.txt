@@ -1,132 +1,97 @@
-FlagDecide, with the planted bug not_sticky: a visitor's bucket depends on the request, so the same visitor lands in another variant on a later request
+FlagDecide, with the planted bug not_sticky: a visitor's split depends on the request, so the same visitor lands in another variant on a later chain
 It breaks Sticky.
 
 1. It starts.
      phase = "idle"
+     wrote = "none"
      reads = 0
-     second = "none"
-     said = <<>>
+     jar = [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
      sentv = "none"
      who = "none"
-     streaks = 0
+     viewed = FALSE
      ovr = "none"
-     recorded = "none"
-     open = FALSE
+     noted = 0
      asks = 0
+     valued = 0
      car = "none"
-     gates = 0
-     early = FALSE
-     prior = <<"none", "none">>
-     map = "unset"
-     anyearly = FALSE
+     kept = "none"
+     prior = [v |-> "none", who |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
+     ent = "none"
      sent = 0
-     unprimed = 0
-     marks = 0
+     past = FALSE
      got = "none"
+     waiting = FALSE
+     spent = FALSE
+     loaded = FALSE
      started = 0
-     held = FALSE
-     memo = "none"
+     memo = [v |-> "none", by |-> "none"]
      timer = "none"
      call = "none"
+     outside = FALSE
+     hold = FALSE
 2. Starts.
      phase: "idle"
-       -> "new"
+       -> "open"
+     spent: FALSE
+       -> TRUE
      started: 0
        -> 1
-3. Primes.
-     phase: "new"
-       -> "priming"
-     asks: 0
-       -> 1
-     map: "unset"
-       -> "priming"
-     timer: "none"
-       -> "set"
-     call: "none"
-       -> "out"
-4. Owed by.
-     phase: "priming"
-       -> "primed"
-     map: "priming"
-       -> "empty"
-     timer: "set"
-       -> "cleared"
-     call: "out"
-       -> "ended"
-5. Reads.
+3. First read.
      reads: 0
        -> 1
-     sentv: "none"
-       -> "control"
      who: "none"
-       -> "vc"
-     recorded: "none"
-       -> "control"
-     gates: 0
+       -> "k1"
+     noted: 0
        -> 1
-     sent: 0
-       -> 1
-     marks: 0
+     valued: 0
        -> 1
      got: "none"
-       -> "control"
-     memo: "none"
-       -> "control"
+       -> "treat"
+     memo: [v |-> "none", by |-> "none"]
+       -> [v |-> "treat", by |-> "weights"]
+4. Answers.
+     phase: "open"
+       -> "answered"
+     wrote: "none"
+       -> "treat"
+     jar: [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
+       -> [k1 |-> "treat", k2 |-> "none", nobody |-> "none"]
+     prior: [v |-> "none", who |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
+       -> [v |-> "treat", who |-> "k1", world |-> <<FALSE, FALSE, FALSE>>]
+5. Changes.
+     phase: "answered"
+       -> "idle"
+     jar: [k1 |-> "treat", k2 |-> "none", nobody |-> "none"]
+       -> [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
 6. Starts.
-     phase: "primed"
-       -> "new"
+     phase: "idle"
+       -> "open"
+     wrote: "treat"
+       -> "none"
      reads: 1
        -> 0
-     sentv: "control"
+     who: "k1"
        -> "none"
-     who: "vc"
-       -> "none"
-     recorded: "control"
-       -> "none"
-     asks: 1
+     noted: 1
        -> 0
-     gates: 1
+     valued: 1
        -> 0
-     prior: <<"none", "none">>
-       -> <<"vc", "control">>
-     map: "empty"
-       -> "unset"
-     sent: 1
-       -> 0
-     marks: 1
-       -> 0
-     got: "control"
+     got: "treat"
        -> "none"
      started: 1
        -> 2
-     memo: "control"
-       -> "none"
-     timer: "cleared"
-       -> "none"
-     call: "ended"
-       -> "none"
-7. Reads.
+     memo: [v |-> "treat", by |-> "weights"]
+       -> [v |-> "none", by |-> "none"]
+7. First read.
      reads: 0
        -> 1
-     sentv: "none"
-       -> "treat"
      who: "none"
-       -> "vc"
-     recorded: "none"
-       -> "treat"
-     gates: 0
+       -> "k1"
+     noted: 0
        -> 1
-     early: FALSE
-       -> TRUE
-     anyearly: FALSE
-       -> TRUE
-     sent: 0
-       -> 1
-     unprimed: 0
-       -> 1
-     marks: 0
+     valued: 0
        -> 1
      got: "none"
-       -> "treat"
-     memo: "none"
-       -> "treat"
+       -> "control"
+     memo: [v |-> "none", by |-> "none"]
+       -> [v |-> "control", by |-> "weights"]

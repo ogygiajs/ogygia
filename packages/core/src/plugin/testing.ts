@@ -15,6 +15,10 @@ export { route_config as routeConfig } from './routes.ts';
 export { clear_route_config as clearRouteConfig } from './routes.ts';
 /** Stand in for the compiler: the Kit pages' merged config (route id → key → value). */
 export { set_page_route_config as setPageRouteConfig } from './routes.ts';
+/** The answer path (`owned()`'s), run now on a response: once per request, as the handle runs it. */
+export { answer as answerNow } from '../server/request-model.ts';
+/** The hash of a vary's edge sources, as a proving edge returns it with its key. */
+export { source_hash as sourceHash } from '../server/vary-member.ts';
 
 const TEST_KEY = randomBytes(32);
 const TEST_KEY_FP = createHmac('sha256', TEST_KEY)

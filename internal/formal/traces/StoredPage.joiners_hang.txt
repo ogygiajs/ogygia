@@ -1,20 +1,28 @@
-StoredPage, with the planted bug joiners_hang: the requests that joined a render a clear ended keep waiting on it, instead of being let go to render the page again
+StoredPage, with the planted bug joiners_hang: a clear drops the flights but never lets their joiners go, so they wait on a render the clear stopped, instead of walking again
 It breaks LetGo.
 
 1. It starts.
      epoch = 0
+     wrote = <<FALSE, FALSE>>
+     node = FALSE
+     leaf = [a |-> -1, b |-> -1]
+     fence = 0
      snap = <<-1, -1>>
+     by = [a |-> 0, b |-> 0, root |-> 0]
      on = <<0, 0>>
+     w = <<"root", "root">>
      ph = <<"idle", "idle">>
      cleared = 0
+     pn = <<FALSE, FALSE>>
      ep = <<0, 0>>
-     fl = 0
-     kept = -1
-     stale = <<FALSE, FALSE>>
+     vec = <<"a", "a">>
+     pre = <<{}, {}>>
+     fl = [a |-> 0, b |-> 0, root |-> 0]
+     kept = [a |-> -1, b |-> -1]
+     st = <<0, 0>>
+     gv = <<TRUE, TRUE>>
      got = <<-1, -1>>
      cph = "idle"
-     via = <<"none", "none">>
-     held = -1
      tainted = <<FALSE, FALSE>>
      since = <<0, 0>>
      call = <<"none", "none">>
@@ -34,8 +42,8 @@ It breaks LetGo.
 5. Owed by.
      ph: <<"get", "get">>
        -> <<"render", "get">>
-     fl: 0
-       -> 1
+     fl: [a |-> 0, b |-> 0, root |-> 0]
+       -> [a |-> 0, b |-> 0, root |-> 1]
      call: <<"landed", "sent">>
        -> <<"none", "sent">>
 6. Owed by.
@@ -51,9 +59,9 @@ It breaks LetGo.
 8. Clear.
      epoch: 0
        -> 1
-     fl: 1
-       -> 0
-     stale: <<FALSE, FALSE>>
-       -> <<TRUE, FALSE>>
+     fence: 0
+       -> 1
+     fl: [a |-> 0, b |-> 0, root |-> 1]
+       -> [a |-> 0, b |-> 0, root |-> 0]
      cph: "idle"
        -> "sent"
