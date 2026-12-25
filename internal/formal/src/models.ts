@@ -42,7 +42,8 @@ interface Unrigged {
  * state graph at the rig's sizes (smaller than the model's), comparing what the code shows with the
  * design's state after each one (src/rigs.ts).
  *
- * - `sizes`: the rig's constants.
+ * - `sizes`: the rig's constants; `sizes_in_words`: the same in plain words, for FORMAL.md's rig
+ *   table (src/rig-table.ts writes the table from the models).
  * - `rests`: a state a walk may end in (nothing of the code's half done, so the next walk starts
  *   clean).
  * - `test`: the browser test that drives it, from the repository root; `apart`: the one that walks
@@ -58,6 +59,7 @@ interface Unrigged {
  */
 export interface Rig {
 	readonly sizes: Readonly<Record<string, string>>;
+	readonly sizes_in_words: string;
 	readonly rests: (s: Readonly<Record<string, unknown>>) => boolean;
 	readonly test: string;
 	readonly apart: string;
@@ -66,9 +68,8 @@ export interface Rig {
 	readonly hidden?: Readonly<Record<string, string>>;
 }
 
-/** No rig drives @ogygia/machine's code along this design yet (Queue, QueueRules, Outbox, OutboxRetries,
- *  Lock, Mailbox, MailboxWaits, Scope, ScopeHolds, Flights, FlightsRoom, FlightsWorld, Stage, World, Cache, CacheNotices, Registry,
- *  KeyedRegistry and Policy have one). */
+/** No rig drives @ogygia/machine's code along this design yet (the machine models with a `rig`
+ *  have one: FORMAL.md's rig table, written from them, lists each). */
 const MACHINE_UNRIGGED =
 	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
 
@@ -494,6 +495,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Cleanups: '{1, 2}' },
+			sizes_in_words: '4 scopes, 2 cleanups',
 			rests: (s) => (s.stack as unknown[]).length === 0,
 			test: 'packages/machine/test/formal-scope.node.test.ts',
 			apart: 'packages/machine/test/formal-scope-apart.node.test.ts',
@@ -575,6 +577,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Holds: '{1, 2, 3}', Tasks: '{1}' },
+			sizes_in_words: '1 scope, 3 holds, 1 task, 1 cleanup',
 			rests: (s) => s.phase === 'none',
 			test: 'packages/machine/test/formal-scope-holds.node.test.ts',
 			apart: 'packages/machine/test/formal-scope-holds-apart.node.test.ts',
@@ -723,6 +726,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Callers: '{"c1"}', MaxFlights: '2', Attempts: '2' },
+			sizes_in_words: '1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)',
 			bug_sizes: {
 				no_join: TWO_CALLERS,
 				fresh_joins: TWO_CALLERS,
@@ -798,6 +802,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Keys: '2', Callers: '{"c1"}', Max: '2' },
+			sizes_in_words: '2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)',
 			bug_sizes: {
 				size_before_age: { Keys: '3', Callers: '{"c1"}', Max: '2' },
 				use_not_counted: { Keys: '3', Callers: '{"c1"}', Max: '2' }
@@ -859,6 +864,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Keys: '1', Callers: '{"c1"}', WKeys: '1' },
+			sizes_in_words: '1 key, 1 world key, 1 caller',
 			rests: () => true,
 			test: 'packages/machine/test/formal-flights-keys.node.test.ts',
 			apart: 'packages/machine/test/formal-flights-keys-apart.node.test.ts',
@@ -987,6 +993,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { MaxSteps: '3' },
+			sizes_in_words: '3 steps given',
 			rests: (s) =>
 				s.fn === 'none' &&
 				s.win === false &&
@@ -1071,6 +1078,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Keys: '{1, 2, 3}', KeysKept: '2', MaxMoves: '3' },
+			sizes_in_words: '3 keys, 2 kept, 3 moves',
 			bug_sizes: { fold_first_floor: { Keys: '{1, 2, 3, 4}' } },
 			rests: () => true,
 			test: 'packages/machine/test/formal-world.node.test.ts',
@@ -1142,6 +1150,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Keys: '{1, 2, 3}', Pinned: '{1}', Max: '2', MaxSets: '3', MaxStamp: '0' },
+			sizes_in_words: '3 keys, 1 pinned, a max of 2, 3 values, 1 stamp',
 			bug_sizes: { stamp_ignored: { MaxStamp: '1' } },
 			rests: (s) => !(s.held as { aged: boolean }[]).some((e) => e.aged),
 			test: 'packages/machine/test/formal-cache.node.test.ts',
@@ -1204,6 +1213,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Keys: '{1, 2, 3}', Max: '2', MaxSets: '3' },
+			sizes_in_words: '3 keys, a max of 2, 3 values',
 			rests: (s) => s.fn === 'none',
 			test: 'packages/machine/test/formal-cache.node.test.ts',
 			apart: 'packages/machine/test/formal-cache-apart.node.test.ts',
@@ -1269,6 +1279,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Owners: '{1, 2}', MaxAdds: '2' },
+			sizes_in_words: '2 owners, 2 adds',
 			bug_sizes: { walk_by_owner: { MaxAdds: '3' } },
 			rests: () => true,
 			test: 'packages/machine/test/formal-registry.node.test.ts',
@@ -1323,6 +1334,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Owners: '{1, 2}', Keys: '{1, 2}', MaxSets: '3' },
+			sizes_in_words: '2 owners, 2 keys, 3 sets',
 			rests: () => true,
 			test: 'packages/machine/test/formal-registry.node.test.ts',
 			apart: 'packages/machine/test/formal-registry-apart.node.test.ts',
@@ -1392,6 +1404,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Attempts: '4', FirstWait: '0', LastWait: '2', Deadline: '7' },
+			sizes_in_words: '4 tries, waits of 0 then 2, a deadline of 7 ticks',
 			rests: (s) => s.answer !== 'none',
 			test: 'packages/machine/test/formal-policy.node.test.ts',
 			apart: 'packages/machine/test/formal-policy-apart.node.test.ts',
@@ -1491,6 +1504,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Jobs: '{1, 2}', Max: '1' },
+			sizes_in_words: '2 jobs, 1 place',
 			rests: () => true,
 			test: 'packages/machine/test/formal-queue.node.test.ts',
 			apart: 'packages/machine/test/formal-queue-apart.node.test.ts',
@@ -1652,6 +1666,7 @@ export const MODELS: readonly Model[] = [
 		},
 		rig: {
 			sizes: { Jobs: '{1, 2}', Max: '2', WMax: '1', MaxYieldThrows: '1' },
+			sizes_in_words: '2 jobs, 2 places, a window of 1, 1 yield that throws',
 			rests: queue_rules_rests,
 			test: 'packages/machine/test/formal-queue-rules.node.test.ts',
 			apart: 'packages/machine/test/formal-queue-rules-apart.node.test.ts',
@@ -1737,6 +1752,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Items: '{"a", "b"}', Attempts: '2' },
+			sizes_in_words: '2 items, 2 tries',
 			rests: () => true,
 			test: 'packages/machine/test/formal-outbox.node.test.ts',
 			apart: 'packages/machine/test/formal-outbox-apart.node.test.ts',
@@ -1805,6 +1821,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Items: '{"a", "b"}', Attempts: '2', MaxSends: '1' },
+			sizes_in_words: '2 items, 2 tries, 1 send each (2: `bug_sizes`)',
 			rests: (s) => (s.ending as { who: string }).who === 'none',
 			test: 'packages/machine/test/formal-outbox-retries.node.test.ts',
 			apart: 'packages/machine/test/formal-outbox-retries-apart.node.test.ts',
@@ -1866,6 +1883,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '3', MaxAsks: '3' },
+			sizes_in_words: '3 owners, 3 takes or seizes, 3 asks (4: `bug_sizes`)',
 			bug_sizes: {
 				take_while_held: { MaxTokens: '4' },
 				abort_keeps_ask: { MaxTokens: '4' },
@@ -1969,6 +1987,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Handlers: '{1, 2}', MaxWaits: '1' },
+			sizes_in_words: '2 handlers, 1 wait each',
 			rests: (s) =>
 				s.holder === 0 &&
 				(s.queue as unknown[]).length === 0 &&
@@ -2060,6 +2079,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Handlers: '{1, 2}', MaxWaits: '1' },
+			sizes_in_words: '2 handlers, 1 turn wait each, 1 wait outside a turn',
 			rests: (s) => s.holder === 0 && (s.queue as unknown[]).length === 0,
 			test: 'packages/machine/test/formal-mailbox.node.test.ts',
 			apart: 'packages/machine/test/formal-mailbox-apart.node.test.ts',
@@ -2226,6 +2246,7 @@ export const MODELS: readonly Model[] = [
 				MaxLeaves: '1',
 				MaxRenders: '1'
 			},
+			sizes_in_words: '2 regions, 2 visits, 1 leave and 1 render again in all',
 			rests: (s) =>
 				(s.call as { kind: string }).kind === 'none' &&
 				!wake_pending(s) &&
@@ -2325,6 +2346,7 @@ export const MODELS: readonly Model[] = [
 				MaxTries: '3',
 				MaxArrivals: '1'
 			},
+			sizes_in_words: '2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival',
 			rests: (s) =>
 				s.current === 0 &&
 				s.hole !== 'retrying' &&
@@ -2406,6 +2428,7 @@ export const MODELS: readonly Model[] = [
 				MaxVisits: '2',
 				MaxIslands: '1'
 			},
+			sizes_in_words: '2 addresses, 2 data versions, 2 stamps, 2 visits, 1 island',
 			rests: (s) => s.code !== 'asked',
 			test: 'packages/core/test/browser/formal-live-tick.test.ts',
 			apart: 'packages/core/test/browser/formal-live-tick-apart.test.ts',
@@ -2450,6 +2473,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { N: '2', Attempts: '3', Budget: '3' },
+			sizes_in_words: '2 holes, 3 tries, a budget of 3',
 			rests: () => true,
 			test: 'packages/core/test/formal-page-retry.test.ts',
 			apart: 'packages/core/test/formal-page-retry-apart.test.ts',
@@ -2522,6 +2546,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { N: '2', MaxAsks: '2', Rounds: '2', MaxDeploys: '1' },
+			sizes_in_words: '2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)',
 			bug_sizes: { gone_target_fails: { MaxAsks: '1', MaxDeploys: '2' } },
 			rests: island_code_load_rests,
 			test: 'packages/core/test/formal-island-code-load.test.ts',
@@ -2567,6 +2592,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { N: '2' },
+			sizes_in_words: '2 regions',
 			rests: () => true,
 			test: 'packages/core/test/formal-hydrate-drain.test.ts',
 			apart: 'packages/core/test/formal-hydrate-drain-apart.test.ts',
@@ -2658,6 +2684,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Visitors: '{"v1"}', Writers: '{"v1"}', MaxWrites: '1', MaxViews: '1', Keep: '1' },
+			sizes_in_words: '1 visitor, 1 write, 1 page view, a keep of 1 tick',
 			rests: (s) =>
 				Object.values(s.render as Record<string, { at: string }>).every((r) => r.at === 'none') &&
 				Object.values(s.write as Record<string, string>).every((w) => w === 'idle'),
@@ -2796,6 +2823,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Sessions: '{"v1"}', MaxCalls: '2', Max: '2', Ttl: '1' },
+			sizes_in_words: '1 session and none, 2 calls, a cache of 2 renders',
 			rests: (s) =>
 				Object.values(s.st as Record<string, string>).every(
 					(x) => x !== 'waiting' && x !== 'alone'
@@ -2942,6 +2970,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Visitors: '{"vc", "vt"}', MaxReqs: '1', MaxReads: '2' },
+			sizes_in_words: '2 visitors and nobody, 1 request, 2 reads',
 			rests: (s) =>
 				s.call !== 'out' && s.call !== 'late' && s.timer !== 'set' && s.second !== 'waiting',
 			test: 'packages/flags/test/formal-flag-decide.test.ts',
@@ -3022,6 +3051,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { N: '3', Max: '1' },
+			sizes_in_words: '3 lookups, 1 place (and 2, 2), each walk twice',
 			rests: () => true,
 			test: 'packages/core/test/formal-page-lookup.test.ts',
 			apart: 'packages/core/test/formal-page-lookup-apart.test.ts',
@@ -3111,6 +3141,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Plugins: '{"p1"}', S: '2', MaxBuilds: '1' },
+			sizes_in_words: '1 plugin, 2 servers, 1 build',
 			rests: () => true,
 			test: 'packages/compiler/test/formal-dev-servers.test.ts',
 			apart: 'packages/compiler/test/formal-dev-servers.test.ts',
@@ -3229,6 +3260,7 @@ export const MODELS: readonly Model[] = [
 		],
 		rig: {
 			sizes: { MaxBuilds: '2', MaxEdits: '1' },
+			sizes_in_words: '2 app builds, 1 edit',
 			rests: image_build_rests,
 			test: 'packages/image/test/formal-image-build-end.test.ts',
 			apart: 'packages/image/test/formal-image-build-end-apart.test.ts',
@@ -3328,6 +3360,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { MaxVisits: '2', MaxEdits: '1', MaxFaults: '1', MaxFails: '1' },
+			sizes_in_words: '2 visits, 1 edit, 1 drop or end, 1 failure',
 			rests: content_collection_rests,
 			test: 'packages/content/test/formal-content-collection.test.ts',
 			apart: 'packages/content/test/formal-content-collection-apart.test.ts',
@@ -3433,6 +3466,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { MaxSlots: '2' },
+			sizes_in_words: '2 holes in one batch',
 			rests: batch_stream_rests,
 			test: 'packages/core/test/formal-batch-stream.test.ts',
 			apart: 'packages/core/test/formal-batch-stream-apart.test.ts',
@@ -3511,6 +3545,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { MaxYields: '1', MaxRegions: '2' },
+			sizes_in_words: '1 page chunk, 2 late regions',
 			rests: late_stream_rests,
 			test: 'packages/router/test/formal-late-stream.test.ts',
 			apart: 'packages/router/test/formal-late-stream-apart.test.ts',
@@ -3574,6 +3609,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { MaxReqs: '2', MaxClears: '1' },
+			sizes_in_words: '2 GETs, 1 clear',
 			rests: stored_page_rests,
 			test: 'packages/postrender/test/formal-stored-page.test.ts',
 			apart: 'packages/postrender/test/formal-stored-page-apart.test.ts',
@@ -3649,6 +3685,7 @@ export const MODELS: readonly Model[] = [
 		],
 		rig: {
 			sizes: { Tags: '{"t1", "t2"}', MaxGets: '2', MaxPubs: '2' },
+			sizes_in_words: '2 sources, 2 GETs in turn, 2 clears by source',
 			rests: tag_index_rests,
 			test: 'packages/postrender/test/formal-tag-index.test.ts',
 			apart: 'packages/postrender/test/formal-tag-index-apart.test.ts',
@@ -3730,6 +3767,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Names: '{"a", "b"}', MaxWrites: '2' },
+			sizes_in_words: '2 cookie names, 2 domains, 2 writes, 2 answers',
 			rests: (s) => (s.answers as number) > 0,
 			test: 'packages/core/test/formal-cookie-carry.test.ts',
 			apart: 'packages/core/test/formal-cookie-carry.test.ts',
@@ -3794,6 +3832,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxSteps: '4' },
+			sizes_in_words: "2 pages, 4 steps of the visitor's",
 			rests: (s) =>
 				(s.nav as { kind: string }).kind === 'idle' && (s.stale as unknown[]).length === 0,
 			test: 'packages/core/test/browser/formal-navigation.test.ts',
@@ -3855,6 +3894,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { MaxPieces: '7', MaxDepth: '3' },
+			sizes_in_words: '7 pieces of markup, 3 elements deep',
 			rests: (s) => s.unsent === false && s.hon === false,
 			test: 'packages/rewrite/test/formal-rewrite-scan.test.ts',
 			apart: 'packages/rewrite/test/formal-rewrite-scan.test.ts',
@@ -3970,6 +4010,7 @@ export const MODELS: readonly Model[] = [
 				Skew: '1',
 				MaxTime: '2'
 			},
+			sizes_in_words: '1 call, 2 deliveries, a memory of 1, 2 ticks',
 			rests: (s) => (s.sends as number) >= 2,
 			test: 'packages/federation/test/formal-signed-hop.test.ts',
 			apart: 'packages/federation/test/formal-signed-hop.test.ts',
@@ -4143,6 +4184,7 @@ export const MODELS: readonly Model[] = [
 				MaxPosts: '0',
 				Origins: '1'
 			},
+			sizes_in_words: '2 reads, 1 change of the peer, 1 origin, no POST',
 			rests: (s) => {
 				const flight = s.flight as { out: boolean };
 				const post = s.post as { out: boolean };
@@ -4241,6 +4283,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Peers: '{"p1", "p2"}', MaxTries: '4' },
+			sizes_in_words: '2 peers, 4 tries',
 			rests: (s) => s.published === false || s.answered === true,
 			test: 'packages/federation/test/formal-thaw-notices.test.ts',
 			apart: 'packages/federation/test/formal-thaw-notices-apart.test.ts',
@@ -4353,6 +4396,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Peers: '{"p1", "p2"}', Rounds: '10' },
+			sizes_in_words: '2 peers, 10 rounds',
 			rests: (s) => s.phase === 'done',
 			test: 'packages/federation/test/formal-deploy-thaw.test.ts',
 			apart: 'packages/federation/test/formal-deploy-thaw-apart.test.ts',
@@ -4438,6 +4482,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: {},
+			sizes_in_words: "2 GETs, 1 timer, 1 caller's signal (fixed by design)",
 			rests: (s) => s.settled !== 'no' || s.called === false,
 			test: 'packages/federation/test/formal-peer-probe.test.ts',
 			apart: 'packages/federation/test/formal-peer-probe-apart.test.ts',
@@ -4495,6 +4540,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Origins: '2' },
+			sizes_in_words: '2 origins, 1 renewal each',
 			rests: (s) => s.asked === false || s.result !== 'none',
 			test: 'packages/federation/test/formal-peer-endpoint.test.ts',
 			apart: 'packages/federation/test/formal-peer-endpoint-apart.test.ts',
@@ -4554,6 +4600,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Regions: '{"r1", "r2"}' },
+			sizes_in_words: '2 islands above the saved place, 2 page heights',
 			rests: (s) => s.open === false,
 			test: 'packages/core/test/browser/formal-scroll-hold.test.ts',
 			apart: 'packages/core/test/browser/formal-scroll-hold-apart.test.ts',
@@ -4593,6 +4640,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxSteps: '5' },
+			sizes_in_words: "2 pages, 5 steps of the visitor's or the app's",
 			rests: () => true,
 			test: 'packages/core/test/browser/formal-history-forks.test.ts',
 			apart: 'packages/core/test/browser/formal-history-apart.test.ts',
@@ -4652,6 +4700,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { MaxSteps: '5' },
+			sizes_in_words: "5 steps of the visitor's or the app's",
 			rests: (s) => (s.line as unknown[]).length === 0,
 			test: 'packages/core/test/browser/formal-history-place-forks.test.ts',
 			apart: 'packages/core/test/browser/formal-history-place-apart.test.ts',
@@ -4725,6 +4774,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxCalls: '2', MaxNavs: '2' },
+			sizes_in_words: '2 pages, 2 refreshes, 2 navigations',
 			rests: (s) =>
 				['idle', 'handed'].includes((s.nav as { kind: string }).kind) &&
 				(s.call as Array<{ st: string }>).every(
@@ -4811,6 +4861,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxTypes: '2', MaxNavs: '2' },
+			sizes_in_words: '2 pages, 2 values typed, 2 navigations',
 			rests: (s) => !(s.nav as { out: boolean }).out && !(s.window as { open: boolean }).open,
 			test: 'packages/core/test/browser/formal-form-continuity-forks.test.ts',
 			apart: 'packages/core/test/browser/formal-form-continuity-apart.test.ts',
@@ -4868,6 +4919,7 @@ export const MODELS: readonly Model[] = [
 		today: [],
 		rig: {
 			sizes: { Pages: '{"p1", "p2"}', MaxNavs: '2', MaxHoles: '1' },
+			sizes_in_words: '2 pages, 2 navigations, 1 deferred region',
 			rests: (s) => (s.nav as { phase: string }).phase === 'idle',
 			test: 'packages/core/test/browser/formal-page-sheets-forks.test.ts',
 			apart: 'packages/core/test/browser/formal-page-sheets-apart.test.ts',
@@ -4946,6 +4998,7 @@ export const MODELS: readonly Model[] = [
 				MaxMeasures: '1',
 				MaxNavs: '1'
 			},
+			sizes_in_words: '2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation',
 			rests: (s) => s.dock !== 'loading',
 			test: 'packages/core/test/browser/formal-devtools-dock-forks.test.ts',
 			apart: 'packages/core/test/browser/formal-devtools-dock-apart.test.ts',
