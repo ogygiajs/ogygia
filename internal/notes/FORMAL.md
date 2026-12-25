@@ -981,10 +981,10 @@ microtasks run out (two turns of the event loop), and the rig compares each job,
 as the app's code heard it, each put's answer, each ask's answer and the late wait's, the order
 sends and handlers started, and each message the code said (`machine_mailbox_handler_failed` by
 the handler that threw; any other is a difference). Their walks, forks and walks told apart are about
-130,000 steps and take about 240 s of test time in all (at three items or handlers `out_of_order`,
+130,000 steps and take a few minutes of test time (varies with the machine) (at three items or handlers `out_of_order`,
 `lifo`, `throw_ends_drain`, `resume_cuts_line` and `late_wait_ends_turn` are walked). MailboxWaits
 adds about 610,000 steps to the main walks (every pair of its steps) and about 660,000 to its forks
-and walks told apart, about 250 s more of test time in all (two handlers, each with two waits that
+and walks told apart, a few minutes more of test time (varies with the machine) (two handlers, each with two waits that
 may be out at once). Measured on a cold plan cache (`OGYGIA_FORMAL_RIG=1 OGYGIA_FORMAL_PLANS=<an
 empty folder> pnpm exec vitest run --project node` over the Outbox and Mailbox rigs' files, in
 `packages/machine`): each rig's own `formal rig <name>: <walks> walks, <steps> steps` lines, summed.
@@ -1479,8 +1479,10 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`CallerHears`) and a lock waiter is served once each holder frees (`WaiterServed`): each assumes
   that work ends. Work that never ends holds them for ever, as it would in any code. A queued job
   with a deadline is the one exception the docs promise: it goes stale by the queue's own timer,
-  even when no holder ever releases. No design here checks it (the queue's anumana model does);
-  PageLookup's `Settles` is the one with the same shape, for a lookup's deadline.
+  even when no holder ever releases. No design here checks it. The queue's anumana model checks only
+  that a job still waiting at its deadline is stale by then, while a holder still holds (every
+  started job's work ends in the model); PageLookup's `Settles` is the one that covers work that
+  never ends, for a lookup's deadline.
 - **No property of each machine's graph.** The waits design reads a machine's steps, but what it
   checks holds for any graph (the states ahead are read the same way the promise reads them, and
   `stop()` settles every wait), so it runs over one machine, stage, not every one. The docs
