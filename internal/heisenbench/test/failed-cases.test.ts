@@ -134,3 +134,28 @@ test('a report with cases is read; none, one that is not JSON, and one with no c
 			text
 		);
 });
+
+test('a report with cases from a run that did not exit 0 is read only when a case in it threw', () => {
+	const ok = { cases: [{ name: 'n', file: 'f', error: null }] };
+	const threw = { cases: [{ name: 'n', file: 'f', error: 'Error: a case threw' }] };
+	const late = 'it failed though no case in its report r.json threw';
+	assert.deepEqual(report_of('r.json', JSON.stringify(ok), '', { code: 0, signal: null }), {
+		report: ok
+	});
+	assert.deepEqual(report_of('r.json', JSON.stringify(ok), '', { code: 1, signal: null }), {
+		problem: late
+	});
+	assert.deepEqual(report_of('r.json', JSON.stringify(ok), '', { code: null, signal: 'SIGKILL' }), {
+		problem: late
+	});
+	assert.deepEqual(report_of('r.json', JSON.stringify(threw), '', { code: 1, signal: null }), {
+		report: threw
+	});
+});
+
+test('a report from a run that failed with no case that threw names the error its log ends with', () => {
+	const ok = JSON.stringify({ cases: [{ name: 'n', file: 'f', error: null }] });
+	assert.deepEqual(report_of('r.json', ok, 'Error: outside any case\n', { code: 1, signal: null }), {
+		problem: 'it failed though no case in its report r.json threw, and its error is Error: outside any case'
+	});
+});

@@ -46,13 +46,15 @@ function temp(): string {
  *  ./fixtures/counts.bench.ts in place of each bench file; for `o.throws` it counts and then throws,
  *  writing no report, for `o.killed` it counts and then kills itself with SIGKILL, writing no report,
  *  for `o.report` it counts and then writes `o.report.text` as the file's report, and for
- *  `o.case_throws` it counts ./fixtures/throws.bench.ts, whose case throws. `unmeasured` writes its
- *  report and passes, so only the bench files can fail the gate. */
+ *  `o.case_throws` it counts ./fixtures/throws.bench.ts, whose case throws, and for `o.late` it
+ *  counts, writing its report, and then exits `o.late.code` or kills itself with `o.late.signal`.
+ *  `unmeasured` writes its report and passes, so only the bench files can fail the gate. */
 function stand_in(o: {
 	throws?: string;
 	killed?: string;
 	report?: { file: string; text: string };
 	case_throws?: string;
+	late?: { file: string; code?: number; signal?: NodeJS.Signals };
 }): string {
 	const dir = temp();
 	for (const entry of readdirSync(REAL))
@@ -71,6 +73,12 @@ if (args[0] !== 'run') process.exit(real(args));
 const out = args[args.indexOf('--out') + 1];
 const fixture = args[1] === ${JSON.stringify(o.case_throws ?? null)} ? ${JSON.stringify(CASE_THROWS)} : ${JSON.stringify(FIXTURE)};
 const counted = ['run', fixture, ...args.slice(2)];
+const late = ${JSON.stringify(o.late ?? null)};
+if (late && args[1] === late.file) {
+	real(counted);
+	if (late.signal) process.kill(process.pid, late.signal);
+	process.exit(late.code);
+}
 const bad = [${JSON.stringify(o.throws ?? null)}, ${JSON.stringify(o.killed ?? null)}, ${JSON.stringify(o.report?.file ?? null)}];
 if (!bad.includes(args[1])) process.exit(real(counted));
 real(counted.map((a) => (a === out ? out + '.counted' : a)));
@@ -158,6 +166,28 @@ test('a bench file killed by a signal fails the full gate, naming the file and t
 	assert.ok(
 		gate.md.includes(
 			`the bench file ${FILES[0]} (killed by SIGKILL) left no report the gate can read`
+		),
+		gate.md
+	);
+});
+
+test('a bench file killed by a signal after writing a report with cases fails the full gate, naming the file and the signal', () => {
+	const gate = full_gate(stand_in({ late: { file: FILES[0], signal: 'SIGKILL' } }));
+	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
+	assert.ok(
+		gate.md.includes(
+			`the bench file ${FILES[0]} (killed by SIGKILL) left no report the gate can read: it failed though no case in its report ${join(gate.out, 'bench', '0.json')} threw`
+		),
+		gate.md
+	);
+});
+
+test('a bench file that exits 1 after writing a report where no case threw fails the full gate, naming the file and its exit', () => {
+	const gate = full_gate(stand_in({ late: { file: FILES[0], code: 1 } }));
+	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
+	assert.ok(
+		gate.md.includes(
+			`the bench file ${FILES[0]} (exited 1) left no report the gate can read: it failed though no case in its report ${join(gate.out, 'bench', '0.json')} threw`
 		),
 		gate.md
 	);
