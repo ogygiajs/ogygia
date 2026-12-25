@@ -61,7 +61,7 @@ These come from work that runs once the response has gone, such as sending expos
 
 | Code | Kind | When |
 | --- | --- | --- |
-| [`flags_exposure_failed`](/e/flags_exposure_failed) | warning | A batch of events still failed after its retries, and was given up. |
+| [`flags_exposure_failed`](/e/flags_exposure_failed) | warning | Events were dropped: a batch still failed after its retries, or an event failed before it was queued and was never sent. |
 | [`flags_sample_ratio`](/e/flags_sample_ratio) | warning | An experiment's exposures are off its weights. |
 | [`flags_metrics_failed`](/e/flags_metrics_failed) | warning | The `metrics` sink threw. |
 | [`flags_change_unknown`](/e/flags_change_unknown) | warning | A `changes` stream named a flag the app doesn't declare (dev). |

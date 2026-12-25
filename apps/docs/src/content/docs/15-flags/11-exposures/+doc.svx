@@ -99,7 +99,7 @@ An experiment's `metrics` and `guardrails` name the conversions an analysis shou
 
 Each `track` adapter has its own buffer. A batch goes out when it holds 25 events, or 2 seconds after its first event, whichever comes first. Each batch has an `idempotencyKey`, a hash of its event ids, so a sink can drop a retry it has already stored.
 
-If a send is rejected, it's tried three times in all, within 10 seconds. After that the batch is dropped and the server logs [`flags_exposure_failed`](/e/flags_exposure_failed). When the server is shutting down, it's asked to stay up until its batches are sent.
+If a send is rejected, it's tried three times in all, within 10 seconds. After that the batch is dropped and the server logs [`flags_exposure_failed`](/e/flags_exposure_failed) with the adapter's name. If an event fails before it reaches a buffer, say a sink's buffer throws, it's dropped at once with no retry, and the same warning names `(viewed)` or `(track)` instead. When the server is shutting down, it's asked to stay up until its batches are sent.
 
 ## Metrics
 
