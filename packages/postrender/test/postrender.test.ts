@@ -816,6 +816,37 @@ describe('postrender/registry', () => {
 		}
 	});
 
+	it('a post whose evict never answers stops guarding its page once a new handle replaces that store (#3202)', async () => {
+		vi.useFakeTimers();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const hung = new MemoryStore();
+			hung.evict = () => new Promise<void>(() => {});
+			const old = install({ store: hung });
+			const posted = self_evict(old, '/p/');
+			await vi.advanceTimersByTimeAsync(2_100); // the evict's 2 s are up: given up, still out
+			await posted;
+			const runtime = install({ store: new MemoryStore() });
+			const f = open('/p/');
+			const kept = await store_render(runtime, '/p/', page_entry(), { ttl: 60 }, f);
+			f.settle({ stored: null });
+			expect(kept).toBe('kept');
+		} finally {
+			warn.mockRestore();
+			vi.useRealTimers();
+		}
+	});
+
+	it('a tag clear waiting on a store that never answers settles once a new handle replaces that store (#3202)', async () => {
+		const hung = new MemoryStore();
+		hung.evictByTag = () => new Promise<string[]>(() => {});
+		const old = install({ store: hung });
+		const cleared = invalidate_tags(['s:t'], old).then(() => 'settled');
+		install({ store: new MemoryStore() });
+		const pending = new Promise((r) => setTimeout(() => r('still waiting'), 50));
+		expect(await Promise.race([cleared, pending])).toBe('settled');
+	});
+
 	it('store failures never throw through store_get/put', async () => {
 		const runtime = install({
 			store: {
