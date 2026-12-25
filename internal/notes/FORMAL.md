@@ -412,7 +412,7 @@ with it; `internal/formal/test/rig-table.test.ts` fails while it holds any other
 | KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick          | 470    | 3175  | 21454  | 2766  |
 | RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders          | 540    | 840   | 1126   | 792   |
 | FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 request, 2 reads                  | 2283   | 4334  | 6450   | 2880  |
-| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice             | 632    | 1422  | 2958   | 1161  |
+| PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice             | 584    | 1260  | 2370   | 987   |
 | DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                               | 169    | 845   | 4432   | 644   |
 | ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                       | 2186   | 3206  | 4677   | 1319  |
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure                 | 898    | 1888  | 3365   | 1184  |
@@ -1772,7 +1772,9 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   load written off. It says the loads that run and are not written off are at most the cap
   (`AtMostMax`: a given-up load keeps its place) and are exactly the places held
   (`PlacesAreLoads`), a lookup waits only while no place is free (`WaitsOnlyWhenFull`), with every
-  place held by a given-up load a new lookup misses at once and starts no load (`MissesAtOnce`), a
+  place held by a given-up load a new lookup misses at once and starts no load (`MissesAtOnce`) and
+  none waits in line, the give-up that leaves every place stuck letting the whole line go missed in
+  that step (`NoneWaitsStuck`, #3197), a
   lookup that gives up aborts its data request and only one that gave up does, never one answered
   or whose load failed (`GivenUpAborts`, `OnlyGivenUpAborts`), every lookup that waits settles and every given-up load's place comes back,
   each under fairness on the timers alone, so a page load that never ends holds neither

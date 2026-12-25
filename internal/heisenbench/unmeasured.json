@@ -621,22 +621,6 @@
 			"reason": "the cache's total kept weight: one field read, constant work; run by packages/machine/test/cache.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry",
-			"reason": "an island file's recovery after a deploy: at most the rollover's four rounds, each a map read, a HEAD and an import, all network-bound and seconds apart (a deploy's rollover only)"
-		},
-		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51",
-			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51 > Promise:0~d6094a",
-			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
-			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
-		},
-		{
 			"id": "packages/core/src/runtime/frame-nav.ts > gather",
 			"reason": "the holes of one task sorted into batches: a DOM read and the frame store (not recorded), linear in the holes that joined; run by packages/core/test/browser/hole-batch.test.ts"
 		},
@@ -1831,14 +1815,6 @@
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #gave_up",
 			"reason": "browser only, failure path: a hole that ran out of tries moves to failed, constant work; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_refresh_failed:1~8260b4",
-			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/lakes.ts > after_refresh_failed",
-			"reason": "browser only, failure path: a lake whose refresh failed settles and wakes the regions that waited on it (one machine move, one DOM walk); proven in packages/core/test/browser/lake-swr-remount.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #said_failed",
@@ -3085,11 +3061,11 @@
 			"reason": "the route reader's query for one universal module's `load` export (its run is load_of_text over the file text, read through the query database, not replayable); run by packages/compiler/test/page-reads-build.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > timeout:0~41c41f",
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > enter > timeout:0~41c41f",
 			"reason": "a page lookup past its deadline: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > gone",
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > gone",
 			"reason": "a page lookup that found no place or whose request ended while it waited: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
@@ -3105,12 +3081,20 @@
 			"reason": "hands a page lookup's waiter its end: one call, constant work"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > timeout:0~b879a3",
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > enter > timeout:0~b879a3",
 			"reason": "a page load written off after 60 s: one warn line and one scope close, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > once:1~3a14fd",
+			"id": "packages/core/src/server/render-page.ts > Lookups > #stuck_miss > once:1~3a14fd",
 			"reason": "one warn line when every lookup place is held by a given-up load, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > #stuck_miss",
+			"reason": "the miss a page lookup gets when every lookup place is held by a given-up load: one warn call and one miss string, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > #gave_up",
+			"reason": "notes a page load as given up and, once every place is, closes the line of waiting lookups: one set add, one count check and, once, one scope close; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > get tag",
@@ -3485,8 +3469,12 @@
 			"reason": "escapes one character of a git spec's slug part, constant work; run by packages/content/test/loaders.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > outbox:0~54d733 > giveUp",
+			"id": "packages/postrender/src/registry.ts > outbox:0~f0a74a > giveUp",
 			"reason": "says a store that never took an evict (the store's failing streak), constant work; proven in packages/postrender/test/store-failed.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > outbox:0~f0a74a > send > attempt:0~a471e5",
+			"reason": "one evict through the store adapter (not cloneable), constant work; proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/postrender/src/registry.ts > evict_tags > edge_job:1~e13e32",
@@ -3567,6 +3555,10 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > use_sheets",
 			"reason": "browser only: records the head sheets a region's painted answer uses (a WeakMap write keyed by a live element, not cloneable), constant work; proven in apps/palaestra/e2e/hole-kept-sheet.spec.ts (#275)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > take_answer",
+			"reason": "browser only: a region takes the answer it paints (use_sheets' WeakMap write keyed by a live element, and its page facts queued on the page visit), work linear in its facts; proven in packages/core/test/browser/dropped-answer-facts.test.ts (#3062)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > find_same",
@@ -7921,10 +7913,6 @@
 			"reason": "a setter Svelte writes for a $derived class field; Region only reads the field, never assigns it"
 		},
 		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~fcbdf9",
-			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
-		},
-		{
 			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > attach",
 			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
 		},
@@ -12245,14 +12233,6 @@
 			"reason": "a store write and the outbox evict after it: I/O against the app's store, nothing to replay; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > take_back",
-			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
-		},
-		{
-			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
-			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
-		},
-		{
 			"id": "packages/postrender/src/registry.ts > covers > some:0~430331",
 			"reason": "one membership test of a short tag list, constant work per tag; proven in packages/postrender/test/postrender.test.ts (a render stores nothing while an evict by a tag its page carries is out)"
 		},
@@ -12381,6 +12361,30 @@
 			"reason": "browser only: makes the Record tab's one probe flights, constant work"
 		},
 		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry",
+			"reason": "an island file's recovery after a deploy: at most the rollover's four rounds, each a map read, a HEAD and an import, all network-bound and seconds apart (a deploy's rollover only)"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51",
+			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry > task:0~58dd51 > Promise:0~d6094a",
+			"reason": "one rollover wait on the recovery's own scope timer (seconds, a deploy's rollover only), constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
+			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > take_back",
+			"reason": "starts an outbox evict against the app's store and adds it to the module's evicts in flight (hidden state), nothing to replay; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
+			"id": "packages/postrender/src/registry.ts > take_back > then:0~10c87d",
+			"reason": "reads the module's store health when the outbox evict settles (hidden state), one comparison; proven in packages/postrender/test/postrender.test.ts (#3084)"
+		},
+		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~01532a > stale",
 			"reason": "a test seam: a slot still queued when a test resets the document leaves unwatched, constant work per slot"
 		},
@@ -12491,6 +12495,26 @@
 		{
 			"id": "packages/core/src/runtime/live-program.ts > said_live",
 			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_refresh_failed:1~8260b4",
+			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/lakes.ts > after_refresh_failed",
+			"reason": "browser only, failure path: a lake whose refresh failed settles and wakes the regions that waited on it (one machine move, one DOM walk); proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c",
+			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c > untrack:0~eb7e87",
+			"reason": "browser only: reads the value a hydrated live element was served with; test/browser/live-baked-changed-before-effect.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > #hand",
+			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
 		}
 	]
 }

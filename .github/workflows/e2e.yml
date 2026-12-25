@@ -319,6 +319,11 @@ jobs:
       - name: No eval in the built libraries
         run: node .github/scripts/built-no-eval.ts
 
+      # anumana is a devDependency only: no published package's dist/ names it, and no packed
+      # manifest depends on it (.github/scripts/anumana-free.ts)
+      - name: No anumana in what ships
+        run: node .github/scripts/anumana-free.ts
+
       # every module-level Map / Set / growing array in packages/*/src is a cache(), owned by a
       # scope, or a marked fixed table (internal/checks/module-maps.ts, #414): its own tests, then the
       # scan, which fails on any finding (#413)
@@ -402,7 +407,7 @@ jobs:
     needs: [plan, check]
     if: ${{ !cancelled() && needs.plan.outputs.browsers != '[]' && needs.check.result != 'failure' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     # Playwright's engines run in Playwright's own image, as the e2e slices do (e2e-slice.yml says
     # why): nothing to install. The released Firefox runs on the runner itself (an empty image is no
     # container), set up by its own action.

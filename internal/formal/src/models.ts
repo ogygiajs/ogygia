@@ -3006,12 +3006,13 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'PageLookup',
 		code: ['packages/core/src/server/render-page.ts', 'packages/core/src/server/page-facts.ts'],
-		states: 482,
+		states: 479,
 		constants: { N: '3', Max: '2' },
 		invariants: [
 			'AtMostMax',
 			'PlacesAreLoads',
 			'WaitsOnlyWhenFull',
+			'NoneWaitsStuck',
 			'GivenUpAborts',
 			'OnlyGivenUpAborts'
 		],
@@ -3053,6 +3054,11 @@ export const MODELS: readonly Model[] = [
 				name: 'stuck_queues',
 				breaks: 'MissesAtOnce',
 				what: 'with every place held by a given-up load, a new lookup still waits in line for its whole deadline'
+			},
+			{
+				name: 'stuck_keeps_line',
+				breaks: 'NoneWaitsStuck',
+				what: 'a lookup already in line when every place becomes stuck waits out its own deadline, while a new one misses at once'
 			},
 			{
 				name: 'no_deadline',
