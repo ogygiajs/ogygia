@@ -8735,10 +8735,10 @@
 			"name": "the render count returns to 0 when a render throws, its visitor cancels, or its commit hangs"
 		},
 		{
-			"site": "packages/core/src/server/vary-store.ts > Store > kept > stale:4",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
-			"test": "packages/core/test/formal-vary-tree.test.ts",
-			"name": "the real vary store takes every step of the design VaryTree at the rig’s sizes, compared with the design after each"
+			"site": "packages/core/src/server/vary-store.ts > Store > take_back > stale:0",
+			"reason": "a take-back whose store ended while it waited on its puts: proved by hand: the STALE check made never true turns the test red (an evict is sent after the store's end)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a store that has ended sends no evict for a take-back still waiting on its puts"
 		},
 		{
 			"site": "packages/core/src/server/vary-store.ts > Store > evict > catch:0",
@@ -8795,7 +8795,7 @@
 			"name": "a commit whose entry comes only after it timed out reads nothing more from the backend"
 		},
 		{
-			"site": "packages/core/src/server/vary-store.ts > VaryTicket > settle > catch:0",
+			"site": "packages/core/src/server/vary-store.ts > VaryTicket > keep > catch:0",
 			"reason": "a platform's waitUntil that throws: proved by hand: the catch made to rethrow turns the test red, twice (settle throws)",
 			"test": "packages/core/test/vary-store.test.ts",
 			"name": "a platform whose waitUntil throws: the commit runs on by itself and stores the page"

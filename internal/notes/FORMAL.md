@@ -418,7 +418,7 @@ with it; `internal/formal/test/rig-table.test.ts` fails while it holds any other
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure                 | 898    | 1888  | 3365   | 1184  |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                       | 123    | 184   | 246    | 163   |
 | LateStream        | `packages/router/test/formal-late-stream.test.ts`                 | 1 page chunk, 2 late regions                               | 2388   | 4435  | 6887   | 4576  |
-| VaryTree          | `packages/core/test/formal-vary-tree.test.ts`                     | 2 requests, a cap of 2 renders, a ttl of 2 ticks           | 27858  | 53277 | 95945  | 28258 |
+| VaryTree          | `packages/core/test/formal-vary-tree.test.ts`                     | 2 requests, a cap of 2 renders, a ttl of 2 ticks           | 28717  | 55177 | 99831  | 29241 |
 | StoredPage        | `packages/postrender/test/formal-stored-page.test.ts`             | 2 GETs of 2 values, 1 clear                                | 7620   | 13507 | 24014  | 6392  |
 | TagIndex          | `packages/postrender/test/formal-tag-index.test.ts`               | 2 sources, 2 GETs in turn, 2 clears by source              | 14841  | 40086 | 103334 | 31275 |
 | CookieCarry       | `packages/core/test/formal-cookie-carry.test.ts`                  | 2 names, 2 domains, 2 writes, 2 answers, 1 state           | 7917   | 15188 | 23340  | 13728 |
