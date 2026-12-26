@@ -373,6 +373,38 @@ test('the vary tree rig runs in its own job whenever the formal rig runs, with n
 	assert.ok(needs_of('ci-ok').includes('formal-vary-tree-rig'));
 });
 
+test("ExperimentFloor's walks, forks and walks told apart run beside the vary tree rig, every bug in some part, and never in the flags' check", () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  formal-vary-tree-rig:\n');
+	const rig_at = yml.indexOf('\n  formal-rig:\n');
+	const vary = yml.slice(at, yml.indexOf('\n  size:\n', at));
+	const rig = yml.slice(rig_at, at);
+	const step = (job: string, run: string) => {
+		const i = job.indexOf(`run: pnpm exec vitest run ${run}\n`);
+		assert.ok(i >= 0, `a step runs ${run}`);
+		return job.slice(job.lastIndexOf('- name:', i), job.indexOf('\n\n', i));
+	};
+	const shares = step(
+		vary,
+		'formal-experiment-floor-forks.test.ts formal-experiment-floor-apart.test.ts'
+	);
+	assert.ok(!shares.includes('if:'), 'every part takes its share of the bugs');
+	assert.ok(shares.includes('OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4'));
+	assert.match(step(vary, 'formal-experiment-floor.test.ts'), /OGYGIA_FORMAL_RIG: '1'/);
+	assert.ok(!rig.includes('formal-experiment-floor'), 'the formal rig runs them no longer');
+	const config = readFileSync(
+		new URL('../../packages/flags/vitest.config.ts', import.meta.url),
+		'utf8'
+	);
+	const files = /const FORMAL_RIG_FILES = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
+	for (const file of ['', '-forks', '-apart']) {
+		assert.ok(
+			files.includes(`'test/formal-experiment-floor${file}.test.ts'`),
+			`check leaves out formal-experiment-floor${file}`
+		);
+	}
+});
+
 test("the formal models and the runner's tests run in CI side by side, ci ok waits for both, and a red formal job is never hidden by check's remembered pass", () => {
 	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
 	const plan = readFileSync(new URL('./ci-plan.ts', import.meta.url), 'utf8');
