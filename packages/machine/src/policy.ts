@@ -268,7 +268,7 @@ export async function under_policy<T>(
 				(bug('no_early_out') ? false : clock.mono() - started + wait >= p.deadline)
 			)
 				throw bug('error_at_deadline') ? error : out_of_time(p.deadline, error);
-			if (wait > 0) {
+			if (!bug('no_wait') && wait > 0) {
 				await (bug('leave_waits')
 					? new Promise<void>((r) => timers.keep(r, wait))
 					: tries.task(
