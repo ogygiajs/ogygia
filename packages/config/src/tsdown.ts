@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import type { UserConfig } from 'tsdown';
+import type { TsdownPlugin, UserConfig } from 'tsdown';
+import { strip } from 'anumana/build';
 import { svelte, type SvelteOptions } from '@ogygia/tsdown-plugin-svelte';
 
 /** Imports a package never bundles: the app installs its own copy of each. */
@@ -176,6 +177,27 @@ export function inline_markup_names() {
 			return { code: out + code.slice(pos), map: null };
 		}
 	};
+}
+
+/**
+ * anumana's `strip()`, its transform ordered before every other (rolldown ignores the plugin's own
+ * `enforce: 'pre'`): a macro that reads the source sees each `bug('…')` as the `false` production
+ * ships, and a build with a mark left in it fails (`check`).
+ */
+export function strip_marks(): TsdownPlugin {
+	const marks = strip({ check: true });
+	return {
+		...marks,
+		transform: {
+			order: 'pre',
+			handler(this: unknown, ...args: Array<unknown>) {
+				return (marks.transform as (this: unknown, ...args: Array<unknown>) => unknown).apply(
+					this,
+					args
+				);
+			}
+		}
+	} as TsdownPlugin;
 }
 
 export interface LibraryOptions extends Omit<UserConfig, 'entry' | 'deps' | 'external'> {

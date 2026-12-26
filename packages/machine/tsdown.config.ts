@@ -1,4 +1,3 @@
-import { library } from '@ogygia/config/tsdown';
-import { strip } from 'anumana/build';
+import { library, strip_marks } from '@ogygia/config/tsdown';
 
-export default library({ plugins: [strip({ check: true })] });
+export default library({ plugins: [strip_marks()] });
