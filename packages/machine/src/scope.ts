@@ -317,9 +317,10 @@ export class Life {
 	/** Closes it (see `Scope.close`). Safe twice. */
 	close(): void {
 		if (this._closed) return;
-		this._closed = true;
+		if (!bug('close_reruns')) this._closed = true;
 		this._closing = true;
 		const errors = finish(this, null);
+		if (bug('close_reruns')) this._closed = true;
 		if (errors !== null)
 			throw errors.length === 1
 				? errors[0]
@@ -329,6 +330,28 @@ export class Life {
 
 function finish(l: Life, errors: unknown[] | null): unknown[] | null {
 	if (bug('abort_first')) l._abort?.abort();
+	if (bug('parent_first')) {
+		l._abort?.abort();
+		const early = l._cleanups;
+		l._cleanups = null;
+		if (early !== null)
+			for (let i = early.length - 1; i >= 0; i--) {
+				const top = early[i];
+				try {
+					if (top !== WITH) (top as () => void)();
+					else {
+						i -= 4;
+						(early[i] as (a: unknown, b: unknown, c: unknown) => void)(
+							early[i + 1],
+							early[i + 2],
+							early[i + 3]
+						);
+					}
+				} catch (error) {
+					(errors ??= []).push(error);
+				}
+			}
+	}
 	if (bug('siblings_oldest_first')) {
 		for (let k = oldest(l._last); k !== null; k = oldest(l._last)) {
 			if (k._closing) {
@@ -398,7 +421,7 @@ function finish(l: Life, errors: unknown[] | null): unknown[] | null {
 	if (bug('release_first')) l._abort?.abort();
 	const cleanups = l._cleanups;
 	if (cleanups !== null) {
-		l._cleanups = null;
+		if (!bug('close_reruns')) l._cleanups = null;
 		if (bug('oldest_first')) {
 			for (let j = 0; j < cleanups.length; j++) {
 				let i = j;

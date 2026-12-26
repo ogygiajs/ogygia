@@ -134,11 +134,15 @@ class Staged<B> implements Stage<B> {
 
 	commit(): boolean {
 		const s = this._m.now;
-		if (s.kind !== BUILT || (!bug('commit_after_close') && this._life.closed)) return false;
+		if (
+			(bug('commit_unbuilt') ? s.kind !== BUILT && s.kind !== BUILDING : s.kind !== BUILT) ||
+			(!bug('commit_after_close') && this._life.closed)
+		)
+			return false;
 		this._m.$go(COMMITTING);
 		const undo: (() => void)[] = [];
 		try {
-			this._commit(s.value as B, (step) => void undo.push(step));
+			this._commit((s as { value?: unknown }).value as B, (step) => void undo.push(step));
 		} catch (error) {
 			if (bug('discard_before_undo')) {
 				this._discard();
