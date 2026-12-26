@@ -13,6 +13,7 @@ import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
 import { declaring_modules, facts_of, inventory_of, members_code } from './analysis.ts';
 import { line } from './messages.ts';
 import { INVENTORY_FILE, MEMBERS_KEY, MEMBERS_MODULE } from './members-id.ts';
+import { read_json_file } from './read-json.ts';
 
 const RESOLVED = `\0${MEMBERS_MODULE}`;
 const REGISTER_MEMBERS_IMPORT = `globalThis[Symbol.for(${JSON.stringify(MEMBERS_KEY)})] = () => import(${JSON.stringify(MEMBERS_MODULE)});`;
@@ -50,7 +51,7 @@ export function flags(): OgygiaPlugin {
 			return members_code(
 				root,
 				list.map((m) => m.file),
-				dev ? read_catalog_snapshot(root) : undefined
+				dev ? read_json_file(path.join(root, CATALOG_SNAPSHOT_FILE), 'catalog') : undefined
 			);
 		},
 		transform(code: string, id: string, opts?: { ssr?: boolean }) {
@@ -85,10 +86,4 @@ function write_inventory(root: string, routes: string, src: string): void {
 	const file = path.join(root, INVENTORY_FILE);
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	fs.writeFileSync(file, `${JSON.stringify(inventory_of(root, routes, src), null, '\t')}\n`);
-}
-
-function read_catalog_snapshot(root: string): unknown {
-	const file = path.join(root, CATALOG_SNAPSHOT_FILE);
-	if (!fs.existsSync(file)) return undefined;
-	return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
