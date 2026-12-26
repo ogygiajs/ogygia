@@ -1349,6 +1349,149 @@ describe('an evict the backend did not confirm, past its first answer', () => {
 		expect(settled).toBe(true);
 	});
 
+	it('an evict the backend refused rejects with the backend’s own error, and leaves no unhandled rejection', async () => {
+		const unhandled: unknown[] = [];
+		const hear = (reason: unknown): void => void unhandled.push(reason);
+		process.on('unhandledRejection', hear);
+		try {
+			const inner = memory_backend<string>();
+			const t = store({ backend: { ...inner, evict: refuse } });
+			await expect(t.store.evict({ resource: RES })).rejects.toThrow('ERR connection reset');
+			await new Promise<void>((r) => setImmediate(r));
+		} finally {
+			process.off('unhandledRejection', hear);
+		}
+		expect(unhandled).toEqual([]);
+	});
+
+	function marks_hanging(hang: 'get' | 'put') {
+		const inner = memory_backend<string>();
+		const sent: true[] = [];
+		const backend: VaryBackend<string> = {
+			...inner,
+			caps: { ...inner.caps, shared: true },
+			meta: {
+				...inner.meta,
+				get: (k) => (hang === 'get' ? never<string | null>() : inner.meta.get(k)),
+				put: (k, v, o) => (hang === 'put' ? never<boolean>() : inner.meta.put(k, v, o))
+			},
+			evict: (sel) => {
+				sent.push(true);
+				return inner.evict(sel);
+			}
+		};
+		return { backend, sent };
+	}
+	const gave_up_at = (): string =>
+		`Error: the backend did not finish the evict within ${evict_deadline(true)} ms`;
+
+	it('an evict whose mark read hangs is given up at its deadline, and sends the backend no evict', async () => {
+		const m = marks_hanging('get');
+		const out = store({ backend: m.backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
+		expect([await out, m.sent.length]).toEqual([gave_up_at(), 0]);
+	});
+
+	it('an evict whose mark write hangs is given up at its deadline, and sends the backend no evict', async () => {
+		const m = marks_hanging('put');
+		const out = store({ backend: m.backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
+		expect([await out, m.sent.length]).toEqual([gave_up_at(), 0]);
+	});
+
+	it('an evict whose mark write is refused as its deadline comes tries it no more, and sends the backend no evict', async () => {
+		const inner = memory_backend<string>();
+		let puts = 0;
+		let sent = 0;
+		const backend: VaryBackend<string> = {
+			...inner,
+			caps: { ...inner.caps, shared: true, keyWritesPerSec: 2 },
+			meta: {
+				...inner.meta,
+				get: (k) =>
+					new Promise((r) => setTimeout(() => r(inner.meta.get(k)), evict_deadline(true) - 50)),
+				put: async () => {
+					puts++;
+					return false;
+				}
+			},
+			evict: (sel) => {
+				sent++;
+				return inner.evict(sel);
+			}
+		};
+		const out = store({ backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 1_000);
+		expect([await out, puts, sent]).toEqual([gave_up_at(), 1, 0]);
+	});
+
+	function marks_hanging_after(hang: 'get' | 'put') {
+		const inner = memory_backend<string>();
+		let gets = 0;
+		let puts = 0;
+		let sent = 0;
+		const backend: VaryBackend<string> = {
+			...inner,
+			caps: { ...inner.caps, shared: true },
+			meta: {
+				...inner.meta,
+				get: (k) => (hang === 'get' && ++gets > 1 ? never<string | null>() : inner.meta.get(k)),
+				put: (k, v, o) =>
+					hang === 'put' && ++puts > 1 ? never<boolean>() : inner.meta.put(k, v, o)
+			},
+			evict: (sel) => {
+				sent++;
+				return inner.evict(sel);
+			}
+		};
+		return { backend, sent: () => sent };
+	}
+
+	it('an evict whose backend answered but whose mark read after it hangs rejects at its deadline, saying the mark was not answered', async () => {
+		const m = marks_hanging_after('get');
+		const out = store({ backend: m.backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
+		expect([await out, m.sent()]).toEqual([
+			expect.stringMatching(/the backend did not answer the evict mark .* in time/),
+			1
+		]);
+	});
+
+	it('an evict whose backend answered but whose done mark write hangs rejects at its deadline, saying the mark was not answered', async () => {
+		const m = marks_hanging_after('put');
+		const out = store({ backend: m.backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
+		expect([await out, m.sent()]).toEqual([
+			expect.stringMatching(/the backend did not answer the evict mark .* in time/),
+			1
+		]);
+	});
+
 	it('evicts refused for many resources hold a bounded set of doubts, and still hide every page from before them', async () => {
 		const inner = memory_backend<string>();
 		let refusing = false;
