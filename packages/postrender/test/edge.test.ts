@@ -270,7 +270,7 @@ describe("origin's side of the edge", () => {
 		).toEqual(refused('deeper'));
 	});
 	it('reads og-key and og-rid only on a proved connection', () => {
-		const h = (n: string) => ({ 'og-key': 'l.%2Fp', 'og-rid': 'r' })[n];
+		const h = new Headers({ 'og-key': 'l.%2Fp', 'og-rid': 'r' });
 		expect(read_edge_headers(h, false)).toEqual({ key: null, rid: null, strip: [] });
 		expect(read_edge_headers(h, true)).toMatchObject({ key: 'l.%2Fp', rid: 'r' });
 	});

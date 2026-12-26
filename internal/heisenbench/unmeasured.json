@@ -12329,20 +12329,12 @@
 			"reason": "the walk reads a header only for a vary whose edge carrier is a header: one lookup, the same work as the cookie read measured in edge.bench.ts (edge_request > cookie); proven in test/edge.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/edge/strip.ts > strip_overlap",
-			"reason": "nothing in postrender() calls it on this base: only tests (test/targets.test.ts, test/formal-edge-walk-rig.ts) do"
-		},
-		{
 			"id": "packages/postrender/src/edge/strip.ts > strip_overlap > filter:0~63b625",
-			"reason": "nothing in postrender() calls it on this base: only tests (test/targets.test.ts, test/formal-edge-walk-rig.ts) do"
+			"reason": "one pattern match per vary.query name, only on a proven edge request whose og-strip is not empty; proven in test/cloudflare-origin.test.ts and test/origin-edge-requests.test.ts"
 		},
 		{
 			"id": "packages/postrender/src/edge/walk.ts > fresh_entry",
 			"reason": "only for a visitor holding an og-fresh cookie (one who just wrote): one FNV-1a hash of host and path; proven in test/fresh.test.ts"
-		},
-		{
-			"id": "packages/postrender/src/edge/wire.ts > parseStrip > map:0~60b022",
-			"reason": "origin's edge side as a reference model: only the testing harnesses (testing/differential.ts, testing/edge-conformance.ts) and tests (test/edge.test.ts, test/emulate.test.ts, test/comments-a-cloudflare-half.test.ts) call it; postrender() and core never import it"
 		},
 		{
 			"id": "packages/postrender/src/edge/wire.ts > serializeChain > map:0~c97bf5",
@@ -13390,10 +13382,6 @@
 		},
 		{
 			"id": "packages/postrender/src/testing/edge-conformance.ts > stand_in > origin",
-			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
-		},
-		{
-			"id": "packages/postrender/src/testing/edge-conformance.ts > stand_in > origin > read_edge_headers:0~41a30c",
 			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
 		},
 		{
@@ -15463,6 +15451,10 @@
 		{
 			"id": "packages/core/src/runtime/core.ts > take_answer",
 			"reason": "browser only: a region takes the answer it paints (use_sheets' WeakMap write keyed by a live element, and its page facts queued on the page visit), work linear in its facts; proven in packages/core/test/browser/dropped-answer-facts.test.ts (#3062)"
+		},
+		{
+			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
+			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
 		}
 	]
 }

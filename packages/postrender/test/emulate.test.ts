@@ -109,7 +109,7 @@ describe('the Cloudflare half under emulation', () => {
 			cert: TEST_EDGE_CERT,
 			origin: (async (request: Request, platform: Parameters<FetchOrigin>[1]) => {
 				const proven = proof.prove(request, platform).ok;
-				const e = read_edge_headers((n) => request.headers.get(n), proven);
+				const e = read_edge_headers(request.headers, proven);
 				const cookie = request.headers.get('cookie');
 				seen.push({ cookie, proven, rid: e.rid });
 				const id = /(?:^|;\s*)og-vid=([^;]*)/.exec(cookie ?? '')?.[1] ?? '';
@@ -407,10 +407,7 @@ describe('a page the Cloudflare edge keeps, as the browser gets it', () => {
 			edge: cloudflareEdge({ origin: 'https://origin.example.com', programs: {} }),
 			cert: TEST_EDGE_CERT,
 			origin: (async (request: Request, platform: Parameters<FetchOrigin>[1]) => {
-				const e = read_edge_headers(
-					(n) => request.headers.get(n),
-					proof.prove(request, platform).ok
-				);
+				const e = read_edge_headers(request.headers, proof.prove(request, platform).ok);
 				const headers = new Headers({
 					'content-type': 'text/html',
 					'cache-control': 'public, s-maxage=60'

@@ -58,7 +58,11 @@ const owner: VaryOwner = {
 	carrier: () => ({ edge: [{ cookie: 'v' }] })
 };
 
-function site(nodes: 'put' | 'subrequest' = 'put', o: Partial<EdgeTarget> = {}) {
+function site(
+	nodes: 'put' | 'subrequest' = 'put',
+	o: Partial<EdgeTarget> = {},
+	query: readonly string[] = []
+) {
 	return app(
 		{
 			postrender: postrender({
@@ -68,7 +72,7 @@ function site(nodes: 'put' | 'subrequest' = 'put', o: Partial<EdgeTarget> = {}) 
 				edges: [target(nodes, o)],
 				edgeOrigin: mtls({ pins: [PIN], via: { header: 'x-cert', format: 'sha256-hex' } })
 			}),
-			vary: { owners: [ownerHandle(owner)] }
+			vary: { owners: [ownerHandle(owner)], query: [...query] }
 		},
 		(event) => {
 			// (the owner's value, read as a flag reads it: unobserved, then noted with its value)
@@ -148,6 +152,19 @@ describe('origin answers an edge', () => {
 		expect(n.response.status).toBe(204);
 		expect(n.response.headers.get('og-node')).toBe('1');
 		expect(a.renders).toBe(1);
+	});
+
+	it('a node read by og-key from an edge that strips a listed query parameter is not granted', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const a = site('subrequest', {}, ['page']);
+		await a.serve('/p', { headers: { cookie: 'v=a' } });
+		await idle();
+		const n = await a.serve('/p', {
+			headers: { ...PROVED, 'og-key': 'n.%2Fp', 'og-strip': 'page' }
+		});
+		expect(n.response.status).toBe(204);
+		expect(n.response.headers.get('og-node')).toBe('unknown');
+		expect(n.response.headers.get('x-edge-grant')).toBeNull();
 	});
 
 	it('a leaf answer to a proved edge request carries og-chain naming origin\u2019s walk', async () => {

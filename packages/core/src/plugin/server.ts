@@ -144,7 +144,8 @@ export function make_app(
 			current_registry()?.listedQuery(url) ?? {
 				listed: [],
 				unlisted: [...url.searchParams.keys()]
-			}
+			},
+		listedQueryNames: () => current_registry()?.listedQueryNames() ?? []
 	};
 }
 
