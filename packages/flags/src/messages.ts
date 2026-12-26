@@ -463,10 +463,13 @@ export const FLAGS_WARNINGS = {
 	},
 	flags_exposure_failed: {
 		text: (a: { adapter: string }): string =>
-			`flags: a batch of events to "${a.adapter}" was given up after its retries. The error follows.`,
+			`flags: some events for "${a.adapter}" may have been dropped. The error follows.`,
 		details: (): string => prose`
 			Exposures and conversions go to every \`track\` adapter in batches, retried by \`FLAGS_SEND\` with
-			the same idempotency key. This batch ran out of tries. Said once per run of failures.
+			the same idempotency key. A named adapter means a batch to it ran out of tries or time, and its
+			events were dropped. \`(viewed)\` means making or handing over a request's exposures threw, and
+			\`(track)\` the same for a \`flags.track\` conversion: an event a sink already took is still sent,
+			and the rest are dropped without a retry. Said once per run of failures.
 
 			Check the sink.
 		`

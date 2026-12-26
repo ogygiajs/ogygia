@@ -207,18 +207,3 @@ export function purger(o: PurgerOptions): Purger {
 		}
 	};
 }
-
-/**
- * Origin's evict, then every edge's purge (§12.4): "The edge is purged only after origin evicted,
- * so a refill never reads origin's old copy back into a purged edge." The purger sends each purge
- * twice, the second `settledMs` later: "Once a page's evict answered and its second purge landed,
- * no edge holds a copy of it from before the change, under any key."
- */
-export async function evict_then_purge(
-	evict: () => Promise<unknown>,
-	edges: Purger,
-	sel: EdgeEvict
-): Promise<{ partial: readonly string[] }> {
-	await evict();
-	return edges.purge(sel);
-}

@@ -8408,7 +8408,7 @@
 			"site": "packages/postrender/src/testing/emulate.ts > start_emulator > .catch:0",
 			"reason": "a test reaches its recovery path; proved by hand: the .catch taken out turns the test red",
 			"test": "packages/postrender/test/emulate.test.ts",
-			"name": "an emulator whose port is taken fails its start, and gives this process's globals back"
+			"name": "an emulator whose port is taken fails its start, gives this process's globals back, and leaves no server of its own listening"
 		},
 		{
 			"site": "packages/postrender/src/testing/emulate.ts > start_emulator > throw:0",
@@ -8423,10 +8423,10 @@
 			"name": "an edge that throws is answered 502, and said"
 		},
 		{
-			"site": "packages/postrender/src/testing/emulate.ts > start_emulator > .catch:2",
-			"reason": "a test reaches its recovery path; proved by hand: the globals' give-back taken out turns the test red",
+			"site": "packages/postrender/src/testing/emulate.ts > start_emulator > catch:0",
+			"reason": "a test reaches its recovery path; proved by hand: the scope's close taken out, or its globals' give-back, turns the test red",
 			"test": "packages/postrender/test/emulate.test.ts",
-			"name": "an emulator whose port is taken fails its start, and gives this process's globals back"
+			"name": "an emulator whose port is taken fails its start, gives this process's globals back, and leaves no server of its own listening"
 		},
 		{
 			"site": "packages/postrender/src/testing/emulate.ts > start_emulator > throw:1",
