@@ -22,15 +22,12 @@ export interface EdgeHeaders {
 
 const NONE: EdgeHeaders = { key: null, rid: null, strip: [] };
 
-export function read_edge_headers(
-	header: (name: string) => string | null | undefined,
-	proven: boolean
-): EdgeHeaders {
+export function read_edge_headers(headers: Headers, proven: boolean): EdgeHeaders {
 	if (!proven) return NONE;
 	return {
-		key: header('og-key') ?? null,
-		rid: header('og-rid') ?? null,
-		strip: parseStrip(header('og-strip'))
+		key: headers.get('og-key'),
+		rid: headers.get('og-rid'),
+		strip: parseStrip(headers.get('og-strip'))
 	};
 }
 

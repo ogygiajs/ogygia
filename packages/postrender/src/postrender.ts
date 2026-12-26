@@ -1617,7 +1617,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			const proven = proof.prove(request, ctx.event.platform);
 			ctx.state.proof = proven;
 			ctx.facts.edgeProof = proven.ok;
-			const edge = read_edge_headers((n) => request.headers.get(n), proven.ok);
+			const edge = read_edge_headers(request.headers, proven.ok);
 			const conflict = strip_overlap(edge.strip, a_of().listedQueryNames());
 			if (conflict.length > 0) {
 				ctx.state.strip_conflict = conflict;
