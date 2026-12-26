@@ -13013,10 +13013,6 @@
 			"reason": "an evict by a prefix deeper than the prefix tags reach, on a CDN with no prefix purge: one resource tag per page under it and postrender_prefix_purge_partial said once, once per such evict; proven in test/comments-b-purge.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/purge.ts > evict_then_purge",
-			"reason": "nothing in postrender() calls it on this base: only tests (test/targets.test.ts, test/formal-edge-walk-rig.ts) do"
-		},
-		{
 			"id": "packages/postrender/src/purge.ts > purger > map:0~ffd199 > outbox:0~32338d > giveUp",
 			"reason": "only when a purge fails or waits too long: the outbox gives up and says postrender_purge_failed once, constant work; proven in test/comments-b-purge.test.ts"
 		},
@@ -13766,10 +13762,6 @@
 		},
 		{
 			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > EdgeStore:0~d1aa47",
-			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
-		},
-		{
-			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > catch:0~1070d8",
 			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
 		},
 		{
@@ -14805,10 +14797,6 @@
 			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
 		},
 		{
-			"id": "packages/flags/src/stored.ts > edge_entry",
-			"reason": "no caller in the repository: the edge reads og-a with read_entry itself, so this wrapper never runs"
-		},
-		{
 			"id": "packages/flags/src/stored.ts > say_forged",
 			"reason": "only on a failure path (a throwing adapter, metrics hook or members module, a sink that gives up, an unknown variant, an adapter assigning a held visitor, an invalid payload or trait, a full memo or og-a, a forged og-a, a bad QA link, a skewed sample ratio, a member from a module the build missed, an invalid declaration): one coded message, said at most once per key, constant work; proven in packages/flags/test/pipeline.test.ts, stored.test.ts and metrics.test.ts"
 		},
@@ -15375,10 +15363,6 @@
 		{
 			"id": "packages/core/src/server/request-model.ts > cookies_from_header > set",
 			"reason": "a no-op: the read-only cookie jar a visitor function gets for a request no Kit event carries; a visitor cannot write cookies"
-		},
-		{
-			"id": "packages/core/src/server/request-model.ts > current_model",
-			"reason": "one slot read, constant work; exported, but no package and no test calls it"
 		},
 		{
 			"id": "packages/core/src/server/request-model.ts > owner_headers > failed",
