@@ -7,6 +7,7 @@ declare module 'vitest/browser' {
 	interface BrowserCommands {
 		hold_downloads(path: string): Promise<void>;
 		keep_downloads(path: string): Promise<void>;
+		held_downloads(path: string): Promise<number>;
 	}
 }
 
@@ -36,31 +37,66 @@ it_with_network_routes(
 	600_000
 );
 
+type Call = { kind: string; n: number };
+
+/** Walks `path` with each lifetime's entry (`/@formal-rig/<page>-w<walk>-<region>-<lifetime>.js`)
+ *  held before the rig's server sees it, as a busy runner's server is slow to take the request in:
+ *  every one is let go {@link SETTLE_MS} and a second after the first is held. */
+async function walk_held(plan: Plan, path: number[]): Promise<string[]> {
+	const first = plan.states[path[0]!]!;
+	const names = Object.keys(first.dom as Record<string, unknown>);
+	const visits = ((first.ends as Record<string, unknown[]>)[names[0]!] ?? []).length;
+	const entries = names.flatMap((r) =>
+		Array.from({ length: visits }, (_, v) => `-${r}-${v + 1}.js`)
+	);
+	for (const entry of entries) await commands.hold_downloads(entry);
+	const let_go = () => Promise.all(entries.map((entry) => commands.keep_downloads(entry)));
+	const walked = walks({ ...plan, walks: [path] }, true);
+	const over = walked.then(() => true as const);
+	let sent: ReturnType<typeof setTimeout> | undefined;
+	try {
+		for (;;) {
+			const held = await Promise.all(entries.map((entry) => commands.held_downloads(entry)));
+			if (held.some((n) => n > 0)) {
+				sent = setTimeout(() => void let_go(), SETTLE_MS + 1000);
+				break;
+			}
+			const next = new Promise<false>((r) => setTimeout(() => r(false), 20));
+			if (await Promise.race([over, next])) break;
+		}
+		return await walked;
+	} finally {
+		clearTimeout(sent);
+		await let_go();
+	}
+}
+
 it_with_network_routes(
 	'a walk whose island code reaches the rig’s server later than a step may take to settle still takes the design’s steps (#2776)',
 	async () => {
 		const plan: Plan = await commands.formal_rig(NAME);
 		const lands = plan.walks.find((path) =>
-			path.some((s) => (plan.states[s]!.call as { kind: string }).kind === 'module')
+			path.some((s) => (plan.states[s]!.call as Call).kind === 'module')
 		);
 		expect(lands, 'a walk whose island code lands').toBeDefined();
-		const first = plan.states[lands![0]!]!;
-		const names = Object.keys(first.dom as Record<string, unknown>);
-		const visits = ((first.ends as Record<string, unknown[]>)[names[0]!] ?? []).length;
-		// each lifetime's entry (`/@formal-rig/<page>-w<walk>-<region>-<lifetime>.js`) held before the
-		// rig's server sees it, as a busy runner's server is slow to take the request in
-		const entries = names.flatMap((r) =>
-			Array.from({ length: visits }, (_, v) => `-${r}-${v + 1}.js`)
-		);
-		for (const entry of entries) await commands.hold_downloads(entry);
-		const let_go = () => Promise.all(entries.map((entry) => commands.keep_downloads(entry)));
-		const sent = setTimeout(() => void let_go(), SETTLE_MS + 1000);
-		try {
-			expect(await walks({ ...plan, walks: [lands!] }, true)).toEqual([]);
-		} finally {
-			clearTimeout(sent);
-			await let_go();
-		}
+		expect(await walk_held(plan, lands!)).toEqual([]);
+	},
+	600_000
+);
+
+it_with_network_routes(
+	'a walk whose island code lands after its lifetime ended, and reaches the rig’s server later than a step may take to settle, still takes the design’s steps (#2776)',
+	async () => {
+		const plan: Plan = await commands.formal_rig(NAME);
+		// its first landing a late one, with no load holding a place in the downloads line then
+		const late = plan.walks.find((path) => {
+			const k = path.findIndex((s) => (plan.states[s]!.call as Call).kind === 'module');
+			if (k < 0 || (plan.states[path[k]!]!.call as Call).n !== 0) return false;
+			const places = plan.states[path[k - 1]!]!.places as Record<string, number[]>;
+			return Object.values(places).every((held) => held.length === 0);
+		});
+		expect(late, 'a walk whose island code lands late').toBeDefined();
+		expect(await walk_held(plan, late!)).toEqual([]);
 	},
 	600_000
 );
