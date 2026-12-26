@@ -72,16 +72,6 @@ export const render: Policy = /* @__PURE__ */ policy({
 	deadline: RENDER_MS
 });
 
-/** A vary store's backend evict: one try, given 2 s (a post's answer and a clear wait on it); the
- *  whole evict, its marks included, is given up at `evict_deadline`, and one not confirmed by then
- *  doubts as a refused one does. */
-export const vary_evict: Policy = /* @__PURE__ */ policy({
-	attempts: 1,
-	backoff: 0,
-	jitter: 0,
-	deadline: 2_000
-});
-
 /** A vary store's evict mark write: three tries within 2 s. */
 export const vary_mark: Policy = /* @__PURE__ */ policy({
 	attempts: 3,
@@ -129,4 +119,14 @@ export const page_facts: Policy = /* @__PURE__ */ policy({
 	backoff: 0,
 	jitter: 0,
 	deadline: PAGE_FACTS_MS
+});
+
+/** A vary store's backend evict: one try, given 2 s (a post's answer and a clear wait on it); the
+ *  whole evict, its marks included, is given up at `evict_deadline`, and one not confirmed by then
+ *  doubts as a refused one does. */
+export const vary_evict: Policy = /* @__PURE__ */ policy({
+	attempts: 1,
+	backoff: 0,
+	jitter: 0,
+	deadline: 2_000
 });

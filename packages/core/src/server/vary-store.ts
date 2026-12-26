@@ -982,11 +982,7 @@ class Store<E> implements VaryStore<E> {
 		const sent = this.#backend.evict(backend_evict_of(sel));
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the task below hears the refusal while the evict is waited on, and a later one was already doubted at its give-up
 		sent.then(() => this.#confirm(rk, since), noop);
-		const ids = $await(
-			io.task(() => sent),
-			STALE
-		);
-		return ids;
+		return io.task(() => sent);
 	}
 
 	async #mark_done(mark: string, id: string, prior: string | null, io: Scope): Promise<unknown> {
