@@ -2,7 +2,7 @@ import { createPublicKey, verify } from 'node:crypto';
 import { dedent } from '@ogygia/compiler';
 import { afterEach, expect, it, vi } from 'vitest';
 import { sigv4a, sigv4a_key } from '../src/targets/aws.ts';
-import { evict_then_purge, purger } from '../src/purge.ts';
+import { purger } from '../src/purge.ts';
 import type { BackendCaps, EdgeTarget } from '../src/types.ts';
 
 // aws-c-auth's v4a get-vanilla vector (AWS's published signing test suite)
@@ -90,7 +90,7 @@ it('every purge is sent after the evict, and again settledMs (maxFillMs + lagMs)
 	const calls: string[][] = [];
 	const p = purger({ edges: [target(calls)], backend: { caps: { lagMs: 500 } as BackendCaps } });
 	const evicted = Promise.withResolvers<void>();
-	void evict_then_purge(() => evicted.promise, p, { path: '/p', hosts: ['a.com'] });
+	void evicted.promise.then(() => p.purge({ path: '/p', hosts: ['a.com'] }));
 	await vi.advanceTimersByTimeAsync(0);
 	expect(calls).toEqual([]);
 	evicted.resolve();

@@ -738,6 +738,29 @@ describe('views and exposures (§15)', () => {
 		}
 	});
 
+	test('an exposure dropped before it was ever sent is not said to have run out of retries', async () => {
+		const sink = fakeAdapter('sink', { local: true });
+		const flags = defineFlags({ id: 'sink-throws-wording', adapters: [sink] });
+		const hero = flags.flag('hero', { control: 50, bold: 50 });
+		vi.spyOn(instance_of(flags).sinks[0]!, 'put').mockImplementation(() => {
+			throw new Error('the sink is full');
+		});
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const t = testRequest(flags, { browser: 'browser-1' });
+			await flags.read(t.event, { hero });
+			t.answer();
+			await t.end();
+			const said = warn.mock.calls.flat().join(' ');
+			expect(said).toMatch(
+				/flags: some events for "\(viewed\)" may have been dropped\. The error follows\./
+			);
+			expect(said).not.toMatch(/retries/);
+		} finally {
+			vi.restoreAllMocks();
+		}
+	});
+
 	test('a track naming an assignment of no instance is said as flags_exposure_failed, and never rejects', async () => {
 		const { flags } = make();
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -747,6 +770,51 @@ describe('views and exposures (§15)', () => {
 				flags.track(t.event, 'purchase', { assignments: [{} as never] })
 			).resolves.toBeUndefined();
 			expect(warn.mock.calls.flat().join(' ')).toMatch(/\(track\)[\s\S]*flags_exposure_failed/);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	test('a track that throws before every sink took it is not said to have run out of retries', async () => {
+		const { flags } = make();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const t = testRequest(flags, { browser: 'browser-1' });
+			await flags.track(t.event, 'purchase', { assignments: [{} as never] });
+			const said = warn.mock.calls.flat().join(' ');
+			expect(said).toMatch(
+				/flags: some events for "\(track\)" may have been dropped\. The error follows\./
+			);
+			expect(said).not.toMatch(/retries/);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	test('a batch whose every send is rejected is said under its adapter, once its tries run out', async () => {
+		const sink = defineAdapter({
+			name: 'refusing-sink',
+			track: {
+				batch: { max: 1 },
+				async send() {
+					throw new Error('the sink refused');
+				}
+			}
+		});
+		const flags = defineFlags({ id: 'sink-gives-up', adapters: [sink] });
+		const f = flags.flag('f', 50);
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const t = testRequest(flags, { browser: 'browser-1' });
+			await flags.read(t.event, { f });
+			await t.end();
+			await vi.waitFor(
+				() =>
+					expect(warn.mock.calls.flat().join(' ')).toMatch(
+						/flags: some events for "refusing-sink" may have been dropped\. The error follows\.[\s\S]*the sink refused/
+					),
+				{ timeout: 5000 }
+			);
 		} finally {
 			warn.mockRestore();
 		}

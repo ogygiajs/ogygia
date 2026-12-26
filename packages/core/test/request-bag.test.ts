@@ -32,7 +32,7 @@ const event_for = (u: URL) =>
 /** A Kit page request as Kit runs it: the handle inside Kit's request store, the render inside a
  *  NEW store of its own (Kit's `render_response` wraps it in `{ event, state }` with a traced copy
  *  of the event), the page transform after the render. `render` runs where a Region's SSR would. */
-async function page(render: () => void, state: object = {}): Promise<string> {
+async function page(render: () => void, state: object = {}, doc = DOC): Promise<string> {
 	const event = event_for(new URL('https://app.test/p'));
 	let html = '';
 	await with_request_store({ event, state } as never, () =>
@@ -40,7 +40,7 @@ async function page(render: () => void, state: object = {}): Promise<string> {
 			event: event as never,
 			resolve: async (ev, opts) => {
 				with_request_store({ event: { ...ev }, state: {} } as never, render);
-				html = (await opts!.transformPageChunk!({ html: DOC, done: true })) ?? '';
+				html = (await opts!.transformPageChunk!({ html: doc, done: true })) ?? '';
 				return new Response(html, { headers: { 'content-type': 'text/html' } });
 			}
 		})
@@ -254,6 +254,26 @@ describe("a Kit page's request bag", () => {
 	it('a csr=false page with a region tells the runtime so in its head', async () => {
 		const html = await page(() => record_page({ data: {} }, false));
 		expect(html).toContain('<meta name="ogygia-csr" content="false">');
+	});
+
+	it("a csr=true page whose lake holds an island writes the page context marker, and a page with Kit's client alone does not", async () => {
+		const kit_page = (head: string) =>
+			`<!doctype html><html><head><title>t</title>${head}</head><body><div style="display: contents"><p>page</p><script>{ __sveltekit_x1 = { base: "" }; Promise.all([import("./_app/immutable/entry/start.AAA.js"), import("./_app/immutable/entry/app.BBB.js")]).then(([kit, app]) => { kit.start(app, document.body, {}); }); }</script></div></body></html>`;
+		const render = () => {
+			record_page({ data: {} }, false);
+			record_ctx('theme', 'harbour');
+		};
+		const with_island = await page(
+			render,
+			{},
+			kit_page('<script type="module" data-ogygia-runtime src="/_app/ogygia/runtime.js"></script>')
+		);
+		expect(with_island).toContain('<meta name="ogygia-csr" content="true">');
+		expect(with_island.match(/data-ogygia-provide-page/g)?.length).toBe(1);
+		expect(with_island).toContain('harbour');
+		const kit_only = await page(render, {}, kit_page(''));
+		expect(kit_only).toContain('<meta name="ogygia-csr" content="true">');
+		expect(kit_only).not.toContain('data-ogygia-provide-page');
 	});
 
 	it('a late region registered after a drain still lands in the next drain', async () => {

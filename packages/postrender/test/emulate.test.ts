@@ -1,3 +1,4 @@
+import https from 'node:https';
 import { createServer, type AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { akamai as akamaiEdge } from '../src/edge/akamai.ts';
@@ -461,7 +462,8 @@ describe('an emulator that cannot run as asked', () => {
 		await expect(start('cloudfront')).rejects.toThrow(/a CloudFront edge is/);
 	});
 
-	it("an emulator whose port is taken fails its start, and gives this process's globals back", async () => {
+	it("an emulator whose port is taken fails its start, gives this process's globals back, and leaves no server of its own listening", async () => {
+		const made = vi.spyOn(https, 'createServer');
 		const taken = createServer();
 		await new Promise<void>((r) => taken.listen(0, '127.0.0.1', r));
 		const port = (taken.address() as AddressInfo).port;
@@ -472,6 +474,9 @@ describe('an emulator that cannot run as asked', () => {
 					port
 				)
 			).rejects.toThrow(/EADDRINUSE/);
+			const origins = made.mock.results.map((r) => r.value as https.Server);
+			expect(origins).toHaveLength(1);
+			expect(origins.map((s) => s.listening)).toEqual([false]);
 			const next = await start_emulator({
 				profile: 'akamai',
 				edge: akamai_edge(),
@@ -480,6 +485,7 @@ describe('an emulator that cannot run as asked', () => {
 			});
 			await next.close();
 		} finally {
+			made.mockRestore();
 			await new Promise((r) => taken.close(r));
 		}
 	});
