@@ -35,7 +35,7 @@ import {
 	STUB_PATHS,
 	QUERY_MAKERS,
 	RUNTIME_DIR,
-	OGYGIA_VERSION,
+	ogygia_version,
 	type BarrelLeftReason,
 	type ChunkBarrel
 } from '@ogygia/core/contract';
@@ -344,6 +344,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	let libDir: string;
 	let is_dev = false;
 	let svelte_async = false;
+	const core_version = ogygia_version();
 	const core_halves = CoreHalves.read(CORE_ROOT);
 	let resolve_alias: AppAlias[] = [];
 	let constants: Omit<ConstantInput, 'kit_major'> | null = null;
@@ -643,7 +644,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 							env.command === 'serve' ||
 							foreign_hydrate ||
 							kit_may_hydrate(route_files, kit.dirs.routes_dir),
-						version: OGYGIA_VERSION,
+						version: core_version,
 						dev_server: env.command === 'serve',
 						views: views_on,
 						route_config

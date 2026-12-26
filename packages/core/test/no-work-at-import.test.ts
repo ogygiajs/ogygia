@@ -16,8 +16,11 @@ describe('importing core draws and reads nothing', () => {
 			...(await original<typeof import('node:crypto')>()),
 			randomBytes
 		}));
-		await import('../src/plugin/testing.ts');
+		const { startPlugin } = await import('../src/plugin/testing.ts');
 		expect(randomBytes).not.toHaveBeenCalled();
+		startPlugin({});
+		startPlugin({});
+		expect(randomBytes).toHaveBeenCalledTimes(1);
 	});
 
 	it('the contract reads no file when it is imported', async () => {
@@ -31,7 +34,9 @@ describe('importing core draws and reads nothing', () => {
 			};
 			return { ...fs, default: { ...fs, readFileSync: spy }, readFileSync: spy };
 		});
-		await import('../src/contract/core-files.ts');
+		const { ogygia_version } = await import('../src/contract/core-files.ts');
 		expect(readFileSync).not.toHaveBeenCalled();
+		expect(ogygia_version()).toBe(ogygia_version());
+		expect(readFileSync).toHaveBeenCalledTimes(1);
 	});
 });

@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { createHash } from 'node:crypto';
-import { dedent, OGYGIA_VERSION } from '@ogygia/core/contract';
+import { dedent, ogygia_version } from '@ogygia/core/contract';
 import { warn } from './messages.ts';
 
 /** One patch of a Kit module, applied to the browser's copy only. */
@@ -34,7 +34,8 @@ const KIT_PAGE_THREAD = `\n${dedent`
 	import * as __og_kit_navigation from '$app/navigation';
 	globalThis[globalThis.Symbol.for('ogygia.kit-page')] = { page: __og_kit_page, navigating: __og_kit_nav, navigation: __og_kit_navigation };
 `}\n`;
-const KIT_DISCLOSE_VERSION = `(({}.hasOwnProperty.call(globalThis, '__ogygia') && globalThis.__ogygia?.v instanceof globalThis.Set) ? globalThis.__ogygia : (globalThis.__ogygia = { v: new globalThis.Set() })).v.add(${JSON.stringify(OGYGIA_VERSION)});\n`;
+const kit_disclose_version = () =>
+	`(({}.hasOwnProperty.call(globalThis, '__ogygia') && globalThis.__ogygia?.v instanceof globalThis.Set) ? globalThis.__ogygia : (globalThis.__ogygia = { v: new globalThis.Set() })).v.add(${JSON.stringify(ogygia_version())});\n`;
 
 const kit_public_env_re = (mode: string) =>
 	new RegExp(`/generated/${mode}/env/public/client\\.js$`);
@@ -92,7 +93,7 @@ export const KIT_PATCHES: readonly KitPatch[] = [
 		name: "Kit's client app: the kit-page thread",
 		id: /\/generated\/(?:build\/|dev\/)?client(-optimized)?\/app\.js$/,
 		kits: [2, 3],
-		patch: (code) => code + KIT_PAGE_THREAD + KIT_DISCLOSE_VERSION
+		patch: (code) => code + KIT_PAGE_THREAD + kit_disclose_version()
 	},
 	{
 		name: "Kit 3's dev $app/env/public: the env of a page Kit never started",

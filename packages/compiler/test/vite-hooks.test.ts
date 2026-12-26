@@ -26,7 +26,7 @@ import {
 	OGYGIA_INJECTED_FILES,
 	OGYGIA_INJECTED_IMPORTS,
 	OGYGIA_REGION_MODULES,
-	OGYGIA_VERSION,
+	ogygia_version,
 	OWN_PACKAGE_NAMES,
 	QUERY_MAKERS,
 	STUB_PATHS,
@@ -244,8 +244,8 @@ describe('the config hook', () => {
 		const dev = (await setup('serve')).given.define;
 		const off = (await setup('build', { options: { router: { forms: false, serverDelta: true } } }))
 			.given.define;
-		expect(dev.__OGYGIA_VERSION__).toBe(JSON.stringify(OGYGIA_VERSION));
-		expect(off.__OGYGIA_VERSION__).toBe(JSON.stringify(OGYGIA_VERSION));
+		expect(dev.__OGYGIA_VERSION__).toBe(JSON.stringify(ogygia_version()));
+		expect(off.__OGYGIA_VERSION__).toBe(JSON.stringify(ogygia_version()));
 		expect([dev.__OGYGIA_CONTINUITY_FORMS__, dev.__OGYGIA_SERVER_DELTA__]).toEqual([
 			'true',
 			'false'

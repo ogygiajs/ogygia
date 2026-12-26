@@ -16,10 +16,15 @@ function built(file: string): string {
 	return path.join(CORE_ROOT, 'dist', file);
 }
 
-/** Core's version, as installed (the runtime discloses it: runtime/disclose-version.ts). */
-export const OGYGIA_VERSION: string = (
-	JSON.parse(fs.readFileSync(path.join(CORE_ROOT, 'package.json'), 'utf8')) as { version: string }
-).version;
+let version: string | undefined;
+
+/** Core's version, as installed (the runtime discloses it: runtime/disclose-version.ts). Read from
+ *  core's `package.json` on the first call, so importing this module reads no file. */
+export function ogygia_version(): string {
+	return (version ??= (
+		JSON.parse(fs.readFileSync(path.join(CORE_ROOT, 'package.json'), 'utf8')) as { version: string }
+	).version);
+}
 
 /** Windows separators → posix. */
 const WIN_SEP_RE = /\\/g;
