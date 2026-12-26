@@ -51,6 +51,26 @@ function id_of(id: unknown): string | number {
 
 type Put<T> = { item: T; key: unknown; kept?: boolean; turn?: Turn };
 
+async function planted_try<T>(box: Box<T>, p: Put<T>, signal: AbortSignal): Promise<unknown> {
+	if (bug('kept_first_try')) {
+		const work = Promise.resolve(box._send(p.item, signal));
+		if (!p.kept && box._wait_until !== undefined) box._wait_until(work);
+		p.kept = true;
+		return work;
+	}
+	if (bug('join_restarts')) (box._waits ??= new Set()).delete(p.key);
+	try {
+		return await box._send(p.item, signal);
+	} catch (error) {
+		if (bug('line_moves_on_wait')) {
+			void p.turn?.wait(new Promise(() => {}));
+			p.turn = undefined;
+		}
+		if (bug('join_restarts')) box._waits?.add(p.key);
+		throw error;
+	}
+}
+
 class Box<T> implements Outbox<T> {
 	_name: string;
 	_send: (item: T, signal: AbortSignal) => unknown;
@@ -121,42 +141,20 @@ class Box<T> implements Outbox<T> {
 		try {
 			await under_policy(
 				this._retry,
-				bug('kept_first_try')
-					? (signal) => {
-							const work = Promise.resolve(this._send(item, signal));
-							if (!p.kept && this._wait_until !== undefined) this._wait_until(work);
-							p.kept = true;
-							return work;
+				RULES
+					? async (signal) => {
+							await (bug('kept_first_try') || bug('line_moves_on_wait') || bug('join_restarts')
+								? planted_try(this, p, signal)
+								: this._send(item, signal));
+							// (buggify: the receiver applied it and its reply was lost: the send is tried
+							// again, and the receiver sees the same work twice)
+							if (buggify.fires('outbox.reply-lost'))
+								throw new Error('buggify: the reply was lost');
 						}
-					: bug('line_moves_on_wait')
-						? async (signal) => {
-								try {
-									return await this._send(item, signal);
-								} catch (error) {
-									void p.turn?.wait(new Promise(() => {}));
-									p.turn = undefined;
-									throw error;
-								}
-							}
-						: bug('join_restarts')
-							? async (signal) => {
-									(this._waits ??= new Set()).delete(p.key);
-									try {
-										return await this._send(item, signal);
-									} catch (error) {
-										this._waits.add(p.key);
-										throw error;
-									}
-								}
-							: RULES
-								? async (signal) => {
-										await this._send(item, signal);
-										// (buggify: the receiver applied it and its reply was lost: the send is tried
-										// again, and the receiver sees the same work twice)
-										if (buggify.fires('outbox.reply-lost'))
-											throw new Error('buggify: the reply was lost');
-									}
-								: (signal) => this._send(item, signal)
+					: (signal) =>
+							bug('kept_first_try') || bug('line_moves_on_wait') || bug('join_restarts')
+								? planted_try(this, p, signal)
+								: this._send(item, signal)
 			);
 			if (bug('join_restarts')) this._waits?.delete(p.key);
 			return true;
