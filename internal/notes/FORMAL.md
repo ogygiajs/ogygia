@@ -506,7 +506,8 @@ its walks told apart (`formal-batch-ask-forks.test.ts`, `formal-batch-ask-apart.
 the `formal-rig` job's fourth part.
 
 The flags' other four rigs run in Node in the flags' own tests too, each with a real instance
-behind `testRequest` and the fake clock, and their forks and walks told apart run in the same part.
+behind `testRequest` and the fake clock, and their forks and walks told apart run in the same part
+(but ExperimentFloor's: below).
 ExperimentFloor's (`formal-experiment-floor-rig.ts`) declares an experiment beside a second member
 of its layer under an instance holdout, again at every step from the step's weights, traffic,
 holdout and clock, and finds for each of the design's keys a real id whose hashes put it where the
@@ -516,7 +517,7 @@ against the catalog before the step (the catalog carries each member's weights a
 holdout raised or a weight other than the last moved is said). A first visit at a site is core's
 real handle minting `og-vid` under the design's rule as a render reads a pure member, at origin,
 and postrender's edge walk over a node keyed on `og-vid`, at the edge; it compares whether an id
-was minted and whether the edge's record names it. No planted bug is `unseen`. Its forks and its walks told apart are too long for one part, so each of the job's four parts takes every fourth planted bug, one test each, with each bug's plan kept on disk. StoredAssignment's (`formal-stored-assignment-rig.ts`) drives `og-a` through a
+was minted and whether the edge's record names it. No planted bug is `unseen`. Its forks and its walks told apart are too long for one part, so they run beside the vary tree rig's (e2e.yml `formal-vary-tree-rig`, Node only, whenever `formal-rig` runs), each of that job's four parts taking every fourth planted bug, one test each, with each bug's plan kept on disk; its walks at its own sizes (about six minutes) run in that job's third part, not in the flags' `check`. StoredAssignment's (`formal-stored-assignment-rig.ts`) drives `og-a` through a
 session's persist, the edge's `readEntry` and `decidePure`'s source form, and the instance's
 members load over two declaring modules it evaluates when the design imports them (B's may await
 `catalog()`); it compares the cookie (its signer, entries, revisions, weeks), each module's
@@ -575,7 +576,7 @@ walks (6392 walks, 100278 steps, about 40 s) run in postrender's `check` on ever
 which reads the formal area (its `turbo.json`); its forks and its walks told apart
 (`formal-stored-page-forks.test.ts`, `formal-stored-page-apart.test.ts`: 4544 walks and 68764
 steps from the forks, and nine planted bugs told apart, about 40 s) run in the `formal-rig` job's
-first part.
+third part.
 
 The page freshness rig, PageFresh, runs in Node in postrender's own tests: two origin processes,
 each `postrender()` through core's real handle over one backend they share (its calls atomic, as a
@@ -639,7 +640,7 @@ fence moved and that ends with its page landed is an answer or a failure alike i
 rig takes one or the other on alternate walks. Its walks (31275 walks, 462713 steps, about 3
 minutes) run in postrender's `check` on every pull request; its forks and its walks told apart
 (`formal-tag-index-forks.test.ts`, `formal-tag-index-apart.test.ts`: 6288 walks and 88298 steps
-from the forks, and eight planted bugs told apart, about 50 s) run in the `formal-rig` job's first
+from the forks, and eight planted bugs told apart, about 50 s) run in the `formal-rig` job's third
 part with StoredPage's. `publish_unanswered` and `back_unanswered` are `unseen`: each only takes an
 answer away, and the rig's own walks compare every clear's answer and the evicts running at every
 step. Its `today` is empty.

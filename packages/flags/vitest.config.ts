@@ -2,9 +2,11 @@ import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
 import { pluginTests } from '@ogygia/config/vitest';
 
-/** The flags rigs' walks from where each planted bug forks and its walks told apart: run only in
- *  the `formal-rig` job (e2e.yml), with `OGYGIA_FORMAL_RIG=1`. */
+/** The flags rigs' walks from where each planted bug forks and its walks told apart, and
+ *  ExperimentFloor's walks at its own sizes (about six minutes, too long for `check`): run only in
+ *  e2e.yml's `formal-rig` and `formal-vary-tree-rig` jobs, with `OGYGIA_FORMAL_RIG=1`. */
 const FORMAL_RIG_FILES = [
+	'test/formal-experiment-floor.test.ts',
 	'test/formal-batch-ask-forks.test.ts',
 	'test/formal-batch-ask-apart.test.ts',
 	'test/formal-experiment-floor-forks.test.ts',
