@@ -225,6 +225,21 @@ describe('the page-data reads relocation', () => {
 		}
 	});
 
+	test('the page-data reads value is the same bytes whichever server region registered first (#1433)', () => {
+		const reads = { '/app/blocks/Promo.svelte': new Set(['_locale']) };
+		const header_first = compiler_with(
+			{ aaaaaaaaaaaa: '/app/Header.svelte', bbbbbbbbbbbb: '/app/Footer.svelte' },
+			reads
+		);
+		const footer_first = compiler_with(
+			{ bbbbbbbbbbbb: '/app/Footer.svelte', aaaaaaaaaaaa: '/app/Header.svelte' },
+			reads
+		);
+		expect(footer_first.relocate(PLACEHOLDER, server_leg(), bundle)!.code).toBe(
+			header_first.relocate(PLACEHOLDER, server_leg(), bundle)!.code
+		);
+	});
+
 	test('a pinned reader the output dropped reads nothing; an unknown one still reads (the page may leave it by a re-export)', () => {
 		const dropped = { ...bundle, rendered: (id: string) => id !== '/app/blocks/Promo.svelte' };
 		const pinned = compiler_with(

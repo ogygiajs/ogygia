@@ -5,33 +5,33 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
+	readlinkSync,
+	realpathSync,
 	readFileSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
 	bench_packages,
 	heisenbench_cli_file,
 	heisenbench_dir,
-	link_heisenbench,
 	REPO_ROOT
 } from '../src/heisenbench.ts';
 
 const GATE = fileURLToPath(new URL('../src/unmeasured.ts', import.meta.url));
-const FIXTURE = fileURLToPath(new URL('./fixtures/counts.bench.ts', import.meta.url));
-const CASE_THROWS = fileURLToPath(new URL('./fixtures/throws.bench.ts', import.meta.url));
+const FIXTURES = ['counts.bench.ts', 'throws.bench.ts'];
 const REAL = heisenbench_dir();
 
 const made: string[] = [];
 after(() => {
-	link_heisenbench(REAL);
 	for (const dir of made) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -42,7 +42,9 @@ function temp(): string {
 	return dir;
 }
 
-/** A Heisenbench package that is the installed one but for two commands. `run` counts
+/** A Heisenbench package that is the installed one but for two commands. It lives in a new root of its
+ *  own (its `heisenbench` folder, the two fixtures it counts, and the `node_modules` the gate links it
+ *  in), so the gate run on it never writes the repository's shared link. `run` counts
  *  ./fixtures/counts.bench.ts in place of each bench file; for `o.throws` it counts and then throws,
  *  writing no report, for `o.killed` it counts and then kills itself with SIGKILL, writing no report,
  *  for `o.report` it counts and then writes `o.report.text` as the file's report, and for
@@ -56,7 +58,13 @@ function stand_in(o: {
 	case_throws?: string;
 	late?: { file: string; code?: number; signal?: NodeJS.Signals };
 }): string {
-	const dir = temp();
+	const root = temp();
+	const dir = join(root, 'heisenbench');
+	mkdirSync(dir);
+	for (const name of FIXTURES)
+		copyFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), join(root, name));
+	const FIXTURE = join(root, FIXTURES[0]);
+	const CASE_THROWS = join(root, FIXTURES[1]);
 	for (const entry of readdirSync(REAL))
 		if (entry !== 'dist') symlinkSync(join(REAL, entry), join(dir, entry));
 	mkdirSync(join(dir, 'dist'));
@@ -90,8 +98,8 @@ else throw new Error('a bench threw after counting');
 	return dir;
 }
 
-/** The full gate (`--full --no-record`) run with `heisenbench` into a new folder: how it ended, what
- *  it said, and its gate.md. */
+/** The full gate (`--full --no-record`) run with `heisenbench` (a {@link stand_in}) into a new folder,
+ *  linking it under the stand-in's own root: how it ended, what it said, and its gate.md. */
 function full_gate(heisenbench: string): {
 	status: number | null;
 	said: string;
@@ -101,7 +109,11 @@ function full_gate(heisenbench: string): {
 	const out = temp();
 	const run = spawnSync(process.execPath, [GATE, '--full', '--no-record', '--out', out], {
 		cwd: REPO_ROOT,
-		env: { ...process.env, HEISENBENCH_DIR: heisenbench },
+		env: {
+			...process.env,
+			HEISENBENCH_DIR: heisenbench,
+			HEISENBENCH_LINK_ROOT: dirname(heisenbench)
+		},
 		encoding: 'utf8'
 	});
 	return {
@@ -111,6 +123,8 @@ function full_gate(heisenbench: string): {
 		out
 	};
 }
+
+const SHARED_LINK = join(REPO_ROOT, 'node_modules', '@bench', 'heisenbench');
 
 const FILES = bench_packages().flatMap((p) => p.files.map((f) => relative(REPO_ROOT, f)));
 
@@ -210,4 +224,20 @@ test('a bench report with a huge malformed case fails the full gate with a short
 	assert.equal(gate.status, 1, `the gate passed:\n${gate.said}`);
 	assert.ok(gate.md.includes('has a malformed case at index 0: {"name":5,"blob":"xxx'), gate.md);
 	assert.ok(gate.md.length < 20_000, `gate.md is ${gate.md.length} characters long`);
+});
+
+test('the full gate run on a stand-in Heisenbench links it under its own root, not at the shared node_modules link', () => {
+	const dir = stand_in({ throws: FILES[0] });
+	full_gate(dir);
+	let shared: string | null = null;
+	try {
+		shared = resolve(dirname(SHARED_LINK), readlinkSync(SHARED_LINK));
+	} catch {
+		// @why no shared link yet is fine: another test file creates it, and this one must not (test: no-report.test.ts › the full gate run on a stand-in Heisenbench links it under its own root, not at the shared node_modules link)
+	}
+	assert.notEqual(shared, dir);
+	assert.equal(
+		realpathSync(join(dirname(dir), 'node_modules', '@bench', 'heisenbench')),
+		realpathSync(dir)
+	);
 });

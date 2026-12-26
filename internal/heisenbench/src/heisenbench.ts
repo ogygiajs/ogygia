@@ -8,6 +8,9 @@
  * - `HEISENBENCH_DIR` set: that directory (the bench repo's runner sets it to its own Heisenbench, so a
  *   bench run and its types use the Heisenbench that measures).
  * - otherwise: the installed package.
+ *
+ * The link lives under the repository root, or under `HEISENBENCH_LINK_ROOT` when that is set (a test
+ * that runs the gate on a stand-in Heisenbench sets it, so the link every other test reads stays put).
  */
 import { randomBytes } from 'node:crypto';
 import {
@@ -56,9 +59,12 @@ export function heisenbench_cli_file(dir: string): string {
 	return cli;
 }
 
-/** Point `node_modules/@bench/heisenbench` (at the repository root) at `dir`. Safe to call from several processes at once. */
+/** Point `node_modules/@bench/heisenbench` (at the repository root, or `HEISENBENCH_LINK_ROOT`) at `dir`. Safe to call from several processes at once. */
 export function link_heisenbench(dir: string): void {
-	const link = join(REPO_ROOT, 'node_modules', '@bench', 'heisenbench');
+	const root = process.env.HEISENBENCH_LINK_ROOT
+		? resolve(process.env.HEISENBENCH_LINK_ROOT)
+		: REPO_ROOT;
+	const link = join(root, 'node_modules', '@bench', 'heisenbench');
 	mkdirSync(dirname(link), { recursive: true });
 	let stat = null;
 	try {
