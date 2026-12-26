@@ -36,8 +36,18 @@ export const SETTLE_MS = 5000;
  *  downloaded): a busy runner's dev server can take seconds over a module it transforms the first
  *  time. Past it, the download, or the runtime's import, is lost. */
 const ARRIVE_MS = 120_000;
-/** The gates whose entry has arrived (`rig_arrival`): its download is over. */
-const ARRIVED = new Set<string>();
+/** Each gate whose entry the rig watches, and whether it arrived (`rig_arrival`: its download is
+ *  over). */
+const ARRIVALS = new Map<string, boolean>();
+
+/** Whether the entry `gate` arrived, watched from the first time this asks. */
+function arrived_yet(gate: string): boolean {
+	if (!ARRIVALS.has(gate)) {
+		ARRIVALS.set(gate, false);
+		void rig_arrival(gate).promise.then(() => ARRIVALS.set(gate, true));
+	}
+	return ARRIVALS.get(gate)!;
+}
 /** The planted bugs this run's part tells. */
 export const told_here = (): Promise<string[]> => told_of(NAME);
 export type { Plan };
@@ -238,20 +248,6 @@ class Region {
 		this.el.addEventListener('ogygia:hydrated', () => {
 			this.woke[this.visit - 1]!++;
 		});
-		for (let v = 1; v <= visits; v++) {
-			const gate = this.gate(v);
-			void rig_arrival(gate).promise.then(() => ARRIVED.add(gate));
-		}
-	}
-
-	/** Whether island code of one of its lifetimes is on its way: the runtime's load of the entry
-	 *  holds a place in the downloads line (from its slot's start until its import is done) and the
-	 *  entry has not arrived. */
-	loading(): boolean {
-		return this.ends.some((_, v) => {
-			const gate = this.gate(v + 1);
-			return slots_of(entry_of(gate)).out > 0 && !ARRIVED.has(gate);
-		});
 	}
 
 	gate(v: number): string {
@@ -328,6 +324,15 @@ class Region {
 
 const field = (st: State, v: string, r: string) => (st[v] as Record<string, unknown>)[r];
 const call_of = (st: State) => st.call as Call;
+/** The lifetimes of `r` whose island code is on its way in the design's state `st`: its run's, as
+ *  it asks for that code or waits for it (`asking`, `loading`), and each lifetime that ended with
+ *  its load out (`late`: its slot handed back, its code still to land). */
+const on_its_way = (st: State, r: string): number[] => [
+	...(field(st, 'late', r) as number[]),
+	...(['asking', 'loading'].includes(field(st, 'run', r) as string)
+		? [field(st, 'run_of', r) as number]
+		: [])
+];
 
 /** What the design's steps along `path` mean for each region, after each state, as the rig
  *  compares it (the hooks by the plugin docs' table, internal/notes/FORMAL.md):
@@ -611,7 +616,11 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		return null;
 	};
 	const label = (i: number) => `walk ${w}, step ${i} (${describe(S(i - 1), S(i))})`;
-	const loading = () => [...regions.values()].some((region) => region.loading());
+	/** Whether island code on its way in the design's state `st` has not arrived. Only a state the
+	 *  code was found in: a planted bug's design can have a load on its way that the code rightly
+	 *  never started, and waiting on that would hold the walk {@link ARRIVE_MS}. */
+	const loading = (st: State) => () =>
+		[...regions].some(([r, region]) => on_its_way(st, r).some((v) => !arrived_yet(region.gate(v))));
 	const at = marks();
 	const first_found: { d: string | null } = { d: null };
 	const note = (d: string | null) => {
@@ -705,7 +714,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 				note(differs(i, label(i), false));
 			} else if (act.kind === 'lands') {
 				const gate = regions.get(act.r)!.gate(act.v);
-				if (!(await asked(gate, settle(loading))))
+				if (!(await asked(gate, settle(loading(S(i - 1))))))
 					return `${label(i)}: the runtime never asked for the island's code ${entry_of(gate)} in ${SETTLE_MS / 1000} s`;
 				if (!(await arrived(gate)))
 					return `${label(i)}: the island's code ${entry_of(gate)} was asked for but never arrived in ${ARRIVE_MS / 1000} s (lost in its download)`;
@@ -714,7 +723,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 			else if (act.kind === 'slot') give_slot(entry_of(regions.get(act.r)!.gate(act.v)));
 			else throw new Error(`formal rig: ${label(i)} is no step the rig takes`);
 			await tick();
-			const out_of_time = settle(loading);
+			const out_of_time = settle(loading(S(i - 1)));
 			for (;;) {
 				const d = found() ?? stray(at) ?? differs(end, label(end), true);
 				if ((d === null && runs.length === 0) || found() !== null || out_of_time()) {
@@ -812,9 +821,11 @@ export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[
 	return out;
 }
 
-/** Hears the console and the window, holds the drain's turns and the downloads line's slots, and
- *  boots the runtime. */
-export function rig_setup(): void {
+/** Loads the runtime's hydrate code (a wake waits on it, and a dev server's first load of it can
+ *  be slow), hears the console and the window, holds the drain's turns and the downloads line's
+ *  slots, and boots the runtime. */
+export async function rig_setup(): Promise<void> {
+	await import('../../src/runtime/hydrate-core.ts');
 	addEventListener('error', (e) => {
 		uncaught.push(e.error ?? e.message);
 		e.preventDefault();
