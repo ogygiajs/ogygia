@@ -29,13 +29,15 @@ export const NAME = 'RegionWake';
 const ENTRIES = '/@formal-rig/';
 const entry_of = (gate: string): string => `${ENTRIES}${gate}.js`;
 /** How long a step may take to settle as the design does (a step that settles waits only until it
- *  does). It times the runtime's own work: a step where island code lands first waits for that
- *  code's download ({@link ARRIVE_MS}), which the design does not model. */
+ *  does). It times the runtime's own work, never a load of island code on its way ({@link settle}):
+ *  the design does not model a download, which a busy runner's dev server can take seconds over. */
 export const SETTLE_MS = 5000;
 /** How long an entry the runtime asked for may take to arrive (it and every module it imports
  *  downloaded): a busy runner's dev server can take seconds over a module it transforms the first
  *  time. Past it, the download, or the runtime's import, is lost. */
 const ARRIVE_MS = 120_000;
+/** The gates whose entry has arrived (`rig_arrival`): its download is over. */
+const ARRIVED = new Set<string>();
 /** The planted bugs this run's part tells. */
 export const told_here = (): Promise<string[]> => told_of(NAME);
 export type { Plan };
@@ -235,6 +237,20 @@ class Region {
 		this.el.setAttribute('wake', 'interaction');
 		this.el.addEventListener('ogygia:hydrated', () => {
 			this.woke[this.visit - 1]!++;
+		});
+		for (let v = 1; v <= visits; v++) {
+			const gate = this.gate(v);
+			void rig_arrival(gate).promise.then(() => ARRIVED.add(gate));
+		}
+	}
+
+	/** Whether island code of one of its lifetimes is on its way: the runtime's load of the entry
+	 *  holds a place in the downloads line (from its slot's start until its import is done) and the
+	 *  entry has not arrived. */
+	loading(): boolean {
+		return this.ends.some((_, v) => {
+			const gate = this.gate(v + 1);
+			return slots_of(entry_of(gate)).out > 0 && !ARRIVED.has(gate);
 		});
 	}
 
@@ -595,6 +611,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		return null;
 	};
 	const label = (i: number) => `walk ${w}, step ${i} (${describe(S(i - 1), S(i))})`;
+	const loading = () => [...regions.values()].some((region) => region.loading());
 	const at = marks();
 	const first_found: { d: string | null } = { d: null };
 	const note = (d: string | null) => {
@@ -688,7 +705,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 				note(differs(i, label(i), false));
 			} else if (act.kind === 'lands') {
 				const gate = regions.get(act.r)!.gate(act.v);
-				if (!(await asked(gate)))
+				if (!(await asked(gate, settle(loading))))
 					return `${label(i)}: the runtime never asked for the island's code ${entry_of(gate)} in ${SETTLE_MS / 1000} s`;
 				if (!(await arrived(gate)))
 					return `${label(i)}: the island's code ${entry_of(gate)} was asked for but never arrived in ${ARRIVE_MS / 1000} s (lost in its download)`;
@@ -697,10 +714,10 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 			else if (act.kind === 'slot') give_slot(entry_of(regions.get(act.r)!.gate(act.v)));
 			else throw new Error(`formal rig: ${label(i)} is no step the rig takes`);
 			await tick();
-			const until = performance.now() + SETTLE_MS;
+			const out_of_time = settle(loading);
 			for (;;) {
 				const d = found() ?? stray(at) ?? differs(end, label(end), true);
-				if ((d === null && runs.length === 0) || found() !== null || performance.now() > until) {
+				if ((d === null && runs.length === 0) || found() !== null || out_of_time()) {
 					if (found() !== null) return found();
 					if (runs.length > 0)
 						return `${runs[0]!.label}: the code never ran the app's ${runs[0]!.kind} code (said meanwhile: ${errors
@@ -728,11 +745,28 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 	}
 }
 
-/** Whether the page asked for the entry `gate` within {@link SETTLE_MS}. */
-async function asked(gate: string): Promise<boolean> {
-	const until = performance.now() + SETTLE_MS;
+/** A wait's clock, timed by the rig's own state: it is out of time once {@link SETTLE_MS} passed
+ *  with no island code on its way (`loading`), counting only time it was quiet both before and
+ *  after; or, island code on its way that never arrives, at {@link ARRIVE_MS}. */
+function settle(loading: () => boolean): () => boolean {
+	const start = performance.now();
+	let last = start;
+	let was = loading();
+	let quiet = 0;
+	return () => {
+		const now = performance.now();
+		const is = loading();
+		if (!was && !is) quiet += now - last;
+		last = now;
+		was = is;
+		return quiet > SETTLE_MS || now - start > ARRIVE_MS;
+	};
+}
+
+/** Whether the page asked the rig's server for the entry `gate` before `out_of_time`. */
+async function asked(gate: string, out_of_time: () => boolean): Promise<boolean> {
 	while (!(await commands.formal_rig_requested(gate))) {
-		if (performance.now() > until) return false;
+		if (out_of_time()) return false;
 		await new Promise((r) => setTimeout(r, 20));
 	}
 	return true;
