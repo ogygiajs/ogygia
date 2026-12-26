@@ -8741,10 +8741,10 @@
 			"name": "the render count returns to 0 when a render throws, its visitor cancels, or its commit hangs"
 		},
 		{
-			"site": "packages/core/src/server/vary-store.ts > Store > kept > stale:4",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
-			"test": "packages/core/test/formal-vary-tree.test.ts",
-			"name": "the real vary store takes every step of the design VaryTree at the rig’s sizes, compared with the design after each"
+			"site": "packages/core/src/server/vary-store.ts > Store > take_back > stale:0",
+			"reason": "a take-back whose store ended while it waited on its puts: proved by hand: the STALE check made never true turns the test red (an evict is sent after the store's end)",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a store that has ended sends no evict for a take-back still waiting on its puts"
 		},
 		{
 			"site": "packages/core/src/server/vary-store.ts > Store > evict > catch:0",
@@ -8801,7 +8801,7 @@
 			"name": "a commit whose entry comes only after it timed out reads nothing more from the backend"
 		},
 		{
-			"site": "packages/core/src/server/vary-store.ts > VaryTicket > settle > catch:0",
+			"site": "packages/core/src/server/vary-store.ts > VaryTicket > keep > catch:0",
 			"reason": "a platform's waitUntil that throws: proved by hand: the catch made to rethrow turns the test red, twice (settle throws)",
 			"test": "packages/core/test/vary-store.test.ts",
 			"name": "a platform whose waitUntil throws: the commit runs on by itself and stores the page"
@@ -8993,12 +8993,6 @@
 			"name": "a retried batch carries the same idempotency key and event ids"
 		},
 		{
-			"site": "packages/flags/src/inventory.ts > flagInventory > parse:0",
-			"reason": "an inventory that is not JSON throws, never reads as empty; proved: an inventory that does not parse read as empty turns the test red, twice",
-			"test": "packages/flags/test/dev-checks.test.ts",
-			"name": "an inventory that is not JSON throws from flagInventory, never reads as empty"
-		},
-		{
 			"site": "packages/flags/src/ofrep.ts > ofrep > bulk > not-ok:0",
 			"reason": "an OFREP error answer is a failure, never read as flags; proved: the not-ok branch never taken turns the test red, twice",
 			"test": "packages/flags/test/ofrep.test.ts",
@@ -9045,6 +9039,24 @@
 			"reason": "a QA link under no listed secret forces nothing; proved: the signature check made always true turns the test red, twice",
 			"test": "packages/flags/test/pipeline.test.ts",
 			"name": "a QA link signed with another secret forces nothing"
+		},
+		{
+			"site": "packages/flags/src/read-json.ts > read_json_file > parse:0",
+			"reason": "a catalog snapshot that is not JSON fails the members module with flags_catalog_unreadable, never reads as no snapshot; proved: the throw replaced by no snapshot turns the test red",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "a committed catalog snapshot that is not JSON fails the members module in dev with flags_catalog_unreadable, naming the file"
+		},
+		{
+			"site": "packages/flags/src/read-json.ts > read_json_file > catch:0",
+			"reason": "an inventory that is not JSON fails with flags_catalog_unreadable naming the file, never reads as empty; proved: the throw replaced by an empty read turns the test red",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "an inventory that is not JSON fails flagInventory with flags_catalog_unreadable, naming the file"
+		},
+		{
+			"site": "packages/flags/src/read-json.ts > read_json_file > throw:0",
+			"reason": "the unreadable file's error names flags_catalog_unreadable and the file; proved: the throw replaced by no file turns both tests red",
+			"test": "packages/flags/test/dev-checks.test.ts",
+			"name": "a committed catalog snapshot that is not JSON fails the members module in dev with flags_catalog_unreadable, naming the file"
 		},
 		{
 			"site": "packages/flags/src/stored.ts > decode > crypto:0",
@@ -9183,12 +9195,6 @@
 			"reason": "a prerendered route that reads flags fails its transform; proved: the throw removed turns the test red, twice",
 			"test": "packages/flags/test/dev-checks.test.ts",
 			"name": "a prerendered route that reads flags fails its transform with flags_read_while_prerendering"
-		},
-		{
-			"site": "packages/flags/src/vite.ts > read_catalog_snapshot > parse:0",
-			"reason": "a committed snapshot that is not JSON fails the members module; proved: a snapshot that does not parse read as no snapshot turns the test red, twice",
-			"test": "packages/flags/test/dev-checks.test.ts",
-			"name": "a committed catalog snapshot that is not JSON fails the members module in dev"
 		}
 	],
 	"impossible": [

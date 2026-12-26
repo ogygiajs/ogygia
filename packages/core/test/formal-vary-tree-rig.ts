@@ -491,8 +491,14 @@ function step_of(s: State, t: State): Step {
 				rd: y.tk === 'committing' ? y.rds : x.vec === 'u' ? 'f' : 'none'
 			};
 		if (x.cp === 'run' && y.cp !== 'run') return { kind: 'kept', r };
-		if (x.cp === 'wait' && y.cp !== 'wait')
-			return { kind: x.pn === 'out' || x.pl === 'out' ? 'twice' : 're2', r };
+		if (
+			x.tk === 'committing' &&
+			x.cp === 'wait' &&
+			y.tk === 'ended' &&
+			(x.pn === 'out' || x.pl === 'out')
+		)
+			return { kind: 'twice', r };
+		if (x.cp === 'wait' && y.cp !== 'wait') return { kind: 're2', r };
 		if (x.bp === 'body' && y.bp !== 'body') return { kind: 'body', r, failed: y.res === 'failed' };
 		if (x.task && !y.task) return { kind: 'timeout', r };
 		if (x.pn === 'out' && y.pn !== 'out') return { kind: 'nodeput', r };
@@ -644,11 +650,8 @@ async function take(rig: Rig, step: Step, s: State, t: State): Promise<void> {
 		case 're2':
 			return rig.step('commit', step.r, false, () => rig.release(req(step.r).ticket, ['again']));
 		case 'twice':
-			return rig.step('commit', step.r, false, () => {
-				// the put still out never lands
-				rig.held = rig.held.filter((h) => !(h.kind === 'put' && h.r === step.r));
-				TIMERS.fire(req(step.r).bound);
-			});
+			// the put still out lands at a later step, after the ticket's end
+			return rig.step('commit', step.r, false, () => TIMERS.fire(req(step.r).bound));
 	}
 }
 

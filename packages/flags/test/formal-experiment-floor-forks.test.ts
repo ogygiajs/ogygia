@@ -1,9 +1,9 @@
 /**
  * The design ExperimentFloor walked from where each planted bug forks, at that bug's sizes: too long
- * for one run, so the formal rig job (e2e.yml) walks it in its four parts, each the forks of every
- * `n`th planted bug (`OGYGIA_FORMAL_RIG_SHARD`, `<i>/<n>`; one run walks them all). Each bug is its
- * own test with its own budget; together they walk every fork the bugs of the part add. Drawing a
- * bug's graph is most of its time, so each plan is kept on disk (`plan_for`) and a run over an
+ * for one run, so e2e.yml's `formal-vary-tree-rig` job walks it in its four parts, each the forks
+ * of every `n`th planted bug (`OGYGIA_FORMAL_RIG_SHARD`, `<i>/<n>`; one run walks them all). Each
+ * bug is its own test with its own budget; together they walk every fork the bugs of the part add.
+ * Drawing a bug's graph is most of its time, so each plan is kept on disk (`plan_for`) and a run over an
  * unchanged formal area draws none.
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';

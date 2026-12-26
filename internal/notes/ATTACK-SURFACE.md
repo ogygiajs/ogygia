@@ -7,7 +7,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-211 entries.
+212 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -172,9 +172,11 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/postrender/src/entry.ts` | `not_modified` | `headers.get('if-modified-since')` | 1 |
 | `packages/postrender/src/entry.ts` | `not_modified` | `headers.get('if-none-match')` | 1 |
 | `packages/postrender/src/mtls.ts` | `mtls` | `headers.get(o.via.header)` | 1 |
+| `packages/postrender/src/origin-edge.ts` | `read_edge_headers` | `headers.get('og-key')` | 1 |
+| `packages/postrender/src/origin-edge.ts` | `read_edge_headers` | `headers.get('og-rid')` | 1 |
+| `packages/postrender/src/origin-edge.ts` | `read_edge_headers` | `headers.get('og-strip')` | 1 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get('og-key-granted')` | 2 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get('og-key')` | 2 |
-| `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get('og-rid')` | 1 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `headers.get(REFRESH_HEADER)` | 1 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `searchParams('key')` | 1 |
 | `packages/postrender/src/postrender.ts` | `bus_ids` | `searchParams('path')` | 1 |
@@ -189,7 +191,6 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/postrender/src/testing/edge-conformance.ts` | `edgeConformance` | `headers.get('x-og-emulator')` | 7 |
 | `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `headers.get('cookie')` | 1 |
 | `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `headers.get('og-key')` | 1 |
-| `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `headers.get(n)` | 1 |
 | `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `searchParams('key')` | 1 |
 | `packages/postrender/src/testing/edge-conformance.ts` | `stand_in` | `searchParams('path')` | 1 |
 | `packages/postrender/src/testing/edge-store.ts` | `lifetime_of` | `headers.get(f)` | 1 |
@@ -225,7 +226,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-155 entries.
+154 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -326,15 +327,14 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/federation/src/wire.ts` | `private_key` | `Buffer.from base64` | 1 |
 | `packages/federation/src/wire.ts` | `public_key` | `Buffer.from base64` | 1 |
 | `packages/federation/src/wire.ts` | `signature_bytes` | `Buffer.from base64` | 1 |
-| `packages/flags/src/inventory.ts` | `flagInventory` | `JSON.parse` | 1 |
 | `packages/flags/src/overrides.ts` | `json_or_text` | `JSON.parse` | 1 |
 | `packages/flags/src/overrides.ts` | `verify_qa` | `Buffer.from base64url` | 1 |
 | `packages/flags/src/overrides.ts` | `verify_qa` | `JSON.parse` | 1 |
+| `packages/flags/src/read-json.ts` | `read_json_file` | `JSON.parse` | 1 |
 | `packages/flags/src/stored.ts` | `decode` | `Buffer.from base64url` | 1 |
 | `packages/flags/src/testing.ts` | `cookie_lines` | `decodeURIComponent` | 1 |
 | `packages/flags/src/util.ts` | `cookie_of` | `decodeURIComponent` | 1 |
 | `packages/flags/src/util.ts` | `from_b64url` | `Buffer.from base64url` | 1 |
-| `packages/flags/src/vite.ts` | `read_catalog_snapshot` | `JSON.parse` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `Buffer.from base64` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `decodeURIComponent` | 1 |
 | `packages/image/src/cards/read.ts` | `card_original` | `JSON.parse` | 1 |

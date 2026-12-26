@@ -34,6 +34,14 @@
  *   fence; the flights; the backend; the mark again ("done", 24 h, or the "running" mark of an
  *   evict it found running, put back for that evict to end); then `evicted`. So a joiner let go by
  *   step 3 opens a ticket that already reads the new mark and stamp.
+ * - A take-back (a commit that may have written and did not store): the store's, not its
+ *   ticket's. It evicts the page, waits for every put the commit issued to settle, and evicts it
+ *   again; its page is retracting from its start until that last evict answered, past the
+ *   ticket's end, so a put that outlives its ticket never lands after the page's last evict.
+ *   The platform's `waitUntil` is handed it too, so a host does not freeze it half done.
+ *   Limit: a store call that never answers (a put or an evict) keeps its page out of hits in this
+ *   process, and every commit of it refused, until the store ends: fresh renders, never a stale
+ *   page.
  *
  * @packageDocumentation
  */
@@ -83,8 +91,8 @@ import type {
 	Walk
 } from '../plugin/vary.ts';
 
-/** A vary store's commit: one task of `COMMIT_TIMEOUT_MS`, the same as a render's, and the whole
- *  commit (its evicts again included) within twice it. */
+/** A vary store's commit: one task of `COMMIT_TIMEOUT_MS`, the same as a render's, and its ticket
+ *  ended within twice it (a take-back runs on past that, the store's own). */
 export const COMMIT_TIMEOUT_MS: number = render.deadline;
 
 /** Renders of one key of a vary store that run at once in one process; the next visitor waits for
@@ -275,12 +283,17 @@ class VaryTicket<E> implements Ticket<E> {
 			return Promise.resolve();
 		}
 		const kept = this.#store.commit(this, entry, keys, tags);
+		this.keep(kept);
+		return kept;
+	}
+
+	// @why a take-back runs on past its ticket's end, so the platform is handed it as well as the commit (test: test/vary-store.test.ts › the platform keeps a take-back alive past its ticket’s end, until its last evict answered)
+	keep(work: Promise<unknown>): void {
 		if (this.#keep !== null)
 			try {
-				this.#keep(kept);
-				// oxlint-disable-next-line ogygia/no-silent-failures -- a platform that refuses it: the commit runs on by itself
+				this.#keep(work);
+				// oxlint-disable-next-line ogygia/no-silent-failures -- a platform that refuses it: the work runs on by itself
 			} catch {}
-		return kept;
 	}
 }
 
@@ -844,24 +857,31 @@ class Store<E> implements VaryStore<E> {
 				out === STALE ? undefined : out.error
 			);
 		if (!io.mayHaveWritten) return;
-		const sel = { resource: t.resource };
-		await this.#again(sel, t.rk);
-		const settled = t.scope.task(() => io.writes());
-		if ((await settled) !== STALE) await this.#hold('again', t);
-		await this.#again(sel, t.rk);
+		const back = this.#take_back(t, io);
+		t.keep(back);
+		$await(t.scope.task(() => back));
 	}
 
-	// @why a take-back outlives its ticket's end, and retracts its page until the backend answers it (test: test/vary-store.test.ts › a GET after a clear is not served the page from before it while that page’s take-back is still out past its ticket’s end)
-	async #again(sel: EvictSel, rk: string): Promise<void> {
+	// @why a take-back is the store's, not its ticket's: it retracts its page until every put of the commit settled and the evict after them answered, past the ticket's end (test: test/vary-store.test.ts › a GET after a clear is not served the page from before it when that page’s put lands after its ticket’s end and its take-back)
+	async #take_back(t: VaryTicket<E>, io: CommitIO<E>): Promise<void> {
 		const life = this.scope.child();
-		this.#retracts.add(rk, life);
+		this.#retracts.add(t.rk, life);
+		const sel = { resource: t.resource };
 		try {
-			await this.evict(sel);
-			// oxlint-disable-next-line ogygia/no-silent-failures -- only its mark failed: its fence, flights and backend steps ran, and another process may graft until its own fence check (a stated limit)
-		} catch {
+			await this.#again(sel);
+			$await(life.task(() => io.writes()));
+			await this.#hold('again', t);
+			await this.#again(sel);
 		} finally {
 			life.close();
 		}
+	}
+
+	async #again(sel: EvictSel): Promise<void> {
+		try {
+			await this.evict(sel);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- only its mark failed: its fence, flights and backend steps ran, and another process may graft until its own fence check (a stated limit)
+		} catch {}
 	}
 
 	async evict(sel: EvictSel): Promise<readonly Resource[]> {

@@ -260,7 +260,7 @@ The plugin app has the request model's members. Each one reads the app's current
 | `varyChanged(owner, names)` | These varies' values may have changed, so every [vary store](/docs/core/vary-store) evicts the copies that read them. |
 | `unobserved(work)` | Runs `work` without recording anything it reads. |
 | `lateState(request, owner, what)` | Warns with `state_after_answer` ([above](#state-at-the-answer)). |
-| `credentialed(request)`, `listedQuery(url)` | Whether the request is [credentialed](#inert-cookies), and its query split into listed and unlisted parameters. |
+| `credentialed(request)`, `listedQuery(url)`, `listedQueryNames()` | Whether the request is [credentialed](#inert-cookies), its query split into listed and unlisted parameters, and every parameter `vary.query` lists (for a check whose URL lost one, such as a parameter the edge strips). |
 | `eventOf(request)`, `requestScope(request)`, `building()` | The Kit event of the chain's root, the request's [owner scope](/docs/core/context#app), and whether Kit is prerendering. |
 | `stores`, `views` | The app's [vary stores](/docs/core/vary-store) and the [view ingest](/docs/core/views#edge-hits). |
 
