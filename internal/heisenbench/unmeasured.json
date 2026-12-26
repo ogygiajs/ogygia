@@ -13693,10 +13693,6 @@
 			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
 		},
 		{
-			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > catch:0~1070d8",
-			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
-		},
-		{
 			"id": "packages/postrender/src/testing/emulate.ts > start_emulator > catch:0~a1b2d0",
 			"reason": "test harness: emulate() runs an edge half on an emulated platform in front of origin over real sockets, for test/emulate.test.ts, test/comments-a-emulate.test.ts and the postrender e2e (e2e/app/scripts/edge-local.ts); never in an app"
 		},
