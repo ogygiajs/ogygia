@@ -1,3 +1,4 @@
+import { bug } from 'anumana/code';
 import { flights } from './flights-full.ts';
 import type { Flights } from './flights.ts';
 import { mailbox, type Mailbox } from './mailbox.ts';
@@ -73,7 +74,10 @@ class Box<T> implements Outbox<T> {
 		this._retry = o.retry ?? policy.standard;
 		this._give_up = o.giveUp;
 		this._wait_until = o.waitUntil;
-		this._box = o.inOrder === true ? mailbox(new Life()) : null;
+		this._box =
+			!bug('two_at_once') && (bug('unordered_waits') || o.inOrder === true)
+				? mailbox(new Life())
+				: null;
 		this._flights = flights.keyed<Put<T>>()({
 			name: this._name,
 			key: ['key'],
@@ -90,8 +94,10 @@ class Box<T> implements Outbox<T> {
 		let sent: Promise<boolean>;
 		try {
 			const p: Put<T> = { item, key: undefined };
-			p.key = this._id === undefined ? p : id_of(this._id(item));
-			sent = this._flights.get(p).then((done) => done === true);
+			p.key = bug('join_sends_again') || this._id === undefined ? p : id_of(this._id(item));
+			sent = this._flights
+				.get(p)
+				.then((done) => (bug('stale_is_true') ? done !== false : done === true));
 		} catch (error) {
 			this._gave_up(item, error);
 			return Promise.resolve(false);
@@ -123,7 +129,9 @@ class Box<T> implements Outbox<T> {
 			return true;
 		} catch (error) {
 			this._flights.drop({ key: p.key });
+			if (bug('drop_on_fail')) return new Promise<boolean>(() => {});
 			this._gave_up(item, error);
+			if (bug('give_up_twice')) this._gave_up(item, error);
 			return false;
 		}
 	}

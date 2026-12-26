@@ -10,6 +10,7 @@
  * `flights({ retry })` run their tries under one (`under_policy`); work with tries of its own (a
  * machine's `retrying` state) reads its waits from one (`backoffAfter`).
  */
+import { bug } from 'anumana/code';
 import { clock, random as randomness, timers } from './ports.ts';
 import { machine_error } from './messages.ts';
 import { Life, MAX_TIMEOUT_MS } from './scope.ts';
@@ -192,7 +193,11 @@ export function backoffAfter(p: Policy, n: number, random: number = randomness.f
 	const tries = Math.max(1, n);
 	// (0 doubles to 0 forever: never 0 * 2^n, which is NaN once 2^n is Infinity)
 	let base: number;
-	if (typeof b !== 'number') base = b[Math.min(tries, b.length) - 1];
+	if (typeof b !== 'number')
+		base =
+			bug('last_wait_zero') && tries > b.length
+				? 0
+				: b[Math.min(bug('wait_next_slot') ? tries + 1 : tries, b.length) - 1];
 	else base = b === 0 ? 0 : b * 2 ** (tries - 1);
 	return Math.min(MAX_TIMEOUT_MS, Math.round(base * (1 - p.jitter * random)));
 }
@@ -231,7 +236,8 @@ export async function under_policy<T>(
 	let left = false;
 	if (signal !== undefined) tries.listen(signal, 'abort', () => ((left = true), tries.close()));
 	const started = p.deadline === Infinity ? 0 : clock.mono();
-	if (p.deadline !== Infinity) alive(tries, () => tries.close(), p.deadline);
+	if (p.deadline !== Infinity)
+		alive(tries, bug('deadline_keeps_try') ? () => {} : () => tries.close(), p.deadline);
 	let error: unknown = undefined;
 	try {
 		for (let n = 1; ; n++) {
@@ -241,15 +247,38 @@ export async function under_policy<T>(
 			} catch (e) {
 				error = e;
 			}
-			if (left) return STALE;
-			if (tries.closed) throw out_of_time(p.deadline, error);
-			if (n >= p.attempts) throw error;
+			if (!bug('leave_times_out') && left) return STALE;
+			if (tries.closed) {
+				if (bug('stale_unasked') || bug('timeout_stales')) return STALE;
+				throw out_of_time(p.deadline, error);
+			}
+			if (bug('last_fail_unanswered')) {
+				if (n >= p.attempts) await new Promise(() => {});
+			} else if (bug('tries_start_over')) {
+				if (n >= p.attempts) n = 0;
+			} else if (
+				bug('fail_first_try') ||
+				(bug('one_more_try') ? n > p.attempts : n >= (bug('error_early') ? 1 : p.attempts))
+			)
+				throw error;
 			const wait = backoffAfter(p, n);
 			// (a wait that ends past the deadline is a try that would only be aborted: out of time)
-			if (p.deadline !== Infinity && clock.mono() - started + wait >= p.deadline)
-				throw out_of_time(p.deadline, error);
+			if (
+				p.deadline !== Infinity &&
+				(bug('no_early_out') ? false : clock.mono() - started + wait >= p.deadline)
+			)
+				throw bug('error_at_deadline') ? error : out_of_time(p.deadline, error);
 			if (wait > 0) {
-				await tries.task(() => new Promise<void>((r) => alive(tries, r, wait)));
+				await (bug('leave_waits')
+					? new Promise<void>((r) => timers.keep(r, wait))
+					: tries.task(
+							() =>
+								new Promise<void>(
+									bug('wait_never_ends')
+										? () => alive(tries, () => {}, wait)
+										: (r) => alive(tries, r, wait)
+								)
+						));
 				if (left) return STALE;
 				if (tries.closed) throw out_of_time(p.deadline, error);
 			}

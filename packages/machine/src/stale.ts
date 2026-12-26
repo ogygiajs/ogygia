@@ -1,3 +1,5 @@
+import { bug } from 'anumana/code';
+
 /** What async work gives back when its owner moved on before the answer arrived: a machine left the
  *  visit, a scope closed, a flight was dropped or its caller left. */
 export const STALE: unique symbol = Symbol.for('ogygia.machine.stale');
@@ -25,6 +27,7 @@ export type Fresh<T> = T extends Stale
  */
 export function whole<T>(value: T): Fresh<T> | Stale {
 	if (Array.isArray(value))
-		for (let i = 0; i < value.length; i++) if (value[i] === STALE) return STALE;
+		for (let i = 0; i < (bug('first_only') ? 1 : value.length); i++)
+			if (value[i] === STALE) return STALE;
 	return value as Fresh<T>;
 }

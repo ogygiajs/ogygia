@@ -72,6 +72,7 @@
  * bounded by weight in the entries themselves: no machine and no cache under them, so a flights
  * costs little to make and a kept read is a look-up.
  */
+import { bug } from 'anumana/code';
 import { buggify, clock } from './ports.ts';
 import { heard } from './run.ts';
 import {
@@ -280,13 +281,13 @@ export class Flown<I, V, K> implements Flights<I, V, K> {
 		if (e !== undefined) {
 			const flight = e.flight;
 			if (flight !== null) {
-				if (!fresh) {
-					flight._raise(priority);
+				if (!bug('no_join') && (bug('fresh_joins') || !fresh)) {
+					if (!bug('join_no_raise')) flight._raise(priority);
 					return this._join(key, e, flight, signal);
 				}
 			} else {
 				const held = e.held!;
-				if (held.until !== Infinity && clock.mono() >= held.until) {
+				if (!bug('expired_given') && held.until !== Infinity && clock.mono() >= held.until) {
 					this._remove(key, e);
 					e = undefined;
 				} else if (RULES && buggify.fires('flights.evicted-early')) {
@@ -294,8 +295,8 @@ export class Flown<I, V, K> implements Flights<I, V, K> {
 					// entry goes, and this caller runs the work again)
 					this._remove(key, e);
 					e = undefined;
-				} else if (!fresh) {
-					e.used = ++this._uses;
+				} else if (bug('fresh_gives_kept') || !fresh) {
+					if (!bug('use_not_counted')) e.used = ++this._uses;
 					return held.promise as Promise<V>;
 				}
 			}
@@ -374,6 +375,12 @@ export class Flown<I, V, K> implements Flights<I, V, K> {
 		let entry: Entry;
 		if (e !== undefined) {
 			entry = e;
+			if (bug('fresh_drops_kept')) {
+				if (e.held !== null) {
+					this._weight -= e.held.weight;
+					e.held = null;
+				}
+			}
 			const before = e.work;
 			e.flight = flight;
 			e.work = work;
@@ -393,7 +400,8 @@ export class Flown<I, V, K> implements Flights<I, V, K> {
 		const run = this._run;
 		const retry = this._retry;
 		const landed = (answer: unknown): unknown => {
-			if (entry.flight !== flight) return STALE;
+			if (entry.flight !== flight)
+				return bug('ended_strands_callers') ? new Promise(() => {}) : STALE;
 			// (its run answered STALE: kept by nobody, like a failure; the key goes back to what it
 			// held, so the next get runs again, #377. Its task already made a stale part a stale
 			// whole, #378.)
@@ -410,15 +418,17 @@ export class Flown<I, V, K> implements Flights<I, V, K> {
 			}
 			// its world moved while it was out: made from facts that are gone, so no caller has it
 			if (!current) {
-				this._back(key, entry);
-				return STALE;
+				if (bug('moved_answer_kept')) this._land(key, entry, input, answer as V, shared);
+				else this._back(key, entry);
+				return bug('moved_answer_given') ? answer : STALE;
 			}
 			this._land(key, entry, input, answer as V, shared);
 			return answer;
 		};
 		const failed = (error: unknown): unknown => {
 			if (entry.flight !== flight) return STALE;
-			this._back(key, entry);
+			if (bug('keep_failure')) this._land(key, entry, input, error as V, shared);
+			else this._back(key, entry);
 			throw error;
 		};
 		// (the callers handle its failure; this one is the flights' own, so it is never unhandled)
@@ -456,7 +466,8 @@ export class Flown<I, V, K> implements Flights<I, V, K> {
 			throw error;
 		}
 		// (a weight below 0, or not a number, would lower the total and let `max` cap nothing)
-		if (!(ms > 0) || !(weight >= 0 && weight <= this._max)) return this._back(key, e);
+		if (!(ms > 0) || !(weight >= 0 && (bug('heavy_kept') || weight <= this._max)))
+			return this._back(key, e);
 		// (buggify: an answer not kept, as one too heavy for `max` is: the next caller runs again)
 		if (RULES && buggify.fires('flights.not-kept')) return this._back(key, e);
 		const at = clock.wall();
@@ -495,15 +506,19 @@ export class Flown<I, V, K> implements Flights<I, V, K> {
 	/** Past `max`: the expired answers go first, then the least recently used (never one kept
 	 *  beside a flight out: it stays until the flight lands). */
 	_trim(): void {
-		if (this._weight <= this._max) return;
+		if (bug('no_trim') || this._weight <= this._max) return;
 		const now = clock.mono();
-		for (const [key, e] of this._entries)
-			if (e.flight === null && e.held !== null && expired(e.held, now)) this._remove(key, e);
+		if (!bug('flights_size_before_age'))
+			for (const [key, e] of this._entries)
+				if (e.flight === null && e.held !== null && expired(e.held, now)) this._remove(key, e);
 		while (this._weight > this._max) {
 			let oldest: Entry | null = null;
 			let at: unknown;
 			for (const [key, e] of this._entries)
-				if (e.flight === null && (oldest === null || e.used < oldest.used)) {
+				if (
+					(bug('beside_goes') || e.flight === null) &&
+					(oldest === null || (bug('mru_goes') ? e.used > oldest.used : e.used < oldest.used))
+				) {
 					oldest = e;
 					at = key;
 				}
@@ -543,7 +558,7 @@ export class Flown<I, V, K> implements Flights<I, V, K> {
 		e.flight = null;
 		e.work = null;
 		this._move(e, GONE_NOW);
-		if (work !== null) work.close();
+		if (!bug('move_strands_callers') && work !== null) work.close();
 	}
 }
 
