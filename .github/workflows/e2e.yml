@@ -16,7 +16,7 @@ on:
 #         ├─ formal models, formal runner (side by side, whenever check runs), then formal pass
 #         ├─ anumana models (Node 26, whenever check runs)
 #         ├─ formal rig (Chromium, four parts: nightly, and when the formal area or a rig changes)
-#         ├─ vary tree rig (Node, four parts, beside the formal rig and when it runs)
+#         ├─ vary tree and ExperimentFloor rigs (Node, four parts, beside the formal rig and when it runs)
 #         └─ size
 #   lint: alone, on every head (no plan, no needs); required with no bypass
 #   ci ok: after all of them; THE required check
@@ -594,7 +594,10 @@ jobs:
   # and `browsers`), in four parts side by side (each walks its share of the walks, and tells its
   # share of the planted bugs apart), after `check` (it ends even when check fails), so check
   # takes the runners first; each part builds the libraries itself. The plans the rig draws depend only on the formal area, so they are kept
-  # between runs (the rig worker reads one kept from the same area instead of drawing it).
+  # between runs (the rig worker reads one kept from the same area instead of drawing it). The
+  # steps one part takes alone are placed so the four take about as long (about 33 to 35 minutes
+  # each on the run #3243 measured; the last part's browser walks are the longest, as it alone walks
+  # each design at its own sizes): move one by those times, not to the first free part.
   formal-rig:
     name: formal rig (chromium ${{ matrix.shard }}/4)
     needs: [plan, check]
@@ -672,7 +675,7 @@ jobs:
           OGYGIA_FORMAL_RIG: '1'
 
       - name: The machine rigs from where each planted bug forks, and told apart from each one
-        if: ${{ matrix.shard == 3 }}
+        if: ${{ matrix.shard == 2 }}
         working-directory: packages/machine
         run: pnpm exec vitest run --project node forks.node.test.ts apart.node.test.ts
         env:
@@ -689,13 +692,6 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
 
-      - name: The flags ExperimentFloor rig from where each planted bug forks, and told apart from each one, this part's share of the bugs
-        working-directory: packages/flags
-        run: pnpm exec vitest run formal-experiment-floor-forks.test.ts formal-experiment-floor-apart.test.ts
-        env:
-          OGYGIA_FORMAL_RIG: '1'
-          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
-
       - name: The image build end rig from where each planted bug forks, and told apart from each one
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/image
@@ -711,7 +707,7 @@ jobs:
           OGYGIA_FORMAL_RIG: '1'
 
       - name: postrender's rigs (EdgeWalk, KvsPublish, StoredPage, TagIndex) from where each planted bug forks, and told apart from each one
-        if: ${{ matrix.shard == 1 }}
+        if: ${{ matrix.shard == 3 }}
         working-directory: packages/postrender
         run: pnpm exec vitest run formal-edge-walk-forks.test.ts formal-edge-walk-apart.test.ts formal-kvs-publish-forks.test.ts formal-kvs-publish-apart.test.ts formal-stored-page-forks.test.ts formal-stored-page-apart.test.ts formal-tag-index-forks.test.ts formal-tag-index-apart.test.ts
         env:
@@ -739,10 +735,13 @@ jobs:
   # 60 minute cap and one part's single 30 minute test ran out. Drawing the bugs' graphs is nearly
   # all of its time, and those plans depend only on the formal area, so they are kept between runs
   # in their own cache (`plan_for`); a run over the same area draws none (part 2 on an M1 Pro: 406 s
-  # drawing them, 34 s reading them). A 90 minute cap, about twice its slowest part drawing every
-  # graph, with the setup.
+  # drawing them, 34 s reading them). ExperimentFloor's forks and walks told apart (flags, Node,
+  # every fourth planted bug a part, plans kept the same way) and its walks at its own sizes (about
+  # six minutes, too long for the flags' `check`) run here too, out of `formal-rig`, whose parts ran
+  # 51 to 54 minutes against its 60 minute cap with them (#3243). A 90 minute cap, about twice its
+  # slowest part drawing every graph, with the setup.
   formal-vary-tree-rig:
-    name: vary tree rig (${{ matrix.shard }}/4)
+    name: vary tree and ExperimentFloor rigs (${{ matrix.shard }}/4)
     needs: [plan, check]
     if: ${{ !cancelled() && needs.plan.outputs.formal_rig == 'true' }}
     runs-on: ubuntu-latest
@@ -781,6 +780,20 @@ jobs:
         env:
           OGYGIA_FORMAL_RIG: '1'
           OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
+
+      - name: The flags ExperimentFloor rig from where each planted bug forks, and told apart from each one, this part's share of the bugs
+        working-directory: packages/flags
+        run: pnpm exec vitest run formal-experiment-floor-forks.test.ts formal-experiment-floor-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
+
+      - name: The flags ExperimentFloor rig's walks at its own sizes
+        if: ${{ matrix.shard == 3 }}
+        working-directory: packages/flags
+        run: pnpm exec vitest run formal-experiment-floor.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
 
   # The runtime's size against the PR's base branch, both measured here with this PR's tool
   # (apps/palaestra/e2e/bundle-size.ts: per page kind, brotli, as a production browser build ships it).

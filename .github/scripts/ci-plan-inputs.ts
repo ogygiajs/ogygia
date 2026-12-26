@@ -254,8 +254,8 @@ const DEVTOOLS_RIG_CODE: ReadonlySet<string> = new Set([
 
 /** The code the flags' rigs (BatchAsk, ExperimentFloor, StoredAssignment, FlagDecide,
  *  FirstVisitRace; core's request model and postrender's edge walk are in their own sets) drive: their
- *  walks from where each planted bug forks and their walks told apart run only in `formal-rig`, so a
- *  change to it runs that job too. */
+ *  walks from where each planted bug forks and their walks told apart run only in `formal-rig` and
+ *  `formal-vary-tree-rig` (ExperimentFloor's, with its walks), so a change to it runs those jobs too. */
 const FLAGS_RIG_CODE: ReadonlySet<string> = new Set([
 	'packages/flags/src/session.ts',
 	'packages/flags/src/instance.ts',
