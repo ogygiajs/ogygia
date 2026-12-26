@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/machine",
-	"version": "0.19.4",
+	"version": "0.20.0",
 	"description": "ogygia's internal machine runtime: what its compiled $machine code, scopes, flights and queues run on. Not a public API: it changes with ogygia",
 	"keywords": [
 		"fsm",
