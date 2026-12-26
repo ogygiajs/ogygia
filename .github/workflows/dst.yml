@@ -38,9 +38,15 @@ on:
 
 permissions: {}
 
-# exactly one at a time; a new one waits for the running one, never cancels it
+# one run of each job at a time; a new one waits for the running one, never cancels it. The group is
+# the job's name: a group holds one pending run, so a shared one lets the nightly `differ` push out
+# `region-grid` (#3236). The cron lines are the `if` lines' own.
 concurrency:
-  group: dst
+  group: >-
+    dst-${{ github.event.schedule == '43 3 * * *' && 'mutate' ||
+    github.event.schedule == '29 5 * * *' && 'differ' ||
+    github.event.schedule == '11 4 * * *' && 'region-grid' ||
+    inputs.job || 'simulate' }}
   cancel-in-progress: false
 
 jobs:
