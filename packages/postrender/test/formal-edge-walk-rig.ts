@@ -9,8 +9,8 @@
  * Real code: the Cloudflare half end to end (below), and through it the inbound strip, the walk
  * (its node reads through `readNodeAnswer`), the mint, the key (`edgeKey`, `boundKey`), egress
  * and `learn`; origin's side (`read_edge_headers`, `prove_key`, `node_answer`, `chain_header`, `keyed_vary`,
- * read back with `parseChain`), the resource tag, and the purges (`evict_then_purge` over a real
- * `purger`, its second send `settledMs` later on the fake clock).
+ * read back with `parseChain`), the resource tag, and the purges (a real `purger`'s purge once the
+ * evict resolves, its second send `settledMs` later on the fake clock).
  *
  * Stand-ins, said here: core's verdict is a faithful stand-in (public exactly when `prove_key`
  * proves the key, on a connection whose edge proof held: `read_edge_headers` gives no key
@@ -50,7 +50,7 @@ import {
 	read_edge_headers,
 	type OriginNode
 } from '../src/origin-edge.ts';
-import { evict_then_purge, purger, type Purger } from '../src/purge.ts';
+import { purger, type Purger } from '../src/purge.ts';
 import { resource_tag } from '../src/tags.ts';
 import type { BackendCaps, EdgeTarget } from '../src/types.ts';
 
@@ -578,7 +578,7 @@ async function apply(rig: Rig, step: Step): Promise<void> {
 			break;
 		case 'change':
 			rig.evicting = Promise.withResolvers<void>();
-			void evict_then_purge(() => rig.evicting!.promise, rig.purges, { path: PATH, hosts: [HOST] });
+			void rig.evicting.promise.then(() => rig.purges.purge({ path: PATH, hosts: [HOST] }));
 			break;
 		case 'evict':
 			rig.evicting!.resolve();
