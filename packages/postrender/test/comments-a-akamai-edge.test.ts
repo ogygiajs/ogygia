@@ -139,14 +139,16 @@ it('an EdgeWorker whose node read fails takes it as a cold node: the request goe
 
 it('an EdgeWorker with no platform modules to load fails its request, never answers it unkeyed', async () => {
 	const request = fake_request();
-	// both modules load side by side, so either one's error may come first
-	await expect(half().onClientRequest(request)).rejects.toThrow(/'(http-request|log)'/);
-	expect(request.headers.has('og-key')).toBe(false);
+	// the mocked call goes first: after an unmocked one, its 'http-request' load can still be in
+	// flight, and the next import of the same id joins that load and never sees the mock
 	vi.doMock('http-request', () => ({ httpRequest: async () => null }));
 	try {
 		await expect(half().onClientRequest(request)).rejects.toThrow(/'log'/);
 	} finally {
 		vi.doUnmock('http-request');
 	}
+	expect(request.headers.has('og-key')).toBe(false);
+	// both modules load side by side, so either one's error may come first
+	await expect(half().onClientRequest(request)).rejects.toThrow(/'(http-request|log)'/);
 	expect(request.headers.has('og-key')).toBe(false);
 });
