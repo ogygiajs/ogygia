@@ -278,9 +278,12 @@ function step_of(a: State, b: State): Step {
 		if (b.ev[at]! > a.ev[at]!) return { kind: 'lands', file: f, o: 'ok' };
 		if (a.ld[at] === 'fresh') {
 			const heard = b.pl[at];
-			return { kind: 'lands', file: f, o: heard === 'came' ? 'dep' : heard! };
+			// (a file come whose import failed is broken from then on; one cut on the way is not)
+			if (heard === 'came') return { kind: 'lands', file: f, o: b.broken[at] ? 'dep' : 'cut' };
+			return { kind: 'lands', file: f, o: heard! };
 		}
-		if (b.ld[at] === 'stuck') return { kind: 'lands', file: f, o: there(a, f) ? 'dep' : 'gone' };
+		if (b.ld[at] === 'stuck')
+			return { kind: 'lands', file: f, o: !there(a, f) ? 'gone' : b.broken[at] ? 'dep' : 'cut' };
 		const flipped = [...Array(n).keys()].some(
 			(i) => a.ph[i] === 'load' && a.tg[i] === f && !a.hurt[i] && b.hurt[i]
 		);
@@ -338,7 +341,7 @@ function take(m: Mods, page: Walk, step: Step): string | null {
 			const [url, x] = out[0]!;
 			const settle_with = x.out!;
 			x.out = null;
-			const status = { ok: 200, drop: 0, gone: 404, dep: 200 }[step.o]!;
+			const status = { ok: 200, drop: 0, gone: 404, dep: 200, cut: 200 }[step.o]!;
 			page.hear(url, status);
 			if (step.o === 'ok') {
 				page.runs[step.file]!++;

@@ -1745,6 +1745,14 @@
 			"reason": "browser only: a hole put back with its answer binds again, or paints its own last answer (#336), and asks its address when that answer is another's, constant work; proven in packages/core/test/browser/region-orderings.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #answered_here",
+			"reason": "a constant one-liner: whether the answer up is for the hole's address now; proven in packages/core/test/browser/hole-lifecycle.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~77197d",
+			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/core.ts > hand_back",
 			"reason": "a constant one-liner: gives back a download slot whose region left while it queued"
 		},
@@ -2997,14 +3005,6 @@
 			"reason": "the route reader's query for one universal module's `load` export (its run is load_of_text over the file text, read through the query database, not replayable); run by packages/compiler/test/page-reads-build.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > enter > timeout:0~41c41f",
-			"reason": "a page lookup past its deadline: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > gone",
-			"reason": "a page lookup that found no place or whose request ended while it waited: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
 			"id": "packages/core/src/server/render-page.ts > Lookups > missed",
 			"reason": "says a failed page lookup at most once per page per streak and a few lines a window: a clock read, two counter checks, one say, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
@@ -3015,22 +3015,6 @@
 		{
 			"id": "packages/core/src/server/render-page.ts > Lookups > trustedPlainQueue:0~86d188 > stale",
 			"reason": "hands a page lookup's waiter its end: one call, constant work"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > enter > timeout:0~b879a3",
-			"reason": "a page load written off after 60 s: one warn line and one scope close, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > #stuck_miss > once:1~3a14fd",
-			"reason": "one warn line when every lookup place is held by a given-up load, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > #stuck_miss",
-			"reason": "the miss a page lookup gets when every lookup place is held by a given-up load: one warn call and one miss string, constant work; proven in packages/core/test/render-page-bounded.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > #gave_up",
-			"reason": "notes a page load as given up and, once every place is, closes the line of waiting lookups: one set add, one count check and, once, one scope close; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > get tag",
@@ -9353,6 +9337,26 @@
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/live-program.ts > listen_at",
+			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > LiveState > at",
+			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and live-put-back-store.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > show_stored",
+			"reason": "browser only: the live feature, a static live region painting its address's stored answer, one store read per tick or frame, constant work besides the morph; proven in packages/core/test/browser/live-put-back-store.test.ts and live-static-switch-address.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > adopt_baked",
+			"reason": "browser only: the live feature, one attribute read on a static live region's tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > said_live",
+			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/live-program.ts > morph_live",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
@@ -10633,22 +10637,6 @@
 			"reason": "browser only: notes or clears one class module's last failed download (one Map write on a page-owned record), constant work; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2",
-			"reason": "browser only: a failed retry's import (an Error: not replayable): starts the wait for its verdict, constant work of its own; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > wait",
-			"reason": "browser only: holds (or clears) the verdict on the loader's failed state (machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e",
-			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~efdac2 > then:0~73116e > once:1~b3964f",
-			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/import-again.ts > status_told",
 			"reason": "browser only (#2325): a retry's status when its timing said only that a response came (WebKit): loads the status read on use (an import: not replayable), constant work; proven in packages/core/test/import-again.test.ts and packages/core/test/import-again-status-lost.test.ts"
 		},
@@ -11245,6 +11233,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_hmr_debounce_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_hmr_debounce_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_twoslash_invalid > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -11833,52 +11829,12 @@
 			"reason": "puts an undo on an owner (a scope, not cloneable), constant work; proven in packages/testing/test/testing-primitives.test.ts (#291)"
 		},
 		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > render_outlived_ttl > text",
-			"reason": "a message table entry: wording only"
+			"id": "packages/content/src/site/components/palette-load.ts > trustedFlights:0~53007e > import_again:0~19981d",
+			"reason": "browser only: the search palette's dynamic import, once per page"
 		},
 		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > render_outlived_ttl > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_settle_after_end > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_settle_after_end > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_commit_unproved > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_commit_unproved > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_evicted_failed > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_evicted_failed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > postrender_vary_conflict > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > postrender_vary_conflict > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_commit_moved_streak > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_commit_moved_streak > details",
-			"reason": "a message table entry: wording only"
+			"id": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe",
+			"reason": "browser only: makes the Record tab's one probe flights, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/entry-locations.ts > recover_entry",
@@ -11895,26 +11851,6 @@
 		{
 			"id": "packages/core/src/runtime/entry-locations.ts > current_location > let_go",
 			"reason": "lets go of one kept map: a drop over the current maps, one per app directory, constant work (a deploy's rollover only)"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #answered_here",
-			"reason": "a constant one-liner: whether the answer up is for the hole's address now; proven in packages/core/test/browser/hole-lifecycle.test.ts"
-		},
-		{
-			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_hmr_debounce_invalid > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_hmr_debounce_invalid > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/content/src/site/components/palette-load.ts > trustedFlights:0~53007e > import_again:0~19981d",
-			"reason": "browser only: the search palette's dynamic import, once per page"
-		},
-		{
-			"id": "packages/devtools/src/devtools/profiler-probe.ts > profiler_probe",
-			"reason": "browser only: makes the Record tab's one probe flights, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > trustedPassQueue:0~01532a > stale",
@@ -11961,10 +11897,6 @@
 			"reason": "browser only: after a lake's or hole's answer, each answered hole inside it fills the copies around it: holes inside times the regions in those copies; proven in packages/core/test/browser/lake-copy-holes.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > listen_at",
-			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > note",
 			"reason": "browser only (a live head and its links): one pass over the URLs an island file's module lists and one over the head's children, once per island file loaded; packages/core/test/browser/nav-code-sheet-own-load.test.ts and nav-code-sheet-shared.test.ts run it in three engines (#3068)"
 		},
@@ -11995,6 +11927,138 @@
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > say_unread",
 			"reason": "rules tier only (dev and rules builds; production folds it out): one warning for an island file whose sheet list has another shape, constant work; proven in packages/core/test/browser/region-sheets-watch.test.ts (#3080)"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > gave_up",
+			"reason": "browser only, an error path: an island's load whose recovery gave up (an Error: not replayable) says a reload is needed when its failure is a stuck file's, constant work; proven in packages/core/test/browser/island-moved-build-no-reload.test.ts and packages/core/test/browser/entry-location-broken.test.ts (#3180)"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recovered",
+			"reason": "browser only, an error path: an island's failed file recovered by the current build's file or its identity (an Error and imports: not replayable), constant work of its own; proven in packages/core/test/browser/entry-locations.test.ts and packages/core/test/browser/entry-location-fallback.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recovered > report",
+			"reason": "browser only: reports whether the identity's fallback woke the island (one hook call), constant work; proven in packages/core/test/browser/entry-location-fallback.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recovered > then:0~b0ad00",
+			"reason": "browser only: the identity's fallback landed (a promise callback, not replayable), constant work: reports it; proven in packages/core/test/browser/entry-location-fallback.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > recovered > then:1~c41488",
+			"reason": "browser only: the identity's fallback failed (a promise callback, not replayable), constant work: reports it; proven in packages/core/test/browser/entry-location-fallback.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_stuck",
+			"reason": "browser only: the stuck file a failed retry's error left, read from a per-error note (an Error: not replayable), one WeakMap read; proven in packages/core/test/browser/island-moved-build-no-reload.test.ts and packages/core/test/import-again.test.ts (#3180)"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > reload_needed",
+			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts and packages/core/test/browser/reload-needed-hook.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > reload_needed > once:1~b3964f",
+			"reason": "browser only: the once-per-page reload message itself (the boot's message, a page-owned sink), constant work; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~791fc4 > then:0~5c8f88",
+			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move and its owner's word on a stuck file; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_refresh_failed:1~8260b4",
+			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/lakes.ts > after_refresh_failed",
+			"reason": "browser only, failure path: a lake whose refresh failed settles and wakes the regions that waited on it (one machine move, one DOM walk); proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c",
+			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c > untrack:0~eb7e87",
+			"reason": "browser only: reads the value a hydrated live element was served with; test/browser/live-baked-changed-before-effect.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > #hand",
+			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > take_answer",
+			"reason": "browser only: a region takes the answer it paints (use_sheets' WeakMap write keyed by a live element, and its page facts queued on the page visit), work linear in its facts; proven in packages/core/test/browser/dropped-answer-facts.test.ts (#3062)"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > enter > timeout:0~41c41f",
+			"reason": "a page lookup past its deadline: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > gone",
+			"reason": "a page lookup that found no place or whose request ended while it waited: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~387761 > waiter > enter > timeout:0~b879a3",
+			"reason": "a page load written off after 60 s: one warn line and one scope close, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > #stuck_miss > once:1~3a14fd",
+			"reason": "one warn line when every lookup place is held by a given-up load, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > #stuck_miss",
+			"reason": "the miss a page lookup gets when every lookup place is held by a given-up load: one warn call and one miss string, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > #gave_up",
+			"reason": "notes a page load as given up and, once every place is, closes the line of waiting lookups: one set add, one count check and, once, one scope close; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > render_outlived_ttl > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > render_outlived_ttl > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_settle_after_end > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_settle_after_end > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_commit_unproved > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_commit_unproved > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_evicted_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_evicted_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > postrender_vary_conflict > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > postrender_vary_conflict > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_commit_moved_streak > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > vary_commit_moved_streak > details",
+			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > defineBackend:0~eeba51 > put > map:0~645c19 > catch:0~271bee",
@@ -15411,50 +15475,6 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > kvs_store > list",
 			"reason": "a KV edge's key listing for the old build's sweep, once per deploy: it closes over the edge target, whose input does not clone for replay; run by test/cloudfront-publish.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~77197d",
-			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > LiveState > at",
-			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and live-put-back-store.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > show_stored",
-			"reason": "browser only: the live feature, a static live region painting its address's stored answer, one store read per tick or frame, constant work besides the morph; proven in packages/core/test/browser/live-put-back-store.test.ts and live-static-switch-address.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > adopt_baked",
-			"reason": "browser only: the live feature, one attribute read on a static live region's tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > said_live",
-			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_refresh_failed:1~8260b4",
-			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/lakes.ts > after_refresh_failed",
-			"reason": "browser only, failure path: a lake whose refresh failed settles and wakes the regions that waited on it (one machine move, one DOM walk); proven in packages/core/test/browser/lake-swr-remount.test.ts"
-		},
-		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c",
-			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c > untrack:0~eb7e87",
-			"reason": "browser only: reads the value a hydrated live element was served with; test/browser/live-baked-changed-before-effect.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > #hand",
-			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > take_answer",
-			"reason": "browser only: a region takes the answer it paints (use_sheets' WeakMap write keyed by a live element, and its page facts queued on the page visit), work linear in its facts; proven in packages/core/test/browser/dropped-answer-facts.test.ts (#3062)"
 		}
 	]
 }

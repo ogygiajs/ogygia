@@ -13,11 +13,15 @@
 \* which every island asking for it joins; once a load lands, every later ask is answered by it. A
 \* file's first load imports its own URL; once that failed, each load asks under a fresh URL
 \* (`og-retry`), since the browser keeps a failed URL failed for the life of the page. A load whose
-\* own URL got no response (a dropped download) asks once more at once. A download lands (the
-\* network's step): the module comes and runs; or it fails, dropped (no response), gone (404), or
+\* own URL got no response (a dropped download) or came (its head came, and a body can still break
+\* on the way, #3179) asks once more at once; one the server answered 404 for does not. A download
+\* lands (the network's step): the module comes and runs; or it fails, dropped (no response), gone
+\* (404), cut (its head came and its body broke on the way: a network failure a fresh URL heals), or
 \* with its file come and a file it imports failed (a dependency's failure, which the browser keeps:
 \* every later download of that file fails the same way). A retry whose own file came and still
-\* failed leaves the file stuck, said once per page as needing a reload.
+\* failed leaves the file stuck. The page says once that it needs a reload, and only as an island
+\* whose load holds a stuck file's failure fails: before that, its recovery may still wake it on
+\* the current build's file.
 \*
 \* An island whose file 1 failed recovers in rounds of the rollover. Each round goes by the current
 \* build's map (one read out at a time, shared; a map read is kept until an island that went by
@@ -55,12 +59,13 @@ Load == INSTANCE Machine_core_import_again_import_again WITH state <- "fresh", s
 \* the map copy it went by is the one kept. hurt: something its ask waited on failed it. rep: its
 \* recovery's report (none, moved: it imported a file and has not settled, woke, failed). said:
 \* reloads said. asks: asks made. reused: a retry asked under a URL asked before. lost: a map read
-\* out was thrown away under the islands waiting on it.
+\* out was thrown away under the islands waiting on it. se: the failure each island's load holds is
+\* a stuck file's. early: a reload was said while no island had failed.
 VARIABLES cur, del, pl, ld, att, fl, broken, ev, mp, mk, ph, tg, rd, seen, held, hurt, rep, said,
-          asks, reused, lost
+          asks, reused, lost, se, early
 
 vars == <<cur, del, pl, ld, att, fl, broken, ev, mp, mk, ph, tg, rd, seen, held, hurt, rep, said,
-          asks, reused, lost>>
+          asks, reused, lost, se, early>>
 
 P == INSTANCE IslandCodeLoadPromise
 
@@ -89,13 +94,15 @@ Init ==
     /\ asks = 0
     /\ reused = FALSE
     /\ lost = FALSE
+    /\ se = [i \in Islands |-> FALSE]
+    /\ early = FALSE
 
 \* Every move of a loader is along an arrow of its machine.
 Arrows == \A f \in Builds : ld'[f] # ld[f] => ld'[f] \in Load!Steps[ld[f]]
 
-\* What a step changes of the islands, the loads out and the maps, as one record.
+\* What a step changes of the islands, the loads out, the maps and the reloads said, as one record.
 Now == [ph |-> ph, tg |-> tg, seen |-> seen, held |-> held, hurt |-> hurt, rd |-> rd, rep |-> rep,
-        fl |-> fl, att |-> att, mp |-> mp, mk |-> mk, reused |-> reused]
+        fl |-> fl, att |-> att, mp |-> mp, mk |-> mk, reused |-> reused, said |-> said, se |-> se]
 
 Apply(r) ==
     /\ ph' = r.ph
@@ -110,15 +117,25 @@ Apply(r) ==
     /\ mp' = r.mp
     /\ mk' = r.mk
     /\ reused' = r.reused
+    /\ said' = r.said
+    /\ se' = r.se
+    /\ early' = (early \/ (r.said > said /\ \A i \in Islands : r.ph[i] # "failed"))
 
 Each(f, S, v) == [i \in Islands |-> IF i \in S THEN v ELSE f[i]]
 SetPh(r, S, p) == [r EXCEPT !.ph = Each(r.ph, S, p)]
 Hurt(r, S) == [r EXCEPT !.hurt = [i \in Islands |-> r.hurt[i] \/ i \in S]]
 Report(r, S, v) == [r EXCEPT !.rep = Each(r.rep, S, v)]
+Stuck(r, S, v) == [r EXCEPT !.se = Each(r.se, S, v)]
 
-\* Islands S fail: each whose recovery imported a file reports that it did not wake.
+\* The page says it needs a reload: once, unless a planted bug says it each time.
+Say(r) == IF r.said = 0 \/ Bug("reload_said_each") THEN [r EXCEPT !.said = r.said + 1] ELSE r
+
+\* Islands S fail: each whose recovery imported a file reports that it did not wake. One whose
+\* load holds a stuck file's failure has no recovery left: the page says it needs a reload.
 Fail(r, S) ==
-    LET M == {i \in S : r.rep[i] = "moved"} IN Report(SetPh(r, S, "failed"), M, "failed")
+    LET M == {i \in S : r.rep[i] = "moved"}
+        r1 == Report(SetPh(r, S, "failed"), M, "failed")
+    IN IF \E i \in S : r.se[i] THEN Say(r1) ELSE r1
 
 \* Islands S wake: each whose recovery imported a file reports that it woke.
 Wake(r, S) ==
@@ -148,7 +165,7 @@ Jump(r, S, f) ==
     CASE S = {} -> r
       [] ld[f] = "loaded" -> Wake(r1, S)
       [] r.fl[f] # "none" -> SetPh(r1, S, "load")
-      [] ld[f] = "stuck" -> SetPh(Hurt(r1, S), S, "head")
+      [] ld[f] = "stuck" -> SetPh(Stuck(Hurt(r1, S), S, TRUE), S, "head")
       [] OTHER -> SetPh(StartLoad(r1, f), S, "load")
 
 \* Islands S go by a map that names build m's file, the copy kept: in their first round their own
@@ -173,7 +190,7 @@ Join1(r, S) ==
     CASE Bug("jumps_unasked") /\ cur > 1 -> Jump(r, S, cur)
       [] ld[1] = "loaded" -> SetPh(r, S, "woke")
       [] r.fl[1] # "none" -> SetPh(r, S, "load")
-      [] ld[1] = "stuck" -> Recover(Hurt(r, S), S)
+      [] ld[1] = "stuck" -> Recover(Stuck(Hurt(r, S), S, TRUE), S)
       [] OTHER -> SetPh(StartLoad(r, 1), S, "load")
 
 \* Island i asks for the entry's code: its wake, first or again after it failed.
@@ -182,8 +199,8 @@ Asks(i) ==
     /\ asks < MaxAsks
     /\ asks' = asks + 1
     /\ Apply(Join1([Now EXCEPT !.hurt[i] = FALSE, !.rd[i] = 1, !.seen[i] = 0, !.tg[i] = 1,
-                               !.held[i] = FALSE, !.rep[i] = "none"], {i}))
-    /\ UNCHANGED <<cur, del, pl, ld, broken, ev, said, lost>>
+                               !.held[i] = FALSE, !.rep[i] = "none", !.se[i] = FALSE], {i}))
+    /\ UNCHANGED <<cur, del, pl, ld, broken, ev, lost>>
 
 \* A deploy makes the next build current, keeping the earlier builds' files or not.
 Deploys(k) ==
@@ -191,7 +208,7 @@ Deploys(k) ==
     /\ cur' = cur + 1
     /\ del' = IF k = "gone" THEN del \cup 1..cur ELSE del
     /\ UNCHANGED <<pl, ld, att, fl, broken, ev, mp, mk, ph, tg, rd, seen, held, hurt, rep, said,
-                   asks, reused, lost>>
+                   asks, reused, lost, se, early>>
 
 App ==
     \/ \E i \in Islands : Asks(i)
@@ -200,15 +217,17 @@ App ==
 There(f) == f \notin del
 
 \* f's download out lands: its module comes and runs; or it fails, dropped (no response), gone (the
-\* server answered 404), or broken (its file came, a file it imports failed). A first load fails
-\* into `failed`; a retry whose own file came is stuck (said once per page); a load whose own URL
-\* got no response asks once more; else the load fails: the islands whose first load it was
-\* recover, and the islands it was a recovery's import of ask whether the file is gone.
+\* server answered 404), cut (its head came, its body broke), or broken (its file came, a file it
+\* imports failed). A first load fails into `failed`; a retry whose own file came is stuck (a cut
+\* retry is a network failure, though its head came: only the planted bug `cut_retry_stuck` reads it
+\* as stuck); a load whose own URL got no response or came asks once more; else the load fails: the
+\* islands whose first load it was recover, holding its failure, and the islands it was a recovery's
+\* import of ask whether the file is gone.
 Lands(f, o) ==
     /\ fl[f] # "none"
     /\ CASE o = "ok" -> There(f) /\ ~broken[f]
          [] o = "gone" -> ~There(f)
-         [] o = "dep" -> There(f)
+         [] o \in {"dep", "cut"} -> There(f)
          [] OTHER -> TRUE
     /\ LET plain == ld[f] = "fresh"
            W == {i \in Islands : ph[i] = "load" /\ tg[i] = f}
@@ -218,11 +237,13 @@ Lands(f, o) ==
                /\ ev' = [ev EXCEPT ![f] = ev[f] + 1]
                /\ pl' = IF plain THEN [pl EXCEPT ![f] = "came"] ELSE pl
                /\ Apply(Wake([Now EXCEPT !.fl[f] = "none"], W))
-               /\ UNCHANGED <<broken, said>>
+               /\ UNCHANGED broken
           ELSE LET heard == IF o = "drop" THEN "drop" ELSE IF o = "gone" THEN "gone" ELSE "came"
                    pl2 == IF plain THEN [pl EXCEPT ![f] = heard] ELSE pl
-                   stuck == ~plain /\ (o = "dep" \/ (Bug("gone_reads_stuck") /\ o = "gone"))
-                   r1 == IF o \in {"drop", "dep"} THEN Hurt(Now, W) ELSE Now
+                   stuck == ~plain /\ (o = "dep" \/ (Bug("gone_reads_stuck") /\ o = "gone")
+                                        \/ (Bug("cut_retry_stuck") /\ o = "cut"))
+                   r0 == Stuck(IF o \in {"drop", "dep", "cut"} THEN Hurt(Now, W) ELSE Now, W, stuck)
+                   r1 == IF stuck /\ Bug("reload_said_at_stuck") THEN Say(r0) ELSE r0
                    r2 == [r1 EXCEPT !.fl[f] = "none"]
                    W0 == W \ W1
                    r3 == IF Bug("gone_target_fails") /\ o = "gone" THEN Fail(r2, W1)
@@ -230,10 +251,8 @@ Lands(f, o) ==
                IN /\ ld' = [ld EXCEPT ![f] = IF stuck THEN "stuck" ELSE "failed"]
                   /\ pl' = pl2
                   /\ broken' = [broken EXCEPT ![f] = broken[f] \/ o = "dep"]
-                  /\ said' = IF stuck /\ (said = 0 \/ Bug("reload_said_each")) THEN said + 1
-                             ELSE said
                   /\ UNCHANGED ev
-                  /\ IF fl[f] = "first" /\ pl2[f] = "drop" /\ ~stuck
+                  /\ IF fl[f] = "first" /\ pl2[f] \in {"drop", "came"} /\ ~stuck
                      THEN Apply(Retry(r1, f, "again"))
                      ELSE Apply(IF Bug("gone_not_recovered") /\ o = "gone" THEN Fail(r3, W0)
                                 ELSE Recover(r3, W0))
@@ -253,7 +272,7 @@ MapLands(o) ==
                    more == {i \in W : rd[i] < Rounds \/ Bug("last_round_waits")}
                IN Apply(SetPh(Fail(r1, W \ more), more, "pause"))
           ELSE Apply(Use([r0 EXCEPT !.mk = o, !.held = [i \in Islands |-> FALSE]], W, o))
-    /\ UNCHANGED <<cur, del, pl, ld, broken, ev, said, asks, lost>>
+    /\ UNCHANGED <<cur, del, pl, ld, broken, ev, asks, lost>>
 
 \* Island i's HEAD of the file its map named lands: there, gone (404), or no answer (not gone).
 \* Gone, it lets go of the map copy it went by, if that is the one kept (never a read out, nor a
@@ -274,13 +293,13 @@ HeadLands(i, o) ==
                /\ Apply(NextRound(Hurt(r1, cut), cut \cup {i}))
        ELSE /\ Apply(Fail(IF o = "drop" THEN Hurt(Now, {i}) ELSE Now, {i}))
             /\ UNCHANGED lost
-    /\ UNCHANGED <<cur, del, pl, ld, broken, ev, said, asks>>
+    /\ UNCHANGED <<cur, del, pl, ld, broken, ev, asks>>
 
 \* Island i's wait between rounds ends: its next round reads the map kept, or reads it.
 PauseEnds(i) ==
     /\ ph[i] = "pause"
     /\ Apply(Recover([Now EXCEPT !.rd[i] = IF rd[i] < Rounds THEN rd[i] + 1 ELSE rd[i]], {i}))
-    /\ UNCHANGED <<cur, del, pl, ld, broken, ev, said, asks, lost>>
+    /\ UNCHANGED <<cur, del, pl, ld, broken, ev, asks, lost>>
 
 \* What is owed: each island waiting gets its answer. The network lands what it waits on (its
 \* file's load, the map read, its HEAD), and its wait between rounds ends. The last build's file
@@ -288,7 +307,7 @@ PauseEnds(i) ==
 Owers == Islands
 Busy(i) == ph[i] \in Waiting
 OwedBy(i) ==
-    \/ ph[i] = "load" /\ \E f \in Builds, o \in {"ok", "drop", "dep"} : tg[i] = f /\ Lands(f, o)
+    \/ ph[i] = "load" /\ \E f \in Builds, o \in {"ok", "drop", "dep", "cut"} : tg[i] = f /\ Lands(f, o)
     \/ ph[i] = "load" /\ \E f \in Builds \ {Last} : tg[i] = f /\ Lands(f, "gone")
     \/ ph[i] = "map" /\ \E o \in 0..Last : MapLands(o)
     \/ \E o \in {"there", "gone", "drop"} : HeadLands(i, o)
@@ -297,7 +316,7 @@ OwedBy(i) ==
 OtherBuildOnlyNamed ==
     \A i \in Islands : P!OtherBuildOnlyNamed(ph[i] = "woke" /\ tg[i] # 1, seen[i] = tg[i])
 FailsOnlyWhenHurt == \A i \in Islands : P!FailsOnlyWhenHurt(ph[i] = "failed", hurt[i])
-ReloadOnlyWhenBroken == P!ReloadOnlyWhenBroken(said, \E f \in Builds : broken[f])
+ReloadOnlyWhenBroken == P!ReloadOnlyWhenBroken(said, \E f \in Builds : broken[f], early)
 ReloadSaidOnce == P!ReloadSaidOnce(said)
 FreshUrl == P!FreshUrl(reused)
 RoundsHearTheirRead == P!RoundsHearTheirRead(lost)

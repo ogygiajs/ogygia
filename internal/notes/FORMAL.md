@@ -407,7 +407,7 @@ with it; `internal/formal/test/rig-table.test.ts` fails while it holds any other
 | RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival       | 17297  | 36079 | 65611  | 27806 |
 | LiveTick          | `packages/core/test/browser/formal-live-tick.test.ts`             | 2 addresses, 2 data versions, 2 stamps, 2 visits, 1 island | 1360   | 3037  | 6278   | 3160  |
 | PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                            | 2573   | 9434  | 28126  | 11974 |
-| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)     | 11994  | 20639 | 34981  | 12983 |
+| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)     | 54574  | 91247 | 151126 | 60299 |
 | HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                                  | 2041   | 8762  | 42122  | 14913 |
 | KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick          | 470    | 3175  | 21454  | 2766  |
 | RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders          | 540    | 840   | 1126   | 792   |

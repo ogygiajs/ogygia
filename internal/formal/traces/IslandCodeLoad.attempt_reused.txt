@@ -16,7 +16,9 @@ It breaks FreshUrl.
      asks = 0
      rep = <<"none", "none">>
      fl = <<"none", "none", "none">>
+     early = FALSE
      hurt = <<FALSE, FALSE>>
+     se = <<FALSE, FALSE>>
      tg = <<1, 1>>
      lost = FALSE
      reused = FALSE
@@ -36,7 +38,7 @@ It breaks FreshUrl.
      att: <<0, 0, 0>>
        -> <<1, 0, 0>>
      pl: <<"none", "none", "none">>
-       -> <<"drop", "none", "none">>
+       -> <<"came", "none", "none">>
      fl: <<"first", "none", "none">>
        -> <<"again", "none", "none">>
      hurt: <<FALSE, FALSE>>

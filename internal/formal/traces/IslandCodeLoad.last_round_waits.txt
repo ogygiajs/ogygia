@@ -16,7 +16,9 @@ It breaks Settles.
      asks = 0
      rep = <<"none", "none">>
      fl = <<"none", "none", "none">>
+     early = FALSE
      hurt = <<FALSE, FALSE>>
+     se = <<FALSE, FALSE>>
      tg = <<1, 1>>
      lost = FALSE
      reused = FALSE
@@ -76,10 +78,8 @@ It breaks Settles.
      rd: <<1, 1>>
        -> <<1, 2>>
 10. Owed by.
-     att: <<1, 0, 0>>
-       -> <<2, 0, 0>>
      mk: 0
-       -> 1
+       -> 2
      mp: "out"
        -> "none"
      ph: <<"pause", "map">>
@@ -87,23 +87,24 @@ It breaks Settles.
      rep: <<"none", "none">>
        -> <<"none", "moved">>
      fl: <<"none", "none", "none">>
-       -> <<"first", "none", "none">>
+       -> <<"none", "first", "none">>
+     tg: <<1, 1>>
+       -> <<1, 2>>
      held: <<FALSE, FALSE>>
        -> <<FALSE, TRUE>>
      seen: <<0, 0>>
-       -> <<0, 1>>
+       -> <<0, 2>>
 11. Owed by.
-     att: <<2, 0, 0>>
-       -> <<3, 0, 0>>
-     fl: <<"first", "none", "none">>
-       -> <<"again", "none", "none">>
-12. Owed by.
+     ld: <<"failed", "fresh", "fresh">>
+       -> <<"failed", "failed", "fresh">>
      ph: <<"pause", "load">>
        -> <<"pause", "head">>
-     fl: <<"again", "none", "none">>
+     pl: <<"drop", "none", "none">>
+       -> <<"drop", "gone", "none">>
+     fl: <<"none", "first", "none">>
        -> <<"none", "none", "none">>
-13. Head lands.
-     mk: 1
+12. Head lands.
+     mk: 2
        -> 0
      ph: <<"pause", "head">>
        -> <<"pause", "failed">>
@@ -111,26 +112,26 @@ It breaks Settles.
        -> <<"none", "failed">>
      held: <<FALSE, TRUE>>
        -> <<FALSE, FALSE>>
-14. Pause ends.
+13. Pause ends.
      mp: "none"
        -> "out"
      ph: <<"pause", "failed">>
        -> <<"map", "failed">>
      rd: <<1, 2>>
        -> <<2, 2>>
-15. Owed by.
+14. Owed by.
      mp: "out"
        -> "none"
      ph: <<"map", "failed">>
        -> <<"pause", "failed">>
-16. Pause ends.
+15. Pause ends.
      mp: "none"
        -> "out"
      ph: <<"pause", "failed">>
        -> <<"map", "failed">>
-17. Owed by.
+16. Owed by.
      mp: "out"
        -> "none"
      ph: <<"map", "failed">>
        -> <<"pause", "failed">>
-Then it goes back to step 14, and round again for ever.
+Then it goes back to step 13, and round again for ever.
