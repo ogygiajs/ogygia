@@ -202,7 +202,7 @@ abstract class Line<J> implements Queue<J> {
 	/** The job at `at` leaves while it waits: stale. */
 	protected _leave(at: number): void {
 		const job = this._jobs[at] as J;
-		if (!bug('cancel_keeps_place_in_line')) this._jobs[at] = GONE;
+		if (!bug('cancel_keeps_place_in_line') && !bug('cancelled_starts')) this._jobs[at] = GONE;
 		this._waiting--;
 		if (this._deadlines[at] !== Infinity) this._untime();
 		this._stale_job(job);
@@ -345,6 +345,7 @@ class PassLine<J> extends Line<J> {
 	#extra = 0;
 	#until = Infinity;
 	#left = 0;
+	declare _ranks: Map<J, number> | undefined;
 
 	constructor(o: QueueOptions<J>) {
 		super(o);
@@ -357,11 +358,17 @@ class PassLine<J> extends Line<J> {
 	}
 
 	protected _drain(): void {
+		if (bug('prio_read_at_push') && this.#priority !== null)
+			for (let i = this._head; i < this._jobs.length; i++) {
+				const job = this._jobs[i];
+				if (job !== GONE && !(this._ranks ??= new Map()).has(job))
+					this._ranks.set(job, this.#priority(job));
+			}
 		const state = this.#state;
 		if (state === 'running') this.#state = 'again';
 		if (state !== 'idle' || this._waiting === 0 || this._owner?._closed) return;
 		const budget = this.#budget;
-		if (budget?.defer) return this.#yield(budget);
+		if (!bug('defer_ignored') && budget?.defer) return this.#yield(budget);
 		this.#state = 'running';
 		this.#until = budget ? this._now() + budget.ms : Infinity;
 		this.#run();
@@ -395,11 +402,13 @@ class PassLine<J> extends Line<J> {
 		try {
 			this._start(job, place);
 		} catch (error) {
-			report_thrown('machine_queue_start_failed', { name: this._name }, error);
-			if (place.held) {
+			if (!bug('start_throw_quiet'))
+				report_thrown('machine_queue_start_failed', { name: this._name }, error);
+			if (bug('throw_gives_back_twice') ? place !== UNCOUNTED : place.held) {
 				place.held = false;
-				this.#give_back(mask);
+				this.#give_back(bug('throw_keeps_window') ? 0 : mask);
 			}
+			if (bug('start_throw_stalls')) this.#left++;
 		}
 	}
 
@@ -407,7 +416,7 @@ class PassLine<J> extends Line<J> {
 		try {
 			this.#passes_run();
 		} catch (error) {
-			this.#end();
+			if (!bug('rule_throw_stalls')) this.#end();
 			throw error;
 		}
 	}
@@ -421,7 +430,7 @@ class PassLine<J> extends Line<J> {
 		let extra = this.#extra;
 		for (;;) {
 			let at = -1;
-			if (this._holding < max) {
+			if (bug('max_ignored') ? true : this._holding < max) {
 				if (next < pass.length) at = pass[next++];
 				else if (extra < jobs.length) at = extra++;
 			}
@@ -434,8 +443,13 @@ class PassLine<J> extends Line<J> {
 				extra = this.#extra;
 				continue;
 			}
+			if (bug('not_ready_blocks') && jobs[at] !== GONE && this.#ready?.(jobs[at] as J) === false)
+				return this.#end();
 			if (!this.#take(at) || budget === null) continue;
-			if (this._waiting > 0 && this._now() >= this.#until) return this.#yield(budget);
+			if (bug('pushed_in_start_starts') && this.#state === 'again' && this._holding < max)
+				this.#take(jobs.length - 1);
+			if (!bug('no_yield') && this._waiting > 0 && this._now() >= this.#until)
+				return this.#yield(budget);
 		}
 	}
 
@@ -456,7 +470,7 @@ class PassLine<J> extends Line<J> {
 			if (this._owner?._closed) return this.#end();
 			this.#state = 'running';
 			let n = budget.ms ? 0 : Math.min(this._waiting, this._max - this._holding) - this.#left;
-			while (--n > 0) this.#hand_back(budget);
+			if (!bug('posts_none')) while (--n > 0) this.#hand_back(budget);
 			this.#until = this._now() + budget.ms;
 			resumed = 2;
 			this.#run();
@@ -466,8 +480,9 @@ class PassLine<J> extends Line<J> {
 			budget.yield(resume);
 		} catch (error) {
 			if (resumed > 1) throw error;
-			report_thrown('machine_queue_yield_failed', { name: this._name }, error);
-			resume();
+			if (!bug('yield_throw_quiet'))
+				report_thrown('machine_queue_yield_failed', { name: this._name }, error);
+			if (!bug('yield_throw_stalls')) resume();
 		}
 	}
 
@@ -482,7 +497,7 @@ class PassLine<J> extends Line<J> {
 		const n = jobs.length;
 		while (this._head < n && jobs[this._head] === GONE) this._head++;
 		this.#extra = n;
-		const by = this.#priority;
+		const by = bug('prio_ignored') ? null : this.#priority;
 		if (by === null) {
 			this.#extra = this._head;
 			return IN_ORDER_PUSHED;
@@ -496,7 +511,7 @@ class PassLine<J> extends Line<J> {
 		for (let i = this._head; i < n; i++) {
 			const job = jobs[i];
 			if (job === GONE) continue;
-			let rank = by(job);
+			let rank = bug('prio_read_at_push') ? (this._ranks?.get(job) ?? by(job)) : by(job);
 			if (rank !== rank) rank = -Infinity;
 			places[count] = i;
 			ranks[count++] = rank;
@@ -505,7 +520,7 @@ class PassLine<J> extends Line<J> {
 			if ((rank | 0) !== rank) whole = false;
 		}
 		if (count < 2) return places;
-		if (whole && hi - lo < COUNTED_SPAN) {
+		if (!bug('ties_reversed') && whole && hi - lo < COUNTED_SPAN) {
 			const span = hi - lo + 2;
 			const starts: number[] = [];
 			for (let s = 0; s < span; s++) starts[s] = 0;
@@ -516,7 +531,7 @@ class PassLine<J> extends Line<J> {
 			return out;
 		}
 		const keys = places.map((_, k) => k);
-		keys.sort((a, b) => ranks[b] - ranks[a] || a - b);
+		keys.sort((a, b) => ranks[b] - ranks[a] || (bug('ties_reversed') ? b - a : a - b));
 		return keys.map((k) => places[k]);
 	}
 
@@ -530,12 +545,12 @@ class PassLine<J> extends Line<J> {
 			return false;
 		}
 		const ready = this.#ready;
-		if (ready !== null && !ready(job)) return false;
+		if (!bug('not_ready_starts') && ready !== null && !ready(job)) return false;
 		let mask = 0;
 		const windows = this.#windows;
 		for (let w = 0; w < windows.length; w++) {
 			if (!windows[w].holds(job)) continue;
-			if (this.#counts[w] >= windows[w].max) return false;
+			if (!bug('window_ignored') && this.#counts[w] >= windows[w].max) return false;
 			mask |= 1 << w;
 		}
 		jobs[at] = GONE;
