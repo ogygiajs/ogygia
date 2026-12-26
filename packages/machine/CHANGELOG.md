@@ -1,5 +1,35 @@
 # @ogygia/machine
 
+## 0.20.0
+
+### Minor Changes
+
+- [#3035](https://github.com/ogygiajs/ogygia/pull/3035) [`57184b3`](https://github.com/ogygiajs/ogygia/commit/57184b3dac79f3c41966224fa337032f78d72aff) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `@ogygia/machine` is now internal to ogygia: its general machine API is removed (`machine()`, `paths()`, `heldBy`, and `runDefinition` from the main entry), its error and warning tables move to `@ogygia/machine/messages`, and ogygia's packages write machines with the `$machine` build macro.
+
+- [#2927](https://github.com/ogygiajs/ogygia/pull/2927) [`0c1e1c6`](https://github.com/ogygiajs/ogygia/commit/0c1e1c6936745d4260e539c0f2e265daf172a5cc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `queue()`'s `budget.settle` option is removed, so a drain no longer waits a microtask after each start; drop `settle` from any budget.
+
+### Patch Changes
+
+- [#3053](https://github.com/ogygiajs/ogygia/pull/3053) [`f088d90`](https://github.com/ogygiajs/ogygia/commit/f088d907aff5d4ee5308e9e6659849f94e1d9ba2) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The boot ships 54 to 154 B less (gzip), by profile: machine's argument checks (`onRaise`, `priority`, cache `keep` and `stamp`, `slot()`, outbox `send`) run in dev and rules builds only.
+
+- [#2935](https://github.com/ogygiajs/ogygia/pull/2935) [`e7f696e`](https://github.com/ogygiajs/ogygia/commit/e7f696e4e2197606b9c1884d9e130ce6ccfb42ee) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Under a `retry` policy, a priority raise made in the wait between tries no longer calls the listener of the try that already failed: a try's `onRaise` listeners are let go when it ends.
+
+- [#3013](https://github.com/ogygiajs/ogygia/pull/3013) [`9cb9551`](https://github.com/ogygiajs/ogygia/commit/9cb9551d4ab6fdec935842216844a64ee39e7c8c) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An outbox's send is over before `giveUp` hears it, so a put of the same id from `giveUp` is a new send instead of joining the ended one and being lost.
+
+- [#2871](https://github.com/ogygiajs/ogygia/pull/2871) [`2b7d179`](https://github.com/ogygiajs/ogygia/commit/2b7d17983ab60745493bb6d68997342420c23a91) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `queue()` README now says that, without `defer`, a push after a drain ended in the same task begins a new drain with a fresh time limit.
+
+- [#2862](https://github.com/ogygiajs/ogygia/pull/2862) [`51f8c52`](https://github.com/ogygiajs/ogygia/commit/51f8c52c54ff7eb2c7b3d14deb35f44547d8ff60) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `queue()` with `budget.ms: 0` now posts the steps for every free place together, ahead of work a start asks for; each step still takes the head of the line when it runs.
+
+- [#3009](https://github.com/ogygiajs/ogygia/pull/3009) [`8ec572a`](https://github.com/ogygiajs/ogygia/commit/8ec572a721ea4e2942e4f1dc127f1b5268aef0df) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `Run` members the build rewrites now start with `$`: `go`, `move`, `wait` and `kind` are `$go`, `$move`, `$wait` and `$kind`.
+
+- [#3003](https://github.com/ogygiajs/ogygia/pull/3003) [`08187f4`](https://github.com/ogygiajs/ogygia/commit/08187f43e4106ba1aef962426a08d2eb06f34836) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The standard policy's retry jitter widens from 20% to 50%, so retries from senders that failed together in an outage spread over a wider span.
+
+- [#2932](https://github.com/ogygiajs/ogygia/pull/2932) [`d0a8418`](https://github.com/ogygiajs/ogygia/commit/d0a841871ecf314cc67d9d537f261ffe07f195c8) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A queue job pushed with a deadline now goes stale at it even when its push's drain throws on a rule (`priority`, `ready`, `holds`), instead of waiting past it.
+
+- [#2866](https://github.com/ogygiajs/ogygia/pull/2866) [`8a2805a`](https://github.com/ogygiajs/ogygia/commit/8a2805a7eff7bf388904330f8983f6d8f14e3b66) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `queue()` budget `yield` that calls `resume` and then throws is now reported, and jobs still waiting start when the drain next resumes, instead of staying idle until the next push.
+
+- [#2847](https://github.com/ogygiajs/ogygia/pull/2847) [`45e3c5a`](https://github.com/ogygiajs/ogygia/commit/45e3c5a46cf1d1025bed1edcbf5ed734f097c6d3) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `stage()` whose build gives `STALE` now ends at once: its discard steps run, newest first, and `ready` is `STALE`, instead of waiting for the owner's close.
+
 ## 0.19.4
 
 No changes in this release.
