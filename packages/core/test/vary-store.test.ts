@@ -5,7 +5,9 @@ import { memory_backend } from '../src/server/vary-memory.ts';
 import { vary_mark } from '../src/policies.ts';
 import {
 	COMMIT_TIMEOUT_MS,
+	evict_deadline,
 	STREAM_RENDERS_PER_KEY,
+	VARY_DOUBTS_MAX,
 	VARY_MOVED_STREAK,
 	ticket_headers_left,
 	ticket_stored,
@@ -365,7 +367,8 @@ describe('the fence and the evict', () => {
 		expect(g.puts.length).toBeGreaterThan(0);
 		await t.store.evict({ resource: RES });
 		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
-		expect(held.length).toBe(1);
+		// the first take-back is given up at vary_evict's deadline (its page doubted), and the second sent
+		expect(held.length).toBe(2);
 		for (const p of g.puts) p.go();
 		await flush();
 		const got = await t.get(visit('a'));
@@ -559,7 +562,8 @@ describe('the fence and the evict', () => {
 		let now = 1_000_000;
 		const backend = clocked_marks(() => now);
 		const dying = store({ backend: { ...backend, evict: () => new Promise(() => {}) } });
-		void dying.store.evict({ resource: RES });
+		// the dying process's evict is given up at its deadline, and its running mark stays
+		void dying.store.evict({ resource: RES }).catch(() => {});
 		await flush();
 		const other = store({ backend, now: () => now });
 		now += 30_000;
@@ -1138,5 +1142,511 @@ describe('the vary store against a key write window, and per-value schedules', (
 		const again = await t.get(visit('a'));
 		expect(again !== STALE && 'hit' in again).toBe(false);
 		expect(await t.get(visit('b'))).toEqual({ hit: 'page b', walk: [['f', 'b']] });
+	});
+});
+
+describe('an evict the backend did not confirm', () => {
+	const refuse = async (): Promise<never> => {
+		throw new Error('ERR connection reset');
+	};
+	const never = <T>(): Promise<T> => new Promise<T>(() => {});
+	const is_hit = (got: Got<string> | typeof STALE, value: string): boolean =>
+		got !== STALE && 'hit' in got && got.hit === value;
+	/** A memory backend whose evict answers as `mode` says when it is called. */
+	function answering() {
+		const inner = memory_backend<string>();
+		const mode: { evict: 'ok' | 'refuse' | 'never' } = { evict: 'ok' };
+		let calls = 0;
+		const backend: VaryBackend<string> = {
+			...inner,
+			evict: (sel) => {
+				calls++;
+				return mode.evict === 'ok'
+					? inner.evict(sel)
+					: mode.evict === 'refuse'
+						? refuse()
+						: never();
+			}
+		};
+		return { backend, mode, calls: () => calls };
+	}
+	beforeEach(() => {
+		vi.useFakeTimers({
+			toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']
+		});
+		vi.setSystemTime(1_000_000);
+	});
+	const tick = () => vi.setSystemTime(Date.now() + 1);
+
+	it('a GET after an evict the backend refused is not served the page from before it, and a render after it is stored and served (#3200)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await stored(t, 'a', 'before');
+		tick();
+		a.mode.evict = 'refuse';
+		await t.store.evict({ resource: RES }).catch(() => {});
+		a.mode.evict = 'ok';
+		tick();
+		const after = await t.get(visit('a'));
+		const served = is_hit(after, 'before');
+		if (!served) await ticket(after).settle('after', reads('a'), []);
+		expect([served, await t.get(visit('a'))]).toEqual([
+			false,
+			{ hit: 'after', walk: [['f', 'a']] }
+		]);
+	});
+
+	it('an evict whose backend call never answers settles within 2 s, and a GET after it is not served the page from before it (#3200, #3202)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await stored(t, 'a', 'before');
+		tick();
+		a.mode.evict = 'never';
+		let settled = false;
+		void t.store
+			.evict({ resource: RES })
+			.catch(() => {})
+			.then(() => (settled = true));
+		await vi.advanceTimersByTimeAsync(2_100);
+		expect([settled, is_hit(await t.get(visit('a')), 'before')]).toEqual([true, false]);
+	});
+
+	it('a GET after a stale write whose take-back the backend refused is not served the stale write (#3201)', async () => {
+		const inner = answering();
+		const g = gated(inner.backend);
+		const t = store({ backend: g.backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('stale', reads('a'), []);
+		await flush();
+		tick();
+		await t.store.evict({ resource: RES });
+		inner.mode.evict = 'refuse';
+		for (const p of g.puts.splice(0)) p.go();
+		await kept;
+		await flush();
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		inner.mode.evict = 'ok';
+		expect(is_hit(await t.get(visit('a')), 'stale')).toBe(false);
+	});
+
+	it('an evict whose backend call never answers stops holding the resource once the TTL passed: a render is stored and served (#3202)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		a.mode.evict = 'never';
+		void t.store.evict({ resource: RES }).catch(() => {});
+		await vi.advanceTimersByTimeAsync(TTL + 1);
+		a.mode.evict = 'ok';
+		const tk = ticket(await t.get(visit('a')));
+		await tk.settle('after the ttl', reads('a'), []);
+		expect([ticket_stored(tk), await t.get(visit('a'))]).toEqual([
+			true,
+			{ hit: 'after the ttl', walk: [['f', 'a']] }
+		]);
+	});
+
+	it('an evict of three tags is one backend call, so it waits on the backend once, not once per tag', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await t.store.evict({ tags: ['s:a', 's:b', 's:c'] });
+		expect(a.calls()).toBe(1);
+	});
+
+	it('renders while the backend refuses every put and evict leave no evict held', async () => {
+		const a = answering();
+		a.mode.evict = 'refuse';
+		const t = store({ backend: { ...a.backend, put: refuse } });
+		for (let i = 0; i < 50; i++) {
+			const tk = ticket(await t.get(visit(`v${i}`)));
+			await tk.settle('x', reads(`v${i}`), []).catch(() => {});
+			tick();
+		}
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		expect(t.store.evicts_running()).toBe(0);
+	});
+});
+
+describe('an evict the backend did not confirm, past its first answer', () => {
+	const refuse = async (): Promise<never> => {
+		throw new Error('ERR connection reset');
+	};
+	const never = <T>(): Promise<T> => new Promise<T>(() => {});
+	const is_hit = (got: Got<string> | typeof STALE, value: string): boolean =>
+		got !== STALE && 'hit' in got && got.hit === value;
+	const WEEK = 7 * 86_400_000;
+	beforeEach(() => {
+		vi.useFakeTimers({
+			toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']
+		});
+		vi.setSystemTime(1_000_000);
+	});
+	const tick = () => vi.setSystemTime(Date.now() + 1);
+
+	it('a GET a day after an evict the backend refused is not served the page from before it, while that page’s week-long ttl runs (#3200)', async () => {
+		const inner = memory_backend<string>();
+		let refusing = false;
+		const backend: VaryBackend<string> = {
+			...inner,
+			evict: (sel) => (refusing ? refuse() : inner.evict(sel))
+		};
+		const t = store({ backend, ttl: WEEK });
+		await stored(t, 'a', 'before');
+		tick();
+		refusing = true;
+		await t.store.evict({ resource: RES }).catch(() => {});
+		const look = async (): Promise<boolean> => {
+			const own = scope();
+			const got = await t.get(visit('a'), own);
+			own.close();
+			return is_hit(got, 'before');
+		};
+		const soon = await look();
+		await vi.advanceTimersByTimeAsync(86_400_000 + 1_000);
+		expect([soon, await look()]).toEqual([false, false]);
+	});
+
+	it('an evict on a shared backend whose evict marks hang too settles within its 6 s, holds nothing after, and a GET is not served the page from before it (#3202)', async () => {
+		const inner = memory_backend<string>();
+		let hang = false;
+		const backend: VaryBackend<string> = {
+			...inner,
+			caps: { ...inner.caps, shared: true },
+			meta: {
+				...inner.meta,
+				get: (k) => (hang ? never<string | null>() : inner.meta.get(k)),
+				put: (k, v, o) => (hang ? never<boolean>() : inner.meta.put(k, v, o))
+			},
+			evict: (sel) => (hang ? never() : inner.evict(sel))
+		};
+		const t = store({ backend });
+		await stored(t, 'a', 'before');
+		tick();
+		hang = true;
+		let settled = false;
+		void t.store
+			.evict({ resource: RES })
+			.catch(() => {})
+			.then(() => (settled = true));
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
+		hang = false;
+		expect([settled, t.store.evicts_running(), is_hit(await t.get(visit('a')), 'before')]).toEqual([
+			true,
+			0,
+			false
+		]);
+	});
+
+	it('an evict whose backend call hangs settles when its store closes', async () => {
+		const inner = memory_backend<string>();
+		const t = store({ backend: { ...inner, evict: () => never() } });
+		let settled = false;
+		void t.store
+			.evict({ resource: RES })
+			.catch(() => {})
+			.then(() => (settled = true));
+		await flush();
+		t.stores.scope.close();
+		await flush();
+		expect(settled).toBe(true);
+	});
+
+	it('an evict the backend refused rejects with the backend’s own error, and leaves no unhandled rejection', async () => {
+		const unhandled: unknown[] = [];
+		const hear = (reason: unknown): void => void unhandled.push(reason);
+		process.on('unhandledRejection', hear);
+		try {
+			const inner = memory_backend<string>();
+			const t = store({ backend: { ...inner, evict: refuse } });
+			await expect(t.store.evict({ resource: RES })).rejects.toThrow('ERR connection reset');
+			await new Promise<void>((r) => setImmediate(r));
+		} finally {
+			process.off('unhandledRejection', hear);
+		}
+		expect(unhandled).toEqual([]);
+	});
+
+	function marks_hanging(hang: 'get' | 'put') {
+		const inner = memory_backend<string>();
+		const sent: true[] = [];
+		const backend: VaryBackend<string> = {
+			...inner,
+			caps: { ...inner.caps, shared: true },
+			meta: {
+				...inner.meta,
+				get: (k) => (hang === 'get' ? never<string | null>() : inner.meta.get(k)),
+				put: (k, v, o) => (hang === 'put' ? never<boolean>() : inner.meta.put(k, v, o))
+			},
+			evict: (sel) => {
+				sent.push(true);
+				return inner.evict(sel);
+			}
+		};
+		return { backend, sent };
+	}
+	const gave_up_at = (): string =>
+		`Error: the backend did not finish the evict within ${evict_deadline(true)} ms`;
+
+	it('an evict whose mark read hangs is given up at its deadline, and sends the backend no evict', async () => {
+		const m = marks_hanging('get');
+		const out = store({ backend: m.backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
+		expect([await out, m.sent.length]).toEqual([gave_up_at(), 0]);
+	});
+
+	it('an evict whose mark write hangs is given up at its deadline, and sends the backend no evict', async () => {
+		const m = marks_hanging('put');
+		const out = store({ backend: m.backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
+		expect([await out, m.sent.length]).toEqual([gave_up_at(), 0]);
+	});
+
+	it('an evict whose mark write is refused as its deadline comes tries it no more, and sends the backend no evict', async () => {
+		const inner = memory_backend<string>();
+		let puts = 0;
+		let sent = 0;
+		const backend: VaryBackend<string> = {
+			...inner,
+			caps: { ...inner.caps, shared: true, keyWritesPerSec: 2 },
+			meta: {
+				...inner.meta,
+				get: (k) =>
+					new Promise((r) => setTimeout(() => r(inner.meta.get(k)), evict_deadline(true) - 50)),
+				put: async () => {
+					puts++;
+					return false;
+				}
+			},
+			evict: (sel) => {
+				sent++;
+				return inner.evict(sel);
+			}
+		};
+		const out = store({ backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 1_000);
+		expect([await out, puts, sent]).toEqual([gave_up_at(), 1, 0]);
+	});
+
+	function marks_hanging_after(hang: 'get' | 'put') {
+		const inner = memory_backend<string>();
+		let gets = 0;
+		let puts = 0;
+		let sent = 0;
+		const backend: VaryBackend<string> = {
+			...inner,
+			caps: { ...inner.caps, shared: true },
+			meta: {
+				...inner.meta,
+				get: (k) => (hang === 'get' && ++gets > 1 ? never<string | null>() : inner.meta.get(k)),
+				put: (k, v, o) =>
+					hang === 'put' && ++puts > 1 ? never<boolean>() : inner.meta.put(k, v, o)
+			},
+			evict: (sel) => {
+				sent++;
+				return inner.evict(sel);
+			}
+		};
+		return { backend, sent: () => sent };
+	}
+
+	it('an evict whose backend answered but whose mark read after it hangs rejects at its deadline, saying the mark was not answered', async () => {
+		const m = marks_hanging_after('get');
+		const out = store({ backend: m.backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
+		expect([await out, m.sent()]).toEqual([
+			expect.stringMatching(/the backend did not answer the evict mark .* in time/),
+			1
+		]);
+	});
+
+	it('an evict whose backend answered but whose done mark write hangs rejects at its deadline, saying the mark was not answered', async () => {
+		const m = marks_hanging_after('put');
+		const out = store({ backend: m.backend })
+			.store.evict({ resource: RES })
+			.then(
+				() => null,
+				(e: unknown) => String(e)
+			);
+		await vi.advanceTimersByTimeAsync(evict_deadline(true) + 100);
+		expect([await out, m.sent()]).toEqual([
+			expect.stringMatching(/the backend did not answer the evict mark .* in time/),
+			1
+		]);
+	});
+
+	it('evicts refused for many resources hold a bounded set of doubts, and still hide every page from before them', async () => {
+		const inner = memory_backend<string>();
+		let refusing = false;
+		const backend: VaryBackend<string> = {
+			...inner,
+			evict: (sel) => (refusing ? refuse() : inner.evict(sel))
+		};
+		const t = store({ backend });
+		const at = (i: number): Resource => ({ kind: 'page', id: `/p${i}`, host: 'h' });
+		const get = (r: Resource) =>
+			t.store.get_in(r, visit('a'), new AbortController().signal, scope());
+		const first = ticket(await get(at(0)));
+		await first.settle('before', reads('a'), []);
+		tick();
+		refusing = true;
+		for (let i = 0; i < 5_000; i++) {
+			await t.store.evict({ resource: at(i) }).catch(() => {});
+			tick();
+		}
+		refusing = false;
+		const held = t.store.doubts_held();
+		const again = await get(at(0));
+		const old = is_hit(again, 'before');
+		if (!old) await ticket(again).settle('after', reads('a'), []);
+		expect([held <= VARY_DOUBTS_MAX + 1, old, is_hit(await get(at(0)), 'after')]).toEqual([
+			true,
+			false,
+			true
+		]);
+	});
+});
+
+/** A seeded run of one store against a backend whose evicts and evict marks answer, refuse, hang
+ *  or answer late, as the run says, with renders, GETs and time passing between them. It checks
+ *  that no GET is served a page rendered at or before an evict that settled unconfirmed, and that
+ *  every evict settles within its deadline and holds nothing after. */
+async function evict_run(seed: number): Promise<string | null> {
+	let s = seed >>> 0 || 1;
+	const rand = (): number => {
+		s = (s + 0x6d2b79f5) >>> 0;
+		let x = s;
+		x = Math.imul(x ^ (x >>> 15), x | 1);
+		x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+		return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+	};
+	const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
+	const shared = rand() < 0.5;
+	const inner = memory_backend<string>();
+	let mode: 'ok' | 'refuse' | 'hang' | 'late' = 'ok';
+	const answer = <T>(work: () => Promise<T>): Promise<T> =>
+		mode === 'ok'
+			? work()
+			: mode === 'refuse'
+				? Promise.reject(new Error('ERR connection reset'))
+				: mode === 'hang'
+					? new Promise<T>(() => {})
+					: new Promise<T>((r, j) => setTimeout(() => void work().then(r, j), 3_000));
+	const backend: VaryBackend<string> = {
+		...inner,
+		caps: { ...inner.caps, shared },
+		meta: {
+			...inner.meta,
+			get: (k) => answer(() => inner.meta.get(k)),
+			put: (k, v, o) => answer(() => inner.meta.put(k, v, o))
+		},
+		evict: (sel) => answer(() => inner.evict(sel))
+	};
+	const t = store({ backend, ttl: 7 * 86_400_000 });
+	const unconfirmed: { since: number; at: number }[] = [];
+	const evicts: { since: number; settled: boolean }[] = [];
+	const log: string[] = [`shared ${shared}`];
+	for (let step = 0; step < 40; step++) {
+		const op = pick(['render', 'render', 'evict', 'mode', 'time', 'time'] as const);
+		if (op === 'mode') {
+			mode = pick(['ok', 'ok', 'refuse', 'hang', 'late'] as const);
+			log.push(`mode ${mode}`);
+		} else if (op === 'time') {
+			const ms = pick([1, 500, 2_500, 3_600_000, 2 * 86_400_000]);
+			log.push(`time +${ms}`);
+			await vi.advanceTimersByTimeAsync(ms);
+		} else if (op === 'evict') {
+			const sel: EvictSel = rand() < 0.7 ? { resource: RES } : { prefix: '/' };
+			const e = { since: Date.now(), settled: false };
+			evicts.push(e);
+			log.push(`evict ${'resource' in sel ? 'resource' : 'prefix'} at ${e.since}`);
+			void t.store.evict(sel).then(
+				() => (e.settled = true),
+				(error: unknown) => {
+					e.settled = true;
+					unconfirmed.push({ since: e.since, at: Date.now() });
+					log.push(`evict at ${e.since} unconfirmed at ${Date.now()}: ${String(error)}`);
+				}
+			);
+			await flush();
+		} else {
+			const f = pick(['a', 'b']);
+			const box: { got: Got<string> | typeof STALE | null } = { got: null };
+			const asked = Date.now();
+			void t.get(visit(f)).then((g) => (box.got = g));
+			await flush();
+			for (let i = 0; box.got === null && i < 100; i++) await vi.advanceTimersByTimeAsync(100);
+			const got = box.got;
+			if (got === null) return `${log.join('; ')}: a GET of ${f} had no answer after 10 s`;
+			if (got !== STALE && 'hit' in got) {
+				const read = Number(got.hit.split('@')[1]);
+				const before = unconfirmed.find((u) => read <= u.since && u.at <= asked)?.since;
+				log.push(`get ${f}: hit ${got.hit}`);
+				if (before !== undefined)
+					return `${log.join('; ')}: served a page read at ${read}, at or before an evict at ${before} that settled unconfirmed`;
+			} else if (got !== STALE) {
+				const tk = 'open' in got ? got.open : got.alone;
+				log.push(`get ${f}: ${tk === null ? 'a render with no ticket' : `render at ${asked}`}`);
+				void tk?.settle(`${f}@${asked}`, reads(f), []).catch(() => {});
+				await flush();
+			}
+		}
+		for (const e of evicts)
+			if (!e.settled && Date.now() - e.since > evict_deadline(shared) + 100)
+				return `${log.join('; ')}: the evict at ${e.since} had not settled by ${Date.now()}`;
+	}
+	mode = 'ok';
+	await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2 + 5_000);
+	const held = t.store.evicts_running();
+	t.stores.scope.close();
+	vi.clearAllTimers();
+	return held === 0 ? null : `${log.join('; ')}: ${held} evicts still held at the end`;
+}
+
+describe('a seeded run of renders, GETs and evicts the backend answers, refuses, hangs or answers late', () => {
+	beforeEach(() => {
+		vi.useFakeTimers({
+			toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']
+		});
+		vi.setSystemTime(1_000_000);
+	});
+
+	it('no GET is served a page from before an evict that settled unconfirmed, and every evict settles within its deadline, over 200 seeds', async () => {
+		const failed: string[] = [];
+		for (let seed = 1; seed <= 200; seed++) {
+			vi.setSystemTime(1_000_000);
+			const out = await evict_run(seed);
+			if (out !== null) failed.push(`seed ${seed}: ${out}`);
+		}
+		expect(failed.slice(0, 3)).toEqual([]);
+	}, 120_000);
+
+	it('seed 1: a page rendered before an evict refused while the backend hung is not served two days later, within its week-long ttl', async () => {
+		expect(await evict_run(1)).toBe(null);
+	});
+
+	it('seed 4: a page rendered in the same millisecond as an evict that hung is not served two days later', async () => {
+		expect(await evict_run(4)).toBe(null);
+	});
+
+	it('seed 7: an evict on a shared backend whose marks hang settles within its deadline', async () => {
+		expect(await evict_run(7)).toBe(null);
 	});
 });

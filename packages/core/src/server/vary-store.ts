@@ -53,7 +53,7 @@ import {
 	type Stale
 } from '@ogygia/machine';
 import { warn } from '../messages/server.ts';
-import { render, vary_mark } from '../policies.ts';
+import { render, vary_evict, vary_mark } from '../policies.ts';
 import { request_scope } from '../plugin/request-scope.ts';
 import { note_kept_leaf } from './rules.ts';
 import { wait_until_of } from '../plugin/server.ts';
@@ -94,6 +94,13 @@ export const STREAM_RENDERS_PER_KEY = 4;
 /** Commits of one store in a row refused by an evict's move before it says
  *  `vary_commit_moved_streak`: bulk evicts outpace renders, and nothing is being stored. */
 export const VARY_MOVED_STREAK = 10;
+
+/** Resources one store doubts at once (an evict of each the backend did not confirm); past it the
+ *  oldest folds into the store-wide doubt, which hides more pages from before it and serves none. */
+export const VARY_DOUBTS_MAX = 1_024;
+
+type Running = { prior: string | null; failed: unknown };
+const UNMARKED: Running = { prior: null, failed: null };
 
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
@@ -304,6 +311,8 @@ class Store<E> implements VaryStore<E> {
 	readonly #running = new Map<string, Registry<VaryTicket<E>>>();
 	readonly #evicts: Registry<string | null> = registry();
 	readonly #retracts: Registry<string> = registry();
+	readonly #doubts = new Map<string, number>();
+	#doubt_all = -Infinity;
 	readonly #backend: VaryBackend<E>;
 	readonly #caps: BackendCaps;
 	readonly #ttl: (e: E) => number;
@@ -397,7 +406,8 @@ class Store<E> implements VaryStore<E> {
 			e !== STALE &&
 			e.build === this.#o.build() &&
 			e.host === resource.host &&
-			this.now() < e.expires
+			this.now() < e.expires &&
+			!this.#doubted(resource, e)
 		);
 	}
 
@@ -406,6 +416,39 @@ class Store<E> implements VaryStore<E> {
 		for (const t of this.tickets)
 			if (t !== but && t.rk === rk && t.life.$kind === 'committing' && this.#moved(t)) return true;
 		return false;
+	}
+
+	doubts_held(): number {
+		return this.#doubts.size + (this.#doubt_all === -Infinity ? 0 : 1);
+	}
+
+	// @why an evict the backend did not confirm may have left every copy from before it, and a copy lives until its own expiry (a ttl may be a year), so a doubt has no end of its own: an evict the backend confirmed ends it, and a copy it covers expires on its own (test: test/vary-store.test.ts › a GET a day after an evict the backend refused is not served the page from before it, while that page’s week-long ttl runs (#3200))
+	#doubt(rk: string | null, at: number): void {
+		if (rk === null) {
+			this.#doubt_all = Math.max(this.#doubt_all, at);
+			for (const [k, a] of this.#doubts) if (a <= this.#doubt_all) this.#doubts.delete(k);
+			return;
+		}
+		if (at <= this.#doubt_all) return;
+		const was = this.#doubts.get(rk) ?? -Infinity;
+		this.#doubts.delete(rk);
+		this.#doubts.set(rk, Math.max(at, was));
+		// @why past VARY_DOUBTS_MAX the least recently doubted resource folds into the store-wide doubt: that hides more pages from before it, which only loses them (test: test/vary-store.test.ts › evicts refused for many resources hold a bounded set of doubts, and still hide every page from before them)
+		const oldest = this.#doubts.values().next();
+		if (this.#doubts.size > VARY_DOUBTS_MAX && oldest.done !== true)
+			this.#doubt(null, oldest.value);
+	}
+
+	#confirm(rk: string | null, since: number): void {
+		if (rk !== null && (this.#doubts.get(rk) ?? Infinity) <= since) this.#doubts.delete(rk);
+	}
+
+	#doubted(resource: Resource, e: VaryEntry<E>): boolean {
+		if (e.kind !== 'leaf') return false;
+		if (e.read <= this.#doubt_all) return true;
+		return (
+			this.#doubts.size > 0 && e.read <= (this.#doubts.get(resource_key(resource)) ?? -Infinity)
+		);
 	}
 
 	#moved(t: VaryTicket<E>): boolean {
@@ -477,12 +520,12 @@ class Store<E> implements VaryStore<E> {
 		entries: ReadonlyMap<string, VaryEntry<E>> | null
 	): Walked<E> | null {
 		const key = vary_key(resource, from);
+		const rk = resource_key(resource);
 		let e = entries?.get(key) ?? null;
 		if (e !== null && e.kind === 'leaf' && !this.valid(resource, e)) e = null;
 		if (e === null) {
 			if (this.#backend.getNow === undefined) return null;
 			const now = this.#backend.getNow(this.#key(key));
-			const rk = resource_key(resource);
 			e = this.valid(resource, now) && !(now.kind === 'leaf' && this.retracting(rk)) ? now : null;
 		}
 		if (e === null) return { walk: from };
@@ -845,49 +888,58 @@ class Store<E> implements VaryStore<E> {
 			);
 		if (!io.mayHaveWritten) return;
 		const sel = { resource: t.resource };
-		await this.#again(sel, t.rk);
+		await this.#again(sel, t.rk, t.read);
 		const settled = t.scope.task(() => io.writes());
 		if ((await settled) !== STALE) await this.#hold('again', t);
-		await this.#again(sel, t.rk);
+		await this.#again(sel, t.rk, t.read);
 	}
 
-	// @why a take-back outlives its ticket's end, and retracts its page until the backend answers it (test: test/vary-store.test.ts › a GET after a clear is not served the page from before it while that page’s take-back is still out past its ticket’s end)
-	async #again(sel: EvictSel, rk: string): Promise<void> {
+	// @why a take-back outlives its ticket's end, and retracts its page until the backend answers it or its evict is given up; one not confirmed doubts the page from its render's read (test: test/vary-store.test.ts › a GET after a clear is not served the page from before it while that page’s take-back is still out past its ticket’s end)
+	async #again(sel: EvictSel, rk: string, read: number): Promise<void> {
 		const life = this.scope.child();
 		this.#retracts.add(rk, life);
 		try {
-			await this.evict(sel);
-			// oxlint-disable-next-line ogygia/no-silent-failures -- only its mark failed: its fence, flights and backend steps ran, and another process may graft until its own fence check (a stated limit)
+			await this.#evict(sel, read);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- one refused or given up doubts its page; one whose mark alone failed ran its fence, flights and backend steps, and another process may graft until its own fence check (a stated limit)
 		} catch {
 		} finally {
 			life.close();
 		}
 	}
 
-	async evict(sel: EvictSel): Promise<readonly Resource[]> {
+	evict(sel: EvictSel): Promise<readonly Resource[]> {
+		return this.#evict(sel, this.now());
+	}
+
+	// @why the whole evict, its marks included, is given up at vary_evict's deadline or when its store closes, and one the backend did not confirm doubts its resource from `since` (a take-back's from its render's read); its hold ends then, so a late landing may take out a page stored since, never leave a stale one (test: test/vary-store.test.ts › an evict on a shared backend whose evict marks hang too settles within its 6 s, holds nothing after, and a GET is not served the page from before it (#3202))
+	async #evict(sel: EvictSel, since: number): Promise<readonly Resource[]> {
 		const rk = 'resource' in sel ? resource_key(sel.resource) : null;
 		const life = this.scope.child();
 		this.#evicts.add(rk, life);
+		const io = life.child();
+		const deadline = evict_deadline(this.shared);
+		io.timeout(() => io.close(), deadline);
 		let failed: unknown = null;
-		let ids: readonly string[];
+		let ids: readonly string[] | Stale;
 		try {
 			const id = this.shared ? random.uuid() : null;
 			const mark = this.#key(evict_mark_of(rk));
-			let prior: string | null = null;
-			if (id !== null) {
-				const was = await this.#mark_now(mark);
-				prior = mark_runs(was) ? was : null;
-				failed = await this.#write_evict_mark(mark, `r.${id}`, RUNNING_MARK_TTL_SEC);
-			}
+			const ran = id === null ? UNMARKED : await this.#mark_running(mark, id, io);
 			if (rk === null) this.fence.bump();
 			else this.fence.bump([rk]);
 			this.#walks.drop((k) => rk === null || `${k.kind}\0${k.host}\0${k.id}` === rk);
-			ids = await this.#backend.evict(backend_evict_of(sel));
-			if (id !== null && failed === null && (await this.#mark_now(mark)) === `r.${id}`)
-				failed =
-					prior === null
-						? await this.#write_evict_mark(mark, `d.${id}`, DONE_MARK_TTL_SEC)
-						: await this.#write_evict_mark(mark, prior, RUNNING_MARK_TTL_SEC);
+			ids =
+				ran === STALE
+					? STALE
+					: await this.#send_evict(sel, rk, since, io).catch((error: unknown) => {
+							this.#doubt(rk, since);
+							throw error;
+						});
+			if (ids === STALE || ran === STALE) {
+				this.#doubt(rk, since);
+				throw new Error(`the backend did not finish the evict within ${deadline} ms`);
+			}
+			if (id !== null) failed = ran.failed ?? (await this.#mark_done(mark, id, ran.prior, io));
 		} finally {
 			life.close();
 		}
@@ -909,6 +961,48 @@ class Store<E> implements VaryStore<E> {
 		return resources;
 	}
 
+	async #mark_running(mark: string, id: string, io: Scope): Promise<Running | Stale> {
+		const was = $await(
+			io.task(() => this.#mark_now(mark)),
+			STALE
+		);
+		const failed = $await(
+			io.task(() => this.#write_evict_mark(mark, `r.${id}`, RUNNING_MARK_TTL_SEC, io)),
+			STALE
+		);
+		return { prior: mark_runs(was) ? was : null, failed };
+	}
+
+	async #send_evict(
+		sel: EvictSel,
+		rk: string | null,
+		since: number,
+		io: Scope
+	): Promise<readonly string[] | Stale> {
+		const sent = this.#backend.evict(backend_evict_of(sel));
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the task below hears the refusal while the evict is waited on, and a later one was already doubted at its give-up
+		sent.then(() => this.#confirm(rk, since), noop);
+		return io.task(() => sent);
+	}
+
+	async #mark_done(mark: string, id: string, prior: string | null, io: Scope): Promise<unknown> {
+		const gave_up = new Error(`the backend did not answer the evict mark ${mark} in time`);
+		const now = $await(
+			io.task(() => this.#mark_now(mark)),
+			gave_up
+		);
+		if (now !== `r.${id}`) return null;
+		const failed = $await(
+			io.task(() =>
+				prior === null
+					? this.#write_evict_mark(mark, `d.${id}`, DONE_MARK_TTL_SEC, io)
+					: this.#write_evict_mark(mark, prior, RUNNING_MARK_TTL_SEC, io)
+			),
+			gave_up
+		);
+		return failed;
+	}
+
 	async #mark_now(key: string): Promise<string | null> {
 		try {
 			return await this.#backend.meta.get(key);
@@ -918,7 +1012,7 @@ class Store<E> implements VaryStore<E> {
 		}
 	}
 
-	async #write_evict_mark(key: string, value: string, ttl: number): Promise<unknown> {
+	async #write_evict_mark(key: string, value: string, ttl: number, io: Scope): Promise<unknown> {
 		const start = this.now();
 		for (let n = 1; ; n++) {
 			let error: unknown;
@@ -930,12 +1024,21 @@ class Store<E> implements VaryStore<E> {
 			}
 			const wait = mark_wait(n, this.#caps);
 			if (n >= vary_mark.attempts || this.now() - start + wait > vary_mark.deadline) return error;
-			await new Promise<void>((r) => this.scope.timeout(r, wait));
+			$await(
+				io.task(() => new Promise<void>((r) => io.timeout(r, wait))),
+				error
+			);
 		}
 	}
 }
 
 const NEVER: Promise<never> = new Promise(noop);
+
+/** How long one evict may take, all its backend calls included: `vary_evict`'s deadline for the
+ *  backend's evict, and on a backend shared by processes `vary_mark`'s for each of its two marks. */
+export function evict_deadline(shared: boolean): number {
+	return vary_evict.deadline + (shared ? 2 * vary_mark.deadline : 0);
+}
 
 /** How long a refused evict mark waits before its next attempt: `vary_mark`'s backoff, and never
  *  less than one of the key's write windows (`1000 / keyWritesPerSec`), so a backend that takes one
@@ -990,6 +1093,8 @@ export type CoreVaryStore<E> = VaryStore<E> & {
 	flying(resource: Resource, walk: Walk): boolean;
 	headers_left(request: Request): void;
 	evicts_running(): number;
+	/** Resources it doubts (test reader), the store-wide doubt counted as one. */
+	doubts_held(): number;
 	readonly moved: number;
 };
 
