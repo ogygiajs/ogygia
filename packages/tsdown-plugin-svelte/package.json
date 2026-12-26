@@ -49,6 +49,7 @@
 	"devDependencies": {
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"@types/node": "catalog:",
+		"anumana": "catalog:",
 		"svelte": "catalog:",
 		"svelte2tsx": "catalog:",
 		"tsdown": "catalog:",
