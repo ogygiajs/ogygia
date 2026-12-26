@@ -13389,10 +13389,6 @@
 			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
 		},
 		{
-			"id": "packages/postrender/src/testing/edge-conformance.ts > stand_in > origin > read_edge_headers:0~41a30c",
-			"reason": "test harness: edgeConformance() declares the vitest suites test/emulate.test.ts runs against each edge half under emulate(); never in an app"
-		},
-		{
 			"id": "packages/postrender/src/testing/edge-store.ts > EdgeStore > constructor",
 			"reason": "test harness: the emulated CDN's cache (key, lifetime, tag purge) under emulate(); test/emulate.test.ts and test/comments-a-targets.test.ts run it; never in an app"
 		},
