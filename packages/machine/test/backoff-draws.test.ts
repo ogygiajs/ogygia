@@ -1,6 +1,3 @@
-// `backoffAfter` draws a random number only when the policy has jitter to spread: a policy with
-// none waits the same every time and takes nothing from the random source, so a model checker
-// that fixes the source sees no draw it did not ask for.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { backoffAfter, policy } from '../src/index.ts';
 
