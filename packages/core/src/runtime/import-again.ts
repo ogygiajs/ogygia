@@ -42,7 +42,8 @@ const ENTRY_WAIT_MS = 1000;
 // shared timeline (`performance.getEntriesByName`) holds 250 entries by default, and a large page
 // fills it by the end of its load: nothing later is recorded there, and every retry read as "no
 // response". An observer hears every entry whether the timeline is full or not, so the loader keeps
-// its own record, from the first loader made (the boot's) on: what each download got.
+// its own record, from the boot (the load scheduler's start) or a loader's first call on: what each
+// download got.
 
 /** Downloads recorded, at most (the oldest go first): enough for every file a page loads. */
 const RESPONSES_MAX = 2000;
