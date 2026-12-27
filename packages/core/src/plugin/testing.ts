@@ -20,19 +20,24 @@ export { answer as answerNow } from '../server/request-model.ts';
 /** The hash of a vary's edge sources, as a proving edge returns it with its key. */
 export { source_hash as sourceHash } from '../server/vary-member.ts';
 
-const TEST_KEY = randomBytes(32);
-const TEST_KEY_FP = createHmac('sha256', TEST_KEY)
-	.update('ogygia-key-fp')
-	.digest('base64url')
-	.slice(0, 8);
+let test_keys: { key: Buffer; fp: string } | undefined;
+
+function keys(): { key: Buffer; fp: string } {
+	if (!test_keys) {
+		const key = randomBytes(32);
+		const fp = createHmac('sha256', key).update('ogygia-key-fp').digest('base64url').slice(0, 8);
+		test_keys = { key, fp };
+	}
+	return test_keys;
+}
 const TEST_SIGNER: AppSigner = {
-	sign: (message) => createHmac('sha256', TEST_KEY).update(message).digest('base64url'),
+	sign: (message) => createHmac('sha256', keys().key).update(message).digest('base64url'),
 	verify(message, signature) {
-		const want = Buffer.from(createHmac('sha256', TEST_KEY).update(message).digest('base64url'));
+		const want = Buffer.from(createHmac('sha256', keys().key).update(message).digest('base64url'));
 		const got = Buffer.from(signature);
 		return want.length === got.length && timingSafeEqual(want, got);
 	},
-	fingerprint: () => TEST_KEY_FP,
+	fingerprint: () => keys().fp,
 	lifetime: capability_lifetime({
 		building: false,
 		region_ttl: 3600,
@@ -42,7 +47,7 @@ const TEST_SIGNER: AppSigner = {
 	deny: (why) =>
 		new Response('Forbidden', {
 			status: 403,
-			headers: { 'cache-control': 'no-store', 'x-ogygia-deny': why, 'x-ogygia-key': TEST_KEY_FP }
+			headers: { 'cache-control': 'no-store', 'x-ogygia-deny': why, 'x-ogygia-key': keys().fp }
 		}),
 	// (a test's requests pay no budget: the handle's are tested through it, plugin-hole-budgets)
 	charge: () => null
