@@ -74,7 +74,29 @@ class LoadScheduler {
 		run: () => this.#until_critical()
 	});
 	#owner: Life = rootLife();
+	/** What hears the visitor's first click or key, once the scheduler has started. */
+	#hearing: Life | undefined;
 	line: Queue<LoadSlot> = this.#open_line();
+
+	/** Starts the scheduler's hearing, once: the loader record ({@link hear_responses}), and the
+	 *  visitor's first click or key, which ends whichever critical wait is up (`once`: the first of
+	 *  each, for the document). */
+	start(): Life {
+		return (this.#hearing ??= this.#hear());
+	}
+
+	#hear(): Life {
+		hear_responses();
+		const hearing = this.#owner.child();
+		if (typeof document !== 'undefined')
+			for (const type of ['pointerdown', 'keydown'] as const)
+				hearing.listen(window, type, () => this.on_first_input(), {
+					capture: true,
+					passive: true,
+					once: true
+				});
+		return hearing;
+	}
 
 	#open_line(): Queue<LoadSlot> {
 		return passQueue<LoadSlot>({
@@ -152,6 +174,7 @@ class LoadScheduler {
 
 	reset(): void {
 		this.#owner.close();
+		this.#hearing = undefined;
 		this.#owner = rootLife();
 		this.line = this.#open_line();
 		this.critical.drop(() => true);
@@ -208,15 +231,12 @@ function lent(slot: LoadSlot, place: Place): () => void {
 	};
 }
 
-if (typeof document !== 'undefined') {
-	hear_responses();
-	for (const type of ['pointerdown', 'keydown'] as const)
-		// oxlint-disable-next-line ogygia/owned-effects -- the visitor's first click or key, once for the document (`once`): it ends whichever critical wait is up
-		addEventListener(type, () => scheduler.on_first_input(), {
-			capture: true,
-			passive: true,
-			once: true
-		});
+/**
+ * Starts the scheduler's hearing: the loader record, and the visitor's first click or key (it ends
+ * whichever critical wait is up). The boot calls it; importing this module wires nothing. Once.
+ */
+export function start_load_scheduler(): void {
+	scheduler.start();
 }
 
 /** The critical wait's outcome once it settled (the profiler's beacon reads it), else `null`. */

@@ -24,7 +24,10 @@ function spy_on_host() {
 	}
 	vi.stubGlobal('PerformanceObserver', Observer);
 	vi.stubGlobal('document', { visibilityState: 'visible' });
-	vi.stubGlobal('addEventListener', (type: string) => listeners.push(type));
+	const add = (type: string, _listener: unknown, options: unknown) =>
+		listeners.push(`${type} ${JSON.stringify(options)}`);
+	vi.stubGlobal('addEventListener', add);
+	vi.stubGlobal('window', { addEventListener: add, removeEventListener() {} });
 	vi.resetModules();
 	return { observers, listeners };
 }
@@ -42,5 +45,28 @@ describe('importing the runtime wires no host API', () => {
 		const { import_again } = await import('../src/runtime/import-again.ts');
 		import_again(() => Promise.resolve(1));
 		expect(host.observers).toEqual([]);
+	});
+});
+
+describe('the boot starts the load scheduler, once', () => {
+	it('starting it hears the first click and key, and the downloads from the timeline on, each once', async () => {
+		const host = spy_on_host();
+		const { start_load_scheduler } = await import('../src/runtime/load-scheduler.ts');
+		start_load_scheduler();
+		start_load_scheduler();
+		const options = JSON.stringify({ capture: true, passive: true, once: true });
+		expect(host.listeners).toEqual([`pointerdown ${options}`, `keydown ${options}`]);
+		expect(host.observers).toEqual(['new', 'observe {"type":"resource","buffered":true}']);
+	});
+
+	it('the first call of a loader starts the record, and a second loader adds no second observer', async () => {
+		const host = spy_on_host();
+		const { import_again } = await import('../src/runtime/import-again.ts');
+		const first = import_again(() => Promise.resolve(1));
+		const second = import_again(() => Promise.resolve(2));
+		expect(host.observers).toEqual([]);
+		await first();
+		await second();
+		expect(host.observers).toEqual(['new', 'observe {"type":"resource","buffered":true}']);
 	});
 });

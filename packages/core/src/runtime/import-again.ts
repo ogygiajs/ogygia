@@ -54,13 +54,13 @@ const landing = registry<{ url: string; done: (status: number | null) => void }>
 /** The observer's owner, once it is up (the document's: a file's load outlives any page visit). */
 let timeline: Life | null = null;
 
-/** Starts the record (once; the boot does, as early as ogygia runs): what the timeline holds, then
- *  every download after it, the timeline full or not. */
+/** Starts the record (once; the boot does, as early as ogygia runs, and the first call of a loader
+ *  does): what the timeline holds, then every download after it, the timeline full or not. */
 export function hear_responses(): void {
 	if (timeline !== null || typeof PerformanceObserver === 'undefined') return;
 	timeline = rootLife();
 	try {
-		// (buffered: what the timeline already holds is heard at once, then every entry after it)
+		// @why `buffered` hands the observer what the timeline already holds the moment it starts, so starting at the first call of a loader hears every download before it too (test: packages/core/test/browser/import-response-record-started-late.test.ts › a download that finished before the record started is in it once it has)
 		timeline
 			.watch(
 				new PerformanceObserver((list) => {
@@ -250,9 +250,9 @@ export function import_again<T>(
 	/** The URL of the module that holds the loader (its `import.meta.url`). */
 	base?: string
 ): () => Promise<T> {
-	hear_responses();
 	const state = $machine.$run(file_definition);
 	const next = (): Promise<T> => {
+		hear_responses();
 		const s = state.now;
 		if (s.kind === 'loaded') return s.run as Promise<T>;
 		if (s.kind === 'stuck') return Promise.reject(s.error);
