@@ -442,7 +442,12 @@ test('the anumana models run in CI on Node 26 whenever check runs, and ci ok wai
 	const at = yml.indexOf('\n  anumana:\n');
 	assert.ok(at >= 0, 'e2e.yml has an anumana job');
 	const job = yml.slice(at, yml.indexOf('\n\n  #', at + 1));
-	assert.match(job, /\n {4}if: needs\.plan\.outputs\.check == 'true'\n/);
+	assert.match(
+		job,
+		/\n {4}if: needs\.plan\.outputs\.check == 'true' && github\.base_ref != 'anumana' && github\.ref_name != 'anumana'\n/,
+		'the frozen v7 models are left out on the anumana branch and on pull requests into it'
+	);
+	assert.match(job, /\n {4}timeout-minutes: 15\n/);
 	assert.match(job, /\n {10}node-version: '26\.4'\n/);
 	assert.match(job, /run: pnpm exec vitest run --project anumana --no-file-parallelism\n/);
 	assert.match(job, /\n {10}OGYGIA_ANUMANA: '1'$/);

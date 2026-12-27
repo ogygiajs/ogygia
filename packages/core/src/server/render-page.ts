@@ -19,6 +19,7 @@
  * for this visitor, now.
  */
 import type { RequestEvent } from '@sveltejs/kit';
+import { bug } from 'anumana/code';
 import { devalue_text } from './devalue-text.ts';
 import {
 	clock,
@@ -283,7 +284,7 @@ class Lookups {
 
 	#gave_up(hold: Scope): void {
 		this.#given_up.add(hold);
-		if (!this.#all_given_up()) return;
+		if (bug('stuck_queues') || !this.#all_given_up()) return;
 		const line = this.#line;
 		this.#line = this.#life.child();
 		line.close();
@@ -291,7 +292,7 @@ class Lookups {
 
 	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed | Differs> {
 		const places = this.#places;
-		if (this.#all_given_up()) return Promise.resolve(this.#stuck_miss());
+		if (!bug('stuck_queues') && this.#all_given_up()) return Promise.resolve(this.#stuck_miss());
 		const ms = page_facts_policy.deadline;
 		const deadline = clock.mono() + ms;
 		const call = owner.child();
@@ -306,8 +307,9 @@ class Lookups {
 				done = true;
 				in_line.close();
 				if (hold) {
-					this.#gave_up(hold);
-					stop.close();
+					if (bug('deadline_frees_place')) hold.close();
+					else this.#gave_up(hold);
+					if (!bug('give_up_no_abort')) stop.close();
 				}
 				call.close();
 				resolve(answer);
@@ -321,20 +323,24 @@ class Lookups {
 						place.release();
 						if (!this.#all_given_up()) this.#stuck.ok('stuck');
 					});
-					held.timeout(() => {
-						warn('outside_page_lookup_written_off', {
-							path: ask.page.pathname,
-							s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
-						});
-						held.close();
-					}, PAGE_LOOKUP_WRITE_OFF_MS);
+					if (!bug('no_write_off'))
+						held.timeout(() => {
+							warn('outside_page_lookup_written_off', {
+								path: ask.page.pathname,
+								s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
+							});
+							held.close();
+						}, PAGE_LOOKUP_WRITE_OFF_MS);
 					const id = lookup_opened(held);
-					call.timeout(
-						() => settle({ miss: `the data request took longer than ${ms} ms` }),
-						Math.max(0, deadline - clock.mono())
-					);
+					if (!bug('no_deadline'))
+						call.timeout(
+							() => settle({ miss: `the data request took longer than ${ms} ms` }),
+							Math.max(0, deadline - clock.mono())
+						);
 					// oxlint-disable-next-line ogygia/no-silent-failures -- load() never rejects: a rejection is its miss
 					void load(ask, owner, { id, signal: stop.signal }).then((answer) => {
+						if (bug('abort_on_answer') || (bug('abort_on_failure') && 'miss' in answer))
+							stop.close();
 						hold = null;
 						settle(answer);
 						lookup_fetched(id);
@@ -342,7 +348,7 @@ class Lookups {
 				},
 				gone: () => {
 					if (ended) settle({ miss: 'its request ended first' });
-					else if (this.#all_given_up()) settle(this.#stuck_miss());
+					else if (!bug('stuck_queues') && this.#all_given_up()) settle(this.#stuck_miss());
 					else
 						settle({
 							miss: `${PAGE_LOOKUPS_AT_ONCE} lookups were running and none came free within ${ms} ms`

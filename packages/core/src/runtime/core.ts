@@ -172,7 +172,13 @@ import {
 } from './region-sheets.ts';
 import { resolved_urls } from './resolved-url.ts';
 import { preload_island_graph } from './island-graph-preload.ts';
-import { fetch_priority_of, LoadSlot, viewport_class, type LoadClass } from './load-scheduler.ts';
+import {
+	fetch_priority_of,
+	LoadSlot,
+	start_load_scheduler,
+	viewport_class,
+	type LoadClass
+} from './load-scheduler.ts';
 import { PRIORITY } from './load-class.ts';
 import type { FrameFetcher } from './frame-store.ts';
 import { connected_regions } from './connected.ts';
@@ -1731,6 +1737,7 @@ export function boot(client_plugins: readonly ClientRealm[] = []): void {
 	// import-again.ts imports nothing)
 	on_reload_needed(say_reload_needed);
 	on_file_load(note_code_sheets);
+	start_load_scheduler();
 
 	apply_dev_head_region_css();
 
