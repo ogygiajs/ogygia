@@ -2893,6 +2893,14 @@
 			"reason": "the repo's build config: rewrites one import.meta.resolve('./x.ts') to './x.js', constant work"
 		},
 		{
+			"id": "packages/config/src/tsdown.ts > strip_marks",
+			"reason": "the repo's build config: makes anumana's strip() plugin with its transform ordered first, constant work; a build left with a mark in it fails, proven in .github/scripts/anumana-free.test.ts (a built file that imports anumana fails the check)"
+		},
+		{
+			"id": "packages/config/src/tsdown.ts > strip_marks > transform > handler",
+			"reason": "the repo's build config: tsdown's transform hook, run on every module of a package build, and it only hands the module to anumana's strip(); every built package's dist is the proof, and .github/scripts/anumana-free.test.ts fails a build one mark survives"
+		},
+		{
 			"id": "packages/config/src/vitest.ts > pluginTests",
 			"reason": "the repo's unit-test config (private, not shipped), moved unchanged from packages/tooling: vitest runs it once per package test run"
 		},
