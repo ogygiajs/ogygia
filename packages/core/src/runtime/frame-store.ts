@@ -12,6 +12,7 @@ import { plainFlights } from '@ogygia/machine';
 import { DISPOSE, rootLife } from '@ogygia/machine';
 import type { RunOf } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import { older_by, stands_at, type DropWhy, type Frame } from '../frame.ts';
 import type { VerifiedHtml } from './html-sink.ts';
 import { watch, notify, watcher_count } from '../ref-watch.ts';
@@ -267,10 +268,10 @@ export function reserve(a: string): void {
 	const s = store();
 	const part = (e.part = $machine.$run(s.parts));
 	const landed = part.$wait('landed').then((p) => {
-		if (p !== STALE) return p.html;
+		if (p !== STALE) return bug('hears_never') ? new Promise<never>(() => {}) : p.html;
 		const now = part.now;
 		if (now.kind === 'failed') throw now.error;
-		return STALE;
+		return bug('missed_empty') ? ('' as never) : STALE;
 	});
 	const settled = () => schedule_evict(a, e);
 	s.flights.get({ a, work: landed }).then(settled, settled);
