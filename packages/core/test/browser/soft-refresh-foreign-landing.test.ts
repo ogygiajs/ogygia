@@ -62,6 +62,19 @@ test('invalidateAll whose fetch landed on another origin merges nothing and hand
 	expect(reload).toHaveBeenCalledOnce();
 });
 
+test('a soft refresh that lands on another origin at the same path and search keeps the page’s own head', async () => {
+	const same_path = new URL(location.pathname + location.search, 'https://other.example').href;
+	window.fetch = async () => landed(page('other'), same_path);
+	const r = new SpaRouter();
+	const reload = vi.spyOn(r, 'reload').mockImplementation(() => {});
+	r.start();
+	await r.invalidateAll();
+	expect(document.title).toBe('page a');
+	expect(document.head.querySelector('meta[name="soft-page"][content="other"]')).toBeNull();
+	expect((page_state.data as { who?: string }).who).toBe('a');
+	expect(reload).toHaveBeenCalledOnce();
+});
+
 test('invalidateAll whose answer is no ogygia csr=false page merges nothing and hands the page to the browser', async () => {
 	const kit_page = page('kit').replace('content="false"', 'content="true"');
 	window.fetch = async () =>

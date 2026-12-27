@@ -20,7 +20,7 @@ it("a hop the peer never answers gives up after its timeout, on the realm's time
 	);
 	const peer = new PeerHandle('cms', { origin: 'https://peer.example.com', timeout: 50 }, 'shell');
 	let outcome: unknown = 'waiting';
-	void peer.doc('/x', '').then(
+	void peer.doc(undefined, '/x', '').then(
 		() => (outcome = 'answered'),
 		(e: unknown) => (outcome = (e as { status?: number }).status)
 	);

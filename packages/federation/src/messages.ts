@@ -18,12 +18,11 @@ import {
 /** The errors: `throw new OgygiaError(code, args)`. */
 export const FEDERATION_ERRORS = {
 	federation_mount_no_peer: {
-		text: (a: { via: string }): string =>
-			`mount(): the ${a.via} must yield a peer (from federate({ peers })).`,
+		text: (): string => 'mount(): the Readable must yield a peer (from federate({ peers })).',
 		details: (): string => prose`
-			\`mount()\` was given a resolver function or a pick, and for this request it returned
-			something that is not a peer. Return one of the peers \`federate({ peers })\` made, for
-			every request the page serves.
+			\`mount()\` was given a \`Readable\` (a flag's \`pick()\`, or \`readable()\` from
+			\`ogygia/server\`), and for this request it gave something that is not a peer. Give one of
+			the peers \`federate({ peers })\` made, for every request the page serves.
 		`
 	},
 	shared_state_not_plain: {
@@ -146,6 +145,23 @@ export const FEDERATION_WARNINGS = {
 			name did not resolve, or no answer came within the peer's \`timeout\`. Check that the peer
 			is up and reachable from this app's servers at its configured origin, and that its
 			\`timeout\` fits how long it takes to answer.
+		`
+	},
+	federation_read_undeclared: {
+		text: (a: { peer: string; vary: string }): string => prose`
+			The fragment from the peer '${a.peer}' read the vary ${a.vary}, which this app did not
+			carry to it, so the peer decided it on its own for this visitor, and the page that mounts
+			it is not kept for anyone else.
+		`,
+		details: (): string => prose`
+			Dev only. A hop carries the varies the shell lists for the peer
+			(\`federate({ peers: { <peer>: { vary } } })\`): their values are signed into it, and the
+			peer reads them from there. The fragment's document came back naming a vary the shell did
+			not carry. The peer decided it per visitor, so the shell may show one visitor two
+			different values across the page, and neither the fragment nor the page that mounts it is
+			kept for other visitors. Add the vary to both sides: the shell's \`peers: { <peer>: { vary
+			} }\` and the peer's own \`federate({ vary })\`, declared with the same name and the same
+			namespace on both (the peer's \`/og/fragment/__catalog\` lists its \`vary\`).
 		`
 	},
 	federation_peer_read_dropped: {

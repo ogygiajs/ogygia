@@ -1,0 +1,50 @@
+KvsPublish, with the planted bug pointer_before_nodes: the deploy queues the build pointer before the new build's nodes, so edges move to a build whose nodes are not published, and every request there is private until they are
+It breaks PointerAfterNodes.
+
+1. It starts.
+     proc = [p1 |-> "idle", p2 |-> "idle"]
+     slot2 = "n2"
+     fresh = [p1 |-> FALSE, p2 |-> FALSE]
+     truth = "v"
+     out = [p1 |-> <<>>, p2 |-> <<>>]
+     shown = FALSE
+     kvs = [ptr |-> "b1", n1 |-> "v", n2 |-> "none"]
+     pub2 = {}
+     lease = "none"
+     other = FALSE
+     build = "b1"
+     acked = {}
+     drained = FALSE
+     held = [p1 |-> "none", p2 |-> "none"]
+     waned = FALSE
+     safe = [p1 |-> FALSE, p2 |-> FALSE]
+2. Deploy.
+     out: [p1 |-> <<>>, p2 |-> <<>>]
+       -> [p1 |-> <<[key |-> "ptr", val |-> "b2", b |-> "b2"], [key |-> "n2", val |-> "v", b |-> "b2"]>>, p2 |-> <<>>]
+     build: "b1"
+       -> "b2"
+3. Owed by.
+     proc: [p1 |-> "idle", p2 |-> "idle"]
+       -> [p1 |-> "has", p2 |-> "idle"]
+     lease: "none"
+       -> "p1"
+     held: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "long", p2 |-> "none"]
+4. Owed by.
+     proc: [p1 |-> "has", p2 |-> "idle"]
+       -> [p1 |-> "sending", p2 |-> "idle"]
+     fresh: [p1 |-> FALSE, p2 |-> FALSE]
+       -> [p1 |-> TRUE, p2 |-> FALSE]
+     safe: [p1 |-> FALSE, p2 |-> FALSE]
+       -> [p1 |-> TRUE, p2 |-> FALSE]
+5. Owed by.
+     proc: [p1 |-> "sending", p2 |-> "idle"]
+       -> [p1 |-> "has", p2 |-> "idle"]
+     fresh: [p1 |-> TRUE, p2 |-> FALSE]
+       -> [p1 |-> FALSE, p2 |-> FALSE]
+     out: [p1 |-> <<[key |-> "ptr", val |-> "b2", b |-> "b2"], [key |-> "n2", val |-> "v", b |-> "b2"]>>, p2 |-> <<>>]
+       -> [p1 |-> <<[key |-> "n2", val |-> "v", b |-> "b2"]>>, p2 |-> <<>>]
+     kvs: [ptr |-> "b1", n1 |-> "v", n2 |-> "none"]
+       -> [ptr |-> "b2", n1 |-> "v", n2 |-> "none"]
+     acked: {}
+       -> {[key |-> "ptr", val |-> "b2", b |-> "b2"]}

@@ -1,0 +1,21 @@
+Verdict, with the planted bug header_vary_unnamed: a private answer keyed by a header does not name it in `Vary`, so a cache behind the edge serves it for another value of the header
+It breaks VaryNamesWhatWasRead.
+
+1. It starts.
+     done = FALSE
+     final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     i = [key |-> "header", query |-> "unproved", edge |-> "none", grant |-> "grant", app |-> "private", targeted |-> FALSE, resp |-> "immutable", soon |-> FALSE]
+     rebuilt = FALSE
+     writers = {}
+     verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+2. Answer.
+     done: FALSE
+       -> TRUE
+     final: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "private", ma |-> 0, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     rebuilt: FALSE
+       -> TRUE
+     writers: {}
+       -> {"core"}
+     verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "private", ma |-> 0, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]

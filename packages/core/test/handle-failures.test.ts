@@ -51,7 +51,7 @@ function event(
 			signal: o.signal
 		}),
 		getClientAddress: o.ip ?? (() => '203.0.113.7'),
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: '/x' },
 		params: {},
 		isDataRequest: !!o.data,

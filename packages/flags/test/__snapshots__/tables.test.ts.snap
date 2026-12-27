@@ -1,0 +1,193 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the flags tables (§18) > ANSWER, every row 1`] = `
+"| kind       | form    | in_set | accept | code                          | refused                                                         |
+| ---------- | ------- | ------ | ------ | ----------------------------- | --------------------------------------------------------------- |
+| boolean    | string  | true   | true   | null                          |                                                                 |
+| boolean    | string  | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| boolean    | boolean | true   | true   | null                          |                                                                 |
+| boolean    | boolean | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| boolean    | object  | true   | true   | null                          |                                                                 |
+| boolean    | object  | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| boolean    | other   | true   |        |                               | an answer that is no string, boolean or object names no variant |
+| boolean    | other   | false  | false  | flags_adapter_failed          |                                                                 |
+| variant    | string  | true   | true   | null                          |                                                                 |
+| variant    | string  | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| variant    | boolean | true   | false  | flags_adapter_unknown_variant |                                                                 |
+| variant    | boolean | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| variant    | object  | true   | true   | null                          |                                                                 |
+| variant    | object  | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| variant    | other   | true   |        |                               | an answer that is no string, boolean or object names no variant |
+| variant    | other   | false  | false  | flags_adapter_failed          |                                                                 |
+| experiment | string  | true   | true   | null                          |                                                                 |
+| experiment | string  | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| experiment | boolean | true   | false  | flags_adapter_unknown_variant |                                                                 |
+| experiment | boolean | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| experiment | object  | true   | true   | null                          |                                                                 |
+| experiment | object  | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| experiment | other   | true   |        |                               | an answer that is no string, boolean or object names no variant |
+| experiment | other   | false  | false  | flags_adapter_failed          |                                                                 |
+| assignment | string  | true   | true   | null                          |                                                                 |
+| assignment | string  | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| assignment | boolean | true   | false  | flags_adapter_unknown_variant |                                                                 |
+| assignment | boolean | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| assignment | object  | true   | true   | null                          |                                                                 |
+| assignment | object  | false  | false  | flags_adapter_unknown_variant |                                                                 |
+| assignment | other   | true   |        |                               | an answer that is no string, boolean or object names no variant |
+| assignment | other   | false  | false  | flags_adapter_failed          |                                                                 |"
+`;
+
+exports[`the flags tables (§18) > CHANGED, every row 1`] = `
+"| known | wired | evict | code                 |
+| ----- | ----- | ----- | -------------------- |
+| true  | true  | true  | null                 |
+| true  | false | false | null                 |
+| false | true  | false | flags_change_unknown |
+| false | false | false | null                 |"
+`;
+
+exports[`the flags tables (§18) > OF_ANSWER, every row 1`] = `
+"| error | kind    | value    | variant  | plan         |
+| ----- | ------- | -------- | -------- | ------------ |
+| true  | boolean | boolean  | declared | none         |
+| true  | boolean | boolean  | other    | none         |
+| true  | boolean | declared | declared | none         |
+| true  | boolean | declared | other    | none         |
+| true  | boolean | other    | declared | none         |
+| true  | boolean | other    | other    | none         |
+| true  | variant | boolean  | declared | none         |
+| true  | variant | boolean  | other    | none         |
+| true  | variant | declared | declared | none         |
+| true  | variant | declared | other    | none         |
+| true  | variant | other    | declared | none         |
+| true  | variant | other    | other    | none         |
+| false | boolean | boolean  | declared | from-value   |
+| false | boolean | boolean  | other    | from-value   |
+| false | boolean | declared | declared | unknown      |
+| false | boolean | declared | other    | unknown      |
+| false | boolean | other    | declared | unknown      |
+| false | boolean | other    | other    | unknown      |
+| false | variant | boolean  | declared | from-variant |
+| false | variant | boolean  | other    | unknown      |
+| false | variant | declared | declared | from-value   |
+| false | variant | declared | other    | from-value   |
+| false | variant | other    | declared | from-variant |
+| false | variant | other    | other    | unknown      |"
+`;
+
+exports[`the flags tables (§18) > RECOMPUTE, every row 1`] = `
+"| by          | kind       | sticky | qa    | plan  | refused                       |
+| ----------- | ---------- | ------ | ----- | ----- | ----------------------------- |
+| override    | declared   | true   | true  | false |                               |
+| override    | declared   | true   | false | false |                               |
+| override    | declared   | false  | true  | false |                               |
+| override    | declared   | false  | false | false |                               |
+| override    | assignment | true   | true  | false |                               |
+| override    | assignment | true   | false | false |                               |
+| override    | assignment | false  | true  | false |                               |
+| override    | assignment | false  | false | false |                               |
+| carried     | declared   | true   | true  | false |                               |
+| carried     | declared   | true   | false | true  |                               |
+| carried     | declared   | false  | true  | false |                               |
+| carried     | declared   | false  | false | true  |                               |
+| carried     | assignment | true   | true  | false |                               |
+| carried     | assignment | true   | false | true  |                               |
+| carried     | assignment | false  | true  | false |                               |
+| carried     | assignment | false  | false | false |                               |
+| schedule    | declared   | true   | true  | false |                               |
+| schedule    | declared   | true   | false | true  |                               |
+| schedule    | declared   | false  | true  | false |                               |
+| schedule    | declared   | false  | false | true  |                               |
+| schedule    | assignment | true   | true  |       | an assignment has no schedule |
+| schedule    | assignment | true   | false |       | an assignment has no schedule |
+| schedule    | assignment | false  | true  |       | an assignment has no schedule |
+| schedule    | assignment | false  | false |       | an assignment has no schedule |
+| adapter     | declared   | true   | true  | false |                               |
+| adapter     | declared   | true   | false | true  |                               |
+| adapter     | declared   | false  | true  | false |                               |
+| adapter     | declared   | false  | false | true  |                               |
+| adapter     | assignment | true   | true  | false |                               |
+| adapter     | assignment | true   | false | true  |                               |
+| adapter     | assignment | false  | true  | false |                               |
+| adapter     | assignment | false  | false | false |                               |
+| stored      | declared   | true   | true  | false |                               |
+| stored      | declared   | true   | false | true  |                               |
+| stored      | declared   | false  | true  | false |                               |
+| stored      | declared   | false  | false | true  |                               |
+| stored      | assignment | true   | true  | false |                               |
+| stored      | assignment | true   | false | true  |                               |
+| stored      | assignment | false  | true  | false |                               |
+| stored      | assignment | false  | false | false |                               |
+| holdout     | declared   | true   | true  | false |                               |
+| holdout     | declared   | true   | false | true  |                               |
+| holdout     | declared   | false  | true  | false |                               |
+| holdout     | declared   | false  | false | true  |                               |
+| holdout     | assignment | true   | true  | false |                               |
+| holdout     | assignment | true   | false | true  |                               |
+| holdout     | assignment | false  | true  | false |                               |
+| holdout     | assignment | false  | false | false |                               |
+| layer       | declared   | true   | true  | false |                               |
+| layer       | declared   | true   | false | true  |                               |
+| layer       | declared   | false  | true  | false |                               |
+| layer       | declared   | false  | false | true  |                               |
+| layer       | assignment | true   | true  | false |                               |
+| layer       | assignment | true   | false | true  |                               |
+| layer       | assignment | false  | true  | false |                               |
+| layer       | assignment | false  | false | false |                               |
+| eligibility | declared   | true   | true  | false |                               |
+| eligibility | declared   | true   | false | true  |                               |
+| eligibility | declared   | false  | true  | false |                               |
+| eligibility | declared   | false  | false | true  |                               |
+| eligibility | assignment | true   | true  | false |                               |
+| eligibility | assignment | true   | false | true  |                               |
+| eligibility | assignment | false  | true  | false |                               |
+| eligibility | assignment | false  | false | false |                               |
+| rule        | declared   | true   | true  | false |                               |
+| rule        | declared   | true   | false | true  |                               |
+| rule        | declared   | false  | true  | false |                               |
+| rule        | declared   | false  | false | true  |                               |
+| rule        | assignment | true   | true  | false |                               |
+| rule        | assignment | true   | false | true  |                               |
+| rule        | assignment | false  | true  | false |                               |
+| rule        | assignment | false  | false | false |                               |
+| traffic     | declared   | true   | true  | false |                               |
+| traffic     | declared   | true   | false | true  |                               |
+| traffic     | declared   | false  | true  | false |                               |
+| traffic     | declared   | false  | false | true  |                               |
+| traffic     | assignment | true   | true  | false |                               |
+| traffic     | assignment | true   | false | true  |                               |
+| traffic     | assignment | false  | true  | false |                               |
+| traffic     | assignment | false  | false | false |                               |
+| weights     | declared   | true   | true  | false |                               |
+| weights     | declared   | true   | false | true  |                               |
+| weights     | declared   | false  | true  | false |                               |
+| weights     | declared   | false  | false | true  |                               |
+| weights     | assignment | true   | true  | false |                               |
+| weights     | assignment | true   | false | true  |                               |
+| weights     | assignment | false  | true  | false |                               |
+| weights     | assignment | false  | false | false |                               |
+| rollout     | declared   | true   | true  | false |                               |
+| rollout     | declared   | true   | false | true  |                               |
+| rollout     | declared   | false  | true  | false |                               |
+| rollout     | declared   | false  | false | true  |                               |
+| rollout     | assignment | true   | true  | false |                               |
+| rollout     | assignment | true   | false | true  |                               |
+| rollout     | assignment | false  | true  | false |                               |
+| rollout     | assignment | false  | false | false |                               |
+| default     | declared   | true   | true  | false |                               |
+| default     | declared   | true   | false | true  |                               |
+| default     | declared   | false  | true  | false |                               |
+| default     | declared   | false  | false | true  |                               |
+| default     | assignment | true   | true  | false |                               |
+| default     | assignment | true   | false | true  |                               |
+| default     | assignment | false  | true  | false |                               |
+| default     | assignment | false  | false | false |                               |
+| no-identity | declared   | true   | true  | false |                               |
+| no-identity | declared   | true   | false | true  |                               |
+| no-identity | declared   | false  | true  | false |                               |
+| no-identity | declared   | false  | false | true  |                               |
+| no-identity | assignment | true   | true  | false |                               |
+| no-identity | assignment | true   | false | true  |                               |
+| no-identity | assignment | false  | true  | false |                               |
+| no-identity | assignment | false  | false | false |                               |"
+`;

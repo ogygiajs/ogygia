@@ -79,14 +79,21 @@ Took(p) ==
     /\ UNCHANGED <<published, tries, said, answered, named>>
 
 \* Peer p's store fails to apply it: it answers 503. A peer that kept the notice's id answers a copy
-\* as taken before its store is asked.
+\* as taken before its store is asked. (With thaw_answered_on_failed_evict, the peer's invalidate
+\* hook swallows its origin evict's failure: the peer answers 200 and keeps the id, and nothing was
+\* cleared.)
 Refused(p) ==
     /\ send[p] = "out" /\ ~kept[p]
-    /\ how' = [how EXCEPT ![p] = "refused"]
-    /\ kept' = [kept EXCEPT ![p] = IF Bug("keep_on_fail") THEN TRUE ELSE @]
-    /\ IF Bug("refusal_taken")
-       THEN send' = [send EXCEPT ![p] = "took"] /\ UNCHANGED said
-       ELSE Failed(p)
+    /\ IF Bug("thaw_answered_on_failed_evict")
+       THEN /\ how' = [how EXCEPT ![p] = "took"]
+            /\ send' = [send EXCEPT ![p] = "took"]
+            /\ kept' = [kept EXCEPT ![p] = TRUE]
+            /\ UNCHANGED said
+       ELSE /\ how' = [how EXCEPT ![p] = "refused"]
+            /\ kept' = [kept EXCEPT ![p] = IF Bug("keep_on_fail") THEN TRUE ELSE @]
+            /\ IF Bug("refusal_taken")
+               THEN send' = [send EXCEPT ![p] = "took"] /\ UNCHANGED said
+               ELSE Failed(p)
     /\ UNCHANGED <<published, tries, applied, answered, named>>
 
 \* Peer p never answers: the try's time runs out.

@@ -23,12 +23,20 @@ test('each rules build of an app the simulator runs names its build', () => {
 		new URL('../../internal/sim/src/builds.ts', import.meta.url),
 		'utf8'
 	);
+	const differ = readFileSync(new URL('../../internal/sim/src/differ.ts', import.meta.url), 'utf8');
 	let seen = 0;
 	for (const name of ['dst.yml', 'e2e.yml'])
 		for (const step of steps(workflow(name))) {
 			if (/pnpm (run )?sim:builds/.test(step)) {
 				seen++;
 				assert.match(builder, /OGYGIA_RULES: '1', VITE_SIM_BUILD: id/, `${name}: sim:builds`);
+				continue;
+			}
+			// (the differential makes both its builds itself, from one env: #3128)
+			if (/src\/differ\.ts/.test(step)) {
+				seen++;
+				assert.match(differ, /VITE_SIM_BUILD: BUILD_IDS\[0\]/, `${name}: differ.ts`);
+				assert.match(differ, /OGYGIA_RULES: '1'/, `${name}: differ.ts`);
 				continue;
 			}
 			if (!/OGYGIA_RULES/.test(step) || !/vite(\.js)? build/.test(step)) continue;

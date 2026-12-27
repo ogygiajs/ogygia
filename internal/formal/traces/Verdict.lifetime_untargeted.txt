@@ -1,0 +1,21 @@
+Verdict, with the planted bug lifetime_untargeted: a proved answer behind an edge with a header of its own puts its shared lifetime in `cache-control`, so a URL-keyed tier that reads it keeps the answer too
+It breaks PublicKeyedVariesOnProof.
+
+1. It starts.
+     done = FALSE
+     final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     i = [key |-> "cookie", query |-> "none", edge |-> "equal", grant |-> "grant", app |-> "none", targeted |-> TRUE, resp |-> "immutable", soon |-> FALSE]
+     rebuilt = FALSE
+     writers = {}
+     verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+2. Answer.
+     done: FALSE
+       -> TRUE
+     final: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "public", ma |-> 0, sma |-> 300, sie |-> 600], vary |-> {"og-key"}, tgt |-> -1]
+     rebuilt: FALSE
+       -> TRUE
+     writers: {}
+       -> {"core"}
+     verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "public", ma |-> 0, sma |-> 300, sie |-> 600], vary |-> {"og-key"}, tgt |-> -1]

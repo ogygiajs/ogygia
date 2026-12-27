@@ -3,7 +3,14 @@
 	"compilerOptions": {
 		"noEmit": true,
 		"declaration": false,
-		"isolatedDeclarations": false
+		"isolatedDeclarations": false,
+		"types": ["node"]
 	},
-	"include": [".", "../src", "../../../internal/macros/macros.d.ts"]
+	"include": [
+		".",
+		"../src",
+		"../../core/src/types.d.ts",
+		"../../core/virtual/*.d.ts",
+		"../../../internal/macros/macros.d.ts"
+	]
 }

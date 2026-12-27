@@ -84,7 +84,7 @@ function batch(signal?: AbortSignal) {
 			signal
 		}),
 		getClientAddress: () => '198.51.100.4',
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,

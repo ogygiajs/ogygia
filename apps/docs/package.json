@@ -55,6 +55,7 @@
 		"@types/node": "catalog:",
 		"geist": "^1.9.0",
 		"mdsvex": "catalog:",
+		"ogygia-internal-heisenbench": "workspace:*",
 		"ogygia-internal-perf": "workspace:*",
 		"sharp": "catalog:",
 		"subset-font": "^2.9.0",

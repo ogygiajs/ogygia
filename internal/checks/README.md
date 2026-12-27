@@ -18,6 +18,7 @@ request and every push to `main`.
 | `attack-surface.ts`  | `internal/notes/ATTACK-SURFACE.md` is the map the code makes now: run it after a change                                                                                               |
 | `doc-imports.ts`     | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports                                                                                             |
 | `doc-refs.ts`        | every path, link, `Test:` line, note and cited note section the agent docs name exists; every line a formal promise quotes is still in the machine docs; the skill says nothing twice |
+| `no-ai-coauthor.ts`  | no commit a PR adds, made after the cutoff, has a `Co-Authored-By` trailer naming Claude or Anthropic (a PR step and `pnpm lint`, against its base)                                   |
 | `new-waivers.ts`     | a waiver comment a change adds (`@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`, `svelte-ignore`, `oxlint-disable*`) says why (a PR step, against its base)                           |
 | `skill-names.ts`     | every import attribute, component, option and name the shipped skill uses is one the code has (or a listed example)                                                                   |
 | `workspace-shape.ts` | one catalog version per shared dependency, no `.mjs`, package code in `src/`, no runtime package cycles                                                                               |
@@ -50,6 +51,13 @@ and checks that the devtools or the profiler name exactly those, and nothing on 
 | `compiler-stress.ts`           | repeated real builds: transform time, byte determinism, cache hits   |
 | `compiler-micro.ts`            | pathological inputs straight into the transform: no blowup           |
 | `integration-prop-contract.ts` | island props survive the server to client trip, and cannot escape it |
+
+## Old against new
+
+| script            | checks                                                                                                                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `old-new.ts`      | the base and this checkout give every fixture app the same Kit output, transformed modules and served pages, byte for byte (`--noise`: itself)                                               |
+| `old-new.test.ts` | the comparator: what it rewrites (build key, response mark, the server's host, Kit's remote-entry order, a static file's mtime, tokens that vary between two asks), and that nothing else is |
 
 ## Comments sweep (#512)
 

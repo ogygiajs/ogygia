@@ -1,0 +1,113 @@
+---
+title: Writing a backend
+summary: 'Write a backend for a store ogygia doesn''t cover with defineBackend(), and check it with backendConformance().'
+related:
+  - postrender/stores
+  - core/vary-store
+---
+
+If your pages belong in a store ogygia has no backend for, such as a database table your platform already runs, you can write the backend yourself. A backend is an object with a `name`, `caps`, `get`, `put`, `evict` and a `meta` side. Wrap it in `defineBackend()`:
+
+```ts
+import { defineBackend, type Backend } from '@ogygia/postrender';
+```
+
+`defineBackend()` checks the caps when the store is made and watches every call. A failed read counts as a miss, a failed write keeps its rejection, and failures in a row are logged once.
+
+## The contract {#contract}
+
+| Member | What it must do |
+| --- | --- |
+| `get(key)` | Return the entry under `key`, or `null`. The store checks `expires` itself on every read. |
+| `put(key, entry, { ttl, id, tags, ifOlderThan? })` | Write, and index the key under its resource `id` and every tag. With `ifOlderThan`, write only if no entry is there, or the entry there is of another build or host, or its `written` is below the number. |
+| `evict({ ids } \| { idPrefix } \| { tags })` | Delete every entry under those ids, id prefix or tags, and return the ids it evicted. |
+| `meta` | Small records kept beside the entries, such as the build marker, leases and evict marks: `get`, `put(key, value, { ttl, ifAbsent? })`, `delete(key, ifValue?)`. Never indexed. |
+| `caps` | What the store may rely on ([Caps](/docs/postrender/stores#caps)). Tell the truth here. A backend that claims an atomic compare it doesn't have breaks the store's rule of one writer per key. |
+| `keys(id)`, `size()` | Optional. List one resource's keys, and count entries and bytes. |
+
+## Put outcomes {#put}
+
+Every backend reports a `put` the same way:
+
+- `true` means written.
+- `false` means not written because the key holds another writer's write. Either `ifOlderThan` failed or the key's write rate was just used up. That's an expected race, and nothing is logged.
+- A rejection with `written: false` means not written because of a fault, such as being throttled or refused as invalid. It's logged, and there's nothing to undo.
+- Any other rejection means the outcome is unknown, such as a timeout or a lost connection. It's logged, and the store evicts the key again, since the write may have landed.
+
+## An example {#example}
+
+This backend sits on a table keyed by entry key. The table has an index on the resource id and one on each tag, a conditional write for `ifOlderThan`, and its own expiry on an `expires` attribute. The table's calls are your code, so the backend calls no API itself.
+
+```ts title=src/lib/server/table-backend.ts
+import {
+  defineBackend,
+  type Backend,
+  type MetaStore,
+  type PageEntry,
+  type VaryEntry
+} from '@ogygia/postrender';
+
+export interface Table {
+  get(key: string): Promise<{ entry: VaryEntry<PageEntry> } | undefined>;
+  put(
+    item: { key: string; entry: VaryEntry<PageEntry>; id: string; tags: readonly string[]; expires: number },
+    o: { ifOlderThan?: number }
+  ): Promise<boolean>;
+  queryIds(
+    sel: { ids: readonly string[] } | { idPrefix: string } | { tags: readonly string[] }
+  ): Promise<readonly { key: string; id: string }[]>;
+  deleteKeys(keys: readonly string[]): Promise<void>;
+  readonly meta: MetaStore;
+}
+
+export function tableBackend(table: Table): Backend {
+  return defineBackend({
+    name: 'table',
+    caps: {
+      ttl: 'native',
+      atomicCompare: true, // the table's conditional write
+      consistency: 'strong',
+      lagMs: 0,
+      maxValueBytes: 400_000,
+      shared: true
+    },
+    async get(key) {
+      const item = await table.get(key);
+      return item?.entry ?? null;
+    },
+    put(key, entry, o) {
+      const expires = Math.ceil(entry.expires / 1000);
+      return table.put({ key, entry, id: o.id, tags: o.tags, expires }, { ifOlderThan: o.ifOlderThan });
+    },
+    async evict(sel) {
+      const hits = await table.queryIds(sel);
+      await table.deleteKeys(hits.map((h) => h.key));
+      return [...new Set(hits.map((h) => h.id))];
+    },
+    meta: table.meta
+  });
+}
+```
+
+If your table has no conditional write, set `atomicCompare: false` and read before you write. If it replicates with a lag, set `consistency: 'eventual'` and its `lagMs`.
+
+## Conformance tests {#conformance}
+
+To check your backend keeps the contract, call `backendConformance(make)` in your own Vitest suite. It registers the tests every backend passes. `make` returns a fresh, empty backend.
+
+```ts title=test/table-backend.test.ts
+import { backendConformance } from '@ogygia/postrender/testing';
+import { tableBackend } from '../src/lib/server/table-backend';
+import { testTable } from './test-table';
+
+backendConformance(() => tableBackend(testTable()));
+```
+
+The tests check that:
+
+- a put reads back;
+- `ifOlderThan` writes only over an older write of the same build and host;
+- an entry past its `expires` reads as none;
+- evicts by id, id prefix and tag reach exactly their entries;
+- a `meta` put with `ifAbsent` and a delete with `ifValue` keep one holder;
+- with `caps.atomicCompare`, two racing compares write once.

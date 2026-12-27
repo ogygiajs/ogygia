@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { ISLAND_DIR } from './region/transform.ts';
 import { parse_module, type AstNode } from './parse/oxc.ts';
+import { literal_of, NOT_LITERAL as NOT_WRITTEN } from './parse/ast.ts';
 import { OgygiaError } from './messages.ts';
 import type { AppAlias } from './app-spec.ts';
 import type { Fs, FsEntry } from './fs.ts';
@@ -443,9 +444,54 @@ function literal_value(node: AstNode | null): unknown {
 	return n.value;
 }
 
+class Unread {
+	readonly at: string;
+	constructor(at: string) {
+		this.at = at;
+	}
+}
+
+function written(node: AstNode | null, at = ''): unknown {
+	const n = unwrap_expression(node);
+	if (n === null) return new Unread(at);
+	if (n.type === 'ArrayExpression') {
+		const out: unknown[] = [];
+		for (const [i, element] of (n.elements as (AstNode | null)[]).entries()) {
+			if (element === null || element.type === 'SpreadElement') return new Unread(`${at}[${i}]`);
+			const v = written(element, `${at}[${i}]`);
+			if (v instanceof Unread) return v;
+			out.push(v);
+		}
+		return out;
+	}
+	if (n.type === 'ObjectExpression') {
+		const out: Record<string, unknown> = {};
+		for (const property of n.properties ?? []) {
+			const key = property_key(property);
+			// @why `__proto__:` sets the object's prototype and adds no key (test: test/route-config-kit.test.ts › anything computed inside an object is a build error naming where it is)
+			if (key === null || key === '__proto__' || property.kind !== 'init' || property.method)
+				return new Unread(at);
+			const v = written(property.value, `${at}.${key}`);
+			if (v instanceof Unread) return v;
+			out[key] = v;
+		}
+		return out;
+	}
+	const v = literal_of(n);
+	return v === NOT_WRITTEN ? new Unread(at) : v;
+}
+
+function property_key(property: AstNode): string | null {
+	if (property.type !== 'Property' || property.computed) return null;
+	const key: unknown =
+		property.key?.type === 'Identifier' ? property.key.name : property.key?.value;
+	return typeof key === 'string' ? key : null;
+}
+
 /**
  * The claimed keys `export const config = {…}` sets in one route module: its literal-valued top-level
- * properties named in `keys`. `{}` when the file, the export or the keys are absent (a spread or a
+ * properties named in `keys` (a literal may be an object or array of literals, `literal_of`). `{}`
+ * when the file, the export or the keys are absent (a spread or a
  * `config` that is not an object literal is Kit's to read, not ours). A claimed key with a computed
  * value is a build error: it is read at build time, so ogygia could not honour it.
  */
@@ -469,12 +515,11 @@ function route_config_of_text(
 	const object = program && config_object(program);
 	if (!object) return out;
 	for (const property of object.properties ?? []) {
-		if (property.type !== 'Property' || property.computed) continue;
-		const key: unknown =
-			property.key?.type === 'Identifier' ? property.key.name : property.key?.value;
-		if (typeof key !== 'string' || !keys.includes(key)) continue;
-		const value = literal_value(property.value);
-		if (value === NOT_LITERAL) throw new OgygiaError('kit_config_not_literal', { file, key });
+		const key = property_key(property);
+		if (key === null || !keys.includes(key)) continue;
+		const value = written(property.value);
+		if (value instanceof Unread)
+			throw new OgygiaError('kit_config_not_literal', { file, key: `${key}${value.at}` });
 		out[key] = value;
 	}
 	return out;

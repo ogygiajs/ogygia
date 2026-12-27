@@ -22,6 +22,7 @@ import { facts_of, note_per_visitor } from '../plugin/facts.ts';
 import { is_personal_header } from '../plugin/reads.ts';
 import { KitRequestStore } from './kit-request-store.ts';
 import { cut_render } from './personal-response.ts';
+import { link_request } from './request-model.ts';
 import { warn } from '../messages/server.ts';
 
 const DELIVERY_HEADERS: readonly string[] = [
@@ -126,6 +127,7 @@ function stranger_event(event: RequestEvent): RequestEvent {
 	}
 	const request = new Request(event.request.url, { method: event.request.method, headers });
 	strangers.add(request);
+	link_request(request, event.request, 'stranger');
 	const asked = (what: string): void => note_per_visitor(request, what);
 
 	const get = request.headers.get.bind(request.headers);

@@ -81,6 +81,11 @@ describe('mint_ttl_sec: the capability lifetime a hole is signed for', () => {
 	it('no shared-cache life (or unknown): regions.ttl, unchanged', () => {
 		expect(mint_ttl_sec({ stored: false, session: '', shared: 0, region_ttl })).toBe(region_ttl);
 	});
+	it('a page that read a keyed vary is not extended: no shared cache keeps it unproved', () => {
+		expect(
+			mint_ttl_sec({ stored: false, session: '', shared: 691200, region_ttl, keyed: true })
+		).toBe(region_ttl);
+	});
 });
 
 describe('renewable_expiry: the renewal gate’s time rule', () => {

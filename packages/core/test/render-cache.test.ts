@@ -166,7 +166,7 @@ describe('cached_render — the shared seam (G2)', () => {
 		const cache = { key: k('r'), ttl: 60 };
 		const reports: string[] = [];
 		const opener = async () => {
-			open_reads()?.visitor('a flag');
+			open_reads()?.vary('a flag');
 			await Promise.resolve();
 			return '<p>a</p>';
 		};

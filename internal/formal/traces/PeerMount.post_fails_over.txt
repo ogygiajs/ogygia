@@ -2,11 +2,12 @@ PeerMount, with the planted bug post_fails_over: a POST the first origin refused
 It breaks PostToFirst.
 
 1. It starts.
-     entry = [has |-> FALSE, ver |-> 0, stale |-> FALSE, got |-> "ok"]
+     entry = [has |-> FALSE, ver |-> 0, expired |-> FALSE, got |-> "ok"]
      pv = 0
-     rd = <<[kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"], [kind |-> "load", st |-> "idle", shown |-> "nothing"]>>
+     rd = <<[st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
      notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
-     flight = [out |-> FALSE, kind |-> "read", from |-> 0, moved |-> FALSE, at |-> 1, sent |-> "nothing"]
+     others = 0
+     flight = [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
      last = [kind |-> "none"]
      known = 0
      post = [out |-> FALSE, at |-> 1, n |-> 0]

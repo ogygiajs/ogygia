@@ -1,0 +1,53 @@
+---
+title: Workers KV
+summary: 'cloudflareKv(namespace, { prefix?, now?, owner? }) keeps pages in a Workers KV namespace. KV is eventual, with up to a minute of lag, no conditional write and one write per key per second.'
+related:
+  - postrender/stores
+  - postrender/cdns/cloudflare
+---
+
+If your app runs on Cloudflare Workers, a KV namespace is already at hand, and every location can read it. Pass its binding to `cloudflareKv()`:
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+import { cloudflareKv } from '@ogygia/postrender/cloudflare-kv';
+import { env } from '$env/dynamic/private';
+
+export const store = postrender({
+  backend: cloudflareKv(env.PAGES)
+});
+```
+
+`env.PAGES` is a KV namespace binding of your app's Worker. On adapter-cloudflare it's on `platform.env`.
+
+## Options {#options}
+
+| Option | Meaning |
+| --- | --- |
+| `prefix` | Put before every key. Default `og:`. |
+| `now` | Its clock, in epoch ms. For tests. |
+| `owner` | The scope its timers belong to. |
+
+## Caps {#caps}
+
+These come from the KV limits the code assumes:
+
+| Cap | Value |
+| --- | --- |
+| Shared | yes |
+| Atomic compare | no. KV has no conditional write, so a put reads and then writes. |
+| Consistency | eventual, 60 s lag (`KV_LAG_MS`) |
+| Largest value | 25 MiB |
+| Longest key | 512 bytes (`KV_MAX_KEY_BYTES`). Longer keys are hashed. |
+| Writes per key | 1 per second (`KV_KEY_WRITES_PER_SEC`) |
+| Shortest expiry | 60 s (`KV_MIN_TTL_SEC`). A shorter entry is kept that long, and the store's own `expires` check ends it. |
+
+## What the caps mean for you {#effects}
+
+- If two processes race to write the same key, it may be written twice. The worst case is one extra write of an identical page.
+- A refresh lease holds per process, so two processes can each refresh the same page.
+- Other locations see an evict within the lag, so for up to a minute a location may still read a page you evicted. Put a CDN edge in front and evict by source, since the CDN purge doesn't wait on KV. Keep `ttl` short for pages nothing evicts.
+- A second write to one key within a second gets a 429. The backend takes that to mean another writer just won.
+- A page's old tag keys stay until they expire. If you store a page again from a render that no longer reads a source, evicting that source still evicts the page until then, and its next request renders it again.
+
+The index is kept as keys (`i:<id>` and `t:<tag>`), so an evict looks up by id or tag and never scans entries. An id longer than 400 characters is hashed in its index key, and an evict by id prefix then reaches it only by its whole id.

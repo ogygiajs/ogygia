@@ -7,15 +7,8 @@
  * internal/notes/federation.md.
  */
 export { federate } from './federate.ts';
-export { mount, type MountOptions, type KitMountOptions } from './mount.ts';
-export { user, sign_headers, child_traceparent, verify_signed_request } from './wire.ts';
-export type {
-	FederateConfig,
-	PeerConfig,
-	Peer,
-	RemoteDials,
-	Widget,
-	WidgetInfo,
-	VisitorResolver
-} from './types.ts';
+export { mount, type MountOptions, type KitMountOptions, type PeerSlot } from './mount.ts';
+export { sign_headers, child_traceparent, verify_signed_request } from './wire.ts';
+export type { VaryRef } from './carry.ts';
+export type { FederateConfig, PeerConfig, Peer, RemoteDials, Widget, WidgetInfo } from './types.ts';
 export type { Claims, FragmentDocument, WidgetDocument, VerifyConfig } from './wire.ts';

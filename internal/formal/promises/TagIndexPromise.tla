@@ -1,31 +1,31 @@
 ---- MODULE TagIndexPromise ----
-\* What postrender owes the pages it stores and the clears by data source that name them, from the
-\* postrender docs (apps/docs/src/content/docs/12-postrender: 04-invalidate, 05-stores) and
-\* AGENTS.md, with no mechanism. A page is stored with the version of each source its render read;
-\* a clear by source makes a new version of that source, and names the pages whose render read it.
+\* What the page store owes the pages it stores and the clears by data source that name them, from
+\* the postrender docs (apps/docs/src/content/docs/12-postrender: 06-invalidate, 10-stores,
+\* 11-backends) and AGENTS.md, with no mechanism. A page is stored with the version of each source
+\* its render read; a clear by source makes a new version of that source, and names the pages whose
+\* render read it.
 EXTENDS Prelude
 
-\* "clears exactly the pages whose render called getDoc('promo'), at the store and at every edge,
-\* however many there are." A request that came after a clear by source answered is never answered
-\* with a page whose render read that source before the clear.
+\* "reaches exactly the pages whose render called `getDoc('promo')`, at origin and at every edge."
+\* A request that came after a clear by source answered is never answered with a page whose render
+\* read that source before the clear.
 NotBefore(answered, version, came) == answered => version >= came
 
-\* "Postrender doesn't store that render." and "A clear by source stops every render in progress,
-\* since a render's receipts aren't all known until it ends." Once nothing is out, the store keeps
-\* no page whose render read a source at a version a clear has since replaced.
+\* "a render that began before the evict can't store its copy after it" and "When a write's outcome
+\* is unknown, such as a timeout, the store evicts the key again, since the write may have landed."
+\* Once nothing is out, the store keeps no page whose render read a source at a version a clear has
+\* since replaced.
 NotKept(old, quiet) == quiet => ~old
 
-\* "Replicas sharing the server then never leave a page that a clear by source misses." A stored
-\* page is filed under each source its render read.
+\* "Write, and index the key under its resource `id` and every tag." A stored page is filed under
+\* each source its render read.
 Filed(stored, filed) == stored => filed
 
-\* "clears exactly the pages whose render called getDoc('promo')". A page is filed under a source
-\* only while its stored render read it: a clear of a source the stored render did not read leaves
-\* it stored.
-OnlyIts(filed, read) == filed => read
+\* "evicts by id, id prefix and tag reach exactly their entries". A clear of a source takes a page
+\* out only when its stored render read it.
+OnlyIts(cleared, read) == cleared => read
 
-\* "A wait never hangs" and "the next request renders it again and stores the new version." A
-\* request that came is answered.
+\* "A wait never hangs". A request that came is answered, and all it started ends.
 Asked(s) == s # "idle"
 Answered(s) == s = "idle"
 

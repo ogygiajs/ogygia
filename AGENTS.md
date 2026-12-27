@@ -81,6 +81,8 @@ most pages never use loads on use or folds out at build time.
   workflow. `lts-0.12` is the 0.12.x patch line.
 - A PR is one coherent change. Stacked PRs bring in their parent by merging, never by rebasing.
   Never force push.
+- No commit carries a `Co-Authored-By` trailer naming Claude or Anthropic: `internal/checks/no-ai-coauthor.ts`
+  fails the `lint` job on one.
 - Every user-visible change gets a changeset line, named by package. Never hand-edit a CHANGELOG.
   The version PR and the release are the owner's call.
 - Main requires `ci ok` and `lint`; `lint` has no bypass, admins included. Scripted edits are fine; read every change and the diff before you commit.

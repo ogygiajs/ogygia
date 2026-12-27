@@ -35,6 +35,7 @@ type Frame = Awaited<ReturnType<BrowserCommandContext['frame']>>;
  * - `hold_downloads(path)`: every request for it waits, unanswered, as on a slow network. A
  *   stylesheet still loading, for real.
  * - `keep_downloads(path)` lifts either, and sends the held requests on.
+ * - `held_downloads(path)`: how many requests `hold_downloads(path)` holds now.
  *
  * Test files run one after another in one browser page, each in its own frame, and a run keeps the
  * earlier files' frames, all named `vitest-iframe`. So a route touches only the requests of the
@@ -62,6 +63,10 @@ class TestNetwork {
 		mine.set(path, { matches: (url) => url.pathname.endsWith(path), ...rule });
 		if (before) await send_on(before);
 		await this.#route(ctx);
+	}
+
+	async held(ctx: BrowserCommandContext, path: string): Promise<number> {
+		return this.#rules.get(await test_frame(ctx))?.get(path)?.held?.length ?? 0;
 	}
 
 	async lift(ctx: BrowserCommandContext, path: string): Promise<void> {
@@ -160,6 +165,7 @@ const drop_downloads: BrowserCommand<[path: string, times: number]> = (ctx, path
 const hold_downloads: BrowserCommand<[path: string]> = (ctx, path) =>
 	network.set(ctx, path, { left: 0, held: [] });
 const keep_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.lift(ctx, path);
+const held_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.held(ctx, path);
 
 /** A formal rig's plan (internal/formal/src/rigs.ts): with no `bug`, its design's graph at the rig's
  *  sizes with `today` planted and walks over every step; with one, the walks to the steps it adds. */
@@ -415,7 +421,9 @@ export default defineConfig({
 							formal_rig_clean,
 							formal_rig_say,
 							formal_rig_requested,
-							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
+							...(playwright_run()
+								? { drop_downloads, hold_downloads, keep_downloads, held_downloads }
+								: {})
 						}
 					}
 				}

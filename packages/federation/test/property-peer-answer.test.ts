@@ -63,7 +63,7 @@ describe('a peer answer that is JSON but not its document', () => {
 			const { dash, warned } = peer(a);
 			const region = (await dash.widget('kpis')) as { html: string };
 			expect(region.html).toContain('data-og-fragment-failed');
-			const e = await dash.doc('/p', '').catch((err: unknown) => err);
+			const e = await dash.doc(undefined, '/p', '').catch((err: unknown) => err);
 			expect(isHttpError(e) && e.status).toBe(502);
 			expect(said(warned)).toBe(true);
 		}
@@ -75,7 +75,7 @@ describe('a peer answer that is JSON but not its document', () => {
 				const { dash } = peer(JSON.stringify(a));
 				const region = (await dash.widget('kpis')) as { html: unknown };
 				expect(typeof region.html).toBe('string');
-				const doc = await dash.doc('/p', '').catch((err: unknown) => err);
+				const doc = await dash.doc(undefined, '/p', '').catch((err: unknown) => err);
 				if (isHttpError(doc)) return;
 				const d = doc as { body: unknown; status: unknown; css?: unknown };
 				expect(typeof d.body).toBe('string');
