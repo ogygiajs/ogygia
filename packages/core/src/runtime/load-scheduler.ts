@@ -74,7 +74,23 @@ class LoadScheduler {
 		run: () => this.#until_critical()
 	});
 	#owner: Life = rootLife();
+	#hearing: Life | undefined;
 	line: Queue<LoadSlot> = this.#open_line();
+
+	start(): Life {
+		let hearing = this.#hearing;
+		if (hearing?.closed !== false) {
+			hearing = this.#hearing = this.#owner.child();
+			hear_responses();
+			for (const type of ['pointerdown', 'keydown'] as const)
+				hearing.listen(window, type, () => this.on_first_input(), {
+					capture: true,
+					passive: true,
+					once: true
+				});
+		}
+		return hearing;
+	}
 
 	#open_line(): Queue<LoadSlot> {
 		return passQueue<LoadSlot>({
@@ -208,15 +224,12 @@ function lent(slot: LoadSlot, place: Place): () => void {
 	};
 }
 
-if (typeof document !== 'undefined') {
-	hear_responses();
-	for (const type of ['pointerdown', 'keydown'] as const)
-		// oxlint-disable-next-line ogygia/owned-effects -- the visitor's first click or key, once for the document (`once`): it ends whichever critical wait is up
-		addEventListener(type, () => scheduler.on_first_input(), {
-			capture: true,
-			passive: true,
-			once: true
-		});
+/**
+ * Starts the scheduler's hearing: the loader record, and the visitor's first click or key (it ends
+ * whichever critical wait is up). The boot calls it; importing this module wires nothing. Once.
+ */
+export function start_load_scheduler(): void {
+	scheduler.start();
 }
 
 /** The critical wait's outcome once it settled (the profiler's beacon reads it), else `null`. */

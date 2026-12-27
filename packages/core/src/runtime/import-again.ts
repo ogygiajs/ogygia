@@ -38,11 +38,6 @@ const RULES =
 const ENTRY_WAIT_MS = 1000;
 
 // ── THE PAGE'S DOWNLOADS, AS THE BROWSER REPORTS THEM (#450) ──────────────────────────────────
-// Whether a failed import's own file came is read from the browser's resource timing. The page's
-// shared timeline (`performance.getEntriesByName`) holds 250 entries by default, and a large page
-// fills it by the end of its load: nothing later is recorded there, and every retry read as "no
-// response". An observer hears every entry whether the timeline is full or not, so the loader keeps
-// its own record, from the first loader made (the boot's) on: what each download got.
 
 /** Downloads recorded, at most (the oldest go first): enough for every file a page loads. */
 const RESPONSES_MAX = 2000;
@@ -54,13 +49,13 @@ const landing = registry<{ url: string; done: (status: number | null) => void }>
 /** The observer's owner, once it is up (the document's: a file's load outlives any page visit). */
 let timeline: Life | null = null;
 
-/** Starts the record (once; the boot does, as early as ogygia runs): what the timeline holds, then
- *  every download after it, the timeline full or not. */
+/** Starts the record (once; the boot does, as early as ogygia runs, and the first call of a loader
+ *  does): what the timeline holds, then every download after it, the timeline full or not. */
 export function hear_responses(): void {
 	if (timeline !== null || typeof PerformanceObserver === 'undefined') return;
 	timeline = rootLife();
 	try {
-		// (buffered: what the timeline already holds is heard at once, then every entry after it)
+		// @why `buffered` hands the observer what the timeline already holds the moment it starts, so starting at the first call of a loader hears every download before it too (test: packages/core/test/browser/import-response-record-started-late.test.ts › a download that finished before the record started is in it once it has)
 		timeline
 			.watch(
 				new PerformanceObserver((list) => {
@@ -250,9 +245,9 @@ export function import_again<T>(
 	/** The URL of the module that holds the loader (its `import.meta.url`). */
 	base?: string
 ): () => Promise<T> {
-	hear_responses();
 	const state = $machine.$run(file_definition);
 	const next = (): Promise<T> => {
+		hear_responses();
 		const s = state.now;
 		if (s.kind === 'loaded') return s.run as Promise<T>;
 		if (s.kind === 'stuck') return Promise.reject(s.error);

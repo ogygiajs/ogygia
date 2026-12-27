@@ -17,6 +17,7 @@ import {
 	LoadSlot,
 	preload_urls,
 	reset_load_scheduler,
+	start_load_scheduler,
 	viewport_class
 } from '../../src/runtime/load-scheduler.ts';
 import {
@@ -78,6 +79,7 @@ function queued_guess(label: string): {
 
 beforeEach(() => {
 	reset_load_scheduler();
+	start_load_scheduler();
 	reset_document_painted();
 });
 afterEach(() => {
