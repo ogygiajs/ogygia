@@ -20,6 +20,7 @@
  *
  * @packageDocumentation
  */
+import { bug } from 'anumana/code';
 import { DEV } from 'esm-env';
 import { machine_error, report, warn_once } from './messages.ts';
 import { registry, type Registry } from './registry.ts';
@@ -142,8 +143,16 @@ class Telling {
 	_moves: Move[] = [];
 
 	tell(move: Move): void {
-		this._moves.push(move);
-		if (this._busy) return;
+		if (bug('nested_notify')) {
+			if (this._busy) return notify(...move);
+			this._moves.push(move);
+		} else if (bug('drop_nested')) {
+			if (this._busy) return;
+			this._moves.push(move);
+		} else {
+			this._moves.push(move);
+			if (this._busy) return;
+		}
 		this._busy = true;
 		try {
 			for (let i = 0; i < this._moves.length; i++) {
@@ -299,11 +308,11 @@ export class Run<
 		...data: DataArgs<S[K & keyof S]>
 	): boolean;
 	$move(from: Key, to: Key, data?: object): boolean {
-		if (this._stopped) return false;
+		if (!bug('move_after_stop') && this._stopped) return false;
 		const def = this._def;
 		const s = this._k;
-		if (def.keys[s] === from) {
-			const t = def.next[s]![to];
+		if (bug('move_from_anywhere') ? def.ids[from] !== undefined : def.keys[s] === from) {
+			const t = bug('move_from_anywhere') ? def.next[def.ids[from]!]![to] : def.next[s]![to];
 			if (t === undefined) return illegal(def, from, to);
 			enter(this, t, data);
 			return true;
@@ -330,7 +339,8 @@ export class Run<
 		}
 		if (this._stopped) return Promise.resolve(STALE);
 		if (this._k === k) return Promise.resolve(value_of(this));
-		if (!has(reach_of(def), def.words, this._k, k)) return Promise.resolve(STALE);
+		if (!bug('no_check_at_wait') && !has(reach_of(def), def.words, this._k, k))
+			return Promise.resolve(STALE);
 		return new Promise((resolve) => (this._waiters ??= []).push({ kind: k, resolve }));
 	}
 
@@ -343,7 +353,7 @@ export class Run<
 		const waiters = this._waiters;
 		this._life = null;
 		this._waiters = null;
-		if (waiters !== null) for (const w of waiters) w.resolve(STALE);
+		if (!bug('stop_keeps_waits') && waiters !== null) for (const w of waiters) w.resolve(STALE);
 		if (RULES && observers.size !== 0) told(this._def.name, value_of(this), null, this);
 		if (l !== null) l.close();
 	}
@@ -421,11 +431,22 @@ function enter_told(m: Bare, to: number, data: object | undefined): void {
 	m._now = null;
 	m.epoch++;
 	const l = m._life;
-	m._life = null;
+	if (!bug('detach_late')) m._life = null;
 	if (def.after[to] !== null) arm(m);
 	if (m._waiters !== null) settle(m);
 	told(def.name, prev, value_of(m), m);
-	if (l !== null) l.close();
+	if (bug('no_clean_nested')) {
+		const told_now = enter_told as unknown as { cleaning?: boolean };
+		if (l !== null && !told_now.cleaning) {
+			told_now.cleaning = true;
+			try {
+				l.close();
+			} finally {
+				told_now.cleaning = false;
+			}
+		}
+	} else if (l !== null) l.close();
+	if (bug('detach_late')) m._life = null;
 }
 
 /**
@@ -479,8 +500,9 @@ function settle(m: Bare): void {
 	let kept = 0;
 	for (let i = 0; i < waiters.length; i++) {
 		const w = waiters[i]!;
-		if (w.kind === at) w.resolve(value_of(m));
-		else if (!has((reach ??= reach_of(def)), def.words, at, w.kind)) w.resolve(STALE);
+		if (bug('settle_any') || w.kind === at) w.resolve(value_of(m));
+		else if (!bug('keep_unreachable') && !has((reach ??= reach_of(def)), def.words, at, w.kind))
+			w.resolve(STALE);
 		else waiters[kept++] = w;
 	}
 	waiters.length = kept;
@@ -493,7 +515,7 @@ export function reach_of(def: Def): number[] {
 	const { masks, words } = def;
 	const n = def.keys.length;
 	const reach = masks.slice();
-	for (let changed = true; changed;) {
+	for (let changed = !bug('reach_one_step'); changed;) {
 		changed = false;
 		for (let k = 0; k < n; k++)
 			for (let to = 0; to < n; to++) {

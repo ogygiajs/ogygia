@@ -183,6 +183,39 @@ describe('failure sites', () => {
 		).toEqual([]);
 	});
 
+	it('code that runs only while an anumana mark is on is no site, and the sites after it keep their ids', () => {
+		const marked = ids(`
+			import { bug } from 'anumana/code';
+			function planted(work) {
+				try {
+					return work();
+				} catch (error) {
+					throw error;
+				}
+			}
+			function close(steps) {
+				if (bug('a')) {
+					try { steps[0](); } catch {}
+				}
+				const run = bug('b') ? () => planted(steps[1]) : null;
+				if (!bug('c')) {
+					try { steps[2](); } catch {}
+				} else {
+					try { steps[3](); } catch {}
+				}
+				bug('d') && fetch('/x');
+				try { steps[4](); } catch {}
+			}
+		`);
+		expect(marked).toEqual([
+			'packages/x/src/a.ts > close > catch:0',
+			'packages/x/src/a.ts > close > catch:1'
+		]);
+		expect(ids(`function f() { if (bug('a')) { try { g(); } catch {} } }`)).toEqual([
+			'packages/x/src/a.ts > f > catch:0'
+		]);
+	});
+
 	it('does not count a successful call as a failure, nor a function of its own named verify', () => {
 		expect(ids('function f(res) { if (res.ok) go(); x.then(ok); verify(host, k); }')).toEqual([]);
 		expect(ids('function f() { hmac.verify(sig); }')).toEqual([

@@ -40,8 +40,9 @@ import { join, relative, resolve } from 'node:path';
 import { parseSync } from 'rolldown/utils';
 import { ends_its_function } from 'ogygia-internal-macros/tail';
 import { read_ledger_file } from './ledger-json.ts';
+import { marked_only, type Node } from './marked-only.ts';
 
-export type Node = Record<string, unknown> & { type: string; start: number; end: number };
+export type { Node };
 
 /** What kind of failure a site is. */
 export type SiteKind =
@@ -297,7 +298,9 @@ export function site_nodes(file: string, source: string): SiteNode[] {
 	const out: SiteNode[] = [];
 	const counts = new Map<string, number>();
 	const above: Node[] = [];
+	const dead = marked_only(program as unknown as Node);
 	const walk = (node: Node, parent: Node | null, path: readonly string[]): void => {
+		if (dead.has(node)) return;
 		let here = path;
 		if (FUNCTIONS.has(node.type)) {
 			const name = fn_name(node, parent);
@@ -329,7 +332,7 @@ export function site_nodes(file: string, source: string): SiteNode[] {
 	return out;
 }
 
-/** Where `source` is, by function: each named function or class (`Class > method`, `fn > inner`, the
+/** Where `source` is, by function:/** Where `source` is, by function: each named function or class (`Class > method`, `fn > inner`, the
  *  path a site's id names), with its span. An anonymous function is its named parent's, as a site
  *  in it is. */
 export function functions_of(

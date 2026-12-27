@@ -1,3 +1,4 @@
+import { bug } from 'anumana/code';
 import { machine_error } from './messages.ts';
 
 /** What a {@link Nonces.take} says: `taken` (first time: kept until it expires), `seen` (taken
@@ -37,13 +38,17 @@ class NonceMemory implements Nonces {
 		this._expire(now);
 		if (this._live.has(key)) return 'seen';
 		if (!(until > now)) return 'taken';
-		if (this._live.size >= this._max) return 'full';
+		if (this._live.size >= this._max) {
+			if (bug('evict_oldest')) this._live.delete(this._pop());
+			else return 'full';
+		}
 		this._live.set(key, until);
 		this._push(until, key);
 		return 'taken';
 	}
 
 	_expire(now: number): void {
+		if (bug('never_expires')) return;
 		const untils = this._untils;
 		while (untils.length > 0 && untils[0]! <= now) this._live.delete(this._pop());
 	}
@@ -68,6 +73,10 @@ class NonceMemory implements Nonces {
 	_pop(): string {
 		const untils = this._untils;
 		const keys = this._keys;
+		if (bug('pops_latest')) {
+			untils.pop();
+			return keys.pop()!;
+		}
 		const first = keys[0]!;
 		const until = untils.pop()!;
 		const key = keys.pop()!;
