@@ -140,6 +140,7 @@
 		"@types/node": "catalog:",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
+		"anumana": "catalog:",
 		"ogygia-internal-macros": "workspace:*",
 		"svelte": "catalog:",
 		"svelte-check": "catalog:",
