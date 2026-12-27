@@ -90,7 +90,7 @@ catalog:
   # the models' checker (packages/*/test/anumana): every order of events, on @ogygia/machine's real
   # code. Its repository is private; its pkg.pr.new builds are public, so CI needs no token. A
   # build by commit: to move the pin, change this line.
-  anumana: https://pkg.pr.new/PuruVJ/anumana@dce70c1
+  anumana: https://pkg.pr.new/PuruVJ/anumana@b0aa482
   # the DOM an app's own unit tests run in (`environment: 'jsdom'`): ogygia loads and restores there
   # too. 30, not 31: 27 to 30 throw matching `:defined` in a document with no window (31 does not),
   # and apps still run them

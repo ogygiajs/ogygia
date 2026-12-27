@@ -15,8 +15,6 @@ const MAX_MOVES = 3;
 /** Every set of keys, each a list in key order. */
 const SETS: readonly (readonly number[])[] = KEYS.reduce<number[][]>(with_key, [[]]);
 const SET_INDEXES = SETS.map(index_of) as [number, ...number[]];
-/** Per set, the real keys a bump of it moves. */
-const REAL_SETS: readonly number[][] = SETS.map(real_keys);
 
 function with_key(sets: number[][], k: number): number[][] {
 	return [...sets, ...sets.map(append.bind(null, k))];
@@ -55,6 +53,8 @@ interface Move {
 class KeyedWorld {
 	#world: World<number> = world.keyed<number>();
 	#probes = SETS.map(KeyedWorld.#probe);
+	/** Per set, the real keys a bump of it moves. */
+	#real_sets: readonly number[][] = SETS.map(real_keys);
 	seen = state({
 		at: 0,
 		hist: [] as Move[],
@@ -122,7 +122,7 @@ class KeyedWorld {
 		const hist_before = [...this.seen.hist];
 		const was = this.#world.stamp();
 		if (set < 0) this.#world.bump();
-		else this.#world.bump(REAL_SETS[set]!);
+		else this.#world.bump(this.#real_sets[set]!);
 		const now = this.#world.stamp();
 		if (now < was || (moved && now === was)) this.seen.backward = true;
 		if (moved)
