@@ -2481,16 +2481,12 @@
 			"reason": "browser only: the visitor's first click or key, once per document; proven in packages/core/test/browser/load-scheduler.test.ts and load-scheduler-touched.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #hear",
-			"reason": "browser only: the first pointerdown and keydown listeners and the loader record, once per document, at the boot; proven in packages/core/test/runtime-no-work-at-import.test.ts and browser/load-scheduler-touched.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #hear > listen:2~39cc20",
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > start > listen:2~39cc20",
 			"reason": "browser only: the first pointerdown or keydown listener, once per document; proven in packages/core/test/browser/load-scheduler-touched.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > start",
-			"reason": "browser only: starts the hearing once per document, constant work; proven in packages/core/test/runtime-no-work-at-import.test.ts"
+			"reason": "browser only: starts the first pointerdown and keydown listeners and the loader record once per document, at the boot, constant work; proven in packages/core/test/runtime-no-work-at-import.test.ts and browser/load-scheduler-touched.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > start_load_scheduler",

@@ -38,12 +38,7 @@ const RULES =
 const ENTRY_WAIT_MS = 1000;
 
 // ── THE PAGE'S DOWNLOADS, AS THE BROWSER REPORTS THEM (#450) ──────────────────────────────────
-// Whether a failed import's own file came is read from the browser's resource timing. The page's
-// shared timeline (`performance.getEntriesByName`) holds 250 entries by default, and a large page
-// fills it by the end of its load: nothing later is recorded there, and every retry read as "no
-// response". An observer hears every entry whether the timeline is full or not, so the loader keeps
-// its own record, from the boot (the load scheduler's start) or a loader's first call on: what each
-// download got.
+// @why an observer hears every entry whether the page's 250-entry timeline is full or not, so the loader keeps its own record of what each download got, from the boot or a loader's first call on (test: packages/core/test/browser/load-scheduler-touched.test.ts › a download that finishes after the boot is in the loader record, whatever the page timeline holds)
 
 /** Downloads recorded, at most (the oldest go first): enough for every file a page loads. */
 const RESPONSES_MAX = 2000;

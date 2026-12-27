@@ -78,20 +78,17 @@ class LoadScheduler {
 	line: Queue<LoadSlot> = this.#open_line();
 
 	start(): Life {
-		if (this.#hearing?.closed === false) return this.#hearing;
-		return (this.#hearing = this.#hear());
-	}
-
-	#hear(): Life {
-		const hearing = this.#owner.child();
-		if (typeof document === 'undefined') return hearing;
-		hear_responses();
-		for (const type of ['pointerdown', 'keydown'] as const)
-			hearing.listen(window, type, () => this.on_first_input(), {
-				capture: true,
-				passive: true,
-				once: true
-			});
+		let hearing = this.#hearing;
+		if (hearing?.closed !== false) {
+			hearing = this.#hearing = this.#owner.child();
+			hear_responses();
+			for (const type of ['pointerdown', 'keydown'] as const)
+				hearing.listen(window, type, () => this.on_first_input(), {
+					capture: true,
+					passive: true,
+					once: true
+				});
+		}
 		return hearing;
 	}
 
