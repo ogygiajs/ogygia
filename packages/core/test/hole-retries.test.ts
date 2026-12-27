@@ -217,4 +217,21 @@ describe('the retries of a page', () => {
 		await pass(0);
 		expect(late.said).toEqual([true]);
 	});
+
+	it('draws no random number when the policy has no jitter, from the first wait to the page hearing back', async () => {
+		const random = vi.spyOn(Math, 'random');
+		const { retries } = page();
+		const first = waiting(retries, false, 80);
+		await pass(79);
+		expect(first.said).toEqual([]);
+		await pass(1);
+		expect(first.said).toEqual([true]);
+		const rest = [waiting(retries, false), waiting(retries, true), waiting(retries, true)];
+		const heard = performance.now();
+		retries.answered(first.hole);
+		await pass(0);
+		expect(rest.flatMap((h) => h.at.map((t) => t - heard))).toEqual([0, 0, 0]);
+		expect(random).not.toHaveBeenCalled();
+		random.mockRestore();
+	});
 });

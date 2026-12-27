@@ -15507,6 +15507,10 @@
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId~3e4e3b > own > resolve_id:2~f72b5f > resolve",
 			"reason": "hands the driver the bundler's this.resolve, no work of its own"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > roll",
+			"reason": "failure path only: one comparison, and a draw from Math.random when there is a spread, so the answer differs on every run (not replayable); proven in packages/core/test/hole-retries.test.ts"
 		}
 	]
 }
