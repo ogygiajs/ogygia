@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { bug } from 'anumana/code';
 import { bad_option, report_thrown } from './messages.ts';
 import { under_policy, type Policy } from './policy.ts';
 import { STALE, type Stale } from './stale.ts';
@@ -77,9 +78,9 @@ export class Flight implements InFlight {
 
 	/** A caller at `priority` joined: a higher one raises it, and every listener hears it. */
 	_raise(priority: number): void {
-		if (priority <= this.priority) return;
+		if (bug('join_lowers') ? priority === this.priority : priority <= this.priority) return;
 		this.priority = priority;
-		const heard = this._raised;
+		const heard = bug('raise_unheard') ? (null as typeof this._raised) : this._raised;
 		if (heard === null) return;
 		for (const raised of heard) {
 			try {
@@ -136,7 +137,7 @@ export function attempt<I, V>(
 			try {
 				return await run(input, s, flight);
 			} finally {
-				flight._raised = null;
+				if (!bug('listeners_kept')) flight._raised = null;
 			}
 		},
 		signal
@@ -160,8 +161,11 @@ export function join<V>(
 		const leave = () => {
 			resolve(STALE as V);
 			// the last caller left: nobody wants the answer, so the work stops
-			if (--flight.holders > 0 || flight.pinned) return;
-			abandoned();
+			if (bug('leave_keeps_flight')) --flight.holders;
+			else {
+				if (--flight.holders > 0 || (!bug('pin_ignored') && flight.pinned)) return;
+				abandoned();
+			}
 		};
 		signal.addEventListener('abort', leave, { once: true });
 		shared.then(
@@ -171,7 +175,8 @@ export function join<V>(
 			},
 			(error: unknown) => {
 				signal.removeEventListener('abort', leave);
-				reject(error);
+				if (bug('failure_stales_joiners')) resolve(STALE as V);
+				else reject(error);
 			}
 		);
 	});

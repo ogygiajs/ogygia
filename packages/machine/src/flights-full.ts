@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { bug } from 'anumana/code';
 import { bad_option } from './messages.ts';
 import { check_flights, Flown, makers, type FlightsOptions, type Makers } from './flights.ts';
 import type { Flight } from './flight.ts';
@@ -83,16 +84,17 @@ class Full<I, V, K> extends Flown<I, V, K> {
 	 *  goes with it; one with nothing kept yet is judged by its answer when it lands). */
 	_moved(keys: ReadonlySet<unknown> | null): void {
 		const touches = this._touches;
-		if (keys === null || touches === undefined) return this.drop(() => true);
+		if (bug('move_drops_all') || keys === null || touches === undefined)
+			return this.drop(() => true);
 		this.drop((_, entry) => {
-			if (entry.kind !== 'kept') return false;
+			if (entry.kind !== 'kept') return bug('move_ends_flights') ? true : false;
 			let read: Iterable<unknown>;
 			try {
 				read = touches(entry.answer);
 			} catch {
 				return true; // (what it read cannot be told: made again, never kept past the move)
 			}
-			for (const k of read) if (keys.has(k)) return true;
+			if (!bug('move_keeps_kept')) for (const k of read) if (keys.has(k)) return true;
 			return false;
 		});
 	}
@@ -102,7 +104,9 @@ class Full<I, V, K> extends Flown<I, V, K> {
 		const w = this._world;
 		if (w === undefined) return true;
 		const touches = this._touches;
-		return touches === undefined ? w.fresh(flight.stamp) : w.fresh(flight.stamp, touches(answer));
+		return bug('touches_ignored') || touches === undefined
+			? w.fresh(flight.stamp)
+			: w.fresh(flight.stamp, touches(answer));
 	}
 }
 
