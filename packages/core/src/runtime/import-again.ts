@@ -38,7 +38,6 @@ const RULES =
 const ENTRY_WAIT_MS = 1000;
 
 // ── THE PAGE'S DOWNLOADS, AS THE BROWSER REPORTS THEM (#450) ──────────────────────────────────
-// @why an observer hears every entry whether the page's 250-entry timeline is full or not, so the loader keeps its own record of what each download got, from the boot or a loader's first call on (test: packages/core/test/browser/load-scheduler-touched.test.ts › a download that finishes after the boot is in the loader record, whatever the page timeline holds)
 
 /** Downloads recorded, at most (the oldest go first): enough for every file a page loads. */
 const RESPONSES_MAX = 2000;
