@@ -5,12 +5,13 @@ import { rewrite } from '@ogygia/rewrite/vite';
 import { barrels } from '@ogygia/barrels/vite';
 import { testing } from '@ogygia/testing/vite';
 import { flags } from '@ogygia/flags/vite';
+import { strip } from 'anumana/build';
 import { defineConfig } from 'vite';
 
 // THE DEVTOOLS LAB: @ogygia/devtools' e2e fixture app. Its pages plant known problems (the dt-* labs,
 // the profiler's hell / inferno / purgatory / limbo / latecomer answer-key pages, the score lab) for
 // the dock, the profiler and @ogygia/testing to find; the answer keys in internal/checks drive it too.
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	// (the profiler's server build writes hidden maps by itself; PROFILER_NO_SOURCEMAPS=1 builds without
 	// any, the way an app that turned them off does — what the answer key's `--no-maps` measures)
 	build: {
@@ -24,6 +25,10 @@ export default defineConfig({
 	// profiler-dev-open.spec.ts)
 	...(process.env.LAB_FLAGS_EXTERNAL ? { ssr: { external: ['@ogygia/flags'] } } : {}),
 	plugins: [
+		// (the dev server runs @ogygia/machine from source, where each `bug('…')` imports `anumana/code`: with
+		// no other page importing it, Vite finds it late, re-optimizes and reloads the page. Stripped, a dev
+		// page runs the `false` a build ships, and the dock spec's "no dependency found late" holds)
+		...(command === 'serve' ? [strip()] : []),
 		ogygia({
 			// the palaestra's core options, so the lab's copies of its pages render the same way
 			router: { serverDelta: true },
@@ -58,4 +63,4 @@ export default defineConfig({
 		barrels(),
 		sveltekit()
 	]
-});
+}));

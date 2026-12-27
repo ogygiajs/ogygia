@@ -234,8 +234,12 @@ const PLACE = $machine<PlaceStates>()({
 });
 
 export class RouterHistory {
+	#named: string | undefined;
 	/** Names this document's entries apart from another document's (a reload's, say). */
-	readonly #doc = random.float().toString(36).slice(2, 10);
+	// @why the id is drawn at the first entry named or looked up, so no random number is drawn as the module loads (test: packages/core/test/router-no-work-at-import.test.ts › the router draws no random number when it is imported)
+	get #doc(): string {
+		return (this.#named ??= random.float().toString(36).slice(2, 10));
+	}
 	#n = 0;
 	#lines = 0;
 	/** The last index each line still has: a push drops the entries after it. */

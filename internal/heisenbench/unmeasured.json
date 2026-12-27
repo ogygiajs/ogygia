@@ -1789,6 +1789,10 @@
 			"reason": "browser only, failure path: says a failed try (a dev warning, the holeFailed hook, a devtools event), constant work per failure; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/hole-retries.ts > roll",
+			"reason": "failure path only: one comparison, and a draw from Math.random when there is a spread, so the answer differs on every run (not replayable); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > constructor",
 			"reason": "once per page visit: three field writes and a cleanup on the visit, constant work; proven in packages/core/test/hole-retries.test.ts"
 		},
@@ -2445,15 +2449,15 @@
 			"reason": "a constant field read through the turn to its box; proven in packages/machine/test/mailbox.test.ts"
 		},
 		{
-			"id": "packages/machine/src/mailbox.ts > Box > _start > then:1~388c15",
+			"id": "packages/machine/src/mailbox.ts > Box > _start > then:1~809aac",
 			"reason": "an async handler posted with post() rejected: its turn ends and the rejection is thrown on unheard (an unhandled rejection, as a direct call's would be), constant work; a bench or test would leave an unhandled rejection behind"
 		},
 		{
-			"id": "packages/machine/src/mailbox.ts > Box > _wait > Promise:0~cf99be > then:1~4ff304",
+			"id": "packages/machine/src/mailbox.ts > Box > _wait > Promise:0~62a7b2 > then:1~02e0a2",
 			"reason": "a wait whose work rejected: comes back in its turn to throw it there, constant work; proven in packages/machine/test/mailbox.test.ts"
 		},
 		{
-			"id": "packages/machine/src/mailbox.ts > Box > _wait > Promise:0~cf99be > then:1~4ff304 > back:0~aaf251",
+			"id": "packages/machine/src/mailbox.ts > Box > _wait > Promise:0~62a7b2 > then:1~02e0a2 > back:0~aaf251",
 			"reason": "the same, as it gets its turn back, constant work; proven in packages/machine/test/mailbox.test.ts"
 		},
 		{
@@ -2891,6 +2895,14 @@
 		{
 			"id": "packages/config/src/tsdown.ts > resolve_to_js > renderChunk > replace:1~03ff4f",
 			"reason": "the repo's build config: rewrites one import.meta.resolve('./x.ts') to './x.js', constant work"
+		},
+		{
+			"id": "packages/config/src/tsdown.ts > strip_marks",
+			"reason": "the repo's build config: makes anumana's strip() plugin with its transform ordered first, constant work; a build left with a mark in it fails, proven in .github/scripts/anumana-free.test.ts (a built file that imports anumana fails the check)"
+		},
+		{
+			"id": "packages/config/src/tsdown.ts > strip_marks > transform > handler",
+			"reason": "the repo's build config: tsdown's transform hook, run on every module of a package build, and it only hands the module to anumana's strip(); every built package's dist is the proof, and .github/scripts/anumana-free.test.ts fails a build one mark survives"
 		},
 		{
 			"id": "packages/config/src/vitest.ts > pluginTests",
@@ -6139,10 +6151,6 @@
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId > handler",
 			"reason": "only bare @sveltejs/kit imports reach it (its filter), and only a build that runs a second Kit copy does more than a null check: hands the import to the bundler's own resolve from the running copy; proven in packages/compiler/test/kit-running-vite.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId~7dcde0 > own > resolve_id:2~f72b5f > resolve",
-			"reason": "hands the driver the bundler's this.resolve, no work of its own"
 		},
 		{
 			"id": "packages/compiler/src/vite/graph-compiled.ts > QuietGraph > #tick",
@@ -15455,6 +15463,54 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
 			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > get #doc",
+			"reason": "once per router history: draws the document id from Math.random on the first lookup and keeps it, so the answer differs on every run (not replayable); proven in packages/core/test/router-no-work-at-import.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit-patches.ts > kit_disclose_version",
+			"reason": "the Kit client module's one line that adds core's version to the page's disclosed set, built per patched module from ogygia_version() (a file read kept after the first, not replayable); proven in packages/compiler/test/disclose-version.test.ts"
+		},
+		{
+			"id": "packages/core/src/contract/core-files.ts > ogygia_version",
+			"reason": "reads core's package.json on the first call and keeps the version (a file read, nothing a recorded input replays); proven in packages/core/test/no-work-at-import.test.ts"
+		},
+		{
+			"id": "packages/core/src/contract/core-files.ts > core_root_id",
+			"reason": "resolves core's root through the file system on the first call and keeps it (a file system call, nothing a recorded input replays); proven in packages/core/test/no-work-at-import.test.ts"
+		},
+		{
+			"id": "packages/core/src/contract/core-files.ts > ogygia_region_modules",
+			"reason": "the two Region.svelte ids over core_root_id(), built on the first call and kept (hidden state); proven in packages/core/test/no-work-at-import.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/testing.ts > keys",
+			"reason": "draws the test signer's key on the first call and keeps it with its fingerprint (random bytes, hidden state, nothing a recorded input replays); proven in packages/core/test/no-work-at-import.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/testing.ts > TEST_SIGNER > sign",
+			"reason": "an HMAC of the message under the test process's key, which `keys` draws on the first call (hidden state, not replayable); proven in packages/core/test/plugin-testing-claims.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/testing.ts > TEST_SIGNER > verify",
+			"reason": "an HMAC compare of the message and signature under the test process's key, which `keys` draws on the first call (hidden state, not replayable); proven in packages/core/test/plugin-testing-claims.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/testing.ts > TEST_SIGNER > fingerprint",
+			"reason": "the test process's key fingerprint, from `keys` (hidden state, not replayable); proven in packages/core/test/plugin-testing-claims.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/testing.ts > TEST_SIGNER > deny",
+			"reason": "the 403 that carries the test process's key fingerprint, from `keys` (hidden state, not replayable); proven in packages/core/test/plugin-testing-claims.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/testing.ts > TEST_SIGNER > capability_lifetime:0~7d2e5b > request",
+			"reason": "the test signer's lifetime reads no request (returns null: a test's requests pay no budget), constant work over a RequestEvent (not cloneable); proven in packages/core/test/plugin-testing-claims.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > resolveId~3e4e3b > own > resolve_id:2~f72b5f > resolve",
+			"reason": "hands the driver the bundler's this.resolve, no work of its own"
 		}
 	]
 }

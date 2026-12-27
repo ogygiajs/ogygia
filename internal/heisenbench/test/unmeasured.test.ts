@@ -56,6 +56,16 @@ test("the gate names a core file's functions as its macros compile them: the cod
 	assert.ok(!ids.some((id) => id.includes('.heisenbench/')));
 });
 
+test('a function only a bug() mark runs is no function of the gate: it ships nowhere, so it is never new and unmeasured', () => {
+	const ids = inventory_ids(temp_out());
+	// `planted_try` is called from branches `bug('…')` guards: the build strips each mark to false
+	assert.ok(ids.includes('packages/machine/src/outbox.ts > outbox'));
+	assert.deepEqual(
+		ids.filter((id) => id.startsWith('packages/machine/src/outbox.ts > planted_try')),
+		[]
+	);
+});
+
 test('an absolute --out outside the repository is printed as that path, never as one relative to the repository', () => {
 	const out = temp_out();
 	const run = gate(out, 'absolute');

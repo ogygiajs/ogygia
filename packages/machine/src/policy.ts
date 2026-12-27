@@ -187,8 +187,13 @@ export const policy: { (p?: Partial<Policy>): Policy; readonly standard: Policy 
 	/* @__PURE__ */ Object.assign(make_policy, { standard: STANDARD });
 
 /** The wait before try `n + 1`, once try `n` (1 for the first; 0 counts as 1) failed: a number of
- *  0 to the timer limit, however many tries. `random` is 0 to 1. */
-export function backoffAfter(p: Policy, n: number, random: number = randomness.float()): number {
+ *  0 to the timer limit, however many tries. `random` is 0 to 1; left out, it is drawn, and only
+ *  when the policy has jitter to spread (one with none draws nothing). */
+export function backoffAfter(
+	p: Policy,
+	n: number,
+	random: number = p.jitter > 0 ? randomness.float() : 0
+): number {
 	const b = p.backoff;
 	const tries = Math.max(1, n);
 	// (0 doubles to 0 forever: never 0 * 2^n, which is NaN once 2^n is Infinity)

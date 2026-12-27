@@ -16,10 +16,15 @@ function built(file: string): string {
 	return path.join(CORE_ROOT, 'dist', file);
 }
 
-/** Core's version, as installed (the runtime discloses it: runtime/disclose-version.ts). */
-export const OGYGIA_VERSION: string = (
-	JSON.parse(fs.readFileSync(path.join(CORE_ROOT, 'package.json'), 'utf8')) as { version: string }
-).version;
+let version: string | undefined;
+
+/** Core's version, as installed (the runtime discloses it: runtime/disclose-version.ts). Read from
+ *  core's `package.json` on the first call. */
+export function ogygia_version(): string {
+	return (version ??= (
+		JSON.parse(fs.readFileSync(path.join(CORE_ROOT, 'package.json'), 'utf8')) as { version: string }
+	).version);
+}
 
 /** Windows separators → posix. */
 const WIN_SEP_RE = /\\/g;
@@ -41,15 +46,21 @@ export function id_dir(p: string): string {
 	return posix.endsWith('/') ? posix : `${posix}/`;
 }
 
+let root_id: string | undefined;
+
 /** THE own-package test: every module id inside core starts with this. Every check of "is this id
  *  ogygia's own file" compares against it, never against CORE_ROOT. */
-export const CORE_ROOT_ID: string = id_dir(CORE_ROOT);
+export function core_root_id(): string {
+	return (root_id ??= id_dir(CORE_ROOT));
+}
 
 /** The two ogygia self-imports the transform injects into hosts / generated island modules. */
 export const OGYGIA_INJECTED_IMPORTS: ReadonlySet<string> = new Set([
 	'ogygia/internal',
 	'ogygia/internal/server'
 ]);
+
+let region_modules: ReadonlySet<string> | undefined;
 
 /**
  * DIRECT paths to ogygia's OWN injected runtime entries. The transform writes `ogygia/internal` /
@@ -60,13 +71,16 @@ export const OGYGIA_INJECTED_IMPORTS: ReadonlySet<string> = new Set([
  * the package to `dist` too (its source holds build-time macros only the build compiles), so the
  * injected imports and the rest of the app share one module, no Region/brand identity fork.
  */
+
 /** ogygia's `Region.svelte` — either copy, as the POSIX id Vite hands the transform hook (a workspace
  *  can load the src one and the dist one both): its LateIsland import is the awaiting one where the
  *  app runs Svelte's async mode (late-island.ts). */
-export const OGYGIA_REGION_MODULES: ReadonlySet<string> = new Set([
-	`${CORE_ROOT_ID}src/Region.svelte`,
-	`${CORE_ROOT_ID}dist/Region.svelte`
-]);
+export function ogygia_region_modules(): ReadonlySet<string> {
+	return (region_modules ??= new Set([
+		`${core_root_id()}src/Region.svelte`,
+		`${core_root_id()}dist/Region.svelte`
+	]));
+}
 export const OGYGIA_INJECTED_FILES: Record<string, string> = {
 	'ogygia/internal': built('internal.js'),
 	'ogygia/internal/server': built('internal-server.js')
