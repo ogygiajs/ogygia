@@ -2,6 +2,8 @@ import { backoffAfter, graph, random, retryBudget } from '@ogygia/machine';
 import type { Life, MachineGraph, Policy, RetryBudget, Spent } from '@ogygia/machine';
 import { stream } from '../policies.ts';
 
+const roll = (max: number): number => (max > 0 ? random.float() : 0);
+
 type Waiter = {
 	readonly hole: object;
 	readonly together: boolean;
@@ -128,10 +130,10 @@ export class HoleRetries implements PageRetries {
 				() => {
 					for (const w of batch) w.go(true);
 				},
-				Math.round(spread * random.float())
+				Math.round(spread * roll(spread))
 			);
 		for (const w of waiting)
-			if (!w.together) this.#life.later(w.go, Math.round(spread * random.float()), true);
+			if (!w.together) this.#life.later(w.go, Math.round(spread * roll(spread)), true);
 	}
 
 	/** A hole's try failed and it does not wait (a hole that waits says so by waiting): when it was
@@ -158,7 +160,7 @@ export class HoleRetries implements PageRetries {
 		if (tries + 1 >= this.#rule.attempts) return this.#give_up();
 		let asked = 0;
 		for (const w of this.#waiting) if (w.at_least > asked) asked = w.at_least;
-		const spread = Math.round(asked * (1 + this.#rule.jitter * random.float()));
+		const spread = Math.round(asked * (1 + this.#rule.jitter * roll(this.#rule.jitter)));
 		this.#phase.$go('waiting', { tries, asked });
 		this.#phase.visit().later(() => this.#try(tries), Math.max(backoff, spread));
 	}
