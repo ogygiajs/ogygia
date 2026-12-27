@@ -246,7 +246,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/compiler/src/vite/index.ts` | `ogygia` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/package-files.ts` | `read_manifest` | `JSON.parse` | 1 |
 | `packages/core/src/context-bridge.ts` | `parse_ctx` | `devalue parse` | 1 |
-| `packages/core/src/contract/core-files.ts` | `OGYGIA_VERSION` | `JSON.parse` | 1 |
+| `packages/core/src/contract/core-files.ts` | `ogygia_version` | `JSON.parse` | 1 |
 | `packages/core/src/early-code.ts` | `start_early_code` | `JSON.parse` | 1 |
 | `packages/core/src/early-holes.ts` | `start_early_holes` | `JSON.parse` | 1 |
 | `packages/core/src/events/sinks.ts` | `ingest_server_events` | `JSON.parse` | 1 |
@@ -425,7 +425,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | file | in | what | n |
 | --- | --- | --- | --- |
 | `packages/compiler/src/vite/index.ts` | `ogygia` | `env OGYGIA_SECRET` | 4 |
-| `packages/core/src/plugin/testing.ts` | `TEST_KEY_FP` | `createHmac` | 1 |
+| `packages/core/src/plugin/testing.ts` | `keys` | `createHmac` | 1 |
 | `packages/core/src/plugin/testing.ts` | `TEST_SIGNER` | `createHmac` | 1 |
 | `packages/core/src/plugin/testing.ts` | `verify` | `createHmac` | 1 |
 | `packages/core/src/plugin/testing.ts` | `verify` | `timingSafeEqual` | 1 |
