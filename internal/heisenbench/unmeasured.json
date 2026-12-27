@@ -2009,6 +2009,10 @@
 			"reason": "browser only: the current entry, made from location on first read, constant work; proven in apps/palaestra/e2e/router-history.spec.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > get #doc",
+			"reason": "once per router history: draws the document id from Math.random on the first lookup and keeps it, so the answer differs on every run (not replayable); proven in packages/core/test/router-no-work-at-import.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > start",
 			"reason": "browser only: one history.replaceState with the entry id, constant work; proven in every palaestra router e2e (the ready check reads the id)"
 		},
