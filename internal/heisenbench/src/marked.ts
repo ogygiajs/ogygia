@@ -29,7 +29,7 @@ export function without_marked(
 		...inventory,
 		functions: inventory.functions.filter((f) => {
 			const { dead, at } = spans.get(f.module)!;
-			const where = at(f.line, f.col);
+			const where = at(f.line, f.col ?? 0);
 			return !dead.some((d) => d.start <= where && where < d.end);
 		})
 	};
