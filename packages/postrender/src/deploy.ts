@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 import { flights, STALE, type Stale } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import type { MetaStore, Resource } from './types.ts';
 import { build8 } from './tags.ts';
 
@@ -75,6 +76,15 @@ export interface Deploy {
 	snapshot(build: string): Promise<readonly SnapshotLeaf[]>;
 }
 
+async function planted_marker(
+	meta: MetaStore,
+	build: string,
+	seen: string | undefined
+): Promise<void> {
+	const marker: Marker = { build, previous: seen ?? null, sources: {} };
+	await meta.put(MARKER_KEY, JSON.stringify(marker), { ttl: MARKER_TTL_SEC });
+}
+
 type Checked = { seen: string | undefined } | { failed: unknown };
 
 type DeployChecks = {
@@ -85,7 +95,9 @@ export function deploy(o: DeployOptions): Deploy {
 	const first_read_by_build = new Map<string, { seen: string | undefined }>();
 	const checks: DeployChecks = flights({
 		name: 'postrender deploy check',
-		keep: (checked) => ('failed' in checked ? DEPLOY_RETRY_MS : Infinity),
+		keep: (checked) =>
+			(bug('retry_early') && 'failed' in checked && 1) ||
+			('failed' in checked ? DEPLOY_RETRY_MS : Infinity),
 		run: async (build: string): Promise<Checked> => {
 			try {
 				return { seen: await run_check(build) };
@@ -97,17 +109,24 @@ export function deploy(o: DeployOptions): Deploy {
 
 	async function run_check(build: string): Promise<string | undefined> {
 		const holds = read_marker(await o.meta.get(MARKER_KEY))?.build;
-		let first = first_read_by_build.get(build);
+		let first = bug('put_lands_lost') ? undefined : first_read_by_build.get(build);
 		if (first === undefined) first_read_by_build.set(build, (first = { seen: holds }));
 		const { seen } = first;
-		if (seen === build || (holds !== undefined && holds !== seen)) return seen;
+		if (
+			(bug('empty_kept') && holds === undefined) ||
+			seen === build ||
+			(!bug('writes_over_newer') && holds !== undefined && holds !== seen)
+		)
+			return seen;
+		if (bug('marker_before_evict')) await planted_marker(o.meta, build, seen);
 		if (seen !== undefined) {
 			await write_snapshot(seen);
 			await o.evict(seen);
 		}
 		o.moving(build, seen);
 		const marker: Marker = { build, previous: seen ?? null, sources: {} };
-		await o.meta.put(MARKER_KEY, JSON.stringify(marker), { ttl: MARKER_TTL_SEC });
+		if (!bug('marker_before_evict'))
+			await o.meta.put(MARKER_KEY, JSON.stringify(marker), { ttl: MARKER_TTL_SEC });
 		return seen;
 	}
 
