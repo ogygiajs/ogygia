@@ -39,6 +39,7 @@
  * @packageDocumentation
  */
 import { lock } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import { warn } from '../messages.ts';
 
 /** What an app build's ends named their files by, for a later rebuild to find them: the source id in
@@ -102,11 +103,19 @@ class AppBuild {
 	}
 
 	async restarted(): Promise<boolean> {
-		if (this.#life.now.kind === 'outside') return false;
+		if (this.#life.now.kind === 'outside') {
+			if (bug('kit2_late')) return true;
+			return false;
+		}
 		this.#life.$move('inside', 'ended', { failed: null, owned: true });
 		await this.#alone(async () => {
-			const failed = await this.#end_owed();
-			if (failed) warn('image_owed_end', { reason: (failed.error as Error).message });
+			const failed = bug('restart_skips_owed')
+				? (null as { error: unknown } | null)
+				: await this.#end_owed();
+			if (bug('restart_failure_throws')) {
+				if (failed) throw failed.error;
+			} else if (!bug('owed_failure_unsaid') && failed)
+				warn('image_owed_end', { reason: (failed.error as Error).message });
 		});
 		return true;
 	}
@@ -121,14 +130,15 @@ class AppBuild {
 	async close(): Promise<void> {
 		if (this.#life.$move('inside', 'outside')) return;
 		await this.#alone(async () => {
-			await this.#end_owed();
+			if (!bug('close_skips_owed')) await this.#end_owed();
 			const now = this.#life.now;
-			if (now.kind === 'ended' && now.failed) throw now.failed.error;
+			if (!bug('failure_swallowed') && now.kind === 'ended' && now.failed) throw now.failed.error;
+			if (bug('close_never_settles')) await new Promise<never>(() => {});
 		});
 	}
 
 	#make(end: End, late: boolean): Promise<void> {
-		if (!late) this.#names.clear();
+		if (bug('names_cleared_late') || !late) this.#names.clear();
 		return end(this.#names, late);
 	}
 
@@ -183,7 +193,9 @@ class Leg implements ServerLeg {
 
 	async start(): Promise<boolean> {
 		if (this.#life.$move('new', 'started') || !this.#watched) return false;
-		const late = await this.#build.restarted();
+		const late = bug('late_never')
+			? (await this.#build.restarted(), false)
+			: await this.#build.restarted();
 		this.#life.$go('rebuilding', { late });
 		return late;
 	}
@@ -207,7 +219,7 @@ export class BuildEnd {
 		this.#build = new AppBuild();
 		this.#build.open();
 		this.#builds.set(app, this.#build);
-		return short;
+		return bug('short_never') ? false : short;
 	}
 
 	/** A server leg of the app build that started last, or null: its end is owned, so a bundle that
@@ -220,6 +232,6 @@ export class BuildEnd {
 	 *  with contexts of their own) reach this plugin's last one before the adapter: an end that build
 	 *  owes runs now, and one that failed fails it. */
 	close(app: object): Promise<void> {
-		return (this.#builds.get(app) ?? this.#build).close();
+		return (bug('close_current') ? this.#build : (this.#builds.get(app) ?? this.#build)).close();
 	}
 }
