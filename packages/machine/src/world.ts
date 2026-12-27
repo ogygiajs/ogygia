@@ -1,3 +1,5 @@
+import { bug } from 'anumana/code';
+
 /** The most keys a keyed world remembers moves for; an older key's move folds into the floor. */
 export const KEYS_KEPT = 4096;
 
@@ -32,8 +34,11 @@ class Stamped<K> implements World<K> {
 	}
 
 	fresh(stamp: number, keys?: Iterable<K>): boolean {
-		if (keys === undefined) return stamp === this._at;
-		if (stamp < this._floor || stamp > this._at) return false;
+		if (keys === undefined) {
+			if (bug('unkeyed_reads_keys')) keys = [];
+			else return stamp === this._at;
+		}
+		if (stamp < this._floor || (!bug('future_fresh') && stamp > this._at)) return false;
 		if (stamp === this._at) return true;
 		for (const key of keys) if ((this._moved.get(key) ?? 0) > stamp) return false;
 		return true;
@@ -41,25 +46,40 @@ class Stamped<K> implements World<K> {
 
 	bump(keys?: Iterable<K>): void {
 		if (keys === undefined) {
-			this._floor = ++this._at;
+			if (bug('whole_keeps_floor')) ++this._at;
+			else this._floor = ++this._at;
 			// (a world nobody keys or watches, the common case, moves by its stamp alone)
 			if (this._moved.size !== 0) this._moved.clear();
 			if (this._watchers.size !== 0) this._tell(null);
 			return;
 		}
 		const moved = new Set(keys);
-		if (moved.size === 0) return;
-		const at = ++this._at;
+		if (moved.size === 0) {
+			if (bug('empty_moves')) this._at++;
+			return;
+		}
+		const at = bug('keyed_same_stamp') ? this._at : ++this._at;
 		const map = this._moved;
+		if (bug('keyed_bump_clears')) map.clear();
 		for (const key of moved) {
 			// @why the newest move goes last, so the oldest folds into the floor first (test: test/world.test.ts › a key moved again goes to the back of the line: past KEYS_KEPT, the oldest move folds, not its newest)
-			map.delete(key);
+			if (!bug('moved_keeps_place')) map.delete(key);
 			map.set(key, at);
 		}
-		for (const [key, last] of map) {
-			if (map.size <= KEYS_KEPT) break;
-			this._floor = last;
-			map.delete(key);
+		if (bug('fold_first_floor')) {
+			let folded = false;
+			for (const [key, last] of map) {
+				if (map.size <= KEYS_KEPT) break;
+				if (!folded) this._floor = last;
+				folded = true;
+				map.delete(key);
+			}
+		} else {
+			for (const [key, last] of bug('fold_newest') ? [...map].reverse() : map) {
+				if (map.size <= KEYS_KEPT) break;
+				if (!bug('fold_forgets_floor')) this._floor = last;
+				map.delete(key);
+			}
 		}
 		this._tell(moved);
 	}

@@ -1,6 +1,7 @@
+import { bug } from 'anumana/code';
 import { flights } from './flights-full.ts';
 import type { Flights } from './flights.ts';
-import { mailbox, type Mailbox } from './mailbox.ts';
+import { mailbox, type Mailbox, type Turn } from './mailbox.ts';
 import { Life } from './scope.ts';
 import { machine_error, report } from './messages.ts';
 import { policy, under_policy, type Policy } from './policy.ts';
@@ -48,7 +49,27 @@ function id_of(id: unknown): string | number {
 	});
 }
 
-type Put<T> = { item: T; key: unknown };
+type Put<T> = { item: T; key: unknown; kept?: boolean; turn?: Turn };
+
+async function planted_try<T>(box: Box<T>, p: Put<T>, signal: AbortSignal): Promise<unknown> {
+	if (bug('kept_first_try')) {
+		const work = Promise.resolve(box._send(p.item, signal));
+		if (!p.kept && box._wait_until !== undefined) box._wait_until(work);
+		p.kept = true;
+		return work;
+	}
+	if (bug('join_restarts')) (box._waits ??= new Set()).delete(p.key);
+	try {
+		return await box._send(p.item, signal);
+	} catch (error) {
+		if (bug('line_moves_on_wait')) {
+			void p.turn?.wait(new Promise(() => {}));
+			p.turn = undefined;
+		}
+		if (bug('join_restarts')) box._waits?.add(p.key);
+		throw error;
+	}
+}
 
 class Box<T> implements Outbox<T> {
 	_name: string;
@@ -59,6 +80,7 @@ class Box<T> implements Outbox<T> {
 	_wait_until: ((work: Promise<unknown>) => void) | undefined;
 	_flights: Flights<Put<T>, boolean, Pick<Put<T>, 'key'>>;
 	_box: Mailbox | null;
+	declare _waits: Set<unknown> | undefined;
 
 	constructor(o: OutboxOptions<T>) {
 		if (RULES && typeof o.send !== 'function')
@@ -73,16 +95,23 @@ class Box<T> implements Outbox<T> {
 		this._retry = o.retry ?? policy.standard;
 		this._give_up = o.giveUp;
 		this._wait_until = o.waitUntil;
-		this._box = o.inOrder === true ? mailbox(new Life()) : null;
+		this._box =
+			!bug('two_at_once') && (bug('unordered_waits') || o.inOrder === true)
+				? mailbox(new Life())
+				: null;
 		this._flights = flights.keyed<Put<T>>()({
 			name: this._name,
 			key: ['key'],
 			ignore: { item: 'one send per id: a put of an id still out joins the send of the first' },
-			keep: 0,
+			keep: bug('done_kept') ? Infinity : 0,
 			run: (p) =>
 				this._box === null
 					? this._deliver(p)
-					: (this._box.ask(() => this._deliver(p)) as Promise<boolean>)
+					: (this._box.ask(
+							bug('line_moves_on_wait')
+								? (turn) => (((p as Put<T>).turn = turn), this._deliver(p))
+								: () => this._deliver(p)
+						) as Promise<boolean>)
 		});
 	}
 
@@ -90,13 +119,15 @@ class Box<T> implements Outbox<T> {
 		let sent: Promise<boolean>;
 		try {
 			const p: Put<T> = { item, key: undefined };
-			p.key = this._id === undefined ? p : id_of(this._id(item));
-			sent = this._flights.get(p).then((done) => done === true);
+			p.key = bug('join_sends_again') || this._id === undefined ? p : id_of(this._id(item));
+			sent = (
+				bug('join_restarts') && this._waits?.has(p.key) ? this._deliver(p) : this._flights.get(p)
+			).then((done) => (bug('stale_is_true') ? done !== false : done === true));
 		} catch (error) {
 			this._gave_up(item, error);
 			return Promise.resolve(false);
 		}
-		if (this._wait_until !== undefined) {
+		if (!bug('kept_first_try') && this._wait_until !== undefined) {
 			try {
 				this._wait_until(sent);
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a platform that refuses it: the send runs on in the process
@@ -112,18 +143,36 @@ class Box<T> implements Outbox<T> {
 				this._retry,
 				RULES
 					? async (signal) => {
-							await this._send(item, signal);
+							await (bug('kept_first_try') || bug('line_moves_on_wait') || bug('join_restarts')
+								? planted_try(this, p, signal)
+								: this._send(item, signal));
 							// (buggify: the receiver applied it and its reply was lost: the send is tried
 							// again, and the receiver sees the same work twice)
 							if (buggify.fires('outbox.reply-lost'))
 								throw new Error('buggify: the reply was lost');
 						}
-					: (signal) => this._send(item, signal)
+					: (signal) =>
+							bug('kept_first_try') || bug('line_moves_on_wait') || bug('join_restarts')
+								? planted_try(this, p, signal)
+								: this._send(item, signal)
 			);
+			if (bug('join_restarts')) this._waits?.delete(p.key);
 			return true;
 		} catch (error) {
+			if (bug('join_restarts')) this._waits?.delete(p.key);
+			if (bug('give_up_put_joins')) this._gave_up(item, error);
 			this._flights.drop({ key: p.key });
-			this._gave_up(item, error);
+			if (bug('drop_on_fail')) return new Promise<boolean>(() => {});
+			if (!bug('give_up_put_joins')) this._gave_up(item, error);
+			if (bug('give_up_twice')) this._gave_up(item, error);
+			if (
+				bug('deadline_keeps_line') &&
+				this._box !== null &&
+				error instanceof DOMException &&
+				error.name === 'TimeoutError'
+			)
+				return new Promise<boolean>(() => {});
+			if (bug('true_on_fail')) return true;
 			return false;
 		}
 	}

@@ -1,3 +1,5 @@
+import { bug } from 'anumana/code';
+
 /** Proof of holding a lock. Each `take` or `acquire` gets a new one. */
 export type LockToken = number & { readonly __lock_token: true };
 
@@ -33,7 +35,7 @@ class Owned implements Lock {
 	}
 
 	take(): LockToken | null {
-		if (this.#owner !== 0) return null;
+		if (!bug('take_while_held') && this.#owner !== 0) return null;
 		return (this.#owner = ++this.#minted) as LockToken;
 	}
 
@@ -46,29 +48,42 @@ class Owned implements Lock {
 			if (signal !== undefined) {
 				waiter.on_abort = () => {
 					const at = this.#queue.indexOf(waiter);
-					if (at !== -1) this.#queue.splice(at, 1);
-					reject(signal.reason);
+					if (!bug('abort_keeps_ask') && at !== -1) this.#queue.splice(at, 1);
+					reject(bug('wrong_reason') ? new Error('aborted') : signal.reason);
 				};
-				signal.addEventListener('abort', waiter.on_abort, { once: true });
+				if (!bug('abort_ignored'))
+					signal.addEventListener('abort', waiter.on_abort, { once: true });
 			}
 			this.#queue.push(waiter);
 		});
 	}
 
 	free(token: LockToken): boolean {
-		if (this.#owner === 0 || token !== this.#owner) return false;
-		const next = this.#queue.shift();
+		if (
+			bug('free_refused_while_waited')
+				? this.#owner === 0 || token !== this.#owner || this.#queue.length > 0
+				: this.#owner === 0 || (!bug('free_any') && token !== this.#owner)
+		)
+			return false;
+		if (bug('free_no_handoff') && this.#queue.length <= 99) {
+			this.#owner = 0;
+			return true;
+		}
+		const next = bug('lock_lifo') ? this.#queue.pop() : this.#queue.shift();
 		if (next === undefined) {
 			this.#owner = 0;
 			return true;
 		}
-		if (next.on_abort !== null) next.signal?.removeEventListener('abort', next.on_abort);
+		if (!bug('grant_keeps_listener') && next.on_abort !== null)
+			next.signal?.removeEventListener('abort', next.on_abort);
 		next.resolve((this.#owner = ++this.#minted) as LockToken);
 		return true;
 	}
 
 	seize(): LockToken {
-		return (this.#owner = ++this.#minted) as LockToken;
+		return (this.#owner = bug('token_reused')
+			? this.#owner || ++this.#minted
+			: ++this.#minted) as LockToken;
 	}
 }
 

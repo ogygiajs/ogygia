@@ -1,3 +1,3 @@
-import { library } from '@ogygia/config/tsdown';
+import { library, strip_marks } from '@ogygia/config/tsdown';
 
-export default library();
+export default library({ plugins: [strip_marks()] });

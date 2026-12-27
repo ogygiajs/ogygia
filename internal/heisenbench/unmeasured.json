@@ -2449,18 +2449,6 @@
 			"reason": "a constant field read through the turn to its box; proven in packages/machine/test/mailbox.test.ts"
 		},
 		{
-			"id": "packages/machine/src/mailbox.ts > Box > _start > then:1~388c15",
-			"reason": "an async handler posted with post() rejected: its turn ends and the rejection is thrown on unheard (an unhandled rejection, as a direct call's would be), constant work; a bench or test would leave an unhandled rejection behind"
-		},
-		{
-			"id": "packages/machine/src/mailbox.ts > Box > _wait > Promise:0~cf99be > then:1~4ff304",
-			"reason": "a wait whose work rejected: comes back in its turn to throw it there, constant work; proven in packages/machine/test/mailbox.test.ts"
-		},
-		{
-			"id": "packages/machine/src/mailbox.ts > Box > _wait > Promise:0~cf99be > then:1~4ff304 > back:0~aaf251",
-			"reason": "the same, as it gets its turn back, constant work; proven in packages/machine/test/mailbox.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/import-again.ts > trustedPlainFlights:0",
 			"reason": "browser only: an island file's one load at a time (the dynamic import() of its URL, and the immediate retry under a fresh URL after a dropped download); proven in packages/core/test/browser/import-file-one-retry.test.ts (#271) and apps/palaestra/e2e/lazy-chunk-retry.spec.ts (#261)"
 		},
@@ -15511,6 +15499,30 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
 			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > roll",
+			"reason": "failure path only: one comparison, and a draw from Math.random when there is a spread, so the answer differs on every run (not replayable); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/machine/src/mailbox.ts > Box > _start > then:1~809aac",
+			"reason": "an async handler posted with post() rejected: its turn ends and the rejection is thrown on unheard (an unhandled rejection, as a direct call's would be), constant work; a bench or test would leave an unhandled rejection behind"
+		},
+		{
+			"id": "packages/machine/src/mailbox.ts > Box > _wait > Promise:0~62a7b2 > then:1~02e0a2",
+			"reason": "a wait whose work rejected: comes back in its turn to throw it there, constant work; proven in packages/machine/test/mailbox.test.ts"
+		},
+		{
+			"id": "packages/machine/src/mailbox.ts > Box > _wait > Promise:0~62a7b2 > then:1~02e0a2 > back:0~aaf251",
+			"reason": "the same, as it gets its turn back, constant work; proven in packages/machine/test/mailbox.test.ts"
+		},
+		{
+			"id": "packages/config/src/tsdown.ts > strip_marks",
+			"reason": "the repo's build config: makes anumana's strip() plugin with its transform ordered first, constant work; a build left with a mark in it fails, proven in .github/scripts/anumana-free.test.ts (a built file that imports anumana fails the check)"
+		},
+		{
+			"id": "packages/config/src/tsdown.ts > strip_marks > transform > handler",
+			"reason": "the repo's build config: tsdown's transform hook, run on every module of a package build, and it only hands the module to anumana's strip(); every built package's dist is the proof, and .github/scripts/anumana-free.test.ts fails a build one mark survives"
 		}
 	]
 }

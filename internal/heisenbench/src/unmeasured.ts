@@ -88,6 +88,7 @@ import {
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { read_ledger_file } from '../../sim/src/ledger-json.ts';
 import { unmirror } from './unmirror.ts';
+import { without_marked } from './marked.ts';
 import { line as message_line } from './messages.ts';
 import { as_run } from './macros.ts';
 import {
@@ -389,6 +390,7 @@ async function base_inventory_of(rev: string): Promise<string> {
 				'inherit'
 			)
 		);
+		drop_marked(base_inventory, base_root);
 		return base_inventory;
 	} finally {
 		try {
@@ -548,9 +550,21 @@ function inventory_now(reports: readonly string[] | null): string {
 		inventory,
 		...(reports ? [...reports_args(reports), '--targets', targets] : [])
 	]);
+	drop_marked(inventory, REPO_ROOT);
 	for (const named of [inventory, ...(reports ? [targets, ...reports] : [])])
 		writeFileSync(named, unmirror(readFileSync(named, 'utf8')));
 	return inventory;
+}
+
+/** Takes the functions that run only while a `bug('…')` mark is on out of `inventory_file` (the
+ *  files it listed are read under `root`): the build strips them, so nothing could measure them. */
+function drop_marked(inventory_file: string, root: string): void {
+	const inventory = JSON.parse(readFileSync(inventory_file, 'utf8')) as SourceInventory;
+	const kept = without_marked(inventory, (module) => {
+		const file = join(root, module);
+		return existsSync(file) ? readFileSync(file, 'utf8') : null;
+	});
+	writeFileSync(inventory_file, `${JSON.stringify(kept, null, '\t')}\n`);
 }
 
 const exemptions = (read_ledger_file(EXEMPT) as { exempt: Exemption[] }).exempt;
