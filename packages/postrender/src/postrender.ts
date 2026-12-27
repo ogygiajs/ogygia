@@ -74,6 +74,8 @@ import {
 	store_key
 } from './edge/key.ts';
 import { nodeAnswerHeaders, node_url } from './edge/wire.ts';
+import { strip_overlap } from './edge/strip.ts';
+import { read_edge_headers } from './origin-edge.ts';
 import { entry_response, page_entry, shared_headers, stored_body } from './entry.ts';
 import {
 	age_of,
@@ -381,6 +383,7 @@ interface RequestState {
 	code: RefusalCode | BypassCode | null;
 	vary: string | undefined;
 	proof: EdgeProven | null;
+	strip_conflict: readonly string[];
 	grant: PostrenderTrace['grant'];
 	ms: { lookup: number; render: number | null; write: number | null; at: number };
 }
@@ -402,6 +405,7 @@ const new_state = (): RequestState => ({
 	code: null,
 	vary: undefined,
 	proof: null,
+	strip_conflict: [],
 	grant: null,
 	ms: { lookup: 0, render: null, write: null, at: 0 }
 });
@@ -889,6 +893,8 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		refused: RefusalCode | null;
 		tags: string[];
 	} {
+		if (ctx.state.strip_conflict.length > 0)
+			return { headers: {}, cut: [], refused: 'strip_conflict', tags: [] };
 		const tags = [...e.tags.map(edge_tag), ...walk.map(([n]) => vary_tag(n))];
 		const fit = fit_tags(tags, budget);
 		if (fit.plan.grant === 'refused')
@@ -1272,6 +1278,10 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			return new Response(null, { status: 204, headers: nodeAnswerHeaders(null, null, []) });
 		};
 		if (k === null || k === 'bypass' || 'hashed' in k || k.kind !== 'n') return unknown();
+		if (s.strip_conflict.length > 0) {
+			s.code = 'strip_conflict';
+			return unknown();
+		}
 		const resource: Resource = { kind: 'page', id: k.resource, host: ctx.event.url.host };
 		s.resource = resource;
 		const e = await need_store().read(resource, k.walk);
@@ -1607,6 +1617,13 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 			const proven = proof.prove(request, ctx.event.platform);
 			ctx.state.proof = proven;
 			ctx.facts.edgeProof = proven.ok;
+			const edge = read_edge_headers(request.headers, proven.ok);
+			const conflict = strip_overlap(edge.strip, a_of().listedQueryNames());
+			if (conflict.length > 0) {
+				ctx.state.strip_conflict = conflict;
+				const params = conflict.join(', ');
+				said.once(`strip\0${params}`, () => warn('postrender_strip_conflict', { params }));
+			}
 			if (at_node_url) {
 				const path = url.searchParams.get('path');
 				const canonical =
@@ -1623,8 +1640,7 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 				}
 				return;
 			}
-			const rid = request.headers.get('og-rid');
-			if (rid !== null && rid !== '') log_gap.miss(rid);
+			if (edge.rid !== null && edge.rid !== '') log_gap.miss(edge.rid);
 			if (key === null || key === NO_CACHE) return;
 			const k = parseKey(key);
 			if (k === null || k === 'bypass' || 'hashed' in k) return;

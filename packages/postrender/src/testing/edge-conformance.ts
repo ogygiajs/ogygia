@@ -53,7 +53,7 @@ function stand_in(target: EdgeTarget, endpoint: string) {
 	const origin: FetchOrigin = async (request, platform) => {
 		const url = new URL(request.url);
 		const proven = proof.prove(request, platform).ok;
-		const e = read_edge_headers((n) => request.headers.get(n), proven);
+		const e = read_edge_headers(request.headers, proven);
 		seen.push({ path: url.pathname, key: request.headers.get('og-key'), proven });
 		if (url.pathname === `${endpoint}/postrender/node`) {
 			const path = url.searchParams.get('path');

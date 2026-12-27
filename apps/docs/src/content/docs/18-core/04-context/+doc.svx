@@ -39,7 +39,7 @@ export default defineServer<{ header: string }>({
 | `warn(message)` | `console.warn` the message once, prefixed with `[<plugin name>]`. It remembers the last 1,024 messages. |
 | `visitor`, `browserId`, `requestOrigin`, `linkRequest` | The request's visitor, its browser id, and the request it was made for, if any ([Request model](/docs/core/request-model#plugin-api)). |
 | `vary`, `reads`, `recompute`, `varyChanged`, `unobserved`, `lateState` | Record a vary, see what a request has read so far, ask a vary's owner for its value, evict by vary, run code without recording its reads, and report a late state change ([Request model](/docs/core/request-model#plugin-api)). |
-| `credentialed`, `listedQuery` | Whether a request carries a credential, and its query split by `vary.query`. |
+| `credentialed`, `listedQuery`, `listedQueryNames` | Whether a request carries a credential, its query split by `vary.query`, and every parameter `vary.query` lists. |
 | `eventOf(request)`, `requestScope(request)`, `building()` | The Kit event of a request chain's root, the request's owner scope (closed when its answer ends), and whether Kit is prerendering. |
 | `stores`, `views` | The app's [vary stores](/docs/core/vary-store) and the [view ingest](/docs/core/views#edge-hits). |
 

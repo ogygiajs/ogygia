@@ -270,7 +270,7 @@ class Rig {
 
 	/** Origin: the stand-in verdict over the real proof. */
 	async origin(request: Request, proven: boolean, c: string): Promise<Answer> {
-		const e = read_edge_headers((n) => request.headers.get(n), proven);
+		const e = read_edge_headers(request.headers, proven);
 		if (e.key === CHOSEN_KEY || e.rid === CHOSEN_RID) this.honoured = true;
 		this.answered = null;
 		const o = this.origin_walk(c);

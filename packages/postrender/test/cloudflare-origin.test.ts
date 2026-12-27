@@ -29,7 +29,7 @@ const owner: VaryOwner = {
 	carrier: () => ({ edge: [{ cookie: 'c' }] })
 };
 
-function site() {
+function site(o: { strip?: readonly string[]; query?: readonly string[] } = {}) {
 	const target = {
 		...cloudflare_target({
 			zoneId: 'z',
@@ -50,7 +50,7 @@ function site() {
 				edgeOrigin: mtls({ pins: [PIN], via: { header: 'x-cert', format: 'sha256-hex' } }),
 				fresh: { ttl: 60 }
 			}),
-			vary: { owners: [ownerHandle(owner)] }
+			vary: { owners: [ownerHandle(owner)], ...(o.query ? { query: [...o.query] } : {}) }
 		},
 		(event) => {
 			// (the page varies on what the owner recomputed, as a page that asks its owner does)
@@ -84,13 +84,17 @@ function site() {
 		const got = await origin.serve(new URL(request.url).pathname, { headers });
 		return new Response(got.body, got.response);
 	});
-	const half = cloudflare_half({ origin: 'https://app.test', programs: {} });
+	const half = cloudflare_half({
+		origin: 'https://app.test',
+		programs: {},
+		...(o.strip ? { strip: o.strip } : {})
+	});
 	return {
 		asked: () => asked,
-		async get(cookie: string): Promise<string> {
+		async get(cookie: string, path = '/p'): Promise<string> {
 			const pending: Promise<unknown>[] = [];
 			const res = await half.fetch(
-				new Request('https://app.test/p', { headers: { cookie, 'cf-ray': 'test' } }),
+				new Request(`https://app.test${path}`, { headers: { cookie, 'cf-ray': 'test' } }),
 				{},
 				{ waitUntil: (p: Promise<unknown>) => void pending.push(p) }
 			);
@@ -122,6 +126,20 @@ describe('the Cloudflare half in front of origin', () => {
 		const third = await s.get('c=a');
 		expect(third).toContain('c=a');
 		expect(s.asked(), 'origin was asked again').toBe(before);
+	});
+
+	it('a page under an edge that strips a query parameter the app lists is never kept at the edge, and origin says postrender_strip_conflict', async () => {
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+			warned.push(a.map(String).join(' '));
+		});
+		const s = site({ strip: ['page'], query: ['page'] });
+		await s.get('c=a', '/p?page=2');
+		await s.get('c=a', '/p?page=2');
+		const before = s.asked();
+		await s.get('c=a', '/p?page=2');
+		expect(s.asked(), 'the edge kept a page keyed without its listed parameter').toBe(before + 1);
+		expect(warned.filter((w) => w.includes('postrender_strip_conflict')).length).toBe(1);
 	});
 });
 

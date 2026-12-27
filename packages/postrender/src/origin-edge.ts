@@ -1,7 +1,8 @@
 /**
  * Origin's side of the edge (§7.8, §9.3–§9.5): the `og-*` headers it reads, the key proof, node
- * answers, `og-chain` and the keyed answer's headers. Core's verdict calls these; nothing here
- * decides a grant on its own.
+ * answers, `og-chain` and the keyed answer's headers. The page store's request hook reads the
+ * headers through `read_edge_headers`; the edge conformance kit and the emulators use the rest.
+ * Nothing here decides a grant on its own.
  *
  * "The edge deletes every `og-` header a request comes with, and origin reads `og-key` and
  * `og-rid` only on a connection whose edge proof held."
@@ -21,15 +22,12 @@ export interface EdgeHeaders {
 
 const NONE: EdgeHeaders = { key: null, rid: null, strip: [] };
 
-export function read_edge_headers(
-	header: (name: string) => string | null | undefined,
-	proven: boolean
-): EdgeHeaders {
+export function read_edge_headers(headers: Headers, proven: boolean): EdgeHeaders {
 	if (!proven) return NONE;
 	return {
-		key: header('og-key') ?? null,
-		rid: header('og-rid') ?? null,
-		strip: parseStrip(header('og-strip'))
+		key: headers.get('og-key'),
+		rid: headers.get('og-rid'),
+		strip: parseStrip(headers.get('og-strip'))
 	};
 }
 

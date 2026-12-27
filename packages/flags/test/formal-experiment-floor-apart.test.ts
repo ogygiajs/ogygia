@@ -1,8 +1,8 @@
 /**
  * The code walked along the design with each planted bug, and told apart from it: drawing each
- * bug's graph is most of the time, so the formal rig job (e2e.yml) runs it in its four parts, each
- * every `n`th planted bug (`OGYGIA_FORMAL_RIG_SHARD`, `<i>/<n>`; one run takes them all). Each bug
- * is its own test with its own budget, and its plan is kept on disk (`plan_for`): a run over an
+ * bug's graph is most of the time, so e2e.yml's `formal-vary-tree-rig` job runs it in its four
+ * parts, each every `n`th planted bug (`OGYGIA_FORMAL_RIG_SHARD`, `<i>/<n>`; one run takes them
+ * all). Each bug is its own test with its own budget, and its plan is kept on disk (`plan_for`): a run over an
  * unchanged formal area draws no graph.
  */
 import { afterAll, beforeAll, expect, it } from 'vitest';
