@@ -1599,7 +1599,9 @@ export class OpenElements {
 		let marker = false;
 		if (bug('inner_close_ends')) {
 			if (this.doubt >= 0 && names.slice(k).includes('table')) this.doubt = -1;
-		} else if (!bug('doubt_never_ends') && this.doubt >= k) this.doubt = -1;
+		} else if (!bug('doubt_never_ends')) {
+			if (this.doubt >= k) this.doubt = -1;
+		}
 		for (let j = names.length - 1; j >= k; j--) {
 			const f = flags.pop()!;
 			const name = names.pop()!;

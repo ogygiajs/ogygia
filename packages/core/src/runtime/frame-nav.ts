@@ -313,12 +313,14 @@ export async function streamFrames(
 			stream.stop();
 			batch_scope.close();
 			if (!stalled) for (const a of reserved) release(a);
+		} else if (bug('abort_strands')) {
+			stream.stop();
+			batch_scope.close();
+			if (!called_off) for (const a of reserved) release(a);
 		} else {
 			stream.stop();
 			batch_scope.close();
-			if (bug('abort_strands')) {
-				if (!called_off) for (const a of reserved) release(a);
-			} else for (const a of reserved) release(a);
+			for (const a of reserved) release(a);
 		}
 		if (holeBatchMissed && delivered < reserved.length && !called_off)
 			holeBatchMissed({

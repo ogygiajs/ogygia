@@ -271,7 +271,8 @@ export function reserve(a: string): void {
 		if (p !== STALE) return bug('hears_never') ? new Promise<never>(() => {}) : p.html;
 		const now = part.now;
 		if (now.kind === 'failed') throw now.error;
-		return bug('missed_empty') ? ('' as never) : STALE;
+		if (bug('missed_empty')) return '' as never;
+		return STALE;
 	});
 	const settled = () => schedule_evict(a, e);
 	s.flights.get({ a, work: landed }).then(settled, settled);
