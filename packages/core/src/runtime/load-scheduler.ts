@@ -74,13 +74,9 @@ class LoadScheduler {
 		run: () => this.#until_critical()
 	});
 	#owner: Life = rootLife();
-	/** What hears the visitor's first click or key, once the scheduler has started. */
 	#hearing: Life | undefined;
 	line: Queue<LoadSlot> = this.#open_line();
 
-	/** Starts the scheduler's hearing, once: the loader record ({@link hear_responses}), and the
-	 *  visitor's first click or key, which ends whichever critical wait is up (`once`: the first of
-	 *  each, for the document). */
 	start(): Life {
 		return (this.#hearing ??= this.#hear());
 	}
