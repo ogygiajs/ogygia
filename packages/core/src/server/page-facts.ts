@@ -14,6 +14,7 @@
  */
 import * as devalue from 'devalue';
 import { random, slot, type Scope } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import { OgygiaError } from '../messages/core.ts';
 
 /** Marks ogygia's own lookup: the handle answers it without setting up a page render. Its value is
@@ -49,7 +50,7 @@ export function answering_lookup<T>(id: string | null, work: T | Promise<T>): Pr
 	const open = id === null ? undefined : open_lookups.get(id);
 	if (open) {
 		open.answering = true;
-		const done = () => open.hold.close();
+		const done = bug('end_keeps_place') ? () => {} : () => open.hold.close();
 		void answer.then(done, done);
 	}
 	return answer;

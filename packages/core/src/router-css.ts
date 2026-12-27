@@ -1,3 +1,4 @@
+import { bug } from 'anumana/code';
 /**
  * Component → CSS registry for the SERVER router (`@ogygia/router`, any page module).
  *
@@ -82,7 +83,14 @@ export function lazy_router_css<T>(loading: Promise<T>, key: string): Promise<T>
 	return loading.then((mod) => {
 		const component = (mod as { default?: unknown } | null)?.default;
 		keys.loaded.add(key);
-		register_router_css(component, () => keys.entries?.(key) ?? []);
+		if (bug('entries_at_load')) {
+			const kept = keys.entries?.(key) ?? [];
+			register_router_css(component, () => kept);
+		} else
+			register_router_css(
+				component,
+				() => keys.entries?.(bug('one_key') ? ([...keys.loaded][0] ?? key) : key) ?? []
+			);
 		return mod;
 	});
 }
@@ -90,7 +98,7 @@ export function lazy_router_css<T>(loading: Promise<T>, key: string): Promise<T>
 /** The key of a page that registered as it loaded while the registry gave no key lookup (its CSS
  *  would never link), or null. */
 export function router_css_unkeyed(): string | null {
-	if (keys.entries !== null) return null;
+	if (!bug('unkeyed_always') && keys.entries !== null) return null;
 	for (const key of keys.loaded) return key;
 	return null;
 }

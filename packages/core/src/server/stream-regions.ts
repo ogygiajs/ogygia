@@ -1,4 +1,5 @@
 import type { Scope } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import { OG_LEN, OGYGIA_SLOT } from '../wire-markup.ts';
 
 const STREAM_DONE_SLOT = '__ogygia_done__';
@@ -21,7 +22,7 @@ function has_template_close(html: string): boolean {
  * counts in), so its content can never close the box or forge a parcel for another slot.
  */
 export function build_parcel(slot: string, html: string): string {
-	if (has_template_close(html))
+	if (!bug('no_len_frame') && has_template_close(html))
 		return `<template ${OGYGIA_SLOT}="${slot}" ${OG_LEN}="${html.length}">${html}</template>`;
 	return `<template ${OGYGIA_SLOT}="${slot}">${html}</template>`;
 }
@@ -72,18 +73,27 @@ export function batch_stream(
 				const streaming = batch.epoch;
 				$await(
 					batch.visit().task((signal) =>
-						Promise.all(
-							calls.map(async (endpoint) => {
-								// oxlint-disable-next-line ogygia/no-silent-failures -- the render says its own failure; the hole keeps its fallback and fetches itself
-								const out = await render(endpoint, signal).catch(() => null);
-								if (out && batch.epoch === streaming)
-									controller.enqueue(encoder.encode(build_parcel(out.slot, out.html)));
-							})
-						)
+						bug('done_early')
+							? Promise.any(
+									calls.map(async (endpoint) => {
+										// oxlint-disable-next-line ogygia/no-silent-failures -- the render says its own failure; the hole keeps its fallback and fetches itself
+										const out = await render(endpoint, signal).catch(() => null);
+										if (out && batch.epoch === streaming)
+											controller.enqueue(encoder.encode(build_parcel(out.slot, out.html)));
+									})
+								)
+							: Promise.all(
+									calls.map(async (endpoint) => {
+										// oxlint-disable-next-line ogygia/no-silent-failures -- the render says its own failure; the hole keeps its fallback and fetches itself
+										const out = await render(endpoint, signal).catch(() => null);
+										if (out && (bug('late_enqueued') || batch.epoch === streaming))
+											controller.enqueue(encoder.encode(build_parcel(out.slot, out.html)));
+									})
+								)
 					)
 				);
 				if (!batch.$move('streaming', 'ended')) return;
-				controller.enqueue(encoder.encode(done_parcel()));
+				if (!bug('no_done_mark')) controller.enqueue(encoder.encode(done_parcel()));
 			}
 			controller.close();
 		},

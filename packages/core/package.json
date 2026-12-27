@@ -265,6 +265,7 @@
 		"@types/node": "catalog:",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
+		"anumana": "catalog:",
 		"happy-dom": "catalog:sim",
 		"ogygia-internal-macros": "workspace:*",
 		"rolldown": "catalog:",
