@@ -156,6 +156,7 @@
 		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"@types/node": "catalog:",
+		"anumana": "catalog:",
 		"ogygia-internal-macros": "workspace:*",
 		"svelte": "catalog:",
 		"svelte-check": "catalog:",
