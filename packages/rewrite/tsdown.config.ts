@@ -1,4 +1,4 @@
-import { library } from '@ogygia/config/tsdown';
+import { library, strip_marks } from '@ogygia/config/tsdown';
 import { minifySync } from 'rolldown/utils';
 import { package_macros } from 'ogygia-internal-macros/plugin';
 
@@ -7,6 +7,7 @@ import { package_macros } from 'ogygia-internal-macros/plugin';
 // carries no comment or long name of it (test/restorer-size.test.ts).
 export default library({
 	plugins: [
+		strip_marks(),
 		package_macros(new URL('.', import.meta.url)),
 		{
 			name: 'restorer-minified',

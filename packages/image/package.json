@@ -95,6 +95,7 @@
 		"@resvg/resvg-js": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"@types/node": "catalog:",
+		"anumana": "catalog:",
 		"fast-check": "catalog:",
 		"mdsvex": "catalog:",
 		"ogygia": "workspace:*",
