@@ -411,6 +411,10 @@ export class Collection<
 		if (bug('late_subscribe')) {
 			await this.#reload(visit);
 			if (follow) void this.#follow(visit, () => Promise.resolve(), 0).catch(ignore);
+		} else if (bug('late_subscribe_unhandled')) {
+			await this.#reload(visit);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- the mark late_subscribe_unhandled: the same late subscribe, its rejection left unhandled on purpose, as the plant left it
+			if (follow) void this.#follow(visit, () => Promise.resolve(), 0);
 		} else await (follow ? this.#follow(visit, () => this.#reload(visit), 0) : this.#reload(visit));
 	}
 
