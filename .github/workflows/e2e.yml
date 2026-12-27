@@ -563,9 +563,10 @@ jobs:
   anumana:
     name: anumana models
     needs: plan
-    if: needs.plan.outputs.check == 'true'
+    # @why anumana carries the frozen v7 models, which hang to the timeout there; the v8 runner comes with the first v8 models PR (test: .github/scripts/ci-plan-inputs.test.ts)
+    if: needs.plan.outputs.check == 'true' && github.base_ref != 'anumana' && github.ref_name != 'anumana'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
