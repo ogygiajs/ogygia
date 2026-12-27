@@ -20,35 +20,38 @@ export { answer as answerNow } from '../server/request-model.ts';
 /** The hash of a vary's edge sources, as a proving edge returns it with its key. */
 export { source_hash as sourceHash } from '../server/vary-member.ts';
 
-let test_signer: AppSigner | undefined;
+let test_keys: { key: Buffer; fp: string } | undefined;
 
-function signer(): AppSigner {
-	if (test_signer) return test_signer;
-	const key = randomBytes(32);
-	const key_fp = createHmac('sha256', key).update('ogygia-key-fp').digest('base64url').slice(0, 8);
-	return (test_signer = {
-		sign: (message) => createHmac('sha256', key).update(message).digest('base64url'),
-		verify(message, signature) {
-			const want = Buffer.from(createHmac('sha256', key).update(message).digest('base64url'));
-			const got = Buffer.from(signature);
-			return want.length === got.length && timingSafeEqual(want, got);
-		},
-		fingerprint: () => key_fp,
-		lifetime: capability_lifetime({
-			building: false,
-			region_ttl: 3600,
-			renew_window: RENEW_WINDOW_SEC,
-			request: () => null
-		}),
-		deny: (why) =>
-			new Response('Forbidden', {
-				status: 403,
-				headers: { 'cache-control': 'no-store', 'x-ogygia-deny': why, 'x-ogygia-key': key_fp }
-			}),
-		// (a test's requests pay no budget: the handle's are tested through it, plugin-hole-budgets)
-		charge: () => null
-	});
+function keys(): { key: Buffer; fp: string } {
+	if (!test_keys) {
+		const key = randomBytes(32);
+		const fp = createHmac('sha256', key).update('ogygia-key-fp').digest('base64url').slice(0, 8);
+		test_keys = { key, fp };
+	}
+	return test_keys;
 }
+const TEST_SIGNER: AppSigner = {
+	sign: (message) => createHmac('sha256', keys().key).update(message).digest('base64url'),
+	verify(message, signature) {
+		const want = Buffer.from(createHmac('sha256', keys().key).update(message).digest('base64url'));
+		const got = Buffer.from(signature);
+		return want.length === got.length && timingSafeEqual(want, got);
+	},
+	fingerprint: () => keys().fp,
+	lifetime: capability_lifetime({
+		building: false,
+		region_ttl: 3600,
+		renew_window: RENEW_WINDOW_SEC,
+		request: () => null
+	}),
+	deny: (why) =>
+		new Response('Forbidden', {
+			status: 403,
+			headers: { 'cache-control': 'no-store', 'x-ogygia-deny': why, 'x-ogygia-key': keys().fp }
+		}),
+	// (a test's requests pay no budget: the handle's are tested through it, plugin-hole-budgets)
+	charge: () => null
+};
 
 /**
  * Runs `fn` inside a request, as Kit runs a hook or an endpoint: Kit's request store carries
@@ -85,7 +88,7 @@ export function startPlugin<Options = undefined, State = undefined>(
 		plugins: [live]
 	} = new LivePlugins(
 		[{ name, options, server: server as ServerPlugin<unknown, unknown> }],
-		signer()
+		TEST_SIGNER
 	);
 	return {
 		app: live.app as ServerApp<Options>,

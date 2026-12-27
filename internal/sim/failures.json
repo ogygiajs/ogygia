@@ -9247,6 +9247,12 @@
 			"name": "\"vite\": \"catalog:peers\""
 		},
 		{
+			"site": "packages/core/src/contract/core-files.ts > ogygia_version > parse:0",
+			"why": "it parses core's own package.json, the file Node reads to resolve `@ogygia/core/contract` at all (its `exports`): a package.json that does not parse never gets this far.",
+			"by": "packages/core/package.json",
+			"name": "\"./contract\": {"
+		},
+		{
 			"site": "packages/compiler/src/vite/core-halves.ts > CoreHalves > read > parse:0",
 			"why": "it parses core's own package.json, the file core's contract module already parsed while it loaded (ogygia_version), on the line before this parse in the same plugin factory: a package.json that does not parse fails that read first, so this parse never sees one.",
 			"by": "packages/core/src/contract/core-files.ts",
@@ -9614,7 +9620,6 @@
 		"packages/content/src/vite/index.ts > content_checks > transform > throw:0",
 		"packages/content/src/vite/leaks.ts > warn_content_leaks > catch:0",
 		"packages/core/src/context-bridge.ts > createContext > get > throw:0",
-		"packages/core/src/contract/core-files.ts > (module) > parse:0",
 		"packages/core/src/early-holes.ts > start_early_holes > parse:0",
 		"packages/core/src/events/bus.ts > push_stamped > catch:0",
 		"packages/core/src/events/sinks.ts > install_postmessage_sink > sink > message:0",

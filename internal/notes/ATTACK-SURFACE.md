@@ -425,7 +425,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | file | in | what | n |
 | --- | --- | --- | --- |
 | `packages/compiler/src/vite/index.ts` | `ogygia` | `env OGYGIA_SECRET` | 4 |
-| `packages/core/src/plugin/testing.ts` | `TEST_KEY_FP` | `createHmac` | 1 |
+| `packages/core/src/plugin/testing.ts` | `keys` | `createHmac` | 1 |
 | `packages/core/src/plugin/testing.ts` | `TEST_SIGNER` | `createHmac` | 1 |
 | `packages/core/src/plugin/testing.ts` | `verify` | `createHmac` | 1 |
 | `packages/core/src/plugin/testing.ts` | `verify` | `timingSafeEqual` | 1 |

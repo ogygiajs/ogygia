@@ -18,8 +18,8 @@ describe('importing core draws and reads nothing', () => {
 		}));
 		const { startPlugin } = await import('../src/plugin/testing.ts');
 		expect(randomBytes).not.toHaveBeenCalled();
-		startPlugin({});
-		startPlugin({});
+		startPlugin({}).app.sign('a');
+		startPlugin({}).app.sign('b');
 		expect(randomBytes).toHaveBeenCalledTimes(1);
 	});
 
