@@ -23,9 +23,9 @@ import {
 	OWN_PACKAGE_NAMES,
 	is_own_specifier,
 	CORE_ROOT,
-	CORE_ROOT_ID,
+	core_root_id,
 	real_posix,
-	OGYGIA_REGION_MODULES,
+	ogygia_region_modules,
 	OGYGIA_INJECTED_IMPORTS,
 	OGYGIA_INJECTED_FILES,
 	APP_SHIMS,
@@ -757,7 +757,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						page_reads: page_reads && page_reads_after_preprocess(page_reads, config.plugins),
 						prescans,
 						plugins: listed_plugins,
-						pkg_root: CORE_ROOT_ID,
+						pkg_root: core_root_id(),
 						build_secret,
 						rate_limit,
 						session_cookie,
@@ -1002,7 +1002,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					if (OGYGIA_INJECTED_IMPORTS.has(source)) return OGYGIA_INJECTED_FILES[source];
 
 					if (svelte_async) {
-						const awaiting = async_twin_redirect(source, importer, OGYGIA_REGION_MODULES);
+						const awaiting = async_twin_redirect(source, importer, ogygia_region_modules());
 						if (awaiting) return awaiting;
 					}
 

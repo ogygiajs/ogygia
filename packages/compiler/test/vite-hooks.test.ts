@@ -25,7 +25,7 @@ import {
 	CORE_ROOT,
 	OGYGIA_INJECTED_FILES,
 	OGYGIA_INJECTED_IMPORTS,
-	OGYGIA_REGION_MODULES,
+	ogygia_region_modules,
 	ogygia_version,
 	OWN_PACKAGE_NAMES,
 	QUERY_MAKERS,
@@ -740,7 +740,7 @@ describe('resolveId', () => {
 
 	it("Region's twin imports are the awaiting ones only when the app compiles in Svelte's async mode", async () => {
 		app();
-		const region = [...OGYGIA_REGION_MODULES][0];
+		const region = [...ogygia_region_modules()][0];
 		const svelte = (async: boolean) => ({
 			name: 'vite-plugin-svelte:config',
 			api: { options: { compilerOptions: { experimental: { async } } } }

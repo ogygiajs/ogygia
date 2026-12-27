@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { CORE_ROOT_ID, RUNTIME_DIR, RUNTIME_INPUTS, real_posix } from '@ogygia/core/contract';
+import { core_root_id, RUNTIME_DIR, RUNTIME_INPUTS, real_posix } from '@ogygia/core/contract';
 
 const GLOB_META_RE = /[()[\]{}*?!]/g;
 
@@ -10,7 +10,7 @@ const GLOB_META_RE = /[()[\]{}*?!]/g;
  *  profiler UI): ogygia is in `optimizeDeps.exclude`, so the scanner can't resolve inside it, and one
  *  unresolved import fails the whole scan (nothing pre-bundles). Its client deps are named up front
  *  instead (the plugin's `dev_island_deps`). */
-export function scan_entry_pattern(file: string, own_root: string = CORE_ROOT_ID): string | null {
+export function scan_entry_pattern(file: string, own_root: string = core_root_id()): string | null {
 	const posix = real_posix(file);
 	return posix.startsWith(own_root) ? null : posix.replace(GLOB_META_RE, '\\$&');
 }

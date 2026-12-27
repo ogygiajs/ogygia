@@ -6,7 +6,7 @@
 // in `optimizeDeps.exclude`, the scanner could not resolve `./Shell.svelte` inside it, and the whole
 // scan failed (nothing pre-bundled).
 import { describe, test, expect } from 'vitest';
-import { id_dir, CORE_ROOT_ID, OGYGIA_REGION_MODULES } from '@ogygia/core/contract';
+import { id_dir, core_root_id, ogygia_region_modules } from '@ogygia/core/contract';
 import { scan_entry_pattern } from '../src/vite/paths.ts';
 
 describe('own-package ids', () => {
@@ -25,15 +25,15 @@ describe('own-package ids', () => {
 	});
 
 	test('the package root and its precomputed module ids are posix, slash-terminated', () => {
-		expect(CORE_ROOT_ID.endsWith('/')).toBe(true);
-		expect(CORE_ROOT_ID.includes('\\')).toBe(false);
-		for (const id of OGYGIA_REGION_MODULES) expect(id.startsWith(CORE_ROOT_ID)).toBe(true);
+		expect(core_root_id().endsWith('/')).toBe(true);
+		expect(core_root_id().includes('\\')).toBe(false);
+		for (const id of ogygia_region_modules()) expect(id.startsWith(core_root_id())).toBe(true);
 	});
 });
 
 describe('dep-scan entries', () => {
 	test("ogygia's own islands are never an entry — on either separator", () => {
-		expect(scan_entry_pattern(`${CORE_ROOT_ID}dist/profiler/ui/Compare.svelte`)).toBeNull();
+		expect(scan_entry_pattern(`${core_root_id()}dist/profiler/ui/Compare.svelte`)).toBeNull();
 		const win_root = id_dir('C:\\dev\\node_modules\\ogygia');
 		expect(
 			scan_entry_pattern(

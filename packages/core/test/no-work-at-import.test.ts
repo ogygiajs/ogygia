@@ -40,7 +40,11 @@ describe('importing core draws and reads nothing', () => {
 			}
 			return { ...spied, default: spied };
 		});
-		await import('../src/contract/index.ts');
+		const { ogygia_version, core_root_id, ogygia_region_modules } =
+			await import('../src/contract/index.ts');
 		expect(calls).toEqual([]);
+		expect(ogygia_version()).toBe(ogygia_version());
+		expect([...ogygia_region_modules()].every((id) => id.startsWith(core_root_id()))).toBe(true);
+		expect(calls.sort()).toEqual(['readFileSync', 'realpathSync']);
 	});
 });

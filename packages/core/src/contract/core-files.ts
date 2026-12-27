@@ -16,15 +16,21 @@ function built(file: string): string {
 	return path.join(CORE_ROOT, 'dist', file);
 }
 
-let version: string | undefined;
+function once<T>(make: () => T): () => T {
+	let made: { value: T } | undefined;
+	return () => (made ??= { value: make() }).value;
+}
 
 /** Core's version, as installed (the runtime discloses it: runtime/disclose-version.ts). Read from
- *  core's `package.json` on the first call, so importing this module reads no file. */
-export function ogygia_version(): string {
-	return (version ??= (
-		JSON.parse(fs.readFileSync(path.join(CORE_ROOT, 'package.json'), 'utf8')) as { version: string }
-	).version);
-}
+ *  core's `package.json` on the first call. */
+export const ogygia_version: () => string = once(
+	() =>
+		(
+			JSON.parse(fs.readFileSync(path.join(CORE_ROOT, 'package.json'), 'utf8')) as {
+				version: string;
+			}
+		).version
+);
 
 /** Windows separators → posix. */
 const WIN_SEP_RE = /\\/g;
@@ -48,7 +54,7 @@ export function id_dir(p: string): string {
 
 /** THE own-package test: every module id inside core starts with this. Every check of "is this id
  *  ogygia's own file" compares against it, never against CORE_ROOT. */
-export const CORE_ROOT_ID: string = id_dir(CORE_ROOT);
+export const core_root_id: () => string = once(() => id_dir(CORE_ROOT));
 
 /** The two ogygia self-imports the transform injects into hosts / generated island modules. */
 export const OGYGIA_INJECTED_IMPORTS: ReadonlySet<string> = new Set([
@@ -68,10 +74,9 @@ export const OGYGIA_INJECTED_IMPORTS: ReadonlySet<string> = new Set([
 /** ogygia's `Region.svelte` — either copy, as the POSIX id Vite hands the transform hook (a workspace
  *  can load the src one and the dist one both): its LateIsland import is the awaiting one where the
  *  app runs Svelte's async mode (late-island.ts). */
-export const OGYGIA_REGION_MODULES: ReadonlySet<string> = new Set([
-	`${CORE_ROOT_ID}src/Region.svelte`,
-	`${CORE_ROOT_ID}dist/Region.svelte`
-]);
+export const ogygia_region_modules: () => ReadonlySet<string> = once(
+	() => new Set([`${core_root_id()}src/Region.svelte`, `${core_root_id()}dist/Region.svelte`])
+);
 export const OGYGIA_INJECTED_FILES: Record<string, string> = {
 	'ogygia/internal': built('internal.js'),
 	'ogygia/internal/server': built('internal-server.js')
