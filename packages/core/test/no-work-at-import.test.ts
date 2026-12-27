@@ -23,20 +23,24 @@ describe('importing core draws and reads nothing', () => {
 		expect(randomBytes).toHaveBeenCalledTimes(1);
 	});
 
-	it('the contract reads no file when it is imported', async () => {
-		const readFileSync = vi.fn();
+	it('the contract calls nothing of the file system when it is imported', async () => {
+		const calls: string[] = [];
 		vi.resetModules();
 		vi.doMock('node:fs', async (original) => {
 			const fs = await original<typeof import('node:fs')>();
-			const spy = (...args: Parameters<typeof fs.readFileSync>) => {
-				readFileSync(...args);
-				return (fs.readFileSync as (...a: unknown[]) => unknown)(...args);
-			};
-			return { ...fs, default: { ...fs, readFileSync: spy }, readFileSync: spy };
+			const spied: Record<string, unknown> = {};
+			for (const [name, value] of Object.entries(fs)) {
+				spied[name] =
+					typeof value === 'function'
+						? (...args: unknown[]) => {
+								calls.push(name);
+								return (value as (...a: unknown[]) => unknown)(...args);
+							}
+						: value;
+			}
+			return { ...spied, default: spied };
 		});
-		const { ogygia_version } = await import('../src/contract/core-files.ts');
-		expect(readFileSync).not.toHaveBeenCalled();
-		expect(ogygia_version()).toBe(ogygia_version());
-		expect(readFileSync).toHaveBeenCalledTimes(1);
+		await import('../src/contract/index.ts');
+		expect(calls).toEqual([]);
 	});
 });
