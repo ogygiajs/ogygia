@@ -186,7 +186,7 @@ export async function serve_federation(event: RequestEvent): Promise<Response | 
 	const path = url.pathname;
 	if (!fed) {
 		// (it falls through, as it always has, but no longer as a bare 404 nobody explains)
-		if (is_federation_path(path))
+		if (!bug('unregistered_silent') && is_federation_path(path))
 			unregistered.once('unregistered', () => warn('federation_unregistered', { path }));
 		return null;
 	}
@@ -396,7 +396,7 @@ async function serve_hole(fed: Federation, event: RequestEvent): Promise<Respons
 		// a failed hop is an error status, never an empty success: the region keeps its fallback and
 		// the runtime asks again (test/hole-peer-failure.test.ts, #937). A bad answer was said by the
 		// peer's reader.
-		return answer('', hop_failure_status(e));
+		return bug('hole_empty_ok') ? answer('') : answer('', hop_failure_status(e));
 	}
 }
 
