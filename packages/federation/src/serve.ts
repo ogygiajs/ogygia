@@ -7,6 +7,7 @@
  * handle owns all of it, so a `federate()` in hooks.server.ts is the whole wiring.
  */
 import { version } from '$app/env';
+import { bug } from 'anumana/code';
 import { backoffAfter, clock, flights, policy, random, say, type Policy } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { ServerApp } from '@ogygia/core/plugin';
@@ -160,7 +161,10 @@ async function check_deploy(fed: Federation, owed: Owed | null): Promise<Checked
 		if (missed.size === 0) return { done: true };
 		const rounds = owed.rounds + 1;
 		if (rounds < DEPLOY_THAW_ROUNDS)
-			return { done: false, owed: { id: owed.id, peers: missed, rounds } };
+			return {
+				done: false,
+				owed: { id: bug('new_id_each_round') ? random.uuid() : owed.id, peers: missed, rounds }
+			};
 		warn('federation_deploy_thaw_undelivered', { peers: [...missed].join(', '), rounds });
 		return { done: true };
 	} catch {
