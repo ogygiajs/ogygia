@@ -474,12 +474,11 @@ jobs:
   # The TLA+ models at their small sizes: every design holds (no stuck state, every liveness property
   # under its stated fairness) and every planted bug is caught (internal/notes/FORMAL.md); no Java,
   # no build. The counterexamples it writes must be the ones committed. Its own job beside `check`
-  # whenever `check` runs, with the formal runner's own tests in a job beside it (`formal-runner`),
-  # so the two share no clock: on a cache miss each took 7 to 14 minutes on a runner (models: 403 s
-  # to 816 s, runner: 421 s to 781 s, 55 runs up to 2026-12-23), and the two in one job passed the
-  # 25 minute cap (#3112). Each has a 30 minute cap, about twice its slowest. A turbo task (inputs:
-  # internal/formal, the generated machines with it), so a push that leaves them as they were
-  # replays it, its traces restored.
+  # whenever `check` runs, with the formal runner's own tests in jobs beside it (`formal-runner`),
+  # so they share no clock: on a cache miss the models took 403 s to 816 s (55 runs up to
+  # 2026-12-23), and the two in one job passed the 25 minute cap (#3112). Its 30 minute cap is about
+  # twice its slowest. A turbo task (inputs: internal/formal, the generated machines with it), so a
+  # push that leaves them as they were replays it, its traces restored.
   formal:
     name: formal models
     needs: plan
@@ -509,14 +508,19 @@ jobs:
           git add --intent-to-add internal/formal/traces
           git diff --exit-code -- internal/formal/traces
 
-  # The formal runner's own tests (internal/formal/test: `pnpm --filter ogygia-internal-formal
-  # check`): they never run every model again, so they wait for nothing in `formal` and run beside it.
+  # The formal runner's own tests (internal/formal/test), in four shards of their files, each on a
+  # runner of its own. They never run every model again, so they wait for nothing in `formal`.
+  # @why one runner took 1100 s to 1800 s for them (68 jobs of the last 100 runs, 11 cancelled at the 30 minute cap, on main as well as PR branches), so no cap fit them (test: .github/scripts/ci-plan-inputs.test.ts › the formal runner's tests run in four shards, each with a step and a test limit that end a stall by name)
   formal-runner:
-    name: formal runner
+    name: formal runner ${{ matrix.shard }}/4
     needs: plan
     if: needs.plan.outputs.check == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       TURBO_FORCE: ${{ needs.plan.outputs.force == 'true' && 'true' || '' }}
     steps:
@@ -534,8 +538,21 @@ jobs:
       - name: Install workspace deps
         run: pnpm install --frozen-lockfile
 
-      - name: The formal runner's own tests
-        run: pnpm exec turbo run check --filter=ogygia-internal-formal
+      - name: Build what the formal runner imports
+        run: pnpm exec turbo run build --filter='ogygia-internal-formal^...'
+
+      - name: The formal runner's types
+        if: matrix.shard == 1
+        run: pnpm --filter ogygia-internal-formal exec tsrs -p .
+        timeout-minutes: 5
+
+      # @why a turbo task shows its output only when it ends, so a stalled run was silent until the cap cancelled it; node's own runner prints each file as it ends, fails a file that runs past the limit by its name, and the heartbeat shows whether the runner is busy or idle meanwhile (test: .github/scripts/ci-plan-inputs.test.ts › the formal runner's tests run in four shards, each with a step and a test limit that end a stall by name)
+      - name: The formal runner's own tests, shard ${{ matrix.shard }} of 4
+        run: |
+          (while sleep 120; do echo "still running at $(date +%T), load $(cut -d' ' -f1-3 /proc/loadavg)"; ps -eo pid,pcpu,rss,etime,args --sort=-pcpu | head -6 | cut -c1-150; done) &
+          node --test --test-reporter=spec --test-timeout=1080000 --test-shard=${{ matrix.shard }}/4 test/*.test.ts
+        working-directory: internal/formal
+        timeout-minutes: 20
 
   # Remembers that the formal models AND the runner's tests passed on these inputs (the plan leaves
   # both out next time, ci-plan.ts). Its own job because it belongs to neither: saved by either
