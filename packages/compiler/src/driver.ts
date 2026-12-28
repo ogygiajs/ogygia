@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { createHash, hash as crypto_hash } from 'node:crypto';
 import { cache, say } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import { feature_word, fnv1a32, key_label, key_of, OWN_FILE_RE } from '@ogygia/core/contract';
 import {
 	transformHost,
@@ -1004,7 +1005,7 @@ export class Compiler implements CoreApp {
 	#seal_marks(): string {
 		const ctx = this.#ctx;
 		const { runtime_marks } = this.program;
-		runtime_marks.foreign = ctx.foreign_hydrate;
+		runtime_marks.foreign = !bug('build_never_foreign') && ctx.foreign_hydrate;
 		runtime_marks.page = this.program.island_reads_page || runtime_marks.foreign;
 		runtime_marks.head = this.program.island_writes_head || runtime_marks.foreign;
 		runtime_marks.complete = true;
