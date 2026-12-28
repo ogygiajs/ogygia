@@ -37,7 +37,7 @@ allowBuilds:
 catalog:
   # svelte + kit
   svelte: 5.57.3
-  '@sveltejs/kit': ^2.70.2
+  '@sveltejs/kit': ^2.70.4
   '@sveltejs/vite-plugin-svelte': ^7.2.0
   '@sveltejs/adapter-cloudflare': ^7.2.10
   '@sveltejs/adapter-node': ^5.5.7
@@ -49,8 +49,10 @@ catalog:
   # build
   # the 8.3 line: the `jumpstart` catalog below is ahead (8.4). The root lists vite too, so a
   # package that has vite only as a peer (vitest's) gets this one, not the newest in the tree.
-  vite: ~8.3.5
-  rolldown: ^1.2.2
+  vite: ~8.3.8
+  # the rolldown that vite 8.3.8 pins exactly: the kit and `@ogygia/compiler` parse with its oxc, and
+  # `internal/compilerkit/test/parser.test.ts` fails if this drifts from vite's, so move them together
+  rolldown: ~1.2.19
   tsdown: ^0.23.4
   typescript: ^6.0.3
   # TypeScript 7's checker in Rust: its `tsrs` bin is every package's and app's type check
