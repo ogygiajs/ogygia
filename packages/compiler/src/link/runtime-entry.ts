@@ -1,3 +1,4 @@
+import { bug } from 'anumana/code';
 import {
 	dedent,
 	feature_word,
@@ -172,7 +173,7 @@ export const FEATURES: Record<FeatureId, FeatureDef> = {
 		module: 'frames.js',
 		deps: [],
 		detect: (m) =>
-			m.foreign === true ||
+			(!bug('foreign_no_frames') && m.foreign === true) ||
 			(m.defer || []).length > 0 ||
 			m.live === true ||
 			m.morph === true ||
