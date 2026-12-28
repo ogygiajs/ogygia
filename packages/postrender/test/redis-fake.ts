@@ -177,7 +177,8 @@ export function redisFake(now: () => number = Date.now): RedisFake {
 		[
 			UNINDEX_LUA,
 			(keys, args) => {
-				for (const id of args) {
+				for (const [i, id] of args.entries()) {
+					if (live(keys[i + 2]!) !== undefined) continue;
 					ZREM(keys[0]!, id);
 					ZREM(keys[1]!, id);
 				}
