@@ -89,11 +89,15 @@ export const IDS_LUA: string = `
 return redis.call('ZRANGEBYLEX', KEYS[1], '[' .. ARGV[1], '[' .. ARGV[1] .. '\\255', 'LIMIT', 0, tonumber(ARGV[2]))
 `;
 
-/** Drops ids from the id index (KEYS[1] the lex index, KEYS[2] the expiry index). */
+/** Drops ids from the id index (KEYS[1] the lex index, KEYS[2] the expiry index), each ARGV[i]
+ *  only while its id set KEYS[i + 2] no longer exists: a put that landed after the evict deleted
+ *  the set has filed it again, so its id stays where a prefix evict finds it (#3276). */
 export const UNINDEX_LUA: string = `
-for _, id in ipairs(ARGV) do
-	redis.call('ZREM', KEYS[1], id)
-	redis.call('ZREM', KEYS[2], id)
+for i, id in ipairs(ARGV) do
+	if redis.call('EXISTS', KEYS[i + 2]) == 0 then
+		redis.call('ZREM', KEYS[1], id)
+		redis.call('ZREM', KEYS[2], id)
+	end
 end
 return #ARGV
 `;
@@ -219,7 +223,7 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 			if ('tags' in sel) return evict_sets(sel.tags.map(k_tag), sel.tags);
 			if ('ids' in sel) {
 				const out = await evict_sets(sel.ids.map(k_id));
-				await run(UNINDEX_LUA, [k_ids, k_idx], [...sel.ids]);
+				await run(UNINDEX_LUA, [k_ids, k_idx, ...sel.ids.map(k_id)], [...sel.ids]);
 				return out;
 			}
 			const out: string[] = [];
@@ -228,7 +232,7 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 					[]) as string[];
 				if (ids.length === 0) return out;
 				out.push(...(await evict_sets(ids.map(k_id))));
-				await run(UNINDEX_LUA, [k_ids, k_idx], ids);
+				await run(UNINDEX_LUA, [k_ids, k_idx, ...ids.map(k_id)], ids);
 				if (ids.length < IDS_PER_EVICT_SCRIPT) return [...new Set(out)];
 			}
 		},
