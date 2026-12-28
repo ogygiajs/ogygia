@@ -5,6 +5,7 @@ import { child_traceparent, moved_card, type FragmentDocument } from './wire.ts'
 import type { Peer } from './types.ts';
 import { OgygiaError } from './messages.ts';
 import { OG_MOUNT_FAILED, OG_MOUNT_FALLBACK, OG_MOUNT_MOVED } from '@ogygia/core/internal/server';
+import { bug } from 'anumana/code';
 
 export interface MountOptions {
 	/** STREAM the mount: the shell's page flushes immediately with `fallback` in the slot, and the
@@ -46,10 +47,10 @@ function mount_fn(
 				? opts.stream.fallback
 				: SKELETON;
 		const stream_slot = async function* (c: Ctx) {
-			if (typeof fb === 'string') yield fb;
+			if (typeof fb === 'string') yield bug('fallback_late') ? '' : fb;
 			else {
 				const { region } = await import('@ogygia/core/plugin');
-				yield region(fb as never, {});
+				yield bug('fallback_late') ? '' : region(fb as never, {});
 			}
 			const rest = (c.params as { rest?: string }).rest ?? '';
 			try {
@@ -60,11 +61,15 @@ function mount_fn(
 					c.url.search,
 					child_traceparent(c.request.headers.get('traceparent')).traceparent
 				);
+				if (bug('fallback_late'))
+					yield typeof fb === 'string'
+						? fb
+						: (await import('@ogygia/core/plugin')).region(fb as never, {});
 				if (doc.location) {
 					yield String(moved_card(OG_MOUNT_MOVED, 'page', doc.location));
 					return;
 				}
-				if (doc.status >= 400) {
+				if (bug('errpage_streamed') ? false : doc.status >= 400) {
 					yield FAILED;
 					return;
 				}
@@ -87,7 +92,7 @@ function mount_fn(
 			css: doc.css,
 			title: doc.title || undefined,
 			head: doc.head,
-			status: doc.status
+			status: bug('errpage_200') ? 200 : doc.status
 		};
 	});
 
