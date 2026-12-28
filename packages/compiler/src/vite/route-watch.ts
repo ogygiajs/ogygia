@@ -1,5 +1,6 @@
 import { registry, type Registry, type Scope } from '@ogygia/machine';
 import type { FileEvent } from '../kit.ts';
+import { bug } from 'anumana/code';
 
 // @why chokidar (Vite's watcher) drops a path's `change` that comes within 50 ms of the one it reported, with no trailing event (test: test/vite-hooks.test.ts › a save the watcher reports half-written is read again once it is written)
 const WATCHER_DROPS_CHANGES_MS = 50;
@@ -52,7 +53,8 @@ export class RouteWatch<S> {
 	heard(file: string, event: FileEvent, at: RouteServer<S> | null): void {
 		const changed = this.#read(file, event);
 		if (event === 'delete') {
-			for (const wait of this.#waits.snapshot()) if (wait.file === file) wait.life.close();
+			if (!bug('delete_leaves_second_read'))
+				for (const wait of this.#waits.snapshot()) if (wait.file === file) wait.life.close();
 			return;
 		}
 		let strongest = event;
@@ -60,14 +62,15 @@ export class RouteWatch<S> {
 			for (const wait of this.#waits.snapshot())
 				if (wait.file === file && wait.at === at && wait.event === 'create') strongest = 'create';
 		if (changed) this.#found(file, at);
-		if (!at) return;
+		if (bug('half_written_kept') || !at) return;
 		for (const wait of this.#waits.snapshot())
 			if (wait.file === file && wait.at === at) wait.life.close();
 		const life = at.scope.child();
 		const wait: SecondRead<S> = { file, event: strongest, at, life };
 		this.#waits.add(wait, life);
 		life.timeout(() => {
-			if (this.#read(file, strongest)) this.#found(file, null);
+			if (this.#read(file, bug('create_read_as_update') ? 'update' : strongest))
+				this.#found(file, null);
 			life.close();
 		}, WATCHER_DROPS_CHANGES_MS * 2);
 	}
