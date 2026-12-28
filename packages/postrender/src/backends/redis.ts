@@ -230,7 +230,11 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 			if ('tags' in sel) return evict_sets(sel.tags.map(k_tag), sel.tags);
 			if ('ids' in sel) {
 				const out = await evict_sets(sel.ids.map(k_id));
-				await run(UNINDEX_LUA, [k_ids, k_idx, ...sel.ids.map(k_id)], [...sel.ids]);
+				await run(
+					UNINDEX_LUA,
+					[k_ids, k_idx, ...(bug('evict_unindex_race') ? [] : sel.ids.map(k_id))],
+					[...sel.ids]
+				);
 				return out;
 			}
 			const out: string[] = [];
@@ -239,7 +243,11 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 					[]) as string[];
 				if (ids.length === 0) return out;
 				out.push(...(await evict_sets(ids.map(k_id))));
-				await run(UNINDEX_LUA, [k_ids, k_idx, ...ids.map(k_id)], ids);
+				await run(
+					UNINDEX_LUA,
+					[k_ids, k_idx, ...(bug('evict_unindex_race') ? [] : ids.map(k_id))],
+					ids
+				);
 				if (ids.length < IDS_PER_EVICT_SCRIPT) return [...new Set(out)];
 			}
 		},
