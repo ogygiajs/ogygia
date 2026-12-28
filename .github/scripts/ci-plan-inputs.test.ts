@@ -452,7 +452,7 @@ test("the formal runner's tests run in four shards, each with a step and a test 
 	assert.ok(command && step_minutes, 'the tests run in a step of their own, with its own limit');
 	assert.match(
 		job,
-		/\n {10}ps -eo [^\n]*\n/,
+		/while sleep \d+; do [^\n]*ps -eo /,
 		'a heartbeat shows what the runner is doing while a file runs'
 	);
 	assert.ok(

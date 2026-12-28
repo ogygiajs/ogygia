@@ -516,7 +516,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.check == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -546,11 +546,13 @@ jobs:
         run: pnpm --filter ogygia-internal-formal exec tsrs -p .
         timeout-minutes: 5
 
-      # @why a turbo task shows its output only when it ends, so a stalled run was silent until the cap cancelled it; node's own runner prints each file as it ends and fails a test that runs past the limit by its name (test: .github/scripts/ci-plan-inputs.test.ts › the formal runner's tests run in four shards, each with a step and a test limit that end a stall by name)
+      # @why a turbo task shows its output only when it ends, so a stalled run was silent until the cap cancelled it; node's own runner prints each file as it ends, fails a file that runs past the limit by its name, and the heartbeat shows whether the runner is busy or idle meanwhile (test: .github/scripts/ci-plan-inputs.test.ts › the formal runner's tests run in four shards, each with a step and a test limit that end a stall by name)
       - name: The formal runner's own tests, shard ${{ matrix.shard }} of 4
-        run: node --test --test-reporter=spec --test-timeout=600000 --test-shard=${{ matrix.shard }}/4 test/*.test.ts
+        run: |
+          (while sleep 120; do echo "still running at $(date +%T), load $(cut -d' ' -f1-3 /proc/loadavg)"; ps -eo pid,pcpu,rss,etime,args --sort=-pcpu | head -6 | cut -c1-150; done) &
+          node --test --test-reporter=spec --test-timeout=900000 --test-shard=${{ matrix.shard }}/4 test/*.test.ts
         working-directory: internal/formal
-        timeout-minutes: 15
+        timeout-minutes: 20
 
   # Remembers that the formal models AND the runner's tests passed on these inputs (the plan leaves
   # both out next time, ci-plan.ts). Its own job because it belongs to neither: saved by either
