@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -371,6 +371,25 @@ test('the vary tree rig runs in its own job whenever the formal rig runs, with n
 	assert.ok(!rig.includes('formal-vary-tree-'), 'the formal rig no longer walks the vary tree');
 	assert.ok(!vary.includes('playwright'), 'the vary tree rig needs no browser');
 	assert.ok(needs_of('ci-ok').includes('formal-vary-tree-rig'));
+});
+
+test('the formal rig runs in six parts, the last walking each design at its own sizes alone, and every core server rig runs in some part', () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  formal-rig:\n');
+	const rig = yml.slice(at, yml.indexOf('\n  formal-vary-tree-rig:\n', at));
+	assert.ok(rig.includes('shard: [1, 2, 3, 4, 5, 6]'));
+	assert.ok(rig.includes('name: formal rig (chromium ${{ matrix.shard }}/6)'));
+	for (const row of rig.match(/OGYGIA_FORMAL_RIG_SHARD: .*/g) ?? [])
+		assert.equal(row, 'OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/6');
+	for (const row of rig.match(/matrix\.shard == \d+/g) ?? [])
+		assert.ok(Number(row.slice('matrix.shard == '.length)) < 6, `${row} is not the last part`);
+	const dir = new URL('../../packages/core/test/', import.meta.url);
+	const files = readdirSync(dir).filter(
+		(f) => /^formal-.*-(forks|apart)\.test\.ts$/.test(f) && !f.startsWith('formal-vary-tree-')
+	);
+	assert.ok(files.length > 20);
+	for (const file of files)
+		assert.ok(rig.includes(file), `${file} runs in some part of the formal rig`);
 });
 
 test("ExperimentFloor's walks, forks and walks told apart run beside the vary tree rig, every bug in some part, and never in the flags' check", () => {

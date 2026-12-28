@@ -608,15 +608,19 @@ jobs:
   # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR,
   # so they run in Chromium, nightly and when the formal area, a rig or the server rig's code
   # changes (ci-plan-inputs.ts `formal_rig_job`; a change to the browser runtime alone is walked by the rig at its own sizes in `check`
-  # and `browsers`), in four parts side by side (each walks its share of the walks, and tells its
+  # and `browsers`), in six parts side by side (each walks its share of the walks, and tells its
   # share of the planted bugs apart), after `check` (it ends even when check fails), so check
   # takes the runners first; each part builds the libraries itself. The plans the rig draws depend only on the formal area, so they are kept
-  # between runs (the rig worker reads one kept from the same area instead of drawing it). The
-  # steps one part takes alone are placed so the four take about as long (about 33 to 35 minutes
-  # each on the run #3243 measured; the last part's browser walks are the longest, as it alone walks
-  # each design at its own sizes): move one by those times, not to the first free part.
+  # between runs (the rig worker reads one kept from the same area instead of drawing it); a part
+  # that fails or is cancelled saves none, so the next run of it draws them all again. The steps one
+  # part takes alone are placed so the six take about as long, about 20 to 30 minutes each warm
+  # (the four parts of #3284's run took 29 to 36 minutes with the first held to its 60 minute cap:
+  # the server rigs, 23 minutes there with plans drawn, were all in it). The last part's browser
+  # walks are the longest, as it alone walks each design at its own sizes (about 17 minutes), so it
+  # takes no server rigs. The server rigs' files are shared by the time they took on a loaded
+  # runner (first, fourth and fifth part). Move a step by those times, not to the first free part.
   formal-rig:
-    name: formal rig (chromium ${{ matrix.shard }}/4)
+    name: formal rig (chromium ${{ matrix.shard }}/6)
     needs: [plan, check]
     if: ${{ !cancelled() && needs.plan.outputs.formal_rig == 'true' }}
     runs-on: ubuntu-latest
@@ -624,7 +628,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -668,21 +672,42 @@ jobs:
         env:
           OGYGIA_BROWSERS: chromium
           OGYGIA_FORMAL_RIG: '1'
-          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/6
 
-      - name: The server rigs from where each planted bug forks, and told apart from each one
+      - name: The server rigs from where each planted bug forks, and told apart from each one (island code load, page retry, hydrate drain, batch stream, page lookup, render cache and kept facts)
         if: ${{ matrix.shard == 1 }}
         working-directory: packages/core
-        run: pnpm exec vitest run --project node formal-kept-facts-forks.test.ts formal-kept-facts-apart.test.ts formal-render-cache-forks.test.ts formal-render-cache-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-page-retry-forks.test.ts formal-page-retry-apart.test.ts formal-page-lookup-forks.test.ts formal-page-lookup-apart.test.ts formal-island-code-load-forks.test.ts formal-island-code-load-apart.test.ts formal-cookie-carry-forks.test.ts formal-cookie-carry-apart.test.ts formal-vary-forks.test.ts formal-vary-apart.test.ts formal-verdict-forks.test.ts formal-verdict-apart.test.ts formal-view-forks.test.ts formal-view-apart.test.ts
+        run: pnpm exec vitest run --project node formal-island-code-load-apart.test.ts formal-page-retry-forks.test.ts formal-page-retry-apart.test.ts formal-hydrate-drain-forks.test.ts formal-hydrate-drain-apart.test.ts formal-batch-stream-forks.test.ts formal-batch-stream-apart.test.ts formal-page-lookup-forks.test.ts formal-page-lookup-apart.test.ts formal-render-cache-forks.test.ts formal-kept-facts-forks.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
+
+      - name: The server rigs from where each planted bug forks, and told apart from each one (verdict, view and kept facts)
+        if: ${{ matrix.shard == 4 }}
+        working-directory: packages/core
+        run: pnpm exec vitest run --project node formal-verdict-forks.test.ts formal-verdict-apart.test.ts formal-view-apart.test.ts formal-kept-facts-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+
+      - name: The server rigs from where each planted bug forks, and told apart from each one (render cache, view, cookie carry and vary)
+        if: ${{ matrix.shard == 5 }}
+        working-directory: packages/core
+        run: pnpm exec vitest run --project node formal-render-cache-apart.test.ts formal-view-forks.test.ts formal-cookie-carry-forks.test.ts formal-cookie-carry-apart.test.ts formal-vary-forks.test.ts formal-vary-apart.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+
+      - name: The island code load rig from where each planted bug forks, this part's share of the bugs
+        working-directory: packages/core
+        run: pnpm exec vitest run --project node formal-island-code-load-forks.test.ts
+        env:
+          OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/6
 
       - name: The peer mount rig from where each planted bug forks, this part's share of the walks
         working-directory: packages/federation
         run: pnpm exec vitest run formal-peer-mount-forks.test.ts
         env:
           OGYGIA_FORMAL_RIG: '1'
-          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/6
 
       - name: The federation's rigs from where each planted bug forks, and the thaw, probe and endpoint rigs told apart from each one
         if: ${{ matrix.shard == 2 }}
@@ -731,7 +756,7 @@ jobs:
           OGYGIA_FORMAL_RIG: '1'
 
       - name: The page freshness rig, its walks, from where each planted bug forks, and told apart from each one
-        if: ${{ matrix.shard == 3 }}
+        if: ${{ matrix.shard == 5 }}
         working-directory: packages/postrender
         run: pnpm exec vitest run formal-page-fresh.test.ts formal-page-fresh-forks.test.ts formal-page-fresh-apart.test.ts
         env:
