@@ -7,6 +7,8 @@
 // applied to the DOM directly. Shared by server and client; keep it dependency-free.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { bug } from 'anumana/code';
+
 export type Frame = {
 	/** Address — the serialized call that produced this content. */
 	a: string;
@@ -92,6 +94,16 @@ const ORIGIN_RE = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i;
  * Test: test/frame-address.test.ts.
  */
 export function frameAddress(endpoint: string): string {
+	if (bug('frame_address_bare_path')) {
+		const mark = endpoint.indexOf('?');
+		if (mark === -1) return endpoint;
+		const query = new URLSearchParams(endpoint.slice(mark + 1));
+		const id = query.get('id');
+		if (id === null) return endpoint.slice(0, mark);
+		const pv = query.get('pv');
+		const version = pv ? `|${pv}` : '';
+		return `${id}|${query.get('props') ?? ''}${version}`;
+	}
 	const hash = endpoint.indexOf('#');
 	const url = (hash === -1 ? endpoint : endpoint.slice(0, hash)).replace(ORIGIN_RE, '');
 	const q = url.indexOf('?');
