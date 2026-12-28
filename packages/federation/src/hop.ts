@@ -1,3 +1,4 @@
+import { bug } from 'anumana/code';
 import { net, noop, timers } from '@ogygia/machine';
 import { sign_headers, type Claims } from './wire.ts';
 
@@ -69,7 +70,7 @@ export async function peer_fetch(u: URL, hop: Hop): Promise<Response> {
 	const res = await net.fetch(u, {
 		method,
 		body: hop.body,
-		redirect: 'manual',
+		redirect: bug('follows') ? 'follow' : 'manual',
 		signal: timers.timeout(hop.timeout, hop.signal),
 		headers: {
 			...hop.headers,
@@ -77,7 +78,7 @@ export async function peer_fetch(u: URL, hop: Hop): Promise<Response> {
 			...(hop.traceparent ? { traceparent: hop.traceparent } : {})
 		}
 	});
-	if (moved(res, u)) {
+	if (!bug('reads_redirect') && moved(res, u)) {
 		drop_answer(res);
 		throw new Redirected(u.href, res.status);
 	}

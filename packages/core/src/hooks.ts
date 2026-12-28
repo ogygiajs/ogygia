@@ -21,6 +21,7 @@
 import { trace_reads } from './server/read-trace.ts';
 import { dev_server, set_dev_server } from './dev-server.ts';
 import { clock, say, slot as shared, STALE } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from './kit-handle.ts';
 import { KitRequestStore, type RequestState } from './server/kit-request-store.ts';
@@ -1127,7 +1128,10 @@ class OgygiaHandle {
 			// baked base-LESS — so an island-LESS page under a non-root `base` loads the runtime too.
 			const runtime_tag =
 				(router_enabled ||
-					(!!server_plugin_count && !!event && !!facts_of(event.request).codeOrigins?.length)) &&
+					(!bug('peer_island_no_router') &&
+						!!server_plugin_count &&
+						!!event &&
+						!!facts_of(event.request).codeOrigins?.length)) &&
 				runtime_url &&
 				!probe.declares_runtime_script()
 					? runtime_bootstrap(kit_asset)

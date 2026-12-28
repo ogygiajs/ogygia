@@ -10,6 +10,7 @@ import {
 } from '@ogygia/core/internal/instruments';
 import { DEV } from 'esm-env';
 import { buggify, random } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import {
 	ascii_lower,
 	attr_cuts,
@@ -382,6 +383,7 @@ async function render_one(
 	try {
 		return counted(await call_render(render, [el], ctx), 1);
 	} catch (thrown) {
+		if (bug('element_throw_escapes')) throw thrown;
 		return { ok: false, error: message_of(thrown) };
 	}
 }
@@ -525,7 +527,7 @@ function judge(el: RewriteElement, out: unknown, at: Target): Rendered | Failure
 				? `the browser may read its html differently from ogygia, ${failure.why}`
 				: `its html does not close everything it opens: ${failure.why}`
 		};
-	if (el.restored) {
+	if (!bug('marks_lost_silent') && el.restored) {
 		const lost = lost_mark(el.html, html, at.context.names(), at.form);
 		if (lost !== null) return { ok: false, code: 'rewrite_marks_lost', name, error: lost };
 	}
@@ -676,12 +678,15 @@ async function run_page(
 	try {
 		out = await page(before, ctx);
 	} catch (thrown) {
+		if (bug('page_throw_escapes')) throw thrown;
 		return page_failed(res, ctx, message_of(thrown), thrown);
 	}
 	if (ctx.signal.aborted) return;
 	if (typeof out !== 'string')
 		return page_failed(res, ctx, `page returned ${typeof out}, not a string`, null);
-	const lost = lost_mark(before, out, unit.context.names(), unit.form);
+	const lost = bug('page_marks_lost_silent')
+		? null
+		: lost_mark(before, out, unit.context.names(), unit.form);
 	if (lost !== null) return page_failed(res, ctx, `it lost ogygia's marks: ${lost}`, null);
 	unit.cur = out;
 	unit.changed = true;
