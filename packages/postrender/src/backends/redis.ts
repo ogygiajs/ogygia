@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 import { clock } from '@ogygia/machine';
+import { bug } from 'anumana/code';
 import type { Backend, BackendCaps, MetaStore, PageEntry, VaryEntry } from '../types.ts';
 import { defineBackend, expired, not_written } from './define.ts';
 
@@ -196,7 +197,13 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 			try {
 				const r = await run(
 					PUT_LUA,
-					[k_entry(key), k_id(opts.id), k_ids, k_idx, ...opts.tags.map(k_tag)],
+					[
+						k_entry(key),
+						k_id(opts.id),
+						k_ids,
+						k_idx,
+						...(bug('tag_set_first_dropped') ? opts.tags.slice(1) : opts.tags).map(k_tag)
+					],
 					[
 						JSON.stringify({ e: entry, id: opts.id, tags: opts.tags } satisfies Kept<E>),
 						String(ttl),
