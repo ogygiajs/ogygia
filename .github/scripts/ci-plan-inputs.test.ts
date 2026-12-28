@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -373,6 +373,25 @@ test('the vary tree rig runs in its own job whenever the formal rig runs, with n
 	assert.ok(needs_of('ci-ok').includes('formal-vary-tree-rig'));
 });
 
+test('the formal rig runs in six parts, the last walking each design at its own sizes alone, and every core server rig runs in some part', () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  formal-rig:\n');
+	const rig = yml.slice(at, yml.indexOf('\n  formal-vary-tree-rig:\n', at));
+	assert.ok(rig.includes('shard: [1, 2, 3, 4, 5, 6]'));
+	assert.ok(rig.includes('name: formal rig (chromium ${{ matrix.shard }}/6)'));
+	for (const row of rig.match(/OGYGIA_FORMAL_RIG_SHARD: .*/g) ?? [])
+		assert.equal(row, 'OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/6');
+	for (const row of rig.match(/matrix\.shard == \d+/g) ?? [])
+		assert.ok(Number(row.slice('matrix.shard == '.length)) < 6, `${row} is not the last part`);
+	const dir = new URL('../../packages/core/test/', import.meta.url);
+	const files = readdirSync(dir).filter(
+		(f) => /^formal-.*-(forks|apart)\.test\.ts$/.test(f) && !f.startsWith('formal-vary-tree-')
+	);
+	assert.ok(files.length > 20);
+	for (const file of files)
+		assert.ok(rig.includes(file), `${file} runs in some part of the formal rig`);
+});
+
 test("ExperimentFloor's walks, forks and walks told apart run beside the vary tree rig, every bug in some part, and never in the flags' check", () => {
 	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
 	const at = yml.indexOf('\n  formal-vary-tree-rig:\n');
@@ -423,7 +442,6 @@ test("the formal models and the runner's tests run in CI side by side, ci ok wai
 	}
 	assert.match(models, /run: \|\n\s+pnpm run formal\n/);
 	assert.ok(!models.includes('--filter=ogygia-internal-formal'));
-	assert.match(runner, /run: pnpm exec turbo run check --filter=ogygia-internal-formal\n/);
 	assert.ok(!runner.includes('pnpm run formal'));
 	// the pass is remembered only by a job that waits for both, and only when both passed
 	assert.ok(needs_of('formal-pass').includes('formal'));
@@ -435,6 +453,40 @@ test("the formal models and the runner's tests run in CI side by side, ci ok wai
 	for (const job of ['formal', 'formal-runner', 'formal-pass']) {
 		assert.ok(needs_of('ci-ok').includes(job), `ci ok waits for ${job}`);
 	}
+});
+
+test("the formal runner's tests run in four shards, each with a step and a test limit that end a stall by name", () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  formal-runner:\n');
+	assert.ok(at >= 0, 'e2e.yml has a formal-runner job');
+	const job = yml.slice(at, yml.indexOf('\n\n  #', at + 1));
+	const shards = /\n {8}shard: \[([^\]]*)\]\n/
+		.exec(job)?.[1]
+		?.split(',')
+		.map((s) => Number(s.trim()));
+	assert.deepEqual(shards, [1, 2, 3, 4], 'the shards are 1 to 4, each on a runner of its own');
+	const job_minutes = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(job)?.[1]);
+	const command = /\n {10}(node --test [^\n]*)\n/.exec(job)?.[1];
+	const step_minutes = /\n {8}timeout-minutes: (\d+)$/.exec(job)?.[1];
+	assert.ok(command && step_minutes, 'the tests run in a step of their own, with its own limit');
+	assert.match(
+		job,
+		/while sleep \d+; do [^\n]*ps -eo /,
+		'a heartbeat shows what the runner is doing while a file runs'
+	);
+	assert.ok(
+		command.includes(`--test-shard=\${{ matrix.shard }}/${shards!.length}`),
+		'each shard takes its part of the files'
+	);
+	assert.ok(command.includes('test/*.test.ts'), 'the shards split every test file');
+	const limit = /--test-timeout=(\d+)/.exec(command)?.[1];
+	assert.ok(limit, 'a test that never ends fails by its name');
+	assert.ok(Number(limit) / 60_000 < Number(step_minutes), 'a test limit ends before its step');
+	assert.ok(Number(step_minutes) < job_minutes, 'the step ends before the job');
+	assert.ok(job_minutes < 30, 'a job that stalls is cancelled well before the old 30 minute cap');
+	assert.ok(command.includes('--test-reporter=spec'), 'each file shows as it ends');
+	assert.ok(!job.includes('turbo run check'), 'a turbo task shows nothing until it ends');
+	assert.ok(needs_of('ci-ok').includes('formal-runner'));
 });
 
 test('the anumana models run in CI on Node 26 whenever check runs, and ci ok waits for them', () => {

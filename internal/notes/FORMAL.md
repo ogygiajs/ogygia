@@ -16,7 +16,7 @@ pnpm formal:write    # make the generated machine modules again, after a $machin
 pnpm lint            # includes the check that the generated modules match the code
 ```
 
-CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, a few minutes, so not in the root `pnpm check`; they never run every model again, which `pnpm formal` does just before them) in their own two jobs (`formal models` and `formal runner`, side by side and beside `check`; `formal pass` remembers the pass once both have passed), and the models job fails when
+CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, a few minutes, so not in the root `pnpm check`; they never run every model again, which `pnpm formal` does just before them) in their own jobs (`formal models`, and `formal runner` in four shards of the test files, each on a runner of its own, side by side and beside `check`; `formal pass` remembers the pass once all have passed). A runner shard ends a test that runs past 18 minutes by its name, and its step past 20, so a stall fails before the job's 25 minute cap, and the models job fails when
 the traces it wrote differ from the ones committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` runs the match check.
 
 ## What is where
@@ -469,8 +469,9 @@ where those fork see code that drops the visitor from the address or moves every
 walks run in `formal-rig`, and the code they drive (`kept-facts.ts`, `render-page.ts`, `hooks.ts`)
 is that job's input (ci-plan-inputs.ts `formal_rig_input`), so a pull request that changes it walks
 two visitors. Its forks and its walks told apart (`formal-kept-facts-forks.test.ts` and
-`formal-kept-facts-apart.test.ts`, together about 30 s) run in the `formal-rig` job's first part,
-beside the browser's, and are left out of every other run as theirs are.
+`formal-kept-facts-apart.test.ts`, together about 30 s) run in the `formal-rig` job (the forks in its
+first part, the walks told apart in its fourth), beside the browser's, and are left out of every
+other run as theirs are.
 
 The render cache's rig, RenderCache, runs in Node beside it and walks the real `cached_render`. Each
 call is the rig's own, with a signal and a report of its own, and its render waits at a gate the
@@ -486,7 +487,8 @@ render, whether its signal aborted, and what `render_cache_get` gives for every 
 (one session and none, two calls) walk in about 2 s on every pull request; three calls and two
 sessions are the `bug_sizes` of `unbounded` and `evicts_newest`. Its forks and its walks told apart
 (`formal-render-cache-forks.test.ts`, `formal-render-cache-apart.test.ts`, about 30 s, most of it
-drawing plans) run in the `formal-rig` job's first part with KeptFacts'.
+drawing plans) run in the `formal-rig` job (the forks in its first part with KeptFacts', the walks
+told apart in its fifth).
 
 The flags' rig, BatchAsk, runs in Node in the flags' own tests and walks a real session
 (`packages/flags/src/session.ts`): its batch machine per non-local adapter, its budget and its end.
@@ -613,7 +615,7 @@ only an end already past at its sizes (a page is fresh for one tick); postrender
 `test/fresh.test.ts` checks the function's grant at any age. Its walks (644,147 steps, minutes),
 its forks and its walks told apart
 (`formal-page-fresh.test.ts`, `formal-page-fresh-forks.test.ts`, `formal-page-fresh-apart.test.ts`)
-run in the `formal-rig` job's third part, not in postrender's `check`.
+run in the `formal-rig` job's fifth part, not in postrender's `check`.
 
 The tag index's rig, TagIndex, runs in Node beside StoredPage's: the code it walks is postrender's
 page lookup and write (`packages/postrender/src/postrender.ts`) through core's real handle, over
@@ -694,7 +696,7 @@ core said `state_after_answer`. A walk ends only after an answer (`rests`), so w
 recorded is always read. Its walks run in core's `check`, on every pull request. Its walks from
 where each bug forks and its walks told apart (`formal-cookie-carry-forks.test.ts`,
 `formal-cookie-carry-apart.test.ts`) walk in about a second, but drawing each planted bug's graph
-took them past two minutes on a CI runner, so they run in the `formal-rig` job's first part.
+took them past two minutes on a CI runner, so they run in the `formal-rig` job's fifth part.
 
 The request model's rigs, Vary, Verdict and View, run in core's `node` project too. Vary's walks the real
 owner registry (`packages/core/src/plugin/owners.ts`) and read set (`ReadSet.vary`,
@@ -1019,7 +1021,7 @@ shows), the POST out and the origin it went to, and each `federation_peer_*` war
 79,000 steps, 4.5 minutes) and its walks told apart (2 minutes) run in the federation's `check` on
 every pull request; its
 walks from where each bug forks (about 520,000 steps) are `formal-peer-mount-forks.test.ts`, run
-in `formal-rig` and left out of every other run, in all four of its parts, each every fourth walk:
+in `formal-rig` and left out of every other run, in all six of its parts, each every sixth walk:
 one planted bug's forks (`post_fails_over`'s, at two origins and a POST) are most of the steps, so
 a share of the bugs would leave one part with nearly all of them, and the code
 they drive (`peer.ts`, `mount.ts`, `serve.ts`) is that job's input.
@@ -1340,8 +1342,8 @@ project: they find code bugs. The walks from where each bug forks, at its sizes
 (`formal-region-wake-forks.test.ts`, about 11200 walks), and the walks that tell the code apart
 from each planted bug (`formal-region-wake-apart.test.ts`, the rig's `apart`, which check the rig
 itself, about 10400 walks) are too many for every pull request, so they run in Chromium only, in
-their own job (e2e.yml `formal-rig`, part of `ci ok` when it runs), in four parts side by side
-(`OGYGIA_FORMAL_RIG_SHARD`: each part takes every fourth planted bug, walks from where those fork
+their own job (e2e.yml `formal-rig`, part of `ci ok` when it runs), in six parts side by side
+(`OGYGIA_FORMAL_RIG_SHARD`: each part takes every sixth planted bug, walks from where those fork
 and tells those apart, so it draws each of their graphs once), after `check` (check takes the
 runners first, and the parts run whether it passed or not): nightly, and when the formal area or a
 rig changes, or the setup that renders their server markup (`.github/scripts/ci-plan-inputs.ts`
@@ -1379,8 +1381,7 @@ code does not restart on bytes stalls where the design reads. After each step it
 batch's promise settled, what the network holds, what each joined hole was answered and what each
 address shows. Its walks (well under a second) run in core's `node` project on every pull request;
 its forks and its walks told apart (`formal-batch-stream-forks.test.ts`,
-`formal-batch-stream-apart.test.ts`, about a second) run in the `formal-rig` job's first part with
-KeptFacts'. A write the server makes to its stream after it was cancelled or ended throws inside
+`formal-batch-stream-apart.test.ts`, about a second) run in the `formal-rig` job's first part. A write the server makes to its stream after it was cancelled or ended throws inside
 its own render map; a spy on the stream controllers' `enqueue` counts those throws (never the
 rig's own body's), and the rig compares the count with the design's `closed` and nothing else, so
 `late_enqueued` is seen. `LateDropped` and `ClosedDropped` are checked against plants: their flags
@@ -1541,8 +1542,9 @@ its timer and its wait (the rollover's backoff for its round), each island's ans
 on which build, or failed), each island's fallback reports since its ask (`on_entry_fallback`,
 with whether the move woke it) and the reloads said. A rest is no island waiting, so a walk goes
 on until what a step started shows in each island's answer. Its walks (half a minute) run in core's `node` project on every pull request; its
-forks and its walks told apart (`formal-island-code-load-forks.test.ts`,
-`formal-island-code-load-apart.test.ts`) run in the `formal-rig` job's first part with PageRetry's.
+forks (`formal-island-code-load-forks.test.ts`, every sixth planted bug a part, each bug its own
+test) run in every part of the `formal-rig` job, and its walks told apart
+(`formal-island-code-load-apart.test.ts`) in the first part with PageRetry's.
 It found two bugs, fixed in #3079 and planted since: `head_drops_read` (#3077), an island whose HEAD
 finds its file gone let the map go with a read another island had out, so that island's round read
 as an unreadable map; and `gone_target_fails` (#3078), a file the map named that a later deploy
