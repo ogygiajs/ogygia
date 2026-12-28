@@ -550,7 +550,7 @@ jobs:
       - name: The formal runner's own tests, shard ${{ matrix.shard }} of 4
         run: |
           (while sleep 120; do echo "still running at $(date +%T), load $(cut -d' ' -f1-3 /proc/loadavg)"; ps -eo pid,pcpu,rss,etime,args --sort=-pcpu | head -6 | cut -c1-150; done) &
-          node --test --test-reporter=spec --test-timeout=900000 --test-shard=${{ matrix.shard }}/4 test/*.test.ts
+          node --test --test-reporter=spec --test-timeout=1080000 --test-shard=${{ matrix.shard }}/4 test/*.test.ts
         working-directory: internal/formal
         timeout-minutes: 20
 

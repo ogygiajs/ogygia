@@ -16,7 +16,7 @@ pnpm formal:write    # make the generated machine modules again, after a $machin
 pnpm lint            # includes the check that the generated modules match the code
 ```
 
-CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, a few minutes, so not in the root `pnpm check`; they never run every model again, which `pnpm formal` does just before them) in their own jobs (`formal models`, and `formal runner` in four shards of the test files, each on a runner of its own, side by side and beside `check`; `formal pass` remembers the pass once all have passed). A runner shard ends a test that runs past 15 minutes by its name, and its step past 20, so a stall fails before the job's 25 minute cap, and the models job fails when
+CI runs `pnpm formal` and the runner's own tests (`pnpm --filter ogygia-internal-formal check`, a few minutes, so not in the root `pnpm check`; they never run every model again, which `pnpm formal` does just before them) in their own jobs (`formal models`, and `formal runner` in four shards of the test files, each on a runner of its own, side by side and beside `check`; `formal pass` remembers the pass once all have passed). A runner shard ends a test that runs past 18 minutes by its name, and its step past 20, so a stall fails before the job's 25 minute cap, and the models job fails when
 the traces it wrote differ from the ones committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` runs the match check.
 
 ## What is where
