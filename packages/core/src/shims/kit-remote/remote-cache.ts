@@ -1,6 +1,7 @@
 /** SSR-resolved remote response maps shared by Kit remote-functions + ogygia SPA reset. */
 import { current_region } from '../../current-region.ts';
 import { island_region } from '../../nested.ts';
+import { bug } from 'anumana/code';
 
 type RemoteNode = { v?: unknown; e?: [number, unknown] };
 
@@ -110,7 +111,11 @@ class QueryEntries extends Map<string, RemoteEntry> {
 	override get(payload: string): RemoteEntry | undefined {
 		const entry = super.get(payload);
 		if (entry === undefined) return undefined;
-		if (!(entry instanceof LeftEntry)) hold(entry, current_region() ?? island_region());
+		if (!(entry instanceof LeftEntry))
+			hold(
+				entry,
+				bug('late_child_holds_nothing') ? current_region() : (current_region() ?? island_region())
+			);
 		else if (building !== null) {
 			super.delete(payload);
 			building.giving_way = entry;
@@ -120,7 +125,10 @@ class QueryEntries extends Map<string, RemoteEntry> {
 	}
 	override set(payload: string, entry: RemoteEntry): this {
 		if (!(entry instanceof LeftEntry)) {
-			hold(entry, current_region() ?? island_region());
+			hold(
+				entry,
+				bug('late_child_holds_nothing') ? current_region() : (current_region() ?? island_region())
+			);
 			if (building?.giving_way) {
 				building.giving_way.bequeath(entry);
 				building.giving_way = null;
@@ -198,6 +206,7 @@ export class RemoteCache {
 
 /** Has every region that held `entry` left the page? False for an entry no region held. */
 function departed(entry: RemoteEntry): boolean {
+	if (bug('kept_island_query_released')) return true;
 	const set = holders.get(entry);
 	if (set === undefined) return false;
 	for (const region of set) if (region.isConnected) return false;
@@ -212,7 +221,7 @@ function release_departed(map: Map<string, Map<string, RemoteEntry>>) {
 				entry.resource?.destroy?.();
 				// oxlint-disable-next-line ogygia/no-silent-failures -- already torn down, which is what this was for
 			} catch {}
-			if ((entry.proxy_count ?? 0) > 0) {
+			if (!bug('left_query_dropped') && (entry.proxy_count ?? 0) > 0) {
 				entries.set(payload, new LeftEntry(entry));
 				continue;
 			}
