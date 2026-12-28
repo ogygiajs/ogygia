@@ -2,12 +2,15 @@
 // navigation only the entries every holder left behind are destroyed; a kept island's keep running,
 // and one no island held is Kit's to keep (its own references decide).
 import { afterEach, describe, expect, it } from 'vitest';
+import { render } from 'svelte/server';
 import {
 	new_reader,
 	remote_cache,
 	release_remote_instances
 } from '../src/shims/kit-remote/remote-cache.ts';
 import { set_current_region } from '../src/current-region.ts';
+import { nested_context } from '../src/nested.ts';
+import QueryReader from './_fixtures/QueryReader.svelte';
 
 // (the cache's own entry shape: Kit's resource and its destroy may be missing)
 type Entry = { resource?: { destroy?: () => void } };
@@ -96,6 +99,19 @@ describe('remote query entries are held by the islands that read them', () => {
 		gone.isConnected = false;
 		release_remote_instances();
 		expect(destroyed).toEqual([]);
+	});
+
+	it('a kept island that reads a query only from a child it mounts later still holds it (#853)', () => {
+		const destroyed: string[] = [];
+		const gone = region();
+		const kept = region();
+		hydrating(gone, () => kit_insert(remote_cache.live_query_map, 'clock', '', destroyed));
+		// (no hydrate is running: the kept island's context is all that names it; a render runs when its body is read)
+		expect(render(QueryReader, { context: nested_context(null, kept) }).body).toContain('reads');
+		gone.isConnected = false;
+		release_remote_instances();
+		expect(destroyed).toEqual([]);
+		expect(remote_cache.live_query_map.get('clock')?.has('')).toBe(true);
 	});
 
 	it('an entry no island held while hydrating is left to Kit', () => {
