@@ -1541,8 +1541,9 @@ its timer and its wait (the rollover's backoff for its round), each island's ans
 on which build, or failed), each island's fallback reports since its ask (`on_entry_fallback`,
 with whether the move woke it) and the reloads said. A rest is no island waiting, so a walk goes
 on until what a step started shows in each island's answer. Its walks (half a minute) run in core's `node` project on every pull request; its
-forks and its walks told apart (`formal-island-code-load-forks.test.ts`,
-`formal-island-code-load-apart.test.ts`) run in the `formal-rig` job's first part with PageRetry's.
+forks (`formal-island-code-load-forks.test.ts`, every fourth planted bug a part, each bug its own
+test) run in every part of the `formal-rig` job, and its walks told apart
+(`formal-island-code-load-apart.test.ts`) in the first part with PageRetry's.
 It found two bugs, fixed in #3079 and planted since: `head_drops_read` (#3077), an island whose HEAD
 finds its file gone let the map go with a read another island had out, so that island's round read
 as an unreadable map; and `gone_target_fails` (#3078), a file the map named that a later deploy

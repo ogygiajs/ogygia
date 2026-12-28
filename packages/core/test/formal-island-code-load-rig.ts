@@ -29,7 +29,7 @@ import { vi } from 'vitest';
 import { backoffAfter } from '@ogygia/machine';
 import type { Policy } from '@ogygia/machine';
 
-export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
+export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan, told_in_part } =
 	await import('../../../internal/formal/src/rigs.ts');
 
 export const NAME = 'IslandCodeLoad';
