@@ -447,23 +447,25 @@ test("the formal runner's tests run in four shards, each with a step and a test 
 		.map((s) => Number(s.trim()));
 	assert.deepEqual(shards, [1, 2, 3, 4], 'the shards are 1 to 4, each on a runner of its own');
 	const job_minutes = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(job)?.[1]);
-	const tests =
-		/\n {8}run: (node --test [^\n]*)\n(?: {8}working-directory: internal\/formal\n)? {8}timeout-minutes: (\d+)$/.exec(
-			job
-		);
-	assert.ok(tests, 'the tests run in a step of their own, with its own limit');
-	const [, command, step_minutes] = tests;
+	const command = /\n {10}(node --test [^\n]*)\n/.exec(job)?.[1];
+	const step_minutes = /\n {8}timeout-minutes: (\d+)$/.exec(job)?.[1];
+	assert.ok(command && step_minutes, 'the tests run in a step of their own, with its own limit');
+	assert.match(
+		job,
+		/\n {10}ps -eo [^\n]*\n/,
+		'a heartbeat shows what the runner is doing while a file runs'
+	);
 	assert.ok(
-		command!.includes(`--test-shard=\${{ matrix.shard }}/${shards!.length}`),
+		command.includes(`--test-shard=\${{ matrix.shard }}/${shards!.length}`),
 		'each shard takes its part of the files'
 	);
-	assert.ok(command!.includes('test/*.test.ts'), 'the shards split every test file');
-	const limit = /--test-timeout=(\d+)/.exec(command!)?.[1];
+	assert.ok(command.includes('test/*.test.ts'), 'the shards split every test file');
+	const limit = /--test-timeout=(\d+)/.exec(command)?.[1];
 	assert.ok(limit, 'a test that never ends fails by its name');
 	assert.ok(Number(limit) / 60_000 < Number(step_minutes), 'a test limit ends before its step');
 	assert.ok(Number(step_minutes) < job_minutes, 'the step ends before the job');
 	assert.ok(job_minutes < 30, 'a job that stalls is cancelled well before the old 30 minute cap');
-	assert.ok(command!.includes('--test-reporter=spec'), 'each file shows as it ends');
+	assert.ok(command.includes('--test-reporter=spec'), 'each file shows as it ends');
 	assert.ok(!job.includes('turbo run check'), 'a turbo task shows nothing until it ends');
 	assert.ok(needs_of('ci-ok').includes('formal-runner'));
 });
