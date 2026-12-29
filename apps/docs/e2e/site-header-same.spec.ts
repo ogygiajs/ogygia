@@ -53,6 +53,25 @@ async function header_shape(
 	goto_options?: Parameters<Page['goto']>[1]
 ): Promise<string> {
 	await page.goto(`${base}${path}`, goto_options);
+	// @why the header's regions waking is the proof the page is not about to reload itself: the dev runtime reloads a tab whose islands failed to import, and that reload aborts the next goto (test: apps/docs/e2e/site-header-same.spec.ts › a page that reloads itself after it loads (the dev stale-dependency reload) does not break the next page)
+	await expect(
+		page.locator('.site-nav ogygia-region:not([data-hydrated])'),
+		`the header's regions on ${path} are awake`
+	).toHaveCount(0);
+	await expect(
+		page.locator('.site-nav ogygia-region[data-hydrated] .og-theme-toggle')
+	).toBeVisible();
+	// @why the links' width is the web font's: its fallback is 7 px narrower, and the font can land after the load event (test: apps/docs/e2e/site-header-same.spec.ts › its web fonts arriving after the page has loaded do not change what is read)
+	await page.evaluate(async () => {
+		for (const el of document.querySelectorAll('.site-nav a, .site-nav .site-brand-word')) {
+			const css = getComputedStyle(el);
+			await document.fonts.load(
+				`${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`,
+				el.textContent ?? ''
+			);
+		}
+		await document.fonts.ready;
+	});
 	const cells = await page
 		.locator('.site-nav .site-cell')
 		.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
