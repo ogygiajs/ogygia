@@ -21,8 +21,11 @@ FailsOnlyWhenHurt(failed, hurt) == failed => hurt
 
 \* The client islands docs, of a file whose own import failed: "and the browser keeps that failure
 \* until the page reloads", said "once per page". The loader: "A retry whose own file came and
-\* still failed is a dependency's failure, which no URL fixes".
-ReloadOnlyWhenBroken(said, broken) == said > 0 => broken
+\* still failed is a dependency's failure, which no URL fixes". And the islands docs: "After a
+\* deploy, ogygia retries with the current build's file before it reports this": a reload is said
+\* only for a file no recovery loads, so never while no island has given up (`early`): a page told
+\* to reload for an island that then woke spends its one message on nothing.
+ReloadOnlyWhenBroken(said, broken, early) == said > 0 => broken /\ ~early
 ReloadSaidOnce(said) == said <= 1
 
 \* The loader, of `retry_url`: "with its retry mark: a URL the module map has not seen." A retry

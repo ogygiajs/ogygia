@@ -1,16 +1,20 @@
-// A clear by tag on the backend Valkey and Upstash share (src/backends/redis.ts) reaches exactly the
-// pages whose stored copy carries that tag (#3086), over the in-memory server (test/redis-fake.ts).
+// A clear on the backend Valkey and Upstash share (src/backends/redis.ts) reaches exactly the pages
+// it names: by tag, those whose stored copy carries that tag (#3086); by id prefix, every page
+// stored under it (#3276). Over the in-memory server (test/redis-fake.ts).
 import { expect, it } from 'vitest';
-import { redis_backend } from '../src/backends/redis.ts';
+import { EVICT_SETS_LUA, redis_backend, type RunScript } from '../src/backends/redis.ts';
 import type { Backend, PageEntry, VaryEntry } from '../src/types.ts';
 import { redisFake } from './redis-fake.ts';
 
-function setup(): { b: Backend<PageEntry>; later: (ms: number) => void } {
+function setup(wrap: (run: RunScript) => RunScript = (run) => run): {
+	b: Backend<PageEntry>;
+	later: (ms: number) => void;
+} {
 	let t = Date.UTC(2026, 0, 1);
 	const fake = redisFake(() => t);
 	const b = redis_backend<PageEntry>({
 		name: 'test valkey',
-		run: fake.run,
+		run: wrap(fake.run),
 		caps: {
 			ttl: 'native',
 			atomicCompare: true,
@@ -79,5 +83,37 @@ it('a clear by id on Valkey and Upstash still clears every copy filed under the 
 	const { b } = setup();
 	await put(b, '/a/', ['t']);
 	expect(await b.evict({ ids: ['/a/'] })).toEqual(['/a/']);
+	expect(await b.get('k/a/')).toBeNull();
+});
+
+/** A backend whose next id evict lets one put of `id` land right after the evict script runs. */
+function put_lands_mid_evict(id: string): Backend<PageEntry> {
+	let armed = true;
+	const { b } = setup((run) => async (script, keys, args) => {
+		const out = await run(script, keys, args);
+		if (script === EVICT_SETS_LUA && armed && keys.some((k) => k.endsWith(`i:${id}`))) {
+			armed = false;
+			await put(b, id, []);
+		}
+		return out;
+	});
+	return b;
+}
+
+it('a put that lands while its id is evicted stays clearable by prefix', async () => {
+	const b = put_lands_mid_evict('/a/');
+	await put(b, '/a/', []);
+	expect(await b.evict({ ids: ['/a/'] })).toEqual(['/a/']);
+	expect(await b.get('k/a/')).not.toBeNull();
+	expect(await b.evict({ idPrefix: '/' })).toEqual(['/a/']);
+	expect(await b.get('k/a/')).toBeNull();
+});
+
+it('a put that lands while a prefix evict clears its id stays clearable by prefix', async () => {
+	const b = put_lands_mid_evict('/a/');
+	await put(b, '/a/', []);
+	expect(await b.evict({ idPrefix: '/' })).toEqual(['/a/']);
+	expect(await b.get('k/a/')).not.toBeNull();
+	expect(await b.evict({ idPrefix: '/' })).toEqual(['/a/']);
 	expect(await b.get('k/a/')).toBeNull();
 });

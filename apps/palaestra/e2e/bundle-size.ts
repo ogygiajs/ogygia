@@ -187,13 +187,13 @@ const PROFILES: Array<{
 		name: 'Deferred regions',
 		blurb: 'server-rendered holes',
 		marks: { complete: true, hydrate: ['load'], defer: ['load'], forms: false },
-		budget: 34_300
+		budget: 34_400
 	},
 	{
 		name: 'Frozen regions',
 		blurb: 'lakes',
 		marks: { complete: true, hydrate: ['none'], lakes: true, forms: false },
-		budget: 31_500
+		budget: 31_600
 	},
 	{
 		name: 'Live regions',

@@ -1445,12 +1445,6 @@
 			"name": "fails at once while offline, with the clock stopped and no timer left waiting, asking no map, so the wake hears it offline"
 		},
 		{
-			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > throw:1",
-			"reason": "not a build's identity, and its own file is what failed: there is no other file to try; proved: a retry of the very file that failed turns this test red",
-			"test": "packages/core/test/browser/entry-locations.test.ts",
-			"name": "not a build’s identity (the dev server’s module): itself, and its failure stands"
-		},
-		{
 			"site": "packages/core/src/runtime/entry-locations.ts > recover_entry > throw:0",
 			"reason": "a recovery that finds no other file: proved: no recovery at all turns entry-location-fallback.test.ts red, and a retry of the very file that failed turns this test red",
 			"test": "packages/core/test/browser/entry-location-head-dropped.test.ts",
@@ -1763,6 +1757,12 @@
 			"name": "the location 404s: the island wakes on the current build’s file"
 		},
 		{
+			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > .catch:1",
+			"reason": "an island's recovery that gave up while its file's dependency failed: the page says it needs a reload only then; proved: the .catch(gave_up) removed turns the test red (the page said 0 reloads, the design 1)",
+			"test": "packages/core/test/formal-island-code-load.test.ts",
+			"name": "the real loading of an island’s code takes every step of the design IslandCodeLoad at the rig’s sizes, compared with the design after each"
+		},
+		{
 			"site": "packages/core/src/runtime/entry-locations.ts > import_entry > catch:0",
 			"reason": "an identity on an origin the page loads no code from: no app the sim generates writes one; proved: the refusal skipped turns the test red",
 			"test": "packages/core/test/browser/code-origins.test.ts",
@@ -1871,16 +1871,22 @@
 			"name": "a promise that rejects streams as a failure, with its error, never as a value"
 		},
 		{
+			"site": "packages/core/src/runtime/entry-locations.ts > gave_up > throw:0",
+			"reason": "the failure an island's recovery gave up on stands for the wake to hear, after the page said it needs a reload; proved: the throw made a return of nothing turns the test red (island 1 woke, the design's failed), and the reload said removed turns it red too",
+			"test": "packages/core/test/formal-island-code-load.test.ts",
+			"name": "the real loading of an island’s code takes every step of the design IslandCodeLoad at the rig’s sizes, compared with the design after each"
+		},
+		{
 			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > catch:0",
 			"reason": "a location on an origin the page loads no code from, handed in for a known identity: no app the sim generates writes one: proved: the refusal thrown instead of rejected turns the test red",
 			"test": "packages/core/test/browser/code-origins.test.ts",
 			"name": "handed in as the location of a known identity: refused as a rejection, never thrown"
 		},
 		{
-			"site": "packages/core/src/runtime/entry-locations.ts > load_entry > reject:0",
-			"reason": "a recovery whose current file fails too: proved: dropping the failure's report turns the test red",
+			"site": "packages/core/src/runtime/entry-locations.ts > recovered > reject:0",
+			"reason": "the identity asked for once after a location that failed, for an identity that is not a build's, and that fails too; proved: dropping the failure's report turns the test red, and so does dropping the success's report (the other test)",
 			"test": "packages/core/test/browser/entry-locations.test.ts",
-			"name": "recovered, and not: each once, with the identity and the location that failed"
+			"name": "not a build’s identity, its location and itself both failing: the failure stands, and the report says it did not recover"
 		},
 		{
 			"site": "packages/core/src/policies.ts > (module) > policy:9",
@@ -8748,9 +8754,9 @@
 		},
 		{
 			"site": "packages/core/src/server/vary-store.ts > Store > evict > throw:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"reason": "a refused backend evict is doubted, then rejects with the backend's own error: proved by hand: the rethrow removed turns the test red (the evict rejects with a TypeError instead)",
 			"test": "packages/core/test/vary-store.test.ts",
-			"name": "an evict whose mark write fails rejects after evicting"
+			"name": "an evict the backend refused rejects with the backend’s own error, and leaves no unhandled rejection"
 		},
 		{
 			"site": "packages/core/src/server/vary-store.ts > Store > get > abort:0",
@@ -9189,6 +9195,78 @@
 			"reason": "a prerendered route that reads flags fails its transform; proved: the throw removed turns the test red, twice",
 			"test": "packages/flags/test/dev-checks.test.ts",
 			"name": "a prerendered route that reads flags fails its transform with flags_read_while_prerendering"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > evict > timer:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a GET after a clear is not served the page from before it while that page’s take-back is still out past its ticket’s end"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > evict > stale:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose mark read hangs is given up at its deadline, and sends the backend no evict"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > evict > .catch:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the .catch handler made to rethrow turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "a GET after an evict the backend refused is not served the page from before it, and a render after it is stored and served (#3200)"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > evict > stale:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the STALE check never true turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose backend call never answers settles within 2 s, and a GET after it is not served the page from before it (#3200, #3202)"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > evict > throw:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose mark read hangs is given up at its deadline, and sends the backend no evict"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > evict > throw:2",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose mark write fails rejects after evicting"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > mark_running > stale:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the $await's STALE check never true turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose mark write hangs is given up at its deadline, and sends the backend no evict"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > send_evict > reject:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict the backend refused rejects with the backend’s own error, and leaves no unhandled rejection"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > mark_done > stale:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the $await's STALE check never true turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose backend answered but whose mark read after it hangs rejects at its deadline, saying the mark was not answered"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > mark_done > stale:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the $await's STALE check never true turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose backend answered but whose done mark write hangs rejects at its deadline, saying the mark was not answered"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > write_evict_mark > stale:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the $await's STALE check never true turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose mark write is refused as its deadline comes tries it no more, and sends the backend no evict"
+		},
+		{
+			"site": "packages/core/src/policies.ts > (module) > policy:10",
+			"reason": "a vary store's backend evict is given up at its deadline (vary_evict, 2 s): proved by hand: a deadline of 60 s turns the test red",
+			"test": "packages/core/test/vary-store.test.ts",
+			"name": "an evict whose backend call never answers settles within 2 s, and a GET after it is not served the page from before it (#3200, #3202)"
 		}
 	],
 	"impossible": [
@@ -9545,6 +9623,14 @@
 		{
 			"site": "packages/flags/src/session.ts > Session > members > stale:0",
 			"why": "both callers (#decide_own and #recompute in instance.ts) await the session's members load only to order their work after it, and drop its value: a STALE in place of the incomplete load reads the same"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > evict > stale:2",
+			"why": "the operand `ran === STALE` is only reached once `ids === STALE` was false, and `ids` is STALE whenever `ran` is (the ternary above), so it is never true there; it stays to tell the compiler `ran` is a `Running` below"
+		},
+		{
+			"site": "packages/core/src/server/vary-store.ts > Store > mark_running > stale:0",
+			"why": "the mark read's task is STALE only once `io` closed, and the write's task on it just below is then STALE as well, so with the first check never true the same STALE is returned at the second"
 		}
 	],
 	"baseline": [
