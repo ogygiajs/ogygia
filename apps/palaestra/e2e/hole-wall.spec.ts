@@ -8,7 +8,7 @@
 // switched by the `og-auth-wall` cookie.
 //
 //   pnpm exec playwright test hole-wall
-import { test, check, sleep, while_open } from '@ogygia/tooling/e2e';
+import { test, check, sleep, while_open, test_fetch } from '@ogygia/tooling/e2e';
 
 const HOLE_REQUEST_RE = /\/__ogygia__\?/;
 
@@ -86,7 +86,7 @@ for (const [mode, param, value, deny] of [
 			while_open(async (route) => {
 				const url = new URL(route.request().url());
 				url.searchParams.set(param, value);
-				const res = await route.fetch({ url: url.href });
+				const res = await test_fetch(route, { url: url.href });
 				const h = res.headers();
 				answers.push({
 					status: res.status(),

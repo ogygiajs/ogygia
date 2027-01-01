@@ -5,7 +5,7 @@
 // a handler quietly; these tests pin what Playwright throws, so a new wording turns them red.
 // Usage: pnpm exec playwright test route-gone
 import type { Browser, Request, Route } from '@playwright/test';
-import { expect, test, while_open } from '@ogygia/tooling/e2e';
+import { expect, test, while_open, test_fetch } from '@ogygia/tooling/e2e';
 import { ROUTE_GONE_RE } from '@ogygia/tooling/e2e/re.ts';
 
 type Handler = (route: Route, request: Request) => Promise<unknown>;
@@ -23,7 +23,7 @@ async function closed_mid_read(
 	const closed = Promise.withResolvers<void>();
 	const ended = Promise.withResolvers<PromiseSettledResult<unknown>>();
 	const handler = wrap(async (route) => {
-		const response = await route.fetch();
+		const response = await test_fetch(route);
 		fetched.resolve();
 		await closed.promise;
 		return route.fulfill({ response, body: await response.text() });

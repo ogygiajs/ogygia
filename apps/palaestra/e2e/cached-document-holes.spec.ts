@@ -8,7 +8,7 @@
 // The spec signs expired capabilities itself with the palaestra's OGYGIA_SECRET, exactly as the
 // handle would have minted them hours or days ago.
 import fs from 'node:fs';
-import { test, check, while_open } from '@ogygia/tooling/e2e';
+import { test, check, while_open, test_fetch } from '@ogygia/tooling/e2e';
 import { AMP_ENTITY_G_RE, ENDPOINT_ATTR_RE } from '@ogygia/tooling/e2e/re.ts';
 import { derive_mac_key, Hmac } from '../../../packages/core/dist/server/hmac.js';
 import { capability } from '../../../packages/machine/dist/index.js';
@@ -175,7 +175,7 @@ test.describe('holes outlive a CDN-cached document', () => {
 		await page.route(
 			`${baseURL}/server`,
 			while_open(async (route) => {
-				const res = await route.fetch();
+				const res = await test_fetch(route);
 				const served = await res.text();
 				const m = served.match(ENDPOINT_ATTR_RE);
 				if (!m) throw new Error('/server names no hole endpoint');

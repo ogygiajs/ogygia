@@ -33,6 +33,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
+import { test_fetch } from '@ogygia/tooling/e2e/routes.ts';
 import { rolldown, type OutputChunk, type Plugin } from 'rolldown';
 import { dedent } from 'ogygia/plugin/utils';
 import type { RuntimeMarks } from '../../../packages/compiler/dist/link/runtime-entry.js';
@@ -563,7 +564,7 @@ async function measure_page(
 		});
 		let html = '';
 		await page.route(url, async (route) => {
-			const res = await route.fetch();
+			const res = await test_fetch(route);
 			html = without_speculation_rules(await res.text());
 			await route.fulfill({ response: res, body: html });
 		});

@@ -6,7 +6,7 @@
 //
 //   pnpm exec playwright test early-code
 import type { Page, Route } from '@playwright/test';
-import { test, check } from '@ogygia/tooling/e2e';
+import { test, check, test_fetch } from '@ogygia/tooling/e2e';
 import { downloads, hear_downloads } from '@ogygia/tooling/e2e/downloads.ts';
 
 const RUNTIME_RE = /\/og-runtime[^/]*\.js(?:\?|$)/;
@@ -87,7 +87,7 @@ test.describe('the early start of the load wake’s code', () => {
 
 	test('old markup (no early start in it): the islands wake as before', async ({ page }) => {
 		await page.route('**/lcp/text', async (route) => {
-			const res = await route.fetch();
+			const res = await test_fetch(route);
 			const html = await res.text();
 			check('the served page carried the early start', EARLY_BLOCK_RE.test(html));
 			await route.fulfill({ response: res, body: html.replace(EARLY_BLOCK_RE, '') });
@@ -118,7 +118,7 @@ test.describe('the early start of the load wake’s code', () => {
 		page
 	}) => {
 		await page.route('**/lcp/text', async (route) => {
-			const res = await route.fetch();
+			const res = await test_fetch(route);
 			const html = (await res.text()).replace(
 				/<body[^>]*>/,
 				(b) =>
