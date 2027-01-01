@@ -13,16 +13,11 @@ import * as devalue from 'devalue';
 import { dedent } from '@ogygia/core/contract';
 import {
 	clientBuildWillSkip,
-	kit_shared_server,
 	resolve_kit_paths,
 	running_kit,
 	route_reader
 } from '../../src/kit.ts';
-import {
-	KIT_PATCHES,
-	KIT_PUBLIC_ENV_CLIENT_RE,
-	kit_public_env_module
-} from '../../src/kit-patches.ts';
+import { KIT_PATCHES, KIT_PUBLIC_ENV_CLIENT_RE, kit_env_path } from '../../src/kit-patches.ts';
 import { node_fs } from '../../src/fs.ts';
 import { APP_DIR, KitApp, OUT_DIR } from '../../../core/test/canary/kit-app.ts';
 import { broke, KITS, type Internal } from '../../../core/test/canary/upstream.ts';
@@ -58,7 +53,7 @@ const ASSETS: Internal = {
 };
 const CONFIG: Internal = {
 	upstream:
-		"SvelteKit's config options (`files.routes`, `outDir`, `appDir`, `inlineStyleThreshold`, `paths.base`, `version.name`)",
+		"SvelteKit's config options (`files.routes`, `outDir`, `appDir`, `inlineStyleThreshold`, `paths.base`)",
 	used_by: [
 		'packages/compiler/src/vite/kit-dirs.ts (load_kit_config, kit_identity)',
 		'packages/compiler/src/vite/index.ts (`__SVELTEKIT_APP_DIR__`)'
@@ -74,17 +69,15 @@ const PATCHES: Internal = {
 };
 const PUBLIC_ENV: Internal = {
 	upstream:
-		"SvelteKit's rendered public env (Kit 3's `rendered_env`; Kit 2's `public_env`, or `rendered_env` under explicit env variables: what its payload sends as `env`)",
+		"SvelteKit's `<app dir>/env.js` (its `get_public_env`: the public env its payload sends as `env`)",
 	used_by: [
-		'packages/compiler/src/kit-patches.ts (kit_public_env_module)',
-		'packages/compiler/src/kit.ts (kit_shared_server)',
-		'packages/core/src/server/env-seed.ts (env_seed_script)'
+		'packages/compiler/src/kit-patches.ts (kit_env_path)',
+		'packages/core/src/runtime/env-need.ts (the loader)'
 	],
 	issue: 2177
 };
 
 const KIT_DIRS = path.join(import.meta.dirname, '../../src/vite/kit-dirs.ts');
-const DEVALUE_TEXT = path.join(import.meta.dirname, '../../../core/src/server/devalue-text.ts');
 
 /** The CSS a page links, read back from the build's client output. */
 function linked_css(app: KitApp, html: string): string {
@@ -147,38 +140,16 @@ function with_public_env(app: KitApp, explicit = app.major >= 3): KitApp {
 			`
 		);
 	}
-	fs.writeFileSync(
-		path.join(app.dir, 'src/lib/kit-env.js'),
-		kit_public_env_module(
-			app.major,
-			'canary-build',
-			kit_shared_server(running_kit(app.dir, []))?.file ?? null
-		)
-	);
-	app.export_from('kit_public_env', './kit-env.js');
-	app.export_from('kit_env_build', './kit-env.js');
-	app.export_from('devalue_text', DEVALUE_TEXT);
-	fs.mkdirSync(path.join(app.dir, 'src/pages/env-channel'), { recursive: true });
-	fs.writeFileSync(
-		path.join(app.dir, 'src/pages/env-channel/+server.js'),
-		dedent`
-			import { devalue_text, kit_env_build, kit_public_env } from '$lib/ogygia';
-			export const GET = () => {
-				const env = kit_public_env();
-				return Response.json({ env, channel: devalue_text({ build: kit_env_build(), env }, {}) });
-			};
-		`
-	);
 	return app;
 }
 
-/** ogygia's server module as the app's Kit serves it: Kit's rendered env, and the channel text
- *  core's env seed writes from it (server/env-seed.ts). */
-async function ogygia_env(app: KitApp): Promise<{ env: Record<string, unknown>; channel: string }> {
-	return (await fetch(new URL('/env-channel', app.url))).json() as Promise<{
-		env: Record<string, unknown>;
-		channel: string;
-	}>;
+/** The env Kit's `<app dir>/env.js` exports, as the app's Kit serves it. */
+async function served_env_js(app: KitApp): Promise<{ text: string; env: Record<string, unknown> }> {
+	const text = await app.text(kit_env_path('', APP_DIR));
+	const body = /^export const env\s*=\s*([^]*?);?\s*$/.exec(text.trim())?.[1];
+	expect(body, broke(PUBLIC_ENV, `env.js exports no \`env\`:\n${text}`)).toBeDefined();
+	// oxlint-disable-next-line typescript/no-implied-eval -- Kit's env.js is a JS literal (JSON, or devalue's uneval)
+	return { text, env: (new Function(`return (${body});`) as () => Record<string, unknown>)() };
 }
 
 /** The browser text Kit's Vite plugin loads for its virtual module `id` in a build: its own `load`,
@@ -262,22 +233,18 @@ async function payload_env(app: KitApp): Promise<string | undefined> {
 	return /\benv:\s*(\{[^}]*\})/.exec(html)?.[1];
 }
 
-/** ogygia's server module renders the env Kit sends in a csr=true page's payload, and neither holds
- *  a private or static variable. */
-async function expect_ogygia_env_is_kit_env(app: KitApp): Promise<void> {
+/** Kit's env.js exports the env Kit sends in a csr=true page's payload, and neither holds a private
+ *  or static variable. */
+async function expect_env_js_is_kit_env(app: KitApp): Promise<void> {
 	const payload = await payload_env(app);
 	expect(payload, broke(PUBLIC_ENV, 'Kit sends no env in its payload')).toBeDefined();
 	expect_no_private_or_static(payload);
 	// oxlint-disable-next-line typescript/no-implied-eval -- Kit's payload env is a JS literal (JSON on Kit 2, devalue's uneval under explicit env)
 	const sent = (new Function(`return (${payload});`) as () => Record<string, unknown>)();
 	expect(sent).toMatchObject({ PUBLIC_REGION: REGION_DEFAULT });
-	const { env, channel } = await ogygia_env(app);
-	expect_no_private_or_static(channel);
-	expect(
-		env,
-		broke(PUBLIC_ENV, "ogygia's server module renders another env than Kit sends")
-	).toEqual(sent);
-	expect(devalue.parse(channel)).toEqual({ build: 'canary-build', env: sent });
+	const { text, env } = await served_env_js(app);
+	expect_no_private_or_static(text);
+	expect(env, broke(PUBLIC_ENV, "Kit's env.js exports another env than Kit sends")).toEqual(sent);
 }
 
 describe.each(Object.entries(KITS))('%s', (_, root) => {
@@ -290,12 +257,12 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 			await expect_patches_apply(app, 'dev');
 		});
 
-		it("ogygia's server module renders the env Kit sends in a csr=true page's payload", async () => {
-			await expect_ogygia_env_is_kit_env(app);
+		it("serves at its app's env.js the env it sends in a csr=true page's payload", async () => {
+			await expect_env_js_is_kit_env(app);
 		});
 
 		it.skipIf(app.major < 3)(
-			"sends its rendered public env in a csr=true page's payload, as the server's channel does",
+			"sends its rendered public env in a csr=true page's payload",
 			async () => {
 				const env = await payload_env(app);
 				expect_no_private_or_static(env);
@@ -345,12 +312,12 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 			await expect_patches_apply(app, 'build');
 		});
 
-		it("ogygia's server module renders the env Kit sends in a csr=true page's payload (build)", async () => {
-			await expect_ogygia_env_is_kit_env(app);
+		it("serves at its app's env.js the env it sends in a csr=true page's payload (build)", async () => {
+			await expect_env_js_is_kit_env(app);
 		});
 
 		it.skipIf(app.major < 3)(
-			"sends its server module's rendered_env as a csr=true page's payload env",
+			"sends its rendered_env as a csr=true page's payload env",
 			async () => {
 				const rendered = JSON.parse(
 					await app.node(`
@@ -392,7 +359,7 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 			).toMatch(/outline:\s*3px dotted/);
 		});
 
-		it("honours files.routes, outDir, appDir and a zero inlineStyleThreshold, as the compiler reads them, and Kit's resolved paths.base and version.name as its identity reads them", async () => {
+		it("honours files.routes, outDir, appDir and a zero inlineStyleThreshold, as the compiler reads them, and Kit's resolved paths.base as its env.js URL reads it", async () => {
 			const html = await app.text('/server');
 			expect(html, broke(CONFIG, '`files.routes` is not where Kit found the page')).toContain(
 				'hello server'
@@ -416,21 +383,15 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 						kit,
 						identity: kit_identity(resolved.plugins),
 						app_dir: resolved.define.__SVELTEKIT_APP_DIR__,
-						base: resolved.define.__SVELTEKIT_PATHS_BASE__,
-						version: resolved.define.__SVELTEKIT_APP_VERSION__
+						base: resolved.define.__SVELTEKIT_PATHS_BASE__
 					}));
 				`)
 			) as {
 				kit: { dirs: { routes_dir: string; out_dir: string } };
-				identity: { base: string; version: string | null };
+				identity: { base: string };
 				app_dir: string;
 				base: string;
-				version: string;
 			};
-			expect(
-				read.identity.version,
-				broke(CONFIG, "the compiler reads no version.name off Kit's resolved plugins")
-			).toMatch(/^\d+$/);
 			expect(read, broke(CONFIG, 'the compiler reads other values than Kit honours')).toEqual({
 				kit: {
 					dirs: {
@@ -439,15 +400,14 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 					},
 					inline_style_threshold: 0
 				},
-				identity: { base: JSON.parse(read.base), version: JSON.parse(read.version) },
+				identity: { base: JSON.parse(read.base) },
 				app_dir: JSON.stringify(APP_DIR),
-				base: read.base,
-				version: read.version
+				base: read.base
 			});
 		});
 
 		it.skipIf(app.major < 3)(
-			"reads a set paths.base as Kit's identity, the value Kit defines, not Vite's base",
+			"reads a set paths.base for its env.js URL, the value Kit defines, not Vite's base",
 			async () => {
 				const read = JSON.parse(
 					await app.node(`
@@ -528,8 +488,8 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 					await expect_patches_apply(app, mode, true);
 				});
 
-				it("ogygia's server module renders the env Kit sends in a csr=true page's payload", async () => {
-					await expect_ogygia_env_is_kit_env(app);
+				it("serves at its app's env.js the env it sends in a csr=true page's payload", async () => {
+					await expect_env_js_is_kit_env(app);
 				});
 			});
 });

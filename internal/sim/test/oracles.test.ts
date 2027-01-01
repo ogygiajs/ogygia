@@ -1,6 +1,5 @@
 // The oracles on the palaestra build: a page at rest keeps ogygia's rules, has no errors, and
 // equals a fresh hard load of its URL. (Skipped without `OGYGIA_RULES=1 vite build` there.)
-import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -1876,19 +1875,16 @@ describe.skipIf(!built)('oracles on the palaestra build', () => {
 	});
 });
 
-describe.skipIf(!built)('a warning a filed bug says', () => {
-	it("is the bug's, not waste: /data's derived_inert is upstream (#1079)", async () => {
-		// (a remote query in {#await} in a boundary, beside another async boundary, warns on a plain
-		// load with no ogygia at all; waste-b320c6)
+describe.skipIf(!built)('a remote query awaited in a boundary', () => {
+	it("warns nothing on /data's plain load, and wastes nothing (#1079, fixed in Svelte 5.58.1)", async () => {
+		// (a remote query in {#await} in a boundary, beside another async boundary: Svelte 5.57 warned
+		// derived_inert on a plain load with no ogygia at all; waste-b320c6)
 		const world = await World.make({ seed: 2, builds: [{ id: 'v1', output: OUTPUT }] });
 		try {
 			const tab = world.tab(world.visitor('alice'));
 			await world.go(tab, 'goto', '/data');
 			await world.quiesce();
-			expect(waste(world, tab)).toEqual({
-				oracle: 'known',
-				detail: `https://app.test/data: #1079 (Svelte's async mode reads a remote query's derived after its effect ended)`
-			});
+			expect(waste(world, tab)).toBeNull();
 		} finally {
 			await world.end();
 		}
@@ -1903,21 +1899,6 @@ describe('what a filed bug says', () => {
 		]);
 		expect(said.known.map((k) => k.issue)).toEqual([1158]);
 		expect(said.left).toEqual(['unhandled: TypeError: something else']);
-	});
-});
-
-describe('what #1046 says', () => {
-	it('is its Bad Request, unhandled or as the region it took down says it (seeds 1000046536, 1000047437, 1000054903: the region now goes down with a code, so the line names region_rerender_failed, #2392)', () => {
-		const region = dedent`
-			error: OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=%2F_app%2Fogygia%2Fog-region.43a7cb1e808b.js
-			OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=%2F_app%2Fogygia%2Fog-region.43a7cb1e808b.js
-			    at new r (https://app.test/_app/immutable/chunks/J-0T-mAp.js:1:190) {"message":"Bad Request"}
-		`;
-		const other =
-			'error: OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=x\n    at y {"message":"Internal Error"}';
-		const said = known_said(['unhandled: {"message":"Bad Request"}', region, other]);
-		expect(said.known.map((k) => k.issue)).toEqual([1046]);
-		expect(said.left).toEqual([other]);
 	});
 });
 

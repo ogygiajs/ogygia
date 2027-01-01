@@ -733,7 +733,6 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						kit_dirs: kit.dirs,
 						base: identity.base,
 						app_dir,
-						kit_version: identity.version,
 						kit: kit_dir,
 						libDir,
 						pkg_scan,

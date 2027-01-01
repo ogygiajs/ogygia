@@ -9,6 +9,7 @@ import { OG_LOCATIONS } from '../wire-markup.ts';
 import { browser_offline } from './network.ts';
 import { document_address } from './document-address.ts';
 import { resolved_urls } from './resolved-url.ts';
+import { NEEDS_ATTR, needs_met, note_entry_needs } from './region-needs.ts';
 
 const locations = lru<string, string>({ name: 'entry locations', max: 10_000 });
 
@@ -29,15 +30,19 @@ function absolute(url: string, base?: string): string {
 	return resolved_urls.resolve(url, base ?? location.href)?.href ?? url;
 }
 
-/** Remember where an entry is served from. `base`: the document the pair was read from. Only the
- *  same island's built file on an allowed origin is kept (./code-origins.ts `is_location_of`): one
- *  element's `src` must not re-point the code of every region with its identity. */
+/** Remember where an entry is served from, and what it needs before it runs (`needs`: its region's
+ *  `needs`, ./region-needs.ts). `base`: the document the pair was read from. Only the same island's
+ *  built file on an allowed origin is kept (./code-origins.ts `is_location_of`): one element's `src`
+ *  must not re-point the code of every region with its identity. */
 export function note_entry_location(
 	entry: string | null | undefined,
 	src: string | null | undefined,
-	base?: string
+	base?: string,
+	needs?: string | null
 ): void {
-	if (!entry || !src || src === entry) return;
+	if (!entry) return;
+	note_entry_needs(entry, needs, base);
+	if (!src || src === entry) return;
 	set_location(absolute(entry, base), absolute(src, base));
 }
 
@@ -112,10 +117,12 @@ export function pin_region_urls(el: Element, base?: string): void {
 	}
 }
 
-/** An island element's identity, its location noted on the way (the one read every loader uses). */
+/** An island element's identity, its location and needs noted on the way (the one read every
+ *  loader uses). */
 export function island_entry_of(el: Element): string | null {
 	const entry = el.getAttribute('entry');
-	if (entry) note_entry_location(entry, el.getAttribute('src'));
+	if (entry)
+		note_entry_location(entry, el.getAttribute('src'), undefined, el.getAttribute(NEEDS_ATTR));
 	return entry;
 }
 
@@ -210,12 +217,20 @@ async function recover_entry<T>(entry: string, src: string, error: unknown): Pro
 /**
  * Import an entry: its location when known (else this build's map names it, once read); failing that,
  * or with none anywhere, the CURRENT build's location — so an island on a page that outlived its build
- * still wakes, on the current code. `url`: what the caller resolved for the identity.
+ * still wakes, on the current code. `url`: what the caller resolved for the identity. What the entry
+ * needs before it runs (./region-needs.ts) comes first.
  */
 export function import_entry<T>(
 	entry: string,
 	url: string = entry_location(entry) ?? entry
 ): Promise<T> {
+	const need = needs_met(entry);
+	return need === null
+		? import_entry_now<T>(entry, url)
+		: need.then(() => import_entry_now<T>(entry, url));
+}
+
+function import_entry_now<T>(entry: string, url: string): Promise<T> {
 	try {
 		code_url_or_refuse(entry);
 	} catch (refused) {

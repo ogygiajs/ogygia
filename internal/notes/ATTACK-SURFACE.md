@@ -223,13 +223,12 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-153 entries.
+151 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
 | `packages/compiler/src/build-cache.ts` | `get` | `JSON.parse` | 1 |
 | `packages/compiler/src/fouc-css.ts` | `foucRelFromId` | `decodeURIComponent` | 1 |
-| `packages/compiler/src/kit-patches.ts` | `package_name` | `JSON.parse` | 1 |
 | `packages/compiler/src/kit.ts` | `kit_package` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/emit-gate.ts` | `parse_server_handoff` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/external-kit.ts` | `#manifest` | `JSON.parse` | 1 |
@@ -254,7 +253,6 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/core/src/island-graph-read.ts` | `decode_island_locations` | `JSON.parse` | 1 |
 | `packages/core/src/plugin/owners.ts` | `request_cookies` | `decodeURIComponent` | 1 |
 | `packages/core/src/runtime/hole-facts.ts` | `parse_record` | `JSON.parse` | 1 |
-| `packages/core/src/runtime/kit-env.ts` | `kit_env` | `devalue parse` | 1 |
 | `packages/core/src/runtime/kit-page-thread.svelte.ts` | `kit_boot` | `JSON.parse` | 1 |
 | `packages/core/src/runtime/page-defer.ts` | `install_page_defer` | `devalue parse` | 1 |
 | `packages/core/src/runtime/seeds.ts` | `watch_unshipped` | `JSON.parse` | 1 |

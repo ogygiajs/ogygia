@@ -6,6 +6,7 @@ import {
 	merge_chunks,
 	own_page,
 	page_slot_chunks,
+	SlotOwners,
 	stream_document,
 	until_drained,
 	type LateChunk
@@ -145,5 +146,98 @@ describe('bake_yield', () => {
 		expect(await bake_yield(Promise.resolve({ kind: 'inline', html: '<p>late</p>' }))).toBe(
 			'<p>late</p>'
 		);
+	});
+});
+
+describe('a late region placed inside the page slot belongs to it (#2972)', () => {
+	const late = (ms: number, v: unknown) => sleep(ms).then(() => v);
+	const once = (list: { id: string; promise: Promise<unknown> }[]) => {
+		let given = false;
+		return () => (given ? null : ((given = true), list));
+	};
+	const DOC_NESTED =
+		'<html><head></head><body><og-late-slot data-og-slot="pg" style="display:contents"><p>first</p><og-late-slot data-og-slot="r0" style="display:contents">…</og-late-slot></og-late-slot><og-late-slot data-og-slot="r1" style="display:contents">…</og-late-slot></body></html>';
+	afterEach(() => void vi.restoreAllMocks());
+
+	it('is cancelled and never sent when the page throws, while a region outside the page slot still streams', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		async function* page(): AsyncGenerator<unknown> {
+			yield '<p>first</p>';
+			throw new Error('the page failed');
+		}
+		const request = scope();
+		const gen = page();
+		await gen.next();
+		const baked: string[] = [];
+		const value = (id: string) => ({
+			get html() {
+				baked.push(id);
+				return `<p>${id}</p>`;
+			}
+		});
+		const html = await stream_document(
+			DOC_NESTED,
+			new Response(''),
+			until_drained(
+				page_slot_chunks(own_page(gen, request)),
+				once([
+					{ id: 'r0', promise: late(20, value('r0')) },
+					{ id: 'r1', promise: late(20, value('r1')) }
+				]),
+				DOC_NESTED
+			),
+			'pg',
+			request
+		).text();
+		expect([html.includes('data-og-late="r0"'), html.includes('data-og-late="r1"'), baked]).toEqual(
+			[false, true, ['r1']]
+		);
+	});
+
+	it("is cancelled and never sent when the page's next yield replaces the part that held it", async () => {
+		async function* page(): AsyncGenerator<unknown> {
+			yield '<p>first</p>';
+			yield '<p>second</p>';
+		}
+		const request = scope();
+		const gen = page();
+		await gen.next();
+		const html = await stream_document(
+			DOC_NESTED,
+			new Response(''),
+			until_drained(
+				page_slot_chunks(own_page(gen, request)),
+				once([{ id: 'r0', promise: late(20, '<p>r0</p>') }]),
+				DOC_NESTED
+			),
+			'pg',
+			request
+		).text();
+		expect([
+			html.includes('<template data-og-late="pg"><p>second</p>'),
+			html.includes('data-og-late="r0"')
+		]).toEqual([true, false]);
+	});
+});
+
+describe('who owns a late slot’s work (#2972)', () => {
+	it('a slot whose id holds a quote taking new content leaves another slot’s regions running', () => {
+		const owners = new SlotOwners(
+			scope(),
+			'<og-late-slot data-og-slot="r1"><og-late-slot data-og-slot="r2">…</og-late-slot></og-late-slot>'
+		);
+		const r2 = owners.owner('r2');
+		owners.placed('r1"', '<p>new</p>');
+		expect(r2.closed).toBe(false);
+	});
+
+	it('an og-late-slot with no slot id does not end the scope of the slot that holds it', () => {
+		const owners = new SlotOwners(
+			scope(),
+			'<og-late-slot data-og-slot="pg"><og-late-slot>…</og-late-slot><og-late-slot data-og-slot="r0">…</og-late-slot></og-late-slot>'
+		);
+		const r0 = owners.owner('r0');
+		owners.placed('pg', '<p>next</p>');
+		expect(r0.closed).toBe(true);
 	});
 });

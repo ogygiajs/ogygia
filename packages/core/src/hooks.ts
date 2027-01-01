@@ -126,7 +126,6 @@ import { F_CONTEXT, F_FRAMES, F_PAGE, F_REMOTE_SEEDS } from './contract/features
 import { HeadTags } from './server/head-presence.ts';
 import { page_code_origins } from './server/page-code-origins.ts';
 import { assemble, ogygia_script, rope } from './server/document-assembly.ts';
-import { env_seed_script } from './server/env-seed.ts';
 import {
 	remote_seed_script,
 	ship_page_seed,
@@ -289,9 +288,9 @@ set_ask_scope_opener(() => {
 set_seed_ask_reader(() => {
 	const request = request_of();
 	const ask = bag_of()?.ask ?? (request ? doc_asks.get(request) : undefined);
-	return ask && { wanted: ask.keys !== null, keys: ask.keys, env: ask.env };
+	return ask && { wanted: ask.keys !== null, keys: ask.keys };
 });
-set_page_recorder((snapshot, seed, remotes, entry, env) => {
+set_page_recorder((snapshot, seed, remotes, entry) => {
 	// a render FOR a page (a hole, a remote call): its islands' asks are the render-page model's —
 	// the answer carries those keys of the looked-up page (server/render-page.ts)
 	const event = live_event();
@@ -300,10 +299,10 @@ set_page_recorder((snapshot, seed, remotes, entry, env) => {
 	const bag = bag_of();
 	if (!bag) {
 		const request = request_of();
-		if (request) doc_asks.get(request)?.note(seed, env);
+		if (request) doc_asks.get(request)?.note(seed);
 		return;
 	}
-	bag.ask.note(seed, env);
+	bag.ask.note(seed);
 	const first = bag.page === null;
 	bag.page = { ...bag.page, ...snapshot };
 	if (HAS & F_PAGE && first) walk_page_seed(bag.page.data, bag.measure_memo);
@@ -1218,11 +1217,6 @@ class OgygiaHandle {
 					kind: 'page',
 					bytes: page_payload.text.length
 				});
-		}
-
-		if (bag!.ask.env) {
-			const env_script = env_seed_script(bag!.request);
-			if (env_script) scripts.push(env_script);
 		}
 
 		if (HAS & F_REMOTE_SEEDS && state?.remote?.implicit) {

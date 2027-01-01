@@ -629,7 +629,7 @@
 			"name": "refuses numbers it cannot mean, where they are written"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > throw:1",
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > throw:1",
 			"reason": "a live region whose first effect throws as it hydrates fails that hydrate: taken down, said once, the regionFailed hook told, and never live",
 			"test": "packages/core/test/browser/region-rerender-said.test.ts",
 			"name": "a live region whose first effect throws as it hydrates fails that hydrate: never live, said once, the regionFailed hook told, and its next tick pushes nothing into it"
@@ -803,40 +803,16 @@
 			"name": "an island whose code fails to download just after the browser is back online still wakes"
 		},
 		{
-			"site": "packages/core/src/runtime/kit-env.ts > kit_env > catch:0",
-			"reason": "the server's env channel whose text does not decode reads as an empty env, said with kit_env_missing, so Kit's patched $app/env/public still evaluates and the island hydrates; proved by hand: the catch made to rethrow turns the test red",
-			"test": "packages/core/test/browser/side-channel-seeds.test.ts",
-			"name": "Kit's public env whose text does not read back reads empty, and says kit_env_missing"
-		},
-		{
 			"site": "packages/core/src/runtime/kit-env.ts > missing > import:0",
 			"reason": "the warning's chunk, loaded only when the reader has something to say; a download that fails leaves the env empty and nothing unhandled (the test's network drops the chunk in 3 engines)",
 			"test": "packages/core/test/browser/kit-env-warning-lost.test.ts",
-			"name": "a page with no env channel whose warning chunk does not load still reads an empty env, and leaves nothing unhandled"
+			"name": "an island whose app loaded no env.js, and whose warning chunk does not load still reads an empty env, and leaves nothing unhandled"
 		},
 		{
 			"site": "packages/core/src/runtime/kit-env.ts > missing > reject:0",
 			"reason": "the import's rejection, as above; proved by hand: with the handler gone the test fails on an unhandled rejection in 3 engines",
 			"test": "packages/core/test/browser/kit-env-warning-lost.test.ts",
-			"name": "a page with no env channel whose warning chunk does not load still reads an empty env, and leaves nothing unhandled"
-		},
-		{
-			"site": "packages/core/src/server/env-seed.ts > EnvText > of > catch:0",
-			"reason": "a public env value devalue cannot carry writes no env channel and says kit_env_unshipped, so the page still renders; proved by hand: the catch made to rethrow turns the test red",
-			"test": "packages/core/test/server-seed-word.test.ts",
-			"name": "a value devalue cannot carry ships nothing, and says kit_env_unshipped"
-		},
-		{
-			"site": "packages/compiler/src/kit-patches.ts > package_name > parse:0",
-			"reason": "the app's package.json, read once per build for the env channel's identity: text that does not parse names no package, and the identity is made from the base, app dir and version.name",
-			"test": "packages/compiler/test/kit-env-build.test.ts",
-			"name": "an app with no package.json, or one with no name, is named by its base, app dir and version.name"
-		},
-		{
-			"site": "packages/compiler/src/kit-patches.ts > package_name > catch:0",
-			"reason": "as above; proved by hand: the catch made to rethrow turns the test red",
-			"test": "packages/compiler/test/kit-env-build.test.ts",
-			"name": "an app with no package.json, or one with no name, is named by its base, app dir and version.name"
+			"name": "an island whose app loaded no env.js, and whose warning chunk does not load still reads an empty env, and leaves nothing unhandled"
 		},
 		{
 			"site": "packages/compiler/src/macros/pipeline.ts > template_calls > catch:0",
@@ -1769,7 +1745,7 @@
 			"name": "the real loading of an island’s code takes every step of the design IslandCodeLoad at the rig’s sizes, compared with the design after each"
 		},
 		{
-			"site": "packages/core/src/runtime/entry-locations.ts > import_entry > catch:0",
+			"site": "packages/core/src/runtime/entry-locations.ts > import_entry_now > catch:0",
 			"reason": "an identity on an origin the page loads no code from: no app the sim generates writes one; proved: the refusal skipped turns the test red",
 			"test": "packages/core/test/browser/code-origins.test.ts",
 			"name": "is not imported as written: refused with its code, nothing requested"
@@ -3719,12 +3695,6 @@
 			"name": "an interaction island that fails to wake says so, and its click is replayed on the server markup"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > catch:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
-			"test": "packages/core/test/browser/live-region-failed-file.test.ts",
-			"name": "a live region whose island file cannot load settles: no start per tick, nothing thrown, said once"
-		},
-		{
 			"site": "packages/core/src/runtime/devalue-lane.ts > devalue > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/core/test/browser/devalue-lane-once.test.ts",
@@ -4185,6 +4155,12 @@
 			"reason": "`controller.close()`: proved: the line removed turns the test red, twice",
 			"test": "packages/router/test/formal-late-stream.test.ts",
 			"name": "the real streamed page takes every step of the design LateStream at the rig’s sizes, compared with the design after each"
+		},
+		{
+			"site": "packages/router/src/stream.ts > late_region_chunks > stale:0",
+			"reason": "a late region whose slot’s content was replaced is dropped, never baked or sent; proved by hand: the STALE check never true turns the test red",
+			"test": "packages/router/test/router-stream.test.ts",
+			"name": "is cancelled and never sent when the page throws, while a region outside the page slot still streams"
 		},
 		{
 			"site": "packages/router/src/stream.ts > late_region_chunks > reject:0",
@@ -6935,12 +6911,6 @@
 			"name": "an entry that went is never moved again: a rules build refuses the step with its code, and tells no one"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:2",
-			"reason": "the slot's wait is STALE when the region left while it queued: the slot, when it comes, goes straight back; proved by hand: the check made never true, and the give-up without its hand-back, each turn the test red (the background window stays a place short)",
-			"test": "packages/core/test/browser/load-slot-left.test.ts",
-			"name": "a live region taken off the page while its island code queues hands its load slot back when it comes"
-		},
-		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > stale:1",
 			"reason": "the slot's wait is STALE when the region left while it queued: the slot, when it comes, goes straight back (this was listed equivalent with the loads' wait's reason, stale:2's: a mislabel); proved by hand: the check made never true, and the give-up without its hand-back, each turn the test red",
 			"test": "packages/core/test/browser/load-slot-left.test.ts",
@@ -6953,13 +6923,13 @@
 			"name": "an island a visitor woke still comes alive when its replay code cannot load"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:3",
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > stale:2",
 			"reason": "Kit's failed start is the wait's STALE (the handler beside it): the region keeps its swapped HTML; proved by hand: the check made never true turns the test red (the island hydrates on a page Kit never started)",
 			"test": "packages/core/test/browser/live-region-kit-failed.test.ts",
 			"name": "a live region on a page whose Kit cannot start keeps its HTML, hydrates nothing and goes back to rest"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > .catch:0",
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > .catch:0",
 			"reason": "Kit's failed start ends the hydrate quietly (Kit's wait said it); proved by hand: the handler made to rethrow turns the test red (the live region fails)",
 			"test": "packages/core/test/browser/live-region-kit-failed.test.ts",
 			"name": "a live region on a page whose Kit cannot start keeps its HTML, hydrates nothing and goes back to rest"
@@ -9315,6 +9285,30 @@
 			"reason": "a vary store's backend evict is given up at its deadline (vary_evict, 2 s): proved by hand: a deadline of 60 s turns the test red",
 			"test": "packages/core/test/vary-store.test.ts",
 			"name": "an evict whose backend call never answers settles within 2 s, and a GET after it is not served the page from before it (#3200, #3202)"
+		},
+		{
+			"site": "packages/core/src/runtime/env-need.ts > load > catch:0",
+			"reason": "an env.js that does not load is kept as failed, so the region's wait settles and Kit's env module reads an empty env and says kit_env_missing (unfetched)",
+			"test": "packages/core/test/browser/kit-env-needs.test.ts",
+			"name": "an env.js that does not load: the wait still settles, and the island reads an empty env and says kit_env_missing (unfetched)"
+		},
+		{
+			"site": "packages/core/src/runtime/kit-env.ts > env_home > catch:0",
+			"reason": "an identity that is no URL has no home: it is read as the document's own app, and the wait for its env.js still settles",
+			"test": "packages/core/test/browser/kit-env-needs.test.ts",
+			"name": "an identity that is no URL has no home: it is the document's own app, and its wait still settles"
+		},
+		{
+			"site": "packages/core/src/runtime/region-needs.ts > needs_met > reject:0",
+			"reason": "a need's loader chunk that does not come is no wait: the region's module runs, and what it reads says what it missed",
+			"test": "packages/core/test/browser/kit-env-needs.test.ts",
+			"name": "a need whose loader's chunk does not come: the wait still settles, and the module runs"
+		},
+		{
+			"site": "packages/core/src/runtime/boot-link.ts > (module) > import:0",
+			"reason": "the env need's loader chunk, loaded only when a region needs env; a download that fails settles the wait, and Kit's env module reads an empty env and says kit_env_missing (the test's network drops the chunk)",
+			"test": "packages/core/test/browser/kit-env-loader-lost.test.ts",
+			"name": "a region that needs env, whose loader's chunk does not download: the wait settles, and its island reads an empty env and says kit_env_missing"
 		}
 	],
 	"impossible": [
@@ -9391,7 +9385,7 @@
 			"name": "\"svelte\": \"catalog:peers\""
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > throw:0",
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > throw:0",
 			"why": "the Kit page wait rejects only with kit_boot_failed's error (its one reject; a waiter's abort settles the flights' get STALE, never a rejection), and the handler turns that one into STALE: no other error reaches this throw. It stays so that one the wait learns later fails the hydrate, not passes it.",
 			"by": "packages/core/src/runtime/kit-page-thread.svelte.ts",
 			"name": "kit_boot_failed"
@@ -9485,6 +9479,12 @@
 			"why": "spend runs only from the budget timer, which #enqueue sets on the session's scope as it moves the budget unset -> running, once; nothing moves the budget out of running but spend itself and the scope's close (running -> cleared), and that close drops the timer, so the budget is running whenever the timer fires. The check stays because $move is typed to refuse.",
 			"by": "packages/flags/src/session.ts",
 			"name": "this.scope.timeout(() => this.spend(), this.inst.budget)"
+		},
+		{
+			"site": "packages/core/src/runtime/env-need.ts > ready > stale:0",
+			"why": "a get of `loads` settles STALE only when its flight is dropped or the flights disposed: nothing drops one (it keeps each answer for the document) and they are never disposed. The check stays because `get` is typed to give STALE.",
+			"by": "packages/core/src/runtime/env-need.ts",
+			"name": "loads"
 		}
 	],
 	"equivalent": [
@@ -9585,20 +9585,16 @@
 			"why": "the sheets' wait is STALE only when `owner` closed, and every caller passes the region's own life, whose mailbox is the one the paint's turn belongs to (new_lifetime: `mailbox(life)`). So when `ready` is STALE, the caller's `turn.wait(answer.ready)` answers STALE by itself. Without the check, keep_pristine marks the nested regions of a fragment nobody paints and `ready` gives undefined, and the caller's wait returns at the same point (a mutation run: the check made never true leaves nav-lifted-head-sheet, dropped-answer-facts, layout-hole-sheet-nav, region-sheet-waiting, region-sheet-wait, paint-left-mid-wait and hole-lifecycle green in all three engines)."
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:4",
-			"why": "the page values' wait is STALE only when the region's mailbox closed (the settle never answers STALE), and the mailbox closes only in the region's teardown, which first moves the live region off this visit (a new epoch). Without the check, `ours()` right after it is false and returns at the same point."
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > stale:0",
+			"why": "the page values' wait is STALE only when the wake's turn ended: the region's mailbox closed or its wake moved on, and both happen only as the region leaves the page or a later wake takes over, each of which first moves the live region off this visit (a new epoch). Without the check, `ours()` right after it is false and returns at the same point."
 		},
 		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > stale:3",
 			"why": "the page values' wait answers STALE only once the hydrate's visit is over (the region left or moved). Without the check, the wake goes on to `core.wake_island`, whose first wait answers STALE for the same visit and returns: the same quiet end, as stale:2's (test: region-left-mid-wake, both cases)."
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:0",
-			"why": "the parse wait is STALE only when the region's mailbox closed (dom_ready never settles STALE), and the mailbox closes only in the region's teardown, which first moves the live region off this visit (a new epoch) as the region leaves the page. Without the check, `ours()` right after it is false on both counts and returns at the same point."
-		},
-		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:1",
-			"why": "the loads' wait is STALE only when the region's mailbox closed: none of its parts can be STALE (the island file and the hydrate core and devalue flights have no world, drop or dispose), and the mailbox closes only in the region's teardown, which first moves the live region off this visit. Without the check, destructuring STALE throws, the finally still releases the slot, and the catch returns quietly because the epoch is no longer `mine`, and the outer finally skips on the same test: no failure said, no state moves (as core.ts hydrate stale:2)."
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > stale:1",
+			"why": "the hydrate core's wait is STALE only when the wake's turn ended (the hydrate core's flight has no world, drop or dispose): the region's mailbox closed or its wake moved on, each of which first moves the live region off this visit (a new epoch). Without the check, `ours()` right after it is false and returns at the same point."
 		},
 		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > fetch_html > stale:0",
@@ -9683,6 +9679,10 @@
 		{
 			"site": "packages/core/src/server/vary-store.ts > Store > mark_running > stale:0",
 			"why": "the mark read's task is STALE only once `io` closed, and the write's task on it just below is then STALE as well, so with the first check never true the same STALE is returned at the second"
+		},
+		{
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > stale:0",
+			"why": "the tick's ask is STALE only when the region's mailbox closed, which happens only in its teardown. Without the check, the code after it awaits a held hydrate run, which is an ask on the same closed mailbox and so has settled STALE too: applyLive returns at the same point with nothing moved."
 		},
 		{
 			"site": "packages/core/src/runtime/hydrate-core.ts > wake_island > stale:1",

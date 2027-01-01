@@ -387,6 +387,36 @@ function moved_builds(): Plugin {
 	};
 }
 
+/**
+ * Kit's `env.js` for the env-need tests (KIT-PUBLIC-ENV): this app's at `/_app/env.js`, a federated
+ * peer's beside its files at `/@peer/_app/env.js`, and one whose server answers a 500 at
+ * `/@gone/_app/env.js`. Each app's built reader (Kit's patched `$app/env/public` as a chunk of that
+ * app: it hands the reader its own URL) is `/<app>/_app/immutable/env-reader.<name>.js`.
+ */
+const ENV_READER = /^(\/@peer|\/@gone)?\/_app\/immutable\/env-reader\.[\w-]+\.js$/;
+function kit_env_files(): Plugin {
+	return {
+		name: 'kit-env-files',
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const path = new URL(req.url ?? '/', 'http://x').pathname;
+				const env = { '/_app/env.js': 'own', '/@peer/_app/env.js': 'peer' }[path];
+				if (env !== undefined || path === '/@gone/_app/env.js') {
+					if (env === undefined) return res.writeHead(500).end();
+					res.setHeader('content-type', 'text/javascript');
+					return res.end(`export const env={PUBLIC_REGION:${JSON.stringify(env)}}`);
+				}
+				if (!ENV_READER.test(path)) return next();
+				res.setHeader('content-type', 'text/javascript');
+				res.end(dedent`
+					import { kit_env } from '/src/runtime/kit-env.ts';
+					export const env = kit_env(import.meta.url);
+				`);
+			});
+		}
+	};
+}
+
 /** Which part of Region's grid runs, `<i>/<n>`; and the fuzz's runs and seed. */
 const GRID = {
 	region_grid_shard: process.env.OGYGIA_REGION_GRID_SHARD ?? '1/1',
@@ -502,7 +532,14 @@ export default defineConfig({
 				extends: true,
 				// each lazy loader's own file, as an app's build hands it over (the ogygia plugin
 				// always carries it): a dropped download is asked for again there
-				plugins: [svelte(), lazy_files(), formal_rig_entries(), broken_bodies(), moved_builds()],
+				plugins: [
+					svelte(),
+					lazy_files(),
+					formal_rig_entries(),
+					broken_bodies(),
+					moved_builds(),
+					kit_env_files()
+				],
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
