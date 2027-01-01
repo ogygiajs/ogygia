@@ -1432,7 +1432,7 @@ function visit_changed(world: World, tab: Tab, from: number): boolean {
  *  region's await hands the query's own error to the page; gen 10, seed 31, `Unknown type �egion`),
  *  and a date's refusal to print one a changed byte made invalid (devalue revives `00:0�:25` as an
  *  invalid date, and an island's `toISOString()` throws: palaestra seed 610517516, #2107).
- *  An uncaught TypeError is never excused. */
+ *  An uncaught TypeError is never excused here (a changed remote answer's: `remote_answer_changed`). */
 const EXPLAINED =
 	/ogygiajs\.dev\/e\/|Unable to preload CSS|Failed to fetch|network error|stream was cut|Failed to perform request|SyntaxError|Invalid or unexpected token|Unexpected token|Status [45]\d\d|offline|connection lost|Invalid [\w.]+ response|Failed to read the 'on\w+' property| in JSON at position \d+|Error: Unknown type |RangeError: Invalid time value/;
 
@@ -1455,6 +1455,22 @@ const NOT_DOWNLOADED =
  */
 function deploy_took(world: World, tab: Tab, line: string): boolean {
 	return NOT_DOWNLOADED.test(line) && world.skewed_for(tab.realm);
+}
+
+/** Whether `line` is a TypeError of a document a Kit remote function's answer came to changed.
+ *  Kit's remote client reads its answer's fields unchecked: a changed byte that renames one
+ *  (`{"type":"result","data":…}` as `"dat\ufffd"`) keeps the JSON valid, and the client throws
+ *  reading the field that is not there (palaestra seeds 1000164492 and 1000201433,
+ *  test/found/remote-answer-key-changed.test.ts). A TypeError of any other document is never
+ *  excused. */
+function remote_answer_changed(world: World, tab: Tab, line: string): boolean {
+	return (
+		line.includes('TypeError') &&
+		world.network.exchanges.some(
+			(e) =>
+				e.from === tab.realm && e.tampered && new URL(e.url).pathname.startsWith('/_app/remote/')
+		)
+	);
 }
 
 /** `tab` as the document that said `line` (each line is judged by its own document's faults: an
@@ -1486,7 +1502,8 @@ export function page_errors(tab: Tab, world?: World, since?: number): Broken | n
 				!(excused && EXPLAINED.test(l)) &&
 				!points_own(world, by.realm, l) &&
 				!element_download_failed(world, by, l) &&
-				!deploy_took(world, by, l)
+				!deploy_took(world, by, l) &&
+				!remote_answer_changed(world, by, l)
 			);
 		}
 	);
