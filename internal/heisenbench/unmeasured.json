@@ -15389,8 +15389,8 @@
 			"reason": "runs only on an evict the backend refused or did not finish in time (its input is the store itself, which does not clone); bounded by VARY_DOUBTS_MAX: one map write, and past the cap one sweep of at most VARY_DOUBTS_MAX entries as the oldest folds into the store-wide doubt; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
 		},
 		{
-			"id": "packages/core/src/server/vary-store.ts > Store > #evict > catch:0~7179ca",
-			"reason": "a refused backend evict: records a doubt (see Store > #doubt) and rethrows, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
+			"id": "packages/core/src/server/vary-store.ts > Store > #evict > catch:0~f88e94",
+			"reason": "a refused backend evict: keeps its error and answers STALE, so the evict records a doubt (see Store > #doubt) and is still told, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
 		},
 		{
 			"id": "packages/core/src/server/vary-store.ts > Store > #evict > timeout:0~061b33",
