@@ -114,8 +114,8 @@ describe("the build's identity on Kit's env channel (KIT-PUBLIC-ENV)", () => {
 		expect(build).toMatch(ID_RE);
 		expect(server_build(kit_public_env_module(3, build))).toBe(build);
 		expect(server_build(kit_public_env_module(null, build))).toBe(build);
-		expect(kit_env_reader_module('/rt/kit-env.js', build)).toContain(
-			`read(${JSON.stringify(build)})`
+		expect(kit_env_reader_module('/rt/kit-env.js', build, '/_app/env.js')).toContain(
+			`read(${JSON.stringify(build)}, at)`
 		);
 	});
 

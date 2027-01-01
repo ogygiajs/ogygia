@@ -889,6 +889,9 @@ describe('transform', () => {
 		const env_module = (mode: 'dev' | 'build') =>
 			path.join(root, `.svelte-kit/generated/${mode}/env/public/client.js`);
 		const IMPORT_RE = /^import \{ (\w+)(?: as (\w+))? \} from .*$/gm;
+		/** Where the browser loaded the module from: the patched module hands it to the reader (the app
+		 *  it belongs to, runtime/kit-env.ts `env_home`), and the reader answers only that. */
+		const MODULE_URL = 'https://app.example.com/_app/immutable/chunks/env.js';
 		/** The module run as the browser would: Kit's payload (`{}` where Kit never started) and the
 		 *  env the server sent (`kit_env`) handed in for its imports. */
 		const evaluate = (
@@ -898,11 +901,17 @@ describe('transform', () => {
 			global: Record<string, unknown> = kit ? { __sveltekit_dev: kit } : {}
 		) => {
 			const out: Record<string, unknown> = {};
-			const given: Record<string, unknown> = { payload: kit ?? {}, kit_env: () => sent };
-			const body = code.replace(
-				IMPORT_RE,
-				(_, name: string, local?: string) => `const ${local ?? name} = given.${name};`
-			);
+			const given: Record<string, unknown> = {
+				payload: kit ?? {},
+				kit_env: (at: unknown) => (at === MODULE_URL ? sent : { handed: at }),
+				at: MODULE_URL
+			};
+			const body = code
+				.replace(
+					IMPORT_RE,
+					(_, name: string, local?: string) => `const ${local ?? name} = given.${name};`
+				)
+				.replaceAll('import.meta.url', 'given.at');
 			// oxlint-disable-next-line typescript/no-implied-eval -- the module text under test, its imports handed in
 			new Function('given', 'globalThis', 'out', body.replaceAll('export const ', 'out.'))(
 				given,
@@ -1181,7 +1190,7 @@ describe('transform', () => {
 			p.configResolved.call(hook_this('client'), { ...resolved });
 			await begin(p, 'client');
 			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
-				`read(${JSON.stringify(id)})`
+				`read(${JSON.stringify(id)}, at)`
 			);
 		});
 
@@ -1263,7 +1272,7 @@ describe('transform', () => {
 			expect(id, server).toBeDefined();
 			expect(server).toContain(JSON.stringify(realpathSync(shared)));
 			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
-				`read(${JSON.stringify(id)})`
+				`read(${JSON.stringify(id)}, at)`
 			);
 		});
 
@@ -1335,7 +1344,7 @@ describe('transform', () => {
 				const server = await load(p, 'ogygia:server/kit-env', 'ssr');
 				expect(server).toContain('kit_env_build() { return ""; }');
 				expect(server).toContain('kit_public_env() { return null; }');
-				expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain('read("")');
+				expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain('read("", at)');
 				expect(warned).not.toHaveBeenCalled();
 			} finally {
 				warned.mockRestore();
@@ -1350,7 +1359,7 @@ describe('transform', () => {
 			expect(id, server ?? '').toBeDefined();
 			expect(server).not.toContain('Symbol.for');
 			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
-				`read(${JSON.stringify(id)})`
+				`read(${JSON.stringify(id)}, at)`
 			);
 		});
 	});

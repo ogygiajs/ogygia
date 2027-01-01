@@ -357,30 +357,6 @@
 			"reason": "module constant: builds the two env rows of the patch table once when the compiler loads (#2177)"
 		},
 		{
-			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~10c678 > read_when_dynamic",
-			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
-		},
-		{
-			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~10c678 > read_when_static_or_kept",
-			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
-		},
-		{
-			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~1c4b84 > read_when_dynamic",
-			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
-		},
-		{
-			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~665259 > read_when_dynamic",
-			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
-		},
-		{
-			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~665259 > read_when_static_or_kept",
-			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
-		},
-		{
-			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~71f466 > read_when_dynamic",
-			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
-		},
-		{
 			"id": "packages/compiler/src/kit.ts > kit_package",
 			"reason": "build time, a few times per build: one read and parse of a Kit folder's package.json, constant work; proven in packages/compiler/test/kit-running.test.ts › an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env"
 		},
@@ -419,10 +395,6 @@
 		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > reads_env",
 			"reason": "build time, once per client build: one regex test per module id of an island's closure, beside the remotes walk over the same ids; proven in packages/compiler/test/island-deps.test.ts (#2177)"
-		},
-		{
-			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > reads_env > some:0~92b2b3",
-			"reason": "build time: the predicate of reads_env, one regex test (#2177)"
 		},
 		{
 			"id": "packages/core/src/region-server.browser.ts > region_reads_env",
@@ -4481,6 +4453,86 @@
 			"reason": "browser only, dev and e2e builds: one counter per region element (DOM nodes, not cloneable); proven in packages/core/test/browser/rules.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/env-need.ts > ready",
+			"reason": "browser only, once per region that needs env as its module is imported or warmed: one URL parse and one flights get, kept per app for the document; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > own_url",
+			"reason": "browser only: one URL of a constant, once per env.js load; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > is_own",
+			"reason": "browser only: three string compares, once per env.js load; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > is_record",
+			"reason": "browser only: one typeof check, once per env.js load; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > load",
+			"reason": "browser only, once per app per document: one import of its env.js and three map sets; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > absolute",
+			"reason": "browser only: one cached URL resolve per need noted or asked; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > provide_need",
+			"reason": "browser only, once per need at boot: one map set; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > reset_entry_needs",
+			"reason": "a test seam: clears the map"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_home",
+			"reason": "browser only: one URL parse and one regex, once per env read or wait; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_store",
+			"reason": "constant: one global lookup, made on the first ask"
+		},
+		{
+			"id": "packages/core/src/server/region-needs.ts > env_preload_href",
+			"reason": "constant: answers the server module's env.js URL"
+		},
+		{
+			"id": "packages/core/src/region-server.browser.ts > region_needs",
+			"reason": "constant: the browser's stand-in answers undefined"
+		},
+		{
+			"id": "packages/core/src/region-parts/island-wire.svelte.ts > IslandWire > set needs",
+			"reason": "Svelte's $derived setter, never called by ogygia"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > import_entry_now > then:0~1f70ca",
+			"reason": "browser only: the import, once the region's needs are met; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > trustedPlainFlights:0~862bfd > keep",
+			"reason": "constant: keeps each settled env.js load for the document"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > trustedPlainFlights:0~862bfd > run",
+			"reason": "browser only, once per app per document: hands the load its home; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > needs_met > then:0~2baffa",
+			"reason": "browser only: settles the wait once every need's loader answered; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > needs_met > then:0~cc1891",
+			"reason": "browser only: hands the need's loader the entry, once its chunk came; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > needs_met > then:1~2baffa",
+			"reason": "browser only: a loader chunk that did not come is no wait; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/boot-link.ts > import_again:0~2bcd13",
+			"reason": "browser only: the env need's loader chunk, imported once per document where a region needs env; proven in packages/core/test/browser/kit-env-loader-lost.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/rules.ts > note_shown",
 			"reason": "browser only, dev and e2e builds: records the ticket a region element painted (DOM nodes, not cloneable); proven in packages/core/test/browser/rules.test.ts"
 		},
@@ -4587,10 +4639,6 @@
 		{
 			"id": "packages/core/src/runtime/viewport.ts > tracker_count",
 			"reason": "test seam: the number of observers, constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/island-warm.ts > make_warms > trustedPlainFlights:0~54cae6 > run > onRaise:0~1a69dd",
-			"reason": "browser only: a more urgent warm joins one whose import is already on the wire, and its graph links are raised (one preload_island_graph call, measured by its own bench)"
 		},
 		{
 			"id": "packages/core/src/runtime/boot-link.ts > no_graph",
@@ -14223,10 +14271,6 @@
 		{
 			"id": "packages/postrender/src/views.ts > cloudfront_log > parse > find:0~6aef86",
 			"reason": "log ingest for Akamai or CloudFront: one parse per log line of a batch the app hands to views(), off the request path; the Cloudflare parser on the same path is measured in edge.bench.ts; proven in test/views.test.ts"
-		},
-		{
-			"id": "packages/flags/src/analysis.ts > declaring_modules",
-			"reason": "build time: the flags Vite plugin (members module, inventory, prerender check) and its analysis, once per build or dev-server start, per module it reads; proven in packages/flags/test/dev-checks.test.ts and node-load.test.ts"
 		},
 		{
 			"id": "packages/flags/src/analysis.ts > declaring_modules > filter:0~d5eb17",

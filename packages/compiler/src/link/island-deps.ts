@@ -16,7 +16,7 @@ import {
 	type IslandHazard
 } from '@ogygia/core/contract';
 import { is_generated_specifier } from '../virtual/table.ts';
-import { KIT_PUBLIC_ENV_CLIENT_RE } from '../kit-patches.ts';
+import { KIT_ENV_READER_ID_RE } from '../kit-patches.ts';
 import { dev_bridge_call } from '../dev-bridge.ts';
 
 /** The server module's string slot the client leg writes the deps JSON into (link/relocations.ts). */
@@ -200,10 +200,9 @@ export function collectIslandDepModulepreloads(
 		}
 		return false;
 	};
+	// @why only a Kit env module that reads a dynamic variable is patched to import the reader (test: packages/compiler/test/island-deps.test.ts › an island whose closure holds Kit's env module with only static variables (left as Kit wrote it, so no reader) needs no env)
 	const reads_env = (fileName: string): boolean =>
-		(bundle[fileName]?.moduleIds ?? []).some((id) =>
-			KIT_PUBLIC_ENV_CLIENT_RE.test(norm(id.split('?')[0]))
-		);
+		(bundle[fileName]?.moduleIds ?? []).some((id) => KIT_ENV_READER_ID_RE.test(id));
 	const remotes_in = (fileName: string, acc: Set<string>): void => {
 		if (!remote_hash) return;
 		for (const id of bundle[fileName]?.moduleIds ?? []) {

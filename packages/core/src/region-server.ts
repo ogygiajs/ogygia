@@ -28,6 +28,7 @@ export {
 } from 'ogygia:server';
 export { runtime_bootstrap } from './server/entry-location.ts';
 export { say_unbuilt } from './server/programs.ts';
+export { region_needs, env_preload_href } from './server/region-needs.ts';
 export { say_left_behind } from './server/left-behind.ts';
 export { region_css_tag, head_owner_attr } from './server/region-css.ts';
 export { document_tail, island_graph_script, modulepreload_tag } from './server/document-tail.ts';

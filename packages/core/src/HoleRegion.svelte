@@ -64,5 +64,6 @@ renders its shell with its fallback.
 		endpoint={hole.endpoint}
 		data-og-hole={hole.identity || undefined}
 		src={hole.src || undefined}
+		needs={hole.needs}
 		>{#if fallback}<SlotBoundary>{@render fallback()}</SlotBoundary>{/if}</ogygia-region
 	><!-- svelte-ignore hydration_html_changed -->{@html hole.props_script}{/if}
