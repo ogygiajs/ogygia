@@ -23,6 +23,7 @@
 	import { onMount } from 'svelte';
 	import { scope } from '@ogygia/machine';
 	import { profiler_probe } from './profiler-probe.ts';
+	import { PROFILER_BASE } from './profiler-base.ts';
 	import { start_session, recording, set_last_session, session_names } from './session.ts';
 	import { run_profile, slim_profile, type SlimProfile } from './profile-store.ts';
 	import { analyze_session, session_timeline, type Ref, type TimelineItem } from '@ogygia/insights';
@@ -89,7 +90,7 @@
 		window_starting = (async () => {
 			if (!(await probe_profiler())) return void (window_state = '');
 			try {
-				const r = await fetch('/__profiler/window/start', { method: 'POST' });
+				const r = await fetch(`${PROFILER_BASE}/window/start`, { method: 'POST' });
 				window_on = r.ok;
 				window_state = r.ok ? 'on' : 'off';
 				if (!r.ok)
@@ -114,7 +115,7 @@
 			if (window_on || (resumed && with_server && (await probe_profiler()))) {
 				window_on = false;
 				try {
-					const r = await fetch('/__profiler/window/stop', { method: 'POST' });
+					const r = await fetch(`${PROFILER_BASE}/window/stop`, { method: 'POST' });
 					if (r.ok) {
 						const json = await r.json();
 						server_window = { ...slim_profile(json), window: json.window };
@@ -192,7 +193,7 @@
 		const path = u.pathname + u.search;
 		server = { ...server, [url]: { busy: true } };
 		try {
-			const p = await run_profile(path, 3, '/__profiler', owner);
+			const p = await run_profile(path, 3, PROFILER_BASE, owner);
 			if (p === null) return; // the tab was left
 			server = { ...server, [url]: { p } };
 		} catch (e) {
