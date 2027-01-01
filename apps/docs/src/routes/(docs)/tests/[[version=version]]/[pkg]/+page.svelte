@@ -167,8 +167,7 @@
 										<a class="issue" href={issue_href(t.issue)}>{issue_label(t.issue)}</a>{/if}</td
 								>
 								<td>{t.kinds.map(kind_label).join(', ')}</td>
-								{#each ENGINES as e (e.id)}
-									{@const r = t.results[e.id]}
+								{#each ENGINES.map((e) => [e, t.results[e.id]] as const) as [e, r] (e.id)}
 									<td
 										>{#if r}<span class="res {r}">{r}</span>{:else}<span class="nil">not run</span
 											>{/if}</td
