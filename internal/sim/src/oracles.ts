@@ -91,6 +91,12 @@ export function normalize(root: {
 		}
 		const tag = el.tagName.toLowerCase();
 		if (tag === 'script') return;
+		// (a region sheet by its built file, inlined or linked: a full load inlines it, and a router
+		// or hole answer, whose page's style policy already went out, links it: #3324)
+		if ((tag === 'style' || tag === 'link') && el.hasAttribute('data-ogygia-region-css')) {
+			out.push(`${'  '.repeat(depth)}${region_sheet(el, written_page(el) ?? base)}`);
+			return;
+		}
 		if (tag === 'link' && /\b(modulepreload|preload|prefetch)\b/.test(el.getAttribute('rel') ?? ''))
 			return;
 		if (el.hasAttribute('data-ogygia-announcer')) return;
@@ -164,6 +170,18 @@ export function normalize(root: {
 	const out: string[] = [`title: ${root.title}`];
 	if (root.documentElement) walk(root.documentElement, 0, out);
 	return out.join('\n');
+}
+
+/** A region sheet as one normalized line: its built file's path and its other attributes. */
+function region_sheet(el: Element, from: string): string {
+	const file =
+		el.localName === 'link' ? el.getAttribute('href') : el.getAttribute('data-ogygia-region-css');
+	const path = file !== null && URL.canParse(file, from) ? new URL(file, from).pathname : file;
+	const attrs = [...el.attributes]
+		.filter((a) => !['nonce', 'href', 'rel', 'data-ogygia-region-css'].includes(a.name))
+		.map((a) => `${a.name}="${a.value}"`)
+		.sort();
+	return `<region-sheet ${[`file="${path}"`, ...attrs].join(' ')}>`;
 }
 
 /**
