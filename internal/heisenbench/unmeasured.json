@@ -11973,12 +11973,16 @@
 			"reason": "browser only, failure path: a lake whose refresh failed settles and wakes the regions that waited on it (one machine move, one DOM walk); proven in packages/core/test/browser/lake-swr-remount.test.ts"
 		},
 		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c",
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~718118",
 			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
 		},
 		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c > untrack:0~eb7e87",
-			"reason": "browser only: reads the value a hydrated live element was served with; test/browser/live-baked-changed-before-effect.test.ts runs it"
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > served_mark",
+			"reason": "server render of a baked held value: one address and an optional version joined, constant work; test/region-parts.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > served_paint",
+			"reason": "browser only, once per hydrated baked held element: one attribute parsed and one store lookup; test/browser/live-baked-served-order.test.ts runs it"
 		},
 		{
 			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > #hand",

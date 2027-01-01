@@ -6,8 +6,8 @@ exports[`held baked interactive value on a csr=true page 1`] = `
  "head_gone": [
   "<!--<id1>-->"
  ],
- "server_body": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live data-og-baked><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
- "body_after": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live=\\"\\" data-og-baked=\\"\\"><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
+ "server_body": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live data-og-baked=\\"/__ogygia__?id=held-a\\"><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
+ "body_after": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live=\\"\\" data-og-baked=\\"/__ogygia__?id=held-a\\"><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
  "kept_body": true,
  "kept_head": false,
  "said": []
@@ -20,8 +20,8 @@ exports[`held baked value on a csr=true page 1`] = `
  "head_gone": [
   "<!--<id1>-->"
  ],
- "server_body": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live data-og-baked><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
- "body_after": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live=\\"\\" data-og-baked=\\"\\"><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
+ "server_body": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live data-og-baked=\\"/__ogygia__?id=held-a\\"><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
+ "body_after": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live=\\"\\" data-og-baked=\\"/__ogygia__?id=held-a\\"><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
  "kept_body": true,
  "kept_head": false,
  "said": []

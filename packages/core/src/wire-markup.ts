@@ -162,6 +162,9 @@ export type MarkKey =
 export const OG_PREFIX = 'data-og-';
 /** Every `data-ogygia-*` name starts so: that namespace is ogygia's alone. */
 export const OGYGIA_PREFIX = 'data-ogygia-';
+/** On a held value's element the server painted (./region-parts/live-value.svelte.ts): the address
+ *  of the value it rendered, and `#` and its data version when it had one; empty for a value with
+ *  no address. */
 export const OG_BAKED = 'data-og-baked';
 /** On a region waiting on a visible wake that draws nothing, while the viewport watch has it
  *  (./runtime/blank.ts): the empty-region style gives it a box (./empty-region-style.ts). */
