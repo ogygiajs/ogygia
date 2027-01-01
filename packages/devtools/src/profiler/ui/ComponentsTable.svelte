@@ -145,7 +145,7 @@
 		</tr>
 	</thead>
 	<tbody>
-		{#each s.sorted as f (f.name)}
+		{#each s.sorted.map((f) => [f, spread(f)] as const) as [f, sp] (f.name)}
 			<tr
 				class="row"
 				id={row_id('comp', f.name)}
@@ -200,7 +200,6 @@
 				{/if}
 				{#if hasParent}<td class="file">{f.parent ?? '—'}</td>{/if}
 				{#if hasRuns}
-					{@const sp = spread(f)}
 					<td
 						class="num runs"
 						title={(f.runs_ms ?? []).map((x, i) => `run ${i + 1}: ${fmt_ms(x)} ms`).join('\n')}
