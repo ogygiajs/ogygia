@@ -19,6 +19,7 @@ shadow boundary keeps it from the dock — a built dock opened unstyled. -->
 	 * consumer). The window drags only by its header and may sit partly off-screen; everything lives inside
 	 * a fixed, clipped, click-through root so an off-screen panel can never make the host page scroll.
 	 */
+	import { is_dock_key } from './dock-key.ts';
 	import LensTab from './LensTab.svelte';
 	import LedgerTab from './LedgerTab.svelte';
 	import TimelineTab from './TimelineTab.svelte';
@@ -249,7 +250,7 @@ shadow boundary keeps it from the dock — a built dock opened unstyled. -->
 	// if we restored an open window. Returns the teardown — this is lifecycle, not reactive state.
 	onMount(() => {
 		const onkey = (e: KeyboardEvent) => {
-			if (e.altKey && (e.key === 'o' || e.key === 'O')) {
+			if (is_dock_key(e)) {
 				e.preventDefault();
 				toggle_open();
 			}

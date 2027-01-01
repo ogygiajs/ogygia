@@ -104,7 +104,7 @@ If you leave the dock open across a page reload, it paints its own UI during the
 
 The tab bar is a proper ARIA tab list, so screen readers announce tabs and the active selection accurately. All text in the dock meets 4.5:1 contrast.
 
-On macOS, *Option+O* produces the character `ø`, and because the dock checks for the letter `o`, the shortcut does not fire on most Mac keyboard layouts. Click the launcher instead. This is a known issue ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
+The shortcut follows the O key's position on the keyboard, so on macOS *Option+O* opens the dock too, even though it types `ø`.
 
 ## Tabs
 

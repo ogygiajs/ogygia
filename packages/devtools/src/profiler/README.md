@@ -16,15 +16,16 @@ Turn it on in `vite.config.ts` — nowhere else:
 
 ```ts
 import { ogygia } from 'ogygia/vite';
+import { devtools } from '@ogygia/devtools/vite';
 
 export default defineConfig({
-	plugins: [ogygia({ profiler: true }), sveltekit()]
+	plugins: [ogygia(), devtools({ profiler: true }), sveltekit()]
 });
 ```
 
-`ogygia.handle()` mounts it for you, so `src/hooks.server.ts` stays a plain
+Its server half mounts it for you, so `src/hooks.server.ts` stays a plain
 `sequence(...)`. Pass options instead of `true` to tune it —
-`ogygia({ profiler: { secret, path, sampleInterval } })`. In production, set a
+`devtools({ profiler: { secret, path, sampleInterval } })`. In production, set a
 secret of at least 16 bytes so the UI is reachable:
 
 ```bash
