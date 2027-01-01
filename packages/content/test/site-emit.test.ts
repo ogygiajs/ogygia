@@ -87,4 +87,14 @@ describe("an outline's links to the site's own pages", () => {
 		expect(txt).toContain('- [Mirror](//mirror.example.com/x)\n');
 		expect(txt).toContain('- [Mail](mailto:a@example.com)\n');
 	});
+
+	it('with markdown: true, link each entry to its .md copy; outline links stay as they are (#2202)', () => {
+		const txt = build_llms(linked, 'https://example.com', { title: 'T', markdown: true });
+		expect(txt).toContain('- [First](https://example.com/blog/first.md)');
+		expect(txt).toContain('- [Work](https://example.com/work)\n');
+		expect(txt).toContain('- [Repo](https://example.com/repo)\n');
+		expect(build_llms(linked, 'https://example.com', { title: 'T' })).toContain(
+			'- [First](https://example.com/blog/first)'
+		);
+	});
 });
