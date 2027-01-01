@@ -6929,7 +6929,7 @@
 			"name": "a live region on a page whose Kit cannot start keeps its HTML, hydrates nothing and goes back to rest"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > reject:0",
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > reject:0",
 			"reason": "a failed download gives its place in the downloads line back (the wait beside it says the failure); proved by hand: the handler made a no-op turns the test red (the place stays out)",
 			"test": "packages/core/test/browser/live-left-mid-load-slot.test.ts",
 			"name": "a live region whose island download fails gives its download place back"

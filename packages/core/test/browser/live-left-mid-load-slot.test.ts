@@ -1,6 +1,6 @@
 // A live region's island download holds a place in the downloads line until the download is done
 // (runtime/load-scheduler.ts `LoadSlot`), even when the region leaves the page while it is out: the
-// download goes on, so the place is not free yet (runtime/live-program.ts `live_hydrate`).
+// download goes on, so the place is not free yet (runtime/core.ts `#hydrate`).
 import { afterEach, expect, test } from 'vitest';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../_frames.ts';
