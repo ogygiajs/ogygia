@@ -65,6 +65,8 @@ export type LiveLink = {
 	live: (el: Element) => import('./region-machines.ts').Live;
 	paint: (el: Element) => import('./region-machines.ts').Paint;
 	box: (el: Element) => import('@ogygia/machine').Mailbox;
+	/** The region element's lifetime: what it waits for before it paints is its own. */
+	life: (el: Element) => import('@ogygia/machine').Life;
 	/** A nested region refreshes against the HTML that came in around it. */
 	renew: (el: Element) => void;
 	region_fragment: typeof import('./core.ts').region_fragment;
@@ -217,9 +219,7 @@ export async function apply_live(
 	if (scan) {
 		$await(hydrating.task(() => turn.wait(scan)));
 	}
-	const answer = link.region_fragment(html);
-	// stylesheet before paint — an interactive held region has CSS too (no FOUC). (STALE: the
-	// region left the page meanwhile; another tick took over: it paints)
+	const answer = link.region_fragment(html, el, link.life(el));
 	$await(hydrating.task(() => turn.wait(answer.ready)));
 	if (!painting.closed) paint.$go('idle');
 	link.take_answer(el, answer);
@@ -304,7 +304,7 @@ async function morph_live(
 	if (scan) {
 		$await(painting.task(() => turn.wait(scan)));
 	}
-	const answer = link.region_fragment(html);
+	const answer = link.region_fragment(html, el, link.life(el));
 	// @why a wait is judged when its turn resumes, not when what it waited on settles: another tick's turn can run in between and take the paint over (test: test/browser/live-tick-superseded-before-core.test.ts › of two ticks sent before the live program loads, only the later one paints, though the earlier one has no stylesheet to wait for)
 	$await(painting.task(() => turn.wait(answer.ready)));
 	paint.$go('idle');

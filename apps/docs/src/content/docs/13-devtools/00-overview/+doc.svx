@@ -92,7 +92,7 @@ Whenever `vite build` runs with the dock enabled, it prints [`devtools_on_in_bui
 
 ## First look
 
-Start the dev server and open any page with `csr = false`. Click *og devtools* in the bottom-right corner to open the dock, or press *Alt+O* (not yet working on macOS, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In the *Lens* tab, click *show overlay* to outline every region directly on the page, alongside a table showing each region's kind, wake rule, JS cost, and state.
+Start the dev server and open any page with `csr = false`. Click *og devtools* in the bottom-right corner to open the dock, or press *Alt+O* (*Option+O* on macOS). In the *Lens* tab, click *show overlay* to outline every region directly on the page, alongside a table showing each region's kind, wake rule, JS cost, and state.
 
 Next, open `/__profiler` in another tab and profile the same path to see where the server spent its time. When `profiler: true` is set, the dock's *Profiler* tab can run that same profile right from the page you're viewing.
 
