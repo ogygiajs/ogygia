@@ -99,6 +99,7 @@ const IMPLIED_ENDS: ReadonlySet<string> = new Set([
 	'rtc'
 ]);
 const BODIES: ReadonlySet<string> = new Set(['tbody', 'thead', 'tfoot']);
+const CELLS: ReadonlySet<string> = new Set(['td', 'th', 'caption']);
 const TABLE_MODES: readonly string[] = [
 	'td',
 	'th',
@@ -548,6 +549,12 @@ function drop(list: number[], k: number): void {
 	list.splice(list.lastIndexOf(k), 1);
 }
 
+function remove_at(list: number[], j: number): void {
+	const n = list.length - 1;
+	for (let i = j; i < n; i++) list[i] = list[i + 1];
+	list.length = n;
+}
+
 function last_of(list: readonly string[]): string {
 	return list.length === 0 ? '' : list[list.length - 1];
 }
@@ -567,6 +574,13 @@ function template_mode(name: string): string {
 	if (name === 'td' || name === 'th') return 'row';
 	return 'body';
 }
+
+const TEMPLATE_TABLE_MODES: ReadonlyMap<string, string> = new Map([
+	['table', 'table'],
+	['tbody', 'tbody'],
+	['row', 'tr'],
+	['colgroup', 'colgroup']
+]);
 
 const ROW_MODES: ReadonlyMap<string, string> = new Map([
 	['tr', 'row'],
@@ -682,6 +696,7 @@ export class OpenElements {
 	readonly #phantoms: string[] = [];
 	readonly #phantom_levels: number[] = [];
 	readonly #phantom_at: number[] = [];
+	readonly #phantom_seq: number[] = [];
 	readonly #phantom_names = new Map<string, number>();
 	#reopened_at = -1;
 	#after_body = false;
@@ -695,7 +710,16 @@ export class OpenElements {
 	readonly #heading: number[] = [];
 	readonly #wall: number[] = [];
 	readonly #table_scope: number[] = [];
-	readonly #marker: number[] = [];
+	/** How many markers the browser's list of formatting elements holds: each marker element adds
+	 *  one as it opens, and only the steps that clear the list back to its last marker take one
+	 *  away, so a marker can outlive its element (a `</template>` that also closes a `<marquee>`). */
+	#markers = 0;
+	/** Per open element (by its index, kept only while it is open): how many markers the list held
+	 *  as it opened, and for a formatting element where it entered the list (a count that only
+	 *  grows). */
+	readonly #seqs: number[] = [];
+	readonly #levels: number[] = [];
+	#seq = 0;
 	#aliased = 0;
 	#form = false;
 	#own = -1;
@@ -805,7 +829,7 @@ export class OpenElements {
 		}
 		const at = this.#phantom_at;
 		const n = at.length;
-		if (n === 0 || at[n - 1] !== -1 || this.#phantom_levels[n - 1] !== this.#marker.length) return;
+		if (n === 0 || at[n - 1] !== -1 || this.#phantom_levels[n - 1] !== this.#markers) return;
 		const h = this.#flags.length;
 		const f = h === 0 || this.#reopened_at === h ? E_HTML : this.#flags[h - 1];
 		if ((f & (E_HTML | E_HTML_POINT | E_TEXT_POINT)) === 0) return;
@@ -944,6 +968,7 @@ export class OpenElements {
 					names.splice(j, 1);
 					this.#phantom_levels.splice(j, 1);
 					this.#phantom_at.splice(j, 1);
+					remove_at(this.#phantom_seq, j);
 					const c = this.#phantom_names.get(name)! - 1;
 					if (c === 0) this.#phantom_names.delete(name);
 					else this.#phantom_names.set(name, c);
@@ -1085,7 +1110,7 @@ export class OpenElements {
 	#reopen_cut(): void {
 		const at = this.#phantom_at;
 		const levels = this.#phantom_levels;
-		const level = this.#marker.length;
+		const level = this.#markers;
 		let i = at.length;
 		if (i === 0 || at[i - 1] !== -1 || levels[i - 1] !== level) return;
 		const mode = this.#open('select') !== -1 ? 'select' : this.#table_mode();
@@ -1098,10 +1123,15 @@ export class OpenElements {
 		this.#reopened_at = h;
 	}
 
+	// @why a <template> of table parts is read in the table mode its first part chose (test: test/open-elements-adoption.test.ts › a <form> in a <template> of table rows is read as in a table)
 	#table_mode(): string {
 		let at = -1;
 		for (const name of TABLE_MODES) at = Math.max(at, last(this.#by_name.get(name)));
-		return at === -1 ? '' : this.#names[at];
+		if (at === -1) return '';
+		const name = this.#names[at];
+		return name === 'template'
+			? (TEMPLATE_TABLE_MODES.get(last_of(this.#template_modes)) ?? name)
+			: name;
 	}
 
 	#doubt(): void {
@@ -1325,7 +1355,11 @@ export class OpenElements {
 		const ts = last(this.#table_scope);
 		const k = this.#closes(name);
 		if (name === 'table') {
-			if (k === -1 || k >= ts) return k;
+			if (k !== -1 && k >= ts) return k;
+			const caption = this.#html_last('caption');
+			// @why in a caption a </table> first closes the caption, then finds no table it can reach (test: test/open-elements-adoption.test.ts › a </table> in a <template>’s <caption> closes the caption (#2651))
+			if (caption > ts && this.#table_mode() === 'caption') return caption;
+			if (k === -1) return -1;
 			this.#why = `</table> with <${names[ts]}> open inside it`;
 			return -1;
 		}
@@ -1401,15 +1435,17 @@ export class OpenElements {
 		}
 		if ((n & N_CLOSES_P) !== 0) {
 			const p = this.#in_scope(this.#open('p'), this.#button);
-			if (p !== -1) return p;
-			const top = this.#flags.length - 1;
+			// @why a heading closes the heading that is the current node once the <p> it closes is gone, and an element taken out is no node of the browser's (test: test/open-elements-adoption.test.ts › a heading after a <p> it closes closes the heading the <p> was in (#2648))
+			let under = p === -1 ? this.#flags.length : p;
+			while (under > 0 && this.#names[under - 1] === '' && !this.#reopened_under(under)) under--;
 			if (
 				(n & N_HEADING) !== 0 &&
-				top >= 0 &&
-				this.#reopened_at !== top + 1 &&
-				(this.#flags[top] & E_HEADING) !== 0
+				under > 0 &&
+				!this.#reopened_under(under) &&
+				(this.#flags[under - 1] & E_HEADING) !== 0
 			)
-				return top;
+				return under - 1;
+			if (p !== -1) return p;
 		}
 		if (name === 'option' || name === 'optgroup') {
 			const top = this.#names.length - 1;
@@ -1425,7 +1461,12 @@ export class OpenElements {
 	}
 
 	#adopt(name: string, k: number, end: boolean): number {
-		if (k === -1 || (!end && last(this.#marker) > k)) return -1;
+		if (k === -1) return -1;
+		if (this.#markers > this.#levels[k]) {
+			if (!end) return -1;
+			// @why an element whose entry sits before the list's last marker is closed by its end tag as any other end tag closes, and its entry stays in the list (test: test/open-elements-adoption.test.ts › an end tag for a formatting element from before a marker that outlived its element closes it as any other end tag does, never past a block (#2649))
+			return last(this.#special) > k ? -1 : k;
+		}
 		if (this.#in_scope(k, null) === -1) {
 			if (name === 'a' && !end) this.#why = `<a> inside an <a> it cannot reach`;
 			return -1;
@@ -1542,7 +1583,6 @@ export class OpenElements {
 		if ((f & E_HEADING) !== 0) drop(this.#heading, k);
 		if ((f & E_WALL) !== 0) drop(this.#wall, k);
 		if ((f & E_TABLE_SCOPE) !== 0) drop(this.#table_scope, k);
-		if ((f & E_MARKER) !== 0) drop(this.#marker, k);
 		this.#flags[k] = E_HTML;
 		this.#names[k] = '';
 		const gone = this.#by_name.get('');
@@ -1560,6 +1600,8 @@ export class OpenElements {
 		this.#flags.push(f);
 		this.#codes.push(code);
 		this.#aliases.push(alias);
+		this.#levels[i] = this.#markers;
+		if ((f & E_FORMATTING) !== 0) this.#seqs[i] = this.#seq++;
 		const map = this.#names_of(f, code);
 		const list = map.get(name);
 		if (list === undefined) map.set(name, [i]);
@@ -1580,7 +1622,7 @@ export class OpenElements {
 		if ((f & E_HTML) !== 0) this.#html.push(i);
 		if ((f & E_WALL) !== 0) this.#wall.push(i);
 		if ((f & E_TABLE_SCOPE) !== 0) this.#table_scope.push(i);
-		if ((f & E_MARKER) !== 0) this.#marker.push(i);
+		if ((f & E_MARKER) !== 0) this.#markers++;
 	}
 
 	#names_of(f: number, code: number): Map<string, number[]> {
@@ -1592,8 +1634,10 @@ export class OpenElements {
 		const names = this.#names;
 		const flags = this.#flags;
 		const aliases = this.#aliases;
+		const seqs = this.#seqs;
+		const element_levels = this.#levels;
 		let added = 0;
-		let marker = false;
+		let clears = false;
 		if (this.doubt >= k) this.doubt = -1;
 		for (let j = names.length - 1; j >= k; j--) {
 			const f = flags.pop()!;
@@ -1602,23 +1646,21 @@ export class OpenElements {
 			if (name === 'template' && (f & E_HTML) !== 0) this.#template_modes.pop();
 			const code = this.#codes.pop()!;
 			if ((f & E_MARKER) !== 0) {
-				marker = true;
-				this.#drop_phantoms(this.#phantoms.length - added);
-				added = 0;
+				if (j === k || CELLS.has(name)) clears = true;
 			} else if ((f & E_FORMATTING) !== 0 && j !== own) {
 				if ((f & E_MARKED) !== 0)
 					this.contest(
 						`a <${name}> with a mark the browser may open again as a copy, mark and all`
 					);
 				this.#phantoms.push(name);
-				this.#phantom_levels.push(0);
+				this.#phantom_levels.push(element_levels[j]);
 				this.#phantom_at.push(j + 0.5);
+				this.#phantom_seq.push(seqs[j]);
 				this.#phantom_names.set(name, (this.#phantom_names.get(name) ?? 0) + 1);
 				added++;
 			}
 			if ((f & E_WALL) !== 0) this.#wall.pop();
 			if ((f & E_TABLE_SCOPE) !== 0) this.#table_scope.pop();
-			if ((f & E_MARKER) !== 0) this.#marker.pop();
 			this.#names_of(f, code).get(name)!.pop();
 			const alias = aliases.pop()!;
 			if (alias !== '') {
@@ -1632,15 +1674,21 @@ export class OpenElements {
 			if ((f & E_HEADING) !== 0) this.#heading.pop();
 			if ((f & E_HTML) !== 0) this.#html.pop();
 		}
-		const level = this.#marker.length;
+		if (added !== 0 || clears || this.#reopened_at > k) this.#settle_cut(k);
+		if (clears) this.#clear_to_marker();
+	}
+
+	// @why the steps that close a marker element's own way (its end tag, a </template>, closing a cell or a caption) clear the list of formatting elements back to its last marker once, however many marker elements they close; a marker element closed any other way leaves its marker (test: test/open-elements-adoption.test.ts › a </template> clears the list only back to its last marker, so an <a> before an inner <marquee> opens again after it (#2649))
+	#clear_to_marker(): void {
 		const levels = this.#phantom_levels;
-		for (let i = levels.length - added; i < levels.length; i++) levels[i] = level;
-		if (marker) {
-			let keep = levels.length;
-			while (keep !== 0 && levels[keep - 1] > level) keep--;
-			this.#drop_phantoms(keep);
-		}
-		if (added !== 0 || marker || this.#reopened_at > k) this.#settle_cut(k, level);
+		let keep = levels.length;
+		while (keep !== 0 && levels[keep - 1] >= this.#markers) keep--;
+		this.#drop_phantoms(keep);
+		this.#markers--;
+	}
+
+	#reopened_under(i: number): boolean {
+		return this.#reopened_at !== -1 && this.#phantom_at.includes(i);
 	}
 
 	#drop_phantoms(keep: number): void {
@@ -1654,30 +1702,33 @@ export class OpenElements {
 		names.length = keep;
 		this.#phantom_levels.length = keep;
 		this.#phantom_at.length = keep;
+		this.#phantom_seq.length = keep;
 	}
 
-	#settle_cut(k: number, level: number): void {
+	// @why formatting elements a cut closes wait in the list in the order they entered it, not the order they closed in or where they stood (test: test/open-elements-adoption.test.ts › formatting elements a block closed open again in the order they were opened (#2650))
+	#settle_cut(k: number): void {
 		const levels = this.#phantom_levels;
 		const at = this.#phantom_at;
-		let i = at.length;
-		while (i !== 0 && levels[i - 1] === level && (at[i - 1] === -1 || at[i - 1] > k)) i--;
+		const seqs = this.#phantom_seq;
 		const names = this.#phantoms;
+		let i = at.length;
+		while (i !== 0 && (at[i - 1] === -1 || at[i - 1] > k)) i--;
 		for (let j = i + 1; j < at.length; j++) {
-			const a = at[j];
+			const seq = seqs[j];
 			const name = names[j];
+			const level = levels[j];
 			let m = j;
-			while (m > i && at[m - 1] > a) {
-				at[m] = at[m - 1];
+			while (m > i && seqs[m - 1] > seq) {
+				seqs[m] = seqs[m - 1];
 				names[m] = names[m - 1];
+				levels[m] = levels[m - 1];
 				m--;
 			}
-			at[m] = a;
+			seqs[m] = seq;
 			names[m] = name;
+			levels[m] = level;
 		}
-		for (let j = i; j < at.length; j++) {
-			levels[j] = level;
-			at[j] = -1;
-		}
+		for (let j = i; j < at.length; j++) at[j] = -1;
 		let v = i;
 		while (v !== 0 && at[v - 1] === -1) v--;
 		this.#reopened_at = v === 0 ? -1 : at[v - 1];
