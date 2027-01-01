@@ -508,4 +508,46 @@ describe('a barrel’s map, name by name', () => {
 			expect(map.cycles.size).toBe(0);
 		}
 	});
+
+	it('a ring of barrels maps each member the same whichever member a walk begins at', async () => {
+		const MODS = ['a', 'b', 'c', 'd'];
+		const mod = fc.record({
+			own: fc.subarray(['x', 'y']),
+			stars: fc.subarray(MODS)
+		});
+		await fc.assert(
+			fc.asyncProperty(
+				fc.tuple(...MODS.map(() => mod)),
+				fc.constantFrom(...MODS),
+				async (mods, first) => {
+					const files: Record<string, string> = {};
+					mods.forEach((m, i) => {
+						const name = MODS[i];
+						files[`/app/lib/${name}.ts`] = [
+							...m.own.map((o) => `export { ${o} } from './${name}_${o}';`),
+							...m.stars.map((s) => `export * from './${s}';`)
+						].join('\n');
+						for (const o of ['x', 'y'])
+							files[`/app/lib/${name}_${o}.ts`] = `export const ${o} = 1;`;
+					});
+					const shown = (map: Awaited<ReturnType<ExportIndex['map']>>) =>
+						map && { entries: [...map.entries].sort(), opaque: map.opaque };
+					const shared = graph(files).index;
+					await shared.map(`/app/lib/${first}.ts`, '$lib', EVERY_BARREL);
+					for (const name of MODS) {
+						const id = `/app/lib/${name}.ts`;
+						const alone = await graph(files).index.map(id, '$lib', EVERY_BARREL);
+						const after = await shared.map(id, '$lib', EVERY_BARREL);
+						expect(shown(after), `${name} after ${first}: ${JSON.stringify(files)}`).toEqual(
+							shown(alone)
+						);
+					}
+				}
+			),
+			{
+				seed: Number(process.env.OGYGIA_FUZZ_SEED ?? 5),
+				numRuns: Number(process.env.OGYGIA_FUZZ_RUNS ?? 200)
+			}
+		);
+	}, 10_000);
 });

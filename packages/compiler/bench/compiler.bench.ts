@@ -479,6 +479,36 @@ bench(
 	}
 );
 
+/** A dense ring: `n` pure barrels, each re-exporting its own leaf and starring every other barrel. */
+function dense_ring(n: number) {
+	const files = new Map<string, string>();
+	for (let i = 0; i < n; i++) {
+		const stars = [];
+		for (let j = 0; j < n; j++) if (j !== i) stars.push(`export * from './m${j}';`);
+		files.set(`/app/lib/m${i}.ts`, `export { v${i} } from './l${i}';\n${stars.join('\n')}`);
+		files.set(`/app/lib/l${i}.ts`, `export const v${i} = ${i};`);
+	}
+	const read = (id: string): string | null => files.get(id) ?? null;
+	const resolve = async (spec: string, importer: string): Promise<string | null> => {
+		const base = path.posix.join(path.posix.dirname(importer), spec);
+		return files.has(`${base}.ts`) ? `${base}.ts` : null;
+	};
+	return { read, resolve };
+}
+
+// Every barrel of the ring stars every other: one walk builds each once, and the ring's names settle
+// together, so a member asked after the root is already kept. No scaler: its edges grow as n².
+bench(
+	'the export index: a dense ring of barrels, asked from one member and then another',
+	async ({ read, resolve }) => {
+		const index = new ExportIndex<void>(resolve, new Shapes(read));
+		const first = await index.map('/app/lib/m0.ts', 'x', EVERY_BARREL);
+		const other = await index.map('/app/lib/m5.ts', 'x', EVERY_BARREL);
+		return (first?.entries.size ?? 0) + (other?.entries.size ?? 0);
+	},
+	{ setup: () => dense_ring(12) }
+);
+
 bench(
 	'free variables: what an island’s children read from the host',
 	({ nodes }) => collectFreeIdentifiers(nodes).size,
