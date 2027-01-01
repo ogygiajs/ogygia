@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
+import { parse } from 'yaml';
 
 /** A page of a real app the size gate loads (apps/palaestra/e2e/bundle-size.ts). */
 export type SizePage = {
@@ -26,6 +27,11 @@ export type SizePage = {
  * chunk included). `budget` is kept a little over the measured weight, above the build's run-to-run
  * wobble (#2660): a cut lowers it. The gate, the CI planner and the size job all read this list.
  */
+/** The exit code of apps/palaestra/e2e/bundle-size.ts `--compare` when the only failure is growth
+ *  over the base branch: the one failure a `Size baseline: <why>` line in the PR body waives. Any
+ *  other failure (a budget, a program in the wrong boot, a crash) exits another way. */
+export const GREW_OVER_BASE = 3;
+
 export const PAGES: readonly SizePage[] = [
 	{
 		name: 'One island',
@@ -99,8 +105,8 @@ export function size_filters(root: string, base: boolean): string[] {
 }
 
 const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
-const TYPE_RE = /(?:^|\s)type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
-const SRC_RE = /(?:^|\s)src\s*=/i;
+const TYPE_RE = /(?:^|[\s"'/])type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
+const SRC_RE = /(?:^|[\s"'/])src\s*=/i;
 const JS_TYPE_RE =
 	/^(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script|text\/javascript1\.[0-5]|text\/(?:jscript|livescript))$/i;
 
@@ -151,11 +157,31 @@ export function page_total(
 }
 
 const GATE = 'apps/palaestra/e2e/bundle-size.ts';
-const REFERENCE_RE = /\bfrom\s+'(\.\.?\/[^']+)'|new URL\('(\.\.?\/[^']+)',\s*import\.meta\.url\)/g;
+const REFERENCE_RE =
+	/\bfrom\s+'(\.\.?\/[^']+)'|\bimport\s+'(\.\.?\/[^']+)'|\bimport\(\s*'(\.\.?\/[^']+)'\s*\)|new URL\('(\.\.?\/[^']+)',\s*import\.meta\.url\)/g;
+/** A relative path: any string the gate names that starts with `./` or `../`. */
+const RELATIVE_RE = /'(\.\.?\/[^']*)'/g;
+/** A package's build, named from core's folder (`join(CORE, '../rewrite/dist/…')`). */
+const DIST_RE = /(?:\.\.\/|packages\/)([a-z][a-z0-9-]*)\/dist\//g;
+/** A package the gate imports by name. */
+const BARE_RE = /\bfrom\s+'((?:@[^/']+\/)?[^./'][^/']*)[^']*'/g;
+/** The relative paths the gate names that no rule here needs followed, each with why. */
+const NOT_READ: ReadonlyMap<string, string> = new Map([
+	[
+		'../..',
+		"the repository root from core's folder: the gate joins the page apps to it, and their builds are hashed"
+	]
+]);
+
+/** The file `rel` (from the repo root) names by `to`, from the repo root. */
+const named = (root: string, rel: string, to: string): string =>
+	relative(root, resolve(dirname(join(root, rel)), to))
+		.split(sep)
+		.join('/');
 
 /** Every file the size gate reads, from the repo root: the gate and each file it names by a relative
- *  path (an import, a `new URL(…, import.meta.url)`), followed through the scripts, packages left out
- *  (their builds are hashed on their own). */
+ *  path (an import, one for its effect, one when it runs, a `new URL(…, import.meta.url)`), followed
+ *  through the scripts, packages left out (their builds are hashed on their own). */
 export function size_tool_files(root: string): string[] {
 	const seen = new Set<string>();
 	const visit = (rel: string): void => {
@@ -164,10 +190,12 @@ export function size_tool_files(root: string): string[] {
 		if (!existsSync(abs) || !statSync(abs).isFile()) return;
 		seen.add(rel);
 		if (!rel.endsWith('.ts')) return;
-		for (const [, from, url] of readFileSync(abs, 'utf8').matchAll(REFERENCE_RE)) {
-			const next = relative(root, resolve(dirname(abs), (from ?? url)!))
-				.split(sep)
-				.join('/');
+		for (const m of readFileSync(abs, 'utf8').matchAll(REFERENCE_RE)) {
+			const next = named(
+				root,
+				rel,
+				m.slice(1).find((x) => x !== undefined)!
+			);
 			if (!next.startsWith('packages/') && !next.startsWith('..')) visit(next);
 		}
 	};
@@ -175,7 +203,67 @@ export function size_tool_files(root: string): string[] {
 	return [...seen].sort();
 }
 
-/** A hash of what every file the size gate reads holds. */
+/** Each relative path the size gate's files name that is neither a file it follows, nor in a
+ *  package (whose build the key hashes), nor in {@link NOT_READ}: a path read some other way
+ *  (`readFileSync(join(HERE, …))`), which the key would leave out. */
+export function size_tool_reads(root: string): string[] {
+	const out: string[] = [];
+	for (const rel of size_tool_files(root).filter((f) => f.endsWith('.ts'))) {
+		const text = readFileSync(join(root, rel), 'utf8');
+		const followed = new Set(
+			[...text.matchAll(REFERENCE_RE)].map((m) => m.slice(1).find((x) => x !== undefined)!)
+		);
+		for (const [, to] of text.matchAll(RELATIVE_RE)) {
+			if (followed.has(to!) || NOT_READ.has(to!)) continue;
+			if (
+				named(root, rel, to!).startsWith('packages/') ||
+				/^\.\.\/[a-z][a-z0-9-]*\/dist\//.test(to!)
+			)
+				continue;
+			out.push(`${rel}: '${to}'`);
+		}
+	}
+	return out;
+}
+
+/** The package name of each package whose build (`dist`) the size gate reads. */
+export function size_dist_packages(root: string): string[] {
+	const names = new Set<string>();
+	for (const rel of size_tool_files(root).filter((f) => f.endsWith('.ts')))
+		for (const [, dir] of readFileSync(join(root, rel), 'utf8').matchAll(DIST_RE)) {
+			const pkg = join(root, 'packages', dir!, 'package.json');
+			if (existsSync(pkg))
+				names.add((JSON.parse(readFileSync(pkg, 'utf8')) as { name: string }).name);
+		}
+	return [...names].sort();
+}
+
+/** The version of each package from outside the workspace the size gate imports, as its file
+ *  resolves it (`missing` where none is installed): a lockfile bump moves the tool itself. */
+function outside_versions(root: string): string[] {
+	const out = new Set<string>();
+	for (const rel of size_tool_files(root).filter((f) => f.endsWith('.ts')))
+		for (const [, pkg] of readFileSync(join(root, rel), 'utf8').matchAll(BARE_RE)) {
+			if (pkg!.startsWith('node:')) continue;
+			let found = 'missing';
+			for (let dir = dirname(join(root, rel)); ; dir = dirname(dir)) {
+				const manifest = join(dir, 'node_modules', pkg!, 'package.json');
+				if (existsSync(manifest)) {
+					const real = relative(root, realpathSync(manifest)).split(sep).join('/');
+					found = real.startsWith('packages/')
+						? 'workspace'
+						: (JSON.parse(readFileSync(manifest, 'utf8')) as { version: string }).version;
+					break;
+				}
+				if (dir === root || dirname(dir) === dir) break;
+			}
+			if (found !== 'workspace') out.add(`${pkg}@${found}`);
+		}
+	return [...out].sort();
+}
+
+/** A hash of what the size job runs: every file the size gate reads, the version of each package
+ *  from outside the workspace it imports, and the size job's own steps (e2e.yml `jobs.size`). */
 export function size_tool_key(root: string): string {
 	const hash = createHash('sha256');
 	for (const f of size_tool_files(root))
@@ -183,6 +271,13 @@ export function size_tool_key(root: string): string {
 			.update(`${f}\0`)
 			.update(readFileSync(join(root, f)))
 			.update('\0');
+	for (const v of outside_versions(root)) hash.update(`${v}\0`);
+	const job = (
+		parse(readFileSync(join(root, '.github/workflows/e2e.yml'), 'utf8')) as {
+			jobs: Record<string, unknown>;
+		}
+	).jobs.size;
+	hash.update(JSON.stringify(job));
 	return hash.digest('hex').slice(0, 16);
 }
 

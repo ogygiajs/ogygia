@@ -2,13 +2,13 @@
 // did meanwhile: woke first, still waking, failed, nested in another slot, or inside a hole (#2429).
 // Usage: pnpm exec playwright test slot-markup
 import type { Page } from '@playwright/test';
-import { expect, test } from '@ogygia/tooling/e2e';
+import { expect, test, test_fetch } from '@ogygia/tooling/e2e';
 
 async function hold(page: Page, marker: string): Promise<() => void> {
 	let release!: () => void;
 	const held = new Promise<void>((resolve) => (release = resolve));
 	await page.route('**/_app/immutable/**/*.js', async (route) => {
-		const response = await route.fetch();
+		const response = await test_fetch(route);
 		const body = await response.text();
 		if (body.includes(marker)) await held;
 		await route.fulfill({ response, body });

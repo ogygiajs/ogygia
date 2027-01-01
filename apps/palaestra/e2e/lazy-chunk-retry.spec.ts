@@ -14,7 +14,7 @@
 // chunk SHARED with others (imported statically) cannot be asked for again at all.
 // Usage: pnpm exec playwright test lazy-chunk-retry
 import { expect, test, type ConsoleMessage, type Page, type Route } from '@playwright/test';
-import { check, moves, replayed_once, while_open } from '@ogygia/tooling/e2e';
+import { check, moves, replayed_once, while_open, test_fetch } from '@ogygia/tooling/e2e';
 import { console_text } from '@ogygia/tooling/e2e/browsers.ts';
 
 /** Keeps an error message's own text in every engine (Firefox's console text of an Error is its
@@ -96,17 +96,6 @@ async function drop(page: Page, chunk: Chunk | { file: string }, times: number) 
  *  must be routed as the file's. */
 async function file_body(route: Route): Promise<string> {
 	return (await test_fetch(route, { method: 'GET' })).text();
-}
-
-/** The test's own read of a file from the preview server, asked again once when that connection
- *  resets: the page never sees this read, so a reset here is not a drop the page should handle. */
-async function test_fetch(route: Route, init?: Parameters<Route['fetch']>[0]) {
-	try {
-		return await route.fetch(init);
-	} catch (e) {
-		if (!(e instanceof Error) || !/ECONNRESET|socket hang up/.test(e.message)) throw e;
-		return route.fetch(init);
-	}
 }
 
 /** Whether the route is a download of the file (`GET`), not a read of its status (`HEAD`). */

@@ -3,6 +3,7 @@ import { from_b64 } from './b64.ts';
 import { page } from 'vitest/browser';
 import { bootDev } from '../../src/runtime/full.ts';
 import { mark_live_head } from './_response-mark.ts';
+import { DOWNLOAD_WAIT_MS } from '@ogygia/tooling/vitest/downloads';
 
 const unmark: Array<() => void> = [];
 beforeEach(() => void unmark.push(mark_live_head()));
@@ -22,7 +23,7 @@ test('an island whose props are a seed REFERENCE hydrates with the referenced da
 	bootDev();
 
 	await expect
-		.poll(() => document.querySelector(HYDRATED) !== null, { timeout: 10_000 })
+		.poll(() => document.querySelector(HYDRATED) !== null, { timeout: DOWNLOAD_WAIT_MS })
 		.toBe(true);
 	await expect.element(page.getByTestId('count')).toHaveTextContent('3');
 	expect(document.querySelector('button')).toBe(ssr_button);

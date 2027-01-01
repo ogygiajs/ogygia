@@ -7,6 +7,9 @@
  * A resolve rule acts only on the bundler's own resolve of an import, never on a resolve another
  * plugin asks for from inside a hook (ogygia's export index resolves through barrels that way).
  *
+ * A hook that waits opens the gate `holding <its module>` (the importer, for a resolve): a build can
+ * hold a module until another is held, so the order it checks is the only one it can take.
+ *
  * A wait never hangs: once the bundler has nothing left to do but the held hooks (every module it
  * began is transformed and parsed, every import it listed is begun or external, no resolve is in
  * flight), no gate can open any more, and each held hook fails the build naming what it waited for.
@@ -78,6 +81,7 @@ class ClientGraph {
 		writeFileSync(HELD_MARK, 'held');
 		const { promise, resolve } = Promise.withResolvers<Passed>();
 		this.#waiters.add({ gates, held, settle: resolve });
+		this.open([`holding ${held}`]);
 		this.#queue_check();
 		return promise;
 	}

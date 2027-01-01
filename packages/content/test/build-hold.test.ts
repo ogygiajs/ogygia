@@ -57,6 +57,8 @@ function build(files: Record<string, string>, crawler = false): Built {
 				plugins: [
 					hold('test-hold', {
 						before_resolve: (source) => (source === './held.js' ? ['/src/shared.js'] : []),
+						before_load: (id) =>
+							id.endsWith('/src/shared.js') ? ['holding ' + id.slice(0, -'shared.js'.length) + 'one.js'] : [],
 						after_transform: (id) => (id.endsWith('/src/shared.js') ? ['/src/shared.js'] : [])
 					}),
 					${crawler ? CRAWLER : ''}

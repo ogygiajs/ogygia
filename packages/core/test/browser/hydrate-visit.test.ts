@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
-import { Downloads, timeline_full } from '@ogygia/tooling/vitest/downloads';
+import { DOWNLOAD_WAIT_MS, Downloads, timeline_full } from '@ogygia/tooling/vitest/downloads';
 import { from_b64 } from './b64.ts';
 import { bootDev } from '../../src/runtime/full.ts';
 
@@ -37,7 +37,9 @@ test('a region taken off the page while its island’s module loads, and put bac
 	bootDev();
 	await downloads.loading('slow-entry.ts?import&once');
 	await out_and_back(el);
-	await expect.poll(() => el.hasAttribute('data-hydrated'), { timeout: 5_000 }).toBe(true);
+	await expect
+		.poll(() => el.hasAttribute('data-hydrated'), { timeout: DOWNLOAD_WAIT_MS })
+		.toBe(true);
 	await tick(300);
 	expect(hydrated, 'one mount').toBe(1);
 	expect(el.querySelector('button'), 'the server button, adopted once').toBe(ssr_button);
@@ -62,7 +64,7 @@ test('an old run’s failure, landing while the region’s new visit wakes, leav
 	await out_and_back(el, () => el.setAttribute('entry', `${SLOW}?fresh`));
 	await expect
 		.poll(() => el.hasAttribute('data-hydrated'), {
-			timeout: 5_000,
+			timeout: DOWNLOAD_WAIT_MS,
 			message: 'the new visit hydrated'
 		})
 		.toBe(true);
