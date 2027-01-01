@@ -325,7 +325,11 @@ export interface ProfilerOptions {
 	secret?: string;
 	/** Base path for the UI. Default '/__profiler'. */
 	path?: string;
-	/** Sampling interval in microseconds for recordings. Default 500. */
+	/**
+	 * Microseconds between CPU samples in a recording window (the Record button), at most 1,000.
+	 * Page profiles take their own `interval`, `x-profile` header profiles sample every 100 µs,
+	 * and the trap and the sampler take their own `interval`. Default 500.
+	 */
 	sampleInterval?: number;
 	/** How many finished profiles to keep in memory (each gzipped). Default 6. */
 	maxReports?: number;
@@ -876,6 +880,7 @@ const LIVE_PROFILER = Symbol.for('ogygia.profiler.live');
 
 interface WindowCapture {
 	profile: CpuProfile;
+	interval_us: number;
 	heap: HeapNode | null;
 	mem: MemSample[];
 	net: NetCall[];
@@ -1993,6 +1998,7 @@ class Profiler {
 			for (const s of spans) if (s.ms < 0) s.open = true;
 			return {
 				profile: profile as CpuProfile,
+				interval_us,
 				heap: heap_head,
 				mem,
 				net,
@@ -2438,7 +2444,7 @@ class Profiler {
 			id,
 			created: cap.t0,
 			duration_ms: round2(cap.duration_ms),
-			sample_interval_us: this.sample_interval,
+			sample_interval_us: cap.interval_us,
 			requests,
 			loop_delay: cap.loop,
 			cpu_percent: cap.cpu_percent,
@@ -6311,8 +6317,7 @@ class Profiler {
 				await store.prune?.(Math.max(this.max_reports * 8, 200));
 			})
 			.catch((err) => {
-				if (process.env.OGYGIA_PROFILER_DEBUG)
-					console.error(new OgygiaError('devtools_profiler_put_report_failed'), err);
+				console.error(new OgygiaError('devtools_profiler_put_report_failed'), err);
 			});
 	}
 
@@ -7022,13 +7027,12 @@ class Profiler {
 		if (this.ui_enabled && on_ui_path) {
 			return this.#ui(event);
 		}
-		// Enabled by config but NO secret set in production → the UI is off. Someone still hit the UI
-		// path; OWN the response with a clear 404 instead of falling through — otherwise the app's own
-		// routing (e.g. an i18n catch-all) can silently redirect `/__profiler` to the home page, which
-		// looks like the profiler is broken. This tells the developer exactly what to set.
-		if (!this.#disabled && !this.ui_enabled && !this.dev && this.secret === '' && on_ui_path) {
+		if (!this.#disabled && !this.ui_enabled && !this.dev && on_ui_path) {
+			const bytes = Buffer.byteLength(this.secret, 'utf8');
 			return new Response(
-				`ogygia profiler is installed but disabled: set OGYGIA_PROFILER_SECRET (or \`devtools({ profiler: { secret } })\`) to enable the UI in production.`,
+				bytes === 0
+					? `ogygia profiler is installed but disabled: set OGYGIA_PROFILER_SECRET (or \`devtools({ profiler: { secret } })\`) to enable the UI in production.`
+					: `ogygia profiler is installed but closed: its secret is ${bytes} bytes, under the 16 bytes a production profiler needs. Set a longer OGYGIA_PROFILER_SECRET (or \`devtools({ profiler: { secret } })\`).`,
 				{
 					status: 404,
 					headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }

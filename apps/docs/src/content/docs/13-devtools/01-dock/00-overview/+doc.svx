@@ -63,7 +63,7 @@ Either method sets an `og_devtools` cookie (path `/`, `SameSite=Lax`, 30 days). 
 
 Calling `ogygia.devtools.on()` displays the launcher immediately, and measurements begin on the next page load. Prerendered pages have no live server to inspect the cookie, so they show the launcher but don't include server events.
 
-To turn the dock back off, visit `?og-devtools=off` (or `0`, `false`), run `ogygia.devtools.off()`, or click the *hide* button in the dock's title bar. Both the launcher and panel disappear immediately. Note that `ogygia.devtools.off()` and *hide* also clear the dock's saved window layout, whereas `?og-devtools=off` preserves it so a dock you left open reopens the next time you enable it ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Call `ogygia.devtools.status()` to check whether it is currently active in your browser.
+To turn the dock back off, visit `?og-devtools=off` (or `0`, `false`), run `ogygia.devtools.off()`, or click the *hide* button in the dock's title bar. Both the launcher and panel disappear immediately. All three also clear the dock's saved window layout, so a dock you left open does not reopen the next time you enable it. Call `ogygia.devtools.status()` to check whether it is currently active in your browser.
 
 ```js title=console
 ogygia.devtools.status();
@@ -136,7 +136,7 @@ The dock inspects every `<ogygia-region>` element on the page and categorizes it
 | [Server island](/docs/regions/server-islands) | hole | `hole` | `pending` until its HTML arrives, then `filled` | 0 B |
 | [Lake](/docs/regions/lakes) | lake | `lake` | `pending` | 0 B |
 
-A nested island never wakes independently; it hydrates as part of its enclosing island, so the dock reports it alongside that parent (asleep while the parent is asleep, awake once the parent wakes). A lake is static server HTML with no browser lifecycle, though the Lens tab currently displays its state as `pending` permanently. Treat that as "nothing to wait for"; it is a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). A [live region](/docs/regions/live-regions) switches to `filled` once its first response arrives on the page.
+A nested island never wakes independently; it hydrates as part of its enclosing island, so the dock reports it alongside that parent (asleep while the parent is asleep, awake once the parent wakes). A lake is static server HTML with no browser lifecycle, so the Lens tab shows its state as `static`. A [live region](/docs/regions/live-regions) switches to `filled` once its first response arrives on the page.
 
 Only client islands have a hydration status, a Bytes row, and a lifecycle timeline. Every region rendered by the server appears in the Wire tab along with its mode. Holes also get their own waterfall in the Page tab showing how long each one displayed its fallback, and the Wire tab lists the signed capability issued to each hole.
 

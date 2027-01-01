@@ -330,7 +330,7 @@
 					<span class="rk">seed references</span><span class="v">{server.row.seed_refs}</span>
 				</div>{/if}
 			{#if server.row.client_p50_ms !== null}<div class="row">
-					<span class="rk">hydrate (beacon)</span><span class="v"
+					<span class="rk">hydrate, median in browsers</span><span class="v"
 						>{server.row.client_p50_ms} ms{#if server.row.recovered}<span class="muted">
 								· recovered {server.row.recovered}×</span
 							>{/if}</span
