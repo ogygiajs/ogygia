@@ -1182,7 +1182,8 @@ async function snippets_settled(
 			await Promise.race([Promise.allSettled(batch), cap]);
 			await Promise.resolve(); // (their effects, and the snippets they render, register)
 		}
-		if (head_mark) head!.record_island_head(boot_link()[L_RUNTIME_SESSION], head_mark);
+		if (head_mark && !visit.closed)
+			head!.record_island_head(boot_link()[L_RUNTIME_SESSION], head_mark);
 	} finally {
 		head_mark?.stop();
 		wait.close();
