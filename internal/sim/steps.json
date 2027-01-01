@@ -172,6 +172,12 @@
 	],
 	"covered": [
 		{
+			"step": "hole: armed -> failed",
+			"reason": "new with a refused foreign endpoint's failure (#3103): the sim's apps mint every hole on their own origin; a real browser test mounts one on another",
+			"test": "packages/core/test/browser/hole-fetch-gates.test.ts",
+			"name": "a hole whose endpoint is on another origin fails for good: its machine ends failed, holeFailed is told once, and region_fetch_failed is said (#3103)"
+		},
+		{
 			"step": "wake: awake -> failed",
 			"reason": "new with each region's own boundary (#2296): the sim's apps hold no value that throws where a woken region reads it; a real browser test takes one down",
 			"test": "apps/palaestra/e2e/lazy-chunk-retry.spec.ts",
