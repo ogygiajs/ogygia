@@ -251,7 +251,8 @@ export class SlotOwners {
 			}
 			const id = t.tag.attr(OG_SLOT);
 			const next = t.tag.next;
-			if (id !== undefined) stack.push(this.#open(id, stack[stack.length - 1]!));
+			const parent = stack[stack.length - 1]!;
+			stack.push(id === undefined ? parent : this.#open(id, parent));
 			t = next_open_or_close(html, LATE_SLOT, next);
 		}
 	}
