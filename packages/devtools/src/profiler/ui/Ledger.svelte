@@ -42,7 +42,7 @@
 	const max_score = $derived(Math.max(...lines.map((l) => l.score), 0.01));
 </script>
 
-{#snippet row(l: LedgerLine)}
+{#snippet row(l: LedgerLine, p: Pattern | undefined = pattern_at.get(l.path + ':' + l.line))}
 	<li class="line">
 		<div class="head">
 			<span class="bar" style="width:{Math.max(3, (l.score / max_score) * 100)}%"></span>
@@ -59,8 +59,7 @@
 					>in {l.module}</span
 				>{/if}
 			{#if l.who.length}<span class="who">{l.who.join(' · ')}</span>{/if}
-			{#if pattern_at.get(l.path + ':' + l.line)}
-				{@const p = pattern_at.get(l.path + ':' + l.line)!}
+			{#if p}
 				<span class="tag" title={p.title}>{PATTERN_LABEL[p.kind]}</span>
 			{/if}
 		</div>

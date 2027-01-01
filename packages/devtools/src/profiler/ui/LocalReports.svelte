@@ -41,8 +41,7 @@
 			></thead
 		>
 		<tbody>
-			{#each rows as r (r.id)}
-				{@const prev = prev_of(r)}
+			{#each rows.map((r) => [r, prev_of(r)] as const) as [r, prev] (r.id)}
 				<tr>
 					<td class="file">{when(r.at)}</td>
 					<td class="fn"

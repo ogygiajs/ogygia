@@ -98,6 +98,7 @@
 			set.add(el.getAttribute('data-og-fp'));
 		return set;
 	});
+	const here = (fp: string | null) => fp !== null && on_page.has(fp);
 	function short_url(u: string) {
 		try {
 			const x = new URL(u, location.href);
@@ -348,9 +349,8 @@
 					>
 					<tbody>
 						{#each prof.islands as i, k (i.fp ?? i.name + k)}
-							{@const here = i.fp !== null && on_page.has(i.fp)}
 							<tr
-								class:here
+								class:here={here(i.fp)}
 								onmouseenter={() => (focus = el_of(i.fp))}
 								onmouseleave={() => (focus = null)}
 								onclick={() => {
@@ -372,7 +372,7 @@
 											recovered</span
 										>{/if}</td
 								>
-								<td class="muted">{here ? '' : 'not on this page now'}</td>
+								<td class="muted">{here(i.fp) ? '' : 'not on this page now'}</td>
 							</tr>
 						{/each}
 					</tbody>
