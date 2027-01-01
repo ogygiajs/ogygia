@@ -37,6 +37,10 @@ async function all_logged(logged: string[]): Promise<string[]> {
 	return logged;
 }
 
+/** The shortest wait a page's retry takes after a failed load: the 500 ms backoff, cut by up to
+ *  half (less a little for the time a request takes to reach the route). */
+const BACKOFF_FLOOR_MS = 240;
+
 /** What only each chunk carries in a production build. */
 const CHUNKS = {
 	/** the foreign-mutation detector's message code, kept in production */
@@ -248,7 +252,14 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		await page.goto('/lazy-retry');
 		await page.waitForTimeout(300);
 		await page.locator('[data-i-btn]').click();
-		check('the click replayed', await replayed_once(page));
+		await page
+			.locator('ogygia-region[data-hydrated]:has([data-i-btn])')
+			.waitFor({ timeout: 15_000 });
+		check(
+			'the click replayed',
+			await replayed_once(page),
+			`count ${await page.locator('[data-i-count]').textContent()}, ${JSON.stringify(seen)}`
+		);
 		check(
 			'dropped twice, then served',
 			seen.dropped === 2 && seen.served >= 1,
@@ -408,19 +419,24 @@ test.describe('a class in the page context or seed whose module drops is tried a
 	const reloads_asked = async (logged: string[]) =>
 		(await all_logged(logged)).filter((t) => t.includes('chunk_reload_needed'));
 	/** Every download of the class module: when each was asked for (ms after the first), and those
-	 *  `drop` fails at the network (it is asked with that time). */
-	const class_downloads = async (page: Page, drop: (ms: number) => boolean) => {
+	 *  `drop` fails at the network (it is asked how long after the previous load was dropped or
+	 *  served this one was asked for; null for the first). */
+	const class_downloads = async (page: Page, drop: (since_last: number | null) => boolean) => {
 		const seen = { at: [] as number[], served: [] as number[], dropped: 0 };
 		let first: number | null = null;
+		let last_done: number | null = null;
 		await page.route(
 			(url) => url.pathname.endsWith('.js'),
 			while_open(async (route) => {
+				const asked = Date.now();
 				const response = await test_fetch(route);
 				if (CHUNKS['class module'].test(await response.text())) {
-					first ??= Date.now();
-					const ms = Date.now() - first;
+					first ??= asked;
+					const ms = asked - first;
 					seen.at.push(ms);
-					if (drop(ms)) {
+					const dropped = drop(last_done === null ? null : asked - last_done);
+					last_done = Date.now();
+					if (dropped) {
 						seen.dropped++;
 						return route.abort('failed');
 					}
@@ -467,13 +483,17 @@ test.describe('a class in the page context or seed whose module drops is tried a
 	};
 
 	for (const from of ['context', 'seed'] as const) {
-		test(`in the ${from}, every download dropped for 300 ms: no load alone heals it, the page tries again after its backoff, and the island holds the class`, async ({
+		test(`in the ${from}, every download before the page's backoff dropped: no load alone heals it, the page tries again after its backoff, and the island holds the class`, async ({
 			page
 		}) => {
 			const thrown = errors(page);
 			const logged: string[] = [];
 			page.on('console', (m) => log_error(m, logged));
-			const seen = await class_downloads(page, (ms) => ms < 300);
+			let after_backoff = false;
+			const seen = await class_downloads(page, (since_last) => {
+				if (since_last !== null && since_last >= BACKOFF_FLOOR_MS) after_backoff = true;
+				return !after_backoff;
+			});
 			await page.goto(`/lazy-retry-class-${from}`);
 			check('the island hydrated', await stamp_hydrated(page, from, 10_000));
 			const text = await after_click(page, from);
@@ -487,7 +507,9 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			const served_at = seen.at.indexOf(seen.served[0] ?? -1);
 			check(
 				'the loads at once all dropped, and one a backoff (500 ms, cut by up to half) after the last drop was served',
-				seen.dropped >= 2 && served_at >= 2 && seen.served[0]! - seen.at[served_at - 1]! >= 240,
+				seen.dropped >= 2 &&
+					served_at >= 2 &&
+					seen.served[0]! - seen.at[served_at - 1]! >= BACKOFF_FLOOR_MS,
 				JSON.stringify(seen)
 			);
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));

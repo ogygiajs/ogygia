@@ -1,4 +1,4 @@
-import { boot_link } from './lazy-link.ts';
+import { boot_link, view_link } from './lazy-link.ts';
 import type { NavLink } from './boot-link.ts';
 import { buggify, clock, flights, net, stage, storage, world } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
@@ -84,6 +84,7 @@ import {
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { navigated as HOOK_NAVIGATED, navStarted as HOOK_NAV_STARTED } from 'ogygia:boot/hook-bits';
 import { drawn_box } from './region-box.ts';
+const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
 const reach = () => nav_link()[L_REACH];
 const KitBoot = { document_has: (doc: ParentNode) => nav_link()[L_KIT_BOOT].document_has(doc) };
@@ -176,6 +177,10 @@ function nav_headers(purpose: NavPurpose, known: string): Record<string, string>
 	const headers: Record<string, string> = { accept: DOCUMENT_ACCEPT, 'x-ogygia-spa': '1' };
 	if (purpose !== 'nav') headers['x-ogygia-purpose'] = purpose;
 	if (known !== '') headers['x-ogygia-known'] = known;
+	if (VIEWS) {
+		const view = view_link();
+		headers[view.header] = purpose === 'prefetch' ? view.mint() : view.id();
+	}
 	return headers;
 }
 
@@ -219,7 +224,8 @@ const PREFETCH_TTL_MS = 8_000;
 const PAGE_CACHE_MAX_ENTRIES = 32;
 const PAGE_CACHE_MAX_BYTES = 4_000_000;
 const STYLESHEET_WAIT_MS = 2_000;
-const RESTORER_WAIT_MS = 3_000;
+/** How long a navigation waits for the page's restorer before the browser takes it. */
+export const RESTORER_WAIT_MS = 3_000;
 const ATTACHMENT = /^\s*attachment\b/i;
 const REMOTE_MUTATION_PATH = /\/remote(?:\/|$|\?)/;
 
@@ -652,7 +658,7 @@ export async function navigate(
 			type
 		});
 
-	r.nav.go('loading', { href: url.href });
+	r.nav.$go('loading', { href: url.href });
 	const mine = r.nav.epoch;
 	own_live_head(r.current_url);
 	const attempt = r.nav.visit();
@@ -672,6 +678,7 @@ export async function navigate(
 
 	const build = async ({ signal, discard }: Staging): Promise<Built | null> => {
 		if (RULES && buggify.fires('router.build-throws')) throw new Error('router.build-throws');
+		if (VIEWS) view_link().next();
 		const page = await fetch_page(url.href, signal, purpose);
 		if (page === null || signal.aborted) return null;
 		const { html } = page;
@@ -729,10 +736,10 @@ export async function navigate(
 		if (built === null) return;
 		const { doc, dest } = built;
 		const soft = nav_link()[L_SOFT];
-		if (soft.kind === 'refreshing') soft.go('idle');
+		if (soft.$kind !== 'idle') soft.$go('idle');
 		const left = r.current_url;
 		own_live_head(left);
-		r.history.commit(dest, move, pop);
+		r.history.commit(dest, move, pop).shows = r.history.screen = document_key(dest);
 		built.written = true;
 		const link = nav_link();
 		const morph = link[L_MORPH];
@@ -806,7 +813,7 @@ export async function navigate(
 	if (out.failed) return hand_off(out.failed.error, built.written);
 	if (r.nav.epoch !== mine) return;
 
-	r.nav.move('loading', 'settling', { href: url.href });
+	r.nav.$move('loading', 'settling', { href: url.href });
 	const settled = r.nav.epoch;
 	if (HOOK_NAVIGATED)
 		hooks().navigated!({
@@ -843,7 +850,7 @@ export async function navigate(
 
 	r.run_after(from, dest, type);
 	document.dispatchEvent(new Event('og:page-load'));
-	if (r.nav.epoch === settled) r.nav.go('idle');
+	if (r.nav.epoch === settled) r.nav.$go('idle');
 	r.scan_preload_links();
 }
 
@@ -985,7 +992,7 @@ function may_reload(href: string): string | null {
  *
  * Its own machine (`soft`, ./soft-refresh.ts, which the boot holds: a page without the router
  * refreshes too) so soft fetches never cancel an in-flight click navigation; a real navigation's
- * commit ends a soft refresh in flight.
+ * commit ends a soft refresh in flight, or held.
  *
  * It refreshes the PAGE ON SCREEN (`on_screen`: the router's, which knows it; the address bar
  * without the router), never the page a navigation is still bringing (#268). The refreshed page is
@@ -997,20 +1004,24 @@ function may_reload(href: string): string | null {
  * content="false">`, on every such page with the router on or off), fetched at the address on
  * screen. An answer it cannot merge (a Kit csr=true page, a page that is not ogygia's, a redirect to
  * another page or origin) is handed to the browser with `reload`, at most once per page in ten
- * seconds (a session storage mark). A page it could not fetch, an error answer that is
- * not ogygia's page, and a reload the guard refused keep the page on screen and say
- * `soft_refresh_failed` with the reason: the page's data is never left stale without a word.
+ * seconds (a session storage mark). While the router's navigation is out it is `held` instead (a
+ * reload would cancel the visitor's click, #2894): the navigation's page going in ends it, and so
+ * does its hand-off to the browser, whose load a reload would cancel too (`handed`, since the
+ * refresh began: an older hand-off may be a download the browser kept the page for); a navigation
+ * left with no page sends it on to the reload. A refresh begun after a hand-off whose load is still
+ * coming reloads over that load (a known limit: the code cannot tell it from a download). A page it
+ * could not fetch, an error answer that is not ogygia's page, a reload the guard refused, and a
+ * reload a hand-off stopped keep the page on screen and say `soft_refresh_failed` with the reason:
+ * the page's data is never left stale without a word.
  */
-export async function invalidate_all(
-	on_screen?: URL | null,
-	reload: () => void = () => location.reload()
-): Promise<void> {
+export async function invalidate_all(r?: SpaRouter): Promise<void> {
 	bust_page_cache();
-	const url = on_screen ?? new URL(location.href);
+	const url = r?.current_url ?? new URL(location.href);
 
 	const soft = nav_link()[L_SOFT];
-	soft.go('refreshing', { href: url.href });
-	const mine = soft.epoch;
+	soft.$go('refreshing', { href: url.href });
+	let mine = soft.epoch;
+	const was = r?.nav.now;
 
 	const staged = stage<Document | { kept: string } | 'whole' | null>(soft.visit(), {
 		name: 'soft refresh',
@@ -1032,12 +1043,7 @@ export async function invalidate_all(
 			return doc;
 		},
 		commit: (doc) => {
-			if (doc === null) return;
-			if (doc === 'whole') {
-				const refused = may_reload(url.href);
-				if (refused === null) return reload();
-				return warn('soft_refresh_failed', { href: url.href, reason: refused });
-			}
+			if (doc === null || doc === 'whole') return;
 			if ('kept' in doc) return warn('soft_refresh_failed', { href: url.href, reason: doc.kept });
 			release_head_nodes(merge_head(doc.head), sheets_in_use);
 			apply_soft_invalidate_doc(doc);
@@ -1045,10 +1051,30 @@ export async function invalidate_all(
 		}
 	});
 	try {
-		if (is_stale(await staged.ready)) return;
-		staged.commit();
+		const built = await staged.ready;
+		if (is_stale(built)) return;
+		if (built !== 'whole') {
+			staged.commit();
+			return;
+		}
+		if (r?.nav_target) {
+			soft.$go('held', { href: url.href });
+			mine = soft.epoch;
+			const held = soft.visit();
+			while (r.nav_target) {
+				$await(held.task(() => r.nav.$wait('idle')));
+			}
+		}
+		const now = r?.nav.now;
+		if (now !== was && now?.kind === 'idle' && now.handed !== undefined) {
+			const reason = 'the browser took over a navigation, and a reload would cancel its load';
+			return warn('soft_refresh_failed', { href: url.href, reason });
+		}
+		const refused = may_reload(url.href);
+		if (refused === null) return r ? r.reload() : location.reload();
+		warn('soft_refresh_failed', { href: url.href, reason: refused });
 	} finally {
-		if (soft.epoch === mine) soft.go('idle');
+		if (soft.epoch === mine) soft.$go('idle');
 	}
 }
 
@@ -1164,6 +1190,8 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 }
 
 function live_page_head(): Map<string, Element> {
+	// @why reading what the regions use claims the sheets island files' code added since the last navigation (region-sheets.ts CodeSheets), so every read of the page's head, from the first, holds them as the page's (test: test/browser/nav-code-sheet-late-order.test.ts › a next page that lists a late sheet and then a new one keeps them in that order, as a fresh load does)
+	sheets_in_use();
 	const owned = session().page_head;
 	const out = new Map<string, Element>();
 	for (const node of Array.from(document.head.children))

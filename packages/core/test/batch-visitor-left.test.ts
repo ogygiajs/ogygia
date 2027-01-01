@@ -59,6 +59,7 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	route_page_nodes: null
 }));
 
+vi.stubEnv('OGYGIA_SECRET', 'a-stable-secret-for-this-deploy');
 const { handle } = await import('../src/hooks.ts');
 const { mint_server_region } = await import('../src/server/region-endpoint.ts');
 
@@ -83,7 +84,7 @@ function batch(signal?: AbortSignal) {
 			signal
 		}),
 		getClientAddress: () => '198.51.100.4',
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,

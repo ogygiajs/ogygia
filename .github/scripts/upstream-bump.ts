@@ -89,6 +89,39 @@ export function stale_resolutions(projects: readonly Resolved[], pins: Pins): st
 	return stale;
 }
 
+type PackageJson = Record<string, unknown> & {
+	peerDependencies?: Record<string, string>;
+	dependencies?: Record<string, string>;
+	devDependencies?: Record<string, string>;
+};
+
+/** `json` (a package.json) with a default-catalog dev entry for each svelte or kit it only peers on. */
+export function peer_dev_entries(json: PackageJson): PackageJson | undefined {
+	const missing = NAMES.filter(
+		(name) =>
+			json.peerDependencies?.[name] !== undefined &&
+			json.devDependencies?.[name] === undefined &&
+			json.dependencies?.[name] === undefined
+	);
+	if (missing.length === 0) return undefined;
+	const dev = { ...json.devDependencies };
+	for (const name of missing) dev[name] = 'catalog:';
+	return { ...json, devDependencies: dev };
+}
+
+/** Each package folder under packages/, as pnpm lists it, run at the repo root. */
+function workspace_folders(): string[] {
+	const listed: { path: string }[] = JSON.parse(
+		execFileSync('pnpm', ['-r', 'list', '--depth', '-1', '--json'], {
+			encoding: 'utf8',
+			maxBuffer: 64 * 1024 * 1024
+		})
+	);
+	return listed
+		.map((p) => p.path)
+		.filter((at) => path.relative(process.cwd(), at).startsWith(`packages${path.sep}`));
+}
+
 /** The newest published version of `name` in `range`. */
 function newest(name: string, range: string): string {
 	const out = execFileSync('npm', ['view', `${name}@${range}`, 'version', '--json'], {
@@ -147,5 +180,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		};
 		writeFileSync(file, catalog_bumped(readFileSync(file, 'utf8'), pins));
 		console.log(`default catalog: svelte ${pins.svelte}, @sveltejs/kit ${pins['@sveltejs/kit']}`);
+		for (const folder of workspace_folders()) {
+			const at = path.join(folder, 'package.json');
+			const fixed = peer_dev_entries(JSON.parse(readFileSync(at, 'utf8')));
+			if (!fixed) continue;
+			writeFileSync(at, `${JSON.stringify(fixed, null, '\t')}\n`);
+			console.log(
+				`${path.relative(process.cwd(), folder) || '.'}: peer-only svelte or kit now on the default catalog`
+			);
+		}
 	}
 }

@@ -302,10 +302,12 @@ describe('Region.svelte × the tail', () => {
 		set_wake_code(['/chunks/core.js', '/chunks/svelte.js']);
 		try {
 			install_tail();
-			void render_in_kit_pass([{ ...island({ n: 7 }), load: undefined, visible: true }]).body;
+			const _visible = render_in_kit_pass([
+				{ ...island({ n: 7 }), load: undefined, visible: true }
+			]).body;
 			expect(tail.wakes_at_load).toBe(false);
 			install_tail();
-			void render_in_kit_pass([
+			const _both = render_in_kit_pass([
 				island({ n: 1 }),
 				{ ...island({ n: 2 }), load: undefined, visible: true }
 			]).body;

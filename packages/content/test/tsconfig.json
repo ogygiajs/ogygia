@@ -4,5 +4,11 @@
 		"declaration": false,
 		"isolatedDeclarations": false
 	},
-	"include": [".", "../src", "../ambient.d.ts", "../../core/ambient.d.ts"]
+	"include": [
+		".",
+		"../src",
+		"../ambient.d.ts",
+		"../../core/ambient.d.ts",
+		"../../../internal/macros/macros.d.ts"
+	]
 }

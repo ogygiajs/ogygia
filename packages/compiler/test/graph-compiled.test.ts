@@ -22,6 +22,7 @@ function write(files: Record<string, string>): void {
 
 const WAITING: ReadonlySet<string> = new Set(['\0virtual:word', '\0virtual:other']);
 const WORD_RE = /"compiled before word: ([^"]*)"/;
+const PAST_THE_TEST_TIMEOUT = 60_000;
 
 /** A plugin whose two waiting modules each answer with the modules compiled before they loaded. */
 function answers(): Plugin {
@@ -355,18 +356,16 @@ test("an external the waiting plugin's resolveId answers without recording it, w
 }, 20_000);
 
 test("an external the waiting plugin's resolveId answers through the build's record stops the build at once with server_wait_own_external", async () => {
-	const started = performance.now();
 	await expect(
 		held_build({
 			files: ext_main,
-			quiet: 5_000,
+			quiet: PAST_THE_TEST_TIMEOUT,
 			after: 300,
 			build: new BuildWaits(),
 			resolve_self: (source) =>
 				source === 'ext-thing' ? { id: 'ext-thing', external: true } : null
 		})
 	).rejects.toThrow('server_wait_own_external');
-	expect(performance.now() - started).toBeLessThan(3_000);
 }, 20_000);
 
 test('a module the wait gave up on is walked once the bundler begins it, not left out for good', async () => {
@@ -513,9 +512,12 @@ test("a module ogygia's own resolveId marked external stops the wait at once wit
 	const graph = fake_graph(infos, () => new Promise<void>(() => {}));
 	const build = new BuildWaits();
 	build.answered({ id: 'a', external: true });
-	const started = performance.now();
 	await expect(
-		graph_compiled(graph, () => false, { quiet: 5_000, patience: 5_000 }, build)
+		graph_compiled(
+			graph,
+			() => false,
+			{ quiet: PAST_THE_TEST_TIMEOUT, patience: PAST_THE_TEST_TIMEOUT },
+			build
+		)
 	).rejects.toThrow('server_wait_own_external');
-	expect(performance.now() - started).toBeLessThan(1_000);
 }, 20_000);

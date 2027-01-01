@@ -95,11 +95,13 @@ describe('the router, simulated', () => {
 					const handed: string[] = [];
 					vi.spyOn(r, 'hand_off').mockImplementation((url, visit) => {
 						handed.push(new URL(url).pathname);
-						if (r.nav.epoch === visit) r.nav.go('idle');
+						if (r.nav.epoch === visit) r.nav.$go('idle');
 					});
 					/** the refreshes that handed the page to the browser */
 					let reloads = 0;
-					vi.spyOn(r, 'reload').mockImplementation(() => void reloads++);
+					vi.spyOn(r, 'reload').mockImplementation(() => {
+						reloads++;
+					});
 					sessionStorage.removeItem('ogygia:soft-refresh-reload');
 					/** the navigations, in the order they started */
 					const navs: Path[] = [];

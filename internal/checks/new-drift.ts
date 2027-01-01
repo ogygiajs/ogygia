@@ -32,7 +32,7 @@ export interface Drift {
 export const DRIFTS: ReadonlyArray<Drift> = [
 	{
 		macro: '$await',
-		by_hand: /\bawait\s+[^;]*?\.(?:task|wait)\(/,
+		by_hand: /\bawait\s+[^;]*?\.(?:task|\$?wait)\(/,
 		says: 'an await of a STALE-capable call is written `$await(…)`: the STALE check after it is the build’s'
 	},
 	{

@@ -790,20 +790,20 @@ async function rewrite_chunk(
 		page.csr,
 		res.waiting !== null || res.outside !== ''
 	);
-	if (scanned.split)
+	for (const split of scanned.splits)
 		res.failed(
-			scanned.split.failed === null
+			split.failed === null
 				? {
 						ok: false,
 						code: 'rewrite_element_split',
-						name: scanned.split.name,
+						name: split.name,
 						error: 'it did not close before its chunk ended'
 					}
 				: {
 						ok: false,
 						code: 'rewrite_element_failed',
-						name: scanned.split.name,
-						error: scanned.split.failed
+						name: split.name,
+						error: split.failed
 					}
 		);
 	for (const r of scanned.refused)
@@ -1093,13 +1093,10 @@ export function rewrite_pass(
 			}
 			if (RULES && html.length > 1 && res.any && buggify.fires('rewrite.chunk-split')) {
 				let mid = html.length >> 1;
-				for (const n of res.any.needles ?? []) {
-					const at = html.indexOf(n);
-					const gt = at === -1 ? -1 : html.indexOf('>', at);
-					if (gt !== -1 && gt + 1 < html.length) {
-						mid = gt + 1;
-						break;
-					}
+				const found = res.any.find?.exec(html);
+				if (found) {
+					const gt = html.indexOf('>', found.index);
+					if (gt !== -1 && gt + 1 < html.length) mid = gt + 1;
 				}
 				const a = html.slice(0, mid);
 				const first = (await rewrite_chunk(a, res, { ...page, body: false })) ?? {

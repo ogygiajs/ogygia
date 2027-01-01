@@ -365,7 +365,7 @@ test('an island whose render caught a failed read and then threw its own error f
 	const mod: Mod = {
 		default: (() => {
 			try {
-				void value.count;
+				const _count = value.count;
 			} catch (e) {
 				caught.push(e);
 			}

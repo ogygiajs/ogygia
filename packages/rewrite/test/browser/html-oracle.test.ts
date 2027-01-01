@@ -48,7 +48,7 @@ function model_card(html: string): ModelCard {
 					around: span.context.names().map((n) => n.toLowerCase())
 				}
 			: { failed: true, doubt: false };
-	if (r.refused.some((x) => x.name === 'x-card') || r.split?.name === 'x-card')
+	if (r.refused.some((x) => x.name === 'x-card') || r.splits.some((x) => x.name === 'x-card'))
 		return { failed: true, doubt: r.refused.some((x) => x.name === 'x-card') };
 	return { failed: false, holds: null, around: null };
 }

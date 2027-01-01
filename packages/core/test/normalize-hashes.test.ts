@@ -28,3 +28,15 @@ test("Svelte's block markers, a slot's own sequence prefix and the bytes around 
 		'data-og-slot=\\"ogabcdef-<id1>-1\\"'
 	);
 });
+
+test('a slot id minted off a request is numbered too, there and where it stands alone, so what rendered before never shows', () => {
+	const after = (count: string) =>
+		normalize_hashes(
+			`<ogygia-slot data-og-slot="og${count}"></ogygia-slot>["slot:og${count}",{"m":7},"slot","og${count}","og-unrelated"]`
+		);
+	expect(after('2')).toBe(
+		'<ogygia-slot data-og-slot="og<slot1>"></ogygia-slot>["slot:og<slot1>",{"m":7},"slot","og<slot1>","og-unrelated"]'
+	);
+	expect(after('r')).toBe(after('2'));
+	expect(normalize_hashes('["og2"]'), 'a string never named as a slot id stays').toBe('["og2"]');
+});

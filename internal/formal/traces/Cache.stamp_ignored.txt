@@ -1,0 +1,26 @@
+Cache, with the planted bug stamp_ignored: a value made at an older stamp replaces the newer one its key holds
+It breaks NeverOlder.
+
+1. It starts.
+     made = <<>>
+     ans = "none"
+     last = <<>>
+     uses = <<>>
+     held = <<>>
+     ended = FALSE
+2. Set.
+     made: <<>>
+       -> <<[k |-> 1, st |-> 1, pin |-> TRUE]>>
+     ans: "none"
+       -> "true"
+     uses: <<>>
+       -> <<1>>
+     held: <<>>
+       -> <<[v |-> 1, aged |-> FALSE]>>
+3. Set.
+     made: <<[k |-> 1, st |-> 1, pin |-> TRUE]>>
+       -> <<[k |-> 1, st |-> 1, pin |-> TRUE], [k |-> 1, st |-> 0, pin |-> TRUE]>>
+     last: <<>>
+       -> <<[v |-> 1, why |-> "delete"]>>
+     held: <<[v |-> 1, aged |-> FALSE]>>
+       -> <<[v |-> 2, aged |-> FALSE]>>

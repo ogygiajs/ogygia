@@ -5,8 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Life } from '@ogygia/machine';
 import { commands } from 'vitest/browser';
 import { it_with_network_routes } from './_browsers.ts';
-import { history_room } from './_history-budget.ts';
-import { in_head } from './_in-head.ts';
+import { end_time_hold, hold_time, in_head, release_download, release_time } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import type { NavLink } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
@@ -90,8 +89,7 @@ let handed: string[];
 /** the history move each hand-off asked for */
 let handed_moves: string[];
 
-beforeEach(async () => {
-	await history_room();
+beforeEach(() => {
 	init(link_boot());
 	pages = {};
 	fetched.length = 0;
@@ -107,7 +105,7 @@ beforeEach(async () => {
 	vi.spyOn(r, 'hand_off').mockImplementation((url, _visit, move) => {
 		handed.push(url.pathname);
 		handed_moves.push(move);
-		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
+		if (r.nav.now.kind !== 'idle') r.nav.$go('idle');
 	});
 });
 afterEach(() => {
@@ -137,7 +135,7 @@ function first_document(path: string, html: string): Element {
 	r = new SpaRouter();
 	vi.spyOn(r, 'hand_off').mockImplementation((url) => {
 		handed.push(url.pathname);
-		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
+		if (r.nav.now.kind !== 'idle') r.nav.$go('idle');
 	});
 	return el;
 }
@@ -328,7 +326,10 @@ test('a back step gives focus back to the element that had it when its entry was
 		type: 'popstate',
 		pop: {
 			id: 'rn-focus-back',
+			line: 0,
+			index: 0,
 			url: new URL('/rn-focus-back', location.href),
+			shows: '/rn-focus-back',
 			scroll: null,
 			focus: 'b2'
 		}
@@ -470,16 +471,21 @@ it_with_network_routes('the swap waits for a next-page sheet still loading', asy
 		head: `<link rel="stylesheet" href="${held}">`,
 		body: '<p id="next">next</p>'
 	};
+	// (the page's clock stopped: only the sheet can end the wait, never the router's 2 s cap)
+	hold_time();
 	try {
-		void r.navigate(new URL('/rn-sheet-wait', location.href));
-		await in_head(`link[href="${held}"]`);
-		await new Promise((resolve) => setTimeout(resolve, 400));
+		const went = r.navigate(new URL('/rn-sheet-wait', location.href));
+		const link = (await in_head(`link[href="${held}"]`)) as HTMLLinkElement;
 		expect(r.nav.now.kind).toBe('loading');
 		expect(document.getElementById('next')).toBe(null);
+		await release_download(link, () => commands.keep_downloads(held));
+		release_time();
+		await went;
 	} finally {
+		end_time_hold();
 		await commands.keep_downloads(held);
 	}
-	await expect.poll(() => r.nav.now.kind, { timeout: 5_000 }).toBe('idle');
+	expect(r.nav.now.kind).toBe('idle');
 	expect(document.getElementById('next')).not.toBe(null);
 });
 
@@ -563,12 +569,12 @@ test('a next-page sheet loaded at high priority for the wait goes live at the pr
 test('a navigation whose claim a newer one took fetches nothing', async () => {
 	const nav = await import('../../src/runtime/router-nav.ts');
 	pages['/rn-claimed'] = { body: '<p>next</p>' };
-	r.nav.go('claimed', { href: 'about:first' });
+	r.nav.$go('claimed', { href: 'about:first' });
 	const first = r.nav.epoch;
-	r.nav.go('claimed', { href: 'about:second' });
+	r.nav.$go('claimed', { href: 'about:second' });
 	await nav.navigate(r, new URL('/rn-claimed', location.href), r.current_url, {}, first);
 	expect(fetched).toEqual([]);
-	r.nav.go('idle');
+	r.nav.$go('idle');
 });
 
 test('a back step reads the live head as written for the page on screen, not the address the browser moved to', async () => {
@@ -584,7 +590,7 @@ test('a back step reads the live head as written for the page on screen, not the
 	await go('/rn-back/a/c', {
 		push: false,
 		type: 'popstate',
-		pop: { id: 'rn-back', url, scroll: null, focus: null }
+		pop: { id: 'rn-back', line: 0, index: 0, url, shows: url.pathname, scroll: null, focus: null }
 	});
 	expect(document.head.querySelector('link[rel="preload"]')).toBe(node);
 });
@@ -654,7 +660,15 @@ test('a back or forward step asks for the page as a history restore', async () =
 	await go('/rn-history', {
 		push: false,
 		type: 'popstate',
-		pop: { id: 'rn-history', url: new URL('/rn-history', location.href), scroll: null, focus: null }
+		pop: {
+			id: 'rn-history',
+			line: 0,
+			index: 0,
+			url: new URL('/rn-history', location.href),
+			shows: '/rn-history',
+			scroll: null,
+			focus: null
+		}
 	});
 	expect(asked[0].get('x-ogygia-purpose')).toBe('history');
 });
@@ -939,7 +953,14 @@ test('after the swap, the kit remotes the page left are let go', async () => {
 	set_remote_seeds(
 		new Proxy(
 			{},
-			{ get: (_, key) => (key === 'release_remote_instances' ? () => void released++ : () => {}) }
+			{
+				get: (_, key) =>
+					key === 'release_remote_instances'
+						? () => {
+								released++;
+							}
+						: () => {}
+			}
 		) as never
 	);
 	pages['/rn-remotes'] = { body: '<p>next</p>' };

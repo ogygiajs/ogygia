@@ -17,51 +17,51 @@ Every tab here reads the page as it is now. Hovering a row in the Hydration tab 
 
 ## Lens
 
-The **Lens** tab is the starting point. Press **show overlay**, and every `<ogygia-region>` on the page gets a box, labelled with its component name, its wake (or `lake`, `hole`), and its JS cost. The boxes are tinted by kind, island, lake or hole, and an island's box is dashed while it's still cold. The overlay doesn't catch the pointer, so the page keeps working under it, and the boxes follow the page as you scroll.
+The *Lens* tab is the starting point. Press *show overlay*, and every `<ogygia-region>` on the page gets a box, labelled with its component name, its wake (or `lake`, `hole`), and its JS cost. The boxes are tinted by kind, island, lake or hole, and an island's box is dashed while it's still cold. The overlay doesn't catch the pointer, so the page keeps working under it, and the boxes follow the page as you scroll.
 
 Hover a region on the page and a card shows its name, kind, wake, fingerprint, state, the size of the props the server sent it, how long it took to hydrate and its JS cost. The matching row in the tab lights up, and hovering a row lights up its box: the two always point at the same region.
 
 Beside the buttons, the tab counts the islands, lakes and holes. On the dev server it also adds up the islands' JS and says how many are still cold. Then it lists each region with four columns:
 
-| Column    | What it shows                                                                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| island    | The component name. In dev it comes from the dev server; in a build, from the build's own map.                                                    |
-| wake      | An island's wake (`load`, `idle`, `visible`, `interaction`, or its media query), else `lake` or `hole`.                                           |
-| js + deps | On the dev server, an estimate of the island's code with everything it imports. `0 B` for lakes and holes.                                        |
-| state     | `hydrated` or `cold` for an island, `filled` or `pending` for the others, `cold (with its parent)`, then `rides its parent`, for a nested island. |
+| Column | What it shows |
+| --- | --- |
+| island | The component name. In dev it comes from the dev server; in a build, from the build's own map. |
+| wake | An island's wake (`load`, `idle`, `visible`, `interaction`, or its media query), else `lake` or `hole`. |
+| js + deps | On the dev server, an estimate of the island's code with everything it imports. `0 B` for lakes and holes. |
+| state | `hydrated` or `cold` for an island, `filled` or `pending` for the others, `cold (with its parent)`, then `rides its parent`, for a nested island. |
 
 The JS column is a dev estimate (unbundled, and a cold island's code isn't counted yet), so in a build it shows `—`. The [Bytes tab](#bytes) has the real numbers there. [Region kinds](/docs/devtools/dock/overview#kinds) explains the states.
 
-To inspect one region you can see, press **pick on page**, then click it. The overlay turns on while you pick, and turns off once you've picked. **Esc** cancels.
+To inspect one region you can see, press *pick on page*, then click it. The overlay turns on while you pick, and turns off once you've picked. *Esc* cancels.
 
 <DockMock pair tab="lens" />
 
 ## Island card {#card}
 
-Click a row in the Lens, Page, Hydration or Profiler tab, or pick a region on the page, and its card replaces the tab. (A Hydration row with a difference opens the difference instead.) It gathers what every tab knows about that one region. **‹ back** returns to the tab, and **scroll to it ›** brings the region into view.
+Click a row in the Lens, Page, Hydration or Profiler tab, or pick a region on the page, and its card replaces the tab. (A Hydration row with a difference opens the difference instead.) It gathers what every tab knows about that one region. *‹ back* returns to the tab, and *scroll to it ›* brings the region into view.
 
 The card has these parts, each shown when there's something in it:
 
-- **lifecycle**: the island's steps, connected → scheduled → woke → hydrate → done (and replay, when a click was replayed), each timed from when it connected, and how long hydrating took. A region that never runs in the browser says so.
-- **in the browser**: its row from the [Page tab](/docs/devtools/dock/page-load#waterfall): the module load, the wait for its turn, the hydrate step (and how much of it was long tasks), when it was awake, the layout shift it caused, and every Page finding that names it.
-- **in the last session**: from the [Record tab](/docs/devtools/dock/record), its clicks, DOM changes, slow interactions, and the requests it made, each split into server time and the wait for its upstream calls.
-- **on the server**: from the last [profile](/docs/devtools/dock/page-load#profiler) of this page, its render time, its props size (and the value that isn't plain JSON, when one is), how many page-seed values it references, its hydrate time in browsers the profiler heard from, and how often it recovered. It also names a line in the component that can only render in the browser, when there is one.
-- **cost**: in a build, its code (the files it needs and their size), **only it** (what removing it would save) and **shared** (with which islands), and any module the page loads twice. On the dev server, its code with imports, its heaviest modules, a [barrel](/docs/devtools/dock/page-findings#code) it imports whole, and a line that draws differently in the browser. With the server's events: its props payload. Once its code has loaded: its entry file's size, over the wire and decoded. (The card also has a row for the server HTML's size, but the server never sends that number yet, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
-- **props**: the props the server sent it, decoded into a tree you can fold. A value that crossed as a shared object (a wired class, a store, a held region) shows as a chip with its hub id.
-- **identity**: its fingerprint, entry, mode and state.
+- *lifecycle*: the island's steps, connected → scheduled → woke → hydrate → done (and replay, when a click was replayed), each timed from when it connected, and how long hydrating took. A region that never runs in the browser says so.
+- *in the browser*: its row from the [Page tab](/docs/devtools/dock/page-load#waterfall): the module load, the wait for its turn, the hydrate step (and how much of it was long tasks), when it was awake, the layout shift it caused, and every Page finding that names it.
+- *in the last session*: from the [Record tab](/docs/devtools/dock/record), its clicks, DOM changes, slow interactions, and the requests it made, each split into server time and the wait for its upstream calls.
+- *on the server*: from the last [profile](/docs/devtools/dock/page-load#profiler) of this page, its render time, its props size (and the value that isn't plain JSON, when one is), how many page-seed values it references, its hydrate time in browsers the profiler heard from, and how often it recovered. It also names a line in the component that can only render in the browser, when there is one.
+- *cost*: in a build, its code (the files it needs and their size), *only it* (what removing it would save) and *shared* (with which islands), and any module the page loads twice. On the dev server, its code with imports, its heaviest modules, a [barrel](/docs/devtools/dock/page-findings#code) it imports whole, and a line that draws differently in the browser. With the server's events: its props payload. Once its code has loaded: its entry file's size, over the wire and decoded. (The card also has a row for the server HTML's size, but the server never sends that number yet, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
+- *props*: the props the server sent it, decoded into a tree you can fold. A value that crossed as a shared object (a wired class, a store, a held region) shows as a chip with its hub id.
+- *identity*: its fingerprint, entry, mode and state.
 
 ## Hydration
 
-The **Hydration** tab answers one question per island: did it wake from the server's markup? Each island gets one status, worst first:
+The *Hydration* tab answers one question per island: did it wake from the server's markup? Each island gets one status, worst first:
 
-| Status             | What happened                                                                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **failed**         | Its module threw while it loaded or mounted. The error's first line is shown. The island keeps its server HTML and does nothing.       |
-| **recovered**      | Svelte threw the server's DOM away and rendered it again (a flash, and a second render), with the runtime's reason.                    |
-| **healed**         | Another script edited the island before it woke, and the runtime put the server's markup back, then hydrated that.                     |
-| **markup changed** | The browser's first render differs from the server's. Click the row to see the difference.                                             |
-| **asleep**         | It hasn't woken yet.                                                                                                                   |
-| **clean**          | It woke from the server's markup with nothing changed. A nested island that rode its parent says `rides <Name>, the island around it`. |
+| Status | What happened |
+| --- | --- |
+| *failed* | Its module threw while it loaded or mounted. The error's first line is shown. The island keeps its server HTML and does nothing. |
+| *recovered* | Svelte threw the server's DOM away and rendered it again (a flash, and a second render), with the runtime's reason. |
+| *healed* | Another script edited the island before it woke, and the runtime put the server's markup back, then hydrated that. |
+| *markup changed* | The browser's first render differs from the server's. Click the row to see the difference. |
+| *asleep* | It hasn't woken yet. |
+| *clean* | It woke from the server's markup with nothing changed. A nested island that rode its parent says `rides <Name>, the island around it`. |
 
 Badges at the top count each status. Hover a row to light up the island. Click a row with a difference to open it under the row; click any other row to open the island's card.
 
@@ -69,7 +69,7 @@ The difference compares the server's markup with the browser's first render and 
 
 Two cases read differently than you'd expect:
 
-- A script that edits an island before ogygia's runtime starts shows as **markup changed**, not healed, because the runtime's copy of the server's markup already has the edit in it. The difference then shows the edit.
+- A script that edits an island before ogygia's runtime starts shows as *markup changed*, not healed, because the runtime's copy of the server's markup already has the edit in it. The difference then shows the edit.
 - The before-and-after markup needs a measured page load. In a build, if you turn the devtools on after the page loaded, the tab says to reload.
 
 [@ogygia/testing](/docs/testing/overview)'s `hydration()` returns this same list, so `toHydrateCleanly()` fails a test on the same islands this tab flags.
@@ -78,29 +78,29 @@ Two cases read differently than you'd expect:
 
 ## Bytes
 
-The **Bytes** tab is the byte ledger. It reads differently in a build and on the dev server, because only a build has its final files.
+The *Bytes* tab is the byte ledger. It reads differently in a build and on the dev server, because only a build has its final files.
 
-**In a build**, it reads the page's island graph (the list of files each island needs, which the build writes into the page) and weighs each file as the browser actually loaded it, over the wire. For each island it shows:
+*In a build*, it reads the page's island graph (the list of files each island needs, which the build writes into the page) and weighs each file as the browser actually loaded it, over the wire. For each island it shows:
 
-- **files**: how many files it needs, and how many of them haven't loaded yet (`cold`);
-- **loaded**: their size over the wire;
-- **only it**: the bytes no other island needs, which is what removing the island would save;
-- **shared**: the bytes it shares with other islands.
+- *files*: how many files it needs, and how many of them haven't loaded yet (`cold`);
+- *loaded*: their size over the wire;
+- *only it*: the bytes no other island needs, which is what removing the island would save;
+- *shared*: the bytes it shares with other islands.
 
-The runtime's own files get a row. The **page** row counts every file once, over the wire and decoded. Below it, **shared files** names the biggest files several islands use, and which islands use each. After a [profile](/docs/devtools/dock/page-load#profiler) of this page, **loaded twice** lists modules the build shipped as two copies (one package reached by two paths) that this page loads both of.
+The runtime's own files get a row. The *page* row counts every file once, over the wire and decoded. Below it, *shared files* names the biggest files several islands use, and which islands use each. After a [profile](/docs/devtools/dock/page-load#profiler) of this page, *loaded twice* lists modules the build shipped as two copies (one package reached by two paths) that this page loads both of.
 
-**On the dev server**, modules load one by one and unminified, so the tab estimates. **wrapper** is the island's entry file, and **+deps** is its whole bundle: the component and everything it imports, with a module count. Shared code counts once in every island that uses it, so the figures overlap and the total over-counts. A cold island shows `—` until it loads. Build and preview the app for real numbers.
+*On the dev server*, modules load one by one and unminified, so the tab estimates. *wrapper* is the island's entry file, and *+deps* is its whole bundle: the component and everything it imports, with a module count. Shared code counts once in every island that uses it, so the figures overlap and the total over-counts. A cold island shows `—` until it loads. Build and preview the app for real numbers.
 
 <DockMock pair tab="bytes" />
 
 ## Wire
 
-The **Wire** tab shows the data the server sent across each boundary. It reads the server's events for this page, so it needs `ogygia.handle()` in your hooks and, in a build, the devtools turned on before the page loaded.
+The *Wire* tab shows the data the server sent across each boundary. It reads the server's events for this page, so it needs `ogygia.handle()` in your hooks and, in a build, the devtools turned on before the page loaded.
 
-- **islands · props payload**: every region the server rendered, with its mode (`island`, `server` for a hole, `lake`), its fingerprint (`—` for holes and lakes, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)) and the size of its props.
-- **document seeds**: the page data and remote-query cache the server wrote into the page, with their sizes (`page`, `remote`).
-- **capabilities minted**: one row per [server island](/docs/regions/server-islands) that got a signed capability, named by its module, with how long its answer may be cached (`no-store` when not at all).
-- **data across the wire**: the props and seeds added up.
+- *islands · props payload*: every region the server rendered, with its mode (`island`, `server` for a hole, `lake`), its fingerprint (`—` for holes and lakes, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)) and the size of its props.
+- *document seeds*: the page data and remote-query cache the server wrote into the page, with their sizes (`page`, `remote`).
+- *capabilities minted*: one row per [server island](/docs/regions/server-islands) that got a signed capability, named by its module, with how long its answer may be cached (`no-store` when not at all).
+- *data across the wire*: the props and seeds added up.
 
 An empty tab says "no server crossings recorded": the page came without the server's events.
 
@@ -108,30 +108,30 @@ An empty tab says "no server crossings recorded": the page came without the serv
 
 ## Hub
 
-The **Hub** tab shows the objects several islands share. A wired class, a store, a snippet, a held region or a function that crosses to the browser has one id, and the browser decodes it once per id, so every island holding it gets the same live object. See [Share one live object](/docs/data-state/state-context#sharing-state) and [Serialization](/docs/data-state/boundary).
+The *Hub* tab shows the objects several islands share. A wired class, a store, a snippet, a held region or a function that crosses to the browser has one id, and the browser decodes it once per id, so every island holding it gets the same live object. See [Share one live object](/docs/data-state/state-context#sharing-state) and [Serialization](/docs/data-state/boundary).
 
-Each row is one object: its name (the class or export name, else a short id), its kind (`wire`, `store`, `derived` for a derived store's recipe, `snippet`, `region`, `fn`), its scope, **held by** (how many times an island picked it up) and **reunited** (how many of those got the existing object instead of a new one). Shared objects come first, with a count at the top. **dispose** lists what a navigation tore down, by scope, with how many objects went.
+Each row is one object: its name (the class or export name, else a short id), its kind (`wire`, `store`, `derived` for a derived store's recipe, `snippet`, `region`, `fn`), its scope, *held by* (how many times an island picked it up) and *reunited* (how many of those got the existing object instead of a new one). Shared objects come first, with a count at the top. *dispose* lists what a navigation tore down, by scope, with how many objects went.
 
 A page with nothing shared says "no hub activity on this page". The hint after it names two pages from ogygia's own test app, which your app doesn't have ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 
 ## Nav
 
-The **Nav** tab shows what the last in-app navigation did with each region. ogygia's [SPA router](/docs/app/spa-router) changes the page in place, so each region on the new page gets one decision:
+The *Nav* tab shows what the last in-app navigation did with each region. ogygia's [SPA router](/docs/app/spa-router) changes the page in place, so each region on the new page gets one decision:
 
-| Decision   | Meaning                                                          |
-| ---------- | ---------------------------------------------------------------- |
-| **keep**   | The same island, reused: its live state survived the navigation. |
-| **patch**  | The same place, with new props: mounted again where it was.      |
-| **mount**  | A new island that appeared on this page.                         |
-| **remove** | An island that left with the old page.                           |
+| Decision | Meaning |
+| --- | --- |
+| *keep* | The same island, reused: its live state survived the navigation. |
+| *patch* | The same place, with new props: mounted again where it was. |
+| *mount* | A new island that appeared on this page. |
+| *remove* | An island that left with the old page. |
 
-At the top: where it went from and to, whether it was **reconciled in place** or a **full swap**, how long it took, whether a View Transition ran, and how many holes went out in one request (`single-flight ×N`). The table lists each region's decision, marked `via keep` or `via persist` when a keep marker or a persisted region matched it. A full swap has no per-region decisions, and says so. **recent navigations** lists the last eight.
+At the top: where it went from and to, whether it was *reconciled in place* or a *full swap*, how long it took, whether a View Transition ran, and how many holes went out in one request (`single-flight ×N`). The table lists each region's decision, marked `via keep` or `via persist` when a keep marker or a persisted region matched it. A full swap has no per-region decisions, and says so. *recent navigations* lists the last eight.
 
 Before the first in-app navigation, the tab says "no navigation yet".
 
 ## Timeline
 
-The **Timeline** tab puts the islands' steps on one time axis: one lane per island, plus a **page / nav** lane for the runtime's boot and navigations. A hole has no fingerprint in the browser, so its steps show in the page / nav lane ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Each lane shows the first time each step happened: scheduled, woke, hydrating, done, and a replayed click. A bar runs from the island's first step to done, with the time beside it. A bar still open on the right is an island still waking; a red one failed. Hover a dot for the step and its time.
+The *Timeline* tab puts the islands' steps on one time axis: one lane per island, plus a *page / nav* lane for the runtime's boot and navigations. A hole has no fingerprint in the browser, so its steps show in the page / nav lane ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Each lane shows the first time each step happened: scheduled, woke, hydrating, done, and a replayed click. A bar runs from the island's first step to done, with the time beside it. A bar still open on the right is an island still waking; a red one failed. Hover a dot for the step and its time.
 
 It covers this page only: after an in-app navigation it starts from that navigation. A live region that renders again later keeps its first times, so it doesn't stretch the axis.
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { record_hook } from '../src/devtools/hook-record.ts';
 import { hook_entries, on_hook } from '../src/devtools/hook-entries.ts';
 
@@ -13,6 +13,10 @@ const region = (attrs: Record<string, string>, connected = true) =>
 beforeEach(() => {
 	delete (globalThis as Record<symbol, unknown>)[RECORD];
 	vi.unstubAllGlobals();
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
 });
 
 describe('the hook record', () => {
@@ -89,9 +93,9 @@ describe('settled', () => {
 		record_hook('regionWoke', { el: answered, when: 'load' });
 		record_hook('holeFailed', { el: failed, id: 'f', reason: 'error', attempts: 3, t: 1 });
 		record_hook('holeAnswered', { el: answered, start: 1 });
-		const t0 = performance.now();
+		const timers = vi.spyOn(globalThis, 'setTimeout');
 		expect(await settled(0, 2000)).toBe(true);
-		expect(performance.now() - t0).toBeLessThan(1000);
+		expect(timers.mock.calls.filter((c) => c[1] === 50)).toEqual([]);
 	});
 
 	it('a region whose wake tells regionUnmount to try its download again holds it past the quiet time', async () => {

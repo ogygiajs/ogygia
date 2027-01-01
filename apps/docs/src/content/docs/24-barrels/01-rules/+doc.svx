@@ -30,7 +30,7 @@ export default defineConfig({
 
 ## Pure barrels
 
-A barrel is **pure** when it contributes no code of its own. Every top-level statement is one of:
+A barrel is *pure* when it contributes no code of its own. Every top-level statement is one of:
 
 - an import (but not a bare `import 'x'`, which runs something);
 - a re-export: `export { A } from './a'`, `export * from './b'`, `export * as c from './c'`;
@@ -38,7 +38,7 @@ A barrel is **pure** when it contributes no code of its own. Every top-level sta
 - a type: `type`, `interface`, `declare`, and `export type`;
 - `export {}`.
 
-Skipping a pure barrel changes nothing, so `barrels()` goes around it. A barrel with anything else (a `const`, a function call, an `export default` of an expression, a namespace import it doesn't re-export) is **impure**: going around it would skip that code. An import of an impure barrel is left as written, unless you `force` it.
+Skipping a pure barrel changes nothing, so `barrels()` goes around it. A barrel with anything else (a `const`, a function call, an `export default` of an expression, a namespace import it doesn't re-export) is *impure*: going around it would skip that code. An import of an impure barrel is left as written, unless you `force` it.
 
 ```ts title=src/lib/components/index.ts
 // pure: only re-exports and types
@@ -91,7 +91,7 @@ export default defineConfig({
 
 ## followPackages
 
-While building a barrel's map, `export * from` can lead into a package. With `followPackages: true` (the default), `barrels()` reads through it, so a name a package re-exports is placed at its real file. With `false`, a star that reaches `node_modules` makes the barrel **opaque** for the names it can't see: those stay on the barrel import, and the rest still move.
+While building a barrel's map, `export * from` can lead into a package. With `followPackages: true` (the default), `barrels()` reads through it, so a name a package re-exports is placed at its real file. With `false`, a star that reaches `node_modules` makes the barrel *opaque* for the names it can't see: those stay on the barrel import, and the rest still move.
 
 ## importers
 
@@ -120,10 +120,10 @@ export default defineConfig({
 
 `packages`, `force`, `keep`, `importers.include` and `importers.exclude` each take a list of matchers. A matcher is tested against the module's resolved file path and against the specifier as you wrote it:
 
-- **A plain string** matches the specifier exactly or as a prefix (`'@acme/ui'` matches `@acme/ui/components`), or a path segment of the file (`'components'` matches `/…/components/index.ts`).
-- **A string with `*`** is a glob over the whole specifier or path, where `*` matches anything (`'@acme/*'`).
-- **A regular expression** is tested against both.
-- **A function** gets each in turn and returns `true` to match.
+- *A plain string* matches the specifier exactly or as a prefix (`'@acme/ui'` matches `@acme/ui/components`), or a path segment of the file (`'components'` matches `/…/components/index.ts`).
+- *A string with `*`* is a glob over the whole specifier or path, where `*` matches anything (`'@acme/*'`).
+- *A regular expression* is tested against both.
+- *A function* gets each in turn and returns `true` to match.
 
 For `importers`, the file path is both, since there's no specifier.
 

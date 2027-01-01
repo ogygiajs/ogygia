@@ -225,22 +225,22 @@ bench(
 		let arrived = 0;
 		for (let i = 0; i < n; i++) {
 			// a soft refresh out when the visitor clicks: the navigation ends it
-			soft.go('refreshing', { href: '/a' });
+			soft.$go('refreshing', { href: '/a' });
 			const refresh = soft.visit().task(async () => 'the page refreshed');
-			nav.go('claimed', { href: `/p${i}` });
+			nav.$go('claimed', { href: `/p${i}` });
 			const mine = nav.epoch;
-			if (soft.kind === 'refreshing') soft.go('idle');
-			nav.go('loading', { href: `/p${i}` });
+			if (soft.$kind === 'refreshing') soft.$go('idle');
+			nav.$go('loading', { href: `/p${i}` });
 			const page = nav.visit().task(async () => `<h1>p${i}</h1>`);
 			// every third click is taken over by a newer one while its page is out
-			if (i % 3 === 0) nav.go('claimed', { href: `/p${i}b` });
+			if (i % 3 === 0) nav.$go('claimed', { href: `/p${i}b` });
 			const [html] = await Promise.all([page, refresh]);
 			if (typeof html !== 'string' || nav.epoch !== mine) {
-				nav.go('idle');
+				nav.$go('idle');
 				continue;
 			}
-			nav.go('settling', { href: `/p${i}` });
-			nav.go('idle');
+			nav.$go('settling', { href: `/p${i}` });
+			nav.$go('idle');
 			arrived++;
 		}
 		return arrived;
@@ -277,6 +277,35 @@ bench(
 		}
 	}
 );
+
+function shuffled(keys: number[]): number[] {
+	const out = keys.slice();
+	let seed = 7;
+	for (let i = out.length - 1; i > 0; i--) {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		const j = seed % (i + 1);
+		[out[i], out[j]] = [out[j], out[i]];
+	}
+	return out;
+}
+
+const hundred = Array.from({ length: 100 }, (_, i) => i);
+const reorders: [string, number[]][] = [
+	['keeps its order', hundred],
+	['moves its first result to the end', [...hundred.slice(1), 0]],
+	['is reversed', hundred.slice().reverse()],
+	['is shuffled', shuffled(hundred)]
+];
+for (const [name, next] of reorders) {
+	bench(
+		`morph: a keyed list of 100 results ${name}`,
+		({ parent, next }) => {
+			morph_children(parent as unknown as Element, next as unknown as Node[]);
+			return parent.childNodes.length;
+		},
+		{ setup: () => ({ parent: el(`<main>${list(hundred)}</main>`), next: frag(list(next)) }) }
+	);
+}
 
 bench(
 	'morph: a navigation brings a page of new sections, each a fresh copy',
@@ -333,54 +362,56 @@ bench(
 	'region machines: holes fetch, retry and answer; their islands arm and wake; live regions switch modes',
 	({ n }) => {
 		let left = 0;
-		const leave = () => void left++;
+		const leave = () => {
+			left++;
+		};
 		const app: IslandHandle = { dispose: leave };
 		for (let i = 0; i < n; i++) {
 			const hole = create_hole();
 			const answer = create_answer();
 			const wake = create_wake();
-			hole.go('armed', { attempts: 0, denied: 0 });
+			hole.$go('armed', { attempts: 0, denied: 0 });
 			hole.visit().defer(leave); // (a schedule's listener)
-			hole.go('fetching', { attempts: 0, denied: 0, revalidate: false });
+			hole.$go('fetching', { attempts: 0, denied: 0, revalidate: false });
 			if (i % 3 === 0) {
 				// its fetch failed: it waits, re-arms, and tries again
-				hole.go('retrying', { attempts: 1, denied: 0, revalidate: false });
-				hole.go('armed', { attempts: 1, denied: 0 });
-				hole.go('fetching', { attempts: 1, denied: 0, revalidate: false });
+				hole.$go('retrying', { attempts: 1, denied: 0, revalidate: false });
+				hole.$go('armed', { attempts: 1, denied: 0 });
+				hole.$go('fetching', { attempts: 1, denied: 0, revalidate: false });
 			}
 			if (i % 7 === 0) {
-				hole.go('failed');
+				hole.$go('failed');
 				continue;
 			}
-			hole.go('idle');
-			answer.go(i % 5 === 0 ? 'kept' : 'answered');
-			if (answer.kind === 'kept') continue;
-			wake.go('armed', { tries: 0 });
+			hole.$go('idle');
+			answer.$go(i % 5 === 0 ? 'kept' : 'answered', { address: null });
+			if (answer.$kind === 'kept') continue;
+			wake.$go('armed', { tries: 0 });
 			wake.visit().defer(leave); // (the capture, handed on to `waking`)
-			wake.go('waking', { tries: 0 });
-			if (i % 11 === 0) wake.go('failed', { error: i });
-			else wake.go('awake');
-			wake.go('cold');
+			wake.$go('waking', { tries: 0 });
+			if (i % 11 === 0) wake.$go('failed', { error: i });
+			else wake.$go('awake');
+			wake.$go('cold');
 		}
 		for (let i = 0; i < n / 4; i++) {
 			const live = create_live();
-			live.go('static', { bound: { address: 'a' } });
+			live.$go('static', { bound: { address: 'a' } });
 			live.visit().defer(leave); // (its subscription)
-			live.go('hydrating', { module: 'a', pending: { props: null } });
-			live.go('live', { module: 'a', app });
+			live.$go('hydrating', { module: 'a', pending: { props: null } });
+			live.$go('live', { module: 'a', app });
 			live.visit().defer(() => app.dispose());
-			live.go('hydrating', { module: 'b', pending: { props: null } });
-			live.go('idle');
+			live.$go('hydrating', { module: 'b', pending: { props: null } });
+			live.$go('idle');
 		}
 		// frames that wait for their sheets: a newer one takes over the older one's visit
 		let painted = 0;
 		for (let i = 0; i < n / 4; i++) {
 			const paint = create_paint();
-			paint.go('painting');
+			paint.$go('painting');
 			const older = paint.epoch;
-			paint.go('painting');
+			paint.$go('painting');
 			if (paint.epoch !== older) painted++;
-			paint.go('idle');
+			paint.$go('idle');
 		}
 		return left + painted;
 	},
@@ -391,16 +422,18 @@ bench(
 	'region life: each region connects with a lifetime, schedules, fails a fetch and schedules again, then leaves',
 	({ n }) => {
 		let left = 0;
-		const leave = () => void left++;
+		const leave = () => {
+			left++;
+		};
 		for (let i = 0; i < n; i++) {
 			const region = create_region_life();
-			region.go('connected', new_lifetime());
+			region.$go('connected', new_lifetime());
 			region.data.life.defer(leave);
-			region.move('connected', 'scheduled', region.data);
-			region.move('scheduled', 'connected', region.data);
-			region.move('connected', 'scheduled', region.data);
+			region.$move('connected', 'scheduled', region.data);
+			region.$move('scheduled', 'connected', region.data);
+			region.$move('connected', 'scheduled', region.data);
 			region.data.life.close();
-			region.go('detached', detached());
+			region.$go('detached', detached());
 		}
 		return left;
 	},
@@ -416,8 +449,12 @@ bench(
 			const life = scope();
 			const box = mailbox(life);
 			// the connect and its schedule firing: turns that run at once on an idle box
-			box.post(() => void ran++);
-			box.post(() => void ran++);
+			box.post(() => {
+				ran++;
+			});
+			box.post(() => {
+				ran++;
+			});
 			// the wake: the island's wait for its slot, its module, the kit page, a visitor's replay,
 			// its scheduler turn and its snippets, each a wait that lets the element's other events in
 			wakes.push(
@@ -427,10 +464,14 @@ bench(
 				})
 			);
 			// a frame landing while it waits (a turn of its own, between two of the wake's)
-			box.post(() => void ran++);
+			box.post(() => {
+				ran++;
+			});
 			if (i % 4 === 0) {
 				// it leaves the page mid-wake: its wait is STALE, what it queued is dropped
-				box.post(() => void ran++);
+				box.post(() => {
+					ran++;
+				});
 				queueMicrotask(() => life.close());
 			}
 		}

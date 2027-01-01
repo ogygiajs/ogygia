@@ -1,4 +1,4 @@
-import { routes, page, layout, redirect, error, anonymousVisitor } from '@ogygia/router';
+import { routes, page, layout, redirect, error } from '@ogygia/router';
 import Plain from './Plain.svelte';
 import GuardShell from './GuardShell.svelte';
 import Denied from './Denied.svelte';
@@ -30,7 +30,6 @@ export const hook = routes(
 				}
 			}
 		}),
-		'/who': page(Plain, { load: (c) => ({ said: c.visitor?.vid ?? 'nobody' }) }),
 		'/early': page(Plain),
 		'/sub': page(Plain, {
 			load: async (c) => {
@@ -61,7 +60,7 @@ export const hook = routes(
 		},
 		'/ran': { GET: (c) => c.json(ran) }
 	},
-	{ base: '/hk', visitor: anonymousVisitor() }
+	{ base: '/hk' }
 );
 
 const guarded = layout('guarded', GuardShell, {

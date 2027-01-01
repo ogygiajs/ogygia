@@ -21,7 +21,8 @@
 	 * Engine: session.ts; analysis: session-insights.ts.
 	 */
 	import { onMount } from 'svelte';
-	import { flights, scope } from '@ogygia/machine';
+	import { scope } from '@ogygia/machine';
+	import { profiler_probe } from './profiler-probe.ts';
 	import { start_session, recording, set_last_session, session_names } from './session.ts';
 	import { run_profile, slim_profile, type SlimProfile } from './profile-store.ts';
 	import { analyze_session, session_timeline, type Ref, type TimelineItem } from '@ogygia/insights';
@@ -61,11 +62,7 @@
 	let server_window = $state<(SlimProfile & { window?: ServerWindow }) | null>(null);
 	/** Is the profiler here? Asked once and kept; a probe the network failed is not kept (the next
 	 *  ask probes again), and reads as no for now. */
-	const probe = flights({
-		name: 'devtools profiler probe',
-		run: () =>
-			fetch('/__profiler', { redirect: 'manual' }).then((r) => (profiler_here = r.status !== 404))
-	});
+	const probe = profiler_probe((here) => (profiler_here = here));
 	const probe_profiler = () =>
 		probe.get().then(
 			(here) => here === true,

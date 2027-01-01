@@ -2,7 +2,7 @@
  * Types at build: one Program per project, made on first need, made again (incrementally) only
  * when a file is compiled from text other than what it read; a compile's node found by its span.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, test } from 'vitest';
@@ -67,5 +67,45 @@ describe('one Program per project', () => {
 		const start = code.indexOf('m = n');
 		expect(nodeAt(at.file, start, start + 1)?.kind).toBe(ts.SyntaxKind.Identifier);
 		expect(nodeAt(at.file, start, start + 2)).toBe(null);
+	});
+});
+
+describe('a project that reaches one package by two folders', () => {
+	const twin = mkdtempSync(join(fileURLToPath(new URL('.', import.meta.url)), '.checker-twin-'));
+	afterAll(() => rmSync(twin, { recursive: true, force: true }));
+	writeFileSync(
+		join(twin, 'tsconfig.json'),
+		JSON.stringify({
+			compilerOptions: { strict: true, noEmit: true, types: [], moduleResolution: 'bundler' },
+			include: ['*.ts', 'sub/*.ts']
+		})
+	);
+	for (const base of [twin, join(twin, 'sub')]) {
+		mkdirSync(join(base, 'node_modules/twin'), { recursive: true });
+		writeFileSync(
+			join(base, 'node_modules/twin/package.json'),
+			JSON.stringify({ name: 'twin', version: '1.0.0', types: 'index.d.ts' })
+		);
+		writeFileSync(join(base, 'node_modules/twin/index.d.ts'), 'export declare const t: number;\n');
+	}
+	const OUTER_CODE = dedent`
+		import { t } from 'twin';
+		export const o = t;
+	`;
+	const INNER_CODE = dedent`
+		import { t } from 'twin';
+		export const i = t;
+	`;
+	const OUTER = join(twin, 'outer.ts');
+	const INNER = join(twin, 'sub/inner.ts');
+	writeFileSync(OUTER, OUTER_CODE);
+	writeFileSync(INNER, INNER_CODE);
+
+	test('a file compiled from other text is read again, the second copy of the package as a redirect', () => {
+		const p = new TypedProgram(join(twin, 'tsconfig.json'));
+		expect(type_of(p, OUTER, OUTER_CODE, 'o')).toBe('number');
+		expect(type_of(p, INNER, `${INNER_CODE}\nexport const j = i;`, 'j')).toBe('number');
+		expect(type_of(p, OUTER, `${OUTER_CODE}\nexport const k = o;`, 'k')).toBe('number');
+		expect(p.builds).toBe(3);
 	});
 });

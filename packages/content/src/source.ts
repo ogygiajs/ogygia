@@ -197,7 +197,13 @@ export function defineSource<V, Meta = Record<string, never>>(
 	const inits = [raw.init, extra?.init].filter(Boolean) as Array<() => Promise<void>>;
 	const groups = extra?.groups ?? raw.groups;
 	return {
-		...(inits.length ? { init: async () => void (await Promise.all(inits.map((f) => f()))) } : {}),
+		...(inits.length
+			? {
+					init: async () => {
+						await Promise.all(inits.map((f) => f()));
+					}
+				}
+			: {}),
 		refs: async (q) => Promise.all((await raw.refs(q)).map(ref)),
 		async get(id) {
 			const r = await raw.get(id);

@@ -14,12 +14,13 @@ import {
 	backoffAfter,
 	defining,
 	flights,
-	machine,
 	policy,
 	scope,
+	STALE,
 	world,
 	type Flights,
 	type Policy,
+	type RunOf,
 	type Scope,
 	type World
 } from '@ogygia/machine';
@@ -58,17 +59,20 @@ function close(changes: AsyncIterator<unknown>): unknown {
  * follows. `disposed` once a newer run of its module (an edit, in dev) built the collection that
  * replaces it: leaving `running` closed its connection and cleared its retry, and it is out of the
  * graph (#247). A module that kept it across runs may read it again: back to `idle`, in the graph.
+ * Each visit to `running` holds its `stamp` of the collection's visits world, which each start
+ * moves: its reads write the catalog only while no newer visit started, and its start answers
+ * `STALE` to the reads waiting on it once one did (#2917).
  */
-const collection_life = machine<{
+const collection_life = $machine<{
 	idle: {};
-	running: { start: Flights<void, void> };
+	running: { start: Flights<void, void>; stamp: number };
 	disposed: {};
 }>()({
 	name: 'content-collection',
 	initial: 'idle',
 	steps: { idle: ['running', 'disposed'], running: ['disposed'], disposed: ['idle'] }
 });
-type CollectionLife = ReturnType<typeof collection_life.create>;
+type CollectionLife = RunOf<typeof collection_life>;
 type Running = Extract<CollectionLife['now'], { kind: 'running' }>;
 
 /** Back-pointer from a public handle to its underlying `Collection` (relations resolve through it). */
@@ -166,7 +170,7 @@ export class Collection<
 			await this.#source.init?.();
 		}
 	});
-	readonly #life: CollectionLife = collection_life.create();
+	readonly #life: CollectionLife = $machine.$run(collection_life);
 	/** Its time in the graph: from when it joins (made, or read again after a dispose) until it is
 	 *  disposed. The graph holds it under this scope. */
 	#in_graph: Scope = scope();
@@ -176,6 +180,8 @@ export class Collection<
 	#connection: LiveConnection | null = null;
 	/** The world the catalog is in: each change to it moves it (`#notify`). */
 	readonly #world = world();
+	/** Its visits to `running`: each start moves it, so a read of an earlier visit is out of date. */
+	readonly #visits = world();
 	static {
 		world_of = (c) => c.#world;
 	}
@@ -212,7 +218,7 @@ export class Collection<
 	 */
 	#dispose(): void {
 		if (this.#life.now.kind === 'disposed') return;
-		this.#life.go('disposed');
+		this.#life.$go('disposed');
 		this.#in_graph.close(); // (it leaves the graph)
 		// its watchers end (see watchChanges)
 		this.#disposals++;
@@ -221,7 +227,7 @@ export class Collection<
 
 	/** A disposed collection read again: back in the graph, to start when its catalog is needed. */
 	#awake(): void {
-		if (this.#life.move('disposed', 'idle')) {
+		if (this.#life.$move('disposed', 'idle')) {
 			this.#in_graph = scope();
 			GRAPH.all.add(this as unknown as Collection<Record<string, unknown>>, this.#in_graph);
 		}
@@ -346,7 +352,7 @@ export class Collection<
 	 * stays out) and is reported, and every other entry updates. One editor saving one bad field once
 	 * froze the whole catalog (#190).
 	 */
-	async #reload(lenient = false): Promise<void> {
+	async #reload(visit: Running, lenient = false): Promise<void> {
 		const rows = await this.#source.refs();
 		const seen = new Set<string>();
 		const next: ContentRef<Data, Meta>[] = [];
@@ -361,6 +367,7 @@ export class Collection<
 				if (kept && !next.some((e) => e.id === kept.id)) next.push(kept);
 			}
 		}
+		if (!this.#visits.fresh(visit.stamp)) return;
 		this.#catalog.clear();
 		for (const e of next) this.#catalog.set(e.id, e);
 		this.#backlinkIndex = null;
@@ -370,15 +377,20 @@ export class Collection<
 
 	/** Incremental live update: refetch just the changed ids (drop the ones the source no longer has).
 	 *  An entry that fails its schema keeps its last good version, and is reported; the rest update. */
-	async #reloadIds(ids: string[]): Promise<void> {
+	async #reloadIds(visit: Running, ids: string[]): Promise<void> {
+		const read: [string, ContentRef<Data, Meta> | null][] = [];
 		for (const id of ids) {
 			try {
 				const row = await this.#source.get(id);
-				if (row) this.#catalog.set(id, await this.#normalizeRef(row));
-				else this.#catalog.delete(id);
+				read.push([id, row ? await this.#normalizeRef(row) : null]);
 			} catch (err) {
 				console.error(new OgygiaError('content_live_change_failed'), err);
 			}
+		}
+		if (!this.#visits.fresh(visit.stamp)) return;
+		for (const [id, ref] of read) {
+			if (ref) this.#catalog.set(id, ref);
+			else this.#catalog.delete(id);
 		}
 		this.#backlinkIndex = null;
 		this.#notify();
@@ -391,7 +403,7 @@ export class Collection<
 		// the live connection opens BEFORE the first read starts: a source that announces a change
 		// only to whoever listens at that moment would tell nobody about one made during the read (#191)
 		const follow = this.#source.live && this.#life.now === visit;
-		await (follow ? this.#follow(visit, () => this.#reload(), 0) : this.#reload());
+		await (follow ? this.#follow(visit, () => this.#reload(visit), 0) : this.#reload(visit));
 	}
 
 	/**
@@ -437,7 +449,7 @@ export class Collection<
 					}
 					failures = 0;
 					try {
-						await this.#apply(step.value);
+						await this.#apply(visit, step.value);
 					} catch (err) {
 						console.error(new OgygiaError('content_live_change_failed'), err);
 					}
@@ -474,33 +486,37 @@ export class Collection<
 	#reconnect(visit: Running, attempt: number): void {
 		const wait = backoffAfter(LIVE_RECONNECT, attempt + 1);
 		// (only ever called in that visit; a server shutting down does not wait for a reconnect)
-		this.#life.scope.timeout(() => {
+		this.#life.visit().later(() => {
 			// (a failed read is reported, and retried, by #follow; the connection listens first)
-			void this.#follow(visit, () => this.#reload(true), attempt + 1, true).catch(ignore);
+			void this.#follow(visit, () => this.#reload(visit, true), attempt + 1, true).catch(ignore);
 		}, wait);
 	}
 
 	/** One change the live connection brought: the ids it names, else everything. */
-	async #apply(change: unknown): Promise<void> {
+	async #apply(visit: Running, change: unknown): Promise<void> {
 		if (Array.isArray(change) && change.every((x) => typeof x === 'string'))
-			await this.#reloadIds(change as string[]);
-		else await this.#reload(true);
+			await this.#reloadIds(visit, change as string[]);
+		else await this.#reload(visit, true);
 	}
 
-	/** The catalog, loaded: the start of this visit to `running` (entered on the first read). */
-	#loaded(): Promise<unknown> {
+	/** The catalog, loaded: the start of this visit to `running` (entered on the first read). A newer
+	 *  visit that started before this one's start answered drops it: the read follows the newer one. */
+	async #loaded(): Promise<unknown> {
 		this.#awake();
 		if (this.#life.now.kind !== 'running') {
-			this.#life.go('running', {
+			this.#visits.bump();
+			this.#life.$go('running', {
+				stamp: this.#visits.stamp(),
 				start: flights({
 					name: 'content-collection start',
+					world: this.#visits,
 					run: () => this.#begin(this.#life.now as Running)
 				})
 			});
-			this.#life.scope.defer(() => this.#stop_following());
+			this.#life.visit().defer(() => this.#stop_following());
 		}
-		// (its callers only wait: nothing drops a visit's start, so it never answers STALE)
-		return (this.#life.now as Running).start.get();
+		const start = await (this.#life.now as Running).start.get();
+		return start === STALE ? this.#loaded() : start;
 	}
 
 	async ready(): Promise<ContentRef<Data, Meta>[]> {

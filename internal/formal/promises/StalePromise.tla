@@ -2,12 +2,12 @@
 \* What a wait owes its caller, from packages/machine/README.md, with no mechanism.
 EXTENDS Prelude
 
-\* "Waits that never hang. wait() settles with STALE as soon as the state it waits for can no
+\* "Waits that never hang. $wait() settles with STALE as soon as the state it waits for can no
 \* longer be reached." / README: "A wait never hangs. If what it waits for can no longer happen,
 \* it settles with STALE." A wait still out is one whose state can still come.
 CanStillCome(stopped, kind, ahead) == ~stopped /\ kind \in ahead
 
-\* wait(kind): "The next time it is in kind": a wait that settles with a state settles with the
+\* $wait(kind): "The next time it is in kind": a wait that settles with a state settles with the
 \* state it waited for.
 ValueIsItsState(got, kind) == got = kind
 

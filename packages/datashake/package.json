@@ -40,7 +40,7 @@
 	"scripts": {
 		"build": "tsdown",
 		"prepublishOnly": "pnpm run build",
-		"check": "tsc -p . && tsc -p test && vitest run",
+		"check": "tsrs -p . && tsrs -p test && vitest run",
 		"test": "vitest run"
 	},
 	"devDependencies": {
@@ -48,9 +48,9 @@
 		"@ogygia/config": "workspace:*",
 		"@ogygia/core": "workspace:*",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"svelte": "catalog:",
 		"tsdown": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:"

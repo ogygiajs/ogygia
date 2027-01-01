@@ -2498,6 +2498,72 @@ describe('analyze_page', () => {
 		expect(codes(analyze_page(page(), [], [], 2000))).not.toContain('files-fetched-again');
 	});
 
+	it('files fetched again counts every file the visit counted, not only the forty it names', () => {
+		const files = Array.from({ length: 40 }, (_, i) => ({
+			url: `https://a.test/_app/immutable/chunk-${i}.js`,
+			how: 'revalidated' as const,
+			bytes: 0,
+			ms: 10 + i
+		}));
+		const f = analyze_page(
+			page({
+				visit: {
+					refetched: files,
+					refetched_total: { revalidated: 41, downloaded: 0, bytes: 0 }
+				}
+			}),
+			[],
+			[],
+			2000
+		).findings.find((x) => x.code === 'files-fetched-again')!;
+		expect(f.message).toContain('asked the server again for 41 files it already had');
+		expect(f.message).toContain(
+			'41 were revalidated with the server (chunk-39.js, chunk-38.js, chunk-37.js and 38 more)'
+		);
+		const old = analyze_page(page({ visit: { refetched: files } }), [], [], 2000).findings.find(
+			(x) => x.code === 'files-fetched-again'
+		)!;
+		expect(old.message).toContain('asked the server again for 40 files it already had');
+		const rest = analyze_page(
+			page({
+				visit: {
+					refetched: files.map((x) => ({ ...x, how: 'downloaded' as const, bytes: 1024 })),
+					refetched_total: { revalidated: 2, downloaded: 41, bytes: 41 * 1024 }
+				}
+			}),
+			[],
+			[],
+			2000
+		).findings.find((x) => x.code === 'files-fetched-again')!;
+		expect(rest.message).toContain('asked the server again for 43 files it already had');
+		expect(rest.message).toContain('2 were revalidated with the server: a round trip each');
+		expect(rest.message).toContain(
+			'41 came down again on this reload (chunk-0.js, chunk-1.js, chunk-2.js and 38 more, 41 KB)'
+		);
+	});
+
+	it('files fetched again never counts fewer files than it names, whatever total the visit carries', () => {
+		const files = Array.from({ length: 6 }, (_, i) => ({
+			url: `https://a.test/_app/immutable/r${i}.js`,
+			how: 'revalidated' as const,
+			bytes: 0,
+			ms: 10 + i
+		}));
+		const said = (total: { revalidated: number; downloaded: number; bytes: number }) =>
+			analyze_page(
+				page({ visit: { refetched: files, refetched_total: total } }),
+				[],
+				[],
+				2000
+			).findings.find((x) => x.code === 'files-fetched-again')!.message;
+		expect(said({ revalidated: 2, downloaded: 0, bytes: 0 })).toContain(
+			'asked the server again for 6 files it already had: 6 were revalidated'
+		);
+		expect(said({ revalidated: 0, downloaded: 0, bytes: 0 })).toContain(
+			'asked the server again for 6 files it already had: 6 were revalidated'
+		);
+	});
+
 	it('a preload the browser could not use, and paid for twice: named, with the fix for its kind', () => {
 		const miss = (url: string, type: string, crossorigin: string | null, bytes = 20480) => ({
 			url,

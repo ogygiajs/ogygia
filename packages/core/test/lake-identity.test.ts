@@ -21,8 +21,12 @@ describe('lake identity', () => {
 
 	it('leaves function props out (children, snippets, callbacks), and never calls them', () => {
 		let called = 0;
-		const children = () => void called++;
-		const onpick = () => void called++;
+		const children = () => {
+			called++;
+		};
+		const onpick = () => {
+			called++;
+		};
 		expect(lake_identity(ENTRY, { tag: 'header', children, onpick })).toBe(
 			lake_identity(ENTRY, { tag: 'header' })
 		);

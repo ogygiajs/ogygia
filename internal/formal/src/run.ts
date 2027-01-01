@@ -54,7 +54,9 @@
  *   that never holds in it, cannot pass by holding of nothing. A limit reads only the model's sizes.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
+import { Worker, isMainThread } from 'node:worker_threads';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { read_modules, run_check, type Checked } from './checker.ts';
 import { MACHINES_DIR, ROOT } from './machines.ts';
@@ -208,11 +210,38 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	Waits: { Waiters: { whole: 2 } },
 	Whole: { Parts: { whole: 2 } },
 	Scope: { Cleanups: 3 },
-	Flights: { Callers: { whole: 2 }, MaxFlights: 3 },
+	ScopeHolds: { Holds: 3, Tasks: 2 },
+	Flights: { Callers: { whole: 2 }, MaxFlights: 3, Attempts: 2 },
+	FlightsRoom: { Keys: 3, Callers: { whole: 1 }, Max: 2 },
+	FlightsWorld: { Keys: 2, Callers: { whole: 2 }, WKeys: 1 },
+	Stage: { MaxSteps: 3 },
+	World: { Keys: 3, KeysKept: 2, MaxMoves: 3 },
+	Cache: {
+		Keys: 3,
+		Pinned: { is: '{1}', why: 'one key whose values are pinned, beside two a set may let go' },
+		Max: 2,
+		MaxSets: 3,
+		MaxStamp: 1
+	},
+	CacheNotices: { Keys: 3, Max: 2, MaxSets: 3 },
+	Registry: { Owners: 2, MaxAdds: 3 },
+	KeyedRegistry: { Owners: 2, Keys: 2, MaxSets: 3 },
+	Policy: {
+		Attempts: 4,
+		FirstWait: { is: '0', why: 'a wait of 0: the next try goes out at once, with no timer' },
+		LastWait: {
+			is: '2',
+			why: 'a wait of 2 ticks, repeated past the list: with a deadline of 7 a fifth try still fits, and a try out longer leaves too little time to wait'
+		},
+		Deadline: 7
+	},
 	Queue: { Jobs: 3, Max: 1 },
+	QueueRules: { Jobs: 3, Max: 2, WMax: 1, MaxYieldThrows: 1 },
 	Outbox: { Items: { whole: 3 }, Attempts: 2 },
+	OutboxRetries: { Items: { whole: 2 }, Attempts: 2, MaxSends: 2 },
 	Lock: { Owners: { whole: 3 }, MaxTokens: 4, MaxAsks: 3 },
 	Mailbox: { Handlers: 3, MaxWaits: 2 },
+	MailboxWaits: { Handlers: 2, MaxWaits: 2 },
 	RegionWake: { Regions: { whole: 2 }, MaxVisits: 2, MaxLeaves: 2, MaxRenders: 1 },
 	RegionHole: {
 		Addresses: { whole: 2 },
@@ -221,8 +250,124 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 		MaxTries: 2,
 		MaxArrivals: 1
 	},
+	LiveTick: { Addresses: { whole: 2 }, MaxData: 2, MaxStamps: 3, MaxVisits: 2, MaxIslands: 1 },
 	PageRetry: { N: 3, Attempts: 3, Budget: 2 },
-	HydrateDrain: { N: 2 }
+	IslandCodeLoad: { N: 2, MaxAsks: 2, Rounds: 2, MaxDeploys: 2 },
+	HydrateDrain: { N: 2 },
+	PageLookup: { N: 3, Max: 2 },
+	KeptFacts: { Visitors: { whole: 2 }, Writers: { whole: 2 }, MaxWrites: 1, MaxViews: 1, Keep: 2 },
+	RenderCache: {
+		Sessions: { whole: 2 },
+		MaxCalls: 3,
+		Max: 2,
+		Ttl: {
+			is: '1',
+			why: 'time passes a whole ttl at a time: a tick lets every entry kept before it go'
+		}
+	},
+	FlagDecide: {
+		Visitors: {
+			by_name: 2,
+			why: 'one visitor lands in each bucket of the flag: the hash is fixed'
+		},
+		MaxReqs: 2,
+		MaxReads: 2
+	},
+	DevServers: { Plugins: { whole: 2 }, S: 3, MaxBuilds: 2 },
+	ImageBuildEnd: { MaxBuilds: 2, MaxEdits: 1 },
+	ContentCollection: { MaxVisits: 2, MaxEdits: 1, MaxFaults: 1, MaxFails: 1 },
+	StoredPage: { MaxReqs: 2, MaxClears: 1 },
+	StreamedStore: {
+		MaxReqs: 3,
+		Cap: {
+			is: '2',
+			why: 'the cap is checked before a joiner enters the flight, so at 1 no request joins; at 2 one joins, and a third, at the cap, waits'
+		}
+	},
+	VaryTree: {
+		MaxReqs: 3,
+		Cap: {
+			is: '2',
+			why: 'the cap is checked before a joiner enters a flight, so at 1 no request ever joins; at 2 one joins and a third, at the cap, waits'
+		},
+		Ttl: {
+			is: '2',
+			why: 'two ticks: a render that took one tick is still stored, and its leaf read at its start ends a tick before one aged from its put'
+		},
+		MaxTime: 2,
+		Shares: {
+			is: 'TRUE',
+			why: 'a shared render (the region render cache) is checked beside the request-owned one; FALSE drops its mode'
+		}
+	},
+	TagIndex: { Tags: { whole: 2 }, MaxGets: 2, MaxPubs: 2 },
+	BatchStream: { MaxSlots: 2 },
+	LateStream: { MaxYields: 1, MaxRegions: 2 },
+	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2, MaxStates: 1 },
+	Vary: { MaxReqs: 2 },
+	Verdict: {},
+	EdgeWalk: {},
+	PageFresh: {},
+	KvsPublish: {},
+	View: { MaxReqs: 2 },
+	FirstVisitRace: { MaxReqs: 3, MaxReads: 2 },
+	BatchAsk: { MaxReads: 2 },
+	ExperimentFloor: {
+		Sites: {
+			by_name: 2,
+			why: 'the edge mints and logs a first visit; origin only mints'
+		}
+	},
+	StoredAssignment: {
+		Keys: 3,
+		Changes: {
+			by_name: 3,
+			why: 'a rotation, a revision and a week each change what a later request reads differently'
+		},
+		Awaits: 2
+	},
+	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },
+	RewriteScan: { MaxPieces: 9, MaxDepth: 4 },
+	SignedHop: {
+		MaxCalls: 3,
+		MaxSends: 3,
+		Max: 2,
+		Skew: {
+			is: '1',
+			why: "a tick is the window's step: one tick each side is the window, the edge and one past it"
+		},
+		MaxTime: 4
+	},
+	PeerMount: { MaxReads: 3, MaxChanges: 1, MaxPosts: 1, Origins: 2 },
+	PeerProbe: {},
+	PeerEndpoint: { Origins: 2 },
+	ScrollHold: { Regions: { whole: 2 } },
+	History: { Pages: { whole: 2 }, MaxSteps: 5 },
+	HistoryPlace: { MaxSteps: 5 },
+	SoftRefresh: { Pages: { whole: 2 }, MaxCalls: 2, MaxNavs: 2 },
+	FormContinuity: { Pages: { whole: 2 }, MaxTypes: 2, MaxNavs: 2 },
+	PageSheets: { Pages: { whole: 2 }, MaxNavs: 2, MaxHoles: 1 },
+	DevtoolsDock: {
+		Pages: { whole: 2 },
+		Tabs: { by_name: 2, why: 'the Page tab reads the page; the Lens tab stands for every other' },
+		MaxClicks: 3,
+		MaxMeasures: 2,
+		MaxNavs: 2
+	},
+	DeployThaw: {
+		Peers: { whole: 2 },
+		Rounds: {
+			is: '10',
+			why: "the deploy thaw's rounds, fixed in the code: the notice is sent to the peers that missed it for 10 rounds"
+		}
+	},
+	ThawNotices: {
+		Peers: { whole: 2 },
+		MaxTries: {
+			is: '4',
+			why: "the tries of the federation's peer policy, fixed in the code: a peer is tried up to 4 times"
+		}
+	}
 };
 
 /** The names of a constant written as a set of strings (`{"r1", "r2"}`), or null. */
@@ -1067,22 +1212,27 @@ function steps_text(m: Model, modules: Record<string, string>, steps: readonly S
 		`${STEPS_THERE} == ${all(steps, (s) => `PrintT(${key_of(steps, s)})`)}`,
 		`${STEPS_TAKEN} == ${all(steps, (s) => `(${enabled(s)} => PrintT(${key_of(steps, s)}))`)}`
 	];
-	const adds: string[] = [];
+	const reading = new Map<Step, string[]>();
 	for (const b of m.bugs) {
 		const read = steps_reading(names, steps, b.name);
 		if (read.length === 0) continue;
-		const as = planted_as(b.name);
-		lines.push(`${as} == INSTANCE ${m.name} WITH Bugs <- {"${b.name}"}`);
-		const bugged = (s: Step) => enabled({ ...s, owed: true }, as);
-		adds.push(
-			all(
-				read,
-				(s) =>
-					`((${bugged(s)} /\\ ~${enabled(s)}) => PrintT(<<${steps.indexOf(s)}, <<${s.args}>>, "${b.name}">>))`
-			)
-		);
+		lines.push(`${planted_as(b.name)} == INSTANCE ${m.name} WITH Bugs <- {"${b.name}"}`);
+		for (const s of read) reading.set(s, [...(reading.get(s) ?? []), b.name]);
 	}
-	lines.push(`${BUG_STEPS} == ${adds.length === 0 ? 'TRUE' : adds.join(' /\\ ')}`);
+	// Each step once, the design's own first: where it can be taken (most states), no planted one
+	// is evaluated.
+	const bugged = (s: Step, bug: string) =>
+		`(${enabled({ ...s, owed: true }, planted_as(bug))} => PrintT(<<${steps.indexOf(s)}, <<${s.args}>>, "${bug}">>))`;
+	lines.push(
+		`${BUG_STEPS} == ${all(
+			steps.filter((s) => reading.has(s)),
+			(s) =>
+				`(~${enabled(s)} => (${reading
+					.get(s)!
+					.map((bug) => bugged(s, bug))
+					.join(' /\\ ')}))`
+		)}`
+	);
 	return lines.join('\n');
 }
 
@@ -1384,6 +1534,13 @@ export function check_models(
 		for (const t of m.today)
 			if (!m.bugs.some((b) => b.name === t.bug))
 				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
+		if (m.rig !== undefined)
+			for (const field of ['unseen', 'hidden', 'bug_sizes'] as const)
+				for (const bug of Object.keys(m.rig[field] ?? {}))
+					if (!m.bugs.some((b) => b.name === bug))
+						failures.push(
+							`${m.name}: its rig's ${field} names ${bug}, which is not one of its planted bugs`
+						);
 		const why = too_small(m, least) ?? size_dodged(m, modules, least) ?? refused(m, modules, least);
 		if (why !== null) {
 			failures.push(why);
@@ -1594,20 +1751,172 @@ export function check_models(
 	return { failures, traces, lines, states, properties, live, planted };
 }
 
-function main(): void {
+/** The outcomes of models checked apart, as one check of them all would give them, in the order
+ *  given. */
+export function merged(outcomes: readonly Outcome[]): Outcome {
+	return {
+		failures: outcomes.flatMap((o) => o.failures),
+		traces: new Map(outcomes.flatMap((o) => [...o.traces])),
+		lines: outcomes.flatMap((o) => o.lines),
+		states: outcomes.reduce((n, o) => n + o.states, 0),
+		properties: outcomes.reduce((n, o) => n + o.properties, 0),
+		live: outcomes.reduce((n, o) => n + o.live, 0),
+		planted: outcomes.reduce((n, o) => n + o.planted, 0)
+	};
+}
+
+/** What `error` says, with its stack when it has one. */
+export const error_text = (error: unknown): string =>
+	error instanceof Error ? (error.stack ?? error.message) : String(error);
+
+/** What a model whose worker gave no outcome adds: one failure, by its name. */
+const lost = (name: string, why: string): Outcome => ({
+	failures: [`${name}: its worker ${why}`],
+	traces: new Map(),
+	lines: [],
+	states: 0,
+	properties: 0,
+	live: 0,
+	planted: 0
+});
+
+/** How long one model's worker may take before its model fails: 15 min. SignedHop, the longest,
+ *  takes 238 s on the 4-core CI runner, so this is near four times that, and still under the CI
+ *  job's 25 min limit, so a stuck worker fails by its model's name before the job is killed. */
+export const WORKER_LIMIT_MS = 15 * 60_000;
+
+/** How `check_in_workers` runs its workers: how many at once, how long each may take, and the
+ *  worker script (src/model-worker.ts unless a test swaps it). */
+export interface WorkerOptions {
+	readonly threads?: number;
+	readonly limit_ms?: number;
+	readonly worker?: URL;
+}
+
+/** The model `name` checked alone, as `check_models` checks it, in a worker thread of its own. A
+ *  worker that throws, ends before it answers, cannot start or outlives `limit_ms` gives a failure
+ *  by the model's name, and `answered` false. */
+function check_in_worker(
+	name: string,
+	worker_url: URL,
+	limit_ms: number
+): Promise<{ readonly out: Outcome; readonly answered: boolean }> {
+	return new Promise((resolve) => {
+		let worker: Worker;
+		try {
+			worker = new Worker(worker_url, { workerData: name });
+		} catch (error) {
+			resolve({
+				out: lost(name, `could not start: ${error_text(error)}`),
+				answered: false
+			});
+			return;
+		}
+		const settle = (out: Outcome, answered: boolean) => {
+			clearTimeout(timer);
+			resolve({ out, answered });
+		};
+		const timer = setTimeout(() => {
+			settle(lost(name, `gave no answer within ${limit_ms / 1000} s`), false);
+			void worker.terminate();
+		}, limit_ms);
+		worker.once(
+			'message',
+			(
+				answer:
+					| { readonly error: string }
+					| {
+							readonly out: Omit<Outcome, 'traces'> & {
+								traces: [string, string][];
+							};
+					  }
+			) =>
+				'error' in answer
+					? settle(lost(name, `threw: ${answer.error}`), false)
+					: settle({ ...answer.out, traces: new Map(answer.out.traces) }, true)
+		);
+		worker.once('error', (error) => settle(lost(name, `died: ${error_text(error)}`), false));
+		worker.once('exit', (code) =>
+			settle(lost(name, `ended (exit code ${code}) before it answered`), false)
+		);
+	});
+}
+
+/** The places in `names` in the order their models are checked: the most states first. */
+export const longest_first = (names: readonly string[]): number[] => {
+	const states = (name: string) => MODELS.find((m) => m.name === name)?.states ?? 0;
+	return [...names.keys()].sort((a, b) => states(names[b]!) - states(names[a]!));
+};
+
+/** A run in workers: its outcome, and the models whose worker gave none (`lost`). */
+export interface WorkersRun {
+	readonly out: Outcome;
+	readonly lost: readonly string[];
+}
+
+/** `check_models` over the models named in `names`, at the run's own app code and sizes, each in
+ *  a worker thread of its own, those with the most states first, in at most `threads` lanes that
+ *  each take the next model as the last one ends: the same outcome as one check of them all, in
+ *  the order of `names`. Rejects a list that names a model twice. */
+export async function check_in_workers(
+	names: readonly string[],
+	{
+		threads = availableParallelism(),
+		limit_ms = WORKER_LIMIT_MS,
+		worker = new URL('./model-worker.ts', import.meta.url)
+	}: WorkerOptions = {}
+): Promise<WorkersRun> {
+	const twice = names.find((name, at) => names.indexOf(name) !== at);
+	if (twice !== undefined) throw new Error(`formal: ${twice} is named twice`);
+	const order = longest_first(names);
+	const outcomes: Outcome[] = [];
+	const lost_names = new Set<string>();
+	let next = 0;
+	const lane = async () => {
+		while (next < order.length) {
+			const at = order[next++]!;
+			const { out, answered } = await check_in_worker(names[at]!, worker, limit_ms);
+			outcomes[at] = out;
+			if (!answered) lost_names.add(names[at]!);
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(threads, order.length) }, lane));
+	return {
+		out: merged(outcomes),
+		lost: names.filter((name) => lost_names.has(name))
+	};
+}
+
+/** Writes a run's traces into `dir` and deletes the files there that no model wrote. A run that
+ *  lost a model leaves `dir` as it was: that model's traces are not in the run, so a sweep would
+ *  delete its committed ones. */
+export function settle_traces(
+	dir: string,
+	run: {
+		readonly traces: ReadonlyMap<string, string>;
+		readonly lost: readonly string[];
+	}
+): void {
+	if (run.lost.length > 0) return;
+	mkdirSync(dir, { recursive: true });
+	for (const [file, text] of run.traces) writeFileSync(join(dir, file), text);
+	for (const file of readdirSync(dir)) if (!run.traces.has(file)) rmSync(join(dir, file));
+}
+
+async function main(): Promise<void> {
 	const started = performance.now();
-	const out = check_models(MODELS, formal_modules());
+	const { out, lost } = await check_in_workers(MODELS.map((m) => m.name));
 	for (const line of out.lines) console.log(line);
-	mkdirSync(TRACES, { recursive: true });
-	for (const [file, text] of out.traces) writeFileSync(join(TRACES, file), text);
-	for (const file of readdirSync(TRACES)) if (!out.traces.has(file)) rmSync(join(TRACES, file));
+	settle_traces(TRACES, { traces: out.traces, lost });
 	const seconds = ((performance.now() - started) / 1000).toFixed(1);
 	console.log(
 		`formal: ${MODELS.length} models, ${out.properties} properties (${out.live} liveness), ${out.planted} planted bugs, ${out.states} states, ${seconds} s`
 	);
 	if (out.failures.length === 0) return;
 	for (const f of out.failures) console.error(`formal: ${f}`);
+	if (lost.length > 0)
+		console.error(`formal: ${TRACES} left as it was, since ${lost.join(', ')} gave no outcome`);
 	process.exit(1);
 }
 
-if (process.argv[1] === import.meta.filename) main();
+if (isMainThread && process.argv[1] === import.meta.filename) await main();

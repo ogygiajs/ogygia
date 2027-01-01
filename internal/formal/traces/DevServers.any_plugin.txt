@@ -1,0 +1,64 @@
+DevServers, with the planted bug any_plugin: the registry of open servers is one for the process, so a late load of one ogygia() runs on another ogygia()'s newest server and reads its compiler
+It breaks NeverAnother.
+
+1. It starts.
+     made = [p1 |-> 0, p2 |-> 0]
+     with = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     bridge = <<FALSE, FALSE, FALSE>>
+     server = <<"none", "none", "none">>
+     session = [p1 |-> "created", p2 |-> "created"]
+     built = 0
+     key = <<<<>>, <<>>, <<>>>>
+     owner = <<"none", "none", "none">>
+2. Config.
+     session: [p1 |-> "created", p2 |-> "created"]
+       -> [p1 |-> "configured", p2 |-> "created"]
+3. Config.
+     session: [p1 |-> "configured", p2 |-> "created"]
+       -> [p1 |-> "configured", p2 |-> "configured"]
+4. Resolve.
+     made: [p1 |-> 0, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 0]
+     session: [p1 |-> "configured", p2 |-> "configured"]
+       -> [p1 |-> "resolved", p2 |-> "configured"]
+     built: 0
+       -> 1
+5. Resolve.
+     made: [p1 |-> 1, p2 |-> 0]
+       -> [p1 |-> 1, p2 |-> 1]
+     session: [p1 |-> "resolved", p2 |-> "configured"]
+       -> [p1 |-> "resolved", p2 |-> "resolved"]
+     built: 1
+       -> 2
+6. Open.
+     with: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     bridge: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+     server: <<"none", "none", "none">>
+       -> <<"open", "none", "none">>
+     owner: <<"none", "none", "none">>
+       -> <<"p1", "none", "none">>
+7. Open.
+     with: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     bridge: <<TRUE, FALSE, FALSE>>
+       -> <<TRUE, TRUE, FALSE>>
+     server: <<"open", "none", "none">>
+       -> <<"open", "open", "none">>
+     owner: <<"p1", "none", "none">>
+       -> <<"p1", "p2", "none">>
+8. Close.
+     bridge: <<TRUE, TRUE, FALSE>>
+       -> <<FALSE, TRUE, FALSE>>
+     server: <<"open", "open", "none">>
+       -> <<"closed", "open", "none">>
+9. Load.
+     last: [kind |-> "none"]
+       -> [key |-> 2, t |-> 1, kind |-> "load", newest |-> 0, open |-> FALSE]
+     key: <<<<>>, <<>>, <<>>>>
+       -> <<<<2>>, <<>>, <<>>>>
+10. Read.
+     last: [key |-> 2, t |-> 1, kind |-> "load", newest |-> 0, open |-> FALSE]
+       -> [t |-> 1, kind |-> "read", open |-> TRUE, by |-> "p2", there |-> TRUE, ans |-> "compiler", got |-> 1, now |-> 1]

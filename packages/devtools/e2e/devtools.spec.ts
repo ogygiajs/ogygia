@@ -239,6 +239,31 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 		await expect(page.locator('[data-og-win]')).toHaveCount(1, { timeout: 5_000 });
 	});
 
+	test('the dock window opens where it stays: pressing the launcher below the fold does not shift it', async ({
+		page
+	}) => {
+		await page.goto('/interaction', { waitUntil: 'load' });
+		await page.locator('[data-og-panel-toggle].launch').waitFor({ timeout: 20_000 });
+		await page.evaluate(() => {
+			const w = window as DtWindow & { __dt_tops?: number[] };
+			const tops: number[] = (w.__dt_tops = []);
+			const frame = () => {
+				const win = w.__dt_q?.('[data-og-win]');
+				if (win) tops.push(Math.round(win.getBoundingClientRect().top));
+				if (tops.length < 40) requestAnimationFrame(frame);
+			};
+			requestAnimationFrame(frame);
+		});
+		await page.click('[data-og-panel-toggle]');
+		await expect
+			.poll(() => page.evaluate(() => (window as { __dt_tops?: number[] }).__dt_tops?.length), {
+				timeout: 10_000
+			})
+			.toBe(40);
+		const tops = await page.evaluate(() => (window as { __dt_tops?: number[] }).__dt_tops ?? []);
+		expect(new Set(tops).size, `the window's top, frame by frame: ${tops.join(',')}`).toBe(1);
+	});
+
 	test('the dock’s code fails to download once: the button does not stick on “loading…”, a click loads it again (#201)', async ({
 		page
 	}) => {
@@ -740,7 +765,11 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 			);
 		}
 		await rows.first().click();
-		await page.waitForTimeout(900);
+		await page
+			.locator('[data-og-detail-server]', { hasText: /render/ })
+			.waitFor({ timeout: 10_000 })
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the check below's failure
+			.catch(() => {});
 		const server = await page
 			.locator('[data-og-detail-server]')
 			.innerText()
@@ -882,7 +911,18 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 
 		await page.click('[data-og-panel-toggle]');
 		await page.click('[data-og-tab="page"]');
-		await page.waitForTimeout(900);
+		const codes = view?.findings.map((f) => f.code) ?? [];
+		await page
+			.waitForFunction(
+				(want) =>
+					want.every((code) =>
+						(window as DtWindow).__dt_q(`[data-og-page-findings] li[data-code="${code}"]`)
+					) && (window as DtWindow).__dt_q('[data-og-vitals] .vital') !== null,
+				codes,
+				{ timeout: 10_000 }
+			)
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the checks below's failure
+			.catch(() => {});
 		const shown = await page
 			.locator('[data-og-page-findings] li[data-code]')
 			.evaluateAll((els) => els.map((e) => e.getAttribute('data-code')));
@@ -900,7 +940,11 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 			.locator('[data-og-page-findings] li[data-code="long-hydrate"] .chip')
 			.first()
 			.click();
-		await page.waitForTimeout(900);
+		await page
+			.locator('[data-og-detail-browser]', { hasText: 'hydrate step' })
+			.waitFor({ timeout: 10_000 })
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the check below's failure
+			.catch(() => {});
 		const detail = await page
 			.locator('[data-og-detail-browser]')
 			.innerText()
@@ -913,12 +957,21 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 		// the island whose markup changed: its card names its own line that draws differently in the
 		// browser (the dev server read its source)
 		await page.locator('[data-og-detail] button.back').click();
-		await page.waitForTimeout(400);
+		await page
+			.locator('[data-og-page-findings] li[data-code="markup-changed"] .chip')
+			.first()
+			.waitFor({ timeout: 10_000 })
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the check below's failure
+			.catch(() => {});
 		await page
 			.locator('[data-og-page-findings] li[data-code="markup-changed"] .chip')
 			.first()
 			.click();
-		await page.waitForTimeout(900);
+		await page
+			.locator('[data-og-detail-hazard]', { hasText: 'Clock.svelte:3' })
+			.waitFor({ timeout: 10_000 })
+			// oxlint-disable-next-line ogygia/no-silent-failures -- what did not show is the check below's failure
+			.catch(() => {});
 		const hazard = await page
 			.locator('[data-og-detail-hazard]')
 			.innerText()

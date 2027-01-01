@@ -38,7 +38,7 @@ seed and run count (`OGYGIA_SIM_SEED`, `OGYGIA_SIM_RUNS`).
 ## Work on it
 
 ```bash
-pnpm --filter @ogygia/config check   # tsc
+pnpm --filter @ogygia/config check   # tsrs
 ```
 
 It has no tests of its own. Every package's build and tests use it, so a change here shows up there.

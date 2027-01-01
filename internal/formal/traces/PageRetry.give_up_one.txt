@@ -3,6 +3,7 @@ It breaks LetGoTogether.
 
 1. It starts.
      phase = "calm"
+     line = <<>>
      fails = 0
      fails_all = 0
      going = {}
@@ -20,14 +21,20 @@ It breaks LetGoTogether.
 4. Owed by.
      phase: "calm"
        -> "waiting"
+     line: <<>>
+       -> <<1>>
      hole: <<"asks", "asks", "idle">>
        -> <<"waiting", "asks", "idle">>
 5. Owed by.
+     line: <<1>>
+       -> <<1, 2>>
      hole: <<"waiting", "asks", "idle">>
        -> <<"waiting", "waiting", "idle">>
 6. Owed by.
      phase: "waiting"
        -> "trying"
+     line: <<1, 2>>
+       -> <<2>>
      going: {}
        -> {1}
      spent: 0
@@ -42,6 +49,8 @@ It breaks LetGoTogether.
 8. Owed by.
      phase: "trying"
        -> "waiting"
+     line: <<2>>
+       -> <<2, 1>>
      fails: 0
        -> 1
      fails_all: 0
@@ -53,27 +62,31 @@ It breaks LetGoTogether.
 9. Owed by.
      phase: "waiting"
        -> "trying"
+     line: <<2, 1>>
+       -> <<1>>
      going: {}
-       -> {1}
+       -> {2}
      spent: 1
        -> 2
      tries: 1
        -> 2
      hole: <<"waiting", "waiting", "idle">>
-       -> <<"going", "waiting", "idle">>
+       -> <<"waiting", "going", "idle">>
 10. Owed by.
-     hole: <<"going", "waiting", "idle">>
-       -> <<"sent", "waiting", "idle">>
+     hole: <<"waiting", "going", "idle">>
+       -> <<"waiting", "sent", "idle">>
 11. Owed by.
      phase: "trying"
        -> "calm"
+     line: <<1>>
+       -> <<2>>
      fails: 1
        -> 0
      fails_all: 1
        -> 2
-     going: {1}
+     going: {2}
        -> {}
      tries: 2
        -> 0
-     hole: <<"sent", "waiting", "idle">>
+     hole: <<"waiting", "sent", "idle">>
        -> <<"given_up", "waiting", "idle">>

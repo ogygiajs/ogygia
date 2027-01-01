@@ -242,3 +242,175 @@ test.describe('the router’s history behaves as a plain site’s', () => {
 		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
 	});
 });
+
+test.describe('#2807 a guard that cancels a Back or Forward steps the browser back to the page, and is not asked about that step', () => {
+	const A = '/router-history/guard';
+	const B = '/router-history/guard/b';
+	const path = (page: Page) => new URL(page.url()).pathname;
+	const asked = (page: Page) =>
+		page.evaluate(() => (window as unknown as { __pop_asked?: number }).__pop_asked ?? 0);
+	const guard = (page: Page, cancel: boolean) =>
+		page.evaluate((cancel) => {
+			(window as unknown as { __pop_guard?: string }).__pop_guard = cancel ? 'cancel' : undefined;
+		}, cancel);
+	/** Past the frames a step back would take to land. */
+	const settle = (page: Page) =>
+		page.evaluate(
+			() =>
+				new Promise((r) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 300)))
+				)
+		);
+
+	/** The page's guard is live (its region woke). */
+	const guarded = (page: Page) =>
+		page
+			.locator('ogygia-region[data-hydrated]:has([data-pop-guard])')
+			.waitFor({ state: 'attached' });
+
+	async function on_b(page: Page) {
+		await open(page, A);
+		await guarded(page);
+		await page.locator('[data-to-guard-b]').click();
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
+		await expect.poll(() => path(page)).toBe(B);
+		await guarded(page);
+	}
+
+	test('a cancelled Back keeps page B at B’s address, and the next Back goes to A', async ({
+		page
+	}) => {
+		await on_b(page);
+		const doc = await stamp_document(page);
+		await guard(page, true);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect.poll(() => asked(page)).toBe(1);
+		await expect.poll(() => path(page)).toBe(B);
+		await settle(page);
+		check('the address is still B’s', path(page) === B, path(page));
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
+		check(
+			'the step back asked the guard nothing',
+			(await asked(page)) === 1,
+			`${await asked(page)}`
+		);
+		await guard(page, false);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect.poll(() => path(page)).toBe(A);
+		await expect(page.locator('[data-guard-a]')).toBeVisible();
+		await expect(page.locator('[data-guard-b]')).toHaveCount(0);
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
+
+	test('a cancelled Forward keeps page A at A’s address, and the next Forward goes to B', async ({
+		page
+	}) => {
+		await on_b(page);
+		const doc = await stamp_document(page);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect(page.locator('[data-guard-a]')).toBeVisible();
+		await expect.poll(() => path(page)).toBe(A);
+		await guarded(page);
+		await guard(page, true);
+		await page.goForward({ waitUntil: 'commit' });
+		await expect.poll(() => asked(page)).toBe(2);
+		await expect.poll(() => path(page)).toBe(A);
+		await settle(page);
+		check('the address is still A’s', path(page) === A, path(page));
+		await expect(page.locator('[data-guard-a]')).toBeVisible();
+		check(
+			'the step back asked the guard nothing',
+			(await asked(page)) === 2,
+			`${await asked(page)}`
+		);
+		await guard(page, false);
+		await page.goForward({ waitUntil: 'commit' });
+		await expect.poll(() => path(page)).toBe(B);
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
+		await expect(page.locator('[data-guard-a]')).toHaveCount(0);
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
+
+	test('a cancelled Back steps back once onto B after the app wrote its own state on B’s entry, and never loops', async ({
+		page
+	}) => {
+		await on_b(page);
+		const doc = await stamp_document(page);
+		await page.evaluate(() =>
+			history.replaceState({ app: 'own' }, '', `${location.pathname}?from=mail`)
+		);
+		await guard(page, true);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect.poll(() => asked(page)).toBe(1);
+		await expect.poll(() => path(page)).toBe(B);
+		await settle(page);
+		check('the guard was asked once', (await asked(page)) === 1, `${await asked(page)}`);
+		check(
+			'the address is B’s, as the app wrote it',
+			new URL(page.url()).search === '?from=mail',
+			page.url()
+		);
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
+
+	for (const read of [false, true])
+		test(`after the app writes over B’s entry${read ? ', with the router reading its place between' : ''}, every cancelled Back and Forward steps back to B`, async ({
+			page
+		}) => {
+			await on_b(page);
+			const doc = await stamp_document(page);
+			await page.locator('[data-to-guard-a]').click();
+			await expect(page.locator('[data-guard-a]')).toBeVisible();
+			await expect.poll(() => path(page)).toBe(A);
+			await guarded(page);
+			await page.goBack({ waitUntil: 'commit' });
+			await expect(page.locator('[data-guard-b]')).toBeVisible();
+			await expect.poll(() => path(page)).toBe(B);
+			await guarded(page);
+			await page.evaluate(() =>
+				history.replaceState({ app: 'own' }, '', `${location.pathname}?from=mail`)
+			);
+			await guard(page, true);
+			let asks = await asked(page);
+			for (const step of ['back', 'back', 'forward', 'forward', 'back'] as const) {
+				if (read)
+					await page.evaluate(() =>
+						(globalThis as { __ogygia_rules?: () => unknown }).__ogygia_rules?.()
+					);
+				await (step === 'back'
+					? page.goBack({ waitUntil: 'commit' })
+					: page.goForward({ waitUntil: 'commit' }));
+				asks++;
+				await expect.poll(() => asked(page)).toBe(asks);
+				await settle(page);
+				check(
+					`after a cancelled ${step}, the address is B’s, as the app wrote it`,
+					path(page) === B && new URL(page.url()).search === '?from=mail',
+					page.url()
+				);
+				await expect(page.locator('[data-guard-b]')).toBeVisible();
+			}
+			check(
+				'the guard was asked once a step',
+				(await asked(page)) === asks,
+				`${await asked(page)}`
+			);
+			check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+		});
+
+	test('a guard that lets Back and Forward through changes nothing', async ({ page }) => {
+		await on_b(page);
+		const doc = await stamp_document(page);
+		await page.goBack({ waitUntil: 'commit' });
+		await expect.poll(() => path(page)).toBe(A);
+		await expect(page.locator('[data-guard-a]')).toBeVisible();
+		await guarded(page);
+		await page.goForward({ waitUntil: 'commit' });
+		await expect.poll(() => path(page)).toBe(B);
+		await expect(page.locator('[data-guard-b]')).toBeVisible();
+		await settle(page);
+		check('the guard was asked once a step', (await asked(page)) === 2, `${await asked(page)}`);
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
+});

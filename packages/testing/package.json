@@ -58,7 +58,7 @@
 	"scripts": {
 		"build": "tsdown && node scripts/engine-script.ts",
 		"prepublishOnly": "pnpm run build",
-		"check": "tsc -p . && tsc -p test && tsc -p e2e && vitest run",
+		"check": "tsrs -p . && tsrs -p test && tsrs -p e2e && vitest run",
 		"test": "vitest run",
 		"e2e": "playwright test"
 	},
@@ -74,9 +74,9 @@
 		"@ogygia/tooling": "workspace:*",
 		"@playwright/test": "catalog:",
 		"@types/node": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"rolldown": "catalog:",
 		"tsdown": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:"

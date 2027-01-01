@@ -5,7 +5,7 @@ import { open, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { rng } from '../src/rng.ts';
+import { hash, rng } from '../src/rng.ts';
 import { Loop } from '../src/loop.ts';
 import { HOST_FILE_WORK } from '../src/host-io.ts';
 import { platform, install, EPOCH } from '../src/platform.ts';
@@ -29,6 +29,27 @@ describe('rng', () => {
 		const net = c.fork('net');
 		c.fork('loop').float();
 		expect(net.float()).toBe(rng(7).fork('net').float());
+	});
+
+	const draws = (r: ReturnType<typeof rng>): number[] =>
+		Array.from({ length: 8 }, () => r.int(2 ** 30));
+
+	it('a fork of a fork depends on the order of the names (#2962)', () => {
+		expect(draws(rng(7).fork('net').fork('loop'))).not.toEqual(
+			draws(rng(7).fork('loop').fork('net'))
+		);
+	});
+
+	it('forking the same name twice does not give back the parent stream (#2962)', () => {
+		expect(draws(rng(7).fork('net').fork('net'))).not.toEqual(draws(rng(7)));
+	});
+
+	it('two seeds whose names cancel each other under XOR still give different streams (#2962)', () => {
+		const net = hash('net');
+		const loop = hash('loop');
+		const other = (7 ^ net ^ loop) >>> 0;
+		expect(other).not.toBe(7);
+		expect(draws(rng(7).fork('net'))).not.toEqual(draws(rng(other).fork('loop')));
 	});
 });
 

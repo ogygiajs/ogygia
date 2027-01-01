@@ -1,0 +1,63 @@
+Policy, with the planted bug one_more_try: the tries stop one past `attempts`
+It breaks TriesCapped.
+
+1. It starts.
+     phase = "trying"
+     aborted = FALSE
+     landed = FALSE
+     answer = "none"
+     now = 0
+     failed_at = 0
+     fired = FALSE
+     left = FALSE
+     due = 0
+     tries = 1
+2. Try fails.
+     tries: 1
+       -> 2
+3. Try fails.
+     phase: "trying"
+       -> "waiting"
+     due: 0
+       -> 2
+4. Wait ends.
+     phase: "waiting"
+       -> "trying"
+     now: 0
+       -> 2
+     due: 2
+       -> 0
+     tries: 2
+       -> 3
+5. Try fails.
+     phase: "trying"
+       -> "waiting"
+     failed_at: 0
+       -> 2
+     due: 0
+       -> 4
+6. Wait ends.
+     phase: "waiting"
+       -> "trying"
+     now: 2
+       -> 4
+     due: 4
+       -> 0
+     tries: 3
+       -> 4
+7. Try fails.
+     phase: "trying"
+       -> "waiting"
+     failed_at: 2
+       -> 4
+     due: 0
+       -> 6
+8. Wait ends.
+     phase: "waiting"
+       -> "trying"
+     now: 4
+       -> 6
+     due: 6
+       -> 0
+     tries: 4
+       -> 5

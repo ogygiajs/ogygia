@@ -161,3 +161,54 @@ test('a deferred region in a library host only the server bundle reached has its
 	const sheet = fs.readFileSync(path.join(client_dir, hrefs[0]), 'utf8');
 	expect(sheet).toContain('rebeccapurple');
 }, 60_000);
+
+test('a deferred region whose host another plugin generates (no file on disk) has its styles built by the client leg', async () => {
+	late_app();
+	const card = path.join(root, 'lib', 'Card.svelte');
+	const source = fs.readFileSync(card, 'utf8');
+	fs.rmSync(card);
+	const out_dir = path.join(root, 'out');
+	await build({
+		root,
+		logLevel: 'silent',
+		configFile: false,
+		plugins: [
+			{
+				name: 'generated-host',
+				enforce: 'pre',
+				resolveId: (id) => (id.endsWith('/lib/Card.svelte') ? card : null),
+				load: (id) => (id === card ? source : null)
+			},
+			ogygia(),
+			svelte({ configFile: false })
+		],
+		build: {
+			ssr: path.join(root, 'src', 'entry.ts'),
+			outDir: out_dir,
+			minify: false,
+			rolldownOptions: { external: [/^\$app\//], output: { entryFileNames: 'entry.js' } }
+		}
+	});
+	const { manifest } = (await import(pathToFileURL(path.join(out_dir, 'entry.js')).href)) as {
+		manifest: Manifest;
+	};
+	const id = slow_id(manifest);
+	const client_dir = path.join(root, 'client');
+	await build({
+		root,
+		logLevel: 'silent',
+		configFile: false,
+		plugins: [ogygia(), svelte({ configFile: false })],
+		build: {
+			outDir: client_dir,
+			minify: false,
+			rolldownOptions: { input: path.join(root, 'src', 'client.ts'), external: [/^\$app\//] }
+		}
+	});
+	const handoff = JSON.parse(
+		fs.readFileSync(path.join(root, '.svelte-kit', 'og-region-deps.json'), 'utf8')
+	) as { css: Record<string, string[]> };
+	const hrefs = handoff.css[manifest.region_url[id]];
+	expect(hrefs, 'the hole response has a sheet to link').toHaveLength(1);
+	expect(fs.readFileSync(path.join(client_dir, hrefs[0]), 'utf8')).toContain('rebeccapurple');
+}, 60_000);

@@ -1,0 +1,17 @@
+Verdict, with the planted bug not_modified_skipped: a 304 leaves without the verdict, so the app's own `cache-control` makes a keyed copy public on revalidation
+It breaks KeyedPrivateByDefault.
+
+1. It starts.
+     done = FALSE
+     final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     i = [key |-> "personal", query |-> "unproved", edge |-> "equal", grant |-> "grant", app |-> "none", targeted |-> FALSE, resp |-> "notmod", soon |-> FALSE]
+     rebuilt = FALSE
+     writers = {}
+     verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+2. Answer.
+     done: FALSE
+       -> TRUE
+     writers: {}
+       -> {"core"}
+     verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "nostore", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {"Cookie"}, tgt |-> -1]

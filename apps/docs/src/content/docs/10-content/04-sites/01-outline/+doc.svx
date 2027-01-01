@@ -7,7 +7,7 @@ related:
   - content/macros/loaders
 ---
 
-A site needs one answer to "what goes where": which pages sit in which sidebar group, in what order, at which address, and what comes next. The **outline** is that answer. It's the `outline` option of [`site()`](/docs/content/sites/site), and everything else the site does reads from it: the sidebar, prev and next, section labels, search, the sitemap and the prerender list are all views of one tree.
+A site needs one answer to "what goes where": which pages sit in which sidebar group, in what order, at which address, and what comes next. The *outline* is that answer. It's the `outline` option of [`site()`](/docs/content/sites/site), and everything else the site does reads from it: the sidebar, prev and next, section labels, search, the sitemap and the prerender list are all views of one tree.
 
 Most sites need nothing on this page beyond the first section. A [folder](/docs/content/macros/loaders#folder) collection already carries its order and section names in its file names, so passing it as it is builds the whole tree. You write an outline by hand when a site combines several collections, puts a few pages in a hand-picked order, or adds plain links to the sidebar.
 
@@ -25,11 +25,11 @@ export const docs = site({ outline: guides });
 
 A collection passed on its own is arranged from its entries' ids and order:
 
-- **Groups** come from the id's folders. `start/install` and `start/overview` share a `Start` group; a top-level id is a page outside any group.
-- **Order** comes from each entry's `order`, which a [folder](/docs/content/macros/loaders#folder) collection reads from `NN-` prefixes. Siblings without an order go last, by id.
-- **Group labels** come from the folder's `+meta.json` (`{ "label": "Getting started" }`), or from the folder name in title case (`data-state` becomes `Data State`).
-- **Page names** come from the entry's `title`, or its id when there's none. A `badge` field shows after the name.
-- **A folder with its own page** (`guide` beside `guide/one`) becomes a group led by that page.
+- *Groups* come from the id's folders. `start/install` and `start/overview` share a `Start` group; a top-level id is a page outside any group.
+- *Order* comes from each entry's `order`, which a [folder](/docs/content/macros/loaders#folder) collection reads from `NN-` prefixes. Siblings without an order go last, by id.
+- *Group labels* come from the folder's `+meta.json` (`{ "label": "Getting started" }`), or from the folder name in title case (`data-state` becomes `Data State`).
+- *Page names* come from the entry's `title`, or its id when there's none. A `badge` field shows after the name.
+- *A folder with its own page* (`guide` beside `guide/one`) becomes a group led by that page.
 
 How `NN-` prefixes are checked, and how `dated()` orders by a date instead, belongs to the collection: see [Order a docs folder](/docs/content/macros/loaders#folder) and [Folder options](/docs/content/macros/loaders#folder-folder-options). An address is the entry's id, so `03-routing/+doc.svx` is served at `/routing`.
 
@@ -47,11 +47,11 @@ content/docs/
 
 `outline()` takes a list, and each item in it is one of five things. They nest and mix freely:
 
-- **A collection**: every entry of it not placed yet, arranged as in [Let a folder arrange itself](#convention).
-- **`pick(collection, ...patterns)`**: chosen entries of one collection, flat, in the order you list them.
-- **`{ label, items }`**: a sidebar group. `items` is a collection, a `pick()`, a function, or a list of more items.
-- **`{ label, href }`**: a plain link. Its `href` is used as written; the mount prefix isn't added.
-- **`() => items`**: a function that returns items (or a promise of them), called each time the outline is built.
+- *A collection*: every entry of it not placed yet, arranged as in [Let a folder arrange itself](#convention).
+- *`pick(collection, ...patterns)`*: chosen entries of one collection, flat, in the order you list them.
+- *`{ label, items }`*: a sidebar group. `items` is a collection, a `pick()`, a function, or a list of more items.
+- *`{ label, href }`*: a plain link. Its `href` is used as written; the mount prefix isn't added.
+- *`() => items`*: a function that returns items (or a promise of them), called each time the outline is built.
 
 You can pass the list straight to `site({ outline: [...] })`, or wrap it in `outline(list, options?)` when you want to pass [redirect options](#redirects).
 
@@ -104,12 +104,12 @@ export const docs = site({
 
 A group takes four more options:
 
-| Option      | What it does                                                                                                                                                                                                                             |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base`      | A path in front of every address in the group: `base: 'api'` serves the entry `button` at `/api/button`. Use it when two collections have entries with the same id.                                                                      |
-| `slug`      | `(id) => string`, the address for an entry before `base` is added. `slug: (id) => id.split('/').pop()!` serves `runes/state` at `/state` while the sidebar keeps the `Runes` group. A nested group without its own `slug` uses this one. |
-| `badge`     | A label after the group's name in the sidebar.                                                                                                                                                                                           |
-| `collapsed` | Folds the group in the built-in `Sidebar`: `true` starts it closed (open when it holds the current page), `false` starts it open. Carried into the [tree](/docs/content/sites/site#nav-tree) for a sidebar you draw yourself.            |
+| Option | What it does |
+| --- | --- |
+| `base` | A path in front of every address in the group: `base: 'api'` serves the entry `button` at `/api/button`. Use it when two collections have entries with the same id. |
+| `slug` | `(id) => string`, the address for an entry before `base` is added. `slug: (id) => id.split('/').pop()!` serves `runes/state` at `/state` while the sidebar keeps the `Runes` group. A nested group without its own `slug` uses this one. |
+| `badge` | A label after the group's name in the sidebar. |
+| `collapsed` | Folds the group in the built-in `Sidebar`: `true` starts it closed (open when it holds the current page), `false` starts it open. Carried into the [tree](/docs/content/sites/site#nav-tree) for a sidebar you draw yourself. |
 
 ## Placement
 
@@ -119,12 +119,12 @@ Every entry lands in the tree exactly once. The outline reads your list from top
 
 When the outline can't be built, every read of it (the sidebar, a page, the prerender list) throws one error that lists each problem, [`content_outline_invalid`](/e/content_outline_invalid). Its text starts `outline could not be built`:
 
-- **`pick id '…' not found`**: a `pick()` names an id the collection doesn't have, or hides with its `filter`.
-- **`pick pattern '…' matched nothing`**: a glob matches no entry.
-- **`slug collision '…'`**: two entries end up at one address. Give one of their groups a `base`.
-- **`unplaced entries`**: a collection appears only through `pick()`, and some of its entries are in no pick. List the collection itself somewhere, or pick them. The line reads `collection #0 has 2 unplaced entries: …`; collections are numbered in the order the outline first meets them, as in the other lines that name one.
-- **`redirect_from '…' shadows a live page`** or **`claimed by both`**: see [Move a page without breaking links](#redirects).
-- **`unrecognized outline node`**: an item that is none of the five kinds.
+- *`pick id '…' not found`*: a `pick()` names an id the collection doesn't have, or hides with its `filter`.
+- *`pick pattern '…' matched nothing`*: a glob matches no entry.
+- *`slug collision '…'`*: two entries end up at one address. Give one of their groups a `base`.
+- *`unplaced entries`*: a collection appears only through `pick()`, and some of its entries are in no pick. List the collection itself somewhere, or pick them. The line reads `collection #0 has 2 unplaced entries: …`; collections are numbered in the order the outline first meets them, as in the other lines that name one.
+- *`redirect_from '…' shadows a live page`* or *`claimed by both`*: see [Move a page without breaking links](#redirects).
+- *`unrecognized outline node`*: an item that is none of the five kinds.
 
 During a prerender this fails the build, and in dev it fails the page you open. Moving a file is safe because of it: the tree follows the file, or the build names the `pick()` that no longer matches. The [link check](/docs/content/sites/checks) covers the links that pointed at the old address.
 
@@ -190,8 +190,8 @@ export const docs = site({
 
 Every page view carries `trail.prev` and `trail.next`: the pages before and after it in the sidebar, read from top to bottom. The [`<Pager>`](/docs/content/sites/shell#the-components) at the bottom of `<Doc>` shows them. Two `site()` options change them:
 
-- **`trail: 'site'`** (default) runs the reading order through the whole site. **`trail: 'group'`** stops it at the edge of each top-level group, so a site with several topics never links from the last page of one into the first page of the next.
-- **`prevNext`** picks the "keep reading" cards (`trail.suggested`). `'order'` (default) suggests the next page. `'graph'` suggests the pages the page names in its `related` field, or the next page when it names none. `false` suggests nothing.
+- *`trail: 'site'`* (default) runs the reading order through the whole site. *`trail: 'group'`* stops it at the edge of each top-level group, so a site with several topics never links from the last page of one into the first page of the next.
+- *`prevNext`* picks the "keep reading" cards (`trail.suggested`). `'order'` (default) suggests the next page. `'graph'` suggests the pages the page names in its `related` field, or the next page when it names none. `false` suggests nothing.
 
 `'graph'` needs the collection to turn `related` ids into entries: add `relations: (self) => ({ related: self })` to it ([Link entries to each other](/docs/content/collections#relations)). Without that, `trail.related` is always empty and `'graph'` acts like `'order'`.
 
@@ -215,26 +215,26 @@ export const docs = site({
 
 `docs.outline` is the built outline. Custom chrome and [custom checks](/docs/content/sites/checks#custom) use it to look up addresses. Each method takes an optional read context, `{}` (the public view) by default: last, except `neighbors`, which takes it third, before `scope` (`'site'` or `'group'`, as [`trail`](#prev-next)):
 
-| Method                   | Returns                                                                                                           |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `tree(base?)`            | The sidebar tree, with each `href` built for `base`.                                                              |
-| `resolve(slug)`          | `{ record, collection }` for an address, or `null`. `record` holds `entryId`, `section`, `crumbs` and `filePath`. |
-| `addresses()`            | Every page's address, in reading order.                                                                           |
-| `neighbors(slug, base?)` | `{ prev?, next? }` for an address.                                                                                |
-| `alias(slug)`            | The current address for an old one, or `undefined`.                                                               |
-| `aliases()`              | Every old address mapped to its current one.                                                                      |
+| Method | Returns |
+| --- | --- |
+| `tree(base?)` | The sidebar tree, with each `href` built for `base`. |
+| `resolve(slug)` | `{ record, collection }` for an address, or `null`. `record` holds `entryId`, `section`, `crumbs` and `filePath`. |
+| `addresses()` | Every page's address, in reading order. |
+| `neighbors(slug, base?)` | `{ prev?, next? }` for an address. |
+| `alias(slug)` | The current address for an old one, or `undefined`. |
+| `aliases()` | Every old address mapped to its current one. |
 
 A page's related links come from `docs.page(slug)`, in `trail.related`.
 
 On a [site with dimensions](/docs/content/sites/dimensions), `docs.outline` is a `Dimensioned` outline. Its methods answer for the default coordinate: `tree(base, ctx)` is the default coordinate's tree in read context `ctx`. For another coordinate's tree, call `docs.nav({ slug })` with an address in that coordinate. It also has five more members:
 
-| Member                        | What it is                                                                                      |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| `axes`                        | The axes you declared.                                                                          |
-| `coordinateOf(slug)`          | The coordinate an address names, with every axis filled in (`{ version: 'v2', locale: 'de' }`). |
-| `switcher(slug, base?, ctx?)` | The [switcher](/docs/content/sites/dimensions#switcher) data for that address.                  |
-| `fallbackOf(slug, ctx?)`      | `{ axis, from, to }` when the address is shown through fallback, else `null`.                   |
-| `canonicalAddresses(ctx?)`    | The default coordinate's addresses, the set search indexes.                                     |
+| Member | What it is |
+| --- | --- |
+| `axes` | The axes you declared. |
+| `coordinateOf(slug)` | The coordinate an address names, with every axis filled in (`{ version: 'v2', locale: 'de' }`). |
+| `switcher(slug, base?, ctx?)` | The [switcher](/docs/content/sites/dimensions#switcher) data for that address. |
+| `fallbackOf(slug, ctx?)` | `{ axis, from, to }` when the address is shown through fallback, else `null`. |
+| `canonicalAddresses(ctx?)` | The default coordinate's addresses, the set search indexes. |
 
 `isDimensioned(outline)` tells the two apart, for code that needs the extra members. Code that only calls the `Outline` methods works on either kind as it is.
 
@@ -255,8 +255,8 @@ export const GET = async () => {
 
 ## Do and don't
 
-- **Do** let a bare collection sweep up what you didn't place. Pick only the pages that need a particular home.
-- **Do** treat an outline error as a real mistake: a page nobody can reach, or two pages at one address.
-- **Do** add `redirect_from` when you move a page, and keep the field in your schema.
-- **Don't** keep a separate list of pages by hand. A new file joins the sidebar as soon as the collection sees it.
-- **Don't** put order in `+meta.json`. Order comes from the `NN-` prefix (or the date); the sidebar file names the section, and `"ordered": false` in it turns the prefix check off ([Folder options](/docs/content/macros/loaders#folder-folder-options)).
+- *Do* let a bare collection sweep up what you didn't place. Pick only the pages that need a particular home.
+- *Do* treat an outline error as a real mistake: a page nobody can reach, or two pages at one address.
+- *Do* add `redirect_from` when you move a page, and keep the field in your schema.
+- *Don't* keep a separate list of pages by hand. A new file joins the sidebar as soon as the collection sees it.
+- *Don't* put order in `+meta.json`. Order comes from the `NN-` prefix (or the date); the sidebar file names the section, and `"ordered": false` in it turns the prefix check off ([Folder options](/docs/content/macros/loaders#folder-folder-options)).

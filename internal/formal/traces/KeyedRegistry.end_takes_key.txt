@@ -1,0 +1,27 @@
+KeyedRegistry, with the planted bug end_takes_key: an owner's end lets go every key it ever set, so a key set again by another owner since is lost
+It breaks KeyHolds.
+
+1. It starts.
+     sets = <<>>
+     korder = <<>>
+     open = <<TRUE, TRUE>>
+     kv = <<0, 0>>
+2. Set.
+     sets: <<>>
+       -> <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+     korder: <<>>
+       -> <<1>>
+     kv: <<0, 0>>
+       -> <<1, 0>>
+3. Set.
+     sets: <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+       -> <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE], [o |-> 2, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+     kv: <<1, 0>>
+       -> <<2, 0>>
+4. End.
+     korder: <<1>>
+       -> <<>>
+     open: <<TRUE, TRUE>>
+       -> <<FALSE, TRUE>>
+     kv: <<2, 0>>
+       -> <<0, 0>>

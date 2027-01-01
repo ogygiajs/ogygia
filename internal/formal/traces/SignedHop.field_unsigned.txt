@@ -1,0 +1,25 @@
+SignedHop, with the planted bug field_unsigned: a field the signature covers (the claims, the path or the method) is left out of the older headers’ signed data, so a call with it changed is accepted with the signature kept
+It breaks Authentic.
+
+1. It starts.
+     now = 0
+     told = FALSE
+     oks = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Sign.
+     last: [kind |-> "none"]
+       -> [kind |-> "sign"]
+     calls: <<>>
+       -> <<[ts |-> 0]>>
+3. Send.
+     oks: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     last: [kind |-> "sign"]
+       -> [c |-> 1, kind |-> "send", f |-> "older", t |-> "field", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+     sends: 0
+       -> 1
+     mem: {}
+       -> {[c |-> 1, until |-> 2, rec |-> "one"]}

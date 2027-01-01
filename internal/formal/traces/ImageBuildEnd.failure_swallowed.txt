@@ -1,0 +1,77 @@
+ImageBuildEnd, with the planted bug failure_swallowed: the last hook resolves though the end it ran failed, so the build goes on to the adapter
+It breaks FailsLastHook.
+
+1. It starts.
+     cur = 0
+     kit = "3"
+     out = <<[round |-> 0, by |-> 0, marked |-> FALSE], [round |-> 0, by |-> 0, marked |-> FALSE]>>
+     leg = <<"none", "none">>
+     endran = <<"no", "no">>
+     owedfail = 0
+     life = (0 :> "outside" @@ 1 :> "outside" @@ 2 :> "outside")
+     last = [late |-> FALSE, eok |-> FALSE, b |-> 0, kind |-> "none", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     late = <<FALSE, FALSE>>
+     owedsaid = 0
+     hooks = <<"none", "none">>
+     pub = [round |-> 0, by |-> 0, failed |-> FALSE, page |-> [round |-> 0, by |-> 0, marked |-> FALSE], eok |-> FALSE]
+     wend = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+     round = <<0, 0>>
+     watch = FALSE
+     named = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+     kitp = <<"none", "none">>
+     call = [late |-> FALSE, by |-> "none", a |-> 0, b |-> 0, h |-> 0, sees |-> FALSE]
+     edits = 0
+2. Open.
+     cur: 0
+       -> 1
+     life: (0 :> "outside" @@ 1 :> "outside" @@ 2 :> "outside")
+       -> (0 :> "outside" @@ 1 :> "inside" @@ 2 :> "outside")
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 0, kind |-> "none", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "open", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     hooks: <<"none", "none">>
+       -> <<"open", "none">>
+3. Start.
+     leg: <<"none", "none">>
+       -> <<"started", "none">>
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "open", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "start", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     round: <<0, 0>>
+       -> <<1, 0>>
+     kitp: <<"none", "none">>
+       -> <<"started", "none">>
+4. Written.
+     life: (0 :> "outside" @@ 1 :> "inside" @@ 2 :> "outside")
+       -> (0 :> "outside" @@ 1 :> "waiting" @@ 2 :> "outside")
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "start", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "written", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> TRUE, ran |-> FALSE]
+     wend: (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+       -> (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
+     kitp: <<"started", "none">>
+       -> <<"written", "none">>
+5. Prerender.
+     out: <<[round |-> 0, by |-> 0, marked |-> FALSE], [round |-> 0, by |-> 0, marked |-> FALSE]>>
+       -> <<[round |-> 1, by |-> 1, marked |-> TRUE], [round |-> 0, by |-> 0, marked |-> FALSE]>>
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "written", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> TRUE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "prerender", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     kitp: <<"written", "none">>
+       -> <<"prerendered", "none">>
+6. Close.
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "prerender", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "calling", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     call: [late |-> FALSE, by |-> "none", a |-> 0, b |-> 0, h |-> 0, sees |-> FALSE]
+       -> [late |-> FALSE, by |-> "close", a |-> 1, b |-> 1, h |-> 1, sees |-> FALSE]
+7. Lands.
+     endran: <<"no", "no">>
+       -> <<"fail", "no">>
+     life: (0 :> "outside" @@ 1 :> "waiting" @@ 2 :> "outside")
+       -> (0 :> "outside" @@ 1 :> "ended" @@ 2 :> "outside")
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "calling", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "close", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> TRUE, ran |-> TRUE]
+     hooks: <<"open", "none">>
+       -> <<"closed", "none">>
+     named: (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+       -> (0 :> FALSE @@ 1 :> TRUE @@ 2 :> FALSE)
+     kitp: <<"prerendered", "none">>
+       -> <<"closed", "none">>
+     call: [late |-> FALSE, by |-> "close", a |-> 1, b |-> 1, h |-> 1, sees |-> FALSE]
+       -> [late |-> FALSE, by |-> "none", a |-> 0, b |-> 0, h |-> 0, sees |-> FALSE]

@@ -1,7 +1,7 @@
 /**
  * Marks at the definition: a function is marked once, where it is defined
  * (`const name = $mark(function name(…) { … })`), and every caller says nothing. A mark may name
- * an exception from a closed list (`$mark.allow('<name>', function name(…) { … })`): the list is
+ * an exception from a closed list (`$mark.$allow('<name>', function name(…) { … })`): the list is
  * a table of names and reasons, so a new exception is a reviewed change to it. A function marked
  * as only ever called (a check that runs in development only, say) is refused anywhere it is
  * handed on as a value or its result is read.
@@ -11,7 +11,7 @@
 import { walk } from 'zimmerframe';
 import { macroName, type N } from './ast.ts';
 
-/** Each mark's name (`$hot`, `$hot.allow`) → the place of the function among its arguments. */
+/** Each mark's name (`$hot`, `$hot.$allow`) → the place of the function among its arguments. */
 export type Marks = Readonly<Record<string, number>>;
 
 /** A marked initializer: the mark, its call, and the argument at the function's place (any node,

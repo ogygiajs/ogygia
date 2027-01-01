@@ -4,5 +4,5 @@
 		"declaration": false,
 		"isolatedDeclarations": false
 	},
-	"include": [".", "../src", "../../../internal/macros/macros.d.ts"]
+	"include": [".", "../src", "../../core/src/types.d.ts", "../../../internal/macros/macros.d.ts"]
 }

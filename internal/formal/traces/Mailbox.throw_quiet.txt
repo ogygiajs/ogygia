@@ -1,0 +1,44 @@
+Mailbox, with the planted bug throw_quiet: a queued handler that throws is not reported
+It breaks ThrowHeard.
+
+1. It starts.
+     posted = <<>>
+     answer = <<"none", "none", "none">>
+     said = <<"none", "none", "none">>
+     pc = <<"new", "new", "new">>
+     waited = <<0, 0, 0>>
+     holder = 0
+     late = <<>>
+     queue = <<>>
+     started = <<>>
+     closed = FALSE
+     form = <<"post", "post", "post">>
+2. Post.
+     posted: <<>>
+       -> <<1>>
+     pc: <<"new", "new", "new">>
+       -> <<"running", "new", "new">>
+     holder: 0
+       -> 1
+     started: <<>>
+       -> <<1>>
+3. Post.
+     posted: <<1>>
+       -> <<1, 2>>
+     pc: <<"running", "new", "new">>
+       -> <<"running", "queued", "new">>
+     queue: <<>>
+       -> <<[h |-> 2, kind |-> "start"]>>
+     form: <<"post", "post", "post">>
+       -> <<"post", "throws", "post">>
+4. Handler waits.
+     pc: <<"running", "queued", "new">>
+       -> <<"waiting", "threw", "new">>
+     waited: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     holder: 1
+       -> 0
+     queue: <<[h |-> 2, kind |-> "start"]>>
+       -> <<>>
+     started: <<1>>
+       -> <<1, 2>>

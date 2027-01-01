@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { connected_regions } from '../../src/runtime/connected.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
+import { record_server_body } from '../../src/runtime/ownership.ts';
 import { note_code_sheets, use_code_sheets, use_sheets } from '../../src/runtime/region-sheets.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
 import { prepare_spa_document } from '../../src/runtime/seeds.ts';
@@ -21,6 +22,7 @@ let page = scope();
 beforeEach(() => {
 	init(link_boot());
 	document.body.innerHTML = '<p>first</p>';
+	record_server_body(document.body, document.body, Array.from(document.body.childNodes));
 	prepare_spa_document();
 	window.fetch = async () =>
 		new Response(
@@ -69,7 +71,7 @@ test('a page link a code sheet comes back as stays through a navigation that kee
 	brought.rel = 'stylesheet';
 	brought.href = new URL(`${SHEET}?code`, location.href).href;
 	added.push(brought);
-	const module = {};
+	const module = { __og_css: ['./region-sheet.css?code'] };
 	await note_code_sheets(
 		'/test/browser/fixtures/code-sheet-island.ts',
 		Promise.resolve().then(() => {
@@ -79,6 +81,15 @@ test('a page link a code sheet comes back as stays through a navigation that kee
 	);
 	brought.remove();
 	const link = page_link('code');
+	use_code_sheets(kept_region(), module);
+	await new SpaRouter().navigate(new URL('/nav-reused-sheet-next', location.href));
+	expect(link.isConnected).toBe(true);
+});
+
+test('a page link an island file lists stays through a navigation that keeps the region running that file', async () => {
+	const link = page_link('listed');
+	const module = { __og_css: ['./region-sheet.css?listed'] };
+	await note_code_sheets('/test/browser/fixtures/code-sheet-island.ts', Promise.resolve(module));
 	use_code_sheets(kept_region(), module);
 	await new SpaRouter().navigate(new URL('/nav-reused-sheet-next', location.href));
 	expect(link.isConnected).toBe(true);

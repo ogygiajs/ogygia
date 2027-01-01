@@ -8,8 +8,8 @@ related:
 
 tsdown runs on [rolldown](https://rolldown.rs), and the plugin uses only two standard build hooks, `buildStart` and `writeBundle`, and `this.emitFile`, so it also works in a plain rolldown build. This setup was tested with rolldown 1.2.16 and rolldown-plugin-dts 0.28. You set up the two things tsdown would otherwise give it:
 
-- **One output file per source file**, so a component's `./util.ts` import finds `./util.js` beside it: `preserveModules` with `preserveModulesRoot: 'src'`, and `entryFileNames: '[name].js'`.
-- **Types for your `.ts` files**: [rolldown-plugin-dts](https://github.com/sxzz/rolldown-plugin-dts), the plugin tsdown uses. This plugin only adds the `.svelte.d.ts` files.
+- *One output file per source file*, so a component's `./util.ts` import finds `./util.js` beside it: `preserveModules` with `preserveModulesRoot: 'src'`, and `entryFileNames: '[name].js'`.
+- *Types for your `.ts` files*: [rolldown-plugin-dts](https://github.com/sxzz/rolldown-plugin-dts), the plugin tsdown uses. This plugin only adds the `.svelte.d.ts` files.
 
 ```ts title=rolldown.config.ts
 import { defineConfig } from 'rolldown';

@@ -2,8 +2,13 @@
  * SHRINKING A FAILING RUN: the fewest of its actions that still fail the same way. Delta debugging
  * (Zeller's ddmin) over the action list: split it in n parts, try it without each part (all at once,
  * the pool runs them side by side), keep the first that still fails, and split finer when none does,
- * until no single action can go. Then each action alone is tried once more without it (a last pass
- * ddmin's coarse splits can miss once the list is short).
+ * until no single action can go. ddmin stops only when every single removal has failed to keep the
+ * failure, so the result is 1-minimal and no further one-by-one pass can take anything. A list that
+ * ends at one action is tried with none (the first load alone).
+ *
+ * The check is deterministic (a run's clock, network and choices all come from its seed), so no run
+ * is asked twice. Whether a finding is flaky is judged on the shrunk run, replayed on another worker
+ * (src/cli.ts `shrink`).
  *
  * "The same way" is the finding's signature (src/ci.ts `signature`: its oracle and what it is about,
  * run-specific numbers out), so a shrink never trades the bug for another one.
@@ -13,7 +18,7 @@ import { createHash } from 'node:crypto';
 /** Whether a run of `items` still fails, for each of several candidates at once. */
 export type Check<T> = (candidates: ReadonlyArray<readonly T[]>) => Promise<boolean[]>;
 
-/** The smallest list ddmin finds that `check` still fails on, and how many runs it took. */
+/** The smallest list ddmin finds that `check` still fails on, and how many runs it made. */
 export async function ddmin<T>(
 	items: readonly T[],
 	check: Check<T>
@@ -38,11 +43,9 @@ export async function ddmin<T>(
 		if (n >= now.length) break;
 		n = Math.min(now.length, n * 2);
 	}
-	// (one by one, once more: each action without which it still fails goes)
-	for (let i = now.length - 1; i >= 0 && now.length > 1; i--) {
-		const without = now.filter((_, k) => k !== i);
+	if (now.length === 1) {
 		runs++;
-		if ((await check([without]))[0]) now = without;
+		if ((await check([[]]))[0]) now = [];
 	}
 	return { items: now, runs };
 }

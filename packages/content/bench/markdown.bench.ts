@@ -1,17 +1,13 @@
-// The markdown pipeline's own passes on docs-shaped pages (frontmatter, nested headings, prose
-// with inline code and links, fences, code groups, callout containers): the frontmatter parser
-// over a site's worth of pages, the tab-group and container rewrites, the heading collector (TOC
-// ids, scoping, dedupe), and the search index's section split, prose strip and excerpt.
-//
-// The pages are generated, not read from apps/docs: a docs edit must never move these counts.
-// The full `ogygiaPreprocess` run (mdsvex, Shiki fences) reaches @ogygia/core's built compiler
-// (`dist`) and Shiki's WASM engine, so it waits for Heisenbench's coverage run of a built tree.
 import { bench } from '@bench/heisenbench/bench';
-import { transform_containers } from '../src/markdown/containers.ts';
-import { parseFrontmatter } from '../src/markdown/frontmatter.ts';
-import { remarkHeadings } from '../src/markdown/remark-headings.ts';
+import { container_lines } from '../src/markdown/containers.ts';
+import { is_mapping, parseFrontmatter, parse_yaml } from '../src/markdown/frontmatter.ts';
+import { compile, type TextSection } from 'mdsvex/compile';
+import { document_plugin } from '../src/markdown/document.ts';
+import { page_parse } from '../src/markdown/page-parse.ts';
+import { fold_sections } from '../src/markdown/sections.ts';
 import { transform_tabs } from '../src/markdown/tabs.ts';
-import { excerpt_of, split_sections, strip_prose } from '../src/site/search.ts';
+import { excerpt_of } from '../src/site/search.ts';
+import { page_sections } from '../src/site/search-sections.ts';
 import type { Heading } from '../src/index.ts';
 
 const F = '```';
@@ -121,34 +117,27 @@ function sectioned(sections: number): { source: string; headings: Heading[] } {
 	return { source, headings };
 }
 
-interface MdNode {
-	type: string;
-	depth?: number;
-	value?: string;
-	children?: MdNode[];
+function folded(sections: number): { sections: TextSection[]; headings: Heading[] } {
+	const { source, headings } = sectioned(sections);
+	return { sections: page_parse(source).sections, headings };
 }
 
-/** An mdast-shaped tree of a page's headings and paragraphs (what remark hands the plugin). */
-function md_tree(source: string): MdNode {
-	const children: MdNode[] = [];
-	for (const line of source.split('\n')) {
-		let depth = 0;
-		while (line[depth] === '#') depth++;
-		if (depth > 0 && line[depth] === ' ') {
-			children.push({
-				type: 'heading',
-				depth,
-				children: [
-					{ type: 'text', value: line.slice(depth + 1) },
-					{ type: 'inlineCode', value: 'wake' }
-				]
-			});
-		} else if (line.trim() !== '') {
-			children.push({ type: 'paragraph', children: [{ type: 'text', value: line }] });
-		}
-	}
-	return { type: 'root', children };
-}
+const site_text = (count: number, k: number): string[] =>
+	site(count, k).map((s) =>
+		page_parse(s)
+			.sections.map((x) => x.text)
+			.join(' ')
+	);
+
+const DOCUMENT = {
+	file: 'page.md',
+	heading_ids: true,
+	headings: { min: 2, max: 4 },
+	anchors: true,
+	code_ids: true,
+	overrides: [],
+	written: (line: number): readonly [number, number] => [line, 0]
+} as const;
 
 bench(
 	'frontmatter: a 120-page docs site',
@@ -162,7 +151,7 @@ bench(
 
 bench(
 	'tabs and containers: the rewrite passes over a long page',
-	({ source }) => transform_containers(transform_tabs(source).code).length,
+	({ source }) => container_lines(transform_tabs(source).code).code.length,
 	{
 		setup: () => ({ source: doc_page(1, 20) }),
 		scale: (_ctx, k) => ({ source: doc_page(1, 20 * k) })
@@ -170,31 +159,94 @@ bench(
 );
 
 bench(
-	'headings: the TOC of a long page',
-	({ tree }) => {
-		const file = { data: {} as Record<string, unknown> };
-		remarkHeadings({ minDepth: 2, maxDepth: 4 })(tree as never, file);
-		return file.data;
+	'headings: the TOC of a long page, read in the parse',
+	({ source }) => {
+		const doc = document_plugin(source, DOCUMENT);
+		compile(source, {
+			highlight: false,
+			parse_plugins: [doc.plugin],
+			frontmatter: {
+				parse: (fm: string) => {
+					const data = parse_yaml(fm);
+					return is_mapping(data) ? data : {};
+				}
+			}
+		});
+		return doc.facts.headings.length;
 	},
 	{
-		setup: () => ({ tree: md_tree(doc_page(2, 20)) }),
-		scale: (_ctx, k) => ({ tree: md_tree(doc_page(2, 20 * k)) })
+		setup: () => ({ source: doc_page(2, 20) }),
+		scale: (_ctx, k) => ({ source: doc_page(2, 20 * k) })
+	}
+);
+
+function image_page(images: number): string {
+	return Array.from(
+		{ length: images },
+		(_, i) =>
+			`![${sentence(i, 6)} \`code ${i}\` {value_${i}} _${sentence(i + 1, 3)}_](/img/${i}.png)\n\n`
+	).join('');
+}
+
+bench(
+	'images: the alt text of a page of images with code spans and braces, plain and overridden',
+	({ source }) => {
+		let n = 0;
+		for (const overrides of [[], ['img']] as const) {
+			const doc = document_plugin(source, { ...DOCUMENT, overrides });
+			n += compile(source, { highlight: false, parse_plugins: [doc.plugin] }).code.length;
+		}
+		return n;
+	},
+	{
+		setup: () => ({ source: image_page(40) }),
+		scale: (_ctx, k) => ({ source: image_page(40 * k) })
+	}
+);
+
+class Fresh {
+	#round = 0;
+	of(source: string): string {
+		return `${source}\n${this.#round++}\n`;
+	}
+}
+
+bench(
+	'page parse: the plain text of a long page, by heading',
+	({ source, fresh }) => page_parse(fresh.of(source)).sections.length,
+	{
+		setup: () => ({ source: doc_page(5, 20), fresh: new Fresh() }),
+		scale: (ctx, k) => ({ source: doc_page(5, 20 * k), fresh: ctx.fresh })
 	}
 );
 
 bench(
-	'search: split a long page into sections and strip their prose',
-	({ source, headings }) => split_sections(source, headings).length,
-	{ setup: () => sectioned(20), scale: (_ctx, k) => sectioned(20 * k) }
+	'search: fold a long page into its collected sections',
+	({ sections, headings }) => fold_sections(sections, headings).length,
+	{ setup: () => folded(20), scale: (_ctx, k) => folded(20 * k) }
 );
 
 bench(
-	'search: strip and excerpt a docs site for a two-word query',
-	({ sources }) => {
+	'search: split a page markdown() did not compile, parsed once, into sections',
+	async ({ source, headings, fresh }) => {
+		const text = fresh.of(source);
+		return (await page_sections({ source: async () => text, meta: { headings } }, null)).length;
+	},
+	{
+		setup: () => ({ ...sectioned(20), fresh: new Fresh() }),
+		scale: (ctx, k) => ({ ...sectioned(20 * k), fresh: ctx.fresh })
+	}
+);
+
+bench(
+	'search: excerpt a docs site for a two-word query',
+	({ texts }) => {
 		let n = 0;
-		for (const s of sources) n += excerpt_of(strip_prose(s), ['lake', 'frozen']).length;
+		for (const t of texts) n += excerpt_of(t, ['lake', 'frozen']).length;
 		return n;
 	},
-	// Grows the pages, not their number: a longer page is where a strip pass could go superlinear.
-	{ setup: () => ({ sources: site(60) }), scale: (_ctx, k) => ({ sources: site(60, k) }) }
+	{
+		setup: () => ({ texts: site_text(60, 1) }),
+		scale: (_ctx, k) => ({ texts: site_text(60, k) })
+	}
 );

@@ -10,13 +10,12 @@ HeardInOrder(heard, moves) == IsPrefix(heard, moves)
 \* Once nothing is running, an observer has heard every move.
 HeardAll(heard, moves) == heard = moves
 
-\* "Cleanups that run exactly once. A listener, a timer, an observer or a cleanup given to m.scope
-\* belongs to the visit. Leaving lets go of it." / scope.defer(cleanup): "runs once when the
-\* machine leaves".
+\* "Cleanups that run exactly once. A listener, a timer, an observer or a cleanup given to m.visit()
+\* belongs to the visit. Leaving lets go of it." / defer(cleanup): "runs as it leaves".
 AtMostOnce(runs) == runs <= 1
 Once(runs) == runs = 1
 
-\* go(to): "Moves along a step from wherever it is. `true` when it moved." A move answers: every
+\* $go(to): "Moves along a step from wherever it is. `true` when it moved." A move answers: every
 \* move made, and every move made inside it, returns. `moving` is the moves still in progress.
 Returned(moving) == moving = <<>>
 
@@ -24,7 +23,7 @@ Returned(moving) == moving = <<>>
 \* move after."
 NoMoveAfterStop(stopped, was, now) == stopped => now = was
 
-\* move(from, to, data?): "Moves only if it is still in `from` (`false`, quietly, when something
+\* $move(from, to, data?): "Moves only if it is still in `from` (`false`, quietly, when something
 \* else moved it first)."
 MovesOnlyWhenIn(was, from, now) == now # was => was = from
 ====

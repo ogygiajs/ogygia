@@ -178,10 +178,9 @@ In dev this throws, so the mismatch is fixed where it starts: give the app one v
 			`\`observe()\` (and \`trace()\`, which is made on it) watches machine moves for tests, ogygia's rules and the simulator. A production build folds the telling out, with the check every move made for an observer, so a watch started there hears nothing. Watch in dev, or in a rules build (\`OGYGIA_RULES=1\`).`
 	},
 	machine_graph_off: {
-		text: (): string =>
-			"a machine definition's graph() and paths() are drawn only in dev and rules builds.",
+		text: (): string => "a machine definition's graph() is drawn only in dev and rules builds.",
 		details: (): string =>
-			`\`graph()\` and \`paths()\` read a definition for tests, devtools' diagrams and the simulator's coverage. A production build leaves the drawing out of every boot. Ask for them in dev, or in a rules build (\`OGYGIA_RULES=1\`).`
+			`\`graph()\` reads a definition for tests, devtools' diagrams and the formal models. A production build leaves the drawing out of every boot. Ask for it in dev, or in a rules build (\`OGYGIA_RULES=1\`).`
 	},
 	machine_flight_raise_failed: {
 		text: (a: { name: string }): string =>
@@ -211,7 +210,7 @@ Catch inside \`stale\` to handle it there.`
 		text: (a: { name: string }): string =>
 			`queue ${a.name}: its budget's \`yield\` threw as the drain handed the thread back.`,
 		details: (): string =>
-			`A \`queue()\` with a \`budget\` had started jobs for its \`ms\` and called the budget's \`yield\` to hand the thread back, and it threw. A drain that waits for a \`resume\` that never comes would leave every waiting job waiting forever, so the queue goes on at once instead: the error goes to the page's error handler (\`reportError\`: the console and \`window.onerror\`), and the drain resumes in this step, without the yield.
+			`A \`queue()\` with a \`budget\` had started jobs for its \`ms\` and called the budget's \`yield\` to hand the thread back, and it threw. A drain that waits for a \`resume\` that never comes would leave every waiting job waiting forever, so the queue goes on at once instead: the error goes to the page's error handler (\`reportError\`: the console and \`window.onerror\`), and the drain resumes in this step, without the yield, or, if the yield called \`resume\` before it threw, goes on as that resume left it.
 
 Make \`yield\` call \`resume\` from a later task, and catch inside it what can fail.`
 	},

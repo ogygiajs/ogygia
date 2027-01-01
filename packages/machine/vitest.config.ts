@@ -1,11 +1,33 @@
 import { defineConfig } from 'vitest/config';
-import { browser_runs, pluginTests } from '@ogygia/config/vitest';
+import { browser_runs, pluginTests, TEST_TIMEOUTS } from '@ogygia/config/vitest';
 
 // Every test runs in node (the server and the compiler use machines) and in real browsers (the
 // runtime does): Chromium, Firefox and WebKit, or the released Firefox (`OGYGIA_BROWSERS`), so no host's
 // timers, AbortSignal or promise order is taken on faith.
 const base = pluginTests();
+/** The machine rigs' walks from where each planted bug forks, and the code told apart from each
+ *  planted bug: run only in the `formal-rig` job (e2e.yml), with `OGYGIA_FORMAL_RIG=1`. */
+const FORMAL_RIG_FILES: readonly string[] =
+	process.env.OGYGIA_FORMAL_RIG === '1'
+		? []
+		: ['test/formal-*-forks.node.test.ts', 'test/formal-*-apart.node.test.ts'];
 const browsers = await browser_runs();
+/** The anumana models: run only in the `anumana` job (e2e.yml), with `OGYGIA_ANUMANA=1`, on the
+ *  Node anumana needs (26.4), so other jobs never load it. */
+const ANUMANA_PROJECTS =
+	process.env.OGYGIA_ANUMANA === '1'
+		? [
+				{
+					extends: true as const,
+					plugins: [(await import('anumana/vite')).anumana({ time: 300_000 })],
+					test: {
+						name: 'anumana',
+						include: ['test/anumana/*.anumana.ts'],
+						environment: 'node' as const
+					}
+				}
+			]
+		: [];
 
 export default defineConfig({
 	...base,
@@ -13,11 +35,18 @@ export default defineConfig({
 	// changes the URLs a test file still imports)
 	optimizeDeps: { include: ['esm-env'] },
 	test: {
+		...TEST_TIMEOUTS,
 		projects: [
 			{
 				extends: true,
-				test: { name: 'node', include: ['test/**/*.test.ts'], environment: 'node' }
+				test: {
+					name: 'node',
+					include: ['test/**/*.test.ts'],
+					exclude: [...FORMAL_RIG_FILES],
+					environment: 'node'
+				}
 			},
+			...ANUMANA_PROJECTS,
 			{
 				extends: true,
 				// `using` lowered as an app's build ships it to browsers without it (WebKit, Safari):

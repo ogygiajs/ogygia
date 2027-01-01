@@ -15,7 +15,7 @@ export {
 	without_runtime_marks,
 	type AttrChange
 } from './contract/markup-text.ts';
-export { hole_copy_of } from './contract/hash.ts';
+export { encode_parts, hole_copy_of, id64 } from './contract/hash.ts';
 import { drawn_box as box_of, type Box } from './runtime/region-box.ts';
 import { REACH } from './runtime/region-reach.ts';
 export type { Box };

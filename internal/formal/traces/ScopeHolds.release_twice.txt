@@ -1,0 +1,66 @@
+ScopeHolds, with the planted bug release_twice: a close lets go again of a listener or a timer its early release let go of already
+It breaks RunsOnce.
+
+1. It starts.
+     phase = "none"
+     aborted = FALSE
+     thrown = {}
+     throwing = <<FALSE, FALSE, FALSE>>
+     cleanup = "held"
+     list = <<>>
+     errs = {}
+     threw = {}
+     act = <<"none", 0>>
+     worked = <<FALSE, FALSE>>
+     task = <<"none", "none">>
+     closed = FALSE
+     frees = <<0, 0, 0>>
+     hold = <<"none", "none", "none">>
+2. App gives.
+     act: <<"none", 0>>
+       -> <<"give", 1>>
+     hold: <<"none", "none", "none">>
+       -> <<"live", "none", "none">>
+3. App starts.
+     phase: "none"
+       -> "signal"
+     act: <<"give", 1>>
+       -> <<"task_closes", 1>>
+     worked: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     task: <<"none", "none">>
+       -> <<"waiting", "none">>
+     closed: FALSE
+       -> TRUE
+4. Aborts.
+     phase: "signal"
+       -> "heard"
+     aborted: FALSE
+       -> TRUE
+     act: <<"task_closes", 1>>
+       -> <<"none", 0>>
+     task: <<"waiting", "none">>
+       -> <<"stale", "none">>
+5. Signal heard.
+     phase: "heard"
+       -> "take"
+     act: <<"none", 0>>
+       -> <<"release", 1>>
+     frees: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     hold: <<"live", "none", "none">>
+       -> <<"early", "none", "none">>
+6. Takes.
+     phase: "take"
+       -> "release"
+     list: <<>>
+       -> <<1>>
+     act: <<"release", 1>>
+       -> <<"none", 0>>
+7. Releases.
+     list: <<1>>
+       -> <<>>
+     frees: <<1, 0, 0>>
+       -> <<2, 0, 0>>
+     hold: <<"early", "none", "none">>
+       -> <<"freed", "none", "none">>

@@ -3,8 +3,11 @@ It breaks StaleNeverStarts.
 
 1. It starts.
      holding = 0
+     throws = <<FALSE, FALSE, FALSE>>
      line = <<>>
+     said = <<0, 0, 0>>
      pushed = <<>>
+     last = <<>>
      st = <<"new", "new", "new">>
      due = <<FALSE, FALSE, FALSE>>
      closed = FALSE
@@ -24,10 +27,14 @@ It breaks StaleNeverStarts.
      st: <<"started", "new", "new">>
        -> <<"started", "waiting", "new">>
 4. Cancelled.
+     last: <<>>
+       -> <<"cancel", 2>>
      st: <<"started", "waiting", "new">>
        -> <<"started", "stale", "new">>
 5. Owed by.
      line: <<2>>
+       -> <<>>
+     last: <<"cancel", 2>>
        -> <<>>
      st: <<"started", "stale", "new">>
        -> <<"released", "started", "new">>

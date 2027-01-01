@@ -32,7 +32,7 @@ The bigger entry points are `analyze_page()` (one visit) and `analyze_session()`
 
 ```bash
 pnpm --filter @ogygia/insights test    # vitest
-pnpm --filter @ogygia/insights check   # tsc on src and test, then vitest
+pnpm --filter @ogygia/insights check   # tsrs on src and test, then vitest
 pnpm --filter @ogygia/insights build   # tsdown
 ```
 

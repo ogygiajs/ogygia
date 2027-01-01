@@ -48,7 +48,7 @@ function main(): void {
 		// (a run with findings exits 1: the sweep counts what it reached either way)
 		sh(
 			SIM,
-			`nice -n 10 node --experimental-vm-modules --no-warnings src/cli.ts --app ${app} --runs ${runs} --from 1 --steps ${steps} --jobs ${jobs} --no-replay`,
+			`nice -n 10 node --experimental-vm-modules --no-warnings --import ../heisenbench/src/macro-hook.ts src/cli.ts --app ${app} --runs ${runs} --from 1 --steps ${steps} --jobs ${jobs} --no-replay`,
 			log
 		);
 		if (!existsSync(results)) return null;
@@ -66,7 +66,7 @@ function main(): void {
 			const results = join(SIM, 'results.json');
 			sh(
 				SIM,
-				`nice -n 10 node --experimental-vm-modules --no-warnings src/cli.ts --app ${app} --plan '${join(ROOT, p.plan)}' --no-replay`,
+				`nice -n 10 node --experimental-vm-modules --no-warnings --import ../heisenbench/src/macro-hook.ts src/cli.ts --app ${app} --plan '${join(ROOT, p.plan)}' --no-replay`,
 				log
 			);
 			if (!existsSync(results)) {

@@ -1,15 +1,3 @@
-/**
- * Type-docs generator — the data half of svelte.dev's `> MODULE:` / `> TYPES:` directives.
- *
- * svelte.dev's sync script bakes reference pages from the packages' generated `.d.ts`; we do the
- * same at compile time, straight from the INSTALLED packages (dts-buddy single-file types:
- * `node_modules/svelte/types/index.d.ts`, `node_modules/@sveltejs/kit/types/index.d.ts`). For a
- * module it emits svelte.dev's markup shape: an import-summary fence, then per-export `## Name`
- * sections — since-note, JSDoc prose (markdown flows through), and a `ts-block` signature (classes /
- * interfaces get the elided header + per-member `ts-block-property` breakdown).
- *
- * Node-only (runs inside the remark expansion pass at compile time); TypeScript loads lazily.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { dedent } from 'ogygia/plugin/utils';
@@ -151,14 +139,7 @@ const fence = (code: string) => dedent`
 	\`\`\`
 `;
 
-/**
- * JSDoc prose flows into mdsvex → the SVELTE parser. A bare `<svelte:boundary>`-style sequence in
- * PLAIN text would parse as an inline-HTML node and reach Svelte as a real tag — escape those to
- * `\<` so fromMarkdown reads them as text. Inline code spans and fences pass verbatim here; their
- * `<`/`{` content is entity-escaped at the TREE level in expand-types (mdsvex's serializer emits
- * text/inline-code values verbatim, so string-level entities would just be decoded and lost).
- */
-function sanitize_doc(doc: string): string {
+export function sanitize_doc(doc: string): string {
 	return doc
 		.split(/(```[\s\S]*?```)/g)
 		.map((seg, i) =>

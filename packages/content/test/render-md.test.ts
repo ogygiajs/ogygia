@@ -49,6 +49,16 @@ describe('md() component tags', () => {
 		expect(fence).toContain('Foo');
 	});
 
+	it("an author's {@html} in md() shows as text and runs nothing, while its code block still renders", async () => {
+		const html = await render_markdown(
+			null,
+			['Hi {@html `<b>bold</b>`} there', '', FENCE].join('\n')
+		);
+		expect(html).toContain('<p>Hi &#123;@html `');
+		expect(html).toContain('<code><span class="l">');
+		expect(html).not.toMatch(/[{}]/);
+	});
+
 	it('plain html tags and prose stay static', async () => {
 		const html = await render_markdown(null, 'Hello <em>there</em>, <kbd>Ctrl</kbd>.');
 		expect(html).toContain('<em>there</em>');

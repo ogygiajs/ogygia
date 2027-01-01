@@ -65,6 +65,7 @@ export { definePlugin, MARKDOWN_EXTENSION_API } from './plugin-api.ts';
 export type {
 	MarkdownExtension,
 	MarkdownFinish,
+	WrittenLines,
 	OgygiaPlugin,
 	PluginDefinition,
 	BuildContext,
@@ -142,6 +143,7 @@ import { preprocess_component_for_css } from './style-preprocess.ts';
 import { app_preprocess } from './app-preprocess.ts';
 import { needs_csr_false_full_reload, needs_island_entry_full_reload } from '../dev/hmr.ts';
 import { derive_css_scope_owners, type DevGraphModule } from '../dev/css-scope.ts';
+import { add_island_sheets, type SheetChunk } from '../link/island-sheets.ts';
 import {
 	collectIslandDepModulepreloads,
 	collect_inline_css,
@@ -289,6 +291,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 		server_delta
 	} = resolve_options(options, DEFAULT_REGION_TTL_SEC, RENEW_WINDOW_SEC);
 	let devtools_effective = false;
+	let views_on = false;
 	let devtools_lazy = false;
 
 	const build_secret = crypto.randomBytes(32).toString('hex');
@@ -590,6 +593,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					listed_plugins = app_plugins.map((p) => p.name);
 					measure = resolved.measure;
 					devtools_effective = resolved.events !== false;
+					views_on = resolved.views;
 					devtools_lazy = resolved.events !== false && resolved.events.lazy;
 					page_importers = resolved.page_modules.importers;
 					page_files = resolved.page_modules.files.map(real_posix);
@@ -640,7 +644,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 							foreign_hydrate ||
 							kit_may_hydrate(route_files, kit.dirs.routes_dir),
 						version: OGYGIA_VERSION,
-						dev_server: env.command === 'serve'
+						dev_server: env.command === 'serve',
+						views: views_on,
+						route_config
 					};
 					return {
 						ssr: { noExternal: ['esm-env', ...OWN_PACKAGE_NAMES, ...declared_pkg_names] },
@@ -746,7 +752,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						resolve_alias,
 						component_css,
 						macros,
-						markdown_exts: markup.flatMap((m) => m.extensions),
+						markdown: markup,
 						page_reads: page_reads && page_reads_after_preprocess(page_reads, config.plugins),
 						prescans,
 						plugins: listed_plugins,
@@ -1170,6 +1176,10 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				}
 				for (const file of compiler.location_maps(leg, (ref) => this.getFileName(ref)))
 					this.emitFile({ type: 'asset', fileName: file.fileName, source: file.source });
+				add_island_sheets(
+					bundle as Record<string, SheetChunk>,
+					compiler.entry_locations(leg, (ref) => this.getFileName(ref)).islands.keys()
+				);
 				const modules = markup.flatMap((m) => (m.modules ? [...m.modules] : []));
 				if (!modules.length) return;
 				const client = new Set<string>();

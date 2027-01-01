@@ -78,7 +78,8 @@ export class TypedProgram {
 		const read_file = host.getSourceFile.bind(host);
 		host.getSourceFile = (name, version, onError, fresh) => {
 			const text = texts.get(resolve(name));
-			const kept = old?.getSourceFile(name);
+			const found = old?.getSourceFile(name);
+			const kept = found !== undefined && !is_redirect(found) ? found : undefined;
 			if (text === undefined) return kept ?? read_file(name, version, onError, fresh);
 			return kept?.text === text ? kept : ts.createSourceFile(name, text, version, true);
 		};
@@ -92,6 +93,11 @@ export class TypedProgram {
 		this.ms += performance.now() - started;
 		return this.#program;
 	}
+}
+
+/** Whether TypeScript made `file` a redirect to the same package's file in another folder. */
+function is_redirect(file: ts.SourceFile): boolean {
+	return (file as ts.SourceFile & { redirectInfo?: unknown }).redirectInfo !== undefined;
 }
 
 /** The node of `file` spanning exactly `start` to `end` (the outermost one), or null. */

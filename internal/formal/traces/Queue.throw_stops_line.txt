@@ -1,0 +1,46 @@
+Queue, with the planted bug throw_stops_line: a start that throws gives its place back but ends the drain, so the jobs after it wait with a place free
+It breaks NoFreePlaceWhileWaiting.
+
+1. It starts.
+     holding = 0
+     throws = <<FALSE, FALSE, FALSE>>
+     line = <<>>
+     said = <<0, 0, 0>>
+     pushed = <<>>
+     last = <<>>
+     st = <<"new", "new", "new">>
+     due = <<FALSE, FALSE, FALSE>>
+     closed = FALSE
+     timed = <<FALSE, FALSE, FALSE>>
+2. Pushes.
+     holding: 0
+       -> 1
+     pushed: <<>>
+       -> <<1>>
+     st: <<"new", "new", "new">>
+       -> <<"started", "new", "new">>
+3. Pushes.
+     throws: <<FALSE, FALSE, FALSE>>
+       -> <<FALSE, TRUE, FALSE>>
+     line: <<>>
+       -> <<2>>
+     pushed: <<1>>
+       -> <<1, 2>>
+     st: <<"started", "new", "new">>
+       -> <<"started", "waiting", "new">>
+4. Pushes.
+     line: <<2>>
+       -> <<2, 3>>
+     pushed: <<1, 2>>
+       -> <<1, 2, 3>>
+     st: <<"started", "waiting", "new">>
+       -> <<"started", "waiting", "waiting">>
+5. Owed by.
+     holding: 1
+       -> 0
+     line: <<2, 3>>
+       -> <<3>>
+     said: <<0, 0, 0>>
+       -> <<0, 1, 0>>
+     st: <<"started", "waiting", "waiting">>
+       -> <<"released", "threw", "waiting">>

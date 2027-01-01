@@ -56,8 +56,33 @@ describe.skipIf(!built)('a lost answer', () => {
 		}
 	});
 
+	it("leaves alone a document whose batch buggify refused: its holes answer on a later try, as the cap on failed tries leaves them one (#2790; palaestra seed 1000067438, #2682: the MPA check's fresh load of /ooo had its batch refused)", async () => {
+		const world = await World.make({
+			seed: 1,
+			builds: [{ id: 'v1', output: OUTPUT }],
+			secret: 'sim-secret',
+			buggify: { on: 1, fires: 1, aim: ['batch.refused'] }
+		});
+		try {
+			const tab = world.tab(world.visitor('v'));
+			await world.go(tab, 'goto', '/ooo');
+			await world.quiesce();
+			await world.loop.run(10_000);
+			await world.quiesce();
+			expect(world.fired_in.get(tab.realm)?.has('batch.refused') ?? false).toBe(true);
+			const doc = tab.page.mainFrame.document as unknown as Document;
+			expect(doc.querySelectorAll('[data-ooo] [data-fallback]')).toHaveLength(0);
+			expect(faulted(world, tab)).toBe(false);
+		} finally {
+			await world.end();
+		}
+	});
+
 	it('leaves alone a document whose holes all answered', async () => {
-		const world = await World.make({ seed: 1, builds: [{ id: 'v1', output: OUTPUT }] });
+		const world = await World.make({
+			seed: 1,
+			builds: [{ id: 'v1', output: OUTPUT }]
+		});
 		try {
 			const tab = world.tab(world.visitor('v'));
 			await world.go(tab, 'goto', '/defer-timing');

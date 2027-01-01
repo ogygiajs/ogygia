@@ -70,7 +70,7 @@ export const components = rewrite({
 
 - Each element has `name` (the tag, lower case), `html` (its outer HTML) and `restored` (whether ogygia puts it back for Svelte; see [Restored elements](/docs/rewrite/restored)).
 - Return one result per element, in order: `{ html, sheets }`, or the HTML string alone.
-- **`ctx`** has `kind` (`'document'` for a page, `'region'` for a region answer), `csr` (Kit hydrates the whole page; always `false` for a region answer), `url`, `event` (Kit's `RequestEvent`), `signal`, which aborts when the request is cancelled, and `id()` (see [Ids](#ids)).
+- *`ctx`* has `kind` (`'document'` for a page, `'region'` for a region answer), `csr` (Kit hydrates the whole page; always `false` for a region answer), `url`, `event` (Kit's `RequestEvent`), `signal`, which aborts when the request is cancelled, and `id()` (see [Ids](#ids)).
 
 Each element's `html` has ogygia's marks numbered from 0, so the same element has the same bytes on every page, and a cache can key on it. Elements with equal `html` in one call are sent once, unless the render took an [id](#ids). ogygia has no cache of its own, so the example keeps one.
 

@@ -5,11 +5,12 @@ VARIABLES state, stopped
 vars == <<state, stopped>>
 
 Name == "soft refresh"
-States == {"idle", "refreshing"}
+States == {"idle", "refreshing", "held"}
 Initial == "idle"
 Steps == [s \in States |->
     CASE s = "idle" -> {"refreshing"}
-      [] s = "refreshing" -> {"refreshing", "idle"}]
+      [] s = "refreshing" -> {"refreshing", "held", "idle"}
+      [] s = "held" -> {"refreshing", "idle"}]
 After == [s \in {} |-> "none"]
 Final == {s \in States : Steps[s] = {}}
 
@@ -17,13 +18,19 @@ Init == state = Initial /\ stopped = FALSE
 
 Go_idle_refreshing == ~stopped /\ state = "idle" /\ state' = "refreshing" /\ UNCHANGED stopped
 Go_refreshing_refreshing == ~stopped /\ state = "refreshing" /\ state' = "refreshing" /\ UNCHANGED stopped
+Go_refreshing_held == ~stopped /\ state = "refreshing" /\ state' = "held" /\ UNCHANGED stopped
 Go_refreshing_idle == ~stopped /\ state = "refreshing" /\ state' = "idle" /\ UNCHANGED stopped
+Go_held_refreshing == ~stopped /\ state = "held" /\ state' = "refreshing" /\ UNCHANGED stopped
+Go_held_idle == ~stopped /\ state = "held" /\ state' = "idle" /\ UNCHANGED stopped
 Stop == ~stopped /\ stopped' = TRUE /\ UNCHANGED state
 
 Next ==
     \/ Go_idle_refreshing
     \/ Go_refreshing_refreshing
+    \/ Go_refreshing_held
     \/ Go_refreshing_idle
+    \/ Go_held_refreshing
+    \/ Go_held_idle
     \/ Stop
 
 Spec == Init /\ [][Next]_vars

@@ -54,7 +54,7 @@ test('page facts after a navigation settle the next page’s seed classes, not t
 			);
 		const r = new SpaRouter();
 		vi.spyOn(r, 'hand_off').mockImplementation(() => {
-			if (r.nav.now.kind !== 'idle') r.nav.go('idle');
+			if (r.nav.now.kind !== 'idle') r.nav.$go('idle');
 		});
 		await r.navigate(new URL('/page-facts-seed-classes-next', location.href));
 		await expect.poll(() => r.nav.now.kind, { timeout: 2_000 }).toBe('idle');

@@ -50,7 +50,7 @@ import {
 	worker_full,
 	type Heap
 } from './watchdog.ts';
-import { machine } from '@ogygia/machine';
+import type { RunOf } from '@ogygia/machine';
 import { fileURLToPath } from 'node:url';
 import { describe, act, next_action, ACTION_KINDS, type Action, type Mix } from './workload.ts';
 import { html_kept, html_sent } from './html.ts';
@@ -92,7 +92,7 @@ import { ddmin, regression_test, slug } from './shrink.ts';
 import type { FaultClass } from './network.ts';
 import type { Tab, Visitor } from './browser.ts';
 import { ORIGIN, World, type Rollover, type WorldOptions } from './world.ts';
-import { builds_of } from './builds.ts';
+import { builds_of, SIM_SECRET } from './builds.ts';
 import { key_pair } from './keys.ts';
 import { MOUNT, type GenPeer } from './gen.ts';
 import type { Build } from './server.ts';
@@ -432,7 +432,7 @@ export async function run(
 		purge: r.chance(0.5)
 	};
 	// and whether the app set a stable secret (most do; without one, a deploy refuses old holes)
-	const secret = r.chance(0.7) || CALM ? 'sim-secret' : undefined;
+	const secret = r.chance(0.7) || CALM ? SIM_SECRET : undefined;
 	const fed = federation(seed);
 	const world = await World.make({
 		seed,
@@ -1052,9 +1052,6 @@ async function shrink(file: string): Promise<void> {
 	const check = (candidates: ReadonlyArray<readonly Action[]>) =>
 		Promise.all(candidates.map((a) => ran(a).then((x) => fails(x.result))));
 	let { items, runs } = await ddmin(plan.actions, check);
-	// (the first load alone, with no action at all)
-	if (items.length === 1 && (await check([[]]))[0]) items = [];
-	runs++;
 	const a = await ran(items);
 	const b = await ran(items, a.worker);
 	if (end_pool(pool, 0).failed > 0) process.exitCode = 1;
@@ -1300,7 +1297,7 @@ interface Job {
 }
 
 /** A worker's life: waiting for a job, running one, then gone (retired, or dead). */
-const worker_life = machine<{ idle: {}; running: { job: Job }; gone: {} }>()({
+const worker_life = $machine<{ idle: {}; running: { job: Job }; gone: {} }>()({
 	name: 'sim worker',
 	initial: 'idle',
 	steps: { idle: ['running', 'gone'], running: ['idle', 'gone'], gone: [] }
@@ -1315,10 +1312,13 @@ export interface WorkerProcess {
 	readonly stderr: { on(event: 'data', listener: (d: Buffer) => void): unknown } | null;
 }
 
+/** The hook a worker runs this file's macros through (it runs from source). */
+const MACRO_HOOK = fileURLToPath(new URL('../../heisenbench/src/macro-hook.ts', import.meta.url));
+
 /** A worker process running this file with `--worker` and the batch's own options. */
 function fork_worker(): WorkerProcess {
 	return fork(import.meta.filename, worker_args(process.argv.slice(2)), {
-		execArgv: ['--experimental-vm-modules', '--no-warnings'],
+		execArgv: ['--experimental-vm-modules', '--no-warnings', '--import', MACRO_HOOK],
 		stdio: ['ignore', 'ignore', 'pipe', 'ipc']
 	}) as ChildProcess & WorkerProcess;
 }
@@ -1326,7 +1326,7 @@ function fork_worker(): WorkerProcess {
 interface Worker {
 	readonly id: number;
 	readonly child: WorkerProcess;
-	readonly life: ReturnType<typeof worker_life.create>;
+	readonly life: RunOf<typeof worker_life>;
 	/** The seeds whose runs it has finished, in order. */
 	readonly ran: number[];
 	/** The tail of its stderr. */
@@ -1383,7 +1383,13 @@ export class Pool {
 
 	#spawn(): Worker {
 		const child = this.#make();
-		const w: Worker = { id: ++this.#made, child, life: worker_life.create(), ran: [], said: '' };
+		const w: Worker = {
+			id: ++this.#made,
+			child,
+			life: $machine.$run(worker_life),
+			ran: [],
+			said: ''
+		};
 		this.#workers.add(w);
 		// (what it last wrote to stderr: why it died, if it dies)
 		child.stderr?.on('data', (d: Buffer) => {
@@ -1418,13 +1424,13 @@ export class Pool {
 	/** A worker goes: its process is ended, and its exit is expected. */
 	#retire(w: Worker): void {
 		if (w.life.now.kind === 'gone') return;
-		w.life.go('gone');
+		w.life.$go('gone');
 		this.#workers.delete(w);
 		w.child.kill();
 	}
 
 	#send(w: Worker, job: Job): void {
-		w.life.go('running', { job });
+		w.life.$go('running', { job });
 		w.child.send({ seed: job.seed, steps: job.steps, stop_at: job.stop_at, plan: job.plan });
 	}
 
@@ -1446,7 +1452,7 @@ export class Pool {
 		else if (message.heap !== undefined && worker_full(message.heap)) {
 			this.retired++;
 			this.#retire(w);
-		} else w.life.move('running', 'idle');
+		} else w.life.$move('running', 'idle');
 		this.#pump();
 	}
 
@@ -1458,7 +1464,7 @@ export class Pool {
 	#exited(w: Worker, code: number | null, signal: string | null): void {
 		const now = w.life.now;
 		if (now.kind === 'gone') return;
-		w.life.go('gone');
+		w.life.$go('gone');
 		this.#workers.delete(w);
 		if (now.kind === 'idle' && memory_death({ signal, out_of_heap: w.out_of_heap }))
 			this.idle_memory_deaths.push(w.ran.at(-1) ?? -1);

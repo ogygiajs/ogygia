@@ -3,10 +3,10 @@
 		"id": "hole-fetch-once-negated",
 		"file": "packages/core/src/runtime/core.ts",
 		"in": "OgygiaRegion > fetch_html",
-		"code": "if (!revalidate && this.#answer.kind !== 'none') return;",
-		"operator": "equality",
-		"from": "!== 'none'",
-		"to": "=== 'none'"
+		"code": "if (!revalidate && this.#answered_here()) return;",
+		"operator": "boolean",
+		"from": "&& this.#answered_here()",
+		"to": "&& !this.#answered_here()"
 	},
 	{
 		"id": "evict-ttl-shorter",
@@ -165,36 +165,6 @@
 		"to": "="
 	},
 	{
-		"id": "federation-rules-gate-inverted",
-		"file": "packages/federation/src/peer.ts",
-		"in": "(module)",
-		"code": "import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);",
-		"operator": "equality",
-		"from": "__ !",
-		"to": "__ =",
-		"equivalent": "RULES only gates a buggify point, and buggify.fires is false unless a simulator installed its hook: off in a rules build, it only takes a fault the simulator injects away"
-	},
-	{
-		"id": "federation-rules-gate-and",
-		"file": "packages/federation/src/peer.ts",
-		"in": "(module)",
-		"code": "import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);",
-		"operator": "logical",
-		"from": "||",
-		"to": "&&",
-		"equivalent": "RULES only gates a buggify point, and buggify.fires is false unless a simulator installed its hook: off in a rules build, it only takes a fault the simulator injects away"
-	},
-	{
-		"id": "federation-rules-gate-on",
-		"file": "packages/federation/src/peer.ts",
-		"in": "(module)",
-		"code": "import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);",
-		"operator": "boolean",
-		"from": "fals",
-		"to": "tru",
-		"equivalent": "RULES only gates a buggify point, and buggify.fires is false unless a simulator installed its hook: on in a build without rules, the point still never fires"
-	},
-	{
 		"id": "reshape-children-not-put-back",
 		"file": "packages/rewrite/src/restore.ts",
 		"in": "restore_with",
@@ -267,78 +237,41 @@
 		"to": "return null;"
 	},
 	{
-		"id": "peer-widget-failover-500-kept",
+		"id": "peer-hop-failover-500-kept",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > widgetDoc",
-		"code": "if (res.status < 500 || i === origins.length - 1) break;",
+		"in": "PeerHandle > hop",
+		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "relational",
-		"from": "< 500",
-		"to": "<= 500"
+		"from": ">= 500",
+		"to": "> 500"
 	},
 	{
-		"id": "peer-widget-failover-every-origin",
+		"id": "peer-hop-failover-every-answer",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > widgetDoc",
-		"code": "if (res.status < 500 || i === origins.length - 1) break;",
+		"in": "PeerHandle > hop",
+		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "logical",
-		"from": "||",
-		"to": "&&"
+		"from": "&&",
+		"to": "||"
 	},
 	{
-		"id": "peer-widget-failover-first-only",
+		"id": "peer-hop-failover-last-only",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > widgetDoc",
-		"code": "if (res.status < 500 || i === origins.length - 1) break;",
-		"operator": "equality",
-		"from": "===",
-		"to": "!=="
+		"in": "PeerHandle > hop",
+		"code": "if (got.status >= 500 && i < pool.length - 1) {",
+		"operator": "relational",
+		"from": "i < pool",
+		"to": "i >= pool"
 	},
 	{
-		"id": "peer-widget-failover-past-last",
+		"id": "peer-hop-failover-past-last",
 		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > widgetDoc",
-		"code": "if (res.status < 500 || i === origins.length - 1) break;",
+		"in": "PeerHandle > hop",
+		"code": "if (got.status >= 500 && i < pool.length - 1) {",
 		"operator": "arithmetic",
 		"from": " - 1",
 		"to": " + 1",
-		"equivalent": "the loop ends after its last origin anyway: breaking at the last one or running out leaves the same answer in res"
-	},
-	{
-		"id": "peer-page-failover-500-kept",
-		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > raw_doc",
-		"code": "if (res.status < 500 || i === pool.length - 1) break;",
-		"operator": "relational",
-		"from": "< 500",
-		"to": "<= 500"
-	},
-	{
-		"id": "peer-page-failover-every-origin",
-		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > raw_doc",
-		"code": "if (res.status < 500 || i === pool.length - 1) break;",
-		"operator": "logical",
-		"from": "||",
-		"to": "&&"
-	},
-	{
-		"id": "peer-page-failover-first-only",
-		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > raw_doc",
-		"code": "if (res.status < 500 || i === pool.length - 1) break;",
-		"operator": "equality",
-		"from": "===",
-		"to": "!=="
-	},
-	{
-		"id": "peer-page-failover-past-last",
-		"file": "packages/federation/src/peer.ts",
-		"in": "PeerHandle > raw_doc",
-		"code": "if (res.status < 500 || i === pool.length - 1) break;",
-		"operator": "arithmetic",
-		"from": " - 1",
-		"to": " + 1",
-		"equivalent": "the loop ends after its last origin anyway: breaking at the last one or running out leaves the same answer in res"
+		"equivalent": "the loop ends after its last origin anyway: going on past the last one or reading its 5xx unread leaves the same answer in res and no text"
 	},
 	{
 		"id": "peer-endpoint-500-not-skipped",
@@ -408,7 +341,7 @@
 		"id": "prefetch-while-fetching",
 		"file": "packages/core/src/runtime/core.ts",
 		"in": "OgygiaRegion > prefetch_html",
-		"code": "if (this.#answer.kind !== 'none' || this.#hole.kind === 'fetching' || !this.isConnected) return;",
+		"code": "if (this.#answered_here() || this.#hole.$kind === 'fetching' || !this.isConnected) return;",
 		"operator": "logical",
 		"from": "' || !",
 		"to": "' && !",
@@ -423,16 +356,6 @@
 		"from": "once.close();",
 		"to": "",
 		"equivalent": "the listener belongs to the armed state's scope, which the first fire's wake leaves, dropping it; a second change before that starts a background task that sees the armed scope closed and fires nothing"
-	},
-	{
-		"id": "live-held-equal-ticket",
-		"file": "packages/core/src/runtime/live-program.ts",
-		"in": "apply_live",
-		"code": "st.painted = link.stands_at(held && held.v > (st.painted?.v ?? 0) ? held : st.painted, mine);",
-		"operator": "relational",
-		"from": "> ",
-		"to": ">= ",
-		"equivalent": "stands_at reads only the ticket `v` of what it stands over: at equal tickets the held frame and the painted one give the same order"
 	},
 	{
 		"id": "paint-gate-before-dom-content-loaded",
@@ -967,9 +890,9 @@
 		"id": "core-apply-live-sheets",
 		"file": "packages/core/src/runtime/live-program.ts",
 		"in": "apply_live",
-		"code": "link.use_sheets(el, sheets);",
+		"code": "link.take_answer(el, answer);",
 		"operator": "statement",
-		"from": "link.use_sheets(el, sheets);",
+		"from": "link.take_answer(el, answer);",
 		"to": ""
 	},
 	{

@@ -1,23 +1,8 @@
-// A markdown page that names a plugin macro is read by micromark once per text in a module's macro
-// run: the macro check's scripts and markup and the plugin's own regions read the same parse.
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/contract';
 import type { Profiler } from '../src/driver.ts';
-
-const parses = vi.hoisted(() => ({ n: 0 }));
-
-vi.mock('micromark', async (original) => {
-	const real = (await original()) as typeof import('micromark');
-	return {
-		...real,
-		parse: (...args: Parameters<typeof real.parse>) => {
-			parses.n++;
-			return real.parse(...args);
-		}
-	};
-});
-
-const { run_module_macros } = await import('../src/macros/pipeline.ts');
+import { run_module_macros } from '../src/macros/pipeline.ts';
+import { mdsvex_text } from './_markdown-format.ts';
 
 const NO_PROFILE = { P: false } as unknown as Profiler;
 
@@ -37,6 +22,7 @@ it("a markdown page is parsed once per text: once for the plugin's regions, once
 		<Img of={a} />
 	`;
 	let read = 0;
+	let parses = 0;
 	const out = await run_module_macros(
 		page,
 		'/app/src/routes/+page.svx',
@@ -46,7 +32,15 @@ it("a markdown page is parsed once per text: once for the plugin's regions, once
 			pkgRoot: '/og',
 			dollarHoists: new Map(),
 			ownSource: () => true,
-			markdownExts: ['.svx'],
+			markdown: [
+				{
+					extensions: ['.svx'],
+					text: (src) => {
+						parses++;
+						return mdsvex_text(src);
+					}
+				}
+			],
 			macros: [
 				{
 					name: 'image',
@@ -61,5 +55,5 @@ it("a markdown page is parsed once per text: once for the plugin's regions, once
 	);
 	expect(out.touched).toBe(true);
 	expect(read).toBe(1);
-	expect(parses.n).toBe(2);
+	expect(parses).toBe(2);
 });

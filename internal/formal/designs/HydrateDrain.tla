@@ -63,9 +63,9 @@ Leaves(r) ==
     /\ Requeue({q \in Regions : turn'[q] = "queued"})
     /\ UNCHANGED <<vis, waited>>
 
-\* r's viewport snapshot comes in, or a scroll moves it in or out.
+\* r's viewport snapshot comes in, or a scroll moves it in or out. Its snapshot stops at its turn.
 Seen(r, where) ==
-    /\ on[r] /\ vis[r] # where
+    /\ on[r] /\ turn[r] # "given" /\ vis[r] # where
     /\ vis' = [vis EXCEPT ![r] = where]
     /\ Requeue(Waiting)
     /\ UNCHANGED <<on, loading, turn, waited>>
@@ -98,22 +98,23 @@ Unsnapped == {r \in Waiting : vis[r] = "unknown" /\ ~waited[r]}
 HeldForView == Top \notin InView /\ (\E q \in Regions : loading[q] /\ vis[q] = "in") /\ ~waited[Top]
 
 \* The drain runs (a task): it waits, timer set, or gives one turn and queues itself again while
-\* turns still wait.
+\* turns still wait. A region given its turn loads its code no more.
 Drains ==
     /\ drainer = "queued"
     /\ DrainMay("idle")
     /\ IF Waiting = {}
-       THEN drainer' = "idle" /\ UNCHANGED <<turn, timer>>
+       THEN drainer' = "idle" /\ UNCHANGED <<turn, loading, timer>>
        ELSE IF Unsnapped # {} \/ HeldForView
        THEN /\ "waiting" \in Drain!Steps["idle"]
             /\ drainer' = "waiting"
             /\ timer' = ~Bug("hold_forever")
-            /\ UNCHANGED turn
+            /\ UNCHANGED <<turn, loading>>
        ELSE /\ LET given == IF Bug("two_per_task") THEN Waiting ELSE {Top} IN
-               turn' = [r \in Regions |-> IF r \in given THEN "given" ELSE turn[r]]
+               /\ turn' = [r \in Regions |-> IF r \in given THEN "given" ELSE turn[r]]
+               /\ loading' = [r \in Regions |-> IF r \in given THEN FALSE ELSE loading[r]]
             /\ drainer' = IF Waiting \ {Top} # {} /\ ~Bug("two_per_task") THEN "queued" ELSE "idle"
             /\ UNCHANGED timer
-    /\ UNCHANGED <<on, vis, loading, waited>>
+    /\ UNCHANGED <<on, vis, waited>>
 
 \* Time passes for r's turn: the most it is held (for its snapshot, or for a load in the viewport)
 \* is over. Time passes whatever the app does meanwhile.

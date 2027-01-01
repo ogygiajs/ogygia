@@ -100,12 +100,15 @@ function written(): Map<string, string> {
 let cold_store = new Map<string, string>();
 let cold_files = new Map<string, string>();
 
+beforeAll(() => {
+	build();
+	cold_store = stored();
+	cold_files = written();
+}, BUILD_MS);
+
 test(
 	'a cold static build encodes each image file it writes once, into the build cache, beside the remote URLs each card that shows one read',
 	() => {
-		build();
-		cold_store = stored();
-		cold_files = written();
 		expect({ stored: cold_store.size, files: cold_files.size }).toMatchInlineSnapshot(`
 			{
 			  "files": 258,

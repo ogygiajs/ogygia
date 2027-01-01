@@ -1,0 +1,61 @@
+Stage, with the planted bug throw_returns_false: a commit whose app code throws puts it back and answers false instead of throwing
+It breaks ThrowsOn.
+
+1. It starts.
+     aborted = FALSE
+     undo = <<>>
+     ready = "pending"
+     inwin = FALSE
+     answer = "none"
+     ran = <<0, 0, 0>>
+     said = 0
+     snap = <<>>
+     by = "none"
+     mark = 0
+     win = FALSE
+     kind = <<>>
+     fn = "none"
+     st = "building"
+     threw = 0
+     build = "running"
+     after = "none"
+     run = <<>>
+     closed = FALSE
+     held = <<>>
+     commits = 0
+     order = <<>>
+2. Owed by.
+     ready: "pending"
+       -> "value"
+     st: "building"
+       -> "built"
+     build: "running"
+       -> "landed"
+3. App commits.
+     fn: "none"
+       -> "commit"
+     st: "built"
+       -> "committing"
+     commits: 0
+       -> 1
+4. Owed by.
+     by: "none"
+       -> "call"
+     fn: "commit"
+       -> "none"
+     after: "none"
+       -> "discard"
+5. Owed by.
+     st: "committing"
+       -> "discarded"
+     after: "discard"
+       -> "threw"
+6. Owed by.
+     aborted: FALSE
+       -> TRUE
+     answer: "none"
+       -> "false"
+     by: "call"
+       -> "none"
+     after: "threw"
+       -> "none"

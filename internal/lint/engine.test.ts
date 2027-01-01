@@ -1,7 +1,8 @@
-// The type-aware half of `pnpm lint` runs in a second program, tsgolint (the `oxlint-tsgolint`
-// package). When it runs but reports nothing (a broken install, a stub on the path, `typeAware`
-// dropped from the config), oxlint counts zero type-aware hits and passes. `engine.ts` runs before
-// oxlint in `pnpm lint` and fails unless the engine reports a hit it must report.
+// The type-aware half of `pnpm lint` runs in a second program, `tsrs-lint` (the `tsrs` package;
+// `OXLINT_TSGOLINT_PATH` still overrides it). When it runs but reports nothing (a broken install, a
+// stub on the path, `typeAware` dropped from the config), oxlint counts zero type-aware hits and
+// passes. `engine.ts` runs before oxlint in `pnpm lint` and fails unless the engine reports a hit it
+// must report.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -23,7 +24,7 @@ function guard(env: Record<string, string>): { code: number | null; out: string 
 	return { code: run.status, out: `${run.stdout}${run.stderr}` };
 }
 
-/** A stand-in tsgolint that reads its input, prints nothing and exits 0. */
+/** A stand-in type-aware engine that reads its input, prints nothing and exits 0. */
 function silent_engine(dir: string): string {
 	const file = path.join(dir, 'tsgolint');
 	writeFileSync(

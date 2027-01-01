@@ -154,7 +154,19 @@ test('a hook whose subscribers return nothing gives back nothing to run after', 
 
 test('a hook no realm subscribes to tells nobody and gives back nothing', () => {
 	let booted = 0;
-	boot_client_plugins([{ name: 'a', client: { boot: () => void booted++ } }], false);
+	boot_client_plugins(
+		[
+			{
+				name: 'a',
+				client: {
+					boot: () => {
+						booted++;
+					}
+				}
+			}
+		],
+		false
+	);
 	expect(booted).toBe(1);
 	expect(navigated({ ...nav })).toBeUndefined();
 	expect(codes()).toEqual([]);

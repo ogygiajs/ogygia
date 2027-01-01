@@ -661,7 +661,7 @@ describe('I/O wait attribution', () => {
 	});
 
 	it('renders "Waiting by function" from network callers + async I/O ops', () => {
-		const a = analyze({
+		const _a = analyze({
 			startTime: 0,
 			endTime: 5000,
 			nodes: [{ id: 1, callFrame: frame('(root)') }],
@@ -679,7 +679,6 @@ describe('I/O wait attribution', () => {
 		expect(callers).toContain('callService (data.ts:8)');
 		expect(callers).toContain('queryDatabase (db.ts:4)'); // the timer wait, invisible to CPU sampling
 		expect(callers).toContain('readConfig (config.ts:2)');
-		void a;
 	});
 
 	it('includes the waiting aggregate and callers in the JSON', () => {
@@ -3784,7 +3783,7 @@ describe('the accuracy round: hot lines, server-timing, call paths, cold start, 
 			meta_page({ runs: [10, 10, 70, 11] }) as never,
 			{ net: [], mem: [] } as never
 		).find((f) => f.code === 'component-variance')!;
-		expect(flaky.message).toContain('Cache is 3.00 ms in most renders but 60.0 ms in run 3');
+		expect(flaky.message).toContain('Cache is 2.50 ms in most renders but 60.0 ms in run 3');
 	});
 
 	it('run_trend: a climb across the runs, not one slow run, a flat page or a cold start', () => {
@@ -4233,7 +4232,7 @@ describe('the accuracy round: hot lines, server-timing, call paths, cold start, 
 				resolve: async () => new Response('no')
 			})
 		).json();
-		expect(json.browser).toEqual({ n: 2, ttfb: 120, fcp: null, lcp: 1100, cls: 0.05, inp: null });
+		expect(json.browser).toEqual({ n: 2, ttfb: 110, fcp: null, lcp: 1000, cls: 0.05, inp: null });
 	});
 
 	it('beacon marks: per page, per name, joined to the report as "marked in the browser"', async () => {
@@ -4274,12 +4273,12 @@ describe('the accuracy round: hot lines, server-timing, call paths, cold start, 
 			})
 		).json();
 		expect(json.browser.marks).toEqual([
-			{ name: 'ds.hydrate', n: 2, p50_ms: 320, max_ms: 320, errors: 0, attr_keys: ['tags'] },
+			{ name: 'ds.hydrate', n: 2, p50_ms: 300, max_ms: 320, errors: 0, attr_keys: ['tags'] },
 			{ name: 'widget', n: 1, p50_ms: 40, max_ms: 40, errors: 1, attr_keys: [] }
 		]);
 		const f = json.findings.find((x: { code: string }) => x.code === 'client-mark');
 		expect(f.message).toBe(
-			'In the browser the app marked 2 things: the slowest is ds.hydrate at 320 ms (p50 of 2); widget failed.'
+			'In the browser the app marked 2 things: the slowest is ds.hydrate at 300 ms (p50 of 2); widget failed.'
 		);
 		expect(f.fix).toMatch(/not the server render/);
 	});
@@ -5865,7 +5864,7 @@ describe('compare + history', () => {
 			mk('a', 1, [100, 110, 120], 3),
 			mk('b', 2, [130, 150, 160, 170, 180, 190], 12)
 		);
-		expect(c.summary[0]).toMatchObject({ label: 'render (median run)', a: 110, b: 170, d: 60 });
+		expect(c.summary[0]).toMatchObject({ label: 'render (median run)', a: 110, b: 165, d: 55 });
 		const fmt = c.functions.find((r) => r.name === 'fmt')!;
 		expect(fmt).toMatchObject({ a_self: 1, b_self: 2, d_self: 1 });
 		const card = c.components.find((r) => r.name === 'Card')!;
@@ -6303,9 +6302,9 @@ describe('profiler handle', () => {
 		).json();
 		expect(json.ogygia.island_rows[0].client).toEqual({
 			hydrations: 2,
-			p50_ms: 50,
+			p50_ms: 46,
 			max_ms: 50,
-			load_p50_ms: 31,
+			load_p50_ms: 30.5,
 			recovered: 1
 		});
 		expect(
@@ -6316,7 +6315,7 @@ describe('profiler handle', () => {
 		expect(
 			json.findings.find((f: { code: string }) => f.code === 'client-hydrate').message
 		).toContain(
-			'The slowest, Widget, took 50.0 ms from wake to hydrated at the median, mostly loading its 31.0 ms of modules'
+			'The slowest, Widget, took 46.0 ms from wake to hydrated at the median, mostly loading its 30.5 ms of modules'
 		);
 	});
 

@@ -31,36 +31,36 @@ export default defineConfig({
 
 ## Plugin options {#plugin}
 
-| Option        | Default                                  | What it does                                                                                                                                                                                                |
-| ------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `presets`     | `{}`                                     | Named ways to show an image ([Presets](#presets)).                                                                                                                                                          |
-| `quality`     | 60 for AVIF, 80 for WebP and JPEG        | Encoder quality for every file, a whole number from 1 to 100. A PNG is lossless unless a quality is set.                                                                                                    |
-| `formats`     | `['avif', 'webp']`                       | The formats to offer, best first: `'avif'`, `'webp'`, `'png'`, `'jpeg'`. The last is the `<img>`'s fallback. A moving image is animated WebP whatever this says.                                            |
-| `placeholder` | `true`                                   | Make the blur placeholder for every source.                                                                                                                                                                 |
-| `breakpoints` | `[320, 480, 640, 960, 1280, 1600, 2048]` | The width ladder a responsive image is offered at, capped at the image's own width ([Pick a layout](/docs/image/show#layouts)).                                                                             |
-| `markdown`    | `{}`                                     | Markdown images: `{ width }` is the prose column's width when there's no `prose` preset, `{ animated }` names a moving image's preset, `false` turns them off ([Images in markdown](/docs/image/markdown)). |
-| `encoder`     | `sharp()`                                | Who makes live files: `sharp()`, `cloudflare()`, `vercel()`, or a list in order of priority ([Deployment](/docs/image/deploy)).                                                                             |
-| `theme`       | none                                     | `{ dark, light }`: the CSS selectors an app's theme switch writes, which a dark file then follows ([Follow your app's theme switch](/docs/image/twins#theme)).                                              |
-| `remote`      | none                                     | Images on other hosts: `{ hosts, maxBytes?, timeout?, maxAge? }` ([Images from other hosts](/docs/image/remote#hosts)).                                                                                     |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `presets` | `{}` | Named ways to show an image ([Presets](#presets)). |
+| `quality` | 60 for AVIF, 80 for WebP and JPEG | Encoder quality for every file, a whole number from 1 to 100. A PNG is lossless unless a quality is set. |
+| `formats` | `['avif', 'webp']` | The formats to offer, best first: `'avif'`, `'webp'`, `'png'`, `'jpeg'`. The last is the `<img>`'s fallback. A moving image is animated WebP whatever this says. |
+| `placeholder` | `true` | Make the blur placeholder for every source. |
+| `breakpoints` | `[320, 480, 640, 960, 1280, 1600, 2048]` | The width ladder a responsive image is offered at, capped at the image's own width ([Pick a layout](/docs/image/show#layouts)). |
+| `markdown` | `{}` | Markdown images: `{ width }` is the prose column's width when there's no `prose` preset, `{ animated }` names a moving image's preset, `false` turns them off ([Images in markdown](/docs/image/markdown)). |
+| `encoder` | `sharp()` | Who makes live files: `sharp()`, `cloudflare()`, `vercel()`, or a list in order of priority ([Deployment](/docs/image/deploy)). |
+| `theme` | none | `{ dark, light }`: the CSS selectors an app's theme switch writes, which a dark file then follows ([Follow your app's theme switch](/docs/image/twins#theme)). |
+| `remote` | none | Images on other hosts: `{ hosts, maxBytes?, timeout?, maxAge? }` ([Images from other hosts](/docs/image/remote#hosts)). |
 
 ## Presets
 
 A preset takes these keys. Each prop an `<Img>` passes says over the preset's value. A preset name starts with a letter and holds letters, digits, `-` and `_`.
 
-| Key           | What it is                                                                                                        |
-| ------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `layout`      | `'constrained'` (the default), `'fullWidth'` or `'fixed'`.                                                        |
-| `width`       | Display width, in CSS pixels. A whole number above 0. Doesn't set the size with `fullWidth`.                      |
-| `height`      | Display height. With `width`, the box the files are cropped to.                                                   |
-| `aspect`      | The box's shape, `16 / 9` or `'16/9'` (`'16:9'` works too).                                                       |
-| `position`    | Where a crop keeps: `'center'`, `'centre'`, `'top'`, `'bottom'`, `'left'`, `'right'`, `'attention'`, `'entropy'`. |
-| `sizes`       | Replaces the `sizes` the layout works out.                                                                        |
-| `priority`    | The page's main image: eager, high priority, preloaded.                                                           |
-| `placeholder` | Paint the blur placeholder. Default `true`.                                                                       |
-| `morph`       | Name the image for a view transition by its source.                                                               |
-| `quality`     | Encoder quality, 1 to 100, for the files this preset asks for.                                                    |
-| `formats`     | The formats to offer, best first. A non-empty list.                                                               |
-| `art`         | Art twins: `[{ media, aspect?, position?, width? }]` ([Art direction](/docs/image/twins#art)).                    |
+| Key | What it is |
+| --- | --- |
+| `layout` | `'constrained'` (the default), `'fullWidth'` or `'fixed'`. |
+| `width` | Display width, in CSS pixels. A whole number above 0. Doesn't set the size with `fullWidth`. |
+| `height` | Display height. With `width`, the box the files are cropped to. |
+| `aspect` | The box's shape, `16 / 9` or `'16/9'` (`'16:9'` works too). |
+| `position` | Where a crop keeps: `'center'`, `'centre'`, `'top'`, `'bottom'`, `'left'`, `'right'`, `'attention'`, `'entropy'`. |
+| `sizes` | Replaces the `sizes` the layout works out. |
+| `priority` | The page's main image: eager, high priority, preloaded. |
+| `placeholder` | Paint the blur placeholder. Default `true`. |
+| `morph` | Name the image for a view transition by its source. |
+| `quality` | Encoder quality, 1 to 100, for the files this preset asks for. |
+| `formats` | The formats to offer, best first. A non-empty list. |
+| `art` | Art twins: `[{ media, aspect?, position?, width? }]` ([Art direction](/docs/image/twins#art)). |
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -100,14 +100,14 @@ export default defineConfig({
 
 The macro's second argument belongs to the file, whatever page shows it. `import.meta.og.image.glob()` takes the same options, except `dark` and `art`.
 
-| Option        | Default | What it does                                                                                                           |
-| ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `quality`     | plugin  | Encoder quality, 1 to 100, for every file made from this source. A preset's or `getImage()`'s says over it.            |
-| `placeholder` | plugin  | Make the blur placeholder. `false` makes none.                                                                         |
-| `ops`         | none    | Pixel operations: turns, mirrors, filters and color changes ([below](#ops)).                                           |
-| `warm`        | none    | A preset name, or a list: make those presets' files at build ([`warm`](/docs/image/files#warm)).                       |
-| `dark`        | none    | The dark file, a path of the same shape ([Show a dark version](/docs/image/twins#dark)).                               |
-| `art`         | none    | Other files by media condition, `{ '(max-width: 600px)': './x.jpg' }` ([Art direction](/docs/image/twins#art-source)). |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `quality` | plugin | Encoder quality, 1 to 100, for every file made from this source. A preset's or `getImage()`'s says over it. |
+| `placeholder` | plugin | Make the blur placeholder. `false` makes none. |
+| `ops` | none | Pixel operations: turns, mirrors, filters and color changes ([below](#ops)). |
+| `warm` | none | A preset name, or a list: make those presets' files at build ([`warm`](/docs/image/files#warm)). |
+| `dark` | none | The dark file, a path of the same shape ([Show a dark version](/docs/image/twins#dark)). |
+| `art` | none | Other files by media condition, `{ '(max-width: 600px)': './x.jpg' }` ([Art direction](/docs/image/twins#art-source)). |
 
 ```ts title=src/lib/images.ts
 export const team = import.meta.og.image('./images/team.jpg', {
@@ -146,9 +146,9 @@ A quality set in more than one place is picked in this order: `getImage()`'s or 
 
 Some files are special:
 
-- **An animated GIF or WebP**, or any source with more than one frame (a multi-page TIFF counts, [#2290](https://github.com/ogygiajs/ogygia/issues/2290)), is offered as animated WebP only, whatever `formats` says, with a first-frame still for visitors who ask for less motion ([Less motion](/docs/image/twins#motion)). Every frame is kept: a 1200 × 800 screen recording of 300 frames encodes in about half a second.
-- **An SVG** is served as it is, with no `srcset` and no placeholder: it already scales.
-- **A transparent image** gets no blur placeholder, since the blur would show through.
+- *An animated GIF or WebP*, or any source with more than one frame (a multi-page TIFF counts, [#2290](https://github.com/ogygiajs/ogygia/issues/2290)), is offered as animated WebP only, whatever `formats` says, with a first-frame still for visitors who ask for less motion ([Less motion](/docs/image/twins#motion)). Every frame is kept: a 1200 × 800 screen recording of 300 frames encodes in about half a second.
+- *An SVG* is served as it is, with no `srcset` and no placeholder: it already scales.
+- *A transparent image* gets no blur placeholder, since the blur would show through.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -167,49 +167,49 @@ export default defineConfig({
 
 ## Limits
 
-| Limit                                      | Value                       | What happens past it                                                                 |
-| ------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------ |
-| Pixels in one frame of a source            | 268,402,689 (16383 × 16383) | [`image_too_large`](/e/image_too_large) at build                                     |
-| Pixels over all the frames of an animation | 4,294,967,296               | [`image_too_large`](/e/image_too_large) at build                                     |
-| A file's width or height                   | 99999 pixels                | [`image_prop_invalid`](/e/image_prop_invalid) at render                              |
-| A share card's props in a URL              | 2048 characters             | [`image_card_props`](/e/image_card_props)                                            |
-| A remote image's size                      | `remote.maxBytes`, 20 MB    | refused (`413` on request, [`image_remote_failed`](/e/image_remote_failed) at build) |
-| A remote fetch's time                      | `remote.timeout`, 10 s      | refused (`504` on request)                                                           |
-| Redirects one remote fetch follows         | 3                           | refused                                                                              |
-| Encodes waiting on a live server           | 64, each for 30 s           | `503` with [`image_busy`](/e/image_busy)                                             |
-| The build cache's files                    | 2 GB                        | the least recently used go                                                           |
-| A live server's files on disk              | 512 MB                      | the least recently used go                                                           |
-| Files kept in memory when the disk fails   | 64 MB                       | the least recently used go                                                           |
+| Limit | Value | What happens past it |
+| --- | --- | --- |
+| Pixels in one frame of a source | 268,402,689 (16383 × 16383) | [`image_too_large`](/e/image_too_large) at build |
+| Pixels over all the frames of an animation | 4,294,967,296 | [`image_too_large`](/e/image_too_large) at build |
+| A file's width or height | 99999 pixels | [`image_prop_invalid`](/e/image_prop_invalid) at render |
+| A share card's props in a URL | 2048 characters | [`image_card_props`](/e/image_card_props) |
+| A remote image's size | `remote.maxBytes`, 20 MB | refused (`413` on request, [`image_remote_failed`](/e/image_remote_failed) at build) |
+| A remote fetch's time | `remote.timeout`, 10 s | refused (`504` on request) |
+| Redirects one remote fetch follows | 3 | refused |
+| Encodes waiting on a live server | 64, each for 30 s | `503` with [`image_busy`](/e/image_busy) |
+| The build cache's files | 2 GB | the least recently used go |
+| A live server's files on disk | 512 MB | the least recently used go |
+| Files kept in memory when the disk fails | 64 MB | the least recently used go |
 
 ## Entry points and types {#exports}
 
-| Import                     | What it holds                                                                                                                                                                                                                                                                                                   |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ogygia/image`            | `Img`, `getImage`, `isImage`, `remoteImage`; types `ImageDescriptor`, `ImageFormat`, `ImageOps`, `Twin`, `ImageLayout`, `ImagePosition`, `ImagePreset`, `OutputFormat`, `Laid`, `LaidSource`, `LaidPreload`, `LayoutRequest`, `GetImageOptions`, `RemoteImageOptions`.                                          |
-| `@ogygia/image/Img.svelte` | The `<Img>` component alone.                                                                                                                                                                                                                                                                                    |
-| `@ogygia/image/vite`       | `image`, `sharp`, `cloudflare`, `vercel`; types `ImagePluginOptions`, `ImageOptions`, `ImageRemote`, `ImageTheme`, `Encoder`, `SharpOptions`, `CloudflareOptions`, `VercelOptions`, `VercelImages`, `VercelRemotePattern`, and again `ImageLayout`, `ImageOps`, `ImagePosition`, `ImagePreset`, `OutputFormat`. |
-| `@ogygia/image/types`      | The types of `import.meta.og.image`, `.glob()` and `.card()`, for `src/ogygia.d.ts`.                                                                                                                                                                                                                            |
+| Import | What it holds |
+| --- | --- |
+| `@ogygia/image` | `Img`, `getImage`, `isImage`, `remoteImage`; types `ImageDescriptor`, `ImageFormat`, `ImageOps`, `Twin`, `ImageLayout`, `ImagePosition`, `ImagePreset`, `OutputFormat`, `Laid`, `LaidSource`, `LaidPreload`, `LayoutRequest`, `GetImageOptions`, `RemoteImageOptions`. |
+| `@ogygia/image/Img.svelte` | The `<Img>` component alone. |
+| `@ogygia/image/vite` | `image`, `sharp`, `cloudflare`, `vercel`; types `ImagePluginOptions`, `ImageOptions`, `ImageRemote`, `ImageTheme`, `Encoder`, `SharpOptions`, `CloudflareOptions`, `VercelOptions`, `VercelImages`, `VercelRemotePattern`, and again `ImageLayout`, `ImageOps`, `ImagePosition`, `ImagePreset`, `OutputFormat`. |
+| `@ogygia/image/types` | The types of `import.meta.og.image`, `.glob()` and `.card()`, for `src/ogygia.d.ts`. |
 
 ## Descriptors {#descriptor}
 
 An `ImageDescriptor` is plain data: it crosses island props, sits in frontmatter and in a load's result, and is written into a module as a literal. It names no encoded file; `<Img>` picks those at render. Make descriptors with the macro, `remoteImage()` or a card maker, not by hand: the render checks the `id` and the placeholder, and a live server checks that the `id` matches the file `src` names.
 
-| Field      | What it is                                                                                                                                                |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`       | The source's identity: a hash of its bytes. For a `remoteImage()`, `r` and a hash of its URL and `version`; for a card, `c` and a hash.                   |
-| `src`      | The original file's URL, shipped as an asset. A `remoteImage()`'s URL; a card's own-size PNG.                                                             |
-| `width`    | The image's width in pixels, after its EXIF orientation and `ops`.                                                                                        |
-| `height`   | The image's height in pixels, the same way.                                                                                                               |
-| `format`   | The source's own format: `'avif'`, `'webp'`, `'png'`, `'jpeg'`, `'gif'`, `'svg'` or `'tiff'`.                                                             |
-| `ph`       | The placeholder, a 16-pixel-wide WebP `data:` URL. Absent for a transparent image, an SVG, a `remoteImage()`, a card, or `placeholder: false`.            |
+| Field | What it is |
+| --- | --- |
+| `id` | The source's identity: a hash of its bytes. For a `remoteImage()`, `r` and a hash of its URL and `version`; for a card, `c` and a hash. |
+| `src` | The original file's URL, shipped as an asset. A `remoteImage()`'s URL; a card's own-size PNG. |
+| `width` | The image's width in pixels, after its EXIF orientation and `ops`. |
+| `height` | The image's height in pixels, the same way. |
+| `format` | The source's own format: `'avif'`, `'webp'`, `'png'`, `'jpeg'`, `'gif'`, `'svg'` or `'tiff'`. |
+| `ph` | The placeholder, a 16-pixel-wide WebP `data:` URL. Absent for a transparent image, an SVG, a `remoteImage()`, a card, or `placeholder: false`. |
 | `animated` | `true` for a source the build read with more than one frame: an animated GIF or WebP, or a multi-page TIFF. Absent otherwise, a `remoteImage()` included. |
-| `quality`  | The source's own `quality`, when the macro set one.                                                                                                       |
-| `ops`      | The source's pixel operations, when it has any.                                                                                                           |
-| `warm`     | The presets the build made this source's files for.                                                                                                       |
-| `alt`      | Alt text the source carries: `remoteImage()`'s `alt`. A markdown image passes its text to `<Img alt>` instead.                                            |
-| `from`     | `'remote'` for a `remoteImage()`, `'card'` for a share card. Absent for a file the build read.                                                            |
-| `card`     | A card's component and props, as its file URLs carry them.                                                                                                |
-| `twins`    | The source's own twins: its `dark` file and its `art` files, each a `Twin` with its own descriptor.                                                       |
+| `quality` | The source's own `quality`, when the macro set one. |
+| `ops` | The source's pixel operations, when it has any. |
+| `warm` | The presets the build made this source's files for. |
+| `alt` | Alt text the source carries: `remoteImage()`'s `alt`. A markdown image passes its text to `<Img alt>` instead. |
+| `from` | `'remote'` for a `remoteImage()`, `'card'` for a share card. Absent for a file the build read. |
+| `card` | A card's component and props, as its file URLs carry them. |
+| `twins` | The source's own twins: its `dark` file and its `art` files, each a `Twin` with its own descriptor. |
 
 ## Message codes {#codes}
 
@@ -217,65 +217,65 @@ Every message the package prints is a code with a page of its own. Errors stop t
 
 ### At build {#build-codes}
 
-| Code                                                        | When                                                                                                  |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| [`image_no_kit`](/e/image_no_kit)                           | `sveltekit()` isn't in the plugin list.                                                               |
-| [`image_sharp_missing`](/e/image_sharp_missing)             | sharp isn't installed and listed, or a server build has it only in `devDependencies`.                 |
-| [`image_option_unknown`](/e/image_option_unknown)           | An option key the plugin, a preset, a source or an encoder doesn't take.                              |
-| [`image_option_invalid`](/e/image_option_invalid)           | An option with a value that can't be used, a bad encoder list, or an encoder on the wrong adapter.    |
-| [`image_macro_arity`](/e/image_macro_arity)                 | The macro got no argument, or more than two.                                                          |
-| [`image_macro_not_literal`](/e/image_macro_not_literal)     | A path or options the build can't read before the code runs.                                          |
-| [`image_query_invalid`](/e/image_query_invalid)             | An `?og-image` import written by hand.                                                                |
-| [`image_not_found`](/e/image_not_found)                     | A path that names no file.                                                                            |
-| [`image_outside_src`](/e/image_outside_src)                 | An image outside `src/`, or under `src/lib/server/` or a test file.                                   |
-| [`image_glob_empty`](/e/image_glob_empty)                   | A glob that matched no file.                                                                          |
-| [`image_decode_failed`](/e/image_decode_failed)             | A file sharp can't decode.                                                                            |
-| [`image_too_large`](/e/image_too_large)                     | A frame, or an animation, past the pixel limits.                                                      |
-| [`image_warm_unknown`](/e/image_warm_unknown)               | `warm` names a preset the config doesn't declare.                                                     |
-| [`image_markdown_html`](/e/image_markdown_html)             | An HTML `<img>` in markdown that names a local file.                                                  |
-| [`image_markdown_no_file`](/e/image_markdown_no_file)       | A local image in markdown rendered from a string.                                                     |
-| [`image_path_malformed`](/e/image_path_malformed)           | A markdown image path whose escapes aren't UTF-8.                                                     |
-| [`image_remote_host`](/e/image_remote_host)                 | A remote URL, or a redirect, on a host `remote.hosts` doesn't list.                                   |
-| [`image_remote_failed`](/e/image_remote_failed)             | A remote image the build couldn't fetch and has no copy of.                                           |
-| [`image_card_engine_missing`](/e/image_card_engine_missing) | A card, and satori, satori-html or resvg isn't installed (or not in `dependencies`).                  |
-| [`image_card_font`](/e/image_card_font)                     | A card font that's missing, WOFF2, unreadable, or no font at all.                                     |
-| [`image_card_css`](/e/image_card_css)                       | CSS satori can't draw (also on request).                                                              |
-| [`image_card_source`](/e/image_card_source)                 | An image a card names that it can't draw (also on request).                                           |
-| [`image_unsettled`](/e/image_unsettled)                     | A file a prerendered page or a warmed preset names that the build couldn't make.                      |
-| [`image_mark_left`](/e/image_mark_left)                     | A prerendered image URL changed so the build can't find it, or made absolute at Kit's default origin. |
-| [`image_vercel_config`](/e/image_vercel_config)             | adapter-vercel's `images` lacks or opens too much, or `vercel()` on another adapter.                  |
-| [`image_still_left_out`](/e/image_still_left_out)           | Warning: the encoders can't make a moving image's still.                                              |
-| [`image_remote_stale`](/e/image_remote_stale)               | Warning: a remote image couldn't be asked again, so the build used its copy.                          |
+| Code | When |
+| --- | --- |
+| [`image_no_kit`](/e/image_no_kit) | `sveltekit()` isn't in the plugin list. |
+| [`image_sharp_missing`](/e/image_sharp_missing) | sharp isn't installed and listed, or a server build has it only in `devDependencies`. |
+| [`image_option_unknown`](/e/image_option_unknown) | An option key the plugin, a preset, a source or an encoder doesn't take. |
+| [`image_option_invalid`](/e/image_option_invalid) | An option with a value that can't be used, a bad encoder list, or an encoder on the wrong adapter. |
+| [`image_macro_arity`](/e/image_macro_arity) | The macro got no argument, or more than two. |
+| [`image_macro_not_literal`](/e/image_macro_not_literal) | A path or options the build can't read before the code runs. |
+| [`image_query_invalid`](/e/image_query_invalid) | An `?og-image` import written by hand. |
+| [`image_not_found`](/e/image_not_found) | A path that names no file. |
+| [`image_outside_src`](/e/image_outside_src) | An image outside `src/`, or under `src/lib/server/` or a test file. |
+| [`image_glob_empty`](/e/image_glob_empty) | A glob that matched no file. |
+| [`image_decode_failed`](/e/image_decode_failed) | A file sharp can't decode. |
+| [`image_too_large`](/e/image_too_large) | A frame, or an animation, past the pixel limits. |
+| [`image_warm_unknown`](/e/image_warm_unknown) | `warm` names a preset the config doesn't declare. |
+| [`image_markdown_html`](/e/image_markdown_html) | An HTML `<img>` in markdown that names a local file. |
+| [`image_markdown_no_file`](/e/image_markdown_no_file) | A local image in markdown rendered from a string. |
+| [`image_path_malformed`](/e/image_path_malformed) | A markdown image path whose escapes aren't UTF-8. |
+| [`image_remote_host`](/e/image_remote_host) | A remote URL, or a redirect, on a host `remote.hosts` doesn't list. |
+| [`image_remote_failed`](/e/image_remote_failed) | A remote image the build couldn't fetch and has no copy of. |
+| [`image_card_engine_missing`](/e/image_card_engine_missing) | A card, and satori, satori-html or resvg isn't installed (or not in `dependencies`). |
+| [`image_card_font`](/e/image_card_font) | A card font that's missing, WOFF2, unreadable, or no font at all. |
+| [`image_card_css`](/e/image_card_css) | CSS satori can't draw (also on request). |
+| [`image_card_source`](/e/image_card_source) | An image a card names that it can't draw (also on request). |
+| [`image_unsettled`](/e/image_unsettled) | A file a prerendered page or a warmed preset names that the build couldn't make. |
+| [`image_mark_left`](/e/image_mark_left) | A prerendered image URL changed so the build can't find it, or made absolute at Kit's default origin. |
+| [`image_vercel_config`](/e/image_vercel_config) | adapter-vercel's `images` lacks or opens too much, or `vercel()` on another adapter. |
+| [`image_still_left_out`](/e/image_still_left_out) | Warning: the encoders can't make a moving image's still. |
+| [`image_remote_stale`](/e/image_remote_stale) | Warning: a remote image couldn't be asked again, so the build used its copy. |
 
 ### At render and on request {#request-codes}
 
-| Code                                                      | When                                                                                                   |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [`image_preset_unknown`](/e/image_preset_unknown)         | `<Img preset>` or `getImage()` names a preset the config doesn't declare.                              |
-| [`image_prop_invalid`](/e/image_prop_invalid)             | A size, aspect, position, quality or twin no file can have, or a hand-changed descriptor.              |
-| [`image_remote_invalid`](/e/image_remote_invalid)         | `remoteImage()` got a bad URL, size, `alt` or `version`.                                               |
-| [`image_encoder_cannot`](/e/image_encoder_cannot)         | A page rendered on request asks the encoder for a crop, operation or format it can't make.             |
-| [`image_no_server`](/e/image_no_server)                   | `<Img>` rendered on a server without ogygia's handle, or a card made in the browser.                   |
-| [`image_card_props`](/e/image_card_props)                 | A card's props aren't JSON, or are too long.                                                           |
-| [`image_watch_rebuild`](/e/image_watch_rebuild)           | A `vite build --watch` rebuild's page names a file no build made.                                      |
-| [`image_settle_failed`](/e/image_settle_failed)           | Warning: the endpoint couldn't make a file and answered `500`.                                         |
-| [`image_source_changed`](/e/image_source_changed)         | Warning: a file asked for an original that has changed since the page rendered; `404`.                 |
-| [`image_no_encoder`](/e/image_no_encoder)                 | Warning: this server can't make files (no sharp) or draw cards; also once at build on an edge adapter. |
-| [`image_binding_missing`](/e/image_binding_missing)       | Warning: the Worker has no Images binding of that name.                                                |
-| [`image_busy`](/e/image_busy)                             | Warning: too many files waiting; asks answer `503`.                                                    |
-| [`image_remote_refused`](/e/image_remote_refused)         | Warning: a remote image was refused (`404`, `413`, `502`, `504`).                                      |
-| [`image_store_write_failed`](/e/image_store_write_failed) | Warning: the file store couldn't write; files are kept in memory.                                      |
-| [`image_store_unsafe`](/e/image_store_unsafe)             | Warning: the store's folder isn't this user's alone; nothing is kept.                                  |
-| [`image_share_format`](/e/image_share_format)             | Warning, in dev: an `og:image` or `twitter:image` names an AVIF or WebP file.                          |
+| Code | When |
+| --- | --- |
+| [`image_preset_unknown`](/e/image_preset_unknown) | `<Img preset>` or `getImage()` names a preset the config doesn't declare. |
+| [`image_prop_invalid`](/e/image_prop_invalid) | A size, aspect, position, quality or twin no file can have, or a hand-changed descriptor. |
+| [`image_remote_invalid`](/e/image_remote_invalid) | `remoteImage()` got a bad URL, size, `alt` or `version`. |
+| [`image_encoder_cannot`](/e/image_encoder_cannot) | A page rendered on request asks the encoder for a crop, operation or format it can't make. |
+| [`image_no_server`](/e/image_no_server) | `<Img>` rendered on a server without ogygia's handle, or a card made in the browser. |
+| [`image_card_props`](/e/image_card_props) | A card's props aren't JSON, or are too long. |
+| [`image_watch_rebuild`](/e/image_watch_rebuild) | A `vite build --watch` rebuild's page names a file no build made. |
+| [`image_settle_failed`](/e/image_settle_failed) | Warning: the endpoint couldn't make a file and answered `500`. |
+| [`image_source_changed`](/e/image_source_changed) | Warning: a file asked for an original that has changed since the page rendered; `404`. |
+| [`image_no_encoder`](/e/image_no_encoder) | Warning: this server can't make files (no sharp) or draw cards; also once at build on an edge adapter. |
+| [`image_binding_missing`](/e/image_binding_missing) | Warning: the Worker has no Images binding of that name. |
+| [`image_busy`](/e/image_busy) | Warning: too many files waiting; asks answer `503`. |
+| [`image_remote_refused`](/e/image_remote_refused) | Warning: a remote image was refused (`404`, `413`, `502`, `504`). |
+| [`image_store_write_failed`](/e/image_store_write_failed) | Warning: the file store couldn't write; files are kept in memory. |
+| [`image_store_unsafe`](/e/image_store_unsafe) | Warning: the store's folder isn't this user's alone; nothing is kept. |
+| [`image_share_format`](/e/image_share_format) | Warning, in dev: an `og:image` or `twitter:image` names an AVIF or WebP file. |
 
 ### Build bookkeeping {#build-notes}
 
 A build notes the images its prerendered pages name in a run folder of its own, under `node_modules/.ogygia/image/runs/` (or `ogygia-image-<uid>/runs/` in the system's temporary folder with no cache), and hands it to the processes it starts in the environment variable `__OGYGIA_IMAGE_BUILD`. These warnings are about that folder and about `vite build --watch`. Most mean a variable was left over from another build: unset `__OGYGIA_IMAGE_BUILD` before you build.
 
-| Code                                              | When                                                                                            |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [`image_run_refused`](/e/image_run_refused)       | The build was handed a notes file outside a runs folder it owns, and went on without it.        |
-| [`image_run_kept`](/e/image_run_kept)             | The build couldn't delete its run folder. A later build removes it a day later.                 |
-| [`image_folder_refused`](/e/image_folder_refused) | The build was handed a store or remote folder it doesn't own, and used its own.                 |
-| [`image_owed_end`](/e/image_owed_end)             | Under `--watch` on SvelteKit 3, a rebuild started before the last build's images were all made. |
-| [`image_pages_left`](/e/image_pages_left)         | Under `--watch`, pages whose images failed couldn't all be removed from the output.             |
+| Code | When |
+| --- | --- |
+| [`image_run_refused`](/e/image_run_refused) | The build was handed a notes file outside a runs folder it owns, and went on without it. |
+| [`image_run_kept`](/e/image_run_kept) | The build couldn't delete its run folder. A later build removes it a day later. |
+| [`image_folder_refused`](/e/image_folder_refused) | The build was handed a store or remote folder it doesn't own, and used its own. |
+| [`image_owed_end`](/e/image_owed_end) | Under `--watch` on SvelteKit 3, a rebuild started before the last build's images were all made. |
+| [`image_pages_left`](/e/image_pages_left) | Under `--watch`, pages whose images failed couldn't all be removed from the output. |

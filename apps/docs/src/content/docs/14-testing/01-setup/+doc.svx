@@ -30,11 +30,11 @@ The [dock](/docs/devtools/dock/overview) feeds the engine too, so an app that li
 
 What else you list decides what a build can measure:
 
-| The app lists                                           | What works on a build                                                                                                                                                                                    |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `testing()` alone                                       | `page()` without `cpu` and `route`, `hydration()`, `record()` without the session's `cpu`, `settled()`.                                                                                                  |
+| The app lists | What works on a build |
+| --- | --- |
+| `testing()` alone | `page()` without `cpu` and `route`, `hydration()`, `record()` without the session's `cpu`, `settled()`. |
 | `devtools()`, the dock on (with or without `testing()`) | All of that, plus `page().cpu`, the session's `cpu` and `page().route`: the dock makes the server send `Document-Policy: js-profiling` and the `og-route` Server-Timing to a browser with the switch on. |
-| `profiler: true` on either                              | Adds `profile()` and `record(…, { server: true })`, which read the [SSR profiler](/docs/devtools/profiler/overview).                                                                                     |
+| `profiler: true` on either | Adds `profile()` and `record(…, { server: true })`, which read the [SSR profiler](/docs/devtools/profiler/overview). |
 
 So `devtools({ dock: false, profiler: true })` with `testing()` gives you `profile()`, but `page().cpu` and `page().route` stay `null` on a build. The dev server is the same for `cpu`, which needs the dock there too, and never sets `route`. The [installation](/docs/testing/overview#install) lists `testing()` with the dock on, which covers it all. The smallest setup, for hydration and session checks only:
 
@@ -77,16 +77,16 @@ test('home hydrates cleanly', async ({ page, ogygia }) => {
 
 Set options with Playwright's `use`, as `ogygiaOptions`, for the whole config, a project or a `test.describe`. Type the config with `defineConfig<…>` so the key is checked. `ogygiaOptions` is one option, so a nearer `use` replaces the whole object rather than merging into it: a spec file that sets `{ lean: true }` loses the config's `profilerKey`. Keep shared options in a module and spread them, as [Lean testing](#lean-testing) does.
 
-| Option             | Default       | What it does                                                                                                                    |
-| ------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `profilerKey`      | none          | The profiler's secret, sent as `x-profiler-key` by `profile()` and the server window. A build needs it; the dev server doesn't. |
-| `profilerBase`     | `/__profiler` | Where the profiler is mounted, when you moved it with its `path` option.                                                        |
-| `timeout`          | `15000`       | How long each call waits, in ms, for the page's testing API before it throws [`testing_api_absent`](/e/testing_api_absent).     |
-| `islandKey`        | none          | An attribute that names an island instance in `hydration()` ([Instance keys](/docs/testing/hydration#instance-keys)).           |
-| `ignoreAttributes` | `[]`          | Attribute changes `hydration()` leaves out ([Ignoring attributes](/docs/testing/hydration#ignoring-attributes)).                |
-| `cpuFunctions`     | `15`          | How many of the page load's hottest functions `page().cpu.fns` keeps, up to 500.                                                |
-| `attach`           | `true`        | Attach the test's reports as `ogygia.json`. Set `false` when your harness writes its own.                                       |
-| `lean`             | `false`       | [Lean testing](#lean-testing): the page runs the testing engine and nothing else of the devtools.                               |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `profilerKey` | none | The profiler's secret, sent as `x-profiler-key` by `profile()` and the server window. A build needs it; the dev server doesn't. |
+| `profilerBase` | `/__profiler` | Where the profiler is mounted, when you moved it with its `path` option. |
+| `timeout` | `15000` | How long each call waits, in ms, for the page's testing API before it throws [`testing_api_absent`](/e/testing_api_absent). |
+| `islandKey` | none | An attribute that names an island instance in `hydration()` ([Instance keys](/docs/testing/hydration#instance-keys)). |
+| `ignoreAttributes` | `[]` | Attribute changes `hydration()` leaves out ([Ignoring attributes](/docs/testing/hydration#ignoring-attributes)). |
+| `cpuFunctions` | `15` | How many of the page load's hottest functions `page().cpu.fns` keeps, up to 500. |
+| `attach` | `true` | Attach the test's reports as `ogygia.json`. Set `false` when your harness writes its own. |
+| `lean` | `false` | [Lean testing](#lean-testing): the page runs the testing engine and nothing else of the devtools. |
 
 ```ts title=tests/ogygia-options.ts
 import type { OgygiaTestOptions } from '@ogygia/testing';
@@ -204,22 +204,22 @@ The reports are built by the page's testing engine, and the engine that answers 
 
 The test side fills in what it knows: `navigations` from the loads it held back (with `approx: true`), and `names: []` on findings. Instance keys and `counts.cls` are missing from older reports, so [`compare`](/docs/testing/ci) then counts hydration by island name and skips the session's CLS, rather than report a change that didn't happen.
 
-| Version   | Added                                                                                                     | Detection                                                                                                           |
-| --------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 1 (0.8.2) | the first engine: `page()`, `hydration()` and `record()` with their vitals, statuses and findings         | The baseline the later versions are described against.                                                              |
-| 2         | instance `key`, `t0` and `done`, `navigations`, finding `names`, `counts.cls`, `engine` on every report   | A router navigation that never swapped the page no longer starts a new page for `page()`. Hydration status as in 1. |
-| 3         | `attributesOnly`, `attributes`, `inputDuringHydration`, `ignoreAttributes`, `self`, `route`, lean testing | Hydration status as in 1 and 2. The new fields only say what kind of change it was.                                 |
+| Version | Added | Detection |
+| --- | --- | --- |
+| 1 (0.8.2) | the first engine: `page()`, `hydration()` and `record()` with their vitals, statuses and findings | The baseline the later versions are described against. |
+| 2 | instance `key`, `t0` and `done`, `navigations`, finding `names`, `counts.cls`, `engine` on every report | A router navigation that never swapped the page no longer starts a new page for `page()`. Hydration status as in 1. |
+| 3 | `attributesOnly`, `attributes`, `inputDuringHydration`, `ignoreAttributes`, `self`, `route`, lean testing | Hydration status as in 1 and 2. The new fields only say what kind of change it was. |
 
 Hydration status is detected the same way in every version, so an island that reads `clean` on one engine and `changed` on another really did differ in that run. Input that landed while it hydrated is the usual cause, and version 3 flags it.
 
 ## Error handling
 
-| What you see                                      | Why                                                                                                                                                                                                                                                                                      |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`testing_api_absent`](/e/testing_api_absent)     | The engine is in the page, but no app runtime fed it within `timeout`: the app lists neither `testing()` nor the dock, or the page isn't an ogygia page. The message still says to list `devtools()` and open a `csr = false` page; listing `testing()` is the fix when the dock is off. |
-| "the page load was not measured"                  | `page()` on a build where the devtools switch was off when the page loaded. Use the fixture, or call `turnOnDevtools()` before the first `goto`.                                                                                                                                         |
-| [`testing_engine_older`](/e/testing_engine_older) | A warning: the site was built with an older ogygia. See [Engine versions](#engine-versions).                                                                                                                                                                                             |
-| "the profiler answered 401 for /cart"             | `profile()` on a build without the right `profilerKey`. A `404` means the profiler isn't listed, or the server has no secret.                                                                                                                                                            |
-| An `addInitScript` error                          | The driver couldn't inject the engine. That error is what the first call throws.                                                                                                                                                                                                         |
+| What you see | Why |
+| --- | --- |
+| [`testing_api_absent`](/e/testing_api_absent) | The engine is in the page, but no app runtime fed it within `timeout`: the app lists neither `testing()` nor the dock, or the page isn't an ogygia page. The message still says to list `devtools()` and open a `csr = false` page; listing `testing()` is the fix when the dock is off. |
+| "the page load was not measured" | `page()` on a build where the devtools switch was off when the page loaded. Use the fixture, or call `turnOnDevtools()` before the first `goto`. |
+| [`testing_engine_older`](/e/testing_engine_older) | A warning: the site was built with an older ogygia. See [Engine versions](#engine-versions). |
+| "the profiler answered 401 for /cart" | `profile()` on a build without the right `profilerKey`. A `404` means the profiler isn't listed, or the server has no secret. |
+| An `addInitScript` error | The driver couldn't inject the engine. That error is what the first call throws. |
 
 The engine measures ogygia's pages, the `csr = false` ones with islands. On the dev server a Kit-hydrated page (`csr = true`) answers too, with its vitals and no islands.

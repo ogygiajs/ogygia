@@ -1,6 +1,6 @@
 # @ogygia/content
 
-Content for [ogygia](https://ogygiajs.dev): typed content collections, markdown with mdsvex and Shiki, the docs and blog shells, search, and the content macros (`import.meta.og.loader`, `og.code`, `og.md`). Collections live on the server; only plain data crosses the wire, and bodies render as regions.
+Content for [ogygia](https://ogygiajs.dev): typed content collections, markdown with mdsvex and twinkleplop, the docs and blog shells, search, and the content macros (`import.meta.og.loader`, `og.code`, `og.md`). Collections live on the server; only plain data crosses the wire, and bodies render as regions.
 
 ## Install
 

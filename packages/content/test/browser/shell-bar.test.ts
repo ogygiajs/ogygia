@@ -3,9 +3,19 @@
 // runs (both views the same height, or a skin with no height transition) no `transitionend` comes:
 // the switch must still let go, or the sheet keeps a fixed height its next content does not fit.
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import ShellBar from '../../src/site/components/ShellBar.svelte';
 import type { NavTree } from '../../src/site/types.ts';
+
+vi.mock('../../src/site/search-client.ts', () => ({
+	SearchClient: class {
+		ready = Promise.resolve();
+		async query() {
+			return [];
+		}
+		destroy() {}
+	}
+}));
 
 const nav: NavTree = [{ kind: 'leaf', slug: 'a', href: '/a', title: 'A' }];
 

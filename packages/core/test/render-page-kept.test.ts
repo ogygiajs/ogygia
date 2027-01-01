@@ -200,10 +200,9 @@ let lookups: { cookie: string | null }[] = [];
 
 /** Kit's `event.fetch` for its own data request: the page's loads say who the cookie is. */
 function kit_fetch(outer: Request) {
-	return async (_input: string, init?: RequestInit) => {
+	return async (_input: string, _init?: RequestInit) => {
 		const cookie = Headers.prototype.get.call(outer.headers, 'cookie');
 		lookups.push({ cookie });
-		void init;
 		if (kit.nodes) {
 			const page = new URL(_input, ORIGIN);
 			const mask = page.searchParams.get('x-sveltekit-invalidated');

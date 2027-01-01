@@ -11,6 +11,7 @@
  * allocator gets the pause time it is responsible for, and the report can say "this 40 ms of GC
  * is toProductVM's structuredClone in ProductCard", which no table of allocators can. Pure.
  */
+import { encode_parts, id64 } from '@ogygia/core/internal/instruments';
 import {
 	categorize,
 	clean_url,
@@ -144,17 +145,6 @@ export function gc_kind(kind: number): GcEvent['kind'] {
 	return 'other';
 }
 
-/** FNV-1a over a string, hex — a short stable key for a stack path */
-// oxlint-disable-next-line ogygia/one-hash -- seeded, so a stack path's key folds in its parent's (core's has no seed)
-function fnv(s: string, seed = 0x811c9dc5): number {
-	let h = seed;
-	for (let i = 0; i < s.length; i++) {
-		h ^= s.charCodeAt(i);
-		h = Math.imul(h, 0x01000193) >>> 0;
-	}
-	return h;
-}
-
 /** The sampling profile flattened to allocation sites: every node with self bytes, keyed by the
  *  hash of its stack, with its cumulative self bytes. `dict` collects what each key is. */
 export function heap_sites(head: HeapNode, dict: Record<string, AllocSite>): Map<string, number> {
@@ -165,7 +155,7 @@ export function heap_sites(head: HeapNode, dict: Record<string, AllocSite>): Map
 	// `map` allocates on behalf of the app line that called it — that line is the useful name)
 	const visit = (
 		node: HeapNode,
-		parent_hash: number,
+		parent_key: string,
 		app_above: { name: string; url: string; line: number } | undefined
 	): void => {
 		const f = with_script_url(node.callFrame);
@@ -183,8 +173,7 @@ export function heap_sites(head: HeapNode, dict: Record<string, AllocSite>): Map
 				is_comp = true;
 			}
 		}
-		const h = fnv(`${name}|${f.url}|${f.lineNumber}`, parent_hash);
-		const key = h.toString(16).padStart(8, '0');
+		const key = id64(encode_parts([parent_key, name, f.url, String(f.lineNumber)]));
 		if (is_comp) stack.push(name);
 		const category: FrameCategory = is_comp ? 'component' : cat.category;
 		if (node.selfSize > 0) {
@@ -211,11 +200,10 @@ export function heap_sites(head: HeapNode, dict: Record<string, AllocSite>): Map
 			(category === 'app' || category === 'component' || category === 'dependency') && f.url
 				? { name, url: f.url, line: f.lineNumber + 1 }
 				: app_above;
-		for (const ch of node.children ?? []) visit(ch, h, own);
+		for (const ch of node.children ?? []) visit(ch, key, own);
 		if (is_comp) stack.pop();
 	};
-	// oxlint-disable-next-line ogygia/one-hash -- the seeded fnv's first seed (above)
-	visit(head, 0x811c9dc5, undefined);
+	visit(head, '', undefined);
 	return out;
 }
 

@@ -169,6 +169,8 @@ A client build fails (`secret_in_client_chunk`) when a chunk or asset holds a si
 
 **Owned head tags:** a head tag a region writes (its region sheets, the `ogygia-kit-island` stamp) names its owner, `data-og-owner` = the outermost island’s fingerprint. The server skips a region the browser already has (`x-ogygia-known`) and every tag its inner regions write with it, so the merge keeps an unlisted owned tag while a region with that fingerprint stays (`release_head_nodes`, #806, `e2e/head-owner-kept.spec.ts`). The attribute is a space-separated list: a sheet several outer islands share is written once, naming the first, and the page's tail lists the rest (`<script type="application/json" data-og-owners>`, sheet identity → fingerprints); the router adds those, and the owners a later page's copy names, to the tag, and keeps it while any is on the page (#854, `test/browser/shared-sheet-owners.test.ts`).
 
+**Known limit (island file sheets, #3068):** an island file’s load claims the unowned head stylesheet links whose URL its build lists (`__og_css`, `CodeSheets` in `region-sheets.ts`), not only the ones its own preloader added. A link with the same URL that other code placed first (client Kit code, a peer built before the list) is claimed too, and leaves with the last page that runs the file. The browser does not say which script added a link, and the preloader adds none for a URL already in the head, so the URL is the only tie between a file and its sheet. Code that placed such a link and still needs it after that page is left without it until a full load.
+
 **Enforced by:** `rule_head_adopted`, `packages/core/test/browser/spa-head-deny.test.ts > a fetched page’s <base> and refresh / CSP / cookie metas are never adopted, in any case`, `packages/core/test/browser/router-nav-claims.test.ts > a later page of the same build whose runtime script has another address adds none: the head keeps its own, with the newest answer’s mark`
 
 ---
@@ -252,6 +254,18 @@ a kept island’s live query then freezes and its next read throws (#817,
 `e2e/live-query-kept.spec.ts`, `test/remote-cache-holders.test.ts`).
 
 **Enforced by:** `packages/compiler/test/audit-fixes.test.ts > clear_remote_seeds leaves live/query instance maps intact`, `packages/compiler/test/audit-fixes.test.ts > remote_cache is shared via globalThis across re-imports`
+
+---
+
+## LIVE-ORDER — a static held region shows the frame store's answer, recorded as it paints
+
+**What:** A static held region (`packages/core/src/runtime/live-program.ts`) shows what the frame store holds at its address, as the store orders it, and records what it shows in the step that paints it (a baked region's first tick records the value it was served with, which the server already painted): a paint that never lands (the region left while its answer waited on a stylesheet, or another paint took over) records nothing, so that answer paints when it next reaches the region (put back, or the next write).
+
+**Why:** The store's order is not transitive when versioned and unversioned answers mix, so a region follows the store instead of judging answers itself. A record written before its paint lands names an answer the page never got, and the region skips that answer until the store moves past it (#3100).
+
+**Known limit:** an orderless live value (made by hand, never decoded in the browser, so never written to the store) paints only its own region, and a first one never shows over an answer the store already holds at its address (`live-program.ts` `apply_live`: it stands before every answer there).
+
+**Enforced by:** `packages/core/test/browser/live-leave-ready-wait.test.ts > a static held region that leaves while an answer waits on its stylesheet paints that answer once put back`, `packages/core/test/browser/live-baked-first-tick.test.ts > a baked held region shows the store’s answer on its first tick, when the store moved past the value it was served with`, `packages/core/test/browser/live-baked-first-tick.test.ts > a baked held region whose first tick runs after it left says it is live once, when put back`, `packages/core/test/browser/live-put-back-store.test.ts > a put-back does not repaint a tick the store dropped, when an answer asked before the tick lands after it`, `packages/core/test/browser/live-put-back-store.test.ts > a first tick no write judged does not beat newer data in the store`, `packages/core/test/browser/live-value-judged.test.ts > a held value no decode wrote does not repaint an answer the store holds when it reaches a second region`
 
 ---
 
@@ -463,6 +477,18 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 ---
 
+## REGION-DATA — a region page's content crosses into Svelte as data
+
+**What:** A page the region emit bakes, and every `md()` snippet, is read as data. The emit bakes a `.md` page of an app with `markdown.region` on that has no tab group and no element overrides (those pages are read by Svelte), and no island, dynamic extension or instance `<script>` (those take the component path). Its template is serialized into one JSON string (`try_region_emit` in `packages/content/src/markdown/region-emit.ts`) and the page's template is the one tag `{@html __ogygia_region.html}`. Every brace in that string is a character reference, so an author's `{x}` or `{@html …}` shows as written and runs nothing. The compile knows its reader before it renders (`TemplateReader` in `document.ts`): for a page read as data, the highlighter writes each code block's code as markup, and `as_html_tag` (one `{@html}` tag per block, so Svelte compiles a block as one node) is used only for a template Svelte reads. The emit opens no `{@html}` tag, so it never has to tell the highlighter's from an author's.
+
+**Why:** mdsvex 1.x reads `{…}` in a `.md` page as Svelte. When the emit opened every ``{@html `…`}`` it found in the template, it opened the one an author wrote too: the tag ran and its braces vanished, so ``Hi {@html `<b>x</b>`}`` showed a bold `x` where the page had text.
+
+**Do not:** Open, unwrap or match `{@html}` tags in a template read as data. Write a code block as an `{@html}` tag for a page the region emit will serialize.
+
+**Enforced by:** `packages/content/test/markdown.test.ts > an author's {@html} on a page the region emit bakes shows as text and runs nothing, while its code block still renders`, `packages/content/test/render-md.test.ts > an author's {@html} in md() shows as text and runs nothing, while its code block still renders`, `packages/content/test/region-emit.test.ts > JSON-escapes </script> in content so the module script cannot terminate early`
+
+---
+
 ## DOM-OWNERSHIP — every region node has one owner
 
 **What:** Every node in a region has one owner (`foreign`, `region`, `page`, `static`, `walk`). Every ogygia DOM writer (drift repair, morph, raw swaps, attribute sync) asks `owner_of()` (`packages/core/src/runtime/ownership.ts`) and obeys one table: a writer never touches a node another owner holds.
@@ -470,6 +496,20 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 **Why:** A third-party widget inside `{@html}`, a lake, or slot content must survive hydration, repair and morph with its node identity kept.
 
 **Enforced by:** `packages/core/test/browser/dom-ownership.test.ts > owner_of: declared foreign, region, slot, static, walk — one precedence`, `packages/core/test/browser/dom-ownership.test.ts > slot content (host-page owned) is never compared or rewritten by the repair`, `apps/palaestra/e2e/dom-ownership.spec.ts > browser: the widget reworks its light DOM, the island wakes, every node stays`
+
+---
+
+## SHARED-STATE-MEMBRANE — caller code never holds a raw object of the shared-state store
+
+**What:** `SharedState` (`packages/federation/src/shared-state.ts`) keeps one page-wide store that islands of several builds read. Only plain data enters it, and caller code only ever holds this state's proxies or fresh copies, never an object the store holds. So the membrane never runs a built-in on stored data where caller code can see it: every Map and Set method is the membrane's own code; `push`, `unshift`, `splice` and `fill` are its own code over own-property defines; a Date, RegExp, typed array, `ArrayBuffer` or `DataView` method, getter or setter runs on a fresh copy, and what it changed is written back and published once (only the names on the module's slot-read allowlist, such as `byteLength` or `getTime`, run on the target, with the result wrapped; a getter or method an engine adds later is not on it, so it runs on a copy); a `URL`, `URLSearchParams`, boxed primitive or Temporal value is refused at every write (`shared_state_not_plain`, through devalue's `tagOf` operation), because no rule yet runs their built-ins off the store; devalue copies a state value through the membrane's own `operations`, so a nested state value is read through captured intrinsics too. Every intrinsic it calls is captured when the module loads and called through the captured `Reflect.apply`; kinds are told apart by captured getters (internal slots), never `instanceof`; its proxy handlers and the descriptors it defines have no prototype.
+
+**Why:** A raw stored object in caller code is a door around the copy rule: a function or a live object written through it lands in the store unchecked and reaches every other build. The engine reads live intrinsics on the receiver it is given (a getter on `Object.prototype`, `Function.prototype.call`, `Symbol.hasInstance`, a RegExp's `exec`, an index setter on `Array.prototype`, `Symbol.species`, a trap a handler inherits), so a built-in run on the raw target hands it to page code that patched one of them after load.
+
+**Known limit:** built-ins that page code patches after ogygia loads still see store data where the membrane does not run the code: devalue builds every value that enters the store (`.current = v`, the seed, an admitted argument) and reads the store for the vanilla door's `get()` copy, with the page's live built-ins. What was patched before the module loaded is captured as it was, and the store itself is reachable through `Symbol.for('ogygia.shared')`: the membrane guards against callers reaching the store by accident, not against hostile page code.
+
+**Do not:** Call a built-in on a raw target, or read `.call`, `Reflect.*`, `Object.*` or a constructor at call time. Use `instanceof` on a stored value. Give a proxy handler or a descriptor `Object.prototype`. Run a native Date, RegExp, typed array, `ArrayBuffer` or `DataView` method or getter on the stored object itself unless the slot-read allowlist names it, or let a getter join that allowlist by default ("every getter"). Admit a `URL`, `URLSearchParams`, boxed primitive or Temporal value without a rule for its built-ins (#2997).
+
+**Enforced by:** `packages/federation/test/property-shared-state-membrane.test.ts > no caller function or returned value is ever a raw stored object, and the store stays plain`, `packages/federation/test/property-shared-state-membrane.test.ts > every method, with every kind of caller function, hands out no raw stored object`, `packages/federation/test/property-shared-state-membrane.test.ts > every operation does to the state what it does to a plain copy, and publishes exactly when the copy changed`, `packages/federation/test/shared-state.test.ts > built-ins page code patches after ogygia loads never receive the raw store`, `packages/federation/test/shared-state.test.ts > a method or getter an engine adds later runs on a copy, never on the stored value`, `packages/federation/test/shared-state.test.ts > URL, URLSearchParams, boxed and Temporal values are refused on every write`
 
 ---
 

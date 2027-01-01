@@ -1,0 +1,21 @@
+Vary, with the planted bug same_flag_reads_request: a flag whose deciders all say `request: false` is carried `same` though one of them read a cookie, so every cache shares one visitor's answer
+It breaks SameReadsNoRequest.
+
+1. It starts.
+     reqs = <<>>
+     listed = {}
+     reg = [at |-> "none", owners |-> 0]
+     fc = "none"
+     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
+     listq = FALSE
+2. Wire.
+     reg: [at |-> "none", owners |-> 0]
+       -> [at |-> "made", owners |-> 1]
+     fc: "none"
+       -> "entry"
+3. Arrive.
+     reqs: <<>>
+       -> <<[hero |-> "a", other |-> "a", lq |-> FALSE, resq |-> FALSE, ek |-> <<"a">>]>>
+4. Read.
+     last: [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
+       -> [listed |-> TRUE, kind |-> "read", noted |-> TRUE, valued |-> TRUE, keyed |-> TRUE, recomputes |-> TRUE, carried |-> TRUE, qvary |-> FALSE, same |-> TRUE, reqread |-> TRUE, asked |-> "a", got |-> "a"]

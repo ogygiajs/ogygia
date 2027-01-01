@@ -40,7 +40,7 @@ The simulator's own tests:
 
 ```bash
 pnpm --filter ogygia-internal-sim test    # vitest (needs --experimental-vm-modules, set in the config)
-pnpm --filter ogygia-internal-sim check   # tsc, then vitest
+pnpm --filter ogygia-internal-sim check   # tsrs, then vitest
 ```
 
 ## Things to know

@@ -197,7 +197,9 @@ describe('dispose_ids — selective disposal (reconciler R3)', () => {
 			encode: () => ({ d: {} }),
 			decode: () => ({ __ds: true }),
 			keep_name: () => 'ds-name',
-			dispose: () => void sessGone++
+			dispose: () => {
+				sessGone++;
+			}
 		});
 		resolve({ k: 'test-disp-sess', i: 'ds-page', d: {} }, 'page'); // page + session aliased
 		dispose_ids(['ds-page']);

@@ -92,9 +92,9 @@ test(
 			'src/late.js': 'export const late = 2;'
 		});
 
-		expect(built.finished, 'the build did not finish').toBe(true);
-		expect(built.held).toBe(true);
-		expect(built.status).not.toBe(0);
+		expect(built.finished, `the build did not finish:\n${built.output}`).toBe(true);
+		expect(built.held, built.output).toBe(true);
+		expect(built.status, built.output).not.toBe(0);
 		expect(built.output).toContain('/src/shared.js');
 		expect(built.output).toContain('went idle');
 	},
@@ -122,9 +122,9 @@ test(
 	() => {
 		const built = build(OPENED_ELSEWHERE);
 
-		expect(built.finished, 'the build did not finish').toBe(true);
+		expect(built.finished, `the build did not finish:\n${built.output}`).toBe(true);
 		expect(built.status, built.output).toBe(0);
-		expect(built.held).toBe(true);
+		expect(built.held, built.output).toBe(true);
 	},
 	BUILD_MS * 2
 );
@@ -134,9 +134,9 @@ test(
 	() => {
 		const built = build(OPENED_ELSEWHERE, true);
 
-		expect(built.finished, 'the build did not finish').toBe(true);
+		expect(built.finished, `the build did not finish:\n${built.output}`).toBe(true);
 		expect(built.status, built.output).toBe(0);
-		expect(built.held).toBe(true);
+		expect(built.held, built.output).toBe(true);
 	},
 	BUILD_MS * 2
 );

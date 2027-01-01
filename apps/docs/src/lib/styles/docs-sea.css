@@ -4,7 +4,7 @@
  * router loads them in.
  *
  * Two page shapes, both on the header's columns (the sidebar, the page, the right column):
- * - A page with code examples is laid out in pairs (remark-pairs.ts): each section's words on the
+ * - A page with code examples is laid out in pairs (pairs.ts): each section's words on the
  *   left, its examples in a darker paper column on the right, "on this page" at the top of it. The
  *   right column is --code-w wide, and the header's last block widens to match.
  * - A page with no examples reads in one column, with "on this page" in a ruled rail on the right.
@@ -502,7 +502,7 @@
 		margin: 0;
 	}
 	/* in the narrow code column a long line scrolls sideways rather than wrapping into its comment */
-	.og-shell .og-codes .code-only .shiki {
+	.og-shell .og-codes .code-only .twinkleplop {
 		white-space: pre;
 		overflow-wrap: normal;
 	}

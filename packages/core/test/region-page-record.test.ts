@@ -30,7 +30,7 @@ describe("a region on the server hands the page seed Kit's page as it is", () =>
 		const seen: unknown[] = [];
 		set_page_recorder((snapshot) => seen.push(snapshot));
 		set_request_event_stub(() => ({ route: { id: '/page' } }));
-		void render(under, { props: { regions: [{ __og: ISLAND, __props: {} }] } }).body;
+		const _body = render(under, { props: { regions: [{ __og: ISLAND, __props: {} }] } }).body;
 		expect(seen).toEqual([{ data: { title: 'x' }, form: { sent: true }, error, status: 404 }]);
 	});
 });

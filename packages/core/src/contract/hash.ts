@@ -68,6 +68,13 @@ export const id64: (s: string) => string = fnv1a;
 /** SPREADING (#484): 32 bits, where a collision only shares a bucket or a short display key. */
 export const bucket32: (s: string) => number = fnv1a32;
 
+/** Parts as one string that only that list of parts spells: each part length-prefixed, so no
+ *  part's text can move a boundary (`['a|b']` and `['a', 'b']` differ, as do `['']` and `[]`). What
+ *  a content key is built from before it is hashed or used as a map key. */
+export function encode_parts(parts: readonly string[]): string {
+	return parts.map((p) => `${p.length}:${p}`).join('');
+}
+
 /**
  * The stable part of a signed endpoint URL: everything up to the volatile `&exp=…&sig=…` tail.
  * A deferred region's endpoint encodes `?id=…&props=…&exp=…&sig=…`; exp/sig rotate per render, so

@@ -43,7 +43,7 @@ export default defineConfig({
 
 ## What gets rewritten
 
-An import is rewritten when it names things a barrel re-exports, and the barrel is **pure**: every top-level statement is an import, a re-export, a type, or `export {}`. Each name then goes to the file that defines it, one import line per file:
+An import is rewritten when it names things a barrel re-exports, and the barrel is *pure*: every top-level statement is an import, a re-export, a type, or `export {}`. Each name then goes to the file that defines it, one import line per file:
 
 - the local names stay as you wrote them, so the rest of the file doesn't change;
 - a name re-exported as a default (`export { default as Button } from './Button.svelte'`) becomes a default import;
@@ -57,12 +57,12 @@ Names the barrel can't place stay on it, in one import of their own, while the r
 
 These imports are never rewritten:
 
-- **Region imports.** An import with region marks (`with { wake: 'load' }`), on a default or a named import, keeps its specifier, so the region means what it meant.
-- **`import * as ns`**, which takes the module whole by design.
-- **`import 'x'`**, which runs the module for its effects.
-- **`import type`**, which is erased anyway.
-- **Dynamic `import()`**.
-- **Dependencies** that you don't list in `packages` ([packages](/docs/barrels/rules#packages)).
+- *Region imports.* An import with region marks (`with { wake: 'load' }`), on a default or a named import, keeps its specifier, so the region means what it meant.
+- *`import * as ns`*, which takes the module whole by design.
+- *`import 'x'`*, which runs the module for its effects.
+- *`import type`*, which is erased anyway.
+- *Dynamic `import()`*.
+- *Dependencies* that you don't list in `packages` ([packages](/docs/barrels/rules#packages)).
 
 And these names stay on their barrel: a name the barrel defines itself, a name two `export *` lines both give, and a name behind a module that can't be read (JSON, CommonJS, a `?raw` import).
 
@@ -91,14 +91,14 @@ At the end of each build leg, it prints a short report of what it moved ([Build 
 
 ## Integrations {#with-others}
 
-- **[Devtools](/docs/devtools/overview).** The `island-barrel` finding names a barrel an island still imports whole. With `barrels()` listed, it also says why the pass left it and the fix ([Page findings](/docs/devtools/dock/page-findings#code)).
-- **[Client islands](/docs/regions/client-islands#named-and-barrel-imports).** A region marked on a barrel import stays as written; import the region from its own file if you want its barrel gone too.
-- **[Performance](/docs/reference/performance#less-js).** Cutting barrel imports is one of the settings that ship less JavaScript.
+- *[Devtools](/docs/devtools/overview).* The `island-barrel` finding names a barrel an island still imports whole. With `barrels()` listed, it also says why the pass left it and the fix ([Page findings](/docs/devtools/dock/page-findings#code)).
+- *[Client islands](/docs/regions/client-islands#named-and-barrel-imports).* A region marked on a barrel import stays as written; import the region from its own file if you want its barrel gone too.
+- *[Performance](/docs/reference/performance#less-js).* Cutting barrel imports is one of the settings that ship less JavaScript.
 
 ## Package contents {#map}
 
-| Page                                                | What it covers                                                                                            |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [Rules](/docs/barrels/rules)                        | Pure and impure barrels, `force`, `keep`, `packages`, `followPackages`, `importers`, and how names match. |
-| [Build report](/docs/barrels/report)                | The end-of-build report, `report`, `debug`, skipped components, and why a barrel stayed.                  |
-| [`@ogygia/barrels/vite`](/docs/barrels/api/barrels) | The generated API reference for `barrels()` and its options.                                              |
+| Page | What it covers |
+| --- | --- |
+| [Rules](/docs/barrels/rules) | Pure and impure barrels, `force`, `keep`, `packages`, `followPackages`, `importers`, and how names match. |
+| [Build report](/docs/barrels/report) | The end-of-build report, `report`, `debug`, skipped components, and why a barrel stayed. |
+| [`@ogygia/barrels/vite`](/docs/barrels/api/barrels) | The generated API reference for `barrels()` and its options. |

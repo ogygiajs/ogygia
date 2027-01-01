@@ -1,0 +1,17 @@
+Registry, with the planted bug end_takes_all: an owner's end lets go every entry, its own and those of owners still open
+It breaks HeldWhileOpen.
+
+1. It starts.
+     adds = <<>>
+     open = <<TRUE, TRUE>>
+     walk = [kind |-> "none", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+     cached = <<>>
+     changed = TRUE
+2. Add.
+     adds: <<>>
+       -> <<[o |-> 1, held |-> TRUE, removed |-> FALSE]>>
+3. End.
+     adds: <<[o |-> 1, held |-> TRUE, removed |-> FALSE]>>
+       -> <<[o |-> 1, held |-> FALSE, removed |-> FALSE]>>
+     open: <<TRUE, TRUE>>
+       -> <<TRUE, FALSE>>

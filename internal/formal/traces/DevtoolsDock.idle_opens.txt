@@ -1,0 +1,34 @@
+DevtoolsDock, with the planted bug idle_opens: the dock opens as its code comes in, though nobody asked: the dev server's own load covers the page with it
+It breaks OpensAsAsked.
+
+1. It starts.
+     measures = 0
+     dock = "button"
+     idle = TRUE
+     tab = "lens"
+     moved = FALSE
+     loops = 0
+     shown = [on |-> FALSE, view |-> [page |-> "none", moved |-> FALSE, measures |-> 0]]
+     asked = FALSE
+     navs = 0
+     open = FALSE
+     clicks = 0
+     last = [kind |-> "start", to |-> "none"]
+     page = "p1"
+     want = FALSE
+2. Idle.
+     dock: "button"
+       -> "loading"
+     idle: TRUE
+       -> FALSE
+     last: [kind |-> "start", to |-> "none"]
+       -> [kind |-> "idle", to |-> "none"]
+3. Lands.
+     dock: "loading"
+       -> "mounted"
+     loops: 0
+       -> 1
+     open: FALSE
+       -> TRUE
+     last: [kind |-> "idle", to |-> "none"]
+       -> [kind |-> "lands", to |-> "none"]

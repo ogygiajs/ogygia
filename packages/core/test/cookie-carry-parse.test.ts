@@ -1,13 +1,11 @@
 /**
  * The carry reads cookies the way Kit does, so an answer the router builds carries what Kit's own
  * would: a `set-cookie` header on a Headers without `getSetCookie` is split exactly as Kit splits it
- * (set-cookie-parser, Kit's own dependency, checked side by side on seeded inputs), and only a
- * write refused because the answer left counts as one.
+ * (set-cookie-parser, Kit's own dependency, checked side by side on seeded inputs).
  */
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { OgygiaError } from '../src/messages/server.ts';
-import { refused_after_answer, split_set_cookie } from '../src/server/cookie-carry.ts';
+import { split_set_cookie } from '../src/server/cookie-carry.ts';
 
 const kit_require = createRequire(
 	createRequire(import.meta.url).resolve('@sveltejs/kit/package.json')
@@ -57,19 +55,5 @@ describe('split_set_cookie', () => {
 			for (let j = 0; j < n; j++) header += PIECES[Math.floor(next() * PIECES.length)];
 			expect(split_set_cookie(header), header).toEqual(splitCookiesString(header));
 		}
-	});
-});
-
-describe('refused_after_answer', () => {
-	it('is true for ogygia’s refusal and Kit’s after-response guard, and nothing else', () => {
-		expect(refused_after_answer(new OgygiaError('cookie_after_answer', { name: 'a' }))).toBe(true);
-		expect(
-			refused_after_answer(
-				new Error('Cannot use `cookies.set(...)` after the response has been generated')
-			)
-		).toBe(true);
-		expect(refused_after_answer(new Error('Cookie "a" is too large'))).toBe(false);
-		expect(refused_after_answer({ code: 'cookie_after_answer' })).toBe(false);
-		expect(refused_after_answer(undefined)).toBe(false);
 	});
 });

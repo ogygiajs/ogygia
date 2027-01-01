@@ -39,6 +39,27 @@ test('an entry names its file, the function it sits in, and what it does, with a
 	);
 });
 
+test('an entry whose function cites an INVARIANTS.md section names it: the section that says why it is safe', () => {
+	const src = dedent`
+		/** Writes the page (INVARIANTS ·
+		 *  REGION-DATA). */
+		export function emit(html: string) {
+			return \`{@html \${html}}\`;
+		}
+
+		/** Writes markup. */
+		export function plain(el: Element, html: string) {
+			el.innerHTML = html;
+		}
+	`;
+	assert.deepEqual(
+		scan_file('a.ts', src)
+			.map((e) => `${e.where} ${e.what} ${e.covered}`)
+			.sort(),
+		['emit {@html} REGION-DATA', 'plain innerHTML = ']
+	);
+});
+
 test('a function whose parameters span lines (one with a default) still owns what its body does', () => {
 	const src = dedent`
 		export function seed(
@@ -54,6 +75,23 @@ test('a function whose parameters span lines (one with a default) still owns wha
 			.map((e) => `${e.kind} ${e.where} ${e.what}`)
 			.sort(),
 		['decode after JSON.parse', 'decode seed JSON.parse']
+	);
+});
+
+test('a brace in a regex, a string or a template is not a block: the next function still owns what it does', () => {
+	const src = dedent`
+		function a(code: string) {
+			const next = /\\{|<(script|style)\\b/gi;
+			const s = '{' + "}}" + \`{\${'{'}\`;
+			if (m[0] === '{') return code.split(/[{}]/);
+		}
+		function b(text: string) {
+			return JSON.parse(text);
+		}
+	`;
+	assert.deepEqual(
+		scan_file('f.ts', src).map((e) => `${e.kind} ${e.where} ${e.what}`),
+		['decode b JSON.parse']
 	);
 });
 

@@ -1,10 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { rewrite_code, type CodeCall } from '../src/macros/code.ts';
+import { snippet_macros } from '../src/macros/snippets.ts';
 import { dedent } from '@ogygia/compiler';
 
 const MARKUP = ['.svelte'] as const;
-// A fake renderer: echoes its inputs so tests assert what the macro EXTRACTED (dedent, lang, meta),
-// independent of Shiki. Real rendering is exercised by the app build.
 const echo = async (c: CodeCall) =>
 	c.kind === 'md'
 		? `<div data-md>${c.source}</div>`
@@ -140,5 +139,41 @@ describe('rewrite_code — md()', () => {
 		expect((out.match(/import \{ og_html_region/g) ?? []).length).toBe(1);
 		expect(out).toContain('data-md');
 		expect(out).toContain('data-lang');
+	});
+});
+
+describe('og.code names the call it rendered', () => {
+	const [code_macro] = snippet_macros(() => null);
+	const run = (src: string) =>
+		code_macro!.handler(src, {
+			id: '/app/src/foo.ts',
+			markupExts: [],
+			regions: (c) => [{ code: c, offset: 0, lang: 'ts' }]
+		});
+
+	it('an og.code snippet that fails names its file and line, not highlight()', async () => {
+		await expect(
+			run(dedent`
+				const a = 1;
+
+				const ex =   import.meta.og.code("let a;", "ts", "{9}");
+			`)
+		).rejects.toMatchObject({
+			code: 'content_markdown_compile_failed',
+			message: expect.stringContaining('/app/src/foo.ts:3:13:')
+		});
+	});
+
+	it('an og.code snippet that warns names its file and line, not highlight()', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			await run(`\nconst ex = import.meta.og.code("qapla", "klingon_${Date.now()}");\n`);
+			const said = warn.mock.calls.map((c) => c.join(' ')).filter((s) => s.includes('klingon'));
+			expect(said).toHaveLength(1);
+			expect(said[0]).toContain('/app/src/foo.ts:2:11:');
+			expect(said[0]).not.toContain('highlight()');
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });

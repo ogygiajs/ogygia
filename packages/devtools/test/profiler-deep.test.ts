@@ -562,7 +562,7 @@ describe('sink', () => {
 		expect(cloud_points(rows).map((p) => p.ms)).toEqual([100, 300, 50]);
 		const cake = layer_cake(rows);
 		expect(cake.map((c) => c.route)).toEqual(['/a', '/b']);
-		expect(cake[0]).toMatchObject({ n: 2, total: 400, cpu: 160, wait: 180, rest: 60, p50: 300 });
+		expect(cake[0]).toMatchObject({ n: 2, total: 400, cpu: 160, wait: 180, rest: 60, p50: 200 });
 		expect(cake[1]).toMatchObject({ n: 1, cpu: 50, wait: 0, rest: 0 });
 		// a range covering the whole first window and half the second
 		const hot = hot_for_range(rows, 0, 1500);

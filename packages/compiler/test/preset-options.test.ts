@@ -146,3 +146,31 @@ describe('preset keys', () => {
 		expect(refusal_of({}, {})).toMatch(/unknown preset 'p'\. Available: \(none\)\./);
 	});
 });
+
+describe('a public hole: `public` and `sMaxAge`, which only come together', () => {
+	const P = { render: 'deferred', public: 'same-for-every-visitor' };
+
+	it.each([
+		[{ ...P, sMaxAge: 300 }, 'defer:load:public:300'],
+		[{ ...P, sMaxAge: '5m', maxAge: '1m' }, 'defer:load:ttl:60:public:300'],
+		[{ ...P, sMaxAge: '1h', stitch: 'edge' }, 'defer:load:public:3600:stitch:edge']
+	])('%j → %s', (preset, want) => {
+		expect(identity_of(preset)).toBe(want);
+	});
+
+	it.each([
+		[{ render: 'deferred', sMaxAge: '5m' }, /say that it is the same for them/],
+		[{ ...P }, /needs to know how long a CDN may keep/],
+		[{ ...P, public: true, sMaxAge: '5m' }, /public: 'same-for-every-visitor'/],
+		[{ ...P, public: 'yes', sMaxAge: '5m' }, /public: 'same-for-every-visitor'/],
+		[{ ...P, sMaxAge: 0 }, /between 1 and 9999999/],
+		[{ ...P, sMaxAge: 10_000_000 }, /between 1 and 9999999/],
+		[{ ...P, sMaxAge: 'soon' }, /unknown `sMaxAge` 'soon'/],
+		[{ ...P, render: 'live', sMaxAge: '5m' }, /only valid with `render: 'deferred'`/],
+		[{ wake: 'load', public: P.public, sMaxAge: '5m' }, /only valid with `render: 'deferred'`/],
+		[{ ...P, sMaxAge: '5m', stitch: 'serve' }, /contradict each other/],
+		[{ ...P, sMaxAge: '5m', stitch: true }, /contradict each other/]
+	])('%j is a build error', (preset, message) => {
+		expect(refusal_of(preset)).toMatch(message);
+	});
+});

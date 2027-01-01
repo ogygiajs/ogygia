@@ -5,7 +5,6 @@ import { lifeOf } from '@ogygia/machine';
 import { commands } from 'vitest/browser';
 import { scope } from '@ogygia/machine';
 import { it_with_network_routes } from './_browsers.ts';
-import { history_room } from './_history-budget.ts';
 import { in_head } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
@@ -76,8 +75,7 @@ let handed: string[];
 /** the soft refreshes that handed the page to the browser */
 let reloads = 0;
 
-beforeEach(async () => {
-	await history_room();
+beforeEach(() => {
 	init(link_boot());
 	pages = {};
 	fetched.length = 0;
@@ -90,10 +88,12 @@ beforeEach(async () => {
 	r = new SpaRouter();
 	vi.spyOn(r, 'hand_off').mockImplementation((url) => {
 		handed.push(url.pathname);
-		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
+		if (r.nav.now.kind !== 'idle') r.nav.$go('idle');
 	});
 	reloads = 0;
-	vi.spyOn(r, 'reload').mockImplementation(() => void reloads++);
+	vi.spyOn(r, 'reload').mockImplementation(() => {
+		reloads++;
+	});
 });
 afterEach(() => {
 	sessionStorage.removeItem('ogygia:soft-refresh-reload');
@@ -138,7 +138,9 @@ test('a commit that throws under a view transition skips the transition', async 
 					ready: Promise.resolve(),
 					finished: Promise.resolve(),
 					updateCallbackDone: Promise.resolve(),
-					skipTransition: () => void skipped++
+					skipTransition: () => {
+						skipped++;
+					}
 				};
 			}) as never
 	);
@@ -225,7 +227,10 @@ test('a back step puts its page where the visitor left it', async () => {
 		type: 'popstate',
 		pop: {
 			id: 'rn-pop-scroll',
+			line: 0,
+			index: 0,
 			url: new URL('/rn-pop-scroll', location.href),
+			shows: '/rn-pop-scroll',
 			scroll: { x: 0, y: 700 },
 			focus: null
 		}
@@ -332,9 +337,20 @@ it_with_network_routes('a disabled next-page sheet is not waited for', async () 
 		body: '<p>next</p>'
 	};
 	try {
-		const t0 = performance.now();
+		const added = new MutationObserver(() => {});
+		added.observe(document.head, { childList: true });
 		await go('/rn-sheet-disabled');
-		expect(performance.now() - t0).toBeLessThan(1_500);
+		const parked = added
+			.takeRecords()
+			.flatMap((r) => Array.from(r.addedNodes))
+			.filter(
+				(n) =>
+					n instanceof HTMLLinkElement &&
+					n.getAttribute('href') === held &&
+					n.getAttribute('media') === 'not all'
+			);
+		added.disconnect();
+		expect(parked).toEqual([]);
 	} finally {
 		await commands.keep_downloads(held);
 	}

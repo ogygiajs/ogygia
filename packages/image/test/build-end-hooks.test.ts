@@ -17,6 +17,7 @@ import { Cards } from '../src/vite/card.ts';
 import { image, sharp, type ImagePluginOptions } from '../src/vite/index.ts';
 import { remote_src } from '../src/vite/remote.ts';
 import { app_with_sharp, id_of, make_images } from './fixtures.ts';
+import { end_order } from './hook-order.ts';
 import { remove_dir } from './remove-dir.ts';
 
 const ends = vi.hoisted(() => {
@@ -699,9 +700,9 @@ test('on Kit 3 under watch, a close of the build before that comes late, as the 
 	expect(ends.ran).toEqual(['end starts', 'end over', 'end starts', 'late end over']);
 });
 
-test("the server leg's end comes after Kit's writeBundle, which prerenders on Kit 2", () => {
-	const loader = app.bundle(false).plugin('@ogygia/image:load');
-	expect(loader.writeBundle).toMatchObject({ order: 'post', sequential: true });
+test("in a real build, the server leg's end starts only once Kit 2's writeBundle, which prerenders, is over, even listed after it", async () => {
+	const loader = image({ encoder: sharp() }).find((p) => p.name === '@ogygia/image:load')!;
+	expect(await end_order(loader, 'writeBundle')).toEqual(['kit starts', 'kit over', 'ours starts']);
 });
 
 test('Kit 2 watch rebuilds that fail to compile after one whose images could not be made say nothing of it (its own build did), fail no close (Vite catches nothing there) and find no marked page', async () => {

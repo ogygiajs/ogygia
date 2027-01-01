@@ -1,0 +1,41 @@
+BatchStream, with the planted bug late_enqueued: a render that settles after the stream was cancelled writes its parcel into the closed stream (which throws)
+It breaks ClosedDropped.
+
+1. It starts.
+     wire = <<>>
+     cl = "sending"
+     w = <<"waiting", "waiting">>
+     why = "none"
+     shown = <<0, 0>>
+     quiet = FALSE
+     rd = <<"idle", "idle">>
+     rej = FALSE
+     sv = "none"
+     late = FALSE
+     part = <<"promised", "promised">>
+     got = <<0, 0>>
+     closed = FALSE
+2. Owed by.
+     cl: "sending"
+       -> "reading"
+     rd: <<"idle", "idle">>
+       -> <<"rendering", "rendering">>
+     sv: "none"
+       -> "streaming"
+3. Leaves.
+     cl: "reading"
+       -> "ended"
+     w: <<"waiting", "waiting">>
+       -> <<"own", "own">>
+     why: "none"
+       -> "abort"
+     part: <<"promised", "promised">>
+       -> <<"missed", "missed">>
+4. Owed by.
+     sv: "streaming"
+       -> "cancelled"
+5. Owed by.
+     rd: <<"rendering", "rendering">>
+       -> <<"dropped", "rendering">>
+     closed: FALSE
+       -> TRUE

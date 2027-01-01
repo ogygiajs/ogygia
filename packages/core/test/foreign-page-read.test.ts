@@ -11,6 +11,7 @@ import { page as page_store } from '../src/shims/app-stores.ts';
 const CMS = 'https://cms.internal';
 /** Distinct entries per test: the warning is once-per-entry for the life of the module. */
 const entry = (tag: string) => `${CMS}/_app/immutable/og-region.${tag}.js`;
+const read = (key: keyof typeof page) => page[key];
 
 afterEach(() => {
 	set_foreign_hydrate(null);
@@ -21,9 +22,9 @@ describe('page reads inside a mounted MFE island', () => {
 	it('warns once per island entry, naming the field, the entry, and the origin', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		set_foreign_hydrate({ origin: CMS, entry: entry('a') });
-		void page.data;
-		void page.data;
-		void page.params; // same island → still one line
+		read('data');
+		read('data');
+		read('params'); // same island → still one line
 		expect(warn).toHaveBeenCalledTimes(1);
 		const msg = String(warn.mock.calls[0][0]);
 		expect(msg).toContain('[ogygia] page.data was read inside a mounted MFE island');
@@ -36,10 +37,10 @@ describe('page reads inside a mounted MFE island', () => {
 	it('a second island (another entry) gets its own line', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		set_foreign_hydrate({ origin: CMS, entry: entry('b') });
-		void page.route;
+		read('route');
 		set_foreign_hydrate({ origin: CMS, entry: entry('c') });
-		void page.form;
-		void page.error;
+		read('form');
+		read('error');
 		expect(warn).toHaveBeenCalledTimes(2);
 		expect(String(warn.mock.calls[0][0])).toContain('page.route');
 		expect(String(warn.mock.calls[1][0])).toContain('page.form');
@@ -47,11 +48,11 @@ describe('page reads inside a mounted MFE island', () => {
 
 	it('stays silent for local islands, and for url / status / state on a foreign one', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		void page.data; // no foreign hydrate in flight → a local island
+		read('data'); // no foreign hydrate in flight → a local island
 		set_foreign_hydrate({ origin: CMS, entry: entry('d') });
-		void page.url;
-		void page.status;
-		void page.state;
+		read('url');
+		read('status');
+		read('state');
 		expect(warn).not.toHaveBeenCalled();
 	});
 

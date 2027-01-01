@@ -3,8 +3,7 @@
 import { writable, type Writable } from 'svelte/store';
 
 const counter = import.meta.og.store((seed: number) => writable(seed));
-const live: Writable<number> = counter(1);
-void live;
+const _live: Writable<number> = counter(1);
 
 const with_methods = import.meta.og.store((seed: string) => {
 	const inner = writable(seed);

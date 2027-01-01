@@ -12,25 +12,42 @@ ForIt(painted, for_addr, for_visit, addr, visit) == painted => (for_addr = addr 
 \* on screen": what is on screen changes only when an answer lands.
 OnlyAnAnswerChangesIt(changed, landed) == changed => landed
 
-\* holes.md: "an answer that lands from anywhere ends the hole's own waiting (a retry it waited for is
-\* called off)" and "a failed fetch only retries while nothing is on screen".
+\* holes.md: "an answer for its address that lands from anywhere ends the hole's own waiting (a retry
+\* it waited for is called off)" and "a failed fetch only retries while nothing for its address is on
+\* screen".
 NoRetryOverAnswer(retrying, answered) == retrying => ~answered
 
 \* holes.md: "a hole that leaves the page drops its schedules, its retry, and its place in a shared
 \* fetch"; 5.5: "its teardown moves it to `idle`".
 LeftAtRest(left, idle) == left => idle
 
-\* holes.md 5.4: "A twin that asks later gets the same refusal from the address without a fetch":
-\* no fetch goes to an address that refused.
+\* holes.md 5.4: a refusal nobody heard yet "waits there, and the hole that asks later is refused
+\* too, without a fetch": no fetch goes to an address whose refusal waits there.
 RefusalStays(at_refused) == ~at_refused
 
 \* AGENTS.md: "Every failure is handled with a reason or reported with a message code." A
 \* hole that failed (out of tries, or refused) has said so.
 FailureTold(failed, told) == failed => told
 
+\* holes.md 5.3: with an answer for its address up, a fetch that fails goes `fetching -> idle`. The
+\* `holeFailed` hook's docs: "A server island's answer never came". A hole that failed has no answer
+\* for its address on screen (5.10: an older address's answer is not one).
+FailsOnlyUnanswered(failed, answered) == failed => ~answered
+
 \* holes.md 5.7: a failure that lands after the hole left "finds the visit gone and does nothing:
 \* no retry, no message". A message is only ever for the hole's own failure.
 ToldOnlyItsOwn(tells, failed) == tells => failed
+
+\* Views: "The view id is never in the HTML or in a server island's signed URL. The browser sends its
+\* own, so two visitors served one stored page never share one." A view id a hole's fetch sends is never one the page's HTML
+\* holds.
+ViewPerVisitor(from_page) == ~from_page
+
+\* Views: "A hole counts only the varies its page didn't, so a name in its `seen` isn't counted
+\* again." What a hole's view counts holds none of the names its
+\* capability's `seen` carries: the document's reads by the hole's mint (a name read after it, or
+\* past `seen`'s cap, is counted twice, never lost: the core docs' views page).
+SeenDedupes(counted, document_read) == counted \cap document_read = {}
 
 \* AGENTS.md: "A wait never hangs." holes.md, the fetch: a hole's own fetch ends answered, failed
 \* or idle.

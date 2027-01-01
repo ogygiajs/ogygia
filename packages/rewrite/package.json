@@ -56,7 +56,7 @@
 	"scripts": {
 		"build": "tsdown",
 		"prepublishOnly": "pnpm run build",
-		"check": "tsc -p . && tsc -p test && tsc -p e2e && vitest run",
+		"check": "tsrs -p . && tsrs -p test && tsrs -p e2e && vitest run",
 		"test": "vitest run",
 		"e2e": "playwright test && playwright test -c playwright.delta.config.ts"
 	},
@@ -71,7 +71,6 @@
 		"@ogygia/tooling": "workspace:*",
 		"@playwright/test": "catalog:",
 		"@sveltejs/kit": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
 		"happy-dom": "catalog:sim",
@@ -80,6 +79,7 @@
 		"rolldown": "catalog:",
 		"svelte": "catalog:",
 		"tsdown": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	},

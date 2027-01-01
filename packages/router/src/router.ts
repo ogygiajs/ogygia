@@ -1,6 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Component } from 'svelte';
-import { document } from '@ogygia/core/server';
+import { document, READ, type Readable } from '@ogygia/core/server';
 import {
 	region,
 	registerRouteConfig as register_route_config,
@@ -15,7 +15,7 @@ import { html, type StandardSchemaV1 } from '@ogygia/core/plugin/utils';
 import LayoutChain from './LayoutChain.svelte';
 import RawHtml from './RawHtml.svelte';
 import { compile_all, match_path, fill, type CompiledPattern } from './match.ts';
-import { make_ctx, type Ctx, type Visitor } from './ctx.ts';
+import { make_ctx, type Ctx } from './ctx.ts';
 import {
 	compile_endpoint,
 	is_page,
@@ -49,7 +49,9 @@ import {
 	is_stream_slot,
 	bake_yield,
 	stream_document,
+	own_page,
 	page_slot_chunks,
+	type OwnedPage,
 	late_region_chunks,
 	merge_chunks,
 	until_drained,
@@ -71,15 +73,6 @@ export interface RoutesOptions {
 	 *  or `error()` turns the visitor away before any layout or page load starts (the error page gets
 	 *  none of their data), and its returned data merges into every page's `data` (outermost). */
 	load?: LoadInput;
-	/** WHO is this request? Derived ONCE here, read everywhere as `c.visitor` — experiments stick
-	 *  on it, mounts sign it into claims, loads personalize with it. Signature-bound claims from
-	 *  an upstream shell (fragment federation) take precedence over this resolver. */
-	visitor?: (c: Ctx) => Visitor | undefined;
-	/** Flags to PRE-DECIDE at the table, so mounts carry their buckets even when no page on this
-	 *  server reads them (a shell that only ROUTES to teams still wants the visitor's world to
-	 *  travel). Any flag a page DOES read auto-carries without being listed here — this is just for
-	 *  the decide-but-don't-render case. `flags: [csr]`. */
-	flags?: ReadonlyArray<(c: Ctx) => unknown>;
 	/** Table-wide Kit `config` page option for every page (a layout's or a page's own key wins):
 	 *  plugins read their keys from it (`{ postrender: false }`). The handle consults this table for
 	 *  any request Kit's file router did not claim — keep `ogygia.handle()` ahead of the table in the
@@ -106,30 +99,41 @@ export interface Router<T extends TableShape = RouteTable> {
 	 *  `(await app.entries()).map(({ path }) => ({ path: path.slice('/app/'.length) }))`. */
 	entries(): Promise<Array<{ path: string }>>;
 	/** Type-only phantom map: `export type App = typeof app.$infer`. */
+	// oxlint-disable-next-line ogygia/dollar-members -- a public, type-only phantom (`typeof app.$infer`) the build never rewrites: renaming it is a public API change
 	readonly $infer: InferMap<T>;
 }
+
+/** A route gate: a `Readable<boolean>` (a boolean flag) or a predicate over the request's `c`. */
+export type Gate = Readable<boolean> | ((c: Ctx) => boolean | Promise<boolean>);
 
 interface Leaf {
 	pattern: string;
 	def: PageDef | EndpointDef;
-	when?: (c: Ctx) => boolean;
+	when?: Gate;
+}
+
+/** A value read for the request (`Readable`), as opposed to a value given as it is. */
+export function is_readable<T>(v: unknown): v is Readable<T> {
+	return (typeof v === 'object' || typeof v === 'function') && v !== null && READ in v;
+}
+
+async function open_gate(gate: Gate, c: Ctx): Promise<boolean> {
+	return is_readable<boolean>(gate) ? gate[READ](c) : gate(c);
 }
 
 /**
- * Flag-gate a table entry — page or endpoint. OFF means the route DOES NOT EXIST for that
+ * Gate a table entry, page or endpoint. A closed gate means the route DOES NOT EXIST for that
  * request: 404 (the app's error page) under an owned `base`, fall-through to the rest of the app
- * without one. The gate is any `(c) => boolean` — a boolean `flag()` slots in directly, so a
- * staged rollout of a whole page, a beta route, or an endpoint kill switch is one wrapper:
+ * without one. The gate is a `Readable<boolean>` (a boolean flag is one) or a predicate over `c`,
+ * sync or async; it is read when the route matches, and only then:
  *
  *     '/checkout-v2': when(checkoutV2, page(NewCheckout, { load })),
  *     '/api/export':  when(exportsFlag, { GET: GET(export_csv) }),
- *     '/cms/[...rest]': when(cmsRollout, mount(cms)),          // per-cohort fragment rollout
+ *     '/beta':        when(async (c) => (await flags.read(c, { beta })).beta, page(Beta)),
  *
- * Decided AFTER `decide({ source })` primes, so a vendor kill switch gates routes too; the
- * decision self-registers for federation carry like any flag read. Type-transparent: `$infer`
- * sees the entry exactly as if unwrapped.
+ * Type-transparent: `$infer` sees the entry exactly as if unwrapped.
  */
-export function when<T extends object>(gate: (c: Ctx) => boolean, entry: T): T {
+export function when<T extends object>(gate: Gate, entry: T): T {
 	return { ...(entry as object), __ogwhen: gate } as unknown as T;
 }
 
@@ -191,7 +195,7 @@ export function routes<const T extends KeyedTable<T>>(
 	const leaves: Leaf[] = Object.keys(table).map((pattern) => {
 		const raw = table[pattern];
 		// @why compile_endpoint drops `__ogwhen`, so an endpoint's gate is read off the raw entry (test: packages/federation/test/router-when.test.ts › endpoint: off → fall-through (null, no base); on via ?og-exp → served)
-		const gate = (raw as { __ogwhen?: (c: Ctx) => boolean }).__ogwhen;
+		const gate = (raw as { __ogwhen?: Gate }).__ogwhen;
 		return {
 			pattern,
 			def: is_page(raw) ? raw : compile_endpoint(raw as Endpoint),
@@ -232,7 +236,7 @@ export function routes<const T extends KeyedTable<T>>(
 		const url = new URL(request.url);
 		const ctx_for = (params: Record<string, string | undefined>, pattern: string): Ctx => {
 			if (outside_resolve) CookieCarry.start(event);
-			return make_ctx(params, url, request, event, href_fn, pattern, opts.visitor);
+			return make_ctx(params, url, request, event, href_fn, pattern);
 		};
 		let path = url.pathname;
 		if (base) {
@@ -295,8 +299,7 @@ export function routes<const T extends KeyedTable<T>>(
 
 		const leaf = by_pattern.get(hit.pattern)!;
 		const ctx = ctx_for(hit.params, hit.pattern);
-		if (opts.flags) for (const f of opts.flags) f(ctx);
-		if (leaf.when && !leaf.when(ctx)) return unmatched();
+		if (leaf.when && !(await open_gate(leaf.when, ctx))) return unmatched();
 
 		// @why Kit's setHeaders reaches only resolve()-built responses, and the router builds its own (test: packages/router/test/router-dispatch.test.ts › applies collected headers to the built response)
 		const with_collected = (res: Response): Response => {
@@ -376,17 +379,26 @@ export function routes<const T extends KeyedTable<T>>(
 		}
 
 		const chain = node.layouts.map((l) => l.component);
-		let gen_rest: AsyncGenerator<unknown> | null = null;
+		let gen_rest: OwnedPage | null = null;
 		let gen_first_html: string | null = null;
 		if (is_stream_slot(node.component)) {
-			const it = (
-				node.component as unknown as (c: Ctx, d: Record<string, unknown>) => AsyncGenerator<unknown>
-			)(ctx, data);
+			const request = request_scope(ctx.request);
+			if (request.closed) throw request.signal.reason;
+			const page_gen = own_page(
+				(
+					node.component as unknown as (
+						c: Ctx,
+						d: Record<string, unknown>
+					) => AsyncGenerator<unknown>
+				)(ctx, data),
+				request
+			);
+			const it = page_gen.gen;
 			const first = await it.next();
 			if (first.done) error(500, 'a streamed page must yield at least one region');
 			if (m === 'GET' && method !== 'HEAD') {
 				gen_first_html = await bake_yield(first.value);
-				gen_rest = it;
+				gen_rest = page_gen;
 			} else {
 				let last = first.value;
 				for (;;) {
@@ -401,14 +413,7 @@ export function routes<const T extends KeyedTable<T>>(
 		let resolved: unknown = node.component;
 		if (gen_first_html !== null)
 			resolved = { __oghtml: true as const, html: slot_html(PAGE_SLOT_ID, gen_first_html) };
-		else if (
-			typeof node.component === 'object' &&
-			node.component !== null &&
-			'__ogpick' in node.component
-		)
-			resolved = (
-				node.component as { __ogpick: (c: Ctx, data: Record<string, unknown>) => unknown }
-			).__ogpick(ctx, data);
+		else if (is_readable(node.component)) resolved = await node.component[READ](ctx);
 		const html_view =
 			typeof resolved === 'object' && resolved !== null && '__oghtml' in resolved
 				? (resolved as PageHtmlView)
@@ -456,7 +461,8 @@ export function routes<const T extends KeyedTable<T>>(
 				res,
 				until_drained(chunk_src, take_late_regions),
 				PAGE_SLOT_ID,
-				request_scope(ctx.request)
+				request_scope(ctx.request),
+				ctx.request
 			);
 		return res;
 	}

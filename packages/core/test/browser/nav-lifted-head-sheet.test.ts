@@ -80,17 +80,22 @@ test('a page sheet a region answer lifted into the head leaves with the page, an
 	expect(lifted()).toEqual([]);
 });
 
+const STAYS_ENDPOINT = '/__ogygia__?id=abcabc2577bb&props=W3t9XQ&exp=9999999999&sig=stub';
+
 test('a page sheet a region answer lifted stays, once, when the next page lists the same sheet in its own head', async () => {
 	window.fetch = async (input) => {
 		const u = String(input);
 		if (u.includes('__ogygia__'))
-			return html_response(`${PAGE_SHEET}<p class="lift-2577" data-served>hello</p>`, ENDPOINT);
+			return html_response(
+				`${PAGE_SHEET}<p class="lift-2577" data-served>hello</p>`,
+				STAYS_ENDPOINT
+			);
 		return html_response(
 			`<!doctype html><html><head><meta name="ogygia-router" content="plain"><title>c</title><style data-og-head="page.lift-2577">.lift-2577 { color: rgb(255, 0, 0); }</style></head><body><p class="lift-2577" data-c>c</p></body></html>`,
 			u
 		);
 	};
-	document.body.innerHTML = `<ogygia-region render="defer" when="load" endpoint="${ENDPOINT}"><p data-fallback>…</p></ogygia-region>`;
+	document.body.innerHTML = `<ogygia-region render="defer" when="load" endpoint="${STAYS_ENDPOINT}"><p data-fallback>…</p></ogygia-region>`;
 	subscribe_realms(realms);
 	bootDev(realms);
 	await expect

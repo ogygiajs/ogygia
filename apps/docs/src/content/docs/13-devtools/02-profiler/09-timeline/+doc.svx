@@ -37,10 +37,10 @@ export const load: PageServerLoad = async ({ params }) => {
 
 ## Time breakdown {#where-the-time-went}
 
-One bar for the whole window, split by what the CPU was doing: your code, packages, Svelte, Kit, ogygia, Node, GC, and **idle / waiting**. Read it first, because it tells you which kind of problem you have.
+One bar for the whole window, split by what the CPU was doing: your code, packages, Svelte, Kit, ogygia, Node, GC, and *idle / waiting*. Read it first, because it tells you which kind of problem you have.
 
-- When the biggest segment is **your code**, it's a compute problem: the [slow patterns](/docs/devtools/profiler/slow-patterns), the treemap and the component table are next.
-- When the biggest segment is **idle / waiting**, the server was blocked on I/O and a CPU profiler would have found nothing. Go to the [network](#network) and [waiting by function](#waiting-by-function).
+- When the biggest segment is *your code*, it's a compute problem: the [slow patterns](/docs/devtools/profiler/slow-patterns), the treemap and the component table are next.
+- When the biggest segment is *idle / waiting*, the server was blocked on I/O and a CPU profiler would have found nothing. Go to the [network](#network) and [waiting by function](#waiting-by-function).
 
 The report's `verdict` says the same in one word: `waiting` when more than half the window was idle, `compute-bound` when the CPU was busy more than 60% of it, and `mixed` otherwise.
 
@@ -48,42 +48,42 @@ The report's `verdict` says the same in one word: `waiting` when more than half 
 
 A page or request profile opens with one render walked end to end. Every stretch is one of three things:
 
-- **running**: the CPU ran something, coloured by the component or function that owned it;
-- **waiting**: on outbound calls or I/O, drawn blue for HTTP and amber for timers, files and sockets, with several bars at once marking a parallel group;
-- **a gap**: time nothing recorded, such as a database driver on its own socket pool, a worker, or a promise chain.
+- *running*: the CPU ran something, coloured by the component or function that owned it;
+- *waiting*: on outbound calls or I/O, drawn blue for HTTP and amber for timers, files and sockets, with several bars at once marking a parallel group;
+- *a gap*: time nothing recorded, such as a database driver on its own socket pool, a worker, or a promise chain.
 
 The numbered steps under the bar are the critical path in order, and the biggest is the one to fix. A gap says what was pending during it, when anything was: `nothing recorded — pending: GET /api/x (+2)`. The profiler can't see the CPU work of those milliseconds, but it can see which calls were still open, and that's usually the answer. To name it properly, [add a span](/docs/devtools/profiler/spans). When gaps are more than 30% of the render and over 20 ms, `unseen-wait` says so.
 
 Two more readings come from the same walk:
 
-- **Phases** split the render by where in the request the time went: hooks, load functions, component render, ogygia's transform, and Kit's routing and response. A wait is charged to the phase whose code ran just before it, so "load: 2 ms CPU + 210 ms waiting" says straight away that the page is bound by data, not rendering. A handle you import into `hooks.server.ts` from another file counts as hooks too, including its work after `await resolve()`. Library work that carries on after an await with none of your code under it is charged to whichever phase last called into that library. The `phases` note gives the split.
-- **Awaits in a row**: two or more calls that ran one after another with nothing between them, flagged with what starting them together would save (the sum minus the longest). The profiler can't know whether they're independent, but you can. `sequential-awaits` warns when the saving is 5 ms or more and 5% of the render.
+- *Phases* split the render by where in the request the time went: hooks, load functions, component render, ogygia's transform, and Kit's routing and response. A wait is charged to the phase whose code ran just before it, so "load: 2 ms CPU + 210 ms waiting" says straight away that the page is bound by data, not rendering. A handle you import into `hooks.server.ts` from another file counts as hooks too, including its work after `await resolve()`. Library work that carries on after an await with none of your code under it is charged to whichever phase last called into that library. The `phases` note gives the split.
+- *Awaits in a row*: two or more calls that ran one after another with nothing between them, flagged with what starting them together would save (the sum minus the longest). The profiler can't know whether they're independent, but you can. `sequential-awaits` warns when the saving is 5 ms or more and 5% of the render.
 
 ## Line-level breakdown {#where-one-render-went-down-to-the-line}
 
-One render's time as a tree that adds up at every level. The top level is the part of the request (hooks, load functions, component render and so on). Under the loads comes each **load file**, then who held the time (your function, a library, or a call it waited on), and finally the line. Small rows fold into an **N more** row you can open, so nothing is dropped, and a fold never hides more than a tenth of its level.
+One render's time as a tree that adds up at every level. The top level is the part of the request (hooks, load functions, component render and so on). Under the loads comes each *load file*, then who held the time (your function, a library, or a call it waited on), and finally the line. Small rows fold into an *N more* row you can open, so nothing is dropped, and a fold never hides more than a tenth of its level.
 
-- **Your function** splits by what its samples ran inside it: its own lines and the lines of the arrow functions and helpers under it, from the call stacks.
-- **A library** splits into the lines of yours that call it. Called from a single line, it splits into its own functions instead ("`some-lib` → `getNamedItem` 23 ms, `computeMode` 14 ms").
-- **A call you waited on** splits into the line that made it and, through a helper, the line that called the helper. Waits that overlapped share the stretch evenly.
-- **garbage collection** splits into the lines that made the garbage, weighted by the pauses each caused.
-- **nothing recorded** names what was pending, with the line that queued it.
+- *Your function* splits by what its samples ran inside it: its own lines and the lines of the arrow functions and helpers under it, from the call stacks.
+- *A library* splits into the lines of yours that call it. Called from a single line, it splits into its own functions instead ("`some-lib` → `getNamedItem` 23 ms, `computeMode` 14 ms").
+- *A call you waited on* splits into the line that made it and, through a helper, the line that called the helper. Waits that overlapped share the stretch evenly.
+- *garbage collection* splits into the lines that made the garbage, weighted by the pauses each caused.
+- *nothing recorded* names what was pending, with the line that queued it.
 
 A row can carry these labels:
 
-- **alone**, or **N ms alone**, on a wait: how long nothing else was in flight, the least a faster answer would save. **always beside other calls** means it saves nothing unless the others get faster too.
-- **each call: X ms their side (…), Y ms network, Z ms body**: the call's own clock. "Their side" is the service's own `Server-Timing` (nested entries not counted twice).
-- **→ keys**: the `page.data` keys the row's lines feed, read from your load's source. A key nothing reads is struck through, and **nothing reads it** means all of the row's time bought nothing ([Unused data](/docs/devtools/profiler/slow-patterns#work-for-data-nothing-reads)).
-- **N renders** on a component: how many times it rendered in one render of the page.
-- **a–b ms over renders**: the row's lowest and highest across the profiled renders. A difference smaller than that range is noise.
-- **N ms cold**: what the row took in the first, cold render, when it stands out.
-- **tags**: the slow patterns found on the row's lines.
+- *alone*, or *N ms alone*, on a wait: how long nothing else was in flight, the least a faster answer would save. *always beside other calls* means it saves nothing unless the others get faster too.
+- *each call: X ms their side (…), Y ms network, Z ms body*: the call's own clock. "Their side" is the service's own `Server-Timing` (nested entries not counted twice).
+- *→ keys*: the `page.data` keys the row's lines feed, read from your load's source. A key nothing reads is struck through, and *nothing reads it* means all of the row's time bought nothing ([Unused data](/docs/devtools/profiler/slow-patterns#work-for-data-nothing-reads)).
+- *N renders* on a component: how many times it rendered in one render of the page.
+- *a–b ms over renders*: the row's lowest and highest across the profiled renders. A difference smaller than that range is noise.
+- *N ms cold*: what the row took in the first, cold render, when it stands out.
+- *tags*: the slow patterns found on the row's lines.
 
 In the JSON it's `drill`.
 
 ## Load waterfalls {#load-functions-and-the-parent-chain}
 
-Under the timeline, a page profile draws one lane for each Kit load function that ran (`+layout.server.ts`, `+page.server.ts`, a universal `+page.ts`), each from its first moment on the CPU or waiting to its last, on the render's clock. The chip says **server** or **universal**, and **await parent()** when Kit's `parent()` ran under that load. A wait inside a [`span()`](/docs/devtools/profiler/spans) counts toward its lane.
+Under the timeline, a page profile draws one lane for each Kit load function that ran (`+layout.server.ts`, `+page.server.ts`, a universal `+page.ts`), each from its first moment on the CPU or waiting to its last, on the render's clock. The chip says *server* or *universal*, and *await parent()* when Kit's `parent()` ran under that load. A wait inside a [`span()`](/docs/devtools/profiler/spans) counts toward its lane.
 
 Kit runs a page's load and its layouts' loads together. When the page lane starts only where the layout lane ends, they ran one after the other, and `parent-chain` says so with the most that overlapping them would save. The usual cause is an `await parent()` before the page's own fetches. Start the fetches first and await `parent()` after:
 
@@ -104,17 +104,17 @@ A universal load that waits 5 ms or more gets `universal-load`, because on a pag
 
 ## Causality graph {#who-waited-for-whom-the-causality-graph}
 
-**Awaits** draws the render's outbound calls and spans as boxes on lanes, with an arrow from each call to the one that started right after it ended (within 5 ms, with nothing else in flight). A chain of arrows is a chain of `await`s: the second call couldn't start before the first answered, because it needs the answer or because the code says `await` where it could say `Promise.all`. Each arrow carries the gap between the two calls and, with source maps, the `await` that started the second.
+*Awaits* draws the render's outbound calls and spans as boxes on lanes, with an arrow from each call to the one that started right after it ended (within 5 ms, with nothing else in flight). A chain of arrows is a chain of `await`s: the second call couldn't start before the first answered, because it needs the answer or because the code says `await` where it could say `Promise.all`. Each arrow carries the gap between the two calls and, with source maps, the `await` that started the second.
 
 The list under the drawing is the same graph as text, longest chain first. Many arrows on one lane is what a serial page looks like; the same calls spread over several lanes with no arrows is a parallel one.
 
 ## What if
 
-Under the causality graph, **What if…** lets you change a call and see the render under a model of it: _parallel_ starts the call together with the call it waited for, _cache_ makes it instant, and _remove_ takes it out. The wall time is recomputed from the graph, with the longest remaining chain spelled out. The CPU between calls stays as recorded; only the waits move. It's a model and says so, but "those eight product calls together: 412 ms becomes 260" is a plan you can test before touching code.
+Under the causality graph, *What if…* lets you change a call and see the render under a model of it: _parallel_ starts the call together with the call it waited for, _cache_ makes it instant, and _remove_ takes it out. The wall time is recomputed from the graph, with the longest remaining chain spelled out. The CPU between calls stays as recorded; only the waits move. It's a model and says so, but "those eight product calls together: 412 ms becomes 260" is a plan you can test before touching code.
 
 ## Raw samples {#slice-it-the-samples-themselves}
 
-**Slice it** shows the data before any table added it up: every CPU sample of the render, each with its stack, drawn as a density strip (grey for any CPU, green for a component's). Drag a range and the tables under it answer for that stretch alone: what ran itself (**self**), what was on the stack over it (**owners**), and which components were involved. Hover an instant to list its stack, outermost frame first. Yellow marks are collections.
+*Slice it* shows the data before any table added it up: every CPU sample of the render, each with its stack, drawn as a density strip (grey for any CPU, green for a component's). Drag a range and the tables under it answer for that stretch alone: what ran itself (*self*), what was on the stack over it (*owners*), and which components were involved. Hover an instant to list its stack, outermost frame first. Yellow marks are collections.
 
 This matters because a function that's 12% of the render may be 90% of the 80 ms stretch you care about. The index is limited to the window and folded (consecutive samples of one leaf become one entry), so it costs a few hundred kilobytes rather than the megabytes of the raw profile; past 20,000 entries it's stride-sampled with the lengths kept. In the JSON it's `stacks`: a frame table with parent links and three parallel arrays (`t_ms`, `d_ms`, `leaf`).
 
@@ -124,9 +124,9 @@ The same render as a list you can walk: this component ran for this long, then t
 
 ## Network
 
-Every outbound `fetch` and `http`/`https` call the render made, tied to the line that made it, on a real timeline. Expand a call to see its **payload** as formatted JSON (rendered lazily and off the main thread, so a multi-MB body opens without freezing the page), its wire and decoded sizes, its encoding, and its **call path**: the function that made the call and the functions that called it (`fetchStock` ← `load`). The waterfall shows one representative render, not the same calls once per run.
+Every outbound `fetch` and `http`/`https` call the render made, tied to the line that made it, on a real timeline. Expand a call to see its *payload* as formatted JSON (rendered lazily and off the main thread, so a multi-MB body opens without freezing the page), its wire and decoded sizes, its encoding, and its *call path*: the function that made the call and the functions that called it (`fetchStock` ← `load`). The waterfall shows one representative render, not the same calls once per run.
 
-The classic slow shape is easy to spot: several calls stacked **one after the other** with no overlap. A call with a large "wait" but a small "body" points to a slow upstream; a large "body" points to a slow or oversized response.
+The classic slow shape is easy to spot: several calls stacked *one after the other* with no overlap. A call with a large "wait" but a small "body" points to a slow upstream; a large "body" points to a slow or oversized response.
 
 The findings that read the network: `n-plus-one` (the same endpoint once per item, folded to `/products/:id`), `sequential-network` (back-to-back calls for over half the window while the CPU was under 60% busy), `slow-upstream` (one host over 20% of the window), `network-errors` and `mostly-waiting`.
 
@@ -154,7 +154,7 @@ Other visitors to the same page run the same lines, so no stack can tell them ap
 
 ## Cold starts {#cold-start-the-first-render-on-its-own}
 
-A page profile renders the page once before the measured runs, and profiles that first render on its own as a coarse window. The report shows what it cost beyond a warm render **per file**: module loading, compiling, and first-call caches. On a serverless host every new instance pays exactly this on its first request, so a "few hundred ms slower first byte on preview deploys" shows up as a table of files. Pass `cold=0` to skip it.
+A page profile renders the page once before the measured runs, and profiles that first render on its own as a coarse window. The report shows what it cost beyond a warm render *per file*: module loading, compiling, and first-call caches. On a serverless host every new instance pays exactly this on its first request, so a "few hundred ms slower first byte on preview deploys" shows up as a table of files. Pass `cold=0` to skip it.
 
 `cold-start` warns when the first render took 1.5× a warm one and 50 ms more, and splits the extra into CPU and waiting. When that render made outbound calls, the waiting is their new connections (DNS, TLS, empty pools), and the advice is to reuse one client. When it made none, the waiting is the first loads of modules and files, and the advice is fewer and smaller server modules on the page's path.
 
@@ -162,7 +162,7 @@ On AWS Lambda (where Amplify runs SSR) the report also shows the instance's own 
 
 ## Per-run variance {#per-run-a-cache-not-a-slow-component}
 
-In a page profile the components table has a **per run** column with each component's time in each render, as min · median · max. A component that takes 90 ms in the first render and 2 ms after points to a cold cache or a lazy import, and the row says **cold 1st** (`component-cold-run`). One that jumps in a random run (3× its median and 10 ms more) says **varies** (`component-variance`). In neither case is the answer to make the component faster.
+In a page profile the components table has a *per run* column with each component's time in each render, as min · median · max. A component that takes 90 ms in the first render and 2 ms after points to a cold cache or a lazy import, and the row says *cold 1st* (`component-cold-run`). One that jumps in a random run (3× its median and 10 ms more) says *varies* (`component-variance`). In neither case is the answer to make the component faster.
 
 ## Instance aging {#slower-each-run-the-instance-is-aging}
 

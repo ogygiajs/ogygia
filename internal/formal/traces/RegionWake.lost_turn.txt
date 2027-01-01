@@ -12,6 +12,7 @@ It breaks WakeSettles.
      fx = [r1 |-> FALSE, r2 |-> FALSE]
      call = [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      checks = [r1 |-> 0, r2 |-> 0]
+     late_slot = [r1 |-> {}, r2 |-> {}]
      owed_say = [r1 |-> {}, r2 |-> {}]
      said = [r1 |-> <<"no", "no">>, r2 |-> <<"no", "no">>]
      life = [r1 |-> "detached", r2 |-> "detached"]
@@ -21,6 +22,7 @@ It breaks WakeSettles.
      rr = [r1 |-> "none", r2 |-> "none"]
      hooked = [r1 |-> 0, r2 |-> 0]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     places = [r1 |-> {}, r2 |-> {}]
      dom = [r1 |-> "out", r2 |-> "out"]
      visit = [r1 |-> 0, r2 |-> 0]
      ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
@@ -73,39 +75,51 @@ It breaks WakeSettles.
      run_of: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 2, r2 |-> 0]
      run: [r1 |-> "none", r2 |-> "none"]
-       -> [r1 |-> "asking", r2 |-> "none"]
+       -> [r1 |-> "slot", r2 |-> "none"]
      hooked: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
-8. Asks.
-     run: [r1 |-> "asking", r2 |-> "none"]
-       -> [r1 |-> "loading", r2 |-> "none"]
-9. Fires.
+8. Fires.
      wake: [r1 |-> "waking", r2 |-> "armed"]
        -> [r1 |-> "waking", r2 |-> "waking"]
      run_of: [r1 |-> 2, r2 |-> 0]
        -> [r1 |-> 2, r2 |-> 1]
-     run: [r1 |-> "loading", r2 |-> "none"]
-       -> [r1 |-> "loading", r2 |-> "asking"]
+     run: [r1 |-> "slot", r2 |-> "none"]
+       -> [r1 |-> "slot", r2 |-> "slot"]
      hooked: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 1]
+9. Slot comes.
+     run: [r1 |-> "slot", r2 |-> "slot"]
+       -> [r1 |-> "asking", r2 |-> "slot"]
+     places: [r1 |-> {}, r2 |-> {}]
+       -> [r1 |-> {2}, r2 |-> {}]
 10. Asks.
-     run: [r1 |-> "loading", r2 |-> "asking"]
-       -> [r1 |-> "loading", r2 |-> "loading"]
+     run: [r1 |-> "asking", r2 |-> "slot"]
+       -> [r1 |-> "loading", r2 |-> "slot"]
 11. Lands.
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r1", kind |-> "module", v |-> 2, n |-> 1]
 12. Evaluated.
      call: [r |-> "r1", kind |-> "module", v |-> 2, n |-> 1]
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
-     run: [r1 |-> "loading", r2 |-> "loading"]
-       -> [r1 |-> "landed", r2 |-> "loading"]
+     run: [r1 |-> "loading", r2 |-> "slot"]
+       -> [r1 |-> "landed", r2 |-> "slot"]
 13. Takes.
-     run: [r1 |-> "landed", r2 |-> "loading"]
+     run: [r1 |-> "landed", r2 |-> "slot"]
+       -> [r1 |-> "queued", r2 |-> "slot"]
+     places: [r1 |-> {2}, r2 |-> {}]
+       -> [r1 |-> {}, r2 |-> {}]
+14. Slot comes.
+     run: [r1 |-> "queued", r2 |-> "slot"]
+       -> [r1 |-> "queued", r2 |-> "asking"]
+     places: [r1 |-> {}, r2 |-> {}]
+       -> [r1 |-> {}, r2 |-> {1}]
+15. Asks.
+     run: [r1 |-> "queued", r2 |-> "asking"]
        -> [r1 |-> "queued", r2 |-> "loading"]
-14. Lands.
+16. Lands.
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r2", kind |-> "module", v |-> 1, n |-> 1]
-15. Leaves.
+17. Leaves.
      run_of: [r1 |-> 2, r2 |-> 1]
        -> [r1 |-> 0, r2 |-> 1]
      checks: [r1 |-> 0, r2 |-> 0]
@@ -116,20 +130,20 @@ It breaks WakeSettles.
        -> [r1 |-> "none", r2 |-> "loading"]
      dom: [r1 |-> "in", r2 |-> "in"]
        -> [r1 |-> "out", r2 |-> "in"]
-16. Connects.
+18. Connects.
      dom: [r1 |-> "out", r2 |-> "in"]
        -> [r1 |-> "in", r2 |-> "in"]
-17. Evaluated.
+19. Evaluated.
      broke: [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
        -> [r1 |-> <<FALSE, FALSE>>, r2 |-> <<TRUE, FALSE>>]
      call: [r |-> "r2", kind |-> "module", v |-> 1, n |-> 1]
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      run: [r1 |-> "none", r2 |-> "loading"]
        -> [r1 |-> "none", r2 |-> "broke"]
-18. Owed by.
+20. Owed by.
      checks: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 0, r2 |-> 0]
-19. Takes.
+21. Takes.
      wake: [r1 |-> "waking", r2 |-> "waking"]
        -> [r1 |-> "waking", r2 |-> "failed"]
      run_of: [r1 |-> 0, r2 |-> 1]
@@ -140,4 +154,6 @@ It breaks WakeSettles.
        -> [r1 |-> "none", r2 |-> "none"]
      hooked: [r1 |-> 1, r2 |-> 1]
        -> [r1 |-> 1, r2 |-> 0]
+     places: [r1 |-> {}, r2 |-> {1}]
+       -> [r1 |-> {}, r2 |-> {}]
 Then nothing more happens, for ever.

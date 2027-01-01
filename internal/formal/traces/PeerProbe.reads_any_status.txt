@@ -1,0 +1,54 @@
+PeerProbe, with the planted bug reads_any_status: the catalog body is read whatever its status, so a 404 or a 500 page that happens to hold a catalog is listed
+It breaks CatalogRead.
+
+1. It starts.
+     aborted = FALSE
+     wire = [catalog |-> "none", page |-> "none"]
+     catalog = "none"
+     listening = FALSE
+     pages = "none"
+     asks = [catalog |-> 0, page |-> 0]
+     settled = "no"
+     first = FALSE
+     body = "none"
+     called = FALSE
+     get = [catalog |-> "none", page |-> "none"]
+     timer = "none"
+2. Probe.
+     wire: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     listening: FALSE
+       -> TRUE
+     asks: [catalog |-> 0, page |-> 0]
+       -> [catalog |-> 1, page |-> 1]
+     called: FALSE
+       -> TRUE
+     get: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     timer: "none"
+       -> "set"
+3. Owed by.
+     wire: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "out"]
+     get: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "out"]
+4. Owed by.
+     wire: [catalog |-> "s401", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "s401"]
+     body: "none"
+       -> "out"
+     get: [catalog |-> "s401", page |-> "out"]
+       -> [catalog |-> "s401", page |-> "s401"]
+5. Owed by.
+     catalog: "none"
+       -> "listed"
+     listening: TRUE
+       -> FALSE
+     pages: "none"
+       -> "signed"
+     settled: "no"
+       -> "answer"
+     body: "out"
+       -> "catalog"
+     timer: "set"
+       -> "cleared"

@@ -3,6 +3,7 @@ It breaks BudgetOnlyForFailed.
 
 1. It starts.
      phase = "calm"
+     line = <<>>
      fails = 0
      fails_all = 0
      going = {}
@@ -17,11 +18,15 @@ It breaks BudgetOnlyForFailed.
 3. Owed by.
      phase: "calm"
        -> "waiting"
+     line: <<>>
+       -> <<1>>
      hole: <<"asks", "idle", "idle">>
        -> <<"waiting", "idle", "idle">>
 4. Owed by.
      phase: "waiting"
        -> "trying"
+     line: <<1>>
+       -> <<>>
      going: {}
        -> {1}
      spent: 0

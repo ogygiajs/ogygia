@@ -39,8 +39,9 @@ const ISLAND_SETTINGS: RegionSettings = {
 
 function inside(run: () => void, on_kit_pass = false): DocumentTail | null {
 	if (!on_kit_pass) {
-		void render(RunInComponent as unknown as Component<{ run: () => void }>, { props: { run } })
-			.body;
+		const _body = render(RunInComponent as unknown as Component<{ run: () => void }>, {
+			props: { run }
+		}).body;
 		return null;
 	}
 	const tail = new DocumentTail();
@@ -49,7 +50,7 @@ function inside(run: () => void, on_kit_pass = false): DocumentTail | null {
 	set_request_event_stub(() => event);
 	try {
 		const children = (renderer: unknown) => run_in(renderer, { run });
-		void render(kit_pass, { props: { children } }).body;
+		const _body = render(kit_pass, { props: { children } }).body;
 		return tail;
 	} finally {
 		set_tail_reader(null);

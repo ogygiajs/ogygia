@@ -66,7 +66,7 @@ describe('the server shapes region-snippet.ts writes by hand', () => {
 
 	it("a renderer has `push`, `child`, `head` and its render's mode", async () => {
 		const { seen, Probe } = probe();
-		void render(Probe).body;
+		const _body = render(Probe).body;
 		await render(Probe);
 		const [sync, later] = seen;
 		for (const r of [sync, later])

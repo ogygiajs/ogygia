@@ -169,15 +169,18 @@ class QuietGraph {
 			this.#poll = this.#owner.every(() => this.#tick(), POLL_MS);
 		}
 		this.#open.set(id, kind);
-		const answer = await this.#stalls[kind].task(() =>
-			work().then((value) => {
-				this.#moved = clock.mono();
-				return value;
-			})
-		);
-		this.#open.delete(id);
-		if (this.#open.size === 0) this.#poll?.();
-		return answer;
+		return this.#stalls[kind]
+			.task(() =>
+				work().then((value) => {
+					this.#moved = clock.mono();
+					return value;
+				})
+			)
+			.then((answer) => {
+				this.#open.delete(id);
+				if (this.#open.size === 0) this.#poll?.();
+				return answer;
+			});
 	}
 
 	#tick(): void {

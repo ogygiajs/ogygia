@@ -6,9 +6,9 @@
 \* A hole on the page asks (the app's step), riding a batch or alone. An ask out lands (the
 \* network's step): answered, or failed, and a hole whose ask failed waits with the page's other
 \* failed holes. The page's timer fires (its step): the try goes to every waiting hole that rides a
-\* batch, else to the one that failed first, and spends one of the page's budget; with no hole
-\* waiting, or the budget spent, or the policy's tries spent, the page gives every waiting hole up
-\* together. A hole the try went to sends its ask (its step), or hands the try back (the app's step:
+\* batch, else to the one that began to wait first, and spends one of the page's budget; with no
+\* hole waiting, or the budget spent, or the policy's tries spent, the page gives every waiting hole
+\* up together. A hole the try went to sends its ask (its step), or hands the try back (the app's step:
 \* it waits to be seen or clicked, so it sends nothing for it): when no hole of the try sent one,
 \* the try is handed back, its spend given back and not counted, and the next waiting hole is tried.
 \* An answer to a hole the try went to lets every waiting hole ask (the code spreads them over a
@@ -29,9 +29,10 @@ Phase == INSTANCE Machine_core_hole_retries_page_retry WITH state <- "calm", sto
 \* `given_up`, `away` (handed the try back), `gone` (left the page).
 Live == {"asks", "waiting", "going", "sent"}
 
-VARIABLES phase, tries, going, failed, spent, fails, fails_all, hole, batch
+\* `line`: the waiting holes, in the order they began to wait (the code's list of waiters).
+VARIABLES phase, tries, going, failed, spent, fails, fails_all, hole, batch, line
 
-vars == <<phase, tries, going, failed, spent, fails, fails_all, hole, batch>>
+vars == <<phase, tries, going, failed, spent, fails, fails_all, hole, batch, line>>
 
 P == INSTANCE PageRetryPromise
 
@@ -48,6 +49,15 @@ Init ==
     /\ fails_all = 0
     /\ hole = [h \in Holes |-> "idle"]
     /\ batch = [h \in Holes |-> FALSE]
+    /\ line = <<>>
+
+\* Every step keeps `line` the waiting holes in the order they began to wait: a hole that stops
+\* waiting leaves it, and the one that begins to wait joins its end. A step makes at most one.
+Lined ==
+    LET kept == SelectSeq(line, LAMBDA x : hole'[x] = "waiting")
+        new == {x \in Holes : hole'[x] = "waiting" /\ hole[x] # "waiting"} IN
+    /\ Cardinality(new) <= 1
+    /\ line' = IF new = {} THEN kept ELSE Append(kept, CHOOSE x \in new : TRUE)
 
 \* Every move of the page is along an arrow of its machine.
 Arrows == phase' # phase => phase' \in Phase!Steps[phase]
@@ -100,12 +110,14 @@ Asks(h) ==
     /\ hole' = [hole EXCEPT ![h] = "asks"]
     /\ \E b \in BOOLEAN : batch' = [batch EXCEPT ![h] = b]
     /\ UNCHANGED <<phase, tries, going, failed, spent, fails, fails_all>>
+    /\ Lined
 
 \* A hole the try went to waits to be seen or clicked: it hands the try back.
 HandsBack(h) ==
     /\ hole[h] = "going"
     /\ HandedBack(h, [hole EXCEPT ![h] = "away"])
     /\ UNCHANGED batch
+    /\ Lined
     /\ Arrows
 
 \* The app takes a hole off the page: a hole that waits leaves the wait; one the try went to hands
@@ -117,6 +129,7 @@ Leaves(h) ==
        ELSE /\ hole' = after
             /\ UNCHANGED <<phase, tries, going, failed, spent, fails, fails_all>>
     /\ UNCHANGED batch
+    /\ Lined
     /\ Arrows
 
 App ==
@@ -160,6 +173,7 @@ Lands(h, ok) ==
                    /\ hole' = after
                    /\ UNCHANGED <<phase, tries, going, failed, spent, fails, fails_all>>
     /\ UNCHANGED batch
+    /\ Lined
     /\ Arrows
 
 \* The hole the try went to sends its ask.
@@ -167,10 +181,11 @@ Sends(h) ==
     /\ hole[h] = "going"
     /\ hole' = [hole EXCEPT ![h] = "sent"]
     /\ UNCHANGED <<phase, tries, going, failed, spent, fails, fails_all, batch>>
+    /\ Lined
 
 \* The page's timer fires: the try goes to every waiting hole that rides a batch, else to the one
-\* that failed first, and spends one of the budget; or, with none waiting or the budget spent, the
-\* page gives them up.
+\* that began to wait first, and spends one of the budget; or, with none waiting or the budget
+\* spent, the page gives them up.
 Fires ==
     /\ phase = "waiting"
     /\ ~Bug("try_timer_lost")
@@ -179,7 +194,7 @@ Fires ==
        THEN /\ GiveUp(hole)
             /\ UNCHANGED <<going, failed, spent, fails_all>>
        ELSE LET b == {x \in w : batch[x]}
-                g == IF b # {} THEN b ELSE {Min(w)} IN
+                g == IF b # {} THEN b ELSE {Head(line)} IN
             /\ phase' = "trying"
             /\ tries' = tries + 1
             /\ going' = g
@@ -188,6 +203,7 @@ Fires ==
             /\ hole' = [x \in Holes |-> IF x \in g THEN "going" ELSE hole[x]]
             /\ UNCHANGED <<fails, fails_all>>
     /\ UNCHANGED batch
+    /\ Lined
     /\ Arrows
 
 \* The try is out past the server's deadline: it counts as failed. Its holes' asks still land.
@@ -196,6 +212,7 @@ Deadline ==
     /\ going' = {}
     /\ TryFails(hole)
     /\ UNCHANGED batch
+    /\ Lined
     /\ Arrows
 
 \* What is owed: the page's timers (the try, the deadline) while it is not calm or a hole is not

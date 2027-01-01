@@ -8,6 +8,7 @@ import type { Analysis, FrameStat } from './analyze.ts';
 import type { AwaitNode, AwaitEdge } from './timeline.ts';
 import type { GcMaker } from './gc.ts';
 import type { SpanRecord } from './span.ts';
+import { median } from './stats.ts';
 
 // ── sync I/O ─────────────────────────────────────────────────────────────────────────────────
 
@@ -310,7 +311,7 @@ export function span_values(spans: readonly SpanRecord[] | undefined): SpanValue
 			attr: key.slice(at + 1),
 			n,
 			min: sorted[0],
-			p50: sorted[n >> 1],
+			p50: median(sorted),
 			max: sorted[n - 1],
 			sum: Math.round(sum * 1000) / 1000
 		};

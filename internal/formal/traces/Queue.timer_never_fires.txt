@@ -3,8 +3,11 @@ It breaks TimedWaiterServed.
 
 1. It starts.
      holding = 0
+     throws = <<FALSE, FALSE, FALSE>>
      line = <<>>
+     said = <<0, 0, 0>>
      pushed = <<>>
+     last = <<>>
      st = <<"new", "new", "new">>
      due = <<FALSE, FALSE, FALSE>>
      closed = FALSE
@@ -35,6 +38,11 @@ It breaks TimedWaiterServed.
 5. Cancelled.
      line: <<1, 3>>
        -> <<1>>
+     last: <<>>
+       -> <<"cancel", 3>>
      st: <<"waiting", "started", "waiting">>
        -> <<"waiting", "started", "stale">>
+6. Cancelled started.
+     last: <<"cancel", 3>>
+       -> <<"cancel", 2>>
 Then nothing more happens, for ever.

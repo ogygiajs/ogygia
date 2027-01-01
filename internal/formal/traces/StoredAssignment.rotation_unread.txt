@@ -1,0 +1,42 @@
+StoredAssignment, with the planted bug rotation_unread: only the first secret verifies, so a rotation reassigns every visitor whose cookie the old secret signed
+It breaks RotationReads.
+
+1. It starts.
+     ld = "idle"
+     mods = [A |-> "unrun", B |-> "unrun"]
+     ck = [sig |-> 1, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     now = 0
+     pend = FALSE
+     mlist = {}
+     settled = {}
+     rv = [a |-> 1, b |-> 1]
+     last = [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+     waits = FALSE
+     gen = 1
+     wt = "none"
+2. Rotate.
+     gen: 1
+       -> 2
+3. Load.
+     ld: "idle"
+       -> "loading"
+     pend: FALSE
+       -> TRUE
+     mlist: {}
+       -> {"A", "B"}
+4. Owed by.
+     mods: [A |-> "unrun", B |-> "unrun"]
+       -> [A |-> "done", B |-> "unrun"]
+5. Owed by.
+     mods: [A |-> "done", B |-> "unrun"]
+       -> [A |-> "done", B |-> "done"]
+6. Owed by.
+     ld: "loading"
+       -> "complete"
+7. Request.
+     ck: [sig |-> 1, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+       -> [sig |-> 2, es |-> [x |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "control", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     pend: TRUE
+       -> FALSE
+     last: [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+       -> [v |-> "control", kind |-> "request", n |-> "b", used |-> FALSE, fit |-> TRUE, listed |-> TRUE, cleaned |-> {}, ext |-> <<"treat">>, org |-> <<"treat">>, pf |-> "control", ps |-> "control"]

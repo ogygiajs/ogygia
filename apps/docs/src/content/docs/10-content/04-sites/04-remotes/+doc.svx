@@ -28,12 +28,12 @@ Call `remotes(site, options?)` from `@ogygia/content/server` in a `.remote.ts` f
 
 ## Remote list {#returns}
 
-| Remote        | Calls                       | Returns                                                                                                       |
-| ------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `meta(slug?)` | `docs.meta({ base, slug })` | `{ nav, switcher, data }`, everything `DocsShell` needs, in one call.                                         |
-| `nav(slug?)`  | `docs.nav({ base, slug })`  | The sidebar tree only, for chrome of your own.                                                                |
-| `page(slug)`  | `docs.page(slug, { base })` | One [page view](/docs/content/sites/site#page-view) with its body rendered, or `null` for an unknown address. |
-| `search(q)`   | `docs.search(q, { base })`  | Ranked hits. See [Search](/docs/content/sites/search#server).                                                 |
+| Remote | Calls | Returns |
+| --- | --- | --- |
+| `meta(slug?)` | `docs.meta({ base, slug })` | `{ nav, switcher, data }`, everything `DocsShell` needs, in one call. |
+| `nav(slug?)` | `docs.nav({ base, slug })` | The sidebar tree only, for chrome of your own. |
+| `page(slug)` | `docs.page(slug, { base })` | One [page view](/docs/content/sites/site#page-view) with its body rendered, or `null` for an unknown address. |
+| `search(q)` | `docs.search(q, { base })` | Ranked hits. See [Search](/docs/content/sites/search#server). |
 
 The slug passed to `meta` and `nav` picks the version or language on a [site with dimensions](/docs/content/sites/dimensions#matrix); with none, or `''`, they serve the default one. On a site without dimensions the slug changes nothing, so call `meta()` with no argument and every page shares one stored answer. Every argument must be a string (or nothing, for `meta` and `nav`); anything else is refused before the site is read.
 
@@ -49,8 +49,8 @@ A page's body is a [held region](/docs/regions/held-regions): a component waitin
 
 `modes` picks how each remote runs:
 
-- **`'prerender'`** (the default) makes a Kit `prerender` remote. Its answers are computed at build time, once per distinct argument, and served as static files. It's made with `dynamic: true`, so on a server it still answers an argument the build didn't see. It's required when the pages that await it are prerendered.
-- **`'query'`** makes a Kit `query` remote that reads the site on every request, for content that changes between deploys, such as a [live source](/docs/content/collections#live). It reads in the read context `site({ context })` derives from that request.
+- *`'prerender'`* (the default) makes a Kit `prerender` remote. Its answers are computed at build time, once per distinct argument, and served as static files. It's made with `dynamic: true`, so on a server it still answers an argument the build didn't see. It's required when the pages that await it are prerendered.
+- *`'query'`* makes a Kit `query` remote that reads the site on every request, for content that changes between deploys, such as a [live source](/docs/content/collections#live). It reads in the read context `site({ context })` derives from that request.
 
 `modes.nav` sets both `nav` and `meta`, and `modes.page` sets `page`. `search` is always a `query`, since every search is different; for a fully static site, ship the [index](/docs/content/sites/search#static) to the browser instead and don't export `search`.
 
@@ -68,7 +68,7 @@ A `'query'` remote reads in the site's [read context](/docs/content/sites/site#c
 
 ## Do and don't
 
-- **Do** create the remotes in a `.remote.ts` file and import only those from pages and layouts. That's what keeps the corpus out of the browser.
-- **Do** give the mount prefix once, in `site({ base })`, so the remotes and `docs.search` use it without being told again.
-- **Do** keep the default `'prerender'` mode unless the content really changes per request. Static answers are faster and cost nothing to serve.
-- **Don't** return a raw `entry.body` from a remote or load of your own. It fails with [`held_region_plain_import`](/e/held_region_plain_import); await it first, as `page` does.
+- *Do* create the remotes in a `.remote.ts` file and import only those from pages and layouts. That's what keeps the corpus out of the browser.
+- *Do* give the mount prefix once, in `site({ base })`, so the remotes and `docs.search` use it without being told again.
+- *Do* keep the default `'prerender'` mode unless the content really changes per request. Static answers are faster and cost nothing to serve.
+- *Don't* return a raw `entry.body` from a remote or load of your own. It fails with [`held_region_plain_import`](/e/held_region_plain_import); await it first, as `page` does.

@@ -49,7 +49,7 @@
 	"scripts": {
 		"build": "tsdown",
 		"prepublishOnly": "pnpm run build",
-		"check": "tsc -p . && tsc -p test && tsc -p e2e && vitest run",
+		"check": "tsrs -p . && tsrs -p test && tsrs -p e2e && vitest run",
 		"test": "vitest run",
 		"e2e": "playwright test",
 		"bench:cold": "node bench/cold-start.ts"
@@ -67,12 +67,12 @@
 		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"@types/node": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"fast-check": "catalog:",
 		"ogygia": "workspace:*",
 		"rolldown": "catalog:jumpstart",
 		"svelte": "catalog:",
 		"tsdown": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:jumpstart",
 		"vitest": "catalog:"

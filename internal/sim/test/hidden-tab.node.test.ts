@@ -79,9 +79,9 @@ describe.skipIf(!built)('a tab behind another', () => {
 		// (seed 97's network stalled the runtime chunk's body ~39 s after its first piece: the
 		// action's quiesce gave up before it came, and islands_wake judged a page whose runtime had
 		// not run; at rest every island woke. Seed 5 stalls it since a request's fate stopped reading
-		// its file's hash, #2110)
+		// its file's hash, #2110, and seed 2 since a fork mixes its name into its parent's key, #2962)
 		const world = await World.make({
-			seed: 5,
+			seed: 2,
 			builds: [{ id: 'v1', output: OUTPUT }],
 			secret: 'sim-secret',
 			faults: new Set(['duplicate', 'tamper', 'stall']),

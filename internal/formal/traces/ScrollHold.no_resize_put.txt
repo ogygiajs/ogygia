@@ -1,0 +1,33 @@
+ScrollHold, with the planted bug no_resize_put: a change of the page's size is not put back: a page too short to reach where the visitor left it stays short of it once the rest of it lays out
+It breaks PutBack.
+
+1. It starts.
+     room = 1
+     at = "clamp"
+     y = "clamp"
+     why = ""
+     open = TRUE
+     zero = FALSE
+     frame = TRUE
+     scrolled = TRUE
+     left = FALSE
+     visitor = FALSE
+     resized = FALSE
+     anchor = "off"
+     asleep = {}
+     rounds = 0
+2. Grow.
+     room: 1
+       -> 2
+     resized: FALSE
+       -> TRUE
+3. Scroll.
+     scrolled: TRUE
+       -> FALSE
+4. Frame.
+     zero: FALSE
+       -> TRUE
+     frame: TRUE
+       -> FALSE
+     resized: TRUE
+       -> FALSE

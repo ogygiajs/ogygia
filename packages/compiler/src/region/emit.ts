@@ -378,6 +378,7 @@ export function server_wrapper_source(
 	if (options?.prefetch) bag.push(['prefetch', JSON.stringify(options.prefetch)]);
 	if (options?.margin != null) bag.push(['margin', JSON.stringify(options.margin)]);
 	if (options?.cacheTtlSec != null) bag.push(['cacheTtl', JSON.stringify(options.cacheTtlSec)]);
+	if (options?.sharedTtlSec != null) bag.push(['sMaxAge', JSON.stringify(options.sharedTtlSec)]);
 	if (options?.hydrate) {
 		bag.push(['wake', JSON.stringify(options.hydrate)], ['module', JSON.stringify(module_url)]);
 		if (options.hydrateMargin != null)

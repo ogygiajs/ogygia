@@ -294,6 +294,7 @@ export function browser_page_report(
 						})
 					}
 				: {}),
+			...(visit.refetched_total ? { refetched_total: visit.refetched_total } : {}),
 			...(third ? { origin: third.origin, ...(third.named ? { named: third.named } : {}) } : {})
 		},
 		islands: visit.islands,

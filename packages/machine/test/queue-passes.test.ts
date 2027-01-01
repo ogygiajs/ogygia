@@ -94,7 +94,9 @@ describe('priority', () => {
 			...by_rank,
 			now: () => t,
 			budget: { ms: 1, yield: y.yield, defer: true },
-			start: () => void t++
+			start: () => {
+				t++;
+			}
 		});
 		q.push(job('a', { rank: 2 }));
 		q.push(job('b', { rank: 2 }));
@@ -147,6 +149,30 @@ describe('ready', () => {
 		q.push(job('next'));
 		release('hold');
 		expect(started).toEqual(['hold', 'next']);
+	});
+	it('a job pushed with a deadline goes stale at it even when its push drain throws on a rule', async () => {
+		vi.useFakeTimers();
+		try {
+			let thrown = false;
+			const stale: string[] = [];
+			const { q, started } = line({
+				max: 1,
+				now: () => Date.now(),
+				ready: () => {
+					if (thrown) return false;
+					thrown = true;
+					throw new Error('rule');
+				},
+				stale: (j) => void stale.push(j.id)
+			});
+			expect(() => q.push(job('b'), Date.now() + 10)).toThrow('rule');
+			await vi.advanceTimersByTimeAsync(20);
+			expect(stale).toEqual(['b']);
+			expect(q.waiting).toBe(0);
+			expect(started).toEqual([]);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 
@@ -202,7 +228,9 @@ describe('windows', () => {
 			windows,
 			now: () => t,
 			budget: { ms: 1, yield: y.yield, defer: true },
-			start: () => void t++
+			start: () => {
+				t++;
+			}
 		});
 		q.push(job('bg1', { bg: true }));
 		q.push(job('bg2', { bg: true }));
@@ -244,15 +272,13 @@ describe('budget', () => {
 	it('a drain whose last start runs past its budget ends there, with no yield for nothing', () => {
 		let t = 0;
 		const y = yields();
-		for (const settle of [false, true]) {
-			const { q, started } = line({
-				now: () => t,
-				budget: { ms: 1, yield: y.yield, settle },
-				start: () => void (t += 5)
-			});
-			q.push(job('a'));
-			expect(started).toEqual(['a']);
-		}
+		const { q, started } = line({
+			now: () => t,
+			budget: { ms: 1, yield: y.yield },
+			start: () => void (t += 5)
+		});
+		q.push(job('a'));
+		expect(started).toEqual(['a']);
 		return Promise.resolve().then(() => expect(y.pending).toBe(0));
 	});
 
@@ -273,48 +299,240 @@ describe('budget', () => {
 		expect(started).toEqual(['a', 'b', 'c']);
 	});
 
-	it('settle: a start’s promise holder takes its first step before the next job is chosen', async () => {
-		const steps: string[] = [];
-		const resolvers = new Map<string, (p: Place) => void>();
+	it('ms 0: the first step posts a step per waiting job before its start, so work a start-up asks for lands after them all (#2861)', async () => {
 		const y = yields();
-		const q = queue<Job>({
-			windows: [{ max: 1, holds: (j: Job) => j.bg }],
-			budget: { ms: 1_000, yield: y.yield, settle: true },
-			start: (j, place) => {
-				steps.push(`start ${j.id}`);
-				resolvers.get(j.id)!(place);
+		const order: string[] = [];
+		const { q, started } = line({
+			...by_rank,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			start: (j) => {
+				order.push(j.id);
+				if (j.id === 'a') queueMicrotask(() => y.yield(() => order.push('other work')));
 			}
 		});
-		const ask = (j: Job) => {
-			void new Promise<Place>((r) => resolvers.set(j.id, r)).then((place) => {
-				steps.push(`holder ${j.id}`);
-				place.release(); // its work was done at once: the window lets the next one in
-			});
-			q.push(j);
-		};
-		ask(job('a', { bg: true }));
-		ask(job('b', { bg: true }));
-		ask(job('c', { bg: true }));
-		await new Promise((r) => setTimeout(r, 0));
-		expect(steps).toEqual(['start a', 'holder a', 'start b', 'holder b', 'start c', 'holder c']);
+		q.push(job('a', { rank: 3 }));
+		q.push(job('b', { rank: 2 }));
+		q.push(job('c', { rank: 1 }));
+		expect(y.pending).toBe(1);
+		y.resume();
+		await Promise.resolve();
+		expect(started).toEqual(['a']);
+		expect(y.pending).toBe(3);
+		while (y.pending > 0) y.resume();
+		expect(order).toEqual(['a', 'b', 'c', 'other work']);
 	});
 
-	it('settle: jobs pushed in a drain’s last microtask take one more pass, not a pass each', async () => {
-		let reads = 0;
-		const gated = { open: false };
+	it('ms 0: a job a start-up makes ready is taken by a step posted before it was ready, with no step after it', () => {
+		const y = yields();
+		const late = job('late', { ready: false });
 		const { q, started } = line({
-			priority: (j) => (reads++, j.rank),
-			ready: () => gated.open,
-			budget: { ms: 1_000, yield: () => {}, settle: true }
+			ready: (j) => j.ready,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			start: (j) => {
+				if (j.id === 'b') late.ready = true;
+			}
 		});
-		for (let i = 0; i < 10; i++) q.push(job(`j${i}`));
-		await new Promise((r) => setTimeout(r, 0));
-		expect(reads).toBe(1 + 10); // the first push's pass, then one for the nine behind it
-		gated.open = true;
-		q.recheck();
-		await new Promise((r) => setTimeout(r, 0));
-		expect(started).toHaveLength(10);
+		q.push(late);
+		q.push(job('a'));
+		q.push(job('b'));
+		y.resume();
+		expect(started).toEqual(['a']);
+		expect(y.pending).toBe(2);
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		y.resume();
+		expect(started).toEqual(['a', 'b', 'late']);
+		expect(y.pending).toBe(0);
 	});
+
+	it('ms 0: a job cancelled while the steps are posted never starts, and the step meant for it starts nothing', () => {
+		const y = yields();
+		const stale: string[] = [];
+		const b = job('b');
+		const { q, started } = line({
+			budget: { ms: 0, yield: y.yield, defer: true },
+			stale: (j) => stale.push(j.id)
+		});
+		q.push(job('a'));
+		q.push(b);
+		q.push(job('c'));
+		y.resume();
+		expect(y.pending).toBe(2);
+		q.cancel(b);
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'c']);
+		expect(stale).toEqual(['b']);
+		expect(q.waiting).toBe(0);
+	});
+
+	it('ms 0: a priority raised after the steps are posted is read by the next step, with no recheck', () => {
+		const y = yields();
+		const c = job('c', { rank: 1 });
+		const { q, started } = line({ ...by_rank, budget: { ms: 0, yield: y.yield, defer: true } });
+		q.push(job('a', { rank: 3 }));
+		q.push(job('b', { rank: 2 }));
+		q.push(c);
+		y.resume();
+		expect(started).toEqual(['a']);
+		c.rank = 9;
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'c', 'b']);
+	});
+
+	it('ms 0: steps post only for free places, a step that finds the cap full starts nothing, and holding never passes max', () => {
+		const y = yields();
+		let most = 0;
+		const { q, started, release } = line({
+			max: 2,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			start: () => {
+				most = Math.max(most, q.holding);
+			}
+		});
+		for (const id of ['a', 'b', 'c', 'd', 'e']) q.push(job(id));
+		y.resume();
+		expect(y.pending).toBe(1);
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'b']);
+		release('a');
+		release('b');
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'b', 'c', 'd']);
+		expect(most).toBe(2);
+		expect(q.holding).toBe(2);
+	});
+
+	it('ms 0: a place still held leaves out its step: the steps posted are the free places, not max', () => {
+		const y = yields();
+		const { q, started } = line({ max: 3, budget: { ms: 0, yield: y.yield, defer: true } });
+		q.push(job('a'));
+		y.resume();
+		expect(started).toEqual(['a']);
+		for (const id of ['b', 'c', 'd', 'e']) q.push(job(id));
+		expect(y.pending).toBe(1);
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		expect(y.pending).toBe(1);
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a', 'b', 'c']);
+		expect(q.holding).toBe(3);
+	});
+
+	it('ms 0: the owner closing while steps are posted starts nothing more, and every posted step does nothing', () => {
+		const y = yields();
+		const owner = scope();
+		const stale: string[] = [];
+		const { q, started } = line({
+			owner,
+			budget: { ms: 0, yield: y.yield, defer: true },
+			stale: (j) => stale.push(j.id)
+		});
+		for (const id of ['a', 'b', 'c']) q.push(job(id));
+		y.resume();
+		expect(y.pending).toBe(2);
+		owner.close();
+		while (y.pending > 0) y.resume();
+		expect(started).toEqual(['a']);
+		expect(stale).toEqual(['b', 'c']);
+		expect(q.waiting).toBe(0);
+		q.push(job('d'));
+		expect(y.pending).toBe(0);
+		expect(stale).toEqual(['b', 'c', 'd']);
+	});
+
+	it('ms 0: a push after a step that found nothing is taken by a step still posted, with no new step', () => {
+		const y = yields();
+		const late = job('late', { ready: false });
+		const { q, started } = line({
+			ready: (j) => j.ready,
+			budget: { ms: 0, yield: y.yield, defer: true }
+		});
+		q.push(job('a'));
+		q.push(late);
+		q.push(job('b'));
+		y.resume();
+		expect(y.pending).toBe(2);
+		y.resume();
+		y.resume();
+		expect(started).toEqual(['a', 'b']);
+		expect(y.pending).toBe(0);
+		late.ready = true;
+		q.recheck();
+		expect(y.pending).toBe(1);
+		y.resume();
+		expect(started).toEqual(['a', 'b', 'late']);
+	});
+
+	it('ms 0: a step that resumes at once and then throws while the steps are posted is reported, and the line still starts its jobs', () => {
+		const waiting: Array<() => void> = [];
+		let calls = 0;
+		let started: string[] = [];
+		const { said } = reporting(() => {
+			const run = line({
+				name: 'posts',
+				max: 4,
+				budget: {
+					ms: 0,
+					defer: true,
+					yield: (resume) => {
+						if (++calls !== 2) return void waiting.push(resume);
+						resume();
+						throw new Error('no task');
+					}
+				}
+			});
+			started = run.started;
+			for (const id of ['a', 'b', 'c']) run.q.push(job(id));
+			while (waiting.length > 0) waiting.shift()!();
+			expect(started).toEqual(['a', 'b', 'c']);
+			run.q.push(job('d'));
+			while (waiting.length > 0) waiting.shift()!();
+		});
+		expect(started).toEqual(['a', 'b', 'c', 'd']);
+		expect(said).toHaveLength(1);
+		expect(said[0]).toContain('machine_queue_yield_failed');
+	});
+
+	it.each([
+		{ budget: 'ms 5, defer', ms: 5 },
+		{ budget: 'ms 0, defer', ms: 0 }
+	])(
+		'jobs pushed in a drain’s last microtask start only while the task that ran it is within ms, not in a drain whose limit starts over in the same task ($budget) (#2859)',
+		async ({ ms }) => {
+			let t = 0;
+			let task = 0;
+			const y = yields();
+			const starts: Array<{ id: string; task: number; at: number }> = [];
+			const { q, started } = line({
+				now: () => t,
+				budget: { ms, defer: true, yield: y.yield },
+				start: (j) => {
+					starts.push({ id: j.id, task, at: t });
+					t += 3;
+					if (j.id === 'a')
+						queueMicrotask(() =>
+							queueMicrotask(() => {
+								for (const id of ['b', 'c', 'd']) q.push(job(id));
+							})
+						);
+				}
+			});
+			q.push(job('a'));
+			for (let hops = 0; started.length < 4 && hops < 10; hops++) {
+				await new Promise((r) => setTimeout(r, 0));
+				task++;
+				y.resume();
+			}
+			expect(started).toEqual(['a', 'b', 'c', 'd']);
+			for (const s of starts) {
+				const first = starts.find((f) => f.task === s.task)!;
+				if (s !== first)
+					expect({ ...s, late: s.at - first.at >= ms }).toEqual({ ...s, late: false });
+			}
+		}
+	);
 
 	it('a yield that throws is reported, and the drain goes on without it', () => {
 		let started: string[] = [];
@@ -338,7 +556,73 @@ describe('budget', () => {
 			run.q.push(job('a'));
 		});
 		expect(started).toEqual(['a', 'b', 'c']);
-		expect(thrown).toHaveLength(2);
+		expect(thrown).toHaveLength(3);
+		expect(said[0]).toContain('machine_queue_yield_failed');
+	});
+
+	it.each([
+		{ budget: 'ms 0', ms: 0, defer: false },
+		{ budget: 'ms 0, defer', ms: 0, defer: true },
+		{ budget: 'ms 5', ms: 5, defer: false },
+		{ budget: 'ms 5, defer', ms: 5, defer: true }
+	])(
+		'a yield that resumes at once and then throws is reported, and the jobs left waiting still start when the drain resumes ($budget)',
+		({ ms, defer }) => {
+			const y = yields();
+			let calls = 0;
+			let t = 0;
+			const run = line({
+				name: 'yields',
+				now: () => t,
+				budget: {
+					ms,
+					defer,
+					yield: (resume) => {
+						if (++calls !== (defer ? 2 : 1)) return y.yield(resume);
+						resume();
+						throw new Error('after resume');
+					}
+				},
+				start: (j) => {
+					t += ms + 1;
+					if (j.id === 'a') for (const id of ['b', 'c']) run.q.push(job(id));
+				}
+			});
+			const { said, thrown } = reporting(() => {
+				run.q.push(job('a'));
+				if (defer) y.resume();
+			});
+			expect(run.started).toEqual(['a', 'b']);
+			expect(thrown).toHaveLength(1);
+			expect(said[0]).toContain('machine_queue_yield_failed');
+			expect(y.pending).toBe(1);
+			y.resume();
+			expect(run.started).toEqual(['a', 'b', 'c']);
+			expect(run.q.waiting).toBe(0);
+		}
+	);
+
+	it('a yield that closes the owner, resumes at once and then throws is reported, and every job is stale', () => {
+		const owner = scope();
+		const stale: string[] = [];
+		const run = line({
+			name: 'yields',
+			owner,
+			stale: (j) => void stale.push(j.id),
+			budget: {
+				ms: 0,
+				defer: true,
+				yield: (resume) => {
+					owner.close();
+					resume();
+					throw new Error('after resume');
+				}
+			}
+		});
+		const { said, thrown } = reporting(() => run.q.push(job('a')));
+		expect(run.started).toEqual([]);
+		expect(stale).toEqual(['a']);
+		expect(thrown).toHaveLength(1);
 		expect(said[0]).toContain('machine_queue_yield_failed');
 	});
 });
@@ -440,7 +724,9 @@ describe('passes', () => {
 			owner,
 			now: () => t,
 			budget: { ms: 1, yield: y.yield, defer: true },
-			start: () => void t++,
+			start: () => {
+				t++;
+			},
 			stale: (j) => void stale.push(j.id)
 		});
 		q.push(job('a'));
@@ -581,7 +867,7 @@ describe('seeded runs (DST)', () => {
 		}
 	});
 
-	it('raises and releases inside settled starts: caps hold and every job starts', async () => {
+	it('raises and releases in a start’s microtask: caps hold and every job starts', async () => {
 		for (let seed = 1; seed <= 100; seed++) {
 			const rand = random(seed);
 			let t = 0;
@@ -596,7 +882,7 @@ describe('seeded runs (DST)', () => {
 				priority: (j) => j.rank,
 				windows: [{ max: 2, holds: (j) => j.bg }],
 				now: () => t,
-				budget: { ms: 3, yield: (resume) => void setTimeout(resume, 0), settle: true },
+				budget: { ms: 3, yield: (resume) => void setTimeout(resume, 0) },
 				start: (j, place) => {
 					t++;
 					expect(started.has(j.id), `seed ${seed}`).toBe(false);

@@ -2,7 +2,7 @@
 // virtual modules, path+strategy dedupe, props/fallback/children rules, defer+hydrate, lakes,
 // presets, and csr-independent emit metadata.
 
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import {
 	transformHost,
 	normalize_import_keys,
@@ -342,13 +342,21 @@ describe('portable binding rewrite', () => {
 		expect(r.code).toContain(json);
 	});
 
-	test('island tags nested 26 deep are walked once, not once more per level', () => {
-		const depth = 26;
-		const markup = `${'<B>'.repeat(depth)}<C />${'</B>'.repeat(depth)}`;
-		const t0 = performance.now();
-		const r = run(wrap(`${LOAD}\nimport B from './B.svelte';`, markup))!;
-		expect(r.islands).toHaveLength(1);
-		expect(performance.now() - t0).toBeLessThan(2000);
+	test('island tags nested deep are walked once, not once more per level', () => {
+		const looks = (depth: number) => {
+			const markup = `${'<B>'.repeat(depth)}<C />${'</B>'.repeat(depth)}`;
+			const has = vi.spyOn(Map.prototype, 'has');
+			try {
+				const r = run(wrap(`${LOAD}\nimport B from './B.svelte';`, markup))!;
+				expect(r.islands).toHaveLength(1);
+				return has.mock.calls.filter(([key]) => key === 'B').length;
+			} finally {
+				has.mockRestore();
+			}
+		};
+		const [four, five, six] = [looks(4), looks(5), looks(6)];
+		expect(five - four).toBeGreaterThan(0);
+		expect(six - five).toBe(five - four);
 	});
 });
 

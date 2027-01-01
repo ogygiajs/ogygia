@@ -473,7 +473,7 @@ describe('cache + invalidation', () => {
 		);
 	});
 
-	it('at scale: a 2 000-name barrel over 200 leaves maps in well under a second and points every name home', async () => {
+	it('at scale: a 2 000-name barrel over 200 leaves maps reading and resolving each file once, and points every name home', async () => {
 		const files: Record<string, string> = {};
 		const lines: string[] = [];
 		for (let i = 0; i < 200; i++) {
@@ -485,11 +485,18 @@ describe('cache + invalidation', () => {
 		}
 		files['lib/index.ts'] = lines.join('\n');
 		f = fixture(files);
-		const t0 = performance.now();
-		const m = (await f.index().map(f.id('lib/index.ts'), '$lib'))!;
-		const ms = performance.now() - t0;
+		const host = f.host();
+		const reads: string[] = [];
+		const resolved: string[] = [];
+		const index = f.index({
+			read: (p) => (reads.push(p), host.read(p)),
+			resolve: (spec, importer) => (resolved.push(spec), host.resolve(spec, importer))
+		});
+		const m = (await index.map(f.id('lib/index.ts'), '$lib'))!;
 		expect(m.entries.size).toBe(2000);
 		expect(m.entries.get('n199_9')).toEqual(leaf(f, 'lib/leaves/l199.ts', 'n199_9'));
-		expect(ms).toBeLessThan(1000);
+		expect(reads).toHaveLength(201);
+		expect(new Set(reads).size).toBe(201);
+		expect(resolved).toHaveLength(200);
 	});
 });

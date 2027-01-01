@@ -13,7 +13,6 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
-import { KNOWN } from './dev.ts';
 
 export const KEYS = ['a', 'b', 'c', 'd'] as const;
 type Key = (typeof KEYS)[number];
@@ -35,12 +34,6 @@ export type Read =
 	| { kind: 'param-default'; key: Key }
 	| { kind: 'derived-alias'; key: Key }
 	| { kind: 'store'; key: Key };
-
-/** Read shapes a filed bug explains (dev.ts `KNOWN`): not drawn until it is fixed. */
-const KNOWN_READS: Partial<Record<Read['kind'], number>> = {
-	// a page passed as a parameter's default
-	'param-default': 1317
-};
 
 const key = fc.constantFrom(...KEYS);
 export const read: fc.Arbitrary<Read> = fc.oneof(
@@ -66,9 +59,7 @@ export const read: fc.Arbitrary<Read> = fc.oneof(
 			'derived-alias',
 			'store'
 		] as const
-	)
-		.filter((kind) => !(kind in KNOWN_READS && KNOWN.has(KNOWN_READS[kind]!)))
-		.map((kind) => fc.record({ kind: fc.constant(kind), key }))
+	).map((kind) => fc.record({ kind: fc.constant(kind), key }))
 );
 
 /** One read as script lines and the expressions it shows, `i` keeping its names apart. */
@@ -190,7 +181,7 @@ export async function really_read(source: string): Promise<Set<string>> {
 			default: Parameters<typeof render>[0];
 		};
 		// (the render runs when its body is read)
-		void render(mod.default, { props: {} }).body;
+		const _body = render(mod.default, { props: {} }).body;
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

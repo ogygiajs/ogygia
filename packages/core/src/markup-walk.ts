@@ -1002,13 +1002,22 @@ export class MarkupCursor {
 	#tag = '';
 	#cdata: boolean;
 	readonly #stand_ins: StandIns | null;
+	readonly #more: boolean;
 	/** `open`: the elements open where `html` starts (a chunk's, read on from the last one), updated
-	 *  as the walk goes. `stand_ins`: opens the start tags it picks as `<og-as>`. */
-	constructor(html: string, open: OpenElements | null = null, stand_ins: StandIns | null = null) {
+	 *  as the walk goes. `stand_ins`: opens the start tags it picks as `<og-as>`. `more`: `html` is
+	 *  one chunk of a stream that goes on, so a tag its end cuts (`<`, `<d`, `</p`, `<div class="a`)
+	 *  is not text to `open`: the next chunk reads it again, whole. */
+	constructor(
+		html: string,
+		open: OpenElements | null = null,
+		stand_ins: StandIns | null = null,
+		more = false
+	) {
 		this.#html = html;
 		this.open = open ?? new OpenElements();
 		this.#cdata = this.open.cdata;
 		this.#stand_ins = stand_ins;
+		this.#more = more;
 	}
 
 	/** A tag's space: for a start tag, the one it opens in; for an end tag, the one it is read in;
@@ -1045,7 +1054,8 @@ export class MarkupCursor {
 			if (i >= n) return false;
 			const open = this.open;
 			if (!step(html, i, null, true, this.#cdata)) {
-				open.text(html, i, n);
+				const cut = this.#more ? tag_cut(html, i, n) : -1;
+				if (cut !== i) open.text(html, i, cut === -1 ? n : cut);
 				q.push(0, i, n, i, open.text_code());
 				this.#i = n;
 			} else {
@@ -1100,6 +1110,17 @@ export class MarkupCursor {
 		this.#at = k + 5;
 		return true;
 	}
+}
+
+/** Where a tag the end of `html` cuts starts in the text `[from, to)` (`to` its end): a `<` before
+ *  a letter, `!` or `/`, or a `<` that is its last character. -1 when none. */
+export function tag_cut(html: string, from: number, to: number): number {
+	for (let lt = html.indexOf('<', from); lt !== -1 && lt < to; lt = html.indexOf('<', lt + 1)) {
+		if (lt + 1 === to) return lt;
+		const c = html.charCodeAt(lt + 1) | 32;
+		if ((c >= 97 && c <= 122) || c === 33 || c === 47) return lt;
+	}
+	return -1;
 }
 
 /** The text of `html` as written, cut where the browser cuts it: each tag and comment, and each

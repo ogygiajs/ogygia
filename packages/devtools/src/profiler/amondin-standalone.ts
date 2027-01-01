@@ -1237,6 +1237,7 @@ export function standalone_beacon(): void {
 		const preload_misses: Visit[] = [];
 		let resources: Visit[] = [];
 		const refetched: Visit[] = [];
+		const refetched_total = { revalidated: 0, downloaded: 0, bytes: 0 };
 		const totals = new Map<
 			string,
 			{ type: string; count: number; transfer: number; size: number }
@@ -1317,12 +1318,7 @@ export function standalone_beacon(): void {
 				'';
 			const counted = new Set<string>();
 			for (const r of all) {
-				if (
-					refetched.length >= MAX_REFETCHED ||
-					counted.has(r.name) ||
-					!r.name.startsWith(origin) ||
-					!r.name.includes('/immutable/')
-				)
+				if (counted.has(r.name) || !r.name.startsWith(origin) || !r.name.includes('/immutable/'))
 					continue;
 				const body = r.encodedBodySize;
 				if (!(r.transferSize > 0)) continue;
@@ -1331,6 +1327,9 @@ export function standalone_beacon(): void {
 				else if (reload) how = 'downloaded';
 				else continue;
 				counted.add(r.name);
+				refetched_total[how] += 1;
+				if (how === 'downloaded') refetched_total.bytes += body;
+				if (refetched.length >= MAX_REFETCHED) continue;
 				const region = entry_of.get(r.name);
 				refetched.push({
 					url: r.name.slice(0, 500),
@@ -1440,7 +1439,7 @@ export function standalone_beacon(): void {
 			...(unsized ? { images_unsized: unsized } : {}),
 			...(forced.length ? { forced_layout: forced.slice() } : {}),
 			...(scroll_jank.length ? { scroll_jank: scroll_jank.slice() } : {}),
-			...(refetched.length ? { refetched } : {}),
+			...(refetched.length ? { refetched, refetched_total } : {}),
 			longtasks: longtasks.slice(),
 			...(longtasks_from_frames ? { longtasks_from: 'frames' } : {}),
 			firsts: firsts.slice(),

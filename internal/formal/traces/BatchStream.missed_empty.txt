@@ -1,0 +1,26 @@
+BatchStream, with the planted bug missed_empty: a part the batch did not carry answers its hole with an empty answer, instead of STALE (its own fetch)
+It breaks Answer.
+
+1. It starts.
+     wire = <<>>
+     cl = "sending"
+     w = <<"waiting", "waiting">>
+     why = "none"
+     shown = <<0, 0>>
+     quiet = FALSE
+     rd = <<"idle", "idle">>
+     rej = FALSE
+     sv = "none"
+     late = FALSE
+     part = <<"promised", "promised">>
+     got = <<0, 0>>
+     closed = FALSE
+2. Leaves.
+     cl: "sending"
+       -> "ended"
+     w: <<"waiting", "waiting">>
+       -> <<"html", "html">>
+     why: "none"
+       -> "abort"
+     part: <<"promised", "promised">>
+       -> <<"missed", "missed">>

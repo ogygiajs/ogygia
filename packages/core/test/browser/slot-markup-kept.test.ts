@@ -1,7 +1,7 @@
 // What each slot keeps to be rebuilt from: its markup as the server's markup reaches the page, before
 // any island in it wakes, never what the live DOM became (#2429, #2526).
 import { beforeAll, beforeEach, expect, inject, test } from 'vitest';
-import type { Component } from 'svelte';
+import { flushSync, mount, unmount, type Component } from 'svelte';
 import { from_b64 } from './b64.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
@@ -12,7 +12,9 @@ import { install_rules, note_mount, note_unmount, runtime_rules } from '../../sr
 import { SLOT_HTML } from '../../src/wire-markup.ts';
 import { morph_children } from '../../src/runtime/morph.ts';
 import { reconcile_body } from '../../src/runtime/reconcile.ts';
+import { revive_region_snippet } from '../../src/region-snippet.ts';
 import Counter from './fixtures/Counter.svelte';
+import RenderSnippet from './fixtures/RenderSnippet.svelte';
 
 install_rules(false);
 
@@ -141,20 +143,6 @@ test("a slot inside an island nested in the mounted one is that island's to keep
 	}
 });
 
-test('an island that mounted inside a slot before the slot kept its markup breaks the rule (#2526)', () => {
-	const host = region_of(
-		'<ogygia-slot data-og-slot="late"><ogygia-region entry="/inner"><p>x</p></ogygia-region></ogygia-slot>'
-	);
-	const inner = host.querySelector('ogygia-region')!;
-	note_mount(inner);
-	keep_slots(host);
-	try {
-		expect(slot_rule()).toEqual(['/inner mounted inside slot late before it kept its markup']);
-	} finally {
-		note_unmount(inner);
-	}
-});
-
 test('a slot a navigation keeps holds the next page’s markup to be rebuilt from, never the page it left (#2526)', () => {
 	const page = (text: string) =>
 		`<ogygia-region entry="./layout.js" wake="interaction" data-og-fp="0123456789abcdef"><ogygia-slot data-og-slot="og1"><p>${text}</p></ogygia-slot></ogygia-region>`;
@@ -185,4 +173,28 @@ test('a slot inside an island already awake, which a navigation does not enter, 
 	expect(document.querySelector('ogygia-slot')).toBe(slot);
 	expect(slot.innerHTML).toBe('<p>page A</p>');
 	expect(kept(slot)).toBe('<ogygia-slot data-og-slot="og1"><p>page A</p></ogygia-slot>');
+});
+
+test('a slot snippet re-created after its slot changed renders the markup the slot kept, every time', () => {
+	const r = region_of('<ogygia-slot data-og-slot="re"><p>server</p></ogygia-slot>');
+	keep_slots(r);
+	r.querySelector('p')!.textContent = 'woken';
+	const render = () => {
+		const target = document.createElement('div');
+		document.body.append(target);
+		const app = mount(RenderSnippet, {
+			target,
+			props: { s: revive_region_snippet({ m: 'slot', id: 're' }) }
+		});
+		flushSync();
+		return { target, app };
+	};
+	const first = render();
+	expect(first.target.innerHTML).toContain('<p>server</p>');
+	r.remove();
+	first.target.querySelector('p')!.textContent = 'woken again';
+	const second = render();
+	expect(second.target.innerHTML).toContain('<p>server</p>');
+	void unmount(first.app);
+	void unmount(second.app);
 });

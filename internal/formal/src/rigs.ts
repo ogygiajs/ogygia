@@ -10,9 +10,12 @@ import { MODELS, type Rig } from './models.ts';
 export interface Plan extends Graph {
 	readonly walks: number[][];
 	readonly bugs: readonly string[];
+	/** The constants its graph was drawn at: the rig's sizes, or a planted bug's own. */
+	readonly sizes: Readonly<Record<string, string>>;
 }
 
-/** `name`'s rig and `today`, its planted bugs, and the ones its rig cannot tell, by name. */
+/** `name`'s rig and `today`, its planted bugs, and the ones its rig cannot tell (`unseen`, and those
+ *  `today` hides), by name. */
 export function rig_of(name: string): {
 	rig: Rig;
 	today: string[];
@@ -25,16 +28,18 @@ export function rig_of(name: string): {
 		rig: model.rig,
 		today: model.today.map((t) => t.bug),
 		planted: model.bugs.map((b) => b.name),
-		unseen: Object.keys(model.rig.unseen)
+		unseen: [...Object.keys(model.rig.unseen), ...Object.keys(model.rig.hidden ?? {})]
 	};
 }
 
-/** What a rig walks: the graph of its design at its sizes with the model's `today` planted, and
- *  the walks that take every step of it. */
-export function rig_plan(name: string): Plan {
+/** What a rig walks: the graph of its design at its sizes (or `sizes`, for a rig that walks a
+ *  second shape too) with the model's `today` planted, and the walks that take every pair of its
+ *  steps one right after the other. */
+export function rig_plan(name: string, sizes?: Readonly<Record<string, string>>): Plan {
 	const { rig, today } = rig_of(name);
-	const g = DRAWN.graph(name, rig.sizes, today);
-	return { ...g, walks: walks(g, rig.rests), bugs: today };
+	const at = sizes ?? rig.sizes;
+	const g = DRAWN.graph(name, at, today);
+	return { ...g, walks: walks(g, rig.rests), bugs: today, sizes: at };
 }
 
 /** The design without the bug (`today` planted) at some sizes: its graph, each state's key, and
@@ -134,7 +139,7 @@ export function rig_bug_plan(name: string, bug: string): Plan {
 	const sizes = { ...rig.sizes, ...rig.bug_sizes?.[bug] };
 	const planted = [...today, bug];
 	const f = forked(name, rig, sizes, planted, DRAWN.clean(name, sizes, today));
-	return { ...trim(f.g, f.walks), bugs: planted };
+	return { ...trim(f.g, f.walks), bugs: planted, sizes };
 }
 
 /**
@@ -163,8 +168,43 @@ export function rig_clean_plans(name: string, bugs: readonly string[] = told(nam
 		const forks = new Set<string>();
 		for (const bug of bugs)
 			for (const k of forked(name, rig, sizes, [...today, bug], clean).forks) forks.add(k);
-		return { ...from_forks(rig, clean, forks), bugs: today };
+		return { ...from_forks(rig, clean, forks), bugs: today, sizes };
 	});
+}
+
+/** Part `<i>/<n>` of a run, checked. */
+function part_of(part: string): [i: number, n: number] {
+	const [i, n] = part.split('/').map(Number) as [number, number];
+	if (!Number.isInteger(i) || !Number.isInteger(n) || i < 1 || i > n)
+		throw new Error(`formal: ${part} is no part of a run (<i>/<n>, 1 <= i <= n)`);
+	return [i, n];
+}
+
+/*
+ * A long rig's forks run in parts (e2e.yml's `formal-rig`, `OGYGIA_FORMAL_RIG_SHARD`), the parts
+ * together taking each walk. Where the time goes decides the cut: a rig whose parts spend it
+ * drawing the planted bugs' graphs takes a share of the bugs (`told_in_part`), so each part draws
+ * only its own; one whose parts spend it walking, where one bug's forks can be most of the walks,
+ * takes a share of the walks (`in_part`).
+ */
+
+/** The planted bugs whose forks part `<i>/<n>` walks: every `n`th of those `name`'s rig tells. */
+export function told_in_part(name: string, part: string): string[] {
+	const [i, n] = part_of(part);
+	return told(name).filter((_, j) => j % n === i - 1);
+}
+
+/** `plans` cut to part `<i>/<n>`: every `n`th of their walks, counted across them all (each walk
+ *  starts from the design's start). */
+export function in_part<P extends { readonly walks: number[][] }>(
+	plans: readonly P[],
+	part: string
+): P[] {
+	const [i, n] = part_of(part);
+	let at = 0;
+	return plans
+		.map((plan) => ({ ...plan, walks: plan.walks.filter(() => at++ % n === i - 1) }))
+		.filter((plan) => plan.walks.length > 0);
 }
 
 /** `g` cut down to what `walks` go through (a browser command sends it whole): its states, and no

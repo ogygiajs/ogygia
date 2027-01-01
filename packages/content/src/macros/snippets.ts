@@ -1,6 +1,6 @@
 /**
  * `import.meta.og.code(…)` and `.md(…)` as plugin macros: each call baked through the app's markdown
- * config (Shiki fences, remark/rehype plugins) and inlined as a static region. The `content()` plugin
+ * config (highlighted fences, parse plugins) and inlined as a static region. The `content()` plugin
  * registers these in a build.
  */
 import type { MarkdownOptions } from '../markdown/index.ts';
@@ -40,7 +40,9 @@ export function snippet_macros(config: () => MarkdownOptions | null | undefined)
 			m.markupExts,
 			async (call) => {
 				if (call.kind === 'md') return render_markdown(cfg, call.source);
-				return (await render_snippet(cfg, call.source, call.lang, call.meta, env_for(cfg))).html;
+				const place = { file: m.id, line: call.line, column: call.column };
+				return (await render_snippet(cfg, call.source, call.lang, call.meta, place, env_for(cfg)))
+					.html;
 			},
 			(src) => {
 				const r = m.regions(src);

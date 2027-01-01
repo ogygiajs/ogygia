@@ -1,4 +1,3 @@
-import { createRun } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { element_address, resolve_address } from './interaction.ts';
 import { OGYGIA_NO_KEEP } from '../wire-markup.ts';
@@ -20,9 +19,10 @@ type FieldRec = {
 
 const store = lru<string, FieldRec[]>({ name: 'form continuity', max: MAX_PAGES });
 
-const RESTORE_WINDOW_MS = 5000;
+/** How long a page's restore window stays open for islands still waking. */
+export const RESTORE_WINDOW_MS = 5000;
 
-const restore_window = createRun(
+const restore_window = $machine.$run(
 	$machine<{ idle: {}; open: {} }>()({
 		name: 'form-restore',
 		initial: 'idle',
@@ -32,7 +32,7 @@ const restore_window = createRun(
 );
 
 function close_restore(): void {
-	if (restore_window.kind === 'open') restore_window.go('idle');
+	if (restore_window.$kind === 'open') restore_window.$go('idle');
 }
 
 const KEPT_KINDS =
@@ -57,19 +57,24 @@ function selection_changed(s: HTMLSelectElement): boolean {
 	return false;
 }
 
-function changed_kept(f: Field): Kept | null {
-	if (f.tagName === 'SELECT') {
-		const s = f as HTMLSelectElement;
-		if (!selection_changed(s)) return null;
-		const values: string[] = [];
-		for (const o of s.selectedOptions) values.push(o.value);
-		return values;
-	}
+function now(f: Field): Kept {
+	if (f.tagName === 'SELECT')
+		return [...(f as HTMLSelectElement).selectedOptions].map((o) => o.value);
 	const box = f as HTMLInputElement;
-	if (box.type === 'checkbox' || box.type === 'radio')
-		return box.checked === box.defaultChecked ? null : box.checked;
-	return box.value === box.defaultValue ? null : box.value;
+	return box.type === 'checkbox' || box.type === 'radio' ? box.checked : box.value;
 }
+
+function changed_kept(f: Field): Kept | null {
+	const box = f as HTMLInputElement;
+	let changed: boolean;
+	if (f.tagName === 'SELECT') changed = selection_changed(f as HTMLSelectElement);
+	else if (box.type === 'checkbox' || box.type === 'radio')
+		changed = box.checked !== box.defaultChecked;
+	else changed = box.value !== box.defaultValue;
+	return changed ? now(f) : null;
+}
+
+const written = new WeakMap<Field, string>();
 
 function give_back(f: Field, kept: Kept): boolean {
 	let changed = false;
@@ -88,6 +93,7 @@ function give_back(f: Field, kept: Kept): boolean {
 		f.value = kept;
 		changed = true;
 	}
+	written.set(f, JSON.stringify(now(f)));
 	return changed;
 }
 
@@ -154,23 +160,37 @@ export function snapshot_forms(root: ParentNode, page: string): void {
 	}
 }
 
+const touched = (f: Field): boolean =>
+	(f.type === 'radio' && f.name
+		? [
+				...(f.getRootNode() as ParentNode).querySelectorAll<Field>(
+					`[type=radio][name="${CSS.escape(f.name)}"]`
+				)
+			]
+		: [f]
+	).some(
+		(g) =>
+			g.form === f.form &&
+			(written.has(g) ? written.get(g) !== JSON.stringify(now(g)) : changed_kept(g) !== null)
+	);
+
 function apply_region(region: Element, name: string, recs: FieldRec[]): void {
+	const back: [Field, Kept][] = [];
 	for (const r of recs) {
-		if (r.region !== name) continue;
-		const el = resolve_address(region, r.addr);
-		const f = el as Field | null;
-		if (!f || kind_of(f) !== r.kind || !keepable(f, r.kind)) continue;
-		if (give_back(f, r.kept)) {
-			f.dispatchEvent(new Event('input', { bubbles: true }));
-			f.dispatchEvent(new Event('change', { bubbles: true }));
-		}
+		const f = r.region === name ? (resolve_address(region, r.addr) as Field | null) : null;
+		if (f && kind_of(f) === r.kind && keepable(f, r.kind) && !touched(f)) back.push([f, r.kept]);
 	}
+	for (const [f, kept] of back)
+		if (give_back(f, kept))
+			for (const type of ['input', 'change']) f.dispatchEvent(new Event(type, { bubbles: true }));
 }
 
 /**
  * Arm restoration for `page` (the document key of the page now on screen, where the navigation
  * landed) on the freshly-connected page. Restores already-hydrated islands immediately and hooks
  * `ogygia:hydrated` for those still waking, until the page is left or its restore window closes.
+ * A field the visitor already changed from what the server sent keeps what they typed.
+ * A radio keeps the visitor's pick when any radio of its group was changed.
  */
 export function arm_form_restore(page: string): void {
 	close_restore();
@@ -190,7 +210,7 @@ export function arm_form_restore(page: string): void {
 		if (name !== undefined) apply_region(region, name, recs);
 	};
 	const on_answer = () => (names = read_names());
-	restore_window.go('open');
+	restore_window.$go('open');
 	const open = restore_window.visit();
 	open.listen(document, 'ogygia:hydrated', on_hydrated, true);
 	open.listen(document, 'ogygia:server', on_answer, true);

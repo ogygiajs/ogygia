@@ -94,6 +94,10 @@
 			"svelte": "./dist/internal-reconcile.js",
 			"default": "./dist/internal-reconcile.js"
 		},
+		"./internal/edge-key": {
+			"types": "./dist/internal-edge-key.d.ts",
+			"default": "./dist/internal-edge-key.js"
+		},
 		"./server": {
 			"types": "./dist/hooks.d.ts",
 			"default": "./dist/hooks.js"
@@ -117,6 +121,10 @@
 		"./plugin/client": {
 			"types": "./dist/plugin/client.d.ts",
 			"default": "./dist/plugin/client.js"
+		},
+		"./edge-cookie": {
+			"types": "./dist/edge-cookie.d.ts",
+			"default": "./dist/edge-cookie.js"
 		},
 		"./events": {
 			"types": "./dist/events/index.d.ts",
@@ -191,6 +199,10 @@
 				"svelte": "./dist/internal-reconcile.js",
 				"default": "./dist/internal-reconcile.js"
 			},
+			"./internal/edge-key": {
+				"types": "./dist/internal-edge-key.d.ts",
+				"default": "./dist/internal-edge-key.js"
+			},
 			"./server": {
 				"types": "./dist/hooks.d.ts",
 				"default": "./dist/hooks.js"
@@ -215,6 +227,10 @@
 				"types": "./dist/plugin/client.d.ts",
 				"default": "./dist/plugin/client.js"
 			},
+			"./edge-cookie": {
+				"types": "./dist/edge-cookie.d.ts",
+				"default": "./dist/edge-cookie.js"
+			},
 			"./events": {
 				"types": "./dist/events/index.d.ts",
 				"default": "./dist/events/index.js"
@@ -231,7 +247,7 @@
 		"test:node": "vitest run --project node",
 		"test:browser": "vitest run --project 'browser*'",
 		"e2e": "node scripts/region-grid.ts",
-		"check": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.check.json --fail-on-warnings && tsc -p test && vitest run",
+		"check": "tsrs --noEmit && svelte-check --tsconfig ./tsconfig.check.json --fail-on-warnings && tsrs -p test && vitest run",
 		"prepublishOnly": "pnpm run build && pnpm run verify:package",
 		"verify:package": "node scripts/verify-package.ts"
 	},
@@ -247,7 +263,6 @@
 		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"@types/node": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
 		"happy-dom": "catalog:sim",
@@ -258,6 +273,7 @@
 		"svelte-check": "catalog:",
 		"svelte2tsx": "catalog:",
 		"tsdown": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"valibot": "catalog:",
 		"vite": "catalog:",

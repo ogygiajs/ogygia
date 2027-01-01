@@ -76,14 +76,14 @@ An island can read the same result from `page.form` in `$app/state`, with no pro
 
 ## Return values {#returns}
 
-| The action                    | The answer                                                                                            |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
-| returns data                  | The page renders with `form` set to that data, status 200.                                            |
-| returns nothing               | The page renders with no `form`, status 200.                                                          |
-| returns `fail(status, data)`  | The page renders with `form` set to `data`, and the response has `status`.                            |
-| throws `redirect(status, to)` | A redirect to `to`. Use 303 after a post.                                                             |
-| throws `error(status, msg)`   | The nearest [error page](/docs/router/errors#error-pages) renders, inside its layouts, with `status`. |
-| returns a `Response`          | That response is sent as it is; nothing renders.                                                      |
+| The action | The answer |
+| --- | --- |
+| returns data | The page renders with `form` set to that data, status 200. |
+| returns nothing | The page renders with no `form`, status 200. |
+| returns `fail(status, data)` | The page renders with `form` set to `data`, and the response has `status`. |
+| throws `redirect(status, to)` | A redirect to `to`. Use 303 after a post. |
+| throws `error(status, msg)` | The nearest [error page](/docs/router/errors#error-pages) renders, inside its layouts, with `status`. |
+| returns a `Response` | That response is sent as it is; nothing renders. |
 
 `fail()` is returned, not thrown, as in Kit. A thrown `fail()` isn't treated as a failure: the request answers with its data as JSON.
 

@@ -15,10 +15,10 @@ ogygia restores an element when it sits in markup Svelte owns (an island, or the
 
 Render a restored element in "scoped" form, with these additions:
 
-- **`<slot>` wrappers.** Where the component would show the host's children, wrap them in a real `<slot>` element. Outside a shadow root a `<slot>` renders as if it weren't there, so the page paints exactly like your scoped render.
-- **`og-shadow="key …"`** names the sheets for the host's root (see [Stylesheets](/docs/rewrite/elements#stylesheets)).
-- **`og-keep="attr …"`** (optional) lists attributes you added that must survive the restore. A kept attribute must stay true of the live element, since a hole answer copies attributes onto live elements.
-- **`og-handoff="adopt"` or `"replace"`** (optional) says how the restored root is handed to the component. See [Handoff](#handoff).
+- *`<slot>` wrappers.* Where the component would show the host's children, wrap them in a real `<slot>` element. Outside a shadow root a `<slot>` renders as if it weren't there, so the page paints exactly like your scoped render.
+- *`og-shadow="key …"`* names the sheets for the host's root (see [Stylesheets](/docs/rewrite/elements#stylesheets)).
+- *`og-keep="attr …"`* (optional) lists attributes you added that must survive the restore. A kept attribute must stay true of the live element, since a hole answer copies attributes onto live elements.
+- *`og-handoff="adopt"` or `"replace"`* (optional) says how the restored root is handed to the component. See [Handoff](#handoff).
 
 An `og-h` element without `og-shadow` is left exactly as Svelte wrote it, and its `og-keep` and `og-handoff` are taken off too. Every other `og-*` mark is ogygia's: carry it along wherever you move a node, and don't put a marker of your own between an ogygia mark comment and its node.
 
@@ -65,8 +65,8 @@ So code that hooks `attachShadow` sees only the roots ogygia makes with `attachS
 
 Most component libraries look for a root before they make one (`this.shadowRoot ?? this.attachShadow(…)`). They find the restored root, with the server's tree in it, and render into it. The plan's `og-handoff` says what happens to the server's tree then:
 
-- **`adopt`** (the default, or no attribute): it stays. The component hydrates it or keeps it. A component that renders next to whatever its root holds shows it twice.
-- **`replace`**: it's a placeholder. The first time the component writes into the root once it's upgraded, ogygia removes the nodes it moved in from your render that are still directly in the root. A component that wraps or moves them keeps them. This runs in a mutation observer's callback, in the microtask after the write, so before paint. The sheets stay, and so does anything else added to the root.
+- *`adopt`* (the default, or no attribute): it stays. The component hydrates it or keeps it. A component that renders next to whatever its root holds shows it twice.
+- *`replace`*: it's a placeholder. The first time the component writes into the root once it's upgraded, ogygia removes the nodes it moved in from your render that are still directly in the root. A component that wraps or moves them keeps them. This runs in a mutation observer's callback, in the microtask after the write, so before paint. The sheets stay, and so does anything else added to the root.
 
 In the example, a card whose library renders next to what its root holds asks for `replace`.
 
@@ -139,7 +139,7 @@ The document's own elements are restored while the page parses, before any modul
 
 Four things can still go wrong in the browser. Each is said once per page and element name (or sheet key, or handoff value):
 
-- **A component runtime upgrades the element first.** Then the element already has its own shadow root. ogygia keeps that root, puts the light DOM back into Svelte's form and drops the server's rendered copy ([`restore_late`](/e/restore_late)). Until the component renders, that part of the page is empty. Load the component runtime after the page, so the restore reaches the element first.
-- **The element can't have a shadow root.** Its name isn't a valid custom element name, or it's a built-in element. It keeps the server markup with ogygia's marks taken off ([`restore_host_invalid`](/e/restore_host_invalid)). This can happen when a sanitizer lets `og-*` attributes through on markup you didn't render.
-- **A sheet is missing.** The element names a key in `og-shadow` that the page carries no sheet for, so its root goes without it ([`restore_sheet_missing`](/e/restore_sheet_missing)).
-- **The handoff value is unknown.** `og-handoff` is neither `adopt` nor `replace`, so the element is handed off as `adopt` ([`restore_handoff_unknown`](/e/restore_handoff_unknown)).
+- *A component runtime upgrades the element first.* Then the element already has its own shadow root. ogygia keeps that root, puts the light DOM back into Svelte's form and drops the server's rendered copy ([`restore_late`](/e/restore_late)). Until the component renders, that part of the page is empty. Load the component runtime after the page, so the restore reaches the element first.
+- *The element can't have a shadow root.* Its name isn't a valid custom element name, or it's a built-in element. It keeps the server markup with ogygia's marks taken off ([`restore_host_invalid`](/e/restore_host_invalid)). This can happen when a sanitizer lets `og-*` attributes through on markup you didn't render.
+- *A sheet is missing.* The element names a key in `og-shadow` that the page carries no sheet for, so its root goes without it ([`restore_sheet_missing`](/e/restore_sheet_missing)).
+- *The handoff value is unknown.* `og-handoff` is neither `adopt` nor `replace`, so the element is handed off as `adopt` ([`restore_handoff_unknown`](/e/restore_handoff_unknown)).

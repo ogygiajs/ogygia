@@ -13,65 +13,51 @@ import type {
 import { bootDev } from '../../src/runtime/full.ts';
 import { region_now } from '../../src/runtime/rules.ts';
 import { give_turn, hold_turns, turn_loading, turn_waiting } from '../../src/runtime/schedule.ts';
-import { rig_gate, rig_on_call, type AppCode } from './fixtures/rig-hooks.ts';
-
-declare module 'vitest' {
-	interface ProvidedContext {
-		formal_rig_shard: string;
-	}
-}
-
-type State = Record<string, unknown>;
-export interface Plan {
-	states: State[];
-	init: number[];
-	edges: Array<[number, number]>;
-	walks: number[][];
-	bugs: string[];
-}
+import { give_slot, hold_slots, slots_of } from '../../src/runtime/load-scheduler.ts';
+import { rig_arrival, rig_gate, rig_on_call, type AppCode } from './fixtures/rig-hooks.ts';
+import { say_took, tick, told_here as told_of, type Plan, type State } from './formal-rig-plans.ts';
 
 declare module 'vitest/browser' {
 	interface BrowserCommands {
-		formal_rig: (name: string, bug?: string) => Promise<Plan>;
-		formal_rig_clean: (name: string, bugs: string[]) => Promise<Plan[]>;
-		formal_rig_bugs: (
-			name: string
-		) => Promise<{ planted: string[]; today: string[]; unseen: string[] }>;
-		formal_rig_say: (line: string) => Promise<void>;
+		formal_rig_requested: (name: string) => Promise<boolean>;
 	}
 }
 
 export const NAME = 'RegionWake';
 /** Each lifetime's island entry, by its gate's name: a module of its own, served as written
  *  (vitest.config.ts `formal_rig_entries`). */
-const entry_of = (gate: string): string => `/@formal-rig/${gate}.js`;
+const ENTRIES = '/@formal-rig/';
+const entry_of = (gate: string): string => `${ENTRIES}${gate}.js`;
 /** How long a step may take to settle as the design does (a step that settles waits only until it
- *  does). */
-const SETTLE_MS = 5000;
-/** This run's part of the long walks, `<i>/<n>` (e2e.yml `formal-rig` runs them in parts). */
-const [SHARD, SHARDS] = inject('formal_rig_shard').split('/').map(Number) as [number, number];
-/** The planted bugs this run's part tells (neither in `today` nor ones the rig cannot tell): every
- *  `SHARDS`th, so a part's two long files draw the same bugs' graphs, once. */
-export async function told_here(): Promise<string[]> {
-	const { planted, today, unseen } = await commands.formal_rig_bugs(NAME);
-	return planted
-		.filter((bug) => !today.includes(bug) && !unseen.includes(bug))
-		.filter((_, i) => i % SHARDS === SHARD - 1);
+ *  does). It times the runtime's own work, never a load of island code on its way ({@link settle}):
+ *  the design does not model a download, which a busy runner's dev server can take seconds over. */
+export const SETTLE_MS = 5000;
+/** How long an entry the runtime asked for may take to arrive (it and every module it imports
+ *  downloaded): a busy runner's dev server can take seconds over a module it transforms the first
+ *  time. Past it, the download, or the runtime's import, is lost. */
+const ARRIVE_MS = 120_000;
+/** Each gate whose entry the rig watches, and whether it arrived (`rig_arrival`: its download is
+ *  over). */
+const ARRIVALS = new Map<string, boolean>();
+
+/** Whether the entry `gate` arrived, watched from the first time this asks. */
+function arrived_yet(gate: string): boolean {
+	if (!ARRIVALS.has(gate)) {
+		ARRIVALS.set(gate, false);
+		void rig_arrival(gate).promise.then(() => ARRIVALS.set(gate, true));
+	}
+	return ARRIVALS.get(gate)!;
 }
+/** The planted bugs this run's part tells. */
+export const told_here = (): Promise<string[]> => told_of(NAME);
+export type { Plan };
 /** This page's own prefix to its walks' entries, so two rig files in one run never share one. */
 const PAGE = crypto.randomUUID().slice(0, 8);
 const QUIET_TICKS = 8;
 /** A failed wake's codes, and a failed re-render's: each said once, with its entry. */
 const SAID = ['island_hydrate_failed', 'island_load_failed'];
 const RERENDER = ['region_rerender_failed'];
-const channel = new MessageChannel();
-const ticks: Array<() => void> = [];
-channel.port1.onmessage = () => ticks.shift()?.();
-export const tick = (): Promise<void> =>
-	new Promise<void>((r) => {
-		ticks.push(r);
-		channel.port2.postMessage(null);
-	});
+export { tick };
 
 type Broken = Array<{ code: string; detail: string }>;
 export const rules = (): Broken =>
@@ -179,7 +165,9 @@ const REALMS = [
  *  wake ends with no live island or its teardown ends it); `hooked`: the region's mounts told less
  *  its unmounts told, over every lifetime, the design's own `hooked`. `markup`: what the region
  *  holds, the design's `markup` ({@link markup_of}); a region not yet on the page holds nothing
- *  (`gone`). */
+ *  (`gone`). `slots` and `places`, once the code has settled: how many of each lifetime's slots
+ *  wait in the downloads line (its wake's, or one its ended lifetime left there), and how many
+ *  places of the line it holds (from its slot's start until it gives it back). */
 type Seen = {
 	dom: string;
 	life: string;
@@ -187,6 +175,8 @@ type Seen = {
 	app: boolean;
 	queued: boolean;
 	loading?: boolean;
+	slots?: number[];
+	places?: number[];
 	visit: number;
 	ends: number[];
 	mounts: number[];
@@ -255,7 +245,9 @@ class Region {
 		this.mounted = zeros();
 		this.unmounted = zeros();
 		this.el.setAttribute('wake', 'interaction');
-		this.el.addEventListener('ogygia:hydrated', () => void this.woke[this.visit - 1]!++);
+		this.el.addEventListener('ogygia:hydrated', () => {
+			this.woke[this.visit - 1]!++;
+		});
 	}
 
 	gate(v: number): string {
@@ -278,7 +270,13 @@ class Region {
 			wake: now?.wake ?? 'cold',
 			app: now?.live ?? false,
 			queued: turn_waiting(this.el),
-			...(settled ? { loading: turn_loading(this.el) } : {}),
+			...(settled
+				? {
+						loading: turn_loading(this.el),
+						slots: entries.map((entry) => slots_of(entry).waiting),
+						places: entries.map((entry) => slots_of(entry).out)
+					}
+				: {}),
 			visit: this.visit,
 			ends: [...this.ends],
 			mounts: [...this.mounts],
@@ -326,6 +324,15 @@ class Region {
 
 const field = (st: State, v: string, r: string) => (st[v] as Record<string, unknown>)[r];
 const call_of = (st: State) => st.call as Call;
+/** The lifetimes of `r` whose island code is on its way in the design's state `st`: its run's, as
+ *  it asks for that code or waits for it (`asking`, `loading`), and each lifetime that ended with
+ *  its load out (`late`: its slot handed back, its code still to land). */
+const on_its_way = (st: State, r: string): number[] => [
+	...(field(st, 'late', r) as number[]),
+	...(['asking', 'loading'].includes(field(st, 'run', r) as string)
+		? [field(st, 'run_of', r) as number]
+		: [])
+];
 
 /** What the design's steps along `path` mean for each region, after each state, as the rig
  *  compares it (the hooks by the plugin docs' table, internal/notes/FORMAL.md):
@@ -431,6 +438,9 @@ function along(plan: Plan, path: number[], names: string[], visits: number) {
 /** The design's state of `r`, as the rig compares it. */
 function wanted(s: State, at: Along, r: string, settled: boolean): Seen {
 	const run = field(s, 'run', r) as string;
+	const run_of = field(s, 'run_of', r) as number;
+	const late_slot = field(s, 'late_slot', r) as number[];
+	const places = field(s, 'places', r) as number[];
 	const said = field(s, 'said', r) as string[];
 	return {
 		dom: field(s, 'dom', r) as string,
@@ -438,7 +448,16 @@ function wanted(s: State, at: Along, r: string, settled: boolean): Seen {
 		wake: field(s, 'wake', r) as string,
 		app: field(s, 'app', r) as boolean,
 		queued: run === 'queued',
-		...(settled ? { loading: ['loading', 'landed', 'broke', 'queued'].includes(run) } : {}),
+		...(settled
+			? {
+					loading: ['loading', 'landed', 'broke', 'queued'].includes(run),
+					slots: said.map(
+						(_, v) =>
+							(run === 'slot' && run_of === v + 1 ? 1 : 0) + (late_slot.includes(v + 1) ? 1 : 0)
+					),
+					places: said.map((_, v) => (places.includes(v + 1) ? 1 : 0))
+				}
+			: {}),
 		visit: field(s, 'visit', r) as number,
 		ends: field(s, 'ends', r) as number[],
 		mounts: field(s, 'mounts', r) as number[],
@@ -494,6 +513,7 @@ type Step =
 	| { kind: 'app'; run: () => void }
 	| { kind: 'lands'; r: string; v: number }
 	| { kind: 'turn'; r: string; v: number }
+	| { kind: 'slot'; r: string; v: number }
 	| { kind: 'starts'; code: AppCode; r: string; v: number; n: number }
 	| { kind: 'again' }
 	| { kind: 'returns'; ok: boolean }
@@ -519,6 +539,15 @@ function step_of(s: State, t: State, regions: Map<string, Region>): Step {
 		return { kind: 'returns', ok };
 	}
 	const names = [...regions.keys()];
+	for (const r of names) {
+		const left = (field(s, 'late_slot', r) as number[]).filter(
+			(v) => !(field(t, 'late_slot', r) as number[]).includes(v)
+		);
+		if (left.length > 0 && a.kind === 'none' && b.kind === 'none')
+			return { kind: 'slot', r, v: left[0]! };
+		if (field(s, 'run', r) === 'slot' && field(t, 'run', r) === 'asking')
+			return { kind: 'slot', r, v: field(s, 'run_of', r) as number };
+	}
 	const moved = names.filter((r) => field(s, 'dom', r) !== field(t, 'dom', r));
 	if (moved.length > 0)
 		return {
@@ -587,6 +616,11 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		return null;
 	};
 	const label = (i: number) => `walk ${w}, step ${i} (${describe(S(i - 1), S(i))})`;
+	/** Whether island code on its way in the design's state `st` has not arrived. Only a state the
+	 *  code was found in: a planted bug's design can have a load on its way that the code rightly
+	 *  never started, and waiting on that would hold the walk {@link ARRIVE_MS}. */
+	const loading = (st: State) => () =>
+		[...regions].some(([r, region]) => on_its_way(st, r).some((v) => !arrived_yet(region.gate(v))));
 	const at = marks();
 	const first_found: { d: string | null } = { d: null };
 	const note = (d: string | null) => {
@@ -617,7 +651,11 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 			note(differs(step.to, step.label, false));
 		}
 		if (run.throws) throw new Error(`${THROWN} (${run.label})`);
-		return code === 'mount' ? () => void region.unmounts[run.of.v - 1]!++ : undefined;
+		return code === 'mount'
+			? () => {
+					region.unmounts[run.of.v - 1]!++;
+				}
+			: undefined;
 	});
 	try {
 		let i = 1;
@@ -675,15 +713,20 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 				act.run();
 				note(differs(i, label(i), false));
 			} else if (act.kind === 'lands') {
-				const region = regions.get(act.r)!;
-				rig_gate(region.gate(act.v)).resolve();
+				const gate = regions.get(act.r)!.gate(act.v);
+				if (!(await asked(gate, settle(loading(S(i - 1))))))
+					return `${label(i)}: the runtime never asked for the island's code ${entry_of(gate)} in ${SETTLE_MS / 1000} s`;
+				if (!(await arrived(gate)))
+					return `${label(i)}: the island's code ${entry_of(gate)} was asked for but never arrived in ${ARRIVE_MS / 1000} s (lost in its download)`;
+				rig_gate(gate).resolve();
 			} else if (act.kind === 'turn') give_turn(regions.get(act.r)!.el);
+			else if (act.kind === 'slot') give_slot(entry_of(regions.get(act.r)!.gate(act.v)));
 			else throw new Error(`formal rig: ${label(i)} is no step the rig takes`);
 			await tick();
-			const until = performance.now() + SETTLE_MS;
+			const out_of_time = settle(loading(S(i - 1)));
 			for (;;) {
 				const d = found() ?? stray(at) ?? differs(end, label(end), true);
-				if ((d === null && runs.length === 0) || found() !== null || performance.now() > until) {
+				if ((d === null && runs.length === 0) || found() !== null || out_of_time()) {
 					if (found() !== null) return found();
 					if (runs.length > 0)
 						return `${runs[0]!.label}: the code never ran the app's ${runs[0]!.kind} code (said meanwhile: ${errors
@@ -708,6 +751,44 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		stop();
 		rig_on_call(null);
 		walking.clear();
+	}
+}
+
+/** A wait's clock, timed by the rig's own state: it is out of time once {@link SETTLE_MS} passed
+ *  with no island code on its way (`loading`), counting only time it was quiet both before and
+ *  after; or, island code on its way that never arrives, at {@link ARRIVE_MS}. */
+function settle(loading: () => boolean): () => boolean {
+	const start = performance.now();
+	let last = start;
+	let was = loading();
+	let quiet = 0;
+	return () => {
+		const now = performance.now();
+		const is = loading();
+		if (!was && !is) quiet += now - last;
+		last = now;
+		was = is;
+		return quiet > SETTLE_MS || now - start > ARRIVE_MS;
+	};
+}
+
+/** Whether the page asked the rig's server for the entry `gate` before `out_of_time`. */
+async function asked(gate: string, out_of_time: () => boolean): Promise<boolean> {
+	while (!(await commands.formal_rig_requested(gate))) {
+		if (out_of_time()) return false;
+		await new Promise((r) => setTimeout(r, 20));
+	}
+	return true;
+}
+
+/** Whether the entry `gate` arrived within {@link ARRIVE_MS}. */
+async function arrived(gate: string): Promise<boolean> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<false>((r) => (timer = setTimeout(() => r(false), ARRIVE_MS)));
+	try {
+		return await Promise.race([rig_arrival(gate).promise.then(() => true as const), late]);
+	} finally {
+		clearTimeout(timer);
 	}
 }
 
@@ -740,18 +821,11 @@ export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[
 	return out;
 }
 
-/** One line on the run's output: how long `took`'s walks took. */
-async function say_took(took: number[]): Promise<void> {
-	if (took.length === 0) return;
-	const mean = (xs: number[]) => (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1);
-	const total = took.reduce((a, b) => a + b, 0);
-	await commands.formal_rig_say(
-		`formal rig: ${took.length} walks in ${(total / 1000).toFixed(1)} s: ${mean(took)} ms a walk, the slowest ${Math.max(...took).toFixed(0)} ms; the first hundred ${mean(took.slice(0, 100))} ms, the last ${mean(took.slice(-100))} ms`
-	);
-}
-
-/** Hears the console and the window, holds the drain's turns, and boots the runtime. */
-export function rig_setup(): void {
+/** Loads the runtime's hydrate code (a wake waits on it, and a dev server's first load of it can
+ *  be slow), hears the console and the window, holds the drain's turns and the downloads line's
+ *  slots, and boots the runtime. */
+export async function rig_setup(): Promise<void> {
+	await import('../../src/runtime/hydrate-core.ts');
 	addEventListener('error', (e) => {
 		uncaught.push(e.error ?? e.message);
 		e.preventDefault();
@@ -763,11 +837,13 @@ export function rig_setup(): void {
 	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => hears(args));
 	vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => void warnings.push(args));
 	hold_turns(true);
+	hold_slots((label) => label?.startsWith(ENTRIES) === true);
 	subscribe_realms(REALMS);
 	bootDev(REALMS);
 }
 
 export function rig_teardown(): void {
 	hold_turns(false);
+	hold_slots(null);
 	vi.restoreAllMocks();
 }

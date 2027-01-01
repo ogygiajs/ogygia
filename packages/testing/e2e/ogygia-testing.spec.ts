@@ -104,7 +104,11 @@ test('page() and hydration(): the planted problems, as a test sees them', async 
 	expect(message).toContain('Clock: changed');
 	expect(hyd).toHydrateCleanly({ allow: ['failed', 'changed', 'healed'] });
 	expect(load).toMeetBudget({ fcp: 10_000 });
-	expect(checkBudget(load, { longTaskMs: 0 })[0].ok).toBe(false);
+	// @why Firefox has no long-task entries, and its frame-gap stand-in can find none on a fast runner, so the over-budget line is the planted Heavy island's wake (test: ogygia-testing e2e › page() and hydration())
+	expect(checkBudget(load, { islandWakeMs: 0 })[0]).toMatchObject({
+		key: 'islandWakeMs',
+		ok: false
+	});
 });
 
 test('record(): a session of clicks, with the server split of the request one made', async ({
@@ -140,9 +144,11 @@ test('record(): a session of clicks, with the server split of the request one ma
 	expect(server?.message).toContain('/hell/api/session');
 	expect(session).toMeetBudget({ errors: 0 });
 	expect(() => expect(session).toHaveNoFindings({ severity: 'warn' })).toThrow(/slow-interaction/);
+	// server-time is asserted above (it exists, names the upstream); its severity is wall time the
+	// fixture's 450 ms call can push over the 500 ms warn line on a busy runner, so it is not graded here
 	expect(session).toHaveNoFindings({
 		severity: 'warn',
-		ignore: ['slow-interaction', 'long-tasks']
+		ignore: ['slow-interaction', 'long-tasks', 'server-time']
 	});
 	expect(session.timeline.length).toBeGreaterThan(0);
 });

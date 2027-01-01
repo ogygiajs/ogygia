@@ -1,0 +1,51 @@
+RenderCache, with the planted bug keeps_personal_anon: a render that read the visitor (a cookie, a flag) under a key with no session is kept, so the next visitor with no session gets that variant
+It breaks KeptOnlyNamed.
+
+1. It starts.
+     how = <<"none", "none", "none">>
+     what = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     asked = 0
+     told = <<<<>>, <<>>, <<>>>>
+     flight = ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+     kept = ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+     st = <<"idle", "idle", "idle">>
+     waits = <<0, 0, 0>>
+     got = <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run = <<"none", "none", "none">>
+     key = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     order = <<>>
+     dyn = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
+2. Asks.
+     asked: 0
+       -> 1
+     flight: ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+       -> ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 1)
+     st: <<"idle", "idle", "idle">>
+       -> <<"waiting", "idle", "idle">>
+     waits: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<"none", "none", "none">>
+       -> <<"shared", "none", "none">>
+     key: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "" @@ 2 :> "none" @@ 3 :> "none")
+3. Owed by.
+     how: <<"none", "none", "none">>
+       -> <<"stored", "none", "none">>
+     what: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "personal" @@ 2 :> "none" @@ 3 :> "none")
+     told: <<<<>>, <<>>, <<>>>>
+       -> <<<<"miss">>, <<>>, <<>>>>
+     flight: ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 1)
+       -> ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+     kept: ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+       -> ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 1, age |-> 0])
+     st: <<"waiting", "idle", "idle">>
+       -> <<"done", "idle", "idle">>
+     waits: <<1, 0, 0>>
+       -> <<0, 0, 0>>
+     got: <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+       -> <<[by |-> 1, age |-> 0, kind |-> "personal"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run: <<"shared", "none", "none">>
+       -> <<"ended", "none", "none">>
+     order: <<>>
+       -> <<"">>

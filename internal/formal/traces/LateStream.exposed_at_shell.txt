@@ -1,0 +1,35 @@
+LateStream, with the planted bug exposed_at_shell: the view counts the read set as the shell goes out, so a flag a late region or a later page chunk read is never exposed
+It breaks ExposedAfterRead.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     counted = [taken |-> FALSE, names |-> {}]
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Owed by.
+     pg: "running"
+       -> "done"
+3. Owed by.
+     tail: FALSE
+       -> TRUE
+     counted: [taken |-> FALSE, names |-> {}]
+       -> [taken |-> TRUE, names |-> {}]
+     open: TRUE
+       -> FALSE
+     reg: <<"pending", "none">>
+       -> <<"resolved", "none">>
+     rs: <<"none", "none">>
+       -> <<"html", "none">>
+     st: "streaming"
+       -> "closed"

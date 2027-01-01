@@ -7,6 +7,7 @@ import type { MacroHandler } from '@ogygia/compiler/vite';
 import { run_module_macros, type PluginMacro } from '../../compiler/src/macros/pipeline.ts';
 import type { Profiler } from '../../compiler/src/driver.ts';
 import { content } from '../src/vite/index.ts';
+import { text_ranges } from '../src/markdown/text-ranges.ts';
 
 const NO_PROFILE = { P: false } as unknown as Profiler;
 
@@ -35,7 +36,7 @@ const run = (code: string, id: string) =>
 			dollarHoists: new Map(),
 			ownSource: () => true,
 			macros: macros(),
-			markdownExts: ['.svx', '.md']
+			markdown: [{ extensions: ['.svx', '.md'], text: text_ranges }]
 		},
 		NO_PROFILE
 	);

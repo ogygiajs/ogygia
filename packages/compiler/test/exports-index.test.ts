@@ -432,4 +432,44 @@ describe('a barrel’s map, name by name', () => {
 		const after = (await index.map('C:\\app\\index.ts', '$lib', EVERY_BARREL))!;
 		expect([...after.entries.keys()]).toEqual(['z']);
 	});
+
+	it('a ring of barrel diamonds builds in time linear in its files and edges, with every name', async () => {
+		const N = 14;
+		const files: Record<string, string> = {};
+		for (let i = 0; i <= N; i++) {
+			files[`/app/lib/j${i}.ts`] =
+				i < N
+					? `export * from './a${i + 1}';\nexport * from './b${i + 1}';`
+					: `export * from './j0';\nexport * from './l${i}';`;
+			files[`/app/lib/l${i}.ts`] = `export const l${i} = 1;`;
+			if (i > 0)
+				for (const x of ['a', 'b'])
+					files[`/app/lib/${x}${i}.ts`] =
+						`export * from './j${i}';\nexport { l${i} as ${x}${i} } from './l${i}';`;
+		}
+		const count = 4 * N + 2;
+		const edges = 6 * N + 2;
+		const g = graph(files);
+		let steps = 0;
+		const counted = policy({
+			kept: () => {
+				steps++;
+				return false;
+			}
+		});
+		const names = [`l${N}`];
+		for (let i = 1; i <= N; i++) names.push(`a${i}`, `b${i}`);
+		for (const id of ['j0', 'a3', `j${N}`]) {
+			const before = steps;
+			const map = (await g.index.map(`/app/lib/${id}.ts`, '$lib', counted))!;
+			expect(steps - before, `${id}: ${count} files, ${edges} edges`).toBeLessThanOrEqual(
+				4 * (count + edges)
+			);
+			expect([...map.entries.keys()].sort(), id).toEqual(names.sort());
+			expect(map.entries.get('b5')).toEqual({ id: '/app/lib/l5.ts', name: 'l5' });
+			expect(map.opaque).toBe(true);
+			expect(map.cycles.size).toBe(0);
+			expect(map.deps.size).toBe(count - 1);
+		}
+	});
 });
