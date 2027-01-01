@@ -1,6 +1,6 @@
 ---
 title: Federation
-summary: '@ogygia/federation renders another team''s SvelteKit app into your pages over HTTP, at render time. A peer''s routes and widgets are regions you place with <Region>, a whole app mounts under your layout, every hop is signed, and a publish on one team clears the stored pages of every team that used its fragments.'
+summary: '@ogygia/federation renders another team''s SvelteKit app into your pages over HTTP at render time. A peer''s routes and widgets become regions you place with <Region>, a whole app can mount under your layout, every hop is signed, and publishing on one team clears the stored pages of every team that used its fragments.'
 related:
   - federation/setup
   - federation/remote-regions
@@ -13,9 +13,9 @@ The API can still change. The mechanics are covered by end-to-end tests, and `ex
 
 :::
 
-When three teams with three repositories and three deploy pipelines all build parts of one page, something has to put their work together. `@ogygia/federation` does it *over HTTP, while the page renders*. The page's app asks another team's server for a fragment, gets back HTML, and puts it in its own server render. The islands inside wake in the browser with their code loaded from the team that built them.
+When three teams with three repositories and three deploy pipelines all build parts of the same page, something has to stitch their work together. `@ogygia/federation` does this *over HTTP, while the page renders*. The page's app requests a fragment from another team's server, receives finished HTML, and places it directly into its own server render. Inside the browser, any islands in that fragment wake up using JavaScript loaded from the team that built them.
 
-Each app calls `federate()` once to say who it is, which apps it talks to and what it serves. It gets back a handle for each of those apps, its *peers*. A peer's page or widget is a [held region](/docs/regions/held-regions), the same value `region()` returns, so you place it with `<Region>`. A whole peer app can also take over a route of your [server router](/docs/router/overview) with `mount()`.
+Each app calls `federate()` once to declare its own identity, the apps it communicates with, and what it exposes. That call returns a typed handle for each app, called a *peer*. A peer's page or widget behaves like a [held region](/docs/regions/held-regions), the same value `region()` returns, so you render it with `<Region>`. You can also let an entire peer app take over a route in your [server router](/docs/router/overview) with `mount()`.
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -33,11 +33,11 @@ export const { cms } = federate({
 });
 ```
 
-The browser loads the cms team's island code and CSS from that team's own server, so call each peer at an address visitors can reach, or give the peer a public `ORIGIN` ([Asset origin](/docs/federation/islands#asset-origin)).
+Because the browser loads the cms team's island code and CSS directly from that team's server, each peer needs an address visitors can reach, or its own public `ORIGIN` ([Asset origin](/docs/federation/islands#asset-origin)).
 
 ## Installation {#install}
 
-Install the package in every app that federates: the app whose pages show the fragments, and every app that serves them. It's built on the [server router](/docs/router/overview), a peer dependency you install beside it. List `federation()` from `@ogygia/federation/vite` beside `ogygia()`, before `sveltekit()`. List `router()` too when the app has route tables, so their pages link their CSS.
+Install the package in every app that participates in federation, both the app whose pages display fragments and every app that serves them. It builds on the [server router](/docs/router/overview), which is a peer dependency you install alongside it. Add `federation()` from `@ogygia/federation/vite` next to `ogygia()`, before `sveltekit()`. Include `router()` as well when the app defines route tables so their pages link their CSS properly.
 
 ```bash
 pnpm add @ogygia/federation @ogygia/router
@@ -55,11 +55,11 @@ export default defineConfig({
 });
 ```
 
-The plugin serves the federation endpoints from `ogygia.handle()`, so you write no route files. It also keeps the exports that let another app's page wake this app's islands. Each app then needs a key pair, made with [`mintKeys()`](/docs/federation/keys#make-a-key-pair), and one `federate()` call that `hooks.server.ts` imports ([Setup](/docs/federation/setup)).
+The Vite plugin wires the federation endpoints into `ogygia.handle()`, so you do not need to write any route files by hand. It also preserves the exports that allow another app's page to hydrate this app's islands. From there, each app needs a key pair generated with [`mintKeys()`](/docs/federation/keys#make-a-key-pair) and a single `federate()` call imported by `hooks.server.ts` ([Setup](/docs/federation/setup)).
 
 ## First shell {#a-first-shell}
 
-The app whose page shows the fragments is the *shell*. Its `federate()` lives in a server module, here `src/lib/server/peers.ts` from the top of this page. `hooks.server.ts` imports it, so it runs when the server starts:
+The app whose page displays fragments from other teams is the *shell*. Its `federate()` call lives in a server module, such as `src/lib/server/peers.ts` from the top of this page. Import that module from `hooks.server.ts` so it registers as soon as the server boots:
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -68,7 +68,7 @@ import +++'$lib/server/peers'+++;
 export const handle = ogygia.handle();
 ```
 
-A load then asks the peer for one of its pages and returns it as a region. The page renders it with `<Region>`. The cms team's HTML is in the shell's first paint, and its islands wake on the shell's page:
+A server load can then ask the peer for one of its pages and return it as a region, which the page renders with `<Region>`. The cms team's HTML arrives in the shell's initial paint, and its islands wake up right on the shell's page:
 
 ```ts title=src/routes/+page.server.ts
 import type { PageServerLoad } from './$types';
@@ -90,41 +90,41 @@ export const load: PageServerLoad = async () => ({
 <Region of={data.article} />
 ```
 
-The cms app needs its own `federate()` that exposes its route table and lists the shell's public key ([Exposing routes](/docs/federation/exposing)). A region crosses Kit's load with the `transport` hook from [setup](/docs/start/install#add-the-transport-hook) in `src/hooks.ts`.
+On its side, the cms app needs its own `federate()` call that exposes its route table and lists the shell's public key ([Exposing routes](/docs/federation/exposing)). A region crosses SvelteKit's load boundary through the `transport` hook in `src/hooks.ts` from [setup](/docs/start/install#add-the-transport-hook).
 
 ## Module federation {#not-module-federation}
 
-Module federation shares JavaScript modules between builds at runtime, which ties the teams' bundlers, versions and upgrade dates together. Fragment federation shares finished HTML and self-contained islands instead. Each team ships its own build with its own copy of Svelte, about 12 kB gzipped for each extra build on a page, and a foreign island hydrates through a function that the build that made it exports, closed over its own Svelte. So the teams can run different Svelte versions, and one team's broken dependency can't break another team's code.
+Module federation shares JavaScript modules between builds at runtime, which couples teams' bundlers, library versions, and upgrade schedules together. Fragment federation shares finished HTML and self-contained islands instead. Each team ships its own build with its own copy of Svelte (about 12 kB gzipped for each extra build on a page), and a foreign island hydrates through a function exported by the build that created it, closed over its own Svelte runtime. Teams can run different Svelte versions independently, and a broken dependency in one team's build cannot break another team's code.
 
 ## Package contents {#where-to-go-next}
 
 | Page | What it covers |
 | --- | --- |
 | [Setup](/docs/federation/setup) | `federate()`, the peers map, shells and producers, the endpoints it serves, and every option with its default. |
-| [Keys and signing](/docs/federation/keys) | `mintKeys()`, what a signature covers, audience, replay and clock checks, key rotation and open endpoints. |
-| [Remote regions](/docs/federation/remote-regions) | `peer.page()` and `peer.widget()`, static and deferred, stored pages, server islands inside a fragment, failures. |
+| [Keys and signing](/docs/federation/keys) | `mintKeys()`, what a signature covers, audience, replay and clock checks, key rotation, and open endpoints. |
+| [Remote regions](/docs/federation/remote-regions) | `peer.page()` and `peer.widget()`, static and deferred rendering, stored pages, server islands inside a fragment, and failures. |
 | [Mounting apps](/docs/federation/mounts) | `mount()` in a route table, status, head, redirects and forms, streamed mounts, canaries, and `mount.kit()`. |
-| [Exposing routes](/docs/federation/exposing) | `federate({ expose, base })`, what the exposed table gets, the fragment document and its limits. |
+| [Exposing routes](/docs/federation/exposing) | `federate({ expose, base })`, what the exposed table receives, the fragment document, and its limits. |
 | [Widgets and catalog](/docs/federation/widgets) | `federate({ widgets })`, props, the catalog, and typed stubs with `widgetStubs()`. |
-| [Visitor identity](/docs/federation/identity) | What a hop carries, `c.visitor` on the far side, carried varies and chains. |
-| [Cross-app thaw](/docs/federation/thaw) | How a publish or a deploy on one team clears other teams' stored pages: tags, notices, retries and chains. |
+| [Visitor identity](/docs/federation/identity) | What a hop carries, `c.visitor` on the far side, carried varies, and chains. |
+| [Cross-app thaw](/docs/federation/thaw) | How a publish or a deploy on one team clears other teams' stored pages: tags, notices, retries, and chains. |
 | [Caching and failover](/docs/federation/caching) | The document cache, shared fetches, replicas, timeouts, what each failure shows, and tracing. |
 | [Foreign islands](/docs/federation/islands) | How a peer's islands wake on your page, code origins, CORS, and what crosses between builds. |
-| [Shared state](/docs/federation/shared-state) | `SharedState`, one value that islands from separate builds share, seeded by any server. |
-| [Non-ogygia hosts](/docs/federation/other-hosts) | The wire: every endpoint, header and answer, signing a call by hand, `sign_headers()` and `verify_signed_request()`. |
-| [Threat model](/docs/federation/security) | What the signatures protect against, what they don't, and what's left to you. |
-| [`@ogygia/federation`](/docs/federation/api/federation) | The generated API reference, with [`/shared`](/docs/federation/api/shared) and [`/vite`](/docs/federation/api/vite). |
+| [Shared state](/docs/federation/shared-state) | `SharedState`, a single value that islands from separate builds share, seeded by any server. |
+| [Non-ogygia hosts](/docs/federation/other-hosts) | The wire protocol: every endpoint, header, and response, signing a call by hand, `sign_headers()`, and `verify_signed_request()`. |
+| [Threat model](/docs/federation/security) | What the signatures protect against, what they do not, and what remains your responsibility. |
+| [`@ogygia/federation`](/docs/federation/api/federation) | The generated API reference, along with [`/shared`](/docs/federation/api/shared) and [`/vite`](/docs/federation/api/vite). |
 
 ## Integrations {#with-other-packages}
 
-- *[@ogygia/router](/docs/router/overview)* is what [`mount(peer)`](/docs/federation/mounts) plugs into: one table entry serves another team's app under your layouts, and each call to it is signed with the request's visitor.
-- *[@ogygia/postrender](/docs/postrender/overview)* stores pages that baked a static fragment like any other page. A publish or a deploy on the team that made the fragment clears them ([Cross-app thaw](/docs/federation/thaw)); mounted pages aren't cleared this way yet ([Stored pages](/docs/federation/mounts#stored-pages)). A deferred remote region keeps a stored page personal ([Stored pages](/docs/federation/remote-regions#stored-pages)).
-- *[@ogygia/flags](/docs/flags/overview)*: when a peer lists a flag it reads, each call to it carries the shell's value in its signed claims, so the visitor gets the same variant in every team's part of the page ([Carried varies](/docs/federation/identity#carried-varies)).
-- *`@ogygia/federation/tools`* makes key pairs with [`mintKeys()`](/docs/federation/keys#make-a-key-pair), probes a peer's origin with `probePeer()`, and writes typed widget stubs with [`widgetStubs()`](/docs/federation/widgets#typed-stubs).
+- *[@ogygia/router](/docs/router/overview)* is what [`mount(peer)`](/docs/federation/mounts) plugs into: a single table entry serves another team's app under your layouts, with each request signed using the current visitor.
+- *[@ogygia/postrender](/docs/postrender/overview)* stores pages that baked a static fragment just like any other page. Publishing or deploying on the team that produced the fragment clears those stored copies ([Cross-app thaw](/docs/federation/thaw)); mounted pages are not cleared this way yet ([Stored pages](/docs/federation/mounts#stored-pages)). A deferred remote region lets a stored page keep personalized parts ([Stored pages](/docs/federation/remote-regions#stored-pages)).
+- *[@ogygia/flags](/docs/flags/overview)*: when a peer declares a flag it reads, each call to that peer carries the shell's evaluated value in its signed claims, so the visitor sees the same variant across every team's part of the page ([Carried varies](/docs/federation/identity#carried-varies)).
+- *`@ogygia/federation/tools`* generates key pairs with [`mintKeys()`](/docs/federation/keys#make-a-key-pair), probes a peer's origin with `probePeer()`, and writes typed widget stubs with [`widgetStubs()`](/docs/federation/widgets#typed-stubs).
 
 ## Messages
 
-Every message the package prints is a code with its own page. Each is explained where it happens:
+Every diagnostic message the package prints has a code with its own documentation page. Each is covered in detail where it occurs:
 
 | Code | Kind | Where |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ Every message the package prints is a code with its own page. Each is explained 
 
 ## Moved sections
 
-These sections used to be on the single Fragment federation page (`/docs/federation/guide`). Each now lives on its own page:
+These sections previously lived on the single Fragment federation page (`/docs/federation/guide`). Each now has its own dedicated page:
 
 - <a id="installing" href="/docs/federation/overview#install">Installation</a>, in Federation
 - <a id="one-identity-per-app-federate" href="/docs/federation/setup">App identity</a>, in Setup

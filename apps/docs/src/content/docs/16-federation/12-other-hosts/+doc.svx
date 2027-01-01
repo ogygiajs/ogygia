@@ -1,13 +1,13 @@
 ---
 title: Non-ogygia hosts
-summary: The federation wire is plain HTTP and JSON, so a PHP page or a bare Node server can show an ogygia app's pages and widgets, with their islands awake. This page lists every endpoint, header and answer, and how to sign a call by hand.
+summary: Because the federation protocol uses standard HTTP and JSON, a PHP app or a plain Node server can embed an ogygia app's pages and widgets with working islands. This page documents every endpoint, header, and response, along with how to sign requests manually.
 related:
   - federation/keys
   - federation/exposing
   - federation/islands
 ---
 
-A fragment carries the URL of the runtime that wakes its islands, so a host that isn't an ogygia app at all can show one: anything that can make an HTTP request and print HTML. It needs two things: a request the producer accepts, which means signing it as a peer, and the producer's runtime script on the page.
+Because every fragment document includes the URL of the runtime that hydrates its islands, any host capable of making an HTTP request and rendering HTML can embed an ogygia fragment, even if the host does not use ogygia at all. All it needs are two things: a properly signed request that the producer accepts as a peer, and the producer's runtime `<script>` tag included on the page.
 
 ```ts title=host.ts
 import { signHeaders } from './sign';
@@ -64,52 +64,52 @@ export async function renderSolar(): Promise<Response> {
 }
 ```
 
-`signHeaders()` is in `sign.ts` [below](#signing). A refused call answers `{ error, status }` with no document, so check `res.ok` first. A redirect's `location` is in the producer's address space (`/cms/…`); map it to your own URL for that page. Answer with the document's `status`, so the peer's 404 page stays a 404. The title is plain text, so escape it; the rest is HTML. `examples/mfe/foreign-hosts` in the repository has complete hosts in plain Node and in PHP, with form posts and redirects. The producer's built files must be served with [CORS](/docs/federation/islands#cors) from an [origin the browser can reach](/docs/federation/islands#asset-origin), and the producer lists the host as a peer with its public key.
+`signHeaders()` is implemented in `sign.ts` [below](#signing). Rejected calls return `{ error, status }` without a document, so always check `res.ok` first. A redirect's `location` is expressed in the producer's own address space (`/cms/…`), so translate it to your host's corresponding URL. Forward `doc.status` as your HTTP response status so the producer's 404 page stays a 404. Escape `doc.title` since it arrives as plain text; the remaining fields contain HTML. Complete working hosts in plain Node and PHP (including form posts and redirects) live in `examples/mfe/foreign-hosts` in the repository. Make sure the producer serves its built assets with [CORS](/docs/federation/islands#cors) from an [origin browsers can reach](/docs/federation/islands#asset-origin), and registers your host's public key in its `peers` map.
 
 ## Endpoints
 
-Every endpoint answers JSON, except `/og/frag`.
+Every federation endpoint returns JSON, with the exception of `/og/frag`.
 
 ### Pages
 
-`GET /og/fragment/page?path=<route>&search=<query>` returns a page of the [exposed table](/docs/federation/exposing). `path` is the route without the producer's `base`, `/` when left out; `search` is optional. Send `path` with its leading `/`: one without it is served, but filed under the wrong thaw tag ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 12). A form post is the same URL with `POST`, the form body and its `content-type`. The answer is the [fragment document](/docs/federation/exposing#fragment-document), always with a 200 when the call is accepted, the page's own status inside it:
+`GET /og/fragment/page?path=<route>&search=<query>` renders a route from the producer's [exposed table](/docs/federation/exposing). `path` is the route without the producer's `base` (defaulting to `/`), and `search` is optional. Always include a leading `/` on `path`: omitting it still serves the page, but files it under the wrong thaw tag ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 12). Form submissions use `POST` to the same URL with the form body and its `Content-Type`. Accepted calls always return HTTP 200 containing the [fragment document](/docs/federation/exposing#fragment-document), with the rendered page's own status code inside:
 
 | Status | When |
 | --- | --- |
 | 200 | The document: `status`, `title`, `css`, `head`, `body`, `runtime`, `path`, `location` for a redirect, `sources`, `build`, `trace`, `server_ms`. |
-| 400 | `path` would leave the producer's origin (`//host`, `/\host`, `\host`), or the body didn't arrive whole. The message says "path must start with exactly one /". |
-| 401 | No signature, a bad one, a key the producer doesn't list, the wrong audience, too old, or a replay. |
-| 404 | The app exposes no table. |
-| 413 | The body is over `maxBodyBytes`. |
+| 400 | `path` would escape the producer's origin (`//host`, `/\host`, `\host`), or the request body was incomplete. The error message reads "path must start with exactly one /". |
+| 401 | Missing signature, invalid signature, unrecognized public key, mismatched audience, expired timestamp, or replayed request. |
+| 404 | The app does not expose a route table. |
+| 413 | The request body exceeds `maxBodyBytes`. |
 
-Errors are `{ "error": "<message>", "status": <code> }`.
+Error responses use the shape `{ "error": "<message>", "status": <code> }`.
 
 ### Widgets
 
-`GET /og/fragment/<name>?<props>` returns `{ html, origin, sources, build, trace, server_ms }`, with `html` the widget's markup, its assets absolute to `origin`. A 401 is a signature problem, a 404 a widget the app doesn't have, and a 500 a widget that returned no HTML. `GET /og/fragment/__catalog` is unsigned and returns the [catalog](/docs/federation/widgets#catalog).
+`GET /og/fragment/<name>?<props>` returns `{ html, origin, sources, build, trace, server_ms }`, where `html` is the rendered widget markup with asset URLs resolved against `origin`. Status 401 indicates a signature error, 404 means no widget is registered under that name, and 500 means the widget returned no HTML. `GET /og/fragment/__catalog` is unsigned and returns the [catalog](/docs/federation/widgets#catalog).
 
 ### Thaw notices
 
-`POST /og/thaw` takes `{ "id": "<uuid>", "hop": 0, "tags": ["p:/cms/posts/1"] }`, or `"tags": "all"`, signed like any call. An ogygia sender also adds `"from"`, its own `federate({ name })`, which receivers ignore: they name the sender by the key that checks. It answers `{ "ok": true, "thawed": <n> }`, `{ "ok": true, "deduped": true }` for an id it applied in the last 10 minutes, 400 for a body of another shape, 401, 413, or 503 when its store couldn't apply it, so send it again. [Cross-app thaw](/docs/federation/thaw#receiving) says what each tag clears.
+`POST /og/thaw` accepts `{ "id": "<uuid>", "hop": 0, "tags": ["p:/cms/posts/1"] }` or `"tags": "all"`, signed like any other call. An ogygia sender also includes `"from"` set to its own `federate({ name })`, which receivers ignore in favor of identifying the sender by the public key that verified the signature. The endpoint responds with `{ "ok": true, "thawed": <n> }`, `{ "ok": true, "deduped": true }` for an ID already applied within the last 10 minutes, 400 for a malformed payload, 401, 413, or 503 if the store failed to clear (signaling the sender to retry). See [Cross-app thaw](/docs/federation/thaw#receiving) for how each tag is applied.
 
 ### Holes
 
-`GET /og/frag?peer=…&kind=…&target=…&search=…&exp=…&sig=…&k=…` is the URL a shell writes for a [deferred remote region](/docs/federation/remote-regions#deferred-regions). It's signed with the shell's own `OGYGIA_SECRET`, not with a key, and only the shell that wrote it can answer it. It returns HTML with `cache-control: no-store`:
+`GET /og/frag?peer=…&kind=…&target=…&search=…&exp=…&sig=…&k=…` is the URL generated by a shell for a [deferred remote region](/docs/federation/remote-regions#deferred-regions). It is signed with the shell's own `OGYGIA_SECRET` rather than an Ed25519 key, so only the shell that issued it can serve it. It returns HTML with `cache-control: no-store`:
 
 | Status | When |
 | --- | --- |
 | 200 | The fragment's HTML. |
-| 204 | A nested server island of the peer's answered "keep the fallback". |
-| 403 | A URL it didn't sign, or an expired one, which the runtime renews. |
-| 404 | A peer it doesn't list. |
-| 429 | The visitor spent their region budget, with `Retry-After`, as for any [server island](/docs/regions/server-islands#limits). |
-| 502 | A nested server island the peer didn't answer as a region, or a peer answer it couldn't use. |
-| 503, 504 | The peer's own 503 or 504, or no answer in time (504). |
-| Other 4xx and 5xx | The page's own status when it's 400 or above (the peer's not-found or error page, inside a good answer), with no body, so the placeholder stays. A 404 or a 503 can mean either this or its row above. |
+| 204 | A nested server island on the peer instructed the client to keep the fallback. |
+| 403 | An invalid signature or an expired URL, which the client runtime automatically renews. |
+| 404 | A peer name not configured on the shell. |
+| 429 | The visitor exceeded their region budget, accompanied by `Retry-After`, matching any [server island](/docs/regions/server-islands#limits). |
+| 502 | A nested server island that the peer did not answer as a region, or an unusable response from the peer. |
+| 503, 504 | The peer's own 503 or 504, or a timeout/unreachable peer (504). |
+| Other 4xx and 5xx | The remote page's own 400+ status (such as a 404 or 500 inside a valid fragment document) returned with an empty body so the placeholder stays visible. Note that a 404 or 503 can come from either this case or the rows above. |
 
 ## Signing
 
-The producer checks every call against the public keys in its `peers`, so a host signs as a peer. Make a pair with [`node scripts/keys.ts legacy >> .env`](/docs/federation/keys#make-a-key-pair), list the public key on the producer (`peers: { legacy: { origin: 'https://legacy.example.com', key: env.LEGACY_PUBLIC_KEY } }`), and sign each request with the private key. The signature is Ed25519 over this string, the parts joined by `.`:
+Because a producer verifies every request against the public keys in its `peers` map, an external host signs calls as a peer. Generate a key pair with [`node scripts/keys.ts legacy >> .env`](/docs/federation/keys#make-a-key-pair), register the public key on the producer (`peers: { legacy: { origin: 'https://legacy.example.com', key: env.LEGACY_PUBLIC_KEY } }`), and sign each request with the private key. The Ed25519 signature is computed over the following dot-delimited string:
 
 ```
 <ts>.<METHOD>.<path and query>.<body hash>.<claims>.<audience>.<nonce>
@@ -117,15 +117,15 @@ The producer checks every call against the public keys in its `peers`, so a host
 
 | Part | Value |
 | --- | --- |
-| `ts` | The current time in milliseconds. The producer accepts `skewMs` either way, 120 s by default. |
-| `METHOD` | The HTTP method, upper case. |
-| `path and query` | The pathname and search of the URL you call, as sent: `/og/fragment/page?path=%2Fsolar`. |
-| `body hash` | The base64 SHA-256 of the body's bytes, or of no bytes for a `GET`. |
-| `claims` | Base64 of the visitor claims as JSON, or empty for an anonymous call. |
-| `audience` | The producer's `audience`, or the host of its `ORIGIN` when it sets none, port included. |
-| `nonce` | A random string of up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`), new for every request; any other is a 401. |
+| `ts` | Current Unix timestamp in milliseconds. The producer accepts timestamps within `skewMs` (120 s by default). |
+| `METHOD` | Uppercase HTTP method. |
+| `path and query` | Exact pathname and query string being requested, e.g. `/og/fragment/page?path=%2Fsolar`. |
+| `body hash` | Base64-encoded SHA-256 digest of the raw body bytes (or of zero bytes for `GET`). |
+| `claims` | Base64-encoded JSON visitor claims, or an empty string for anonymous calls. |
+| `audience` | The producer's configured `audience`, or the host (including port) of its `ORIGIN` if unset. |
+| `nonce` | A fresh random string of up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`) per request; invalid nonces receive a 401. |
 
-The request carries `x-og-ts` (the `ts`), `x-og-n` (the nonce), `x-og-sig` (the base64 signature, standard alphabet with padding) and, when there are claims, `x-og-user` (the same base64 claims). The private key is base64 PKCS#8 DER and the public key base64 SPKI DER, as `mintKeys()` returns them. In Node, with no ogygia dependency:
+Send the signature using `x-og-ts` (`ts`), `x-og-n` (`nonce`), `x-og-sig` (standard base64 signature with padding), and optionally `x-og-user` (the same base64-encoded claims). Keys use base64 PKCS#8 DER for the private key and base64 SPKI DER for the public key, matching `mintKeys()`. Here is a standalone Node implementation with no ogygia dependencies:
 
 ```ts title=sign.ts
 import {
@@ -167,11 +167,11 @@ export function signHeaders(
 }
 ```
 
-It signs for `url.host`, so it assumes the producer's audience includes the host you call ([Audience](/docs/federation/keys#audience)). An ogygia peer also sends `x-og-cap`, one token over the same parts, written `v1.<expiry ms>.<nonce>.<signature>`. A producer checks a call that carries it by that token alone, and still accepts the headers above without it. Both forms share one replay memory, so a captured call is refused inside its window in either form ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). A call with only these headers is refused unless its `x-og-n` nonce is empty or up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`); the hex nonce above fits.
+This helper signs for `url.host`, assuming the producer's `audience` includes that host ([Audience](/docs/federation/keys#audience)). Native ogygia peers also send `x-og-cap`, a single token covering the exact same fields formatted as `v1.<expiry ms>.<nonce>.<signature>`. When `x-og-cap` is present, the producer verifies it alone; when absent, it falls back to the individual headers shown above. Both formats share a single replay cache, so replaying a captured request in either format within the freshness window is rejected ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). Requests using only the individual headers require `x-og-n` to be empty or up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`), which the hex nonce above satisfies.
 
 ## Form posts
 
-To forward a form, `POST` the body to the same `/og/fragment/page` URL, signed over those exact bytes, with the form's `content-type` and an `origin` header equal to the origin the producer answers on: its `ORIGIN`, which isn't always the address you call. A built Kit app refuses a form post whose `Origin` isn't its own with a 403, before ogygia sees it.
+To forward a form submission, `POST` the raw body to `/og/fragment/page`, signing those exact bytes, and include both the form's `Content-Type` and an `Origin` header matching the producer's `ORIGIN` (which may differ from the internal hostname you connect to). A built SvelteKit app rejects any form `POST` whose `Origin` does not match its own `ORIGIN` with a 403 before ogygia ever handles the request.
 
 ```ts title=post.ts
 import { signHeaders } from './sign';
@@ -203,14 +203,14 @@ const doc = await (
 // doc.location: send the browser a 303 there
 ```
 
-When the document has a `location`, answer the browser with a redirect. The location is in the producer's own address space (`/cms/posts/1`), so the host maps it to its own URL for that page.
+If the returned document contains a `location`, send the browser a redirect to the corresponding URL in your host's address space (translating from the producer's `/cms/posts/1` if needed).
 
 ## Signing helpers
 
-Inside an ogygia app, the same two halves are exported from `@ogygia/federation`, for endpoints of your own:
+Inside an ogygia app, `@ogygia/federation` exports both halves of the signing protocol so you can protect custom endpoints of your own:
 
-- *`sign_headers(privateKey, method, url, body?, claims?, audience?)`* returns the headers a peer sends, `x-og-cap` included. `audience` defaults to `url.host`.
-- *`verify_signed_request({ publicKeys, audience?, skewMs? }, request, url, body?)`* returns `{ user? }` for a fresh, valid signature from one of `publicKeys` that hasn't been seen before, or `null`. Without `audience`, it checks against the host of `ORIGIN`, and with neither it returns `null`.
+- *`sign_headers(privateKey, method, url, body?, claims?, audience?)`* returns the full set of peer headers, including `x-og-cap`. `audience` defaults to `url.host`.
+- *`verify_signed_request({ publicKeys, audience?, skewMs? }, request, url, body?)`* returns `{ user? }` for a fresh, valid, unseen signature from one of `publicKeys`, or `null` otherwise. If `audience` is omitted, it falls back to the host of `ORIGIN`; if neither is set, it returns `null`.
 
 ```ts title=src/routes/api/import/+server.ts
 import type { RequestHandler } from './$types';
@@ -237,4 +237,4 @@ export const POST: RequestHandler = async ({
 };
 ```
 
-A check records the signature in the replay memory, so check each request once: a second check of the same request returns `null`. The memory is the one federation's own endpoints use, with the same limits ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). Import these in an ogygia app's server code; a server that isn't one signs with code like `signHeaders()` above.
+Verification records the signature in the shared replay cache, so only verify each request once: calling `verify_signed_request()` a second time on the same request returns `null`. It shares the same per-process replay cache and limits as federation's built-in endpoints ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). Use these helpers in ogygia server code; external services can sign requests with a standalone function like `signHeaders()` above.

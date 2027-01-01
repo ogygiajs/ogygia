@@ -1,48 +1,48 @@
 ---
 title: Threat model
-summary: What federation's signatures and capabilities protect against, in plain words, and what they leave to you. In short, a stranger can't call your apps or pose as a visitor, and a peer you list is trusted with your page.
+summary: What federation's cryptographic signatures and capabilities protect against, and what responsibilities remain yours. In short, outsiders cannot call your apps or forge visitors, while any peer you configure is trusted with your page.
 related:
   - federation/keys
   - federation/identity
   - regions/server-islands
 ---
 
-Federation joins apps that different teams run. This page says who could try to misuse that, what stops them, and what's left to you. The short version: a stranger can't call your apps, pose as a visitor, or turn your shell into a proxy. A peer you list, though, is trusted with your page and your visitors.
+Federation connects applications operated by separate teams. This page outlines who might attempt to abuse that boundary, what defenses federation enforces automatically, and what remains your responsibility. In short: outsiders cannot invoke your apps, impersonate visitors, or abuse your shell as an open proxy, but every peer you register is trusted with your page and your visitors.
 
 ## Attackers
 
-- *A stranger on the internet* who calls a producer's `/og/` endpoints directly.
-- *A visitor* who edits requests in their browser, or sends their own.
-- *Someone who sees traffic* between your servers and copies or changes a call.
-- *One of your peers*, misconfigured or compromised, trying to do more than it's trusted with.
-- *Markup in your pages* you didn't write, such as CMS content, trying to load code.
+- *An unauthenticated outsider* calling a producer's `/og/` endpoints directly over the internet.
+- *A visitor* tampering with browser requests or crafting requests of their own.
+- *An eavesdropper* observing server-to-server traffic and attempting to replay or alter a request.
+- *A misconfigured or compromised peer* attempting to exceed its intended scope.
+- *Untrusted page markup* (such as user-generated or CMS content) attempting to load unauthorized island code.
 
 ## Defenses
 
 | Attempt | What stops it |
 | --- | --- |
-| Calling a producer without being a peer | Every call is signed with the caller's private key and checked against the public keys the producer lists. A failing call gets a 401 before any route, widget or notice runs ([Keys and signing](/docs/federation/keys)). |
-| Changing a captured call | The signature covers the method, path, query, body, claims, audience, time and nonce. Changing any of them breaks it. |
-| Sending a captured call again | A signature is refused once its 120-second window has passed. Inside it, a second delivery is refused by a per-process memory. When that memory is full, new calls are refused too, so a replay is never accepted ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). |
-| Sending a call made for one app to another that trusts the same key | The receiving host is signed in, and checked against the receiver's own configured `audience`, never the request's `Host` ([Audience](/docs/federation/keys#audience)). |
-| Posing as a visitor | Claims count only inside a valid signature. Your app links them to the call in process, where no HTTP request can set them, and the exposed table never sees the raw header. A widget's `request` still carries it, so read identity from `user` ([Reading claims](/docs/federation/identity#reading-claims)). |
-| Using the shell to reach a peer with chosen inputs | A deferred region's URL is signed by the shell when it renders the page and fixes the peer, the page or widget and its props. No endpoint turns browser input into a signed call ([Deferred regions](/docs/federation/remote-regions#deferred-regions)). |
-| A peer clearing another peer's pages | A notice's tags are filed under the name of the peer whose key checked it, never a name in the body. A notice carries tags, not data, so the most it can do is make pages render again. |
-| Sending huge bodies | A body is read up to `maxBodyBytes`, 1 MiB by default, before any signature work, and refused with a 413 past it. |
-| Reaching off the producer's origin | An exposed page is always asked on the producer's own origin; a `path` that would leave it gets a 400. |
-| Loading island code from injected markup | The runtime imports island code only from your origin and your peers' ([Code origins](/docs/federation/islands#code-origins)), and a fragment's server-island URLs are forwarded only on the peer's own origins. |
+| Calling a producer without being a registered peer | Every request is signed with the caller's private key and verified against the producer's configured public keys. Invalid calls receive a 401 before any route, widget, or thaw handler runs ([Keys and signing](/docs/federation/keys)). |
+| Tampering with a captured request | The signature binds the HTTP method, path, query string, body hash, visitor claims, audience, timestamp, and nonce. Modifying any field invalidates it. |
+| Replaying a captured request | Signatures expire once their 120-second window elapses. Within that window, duplicate deliveries are rejected by a per-process replay cache. If the cache fills up, new calls are rejected rather than evicting live entries ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). |
+| Replaying a request at a different app trusting the same key | The target host is signed as the `audience` and checked against the receiver's configured `audience`, never the incoming `Host` header ([Audience](/docs/federation/keys#audience)). |
+| Spoofing visitor identity | Claims are only trusted inside a valid signature. The receiver attaches them in-process where no HTTP header can inject them, and strips the raw header before running the exposed table. Because a widget's `request` retains raw headers, widgets must read identity from `user` ([Reading claims](/docs/federation/identity#reading-claims)). |
+| Abusing the shell as a proxy to reach a peer | Deferred region URLs are signed by the shell at render time, locking in the peer, target route or widget, and props. No endpoint turns arbitrary browser input into a signed peer call ([Deferred regions](/docs/federation/remote-regions#deferred-regions)). |
+| One peer clearing another peer's cached pages | Incoming thaw tags are scoped to the peer whose public key verified the signature, ignoring any sender name in the body. Thaw notices carry only tags, never data, so their maximum effect is forcing affected pages to re-render. |
+| Oversized request payloads | Request bodies are bounded by `maxBodyBytes` (1 MiB by default) before signature verification runs, rejecting larger payloads with 413. |
+| Path traversal off the producer's origin | Exposed pages are always dispatched against the producer's own origin; any `path` attempting to leave it is rejected with 400. |
+| Loading island code from injected markup | The client runtime only imports island modules from your origin and configured peer origins ([Code origins](/docs/federation/islands#code-origins)), and nested server-island URLs are only forwarded for the peer's own origins. |
 
 ## Limits
 
-- *Use TLS between servers.* Claims and fragments are signed, not encrypted. Anyone who can read the traffic can read visitor ids and roles.
-- *A peer is trusted with your page.* A fragment's HTML is printed into your page as it came, so a peer's markup and scripts run with your origin's access, cookies included. List only apps you'd let ship code to your site.
-- *A key is trusted both ways.* A key you list only to take a peer's thaw notices also lets it call your pages and widgets as any visitor ([Key rotation](/docs/federation/keys#key-rotation)).
-- *Claims are the shell's word.* A producer trusts whatever a listed key signs. Authorize from `c.visitor`, never from a prop or a query value, which the caller picks. A shell that signs the wrong claims gets the wrong pages.
-- *Hole props are readable.* A deferred region's props sit in its URL, signed but not hidden. Pass ids, not secrets.
-- *The catalog is public.* `/og/fragment/__catalog` lists widget names and prop names to anyone, on purpose. Don't put secrets in names.
-- *Replays.* Each server process remembers the signatures it saw, so a captured call sent to another instance within the window isn't caught. Keep `skewMs` short, and make calls that carry identity or change data safe to receive twice ([Replay and clocks](/docs/federation/keys#replay-and-clocks)).
-- *The replay memory has a ceiling.* It holds 100,000 live calls per process. When it's full, new signed calls get a 401 and the server warns [`federation_replay_full`](/e/federation_replay_full), so a peer that sends that many blocks the others until its calls expire.
-- *Clocks.* Servers more than `skewMs` apart refuse each other's calls. Keep them synced.
-- *Leaked keys.* There's no revocation list: a private key is retired by removing its public key from every app that lists it ([Key rotation](/docs/federation/keys#key-rotation)). Keep private keys in a secret store, never in the repository.
-- *Open endpoints.* `open: true` takes calls from anyone who can reach the app ([Open endpoints](/docs/federation/keys#open-endpoints)).
-- *Deferred holes use your `OGYGIA_SECRET`.* Anyone with it can sign hole URLs for your shell. Keep it secret and stable ([Server islands](/docs/regions/server-islands#limits)).
+- *Always run TLS between servers.* Claims and fragments are signed, not encrypted, so anyone who can read network traffic can inspect visitor IDs and roles.
+- *Peers are trusted with your page.* Fragment HTML is injected directly into your document, meaning a peer's markup and scripts run with full access to your origin and cookies. Only register apps you trust to ship code to your site.
+- *Public keys are trusted bidirectionally.* Registering a peer's public key solely to receive thaw notices also authorizes that peer to call your exposed pages and widgets as any visitor it claims ([Key rotation](/docs/federation/keys#key-rotation)).
+- *Claims reflect the shell's assertion.* Producers trust whatever claims a registered key signs. Make authorization decisions from `c.visitor`, never from caller-chosen props or query parameters. If a shell signs incorrect claims, the producer will render accordingly.
+- *Deferred hole props are visible.* Props for a deferred region sit in its URL, signed against tampering but not encrypted. Pass IDs rather than secrets.
+- *The catalog is intentionally public.* `/og/fragment/__catalog` exposes widget names and prop names without authentication, so keep sensitive details out of those names.
+- *Replay protection is per process.* Because each server instance tracks seen signatures in memory, a captured request replayed against a different instance within the freshness window will not be caught. Keep `skewMs` short and make identity-bearing or mutating endpoints safe to handle twice ([Replay and clocks](/docs/federation/keys#replay-and-clocks)).
+- *The replay cache has a fixed cap.* Each process tracks up to 100,000 live calls across all peers. When full, new signed calls receive 401 and log [`federation_replay_full`](/e/federation_replay_full), so a single peer generating that volume can block other peers until entries expire.
+- *Clocks must stay synchronized.* Servers drifting more than `skewMs` apart will reject each other's calls.
+- *No automated key revocation list.* Retiring a compromised private key requires removing its public key from every peer that lists it ([Key rotation](/docs/federation/keys#key-rotation)). Store private keys in a secret manager, never in git.
+- *Open endpoints disable request signing.* Setting `open: true` allows any reachable caller to invoke `expose` and `widgets` ([Open endpoints](/docs/federation/keys#open-endpoints)).
+- *Deferred holes depend on `OGYGIA_SECRET`.* Anyone who holds that secret can mint valid hole URLs for your shell, so keep it secret and stable across deploys ([Server islands](/docs/regions/server-islands#limits)).
