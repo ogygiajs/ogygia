@@ -26,6 +26,11 @@ export type SizePage = {
  * chunk included). `budget` is kept a little over the measured weight, above the build's run-to-run
  * wobble (#2660): a cut lowers it. The gate, the CI planner and the size job all read this list.
  */
+/** The exit code of apps/palaestra/e2e/bundle-size.ts `--compare` when the only failure is growth
+ *  over the base branch: the one failure a `Size baseline: <why>` line in the PR body waives. Any
+ *  other failure (a budget, a program in the wrong boot, a crash) exits another way. */
+export const GREW_OVER_BASE = 3;
+
 export const PAGES: readonly SizePage[] = [
 	{
 		name: 'One island',

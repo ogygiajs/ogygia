@@ -904,14 +904,18 @@ jobs:
       - name: Measure this PR against it
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+        # (exit 3, the size tool's GREW_OVER_BASE: growth over the base alone, the one failure the line
+        # waives; a budget, a program in the wrong boot or a crash exits otherwise; size-step.test.ts)
         run: |
-          if node apps/palaestra/e2e/bundle-size.ts --compare size-base.json; then exit 0; fi
-          if printf '%s\n' "$PR_BODY" | grep -q '^Size baseline: .'; then
+          verdict=0
+          node apps/palaestra/e2e/bundle-size.ts --compare size-base.json || verdict=$?
+          if [ "$verdict" -eq 0 ]; then exit 0; fi
+          if [ "$verdict" -eq 3 ] && printf '%s\n' "$PR_BODY" | grep -q '^Size baseline: .'; then
             echo "Growth accepted by the PR body:"
             printf '%s\n' "$PR_BODY" | grep '^Size baseline: '
             exit 0
           fi
-          exit 1
+          exit "$verdict"
 
       # remembered: this core build against this base passed (the plan leaves the job out next time)
       - name: Remember the pass
