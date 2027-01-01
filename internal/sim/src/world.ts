@@ -15,6 +15,7 @@ import {
 	inert_parsed_documents,
 	modules_in_order,
 	navigation_starts,
+	network_body_errors,
 	scripts_start_once,
 	whole_text_runs,
 	window_load_events,
@@ -308,6 +309,7 @@ export class World {
 		window_load_events();
 		disabled_stylesheets();
 		written_pages();
+		network_body_errors();
 		const w = new World(o);
 		completion_on_the_loop(w.loop);
 		const host = platform({
