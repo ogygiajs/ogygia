@@ -130,7 +130,11 @@ test('templates_open and body_end count the templates the browser has open where
 const HEAD_TEXTS = [
 	...TEXTS.filter(
 		(t) =>
-			(t !== 'x' && t !== '-->' && !/<(?:p|div|svg|math|select|table|\/|!\[|textarea|xmp|iframe|noembed|plaintext)\b/i.test(t)) ||
+			(t !== 'x' &&
+				t !== '-->' &&
+				!/<(?:p|div|svg|math|select|table|\/|!\[|textarea|xmp|iframe|noembed|plaintext)\b/i.test(
+					t
+				)) ||
 			t.startsWith('<template')
 	),
 	'</head>',
@@ -159,4 +163,20 @@ test('head_end takes the </head> the browser ends the head with, on heads of tem
 		},
 		{ runs: 4000 }
 	);
+});
+
+test('a tag whose name, attribute name, spaces or unquoted value run on and end in a `<` is read in one try, not in every way of cutting the run', () => {
+	for (const run of [
+		`<${'a'.repeat(64)}<template>`,
+		`<div ${'a'.repeat(64)}<template>`,
+		`<div ${' '.repeat(64)}<template>`,
+		`<div a=${'b'.repeat(64)}<template>`
+	]) {
+		const html = `<!doctype html><html><head></head><body>${run}<p>x</p>`;
+		expect(templates_open(html, 0), run).toBe(templates_around_probe(html));
+	}
+});
+
+test('a page of millions of plain tags has its templates counted, the search never running out of room', () => {
+	expect(templates_open(`${'<b>x</b>'.repeat(3_000_000)}<template>`, 0)).toBe(1);
 });

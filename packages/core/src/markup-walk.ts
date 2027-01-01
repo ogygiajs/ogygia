@@ -772,16 +772,40 @@ function walk_head(
 	one: boolean
 ): number {
 	let candidate = whole ? html.length : next_end_candidate(html, 0, 'head');
+	let templates = 0;
+	let walked = false;
 	for (let i = from; candidate !== -1 && step(html, i, null);) {
+		if (walked && TOKEN.lt >= candidate) return candidate;
 		if (!whole && TOKEN.lt > candidate) {
 			// (the candidate was inside a script, a comment or a value: the next one, if any)
 			candidate = next_end_candidate(html, TOKEN.lt, 'head');
 			if (candidate === -1) return -1;
 		}
 		if (TOKEN.kind === 2) {
-			if (!whole && TOKEN.lt === candidate) return candidate;
+			if (!whole && TOKEN.lt === candidate) {
+				// @why a template's parts ignore a </head>: the head ends at one outside every template (test: test/document-assembly.test.ts › a </head> in a head <template> is not the end of the head, nor one in a template in a template (#2647))
+				if (templates === 0) return candidate;
+				candidate = next_end_candidate(html, TOKEN.end, 'head');
+			} else if (
+				templates !== 0 &&
+				TOKEN.ne - TOKEN.ns === 8 &&
+				name_is(html, TOKEN.ns, TOKEN.ne, 'template')
+			)
+				templates--;
 			i = TOKEN.end;
 			continue;
+		}
+		if (TOKEN.ne - TOKEN.ns === 8 && name_is(html, TOKEN.ns, TOKEN.ne, 'template')) templates++;
+		else if (
+			templates !== 0 &&
+			!whole &&
+			!walked &&
+			TEMPLATE_PART_RE.test(name_of(html, TOKEN.ns, TOKEN.ne))
+		) {
+			// @why a count of template tags is the browser's only while a template holds no svg, math, select or columns, which the browser reads apart: from one of those on, the full walk says where the head ends (test: test/template-depth-differential.test.ts › head_end takes the </head> the browser ends the head with, on heads of templates and of the places a </head> is text (#2647))
+			candidate = walked_head_end(html);
+			walked = true;
+			if (candidate === -1 || TOKEN.lt >= candidate) return candidate;
 		}
 		const name = keep === null ? null : head_tag_name(html, TOKEN.ns, TOKEN.ne);
 		if (name !== null) {
@@ -795,6 +819,15 @@ function walk_head(
 		i = after_start(html);
 		if (i === -1) return -1;
 	}
+	return -1;
+}
+
+const TEMPLATE_PART_RE = /^(?:svg|math|select|col|colgroup|frameset)$/;
+
+function walked_head_end(html: string): number {
+	const open = new OpenElements();
+	for (const at = new MarkupCursor(html, open); at.next();)
+		if (at.kind === 2 && at.name === 'head' && open.templates === 0) return at.start;
 	return -1;
 }
 
@@ -836,16 +869,13 @@ function read_from(
 	at: number,
 	carry: boolean
 ): { end: number; open: number } {
-	if (depth === 0 && !ANY_TEMPLATE_RE.test(html)) return { end: at, open: 0 };
-	let open = depth;
-	let before = at === -1 ? 0 : -1;
-	TEMPLATE_RE.lastIndex = 0;
-	for (let m = TEMPLATE_RE.exec(html); m !== null; m = TEMPLATE_RE.exec(html)) {
-		if (before === -1 && m.index > at) before = open;
-		open = html.charCodeAt(m.index + 1) === 47 ? Math.max(0, open - 1) : open + 1;
+	if (depth === 0) {
+		ANY_TEMPLATE_RE.lastIndex = 0;
+		if (!ANY_TEMPLATE_RE.test(html)) return { end: at, open: 0 };
+		const first_template = ANY_TEMPLATE_RE.lastIndex - '<template'.length;
+		if (!carry && (at === -1 || first_template > at)) return { end: at, open: 0 };
 	}
-	if (before === -1) before = open;
-	return before === 0 && (open === 0 || !carry) ? { end: at, open } : walk_templates(html, depth);
+	return scan_templates(html, depth, carry ? html.length : at) ?? walk_templates(html, depth);
 }
 
 function last_body_end(html: string): number {
@@ -860,18 +890,151 @@ function last_body_end(html: string): number {
 
 // static: one search for `body_end`, reset before each use
 const BODY_END_RE = /<\/body[\t\n\f\r />]/gi;
-const ANY_TEMPLATE_RE = /<template/i;
-const TEMPLATE_RE = /<\/?template[\t\n\f\r />]/gi;
+const ANY_TEMPLATE_RE = /<template/gi;
 
-function walk_templates(html: string, depth: number): { end: number; open: number } {
+// @why a template count reads with care the tags that open a template, end a body, start raw text or svg and math, or change how a template reads its parts (test: test/template-depth-differential.test.ts › templates_open and body_end count the templates the browser has open where a body ends, on pages of templates and of the places their tags are text)
+const CAREFUL_HTML =
+	'template|body|script|style|textarea|title|xmp|iframe|noembed|noframes|noscript|plaintext|svg|math|select|frameset|colgroup|col';
+// @why in svg or math the integration points and the tags that break out bring HTML back (test: test/template-depth-differential.test.ts › templates_open and body_end count the templates the browser has open where a body ends, on pages of templates and of the places their tags are text)
+const CAREFUL_FOREIGN = `${CAREFUL_HTML}|foreignobject|desc|annotation-xml|mi|mo|mn|ms|mtext|font|b|big|blockquote|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var`;
+// @why each run of a name, of spaces or of an unquoted value ends where the next character cannot go on with it, so a tag that is not plain fails in one try, not in every way of cutting the run (test: test/template-depth-differential.test.ts › a tag whose name, attribute name, spaces or unquoted value run on and end in a `<` is read in one try, not in every way of cutting the run)
+const PLAIN_ATTRS = `(?:[\\t\\n\\f\\r /]+(?![\\t\\n\\f\\r /])|[^\\t\\n\\f\\r />"'<=]+(?![^\\t\\n\\f\\r />"'<=])(?:[\\t\\n\\f\\r ]*=[\\t\\n\\f\\r ]*(?:"[^"<>]*"|'[^'<>]*'|[^\\t\\n\\f\\r "'<>=\`]+(?![^\\t\\n\\f\\r "'<>=\`])))?)*>`;
+const skip_re = (careful: string): RegExp =>
+	new RegExp(
+		`(?:[^<]+|<\\/?(?!(?:${careful})(?:[\\t\\n\\f\\r />]|$))[A-Za-z][^\\t\\n\\f\\r />"'<=]*(?![^\\t\\n\\f\\r />"'<=])${PLAIN_ATTRS}|<!--(?!-?>)[^<]*?--!?>|<(?![A-Za-z!?/])){0,4096}`,
+		'iy'
+	);
+const careful_re = (careful: string, foreign: string): RegExp =>
+	new RegExp(
+		`<(?:!--|${foreign}!|\\?|\\/(?![A-Za-z])|(\\/?)(${careful})(?=[\\t\\n\\f\\r />]|$))`,
+		'iy'
+	);
+const SKIP_HTML = skip_re(CAREFUL_HTML);
+const SKIP_FOREIGN = skip_re(CAREFUL_FOREIGN);
+const CAREFUL_AT_HTML = careful_re(CAREFUL_HTML, '');
+const CAREFUL_AT_FOREIGN = careful_re(CAREFUL_FOREIGN, '!\\[CDATA\\[|');
+
+// @why a template count from one search for the markup that can hide a `<template` or `</template` from the browser, read as the browser's tokenizer reads it, so a `</template` in a comment, script, attribute or raw text closes nothing; where svg, math, a select or a template of columns could make the tree builder read it apart, the full walk reads it (test: test/template-depth-differential.test.ts › templates_open and body_end count the templates the browser has open where a body ends, on pages of templates and of the places their tags are text)
+function scan_templates(
+	html: string,
+	depth: number,
+	stop: number
+): { end: number; open: number } | null {
 	let open = depth;
 	let end = -1;
-	for (const at = new MarkupCursor(html, new OpenElements(['html', 'body'])); at.next();) {
-		if (at.name === 'template' && at.space === false)
-			open = at.kind === 1 ? open + 1 : Math.max(0, open - 1);
-		else if (open === 0 && at.kind === 2 && at.name === 'body') end = at.start;
+	let svg = 0;
+	let math = 0;
+	let select = false;
+	let pos = 0;
+	for (;;) {
+		const foreign = svg + math !== 0;
+		const skip = foreign ? SKIP_FOREIGN : SKIP_HTML;
+		skip.lastIndex = pos;
+		skip.test(html);
+		const i = skip.lastIndex;
+		if (i >= html.length || i > stop) break;
+		// @why a skip reads at most 4096 pieces, so the search's backtracking room never grows with the page (test: test/template-depth-differential.test.ts › a page of millions of plain tags has its templates counted, the search never running out of room)
+		if (html.charCodeAt(i) !== 60) {
+			pos = i;
+			continue;
+		}
+		const re = foreign ? CAREFUL_AT_FOREIGN : CAREFUL_AT_HTML;
+		re.lastIndex = i;
+		const m = re.exec(html);
+		if (m === null) {
+			// @why a tag of another name with a `<`, quote or `=` where the skip reads with care ends where the tokenizer ends it (test: test/template-depth-differential.test.ts › templates_open and body_end count the templates the browser has open where a body ends, on pages of templates and of the places their tags are text)
+			const next = tag_end(html, name_end(html, html.charCodeAt(i + 1) === 47 ? i + 2 : i + 1));
+			if (next === -1) break;
+			pos = next;
+			continue;
+		}
+		const name = m[2];
+		if (name === undefined) {
+			const next = bogus_end(html, i, svg + math !== 0);
+			if (next === FOREIGN_CDATA) return null;
+			if (next === -1) break;
+			pos = next;
+			continue;
+		}
+		const close = m[1] !== '';
+		const lower = name.toLowerCase();
+		const next = tag_end(html, i + (close ? 2 : 1) + name.length);
+		if (next === -1) break;
+		pos = next;
+		if (close) {
+			if (lower === 'template') {
+				if (foreign) return null;
+				if (open !== 0) open--;
+			} else if (lower === 'body') {
+				if (open === 0) end = i;
+			} else if (lower === 'svg') {
+				if (svg !== 0) svg--;
+			} else if (lower === 'math') {
+				if (math !== 0) math--;
+			}
+			continue;
+		}
+		if (lower === 'template') {
+			if (foreign) return null;
+			open++;
+		} else if (lower === 'svg' || lower === 'math') {
+			if (select) return null;
+			if (lower === 'svg') svg++;
+			else math++;
+		} else if (lower === 'select') select = true;
+		else if (lower === 'frameset') return null;
+		else if (lower === 'col' || lower === 'colgroup') {
+			if (open !== 0) return null;
+		} else if (lower !== 'body') {
+			const raw = foreign ? null : raw_name(html, i + 1, i + 1 + name.length);
+			if (raw === null) {
+				// @why in svg or math an element whose text holds no tag reads alike as raw text or not (test: test/template-depth-differential.test.ts › templates_open and body_end count the templates the browser has open where a body ends, on pages of templates and of the places their tags are text)
+				const at = foreign ? plain_close(html, next, lower) : -1;
+				if (at === -1) return null;
+				pos = at;
+			} else {
+				if (select && raw !== 'script' && raw !== 'textarea') return null;
+				const at = raw_close(html, next, raw);
+				if (at === -1) break;
+				pos = at;
+			}
+		}
 	}
 	return { end, open };
+}
+
+function bogus_end(html: string, lt: number, foreign: boolean): number {
+	if (html.startsWith('<!--', lt)) {
+		if (html.charCodeAt(lt + 4) === 62) return lt + 5;
+		if (html.startsWith('->', lt + 4)) return lt + 6;
+		for (let k = html.indexOf('--', lt + 4); k !== -1; k = html.indexOf('--', k + 1)) {
+			const e = html.charCodeAt(k + 2);
+			if (e === 62) return k + 3;
+			if (e === 33 && html.charCodeAt(k + 3) === 62) return k + 4;
+		}
+		return -1;
+	}
+	if (foreign && html.startsWith('[CDATA[', lt + 2)) return FOREIGN_CDATA;
+	if (html.charCodeAt(lt + 1) === 47 && html.charCodeAt(lt + 2) === 62) return lt + 3;
+	const gt = html.indexOf('>', lt + 2);
+	return gt === -1 ? -1 : gt + 1;
+}
+
+const FOREIGN_CDATA = -2;
+
+function plain_close(html: string, from: number, name: string): number {
+	const lt = html.indexOf('<', from);
+	return lt !== -1 && closes(html, lt, name) ? lt : -1;
+}
+
+function walk_templates(html: string, depth: number): { end: number; open: number } {
+	let end = -1;
+	const context = ['html', 'body'];
+	for (let d = 0; d < depth; d++) context.push('template');
+	const open = new OpenElements(context);
+	for (const at = new MarkupCursor(html, open); at.next();)
+		if (at.kind === 2 && at.name === 'body' && open.templates === 0) end = at.start;
+	return { end, open: open.templates };
 }
 
 /** What a piece of `markup_tokens` is: text (a raw-text element's whole text too), a start tag, an
