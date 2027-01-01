@@ -67,6 +67,7 @@
 		"@types/node": "catalog:",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
+		"anumana": "catalog:",
 		"fast-check": "catalog:",
 		"playwright": "catalog:",
 		"rolldown": "catalog:",

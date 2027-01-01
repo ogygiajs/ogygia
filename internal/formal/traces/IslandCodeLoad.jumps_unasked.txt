@@ -16,7 +16,9 @@ It breaks OtherBuildOnlyNamed.
      asks = 0
      rep = <<"none", "none">>
      fl = <<"none", "none", "none">>
+     early = FALSE
      hurt = <<FALSE, FALSE>>
+     se = <<FALSE, FALSE>>
      tg = <<1, 1>>
      lost = FALSE
      reused = FALSE

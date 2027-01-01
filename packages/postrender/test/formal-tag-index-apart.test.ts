@@ -1,7 +1,16 @@
-import { expect, it, vi } from 'vitest';
-import { NAME, rig_bug_plan, told, walks, type Plan } from './formal-tag-index-rig.ts';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import {
+	NAME,
+	rig_bug_plan,
+	rig_setup,
+	rig_teardown,
+	told,
+	walks,
+	type Plan
+} from './formal-tag-index-rig.ts';
 
-vi.mock('$app/env', () => ({ building: false, dev: false, version: 'test' }));
+beforeAll(rig_setup);
+afterAll(rig_teardown);
 
 it('each planted bug not in today, walked along, the code is told apart from', async () => {
 	const missed: string[] = [];

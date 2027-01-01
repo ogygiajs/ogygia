@@ -1,0 +1,21 @@
+Verdict, with the planted bug app_max_age_dropped: a private answer keyed only by cookies or the listed query loses the app's `max-age`, so the browser asks again for a page its key covers
+It breaks AppMaxAgeKept.
+
+1. It starts.
+     done = FALSE
+     final = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+     i = [key |-> "cookie", query |-> "unproved", edge |-> "none", grant |-> "grant", app |-> "private", targeted |-> FALSE, resp |-> "immutable", soon |-> FALSE]
+     rebuilt = FALSE
+     writers = {}
+     verdict = [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+2. Answer.
+     done: FALSE
+       -> TRUE
+     final: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "private", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {"Cookie"}, tgt |-> -1]
+     rebuilt: FALSE
+       -> TRUE
+     writers: {}
+       -> {"core"}
+     verdict: [cc |-> [vis |-> "none", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {}, tgt |-> -1]
+       -> [cc |-> [vis |-> "private", ma |-> -1, sma |-> -1, sie |-> -1], vary |-> {"Cookie"}, tgt |-> -1]

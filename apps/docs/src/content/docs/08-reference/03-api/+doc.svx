@@ -19,7 +19,8 @@ The `ogygia` package's import paths. `ogygia` re-exports `@ogygia/core` and `@og
 | --- | --- | --- | --- |
 | `ogygia` | Components and functions you use in pages and islands. [The list](#ogygia). | [ogygia](/docs/api/ogygia) | [Regions](/docs/regions/overview) |
 | `ogygia/vite` | `ogygia()`, the Vite plugin, and `definePlugin()`. | [ogygia/vite](/docs/api/vite) | [Options below](#ogygiavite) |
-| `ogygia/server` (also `ogygia/hooks`) | `handle()`, `document()` and the server `transport`. | [ogygia/server](/docs/api/server) | [Install](/docs/start/install) |
+| `ogygia/server` (also `ogygia/hooks`) | `handle()`, `document()`, `visitor()`, `readable()` and the server `transport`. | [ogygia/server](/docs/api/server) | [Install](/docs/start/install) |
+| `ogygia/edge-cookie` | `vidLine()` and `VID_COOKIE`: the browser id's `Set-Cookie` line, for an edge function. No imports. | [ogygia/edge-cookie](/docs/api/edge-cookie) | [The browser id](/docs/core/request-model#the-browser-id) |
 | `ogygia/app` | `goto`, `invalidateAll` and the rest of `$app/navigation`, safe inside islands. | [ogygia/app](/docs/api/app) | [SPA router](/docs/app/spa-router) |
 | `ogygia/events` | The event layer: `add_sink`, `snapshot`, `clear` and the event types. | [ogygia/events](/docs/api/events) | [The event stream](/docs/devtools/dock/events) |
 | `ogygia/types` | Ambient types: the virtual modules and `import.meta.og.wire`, `$`, `source`. | none | [Add the types](/docs/macros/overview#types) |
@@ -33,8 +34,8 @@ Each other package has its own import paths. Install the package, then import fr
 | `@ogygia/content`, `/server`, `/markdown`, `/vite`, `/docs-shell`, `/slot`, `/types`, CSS | `content()`, the loaders, `blocks()`, `site()`, `withRemotes()`, the markdown pipeline, the docs shell. | [content](/docs/content/api/content), [server](/docs/content/api/server), [markdown](/docs/content/api/markdown), [vite](/docs/content/api/vite) | [Entry points & config](/docs/content/api/config) |
 | `@ogygia/image`, `/vite`, `/Img.svelte`, `/types` | `Img`, `getImage`, `isImage`, `remoteImage`; the plugin `image()` with `sharp()`, `cloudflare()`, `vercel()`. | [image](/docs/image/api/image), [vite](/docs/image/api/vite) | [Image](/docs/image/overview) |
 | `@ogygia/router`, `/api`, `/vite` | `routes`, `page`, `layout`, `load`, `action`, the verbs, `when`, `redirect`, `error`, `fail`; the typed `api()` client. | [router](/docs/router/api/router), [api](/docs/router/api/client) | [Server router](/docs/router/overview) |
-| `@ogygia/postrender`, `/vite` | `postrender` and its stores (`MemoryStore`, `ValkeyStore`, …) and CDN edges (`AkamaiEdge`, …). | [postrender](/docs/postrender/api/postrender) | [Postrender](/docs/postrender/overview) |
-| `@ogygia/flags`, `/openfeature`, `/vite` | `flag`, `decide`; `openfeature`, `ofrep`; `flags`. | [flags](/docs/flags/api/flags), [openfeature](/docs/flags/api/openfeature), [vite](/docs/flags/api/vite) | [Feature flags](/docs/flags/overview) |
+| `@ogygia/postrender`, `/valkey`, `/upstash`, `/cloudflare-kv`, `/cloudflare`, `/akamai`, `/cloudfront`, `/edge`, `/defaults`, `/testing` | `postrender()`, the page store, with its backends (`memory()`, `valkey()`, …), each CDN's origin half and edge half, and the test kits. | [postrender](/docs/postrender/api/postrender) | [Postrender](/docs/postrender/overview) |
+| `@ogygia/flags`, `/openfeature`, `/ofrep`, `/pure`, `/testing`, `/vite`, `/inventory`, `/devtools` | `defineFlags`, `defineAdapter`, `stored`, `overrides`, `carried`; `openfeature`; `ofrep`; `decidePure`, `readEntry`; `testRequest`, `checkCatalogs`, `checkSplit`, `adapterContract`; `flags`; `flagInventory`; `flagsPanel`. | [flags](/docs/flags/api/flags), [openfeature](/docs/flags/api/openfeature), [ofrep](/docs/flags/api/ofrep), [pure](/docs/flags/api/pure), [testing](/docs/flags/api/testing), [vite](/docs/flags/api/vite), [inventory](/docs/flags/api/inventory), [devtools](/docs/flags/api/devtools) | [Feature flags](/docs/flags/overview) |
 | `@ogygia/federation`, `/shared`, `/vite` | `federate`, `mount`, `user`; `SharedState`. | [federation](/docs/federation/api/federation), [shared](/docs/federation/api/shared), [vite](/docs/federation/api/vite) | [Federation](/docs/federation/overview) |
 | `@ogygia/devtools`, `/vite`, `/report`, `/profiler`, `/profiler/client`, `/profiler/storage`, `/profiler/storage/{sqlite,redis,postgres}` | The dock and profiler plugin, profiler reports, `span` and `instrument`, `mark`, report stores. | [devtools](/docs/devtools/api/devtools), [report](/docs/devtools/api/report), [profiler](/docs/devtools/api/profiler), [client](/docs/devtools/api/profiler-client), [storage](/docs/devtools/api/profiler-storage) | [Devtools](/docs/devtools/overview) |
 | `@ogygia/testing`, `/vite` | `withOgygia`, `Ogygia`, the matchers, `compare`; `testing`. | [testing](/docs/testing/api/testing), [vite](/docs/testing/api/vite) | [Testing](/docs/testing/overview) |
@@ -344,6 +345,14 @@ A budget per client address on the region endpoint: `{ max: 60, windowMs: 60_000
 
 The client address is what your adapter gives (`event.getClientAddress()`). Behind a reverse proxy or a load balancer, tell the adapter which header holds the visitor's address (adapter-node: `ADDRESS_HEADER`, with `XFF_DEPTH` for `X-Forwarded-For`). Otherwise every visitor shares the proxy's budget, and the server warns once with [`rate_limit_shared_address`](/e/rate_limit_shared_address).
 
+To size `max`, count how many holes one address asks for in a window:
+
+```txt
+max ≥ holes per page view × page views per window × people behind one address
+```
+
+A page with 6 holes, viewed 5 times a minute by someone browsing fast, is 30 holes a minute for one person. An office or a mobile carrier puts many people behind one public address, and the server can't tell that address from a single visitor, so nothing warns about it. Leave room for them. Holes that arrive together in one batch request still count one each, so batching doesn't save budget. A hole the browser or a CDN answers from its cache never reaches the server, and costs nothing.
+
 ### sessionCookie {#ogygiavite-sessioncookie}
 
 The name of a cookie to seal into every hole's signature: `false` by default. With it set, a copied hole URL fails without the visitor's cookie. Prerendered holes and holes rendered with no such cookie stay unbound, and a bound hole never renews.
@@ -375,7 +384,9 @@ A hole's URL names the component it renders, so a page cached across a deploy ke
 
 | Export | What it is |
 | --- | --- |
-| [`handle()`](/docs/api/server#handle) | The handle. Options: `endpoint` (default `/__ogygia__`, not under `/_app`) and `secret` (see [above](#ogygiavite-ogygia-secret)). |
+| [`handle()`](/docs/api/server#handle) | The handle. Options: `endpoint` (default `/__ogygia__`, not under `/_app`), `secret` (see [above](#ogygiavite-ogygia-secret)), and the [request model](/docs/core/request-model)'s `visitor`, `vary`, `vid` and `postrender`. |
+| [`visitor()`](/docs/api/server#visitor) | Who the request is from, as your `visitor` option works it out. Call it in a load or a component ([The visitor](/docs/core/request-model#the-visitor)). |
+| [`readable()`](/docs/api/server#readable), `READ`, `Readable` | A value that depends on the request, such as a flag. `readable((event) => value)` makes one, and `value[READ](event)` reads it for a request, always as a promise. |
 | [`document()`](/docs/api/server#document) | Renders a held region into a whole HTML `Response`, for a route with no page ([Serve a region as a whole page](/docs/regions/held-regions#document)). |
 | [`transport`](/docs/api/server#ogygiaservertransport) | The server's side of the region codecs. |
 
@@ -405,7 +416,7 @@ These change how your app is built, not what a page can do. Each is a package of
 
 ### datashake() {#ogygiavite-datashake}
 
-`datashake()` from `@ogygia/datashake/vite` ships only the `page.data` keys your islands read, and lets a server island that reads none skip the page lookup. No options. `postrender()` requires it. See [Datashake](/docs/datashake/overview).
+`datashake()` from `@ogygia/datashake/vite` ships only the `page.data` keys your islands read, and lets a server island that reads none skip the page lookup. No options. See [Datashake](/docs/datashake/overview).
 
 ### barrels() {#ogygiavite-barrels}
 

@@ -1,0 +1,14 @@
+SignedHop, with the planted bug claims_by_timing: the hop's claims carry what the shell happened to decide before the mount (`facts.assignments` whole), so they name varies the peer never declared, miss ones it did, and the peer's cache key depends on read order
+It breaks ClaimsAreDeclared.
+
+1. It starts.
+     now = 0
+     told = FALSE
+     oks = <<0, 0, 0>>
+     last = [kind |-> "none"]
+     calls = <<>>
+     sends = 0
+     mem = {}
+2. Hop.
+     last: [kind |-> "none"]
+       -> [kind |-> "hop", before |-> {}, answer |-> "redirect", elsewhere |-> FALSE, failed |-> TRUE, who |-> "va", claims |-> {}, after |-> {}]

@@ -100,6 +100,7 @@ import { load_devalue, devalue, with_devalue, needs_devalue } from './devalue-la
 import { OgygiaError, warn } from '../messages/core.ts';
 import { wire_codec } from './wire-on-use.ts';
 import { srcset_candidates } from '../srcset.ts';
+import { VIEW_LINK, type ViewLink } from './view-id.ts';
 
 type Lakes = typeof import('./lakes.ts');
 type Forms = typeof import('./form-continuity.ts');
@@ -211,7 +212,8 @@ export type BootLink = [
 	sleep_watch: typeof import('./drift-watch.ts').sleep_watch,
 	scrolled: typeof import('./scrolled.ts').scrolled,
 	answer_slots: typeof import('./slot-keep.ts').answer_slots,
-	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots
+	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots,
+	view?: ViewLink
 ];
 
 /** The boot's link as the page navigation reads it: its own places filled (./lazy-link.ts `nav_link`). */
@@ -231,6 +233,7 @@ const graph_reader = (): typeof register_island_graph =>
 
 /** A lazy chunk, as the boot imports it: it takes the boot's link (./lazy-link.ts `init`). */
 export type LazyChunk = { init(link: BootLink): void };
+const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
 let made: BootLink | null = null;
 
@@ -243,6 +246,7 @@ export function linked<T extends LazyChunk>(chunk: T): T {
 /** The boot's link (made on first ask, then the same list): what the boot hands each lazy chunk it
  *  imports. A test that imports a lazy module without booting hands it this too. */
 export function link_boot(): BootLink {
+	if (VIEWS && made === null) (made = make_boot_link()).push(VIEW_LINK);
 	return (made ??= make_boot_link());
 }
 

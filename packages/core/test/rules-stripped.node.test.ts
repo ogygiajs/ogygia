@@ -130,15 +130,13 @@ const SERVER_POINTS = [
 	'flights.not-kept',
 	'flights.evicted-early',
 	'outbox.reply-lost',
-	'federation.doc-stale',
-	'postrender.store-down',
 	'render.cut'
 ];
-// (by path: a bare name does not resolve from the entry's temporary folder)
+// (by path: a bare name does not resolve from the entry's temporary folder; the federation peer
+// has no point of its own, and is built to show it ships no buggify hook either)
 const SERVER_POINTS_ENTRY = `${SERVER_ENTRY}${dedent`
 	export { outbox } from ${JSON.stringify(`${SRC}../../machine/src/outbox.ts`)};
 	export { PeerHandle } from ${JSON.stringify(`${SRC}../../federation/src/peer.ts`)};
-	export { store_get } from ${JSON.stringify(`${SRC}../../postrender/src/registry.ts`)};
 	export { cut_render } from ${JSON.stringify(`${SRC}server/personal-response.ts`)};
 `}\n`;
 

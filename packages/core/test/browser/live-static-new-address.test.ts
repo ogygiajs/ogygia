@@ -55,7 +55,7 @@ test('each tick at a new address paints, though the store holds its own write', 
 	expect(el.querySelector('[data-tick]'), 'morphed in place').toBe(node);
 });
 
-test('a tick whose address holds a newer write than its own still does not paint', async () => {
+test('a tick whose address holds a newer write than its own shows that write, not its own', async () => {
 	const el = document.createElement('ogygia-region') as LiveRegion;
 	el.setAttribute('live', '');
 	document.body.append(el);
@@ -72,5 +72,5 @@ test('a tick whose address holds a newer write than its own still does not paint
 		url,
 		written: old
 	});
-	expect(el.querySelector('[data-tick]')?.textContent).toBe('0');
+	expect(el.querySelector('[data-tick]')?.textContent).toBe('newer');
 });

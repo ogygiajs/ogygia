@@ -18,8 +18,8 @@ import { note_visit } from './rules.ts';
 export type PageVisit = {
 	/** Closed when the visit ends. */
 	readonly scope: Life;
-	/** The page facts answers rendered with (server/render-page.ts), queued at the answer seam
-	 *  (`region_fragment`) for the next hydrate to merge into the page store (seeds.ts). This page's
+	/** The page facts answers rendered with (server/render-page.ts), queued as a region paints the
+	 *  answer (`take_answer`) for the next hydrate to merge into the page store (seeds.ts). This page's
 	 *  only: the next page's visit starts with none (#269). */
 	readonly facts: string[];
 	/** Its seeds are in the stores (seeds.ts, remote-seeds.ts): read once per page. */

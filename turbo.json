@@ -26,6 +26,17 @@
 			"env": ["OGYGIA_BROWSERS", "OGYGIA_SIM_*", "OGYGIA_FUZZ_SEED"],
 			"outputs": []
 		},
+		"ogygia-internal-formal#check": {
+			"dependsOn": ["^build"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!e2e/app/**",
+				"$TURBO_ROOT$/internal/notes/FORMAL.md",
+				"$TURBO_ROOT$/packages/core/src/contract/dedent.ts"
+			],
+			"env": ["OGYGIA_BROWSERS", "OGYGIA_SIM_*", "OGYGIA_FUZZ_SEED"],
+			"outputs": []
+		},
 		"check": {
 			"dependsOn": ["^build"],
 			"inputs": ["$TURBO_DEFAULT$", "!e2e/app/**"],

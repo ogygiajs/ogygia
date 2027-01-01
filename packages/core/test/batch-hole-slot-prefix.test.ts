@@ -50,7 +50,7 @@ const event = (url: string, init?: RequestInit) => {
 		url: u,
 		request: new Request(u, init),
 		getClientAddress: () => '1.2.3.4',
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,

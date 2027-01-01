@@ -53,7 +53,7 @@ it('a code sheet a navigation took out comes back as the link the next page alre
 	brought.rel = 'stylesheet';
 	brought.href = href;
 	added.push(brought);
-	const module = {};
+	const module = { __og_css: ['./code-sheet-2583.css'] };
 	await note_code_sheets(
 		'/test/browser/fixtures/code-sheet-2583.js',
 		Promise.resolve().then(() => {
@@ -75,4 +75,27 @@ it('a code sheet a navigation took out comes back as the link the next page alre
 			(l) => (l as HTMLLinkElement).href === href
 		)
 	).toEqual([listed]);
+});
+
+it('an island file whose module lists no sheets, or lists them in another shape, claims none', async () => {
+	const href = new URL('/test/browser/fixtures/code-sheet-unlisted.css', location.href).href;
+	for (const module of [{}, { __og_css: href }, { __og_css: [1] }, { __og_css: { href } }]) {
+		const brought = document.createElement('link');
+		brought.rel = 'stylesheet';
+		brought.href = href;
+		added.push(brought);
+		await note_code_sheets(
+			'/test/browser/fixtures/code-sheet-unlisted.js',
+			Promise.resolve().then(() => {
+				document.head.appendChild(brought);
+				return module;
+			})
+		);
+		expect(brought.hasAttribute('data-ogygia-region-css')).toBe(false);
+		brought.remove();
+		const region = document.createElement('ogygia-region');
+		added.push(region);
+		use_code_sheets(region, module);
+		expect(brought.isConnected).toBe(false);
+	}
 });

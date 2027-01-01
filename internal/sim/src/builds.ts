@@ -23,6 +23,14 @@ import { fileURLToPath } from 'node:url';
 /** The builds a run deploys between, in order. */
 export const BUILD_IDS = ['v1', 'v2'] as const;
 
+/**
+ * The secret a calm run's servers hold (`cli.ts`), and the one the differential builds with and
+ * runs its browsers' server on (`differ.ts`): a prerendered hole is signed with its build's key, so
+ * the same app on two sides answers it only when both hold one secret. It meets the 16 bytes a
+ * production server asks of one.
+ */
+export const SIM_SECRET = 'sim-secret-for-all-sides';
+
 /** Where build `id` of `app` lives. */
 export const build_dir = (app: string, id: string): string =>
 	join(app, '.svelte-kit', 'sim-builds', id);

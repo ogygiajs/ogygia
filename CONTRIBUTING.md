@@ -38,6 +38,14 @@ Let CI run the full suites (`pnpm check`, `pnpm test:e2e`). The full list of CI'
 `failures.ts`, compare against the base branch) is the `check` job in `.github/workflows/e2e.yml`. Each package's e2e specs live in
 `packages/<name>/e2e`; core's run against the palaestra (`apps/palaestra/e2e/README.md` lists them).
 
+A change that must not alter what an app gets (a refactor, or a feature the app does not opt into) is
+checked old against new: `node internal/checks/old-new.ts` builds the merge-base with `origin/main`
+and then this checkout in one worktree (`.oldnew/tree`), and compares each fixture app's Kit output,
+every module after every transform, and every page it serves, byte for byte. It exits 1 on any
+difference in what an app ships or serves (a package's own built code, and the server chunks that
+bundle it, are listed apart: they change whenever the package gains code) and writes `.oldnew/report.txt`; what it rewrites before comparing, and why, is in
+`internal/checks/old-new-snapshot.ts`.
+
 Where a new core test goes: code that needs no page is a unit test in `packages/core/test/`
 (the Vitest `node` project, `pnpm --filter @ogygia/core test:node`; it imports the built `dist/`);
 anything the runtime does in a page is a browser test in `packages/core/test/browser/`

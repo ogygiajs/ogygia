@@ -82,3 +82,24 @@ test('two lakes with one identity keep their content by their place among the la
 		'second'
 	]);
 });
+
+test('two lakes of one component that the hydrate created fresh each take back their own content', () => {
+	document.body.innerHTML = `<ogygia-region wake="load" entry="host-f">${TWIN('dddddddddddddddd', 'header')}${TWIN('eeeeeeeeeeeeeeee', 'footer')}</ogygia-region>`;
+	const host = document.querySelector('[entry="host-f"]')!;
+	const held = hold(host);
+	for (const old of host.querySelectorAll('[data-og-lake]')) {
+		const fresh = document.createElement('ogygia-region');
+		fresh.setAttribute('wake', 'none');
+		fresh.setAttribute('entry', 'twin');
+		fresh.setAttribute('data-og-lake', old.getAttribute('data-og-lake')!);
+		old.replaceWith(fresh);
+	}
+	release(host, held);
+	expect(host.querySelector('[data-og-lake="dddddddddddddddd"] [data-tag]')?.textContent).toBe(
+		'header'
+	);
+	expect(host.querySelector('[data-og-lake="eeeeeeeeeeeeeeee"] [data-tag]')?.textContent).toBe(
+		'footer'
+	);
+	expect(lake_rule('host-f')).toEqual([]);
+});

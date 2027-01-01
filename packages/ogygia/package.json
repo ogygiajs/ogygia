@@ -106,6 +106,10 @@
 			"types": "./dist/plugin/client.d.ts",
 			"default": "./src/plugin/client.ts"
 		},
+		"./edge-cookie": {
+			"types": "./dist/edge-cookie.d.ts",
+			"default": "./src/edge-cookie.ts"
+		},
 		"./events": {
 			"types": "./dist/events.d.ts",
 			"default": "./src/events.ts"
@@ -190,6 +194,10 @@
 			"./plugin/client": {
 				"types": "./dist/plugin/client.d.ts",
 				"default": "./dist/plugin/client.js"
+			},
+			"./edge-cookie": {
+				"types": "./dist/edge-cookie.d.ts",
+				"default": "./dist/edge-cookie.js"
 			},
 			"./events": {
 				"types": "./dist/events.d.ts",

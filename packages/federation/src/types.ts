@@ -1,16 +1,8 @@
 import type { RegionValue } from '@ogygia/core';
 import type { Router } from '@ogygia/router';
-import type { Claims } from './wire.ts';
+import type { VaryRef } from './carry.ts';
+import type { Claims, FragmentDocument, WidgetDocument } from './wire.ts';
 import type { PeerHandle } from './peer.ts';
-
-/** Visitor claims resolver — `federate({ visitor })`. Reads the LIVE event (cookies, locals);
- *  runs on the shell for every hop, including hole-time fetches of deferred remote regions. */
-export type VisitorResolver = (event: {
-	request: Request;
-	url: URL;
-	cookies?: { get(name: string): string | undefined };
-	locals?: unknown;
-}) => Claims | undefined;
 
 /** One peer — an app this app talks to, in either direction. */
 export interface PeerConfig {
@@ -22,9 +14,15 @@ export interface PeerConfig {
 	key?: string | string[];
 	/** Max ms per UNCACHED hop; a miss becomes a boundary card, never a hung shell. Default 5000. */
 	timeout?: number;
-	/** Stale-while-revalidate cache for this peer's documents (ms). Entries carry the fragment's
-	 *  source tags, so a thaw notice drops exactly the stale ones. Off when omitted. */
-	cache?: { ttl: number; max?: number };
+	/** Keep this peer's documents for `ttl` ms: once per value vector of the varies the fragment
+	 *  read, recomputed by this app's owners (a fragment that read one this app did not carry is
+	 *  not kept). Entries carry the fragment's source tags, so a thaw notice evicts exactly the
+	 *  stale ones. Off when omitted. */
+	cache?: { ttl: number };
+	/** The varies this app carries to the peer: each one's value is signed into the hop, and the
+	 *  peer's owners recompute it from there. A flags member, or a vary's name; list the peer's own
+	 *  `federate({ vary })`. */
+	vary?: readonly VaryRef[];
 	/** The audience signed into hops TO this peer (must equal what it verifies as its own).
 	 *  Defaults to the origin's host — set both ends only when a proxy rewrites Host. */
 	audience?: string;
@@ -45,7 +43,7 @@ export interface WidgetInfo {
 export type Widget = (
 	props: Record<string, string>,
 	info: WidgetInfo
-) => PromiseLike<{ html: string | null }> | { html: string | null };
+) => PromiseLike<{ readonly html?: string | null }> | { readonly html?: string | null };
 
 export type WidgetDef = Widget | { props: readonly string[]; make: Widget };
 
@@ -57,8 +55,10 @@ export interface FederateConfig<P extends Record<string, PeerConfig> = Record<st
 	key?: string;
 	/** Everyone this app talks to, in either direction. */
 	peers?: P;
-	/** THE visitor identity for outbound hops (on-behalf-of, signed, never via the browser). */
-	visitor?: VisitorResolver;
+	/** The varies this app's exposed pages read under a hop, which a shell carries to it (its
+	 *  `peers: { <this app>: { vary } }` lists the same). Listed in the unsigned `__catalog`
+	 *  manifest, so CI can diff the two sides. A flags member, or a vary's name. */
+	vary?: readonly VaryRef[];
 	/** Serve this route table as fragments at `/og/fragment/page` (the MFE side). */
 	expose?: Router;
 	/** The mount base the exposed table renders under (`routes(table, { base })`). */
@@ -77,7 +77,7 @@ export interface FederateConfig<P extends Record<string, PeerConfig> = Record<st
 	/** Cap on a forwarded fragment body (bytes, default 1 MiB). */
 	maxBodyBytes?: number;
 	/** Deploy detection: `'auto'` (default) broadcasts a thaw-all to peers on boot with a new
-	 *  build id; `'manual'` leaves it to the app (`postrender.invalidateWhere({ prefix: '/' })`). */
+	 *  build id; `'manual'` leaves it to the app (its page store's `evict({ prefix: '/' })`). */
 	deploy?: 'auto' | 'manual';
 }
 
@@ -87,9 +87,6 @@ export interface RemoteDials {
 	 *  a hole — the browser fetches it from the SHELL's handle (signed capability), which forwards
 	 *  to the peer with the visitor's claims derived at hole time. */
 	render?: 'static' | 'deferred';
-	/** Override the visitor claims for this hop (default: the federation's `visitor`, plus every
-	 *  experiment bucket the request decided). */
-	claims?: Claims;
 }
 
 /** A peer handle — what `federate()` returns per peer. */
@@ -102,30 +99,33 @@ export interface Peer {
 	page(path: string, dials?: RemoteDials & { search?: string }): Promise<RegionValue>;
 	/** A named widget of this peer's catalog as a region value. */
 	widget(name: string, props?: Record<string, string>, dials?: RemoteDials): Promise<RegionValue>;
-	/** Transport (used by `mount()`): the page DOCUMENT for a path (cache/SWR/coalescing). */
+	/** The varies this app carries to the peer. */
+	readonly vary: readonly string[];
+	/** Transport (used by `mount()`): the page DOCUMENT for a path, for the shell's `request`. */
 	doc(
+		request: Request | undefined,
 		path: string,
 		search: string,
-		claims?: Claims,
 		traceparent?: string
-	): Promise<import('./wire.ts').FragmentDocument>;
-	/** Transport: a mutation document — bypasses and invalidates the cache. */
+	): Promise<FragmentDocument>;
+	/** Transport: a mutation document — bypasses and evicts the cache. */
 	postDoc(
+		request: Request | undefined,
 		path: string,
 		search: string,
 		body: ArrayBuffer,
 		content_type: string,
-		claims?: Claims,
 		traceparent?: string
-	): Promise<import('./wire.ts').FragmentDocument>;
+	): Promise<FragmentDocument>;
 	/** Transport: a raw widget document. */
 	widgetDoc(
+		request: Request | undefined,
 		name: string,
 		props?: Record<string, string>,
-		opts?: { claims?: Claims; traceparent?: string }
-	): Promise<import('./wire.ts').WidgetDocument>;
-	/** Thaw: drop cached documents carrying any of these tags (`'all'` = every entry). */
-	drop(tags: ReadonlySet<string> | 'all'): void;
+		traceparent?: string
+	): Promise<WidgetDocument>;
+	/** Thaw: evict kept documents carrying any of these tags (`'all'`: every one of this peer). */
+	drop(tags: ReadonlySet<string> | 'all'): Promise<void>;
 }
 
 /** The registered federation — what `federate()` builds and the handle reads back. */
@@ -137,7 +137,8 @@ export interface Federation {
 	/** Every peer's origins (replicas included): where its islands' code loads from on this app's
 	 *  pages (core's `codeOrigins` hook). */
 	readonly code_origins: readonly string[];
-	readonly visitor: VisitorResolver | undefined;
+	/** The varies this app's exposed pages read under a hop. */
+	readonly vary: readonly string[];
 	readonly expose: Router | undefined;
 	readonly base: string;
 	readonly widgets: ReadonlyMap<string, { make: Widget; props?: readonly string[] }>;

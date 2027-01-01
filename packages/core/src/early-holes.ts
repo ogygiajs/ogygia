@@ -88,3 +88,26 @@ export function start_early_holes(id: string, key: string, skew: number): void {
 			}
 	(globalThis as Record<symbol, unknown>)[Symbol.for(key)] = parked;
 }
+
+/**
+ * With views on (./runtime/view-id.ts): the `fetch` the early start sends with. It mints the
+ * document's first view id, as the runtime mints one, parks it on the global `key` names for the
+ * runtime to go on with (./runtime/view-id.ts `VIEW_KEY`), and returns a `fetch` that sends it as
+ * `header`. The server writes {@link start_early_holes} inside a
+ * function whose parameter `fetch` is this one (./early-holes-head.ts), so the early start's own
+ * bytes, and every page of a build without views, stay as they were, and no other code sees it.
+ * Inline as the early start is: self-contained, browser globals only.
+ */
+export function viewed_fetch(header: string, key: string): typeof fetch {
+	let s = '';
+	// oxlint-disable-next-line ogygia/ports -- this function's source is an inline head script (no imports, a fixed CSP hash)
+	for (const b of crypto.getRandomValues(new Uint8Array(16))) s += String.fromCharCode(b);
+	const view = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+	(globalThis as Record<symbol, unknown>)[Symbol.for(key)] = view;
+	return (input, init) =>
+		// oxlint-disable-next-line ogygia/ports -- this function's source is an inline head script (no imports, a fixed CSP hash)
+		fetch(input, {
+			...init,
+			headers: { ...(init?.headers as Record<string, string> | undefined), [header]: view }
+		});
+}

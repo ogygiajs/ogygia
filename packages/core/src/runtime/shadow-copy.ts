@@ -32,8 +32,7 @@ export function copy_node(
 }
 
 const placed_copy = (node: Node): Node => copy_node(node, true);
-/** The sheets a copy's root could not adopt in the document it was made in. */
-const unadopted = new WeakMap<ShadowRoot, CSSStyleSheet[]>();
+const unadopted_in_doc = new WeakMap<ShadowRoot, CSSStyleSheet[]>();
 
 function carry_under(src: Element, dst: Element, placed: boolean): Element {
 	if (import.meta.env.DEV && closed_root_lost(src)) {
@@ -65,12 +64,12 @@ function carry_shadow(root: ShadowRoot, dst: Element, placed: boolean): Element 
 	const sheets = [
 		...(root.adoptedStyleSheets ?? []),
 		...((root as PendingShadow).__og_pending?.sheets ?? []),
-		...(unadopted.get(root) ?? [])
+		...(unadopted_in_doc.get(root) ?? [])
 	];
 	try {
 		if (sheets.length) copy.adoptedStyleSheets = sheets;
 	} catch {
-		unadopted.set(copy, sheets);
+		unadopted_in_doc.set(copy, sheets);
 	}
 	return dst;
 }
