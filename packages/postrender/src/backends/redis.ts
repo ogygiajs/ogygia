@@ -226,14 +226,14 @@ export function redis_backend<E = PageEntry>(o: RedisBackendOptions): Backend<E>
 				await run(UNINDEX_LUA, [k_ids, k_idx, ...sel.ids.map(k_id)], [...sel.ids]);
 				return out;
 			}
-			const out: string[] = [];
+			const out = new Set<string>();
 			for (;;) {
 				const ids = ((await run(IDS_LUA, [k_ids], [sel.idPrefix, String(IDS_PER_EVICT_SCRIPT)])) ??
 					[]) as string[];
-				if (ids.length === 0) return out;
-				out.push(...(await evict_sets(ids.map(k_id))));
+				if (ids.length === 0) return [...out];
+				for (const id of await evict_sets(ids.map(k_id))) out.add(id);
 				await run(UNINDEX_LUA, [k_ids, k_idx, ...ids.map(k_id)], ids);
-				if (ids.length < IDS_PER_EVICT_SCRIPT) return [...new Set(out)];
+				if (ids.length < IDS_PER_EVICT_SCRIPT) return [...out];
 			}
 		},
 		async *keys(id) {
