@@ -264,7 +264,7 @@ describe('normalize', () => {
 			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
 			return normalize(w.document as unknown as Document);
 		};
-		type Ex = { from: string; url: string; render_cut?: string; fired?: string[] };
+		type Ex = { from: string; for?: string; url: string; render_cut?: string; fired?: string[] };
 		const world = (...exchanges: Ex[]) =>
 			({
 				network: {
@@ -342,6 +342,26 @@ describe('normalize', () => {
 			const before = world(load('shown'), hole('fresh', CANCELLED), load('fresh'));
 			expect(cut_sheets_out(before, url, sides, one, none)).toEqual([one, none]);
 			expect(cut_sheets_out(before, url, sides, owned, one)).toEqual([owned, one]);
+		});
+
+		it('counts a region answer a server fetched itself for the page, its hop cut short (#2712)', async () => {
+			const [none, one] = [await page(''), await page(sheet)];
+			const sides = ['shown', 'fresh'] as const;
+			// (a peer's region answer the server asked while rendering the fresh load: the peer's cut
+			// is recorded on the server's hop, which names the document it was for)
+			const hop = world(
+				load('shown'),
+				load('fresh'),
+				hole('server-0', { for: 'fresh', ...CANCELLED })
+			);
+			expect(cut_sheets_out(hop, url, sides, one, none)).toEqual([none, none]);
+			// a hop for another document: compared
+			const other = world(
+				load('shown'),
+				load('fresh'),
+				hole('server-0', { for: 'elsewhere', ...CANCELLED })
+			);
+			expect(cut_sheets_out(other, url, sides, one, none)).toEqual([one, none]);
 		});
 
 		it('known limit: a page the router shows again from its cache arrives at its last fetch, so a region answer cut for a page shown between counts for it', async () => {
