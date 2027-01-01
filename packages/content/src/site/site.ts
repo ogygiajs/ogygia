@@ -124,7 +124,13 @@ type EmitEvent = { url: URL };
 export type EmitHandler = (event: EmitEvent) => Promise<Response>;
 /** Common emission options. `origin` overrides the request origin (needed for prerendered output). */
 export type EmitOptions = { base?: string; origin?: string };
-export type LlmsEmitOptions = EmitOptions & { title?: string; description?: string };
+export type LlmsEmitOptions = EmitOptions & {
+	title?: string;
+	description?: string;
+	/** Link each entry to its markdown copy (`origin + href + '.md'`, what `emit.raw()` serves
+	 *  mounted at `[...slug].md`) instead of its HTML page. Off by default. */
+	markdown?: boolean;
+};
 export type RssEmitOptions = EmitOptions & {
 	title: string;
 	description?: string;
@@ -367,7 +373,8 @@ class OgygiaSite implements Site {
 					const tree = await ol.tree(o.base ?? base0);
 					const body = build_llms(tree, origin, {
 						title: o.title ?? data?.title,
-						description: o.description ?? data?.description
+						description: o.description ?? data?.description,
+						markdown: o.markdown
 					});
 					return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
 				},

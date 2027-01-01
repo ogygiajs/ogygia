@@ -45,32 +45,40 @@ export function build_sitemap(tree: NavTree, origin: string): string {
 	`}\n`;
 }
 
-function bullet(item: NavItem, origin: string): string | null {
-	if (item.kind === 'leaf')
-		return `- [${item.title}](${origin + item.href})${item.summary ? `: ${item.summary}` : ''}`;
+function bullet(item: NavItem, origin: string, markdown = false): string | null {
+	if (item.kind === 'leaf') {
+		const url = markdown ? `${origin}${item.href}.md` : origin + item.href;
+		return `- [${item.title}](${url})${item.summary ? `: ${item.summary}` : ''}`;
+	}
 	if (item.kind === 'link')
 		return `- [${item.label}](${own_page(item.href) ? origin + item.href : item.href})`;
 	return null;
 }
 
-function section_bullets(items: NavTree, origin: string): string[] {
+function section_bullets(items: NavTree, origin: string, markdown: boolean): string[] {
 	const out: string[] = [];
 	for (const item of items) {
-		if (item.kind === 'group') out.push(...section_bullets(item.items, origin));
+		if (item.kind === 'group') out.push(...section_bullets(item.items, origin, markdown));
 		else {
-			const b = bullet(item, origin);
+			const b = bullet(item, origin, markdown);
 			if (b) out.push(b);
 		}
 	}
 	return out;
 }
 
-export type LlmsOptions = { title?: string; description?: string };
+export type LlmsOptions = {
+	title?: string;
+	description?: string;
+	/** Link each entry to its markdown copy (`origin + href + '.md'`, what `emit.raw()` serves
+	 *  at `[...slug].md`) instead of its page. Outline links stay as they are. */
+	markdown?: boolean;
+};
 
 /**
  * An `llms.txt` index (llmstxt.org shape): an H1 title, an optional blockquote description, then one
  * H2 per top-level group with a bulleted link list (a nested group's leaves join its section). Loose
- * top-level pages and links go under `## Pages`.
+ * top-level pages and links go under `## Pages`. With `markdown`, each entry links to its `.md` copy.
  */
 export function build_llms(tree: NavTree, origin: string, opts: LlmsOptions = {}): string {
 	const lines: string[] = [`# ${opts.title ?? 'Documentation'}`, ''];
@@ -80,7 +88,7 @@ export function build_llms(tree: NavTree, origin: string, opts: LlmsOptions = {}
 	if (loose.length) {
 		lines.push('## Pages', '');
 		for (const n of loose) {
-			const b = bullet(n, origin);
+			const b = bullet(n, origin, opts.markdown);
 			if (b) lines.push(b);
 		}
 		lines.push('');
@@ -89,7 +97,7 @@ export function build_llms(tree: NavTree, origin: string, opts: LlmsOptions = {}
 	for (const n of tree) {
 		if (n.kind !== 'group') continue;
 		lines.push(`## ${n.label}`, '');
-		lines.push(...section_bullets(n.items, origin));
+		lines.push(...section_bullets(n.items, origin, opts.markdown ?? false));
 		lines.push('');
 	}
 
