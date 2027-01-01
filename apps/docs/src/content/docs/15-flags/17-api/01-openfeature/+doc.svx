@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/flags/openfeature'
-summary: openfeature(), an adapter over your own OpenFeature server client, and the slice of the client it uses.
+summary: openfeature(), an adapter wrapping your OpenFeature server client, along with the structural client interface it expects.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [OpenFeature and OFREP](/docs/flags/openfeature) explains when to use it.
+Generated directly from the package's `.d.ts` files on every build so signatures, descriptions, and examples stay in sync with the source. See [OpenFeature and OFREP](/docs/flags/openfeature) for setup and usage.
 
 > MODULE: @ogygia/flags/openfeature

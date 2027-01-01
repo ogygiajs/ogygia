@@ -9,7 +9,7 @@
  * Imports only the markup vocabulary: the server (document-tail.ts), the boot (region-sheets.ts) and
  * the router's chunk (router-nav.ts) share it, and the runtime reaches no server code through it.
  */
-import { OG_OWNER, OG_OWNERS, OGYGIA_REGION_CSS } from './wire-markup.ts';
+import { OG_HEAD, OG_OWNER, OG_OWNERS, OGYGIA_REGION_CSS } from './wire-markup.ts';
 
 export const HEAD_OWNERS_ATTR: typeof OG_OWNERS = OG_OWNERS;
 
@@ -28,28 +28,35 @@ export function add_head_owners(node: Element, more: Iterable<string>): void {
 }
 
 /**
- * Add the owners a document's tail lists (`data-og-owners`) to the region sheets in the live head
- * they name: each by its identity, the resolved href its tag carries (`data-ogygia-region-css`'s
- * value on an inlined `<style>`, its `href` on a `<link>`). A record that does not parse adds nothing.
+ * Add the owners a document's tail lists (`data-og-owners`) to the head tags in the live head they
+ * name. A region sheet's record (`data-og-owners`) names each by its identity, the resolved href its
+ * tag carries (`data-ogygia-region-css`'s value on an inlined `<style>`, its `href` on a `<link>`); a
+ * rewrite sheet's (`data-og-owners="data-og-head"`) by its `data-og-head` key. A record that does not
+ * parse adds nothing.
  */
 export function adopt_owner_record(doc: ParentNode, head: ParentNode): void {
-	const script = doc.querySelector(`script[${HEAD_OWNERS_ATTR}]`);
-	if (!script) return;
-	let record: Record<string, unknown>;
-	try {
-		record = JSON.parse(script.textContent || '{}') as Record<string, unknown>;
-		// oxlint-disable-next-line ogygia/no-silent-failures -- a record that does not parse names no owner: its sheets keep the owners their tags name
-	} catch {
-		return;
-	}
-	if (record === null || typeof record !== 'object') return;
-	for (const node of Array.from(head.querySelectorAll(`[${OGYGIA_REGION_CSS}]`))) {
-		const identity = node.getAttribute(OGYGIA_REGION_CSS) || node.getAttribute('href');
-		const owners = identity !== null && Object.hasOwn(record, identity) ? record[identity] : null;
-		if (Array.isArray(owners))
-			add_head_owners(
-				node,
-				owners.filter((o): o is string => typeof o === 'string')
-			);
+	for (const script of Array.from(doc.querySelectorAll(`script[${HEAD_OWNERS_ATTR}]`))) {
+		const by_head = script.getAttribute(HEAD_OWNERS_ATTR) === OG_HEAD;
+		let record: Record<string, unknown>;
+		try {
+			record = JSON.parse(script.textContent || '{}') as Record<string, unknown>;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a record that does not parse names no owner: its sheets keep the owners their tags name
+		} catch {
+			continue;
+		}
+		if (record === null || typeof record !== 'object') continue;
+		for (const node of Array.from(
+			head.querySelectorAll(by_head ? `[${OG_HEAD}]` : `[${OGYGIA_REGION_CSS}]`)
+		)) {
+			const identity = by_head
+				? node.getAttribute(OG_HEAD)
+				: node.getAttribute(OGYGIA_REGION_CSS) || node.getAttribute('href');
+			const owners = identity !== null && Object.hasOwn(record, identity) ? record[identity] : null;
+			if (Array.isArray(owners))
+				add_head_owners(
+					node,
+					owners.filter((o): o is string => typeof o === 'string')
+				);
+		}
 	}
 }

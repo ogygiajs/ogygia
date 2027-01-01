@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../../src/runtime/frame-store.ts';
+import { observe } from '@ogygia/machine';
+import { hear, hear_none } from '../_hooks.ts';
 
 const ep = (id: string, extra = '') =>
 	`/__ogygia__?id=${id}&props=W3t9XQ${extra}&exp=9999999999&sig=stub`;
@@ -18,7 +20,7 @@ afterEach(() => {
 	_reset();
 });
 
-test('a hole whose endpoint is on another origin is never fetched or retried, and dev says region_endpoint_foreign', async () => {
+test('a hole whose endpoint is on another origin is never fetched or retried, and dev says region_endpoint_foreign once', async () => {
 	const asked: string[] = [];
 	window.fetch = async (input) => {
 		asked.push(String(input));
@@ -33,7 +35,71 @@ test('a hole whose endpoint is on another origin is never fetched or retried, an
 	expect(document.querySelector('[data-fallback]')).not.toBeNull();
 	const said = warn.mock.calls.map((c) => c.map(String).join(' '));
 	expect(said.filter((l) => l.includes('region_endpoint_foreign'))).toHaveLength(1);
-	expect(said.join('\n')).not.toContain('region_fetch_failed');
+});
+
+test('a hole whose endpoint is on another origin fails for good: its machine ends failed, holeFailed is told once, and region_fetch_failed is said (#3103)', async () => {
+	window.fetch = async () => answer();
+	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const failed: { id: string; reason: string }[] = [];
+	const moves: string[] = [];
+	const off = observe((name, from, to) => {
+		if (name === 'hole' && to) moves.push(`${from.kind} -> ${to.kind}`);
+	});
+	try {
+		document.body.innerHTML = hole(`https://elsewhere.example.com${ep('foreign0002')}`);
+		bootDev();
+		hear({ holeFailed: (e) => void failed.push({ id: e.id, reason: e.reason }) });
+		await tick(1_600);
+		const said = warn.mock.calls.map((c) => c.map(String).join(' '));
+		expect([
+			moves.at(-1),
+			failed,
+			said.filter((l) => l.includes('region_fetch_failed')).length
+		]).toEqual([expect.stringMatching(/-> failed$/), [{ id: 'foreign0002', reason: 'error' }], 1]);
+	} finally {
+		off();
+		hear_none();
+	}
+});
+
+test('an answered hole a live tick re-mints on another origin keeps its answer and stays at rest: region_fetch_failed is said once, holeFailed is not told (#3103)', async () => {
+	window.fetch = async () => answer();
+	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const failed: { id: string; reason: string }[] = [];
+	const moves: string[] = [];
+	const off = observe((name, from, to) => {
+		if (name === 'hole' && to) moves.push(`${from.kind} -> ${to.kind}`);
+	});
+	try {
+		const live = document.createElement('ogygia-region');
+		live.setAttribute('live', '');
+		document.body.append(live);
+		bootDev();
+		hear({ holeFailed: (e) => void failed.push({ id: e.id, reason: e.reason }) });
+		type Live = { applyLive(desc: Record<string, unknown>): Promise<void> };
+		const tick_with = (endpoint: string) =>
+			(live as unknown as Live).applyLive({
+				id: 'gate-live',
+				module: '',
+				props: {},
+				html: hole(endpoint),
+				url: ep('gate0003live')
+			});
+		await tick_with(ep('foreign0003'));
+		await expect.poll(() => live.querySelector('[data-answer]'), { timeout: 5_000 }).not.toBeNull();
+		await tick_with(`https://elsewhere.example.com${ep('foreign0003', 'cHJvcHMy')}`);
+		await tick(300);
+		const said = warn.mock.calls.map((c) => c.map(String).join(' '));
+		expect([
+			moves.at(-1),
+			failed,
+			said.filter((l) => l.includes('region_fetch_failed')).length,
+			live.querySelector('[data-answer]') !== null
+		]).toEqual(['fetching -> idle', [], 1, true]);
+	} finally {
+		off();
+		hear_none();
+	}
 });
 
 test('a cacheable hole (ttl) asks on its own GET while the holes beside it share one batch', async () => {

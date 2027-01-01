@@ -34,11 +34,43 @@ describe("a module uses Svelte's head by its binding, never by its text", () => 
 		expect(uses_svelte_head(`${ns}$['head']('x', () => {});`)).toBe(true);
 	});
 
-	test('a name that shadows the namespace counts as the namespace: the check reads no scopes, so it fails closed', () => {
+	test("a minified library's parameter, key or property named like the namespace is not a use", () => {
+		const ns = 'import*as e from"svelte/internal/client";';
+		expect(uses_svelte_head(`${ns}function t(e){return e.x}e.template("<p></p>");`)).toBe(false);
+		expect(uses_svelte_head(`${ns}function o(e,t){return e+t}e.template("<p></p>");`)).toBe(false);
+		expect(uses_svelte_head(`${ns}const n=(e)=>e;const r={e:1};r.e;e.template("<p></p>");`)).toBe(
+			false
+		);
+		expect(uses_svelte_head(`${ns}try{}catch(e){e.head}for(const e of[]){e.head}`)).toBe(false);
+	});
+
+	test('a name that shadows the namespace in one function does not hide a use outside it', () => {
 		expect(
 			uses_svelte_head(
-				'import*as e from"svelte/internal/client";function t(e){return e.x}e.template("<p></p>");'
+				'import*as e from"svelte/internal/client";function t(e){return e.x}e.head("k",()=>{});'
 			)
+		).toBe(true);
+	});
+
+	test('a named import of head that a parameter shadows is not a use', () => {
+		expect(
+			uses_svelte_head(
+				"import { head as h } from 'svelte/internal/client';\nfunction f(h) { return h(); }"
+			)
+		).toBe(false);
+	});
+
+	test("a deep import of head from Svelte's own source file is a use", () => {
+		expect(
+			uses_svelte_head(
+				"import { head } from 'svelte/src/internal/client/dom/blocks/svelte-head.js';\nhead('x', () => {});"
+			)
+		).toBe(true);
+	});
+
+	test("a dynamic import of Svelte's client runtime is a use (what it reads off it is not followed)", () => {
+		expect(
+			uses_svelte_head("import('svelte/internal/client').then((m) => m.head('x', () => {}));")
 		).toBe(true);
 	});
 

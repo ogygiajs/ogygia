@@ -9,10 +9,11 @@ EXTENDS Prelude
 \* settled and whose tail went out, with no error card.
 SettledWhole(partial) == ~partial
 
-\* "The first answer is never granted": a streamed answer's headers left before its reads ended,
-\* so it is never public at any edge.
+\* "The first streamed response is never granted to upstream caches": a streamed answer's headers
+\* left before its reads ended, so it is never public at any edge.
 FirstNeverGranted(granted) == ~granted
 
-\* "a streamed page's stored copy is keyed on every read, after the first yield included"
+\* "Once the stream closes cleanly, the assembled copy is stored, keyed on every vary read during
+\* the render, including those read by late-resolving parts."
 HasAllReads(missing) == ~missing
 ====

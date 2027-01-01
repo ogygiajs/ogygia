@@ -57,6 +57,7 @@
 	import Patterns from './Patterns.svelte';
 	import Drill from './Drill.svelte';
 	import { unread_rows } from '../drill.ts';
+	import { drill_row_key } from '../compare.ts';
 	import { PATTERN_LABEL, fix_impact } from '../patterns.ts';
 	import OnThisPage from './OnThisPage.svelte' with { wake: 'load' };
 	import OneClock from './OneClock.svelte' with { wake: 'load' };
@@ -696,7 +697,7 @@
 			{/if}
 			{#if !since.order && !since.same && since.moved.length}
 				<ul>
-					{#each since.moved as r, i (r.path.join('\0') + i)}
+					{#each since.moved as r, i (drill_row_key(r.path, i))}
 						<li>
 							<span class="status {r.status}">{r.status}</span>
 							{r.path[r.path.length - 1]}{#if r.at && r.kind !== 'line'}

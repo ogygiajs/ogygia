@@ -1137,6 +1137,31 @@ describe('sheet owners (#2582)', () => {
 		expect(out.head).not.toContain('data-og-owner');
 	});
 
+	it('a sheet sent in an earlier chunk names a later chunk’s region in the document tail (#2692)', async () => {
+		const { chunk } = chunked([asks([PAGE])]);
+		const first = await chunk(
+			`<!doctype html><html><head><title>t</title></head><body>${region('f1', '<demo-card>a</demo-card>')}`,
+			{ done: false }
+		);
+		expect(first.head).toContain('<style data-og-head="p" data-og-owner="f1">a{}</style>');
+		const second = await chunk(
+			`${region('f2', '<demo-card>b</demo-card>')}${region('f1', '<demo-card>c</demo-card>')}</body></html>`
+		);
+		expect(second.html).toContain(
+			`<script type="application/json" data-og-owners="data-og-head">${JSON.stringify({ p: ['f2'] })}</script>`
+		);
+	});
+
+	it('a streamed document whose sheets name every owner as they are sent writes no owner record', async () => {
+		const { chunk } = chunked([asks([PAGE])]);
+		await chunk(
+			`<!doctype html><html><head><title>t</title></head><body>${region('f1', '<demo-card>a</demo-card>')}`,
+			{ done: false }
+		);
+		const second = await chunk(`${region('f1', '<demo-card>b</demo-card>')}</body></html>`);
+		expect(second.html).not.toContain('data-og-owners');
+	});
+
 	it('a sheet attribute cannot name an owner itself', async () => {
 		const { chunk, failed } = chunked([asks([{ ...PAGE, attrs: { 'data-og-owner': 'f7' } }])]);
 		await chunk(doc(region('f1', '<demo-card>a</demo-card>')));

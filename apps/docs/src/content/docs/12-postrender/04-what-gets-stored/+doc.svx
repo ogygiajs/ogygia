@@ -1,40 +1,40 @@
 ---
 title: What gets stored
-summary: 'Which requests the page store answers and keeps, how it names a page, what a render can read and still be kept, and every refusal code with its fix.'
+summary: 'Which requests the page store serves and caches, how resource IDs are constructed, what a render can read safely, and every refusal code with its fix.'
 related:
   - postrender/choose
   - core/request-model
   - postrender/debug
 ---
 
-You've turned the page store on, and a page you expected to be kept renders on every request. Or a page you thought was personal got kept. This page tells you which requests the store answers, which renders it keeps, and why it turned one down.
+If you have enabled the page store and a page you expected to cache still renders on every request, or if you want to be certain a personal page is never cached, this page explains the exact rules.
 
-The store decides twice. Before the render, it looks at the request. Can it answer from a stored copy, and may it keep what this render makes? After the render, it looks at the answer. Every "no" comes with a code. You'll find it in the `x-ogygia-postrender` header (always on in dev, and in production when you set `header: true`), in the trace and in the dev console.
+The store makes two decisions for every request. Before rendering, it inspects the request to decide whether it can serve a stored copy and whether it is allowed to store the new render. After rendering, it inspects the response and what was read. Every refusal carries a specific code that appears in the `x-ogygia-postrender` header (always enabled in dev, and in production when `header: true` is set), in traces, and in the dev console.
 
 ```txt
 x-ogygia-postrender: refused:per_visitor_vary; vary="locals.user"
 ```
 
-## Requests the store answers {#requests}
+## Requests the store answers
 
-The store looks a request up when all of these are true:
+The store looks up a request only when all of the following are true:
 
-- It's a `GET` or a `HEAD`.
-- It's a page, a form of one the route keeps (`__data.json`, a router answer), a hole, or a remote `query` with a policy.
-- Every query parameter is one you listed in `vary.query`, or Kit's own data parameter on a data request.
-- The browser hasn't switched devtools on, and the app isn't prerendering.
-- The route keeps pages ([Route policy](/docs/postrender/choose)).
-- There's no owner's bypass cookie on it, such as a QA override or `og-exp`.
+- The method is `GET` or `HEAD`.
+- The target is a page, a cached form of a page (`__data.json` or a router answer), a hole, or a remote `query` with a policy.
+- Every query parameter is listed in `vary.query`, or is SvelteKit's internal data parameter on a data request.
+- Devtools are not active in the browser, and the app is not currently prerendering.
+- The route's policy allows caching ([Route policy](/docs/postrender/choose)).
+- The request does not carry an owner's bypass cookie, such as a QA override or `og-exp`.
 
-Only a `GET` can store a new copy, and only when the request has no credentials or the route allows `'with-credentials'`. A `HEAD` gets a stored copy when there is one, but it never stores one. So check a page with `curl -s -o /dev/null -D -` rather than `curl -I`.
+Only a `GET` request can write a new copy to the store, and only when it has no credentials or the route allows `'with-credentials'`. A `HEAD` request can be served from an existing stored copy, but it will never populate the store. When testing with `curl`, use `curl -s -o /dev/null -D -` instead of `curl -I`.
 
-A request the store doesn't look up is traced `bypass`, and its render goes to the visitor as usual. When a `GET` is bypassed because of an owner's bypass cookie, it's answered `private, no-store`, so no cache in front keeps a QA view.
+Any request the store skips is traced as `bypass` and renders normally. If a `GET` is bypassed because of an owner's bypass cookie, the response is marked `private, no-store` so upstream caches never keep a QA preview.
 
-A write (`POST`, `PUT`, `PATCH`, `DELETE`) that succeeds on a page or a router answer evicts that page at origin. It waits for the evict and queues the edge purge ([Writes clear their page](/docs/postrender/invalidate#posts)).
+A successful write (`POST`, `PUT`, `PATCH`, or `DELETE`) against a page or router answer evicts that page at origin. The request waits for the origin eviction to finish and queues the edge purge ([Writes clear their page](/docs/postrender/invalidate#writes-clear-their-page)).
 
-## Page ids {#key}
+## Page ids
 
-The store keeps copies of a *resource*, `{ kind, host, id }`. For a page, the id is its canonical path plus the query parameters you listed, sorted. Say your list page reads `?page=`:
+The store caches copies of a *resource*, represented as `{ kind, host, id }`. For a page, `id` is its canonical path plus any query parameters listed in `vary.query`, sorted alphabetically. For example, if your listing page reads `?page=`:
 
 ```ts title=src/hooks.server.ts
 export const handle = ogygia.handle({
@@ -43,7 +43,7 @@ export const handle = ogygia.handle({
 });
 ```
 
-Here's how requests map to ids:
+Requests map to resource IDs like this:
 
 | Request | Resource id |
 | --- | --- |
@@ -52,13 +52,13 @@ Here's how requests map to ids:
 | `/list?page=2&utm_source=mail` | Not stored, because `utm_source` isn't listed. |
 | `/list/__data.json?x-sveltekit-invalidated=01` | `/list#data:01` (with `forms: ['document', 'data']`) |
 
-A listed parameter makes a separate page. A request with a parameter you didn't list is rendered and not stored. So a search page that reads `?q=` without listing it stays correct, and it's never cached. If tracking parameters are the problem, the edge can strip them before they reach origin ([Stripping](/docs/postrender/edges#strip)).
+Each listed parameter creates a distinct resource. A request containing any unlisted parameter renders normally without being stored, so a search page reading `?q=` without listing it stays accurate and uncached. If marketing or tracking parameters are preventing cache hits, configure your edge to strip them before they reach origin ([Stripping](/docs/postrender/edges#stripped-parameters)).
 
-The host is part of the resource. Two hosts served by one app never share a copy.
+The request host is also part of the resource, so two hostnames served by the same app never share cached copies.
 
-## What a render can read {#reads}
+## What a render can read
 
-A render can read anything core knows how to tell apart, and the store keeps one copy per value it read:
+A render can safely read any input that core knows how to distinguish, and the store keeps one copy per unique value read:
 
 | Read | Shown as | Kept? |
 | --- | --- | --- |
@@ -70,72 +70,72 @@ A render can read anything core knows how to tell apart, and the store keeps one
 | `locals.user`, the session | per visitor | No (`per_visitor_vary`). |
 | A cookie in `vary.inert` | nothing | Yes. You've told ogygia the render never depends on it. |
 
-Only what the render actually reads counts. A page that never looks at the session is kept even for a visitor who has one, as long as the request has no credentials or the route allows `'with-credentials'`.
+Only inputs the render actually accesses matter. A page that never reads the session can still be cached even for a signed-in visitor, provided the request carries no credentials or the route sets `keep: 'with-credentials'`.
 
-[Request model](/docs/core/request-model#varies) explains varies and their owners.
+See [Request model](/docs/core/request-model#varies) for more on varies and their owners.
 
-## Credentials {#credentials}
+## Credentials
 
-A request has *credentials* when it carries an `authorization` header, or a cookie that no owner owns and that you haven't listed as a vary or as inert. The render might have used them in a way core can't see. So a request with credentials gets stored copies, but it never stores one, and its answer is traced `refused:credentials`.
+A request counts as having *credentials* if it sends an `authorization` header, or any cookie that has no registered owner and is neither listed as a vary nor marked inert. Because the render might use those credentials in a way core cannot detect, requests with credentials can receive stored copies but cannot store new ones, and are traced as `refused:credentials`.
 
-Your own browser almost always sends cookies. Test with `curl` or a private window.
+Since browsers almost always send cookies, test caching behavior with `curl` or a private browsing window.
 
-To store from these requests anyway, set [`keep: 'with-credentials'`](/docs/postrender/choose#with-credentials) on the route. To stop one cookie counting as a credential anywhere, list it in `vary.inert`.
+To allow credentialed requests to populate the store on a specific route, set [`keep: 'with-credentials'`](/docs/postrender/choose#requests-with-credentials). To stop a specific cookie from counting as a credential anywhere, add it to `vary.inert`.
 
-## Answers the store keeps {#response}
+## Answers the store keeps
 
-After the render, the answer is kept only if all of these are true:
+After rendering completes, the response is stored only when all of these conditions hold:
 
-- Its status is `200`, or a `301` or `308` with a `location`.
-- It's HTML for a document, or the form's own content type for data and answers.
-- The app didn't set `private` or `no-store` itself, and didn't send a `Set-Cookie`.
-- No owner saved state on it, such as a recorded assignment or a new `og-vid`.
-- The render wasn't cut short, and a streamed answer closed whole ([Streamed pages](/docs/postrender/streamed)).
-- It has no CSP nonce. Use Kit's `csp.mode: 'hash'`.
-- It fits in the backend's largest value.
+- The status code is `200`, or a `301` or `308` with a `location` header.
+- The content type is HTML for a document, or the expected content type for a data or router-answer form.
+- Your app did not set `private` or `no-store` in `cache-control`, and did not send a `Set-Cookie` header.
+- No owner persisted state during the request, such as recording an assignment or minting a new `og-vid`.
+- The render finished cleanly, and any streamed response closed completely ([Streamed pages](/docs/postrender/streamed)).
+- The response does not use a CSP nonce (use SvelteKit's `csp.mode: 'hash'` instead).
+- The serialized response fits within your backend's maximum value size.
 
-A `404` or `410` counts as a real answer. It evicts every stored copy of that page, so an outage can't bring a deleted page back stale.
+A `404` or `410` is treated as an authoritative response and evicts any stored copies of that page, ensuring an outage cannot resurrect a deleted page from stale cache.
 
-## What a stored copy holds {#kept}
+## What a stored copy holds
 
-A stored copy holds the bytes, the shared headers, the status, an `etag` over the bytes and tags, its freshness and its tags. It also holds the time the render read its data, which is served as `last-modified`. It never holds `Set-Cookie` or any `og-*` header.
+Each stored copy contains the response body, shared headers, status code, an `etag` computed over the body and tags, freshness metadata, and invalidation tags. It also records the timestamp when the render read its data, which is served as `last-modified`. It never stores `Set-Cookie` or any `og-*` headers.
 
-Every stored copy has a marker in its HTML, the same bytes at every tier. Live regions and live lakes look for it. On a stored document they fetch their own fresh state when they first mount ([Personal parts](/docs/postrender/personal-parts#live-lake)). A refused answer has no marker.
+Every stored HTML copy includes an embedded marker, identical across all tiers. Live regions and live lakes check for this marker and fetch fresh state on mount when running inside a stored document ([Personal parts](/docs/postrender/personal-parts#live-lakes)). Refused responses do not include the marker.
 
-A conditional request (`If-None-Match`) is answered from the stored copy with a `304`. The `304` carries the `etag`, `last-modified` and the edge grant, so a CDN that revalidates gets a fresh lifetime.
+Conditional requests (`If-None-Match`) are answered directly from the stored copy with a `304`. The `304` includes `etag`, `last-modified`, and the edge grant so revalidating CDNs receive a fresh lifetime.
 
-## Refusal codes {#refusals}
+## Refusal codes
 
-Each code is a message, `postrender_refused_<code>`, with its own page.
+Each refusal code maps to a message, `postrender_refused_<code>`, with its own reference page.
 
 | Code | When | What to do |
 | --- | --- | --- |
-| [`per_visitor_vary`](/e/postrender_refused_per_visitor_vary) | The render read something that differs per visitor and that no owner can recompute. `vary` names it. | List it (for a cookie, in `vary.cookies`), read it in a server island, or accept that the page is per visitor. |
-| [`vary_conflict`](/e/postrender_refused_vary_conflict) | The values the render read don't match the ones the store looked the page up with. | Read the varies in a fixed order before you branch on any of them. |
-| [`credentials`](/e/postrender_refused_credentials) | The request had credentials, and the route doesn't keep pages for them. | Set `keep: 'with-credentials'`, or list the cookie in `vary.inert`. |
-| [`app_cache_control`](/e/postrender_refused_app_cache_control) | The app set `private` or `no-store`. | Nothing. The app's header wins. |
-| [`set_cookie`](/e/postrender_refused_set_cookie) | The app set a cookie. | Save the state through an owner, or don't keep the route. |
-| [`personal`](/e/postrender_refused_personal) | An owner saved state on this answer. The trace's `persisted` says which. | Nothing on a first visit. Otherwise the store logs it. |
-| [`status`](/e/postrender_refused_status) | The status isn't 200, 301 or 308. | |
-| [`not_html`](/e/postrender_refused_not_html) | A document that isn't HTML, or another form with the wrong content type. | |
-| [`cut`](/e/postrender_refused_cut) | The render was cut short. | |
-| [`streamed`](/e/postrender_refused_streamed) | The first answer of a streamed page. Its headers went out before its reads ended. The finished bytes may still be kept. | Nothing. The next request gets the whole page. |
-| [`stream_left`](/e/postrender_refused_stream_left) | The visitor left before the stream closed. | Nothing. The next streamed miss tries again. |
-| [`stream_card`](/e/postrender_refused_stream_card) | The stream sent an error card for a late part. | Fix the part that failed. |
-| [`stream_kit_unreplayable`](/e/postrender_refused_stream_kit_unreplayable) | The page uses Kit's streamed load promises. A `load` returned a promise it didn't await, and the stored bytes would replay one result for everyone. | Await it in `load`, or move the slow part into a [streamed region](/docs/postrender/streamed). |
-| [`remote_error`](/e/postrender_refused_remote_error) | A remote `query` answered Kit's error body with status 200. | Nothing. An error is never kept. |
-| [`csp_nonce`](/e/postrender_refused_csp_nonce) | The headers have a CSP nonce. | Use Kit's `csp.mode: 'hash'`. |
-| [`stale_flight`](/e/postrender_refused_stale_flight) | You evicted the page while it was rendering. | Nothing. The next request stores it. |
-| [`evict_out`](/e/postrender_refused_evict_out) | An evict of the page was still running when the store went to write. | Nothing. |
-| [`store_failed`](/e/postrender_refused_store_failed) | The backend refused the write or threw. | See the backend's own message. |
-| [`too_large`](/e/postrender_refused_too_large) | The bytes are bigger than the backend's largest value. | Make the page smaller, or use a backend with a larger cap. |
-| [`tags_over_budget`](/e/postrender_refused_tags_over_budget) | A tag an evict needs doesn't fit the smallest edge's tag budget. The page is kept at origin and private at the edge. | Read fewer varies on the page, or move them into a hole. |
-| [`late_vary`](/e/postrender_refused_late_vary) | The render read a vary after the public headers went out. | Read it before the stream starts. |
-| [`key_not_covered`](/e/postrender_refused_key_not_covered) | The `og-key` the edge sent is missing a vary the render read, or has another value or program hash for it. `vary` names it. | Nothing during a deploy that changes a program. Otherwise the edge half is out of date. |
-| [`edge_unproven`](/e/postrender_refused_edge_unproven) | An `og-key` came on a request the edge proof didn't prove. | Route the request through the CDN, and check its client certificate and your pins. |
-| [`changes_now`](/e/postrender_refused_changes_now) | Something the page read has a `changesAt` less than a second away. | Nothing. A scheduled change is about to happen. |
-| [`session_capability`](/e/postrender_refused_session_capability) | A hole whose capability is sealed to one session. | Nothing. It belongs to one visitor. |
-| [`strip_conflict`](/e/postrender_refused_strip_conflict) | The edge strips a parameter you list in `vary.query`. The page is kept at origin and private at the edge. | Take the parameter out of the edge's `strip`. |
-| [`edge_unchecked`](/e/postrender_refused_edge_unchecked) | The edge target's configuration check hasn't passed yet. The page is kept at origin and private at the edge. | See the check's own message. |
+| [`per_visitor_vary`](/e/postrender_refused_per_visitor_vary) | The render read something that varies per visitor and cannot be recomputed by an owner. `vary` names it. | List it (for a cookie, in `vary.cookies`), move it into a server island, or leave the page per visitor. |
+| [`vary_conflict`](/e/postrender_refused_vary_conflict) | The vary values read during rendering do not match the values used to look up the page. | Read varies in a consistent order before branching on them. |
+| [`credentials`](/e/postrender_refused_credentials) | The request carried credentials and the route does not allow storing from credentialed requests. | Set `keep: 'with-credentials'`, or list the cookie in `vary.inert`. |
+| [`app_cache_control`](/e/postrender_refused_app_cache_control) | Your app set `private` or `no-store`. | Nothing; your app's header takes precedence. |
+| [`set_cookie`](/e/postrender_refused_set_cookie) | Your app sent a `Set-Cookie` header. | Persist state through an owner, or opt the route out of caching. |
+| [`personal`](/e/postrender_refused_personal) | An owner persisted state on this response. The trace's `persisted` field names which one. | Nothing on a first visit; otherwise check the store logs. |
+| [`status`](/e/postrender_refused_status) | The response status is not `200`, `301`, or `308`. | |
+| [`not_html`](/e/postrender_refused_not_html) | A document response is not HTML, or another form has an unexpected content type. | |
+| [`cut`](/e/postrender_refused_cut) | The render was aborted before completing. | |
+| [`streamed`](/e/postrender_refused_streamed) | The initial response of a streamed page, whose headers were sent before all reads finished. The settled bytes may still be stored. | Nothing; the next request gets the cached full page. |
+| [`stream_left`](/e/postrender_refused_stream_left) | The client disconnected before the stream finished. | Nothing; the next streamed miss will try again. |
+| [`stream_card`](/e/postrender_refused_stream_card) | The stream emitted an error card for a late-resolving part. | Fix the failing part. |
+| [`stream_kit_unreplayable`](/e/postrender_refused_stream_kit_unreplayable) | The page uses SvelteKit's streamed `load` promises. A `load` returned an unawaited promise whose stored bytes would replay one result for everyone. | Await the promise in `load`, or move the slow part into a [streamed region](/docs/postrender/streamed). |
+| [`remote_error`](/e/postrender_refused_remote_error) | A remote `query` returned SvelteKit's error payload with status `200`. | Nothing; errors are never stored. |
+| [`csp_nonce`](/e/postrender_refused_csp_nonce) | The response headers include a CSP nonce. | Switch to SvelteKit's `csp.mode: 'hash'`. |
+| [`stale_flight`](/e/postrender_refused_stale_flight) | The page was evicted while this render was in flight. | Nothing; the next request will store a fresh copy. |
+| [`evict_out`](/e/postrender_refused_evict_out) | An eviction for this page was still in progress when the store tried to write. | Nothing. |
+| [`store_failed`](/e/postrender_refused_store_failed) | The backend rejected the write or threw an error. | Check the backend's error message. |
+| [`too_large`](/e/postrender_refused_too_large) | The serialized response exceeds the backend's maximum value size. | Shrink the page or switch to a backend with a larger limit. |
+| [`tags_over_budget`](/e/postrender_refused_tags_over_budget) | A tag needed for eviction exceeds the smallest edge's tag budget. The page is stored at origin and kept private at the edge. | Read fewer varies on the page, or move some into a hole. |
+| [`late_vary`](/e/postrender_refused_late_vary) | The render read a vary after public headers had already been sent. | Read the vary before streaming begins. |
+| [`key_not_covered`](/e/postrender_refused_key_not_covered) | The `og-key` sent by the edge is missing a vary the render read, or has a different value or program hash for it. `vary` names it. | Expected briefly during a deploy that changes a program; otherwise update the edge half. |
+| [`edge_unproven`](/e/postrender_refused_edge_unproven) | An `og-key` arrived on a request without a valid edge proof. | Route traffic through the CDN and verify its client certificate and pins. |
+| [`changes_now`](/e/postrender_refused_changes_now) | Something the page read has a `changesAt` timestamp less than one second away. | Nothing; a scheduled change is imminent. |
+| [`session_capability`](/e/postrender_refused_session_capability) | A hole whose capability is sealed to a single session. | Nothing; it belongs to one visitor. |
+| [`strip_conflict`](/e/postrender_refused_strip_conflict) | The edge strips a query parameter listed in `vary.query`. The page is stored at origin and kept private at the edge. | Remove the parameter from the edge's `strip` list. |
+| [`edge_unchecked`](/e/postrender_refused_edge_unchecked) | The edge target's configuration check has not passed yet. The page is stored at origin and kept private at the edge. | Check the verification message for that edge target. |
 
-Requests the store didn't look up are traced `bypass`, with one of these codes: `method`, `kind`, `query`, `private`, `building`, `route_off`, `bypass_cookie`, `dev` or `node`.
+Requests the store skips altogether are traced as `bypass` with one of these codes: `method`, `kind`, `query`, `private`, `building`, `route_off`, `bypass_cookie`, `dev`, or `node`.

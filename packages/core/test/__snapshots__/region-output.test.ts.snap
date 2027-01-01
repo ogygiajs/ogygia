@@ -11,7 +11,7 @@ exports[`dev > cached island the browser already has 1`] = `
 
 exports[`dev > held baked value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live data-og-baked><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live data-og-baked="/__ogygia__?id=held-a"><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]
@@ -668,7 +668,7 @@ exports[`production > cached island the browser already has 1`] = `
 
 exports[`production > held baked value 1`] = `
 "<!-- head --><!--<id1>--><!--<id2>--><script type="module" data-ogygia-runtime src="/og-runtime.js" onerror="console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')"></script><!----><!---->
-<!-- body --><!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live data-og-baked><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!-- body --><!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live data-og-baked="/__ogygia__?id=held-a"><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 <!-- early holes -->
 <!-- page records -->[{"seed":false,"remotes":[],"entry":""}]
 <!-- devtools -->[]

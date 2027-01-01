@@ -1,25 +1,25 @@
 ---
 title: State and context
-summary: Each island is its own root, so state doesn't flow between islands by itself. Share module state for app-wide values, hand one live object to several islands with a wired class, reach a whole subtree with context, and keep state alive across navigations.
+summary: Because each island hydrates as its own root, state does not flow between islands automatically. Use module state for client-only globals, wired classes to share live server-created objects, context to reach entire subtrees, and continuity options to preserve state across navigations.
 related:
   - data-state/boundary
   - macros/wire
   - regions/client-islands
 ---
 
-On a `csr = false` page each island hydrates as its own root. Svelte's component tree stops at the island's edge, and a value passed into an island crosses as a serialized copy, not a reference. So two islands don't share state unless you give them a way to. Pick by where the state is born and who reads it:
+On a `csr = false` page, every island hydrates as an independent root. Svelte's component tree stops at each island's boundary, and props passed into an island cross as serialized copies rather than live references. As a result, two islands will not share state unless you connect them explicitly. Choose the mechanism that fits where the state originates and who reads it:
 
 | You need | Use |
 | --- | --- |
-| State inside one island | Plain `$state` in that island. |
+| State local to one island | Plain `$state` inside that island. |
 | App-wide state that starts in the browser | [Module state](#module-state) in a `.svelte.ts` file. |
-| An object the server makes, handed to a few islands | A [wired class](#sharing-state), passed as a prop. |
-| A value many islands in a subtree read (user, theme, cart) | [Context](#context). |
-| State that survives moving to the next page | A [named codec](#continuity-surviving-navigation), or `keep`. |
+| A server-created object shared by a few islands | A [wired class](#shared-objects), passed as a prop. |
+| A value read by many islands across a subtree (user, theme, cart) | [Context](#context). |
+| State that survives client-side navigation | A [named codec](#persistence-across-navigations), or `keep`. |
 
-Functions, stores and the full list of what crosses are on [Serialization](/docs/data-state/boundary).
+For functions, stores, and the complete list of serializable values, see [Serialization](/docs/data-state/boundary).
 
-In the example, a layout sets a theme with `setContext` from `ogygia` instead of Svelte's, and any island on the page reads it with `getContext`. With Svelte's own `setContext`, the island would read `undefined`.
+In the example below, a layout sets a theme using `setContext` from `ogygia` instead of `svelte`, allowing any island on the page to read it via `getContext`. Using Svelte's built-in `setContext` would leave the island reading `undefined`.
 
 ```svelte title=src/routes/+layout.svelte
 <script>
@@ -44,11 +44,11 @@ In the example, a layout sets a theme with `setContext` from `ogygia` instead of
 
 ## Module state
 
-A module with `$state` at its top level is one instance in the browser, shared by every island that imports it, because the page loads that module once. This needs no setup.
+A `.svelte.ts` module exporting top-level `$state` is instantiated once in the browser and shared by every island that imports it, with no extra configuration required.
 
-On the server the same module is one instance too, shared by every request. So keep module state for values that start in the browser and change there. Don't write per-visitor data into it during a server render: the next visitor would see it. State the server makes per request belongs in a [wired class](#sharing-state).
+Keep in mind that the same module is also a single shared instance on the server across all incoming requests. Reserve module state for values that originate and mutate in the browser, and never write per-visitor data into module state during SSR or it will leak between visitors. Per-request state created on the server belongs in a [wired class](#shared-objects).
 
-In the example, a header badge and a product button share the module's `items`.
+In the example below, a header badge and an add-to-cart button share the same module-level `cart.items` array.
 
 ```ts title=src/lib/cart-state.svelte.ts
 export const cart = $state({ items: [] as string[] });
@@ -71,9 +71,9 @@ export const cart = $state({ items: [] as string[] });
 <button onclick={() => cart.items.push(sku)}>Add</button>
 ```
 
-## Shared objects {#sharing-state}
+## Shared objects
 
-A plain object crosses into an island as a copy, which is fine for data. A class instance, such as a cart with methods or a store the server filled, doesn't survive a copy: its prototype and methods are lost. A class opts in by saying how it travels, with the [`wire` macro](/docs/macros/wire):
+Plain objects cross into islands as serialized copies, which works well for static data. Class instances, such as a shopping cart with methods or a server-populated store, lose their prototype and methods when copied. A class opts into crossing the boundary by defining how to serialize itself with the [`wire` macro](/docs/macros/wire):
 
 ```ts title=src/lib/cart.svelte.ts
 export class Cart {
@@ -93,9 +93,9 @@ export class Cart {
 }
 ```
 
-`encode` says what leaves and `decode` says how to rebuild it. You write both, so nothing is guessed from the class's shape. The class has to be exported from your app's source; [`wire`](/docs/macros/wire) has the full contract.
+`encode` specifies what data crosses the wire, and `decode` reconstructs the class instance on the client. Because you define both explicitly, nothing is inferred from the class shape. The class must be exported from your app's source; see [`wire`](/docs/macros/wire) for the full contract.
 
-Create one instance and pass it to as many islands as you like. The islands are separate bundles, but they share *one live object*: when one calls `cart.add()`, the other repaints.
+Create a single instance and pass it to as many islands as needed. Even though each island compiles to its own bundle, they all receive *one live object*: when one island calls `cart.add()`, every other island reacts automatically.
 
 ```svelte title=src/routes/shop/+page.svelte
 <script>
@@ -114,7 +114,7 @@ Create one instance and pass it to as many islands as you like. The islands are 
 <AddButton {cart} />
 ```
 
-The two widgets below are separate islands that share one `Cart`, passed as a prop:
+The two widgets below are separate islands sharing a single `Cart` instance passed as a prop:
 
 <script>
   import SharedCount from '$lib/demos/SharedCount.svelte' with { wake: 'load' };
@@ -132,21 +132,21 @@ The two widgets below are separate islands that share one `Cart`, passed as a pr
 
 ### How it stays live
 
-The codec only copies data. The object stays live because the server gives each instance one *id*, and the browser rebuilds each id once and hands every island the same object. An island that wakes late (`visible`, `idle`) gets the instance the others already hold, with its current state.
+While the codec itself only serializes data, the server assigns each instance a unique *id*. In the browser, ogygia decodes each id only once and hands the same live instance to every island that references it. Even an island that wakes later (`visible` or `idle`) joins the existing instance with all mutations already applied.
 
-### Why the server never mixes visitors {#server-safe}
+### Why the server never mixes visitors
 
-The browser remembers rebuilt instances, but the *server never does*. Every request, and every server island render, decodes fresh, so one visitor's state never renders into another visitor's HTML. Create the instance per request, in the page or in `load`, like any other prop. The `encode` result travels with the props, so the server HTML and the first paint in the browser agree.
+While the browser caches decoded instances by id, the *server never does*. Every incoming page request and server island render decodes fresh instances, ensuring one visitor's state can never leak into another visitor's HTML. Instantiate wired classes per request inside the page or `load`, just like any other prop. Because the `encode` payload travels alongside the props, server-rendered HTML and the initial client paint always match.
 
 ## Context
 
-A prop is right when one object goes to two known islands. When a value has to reach many islands spread over the page, such as the signed-in user, a theme or a cart that a header badge and a product button both read, threading it through props is noise. Context gives it once, above them.
+Passing a prop works well when sharing an object between two nearby islands. When a value needs to reach many islands scattered across a page (like the signed-in user, active theme, or a shopping cart shared by a header badge and product buttons), threading props through every layer becomes noisy. Context lets you provide it once above them.
 
-Svelte's own context follows the component tree, and islands break that tree: on the client, a `setContext` above an island never reaches inside it. ogygia carries context across the split through the page itself. The provider writes its values into the HTML, serialized like island props, and each island reads the providers above the spot where it hydrates.
+Svelte's built-in context follows the component tree, which islands split apart: on the client, a `setContext` called above an island cannot reach inside it. ogygia bridges that split through the HTML itself. Providers serialize their values into the page just like island props, and each island reads from the providers enclosing its mount point when it hydrates.
 
-### Define a typed context {#create-context}
+### Define a typed context
 
-`createContext<T>(name)` from `ogygia` returns Svelte's `[get, set, has]`. Its key is `Symbol.for(name)`, which the browser can rebuild in every island, so it's the same key as a plain `setContext(Symbol.for(name), …)`.
+`createContext<T>(name)` from `ogygia` returns Svelte's standard `[get, set, has]` tuple. Under the hood, it keys the context with `Symbol.for(name)` so the browser can recreate the exact same key in every island, matching a manual `setContext(Symbol.for(name), …)`.
 
 ```ts title=src/lib/cart-context.ts
 import { createContext } from 'ogygia';
@@ -156,9 +156,9 @@ export const [getCart, setCart, hasCart] =
   createContext<Cart>('cart');
 ```
 
-### Set it {#set-context}
+### Set it
 
-Call the setter in a component above the islands, usually a `csr = false` layout. The value reaches every island on the page. To change it later, change the live object you set: every reader sees the change.
+Call the setter in a component above your islands, typically a `csr = false` layout. The value becomes available to every island on the page. To update it later, mutate the live object you provided so every reader reacts to the change.
 
 ```svelte title=src/routes/+layout.svelte
 <script>
@@ -172,9 +172,9 @@ Call the setter in a component above the islands, usually a `csr = false` layout
 {@render children()}
 ```
 
-### Read it {#get-context}
+### Read it
 
-An island calls the getter during setup, like Svelte's `getContext`, and keeps the reference. A call later, say in an event handler, has no island hydrating to read from. Like Svelte's, the getter throws when nothing above set the value ([`context_missing`](/e/context_missing)); call `hasCart()` first when the value is optional.
+Call the getter during component initialization, just like Svelte's `getContext`, and store the returned reference. Calling it later inside an event handler will fail because no island is currently hydrating. Like Svelte's `getContext`, the getter throws [`context_missing`](/e/context_missing) if no provider set the value above it; check `hasCart()` first when the value is optional.
 
 ```svelte title=src/lib/CartBadge.svelte
 <script>
@@ -186,21 +186,21 @@ An island calls the getter during setup, like Svelte's `getContext`, and keeps t
 <span>Cart ({cart.count})</span>
 ```
 
-`getContext` from `ogygia` is Svelte's own, re-exported so the imports read well together. ogygia fills each island's context when it hydrates, so a plain `getContext(Symbol.for('cart'))` reads the same value as `getCart()`.
+`getContext` from `ogygia` is simply a re-export of Svelte's own function for cleaner imports. Because ogygia populates each island's context map during hydration, calling `getContext(Symbol.for('cart'))` directly returns the exact same value as `getCart()`.
 
 ::: note Moving from the callable form
 
-Up to 0.13, `createContext(key, default?)` returned a callable: `cartCtx(cart)` made a `<Provide>` entry and `cartCtx.get()` read it, keyed by the plain string. That form is gone. Destructure instead, call the setter above, and ask `has()` where you used a default. The key is now `Symbol.for(name)`, not the string, so move a context's provider and its readers together.
+Up to 0.13, `createContext(key, default?)` returned a callable object: `cartCtx(cart)` created a `<Provide>` entry and `cartCtx.get()` read it using a plain string key. That API has been removed. Destructure `[get, set, has]` instead, call the setter above your islands, and use `has()` where you previously passed a default. Because the underlying key is now `Symbol.for(name)` rather than a plain string, migrate each context's provider and consumers together.
 
 :::
 
-### Swap the import in an existing layout {#drop-in}
+### Swap the import in an existing layout
 
-For a layout that already calls Svelte's `setContext`, the smallest change is the import. `setContext` from `ogygia` does what Svelte's does, and on the server it also records each value, so every island on the page can read it with its usual `getContext('key')`. The result is one flat *page root* every island inherits.
+If an existing layout already calls Svelte's `setContext`, the minimal migration is changing the import source. `setContext` from `ogygia` forwards to Svelte's `setContext` and also records each value on the server so every island on the page can read it with a standard `getContext('key')`. This creates a flat *page root* inherited by all islands.
 
-A key crosses when the browser can rebuild it: a string, or `Symbol.for('name')`. A one-off `Symbol()` key can't cross ([`context_key_one_off`](/e/context_key_one_off); the build also warns, [`region_context_key_one_off`](/e/region_context_key_one_off)).
+Keys can cross the boundary only if the browser can reconstruct them: plain strings or `Symbol.for('name')`. A unique `Symbol()` key cannot cross ([`context_key_one_off`](/e/context_key_one_off); the build also warns with [`region_context_key_one_off`](/e/region_context_key_one_off)).
 
-A third argument, `{ islands: false }`, keeps a key for the server-rendered tree only: same-tree `getContext` works, and nothing is written into the page. Use it for host-only values like element refs or a large config no island reads.
+Pass `{ islands: false }` as a third argument to keep a context key strictly on the server-rendered tree: same-tree `getContext` still works, while nothing is serialized into the page HTML. This is ideal for server-only references or large configuration objects that no island reads.
 
 ```svelte title=src/routes/+layout.svelte
 <script>
@@ -214,9 +214,9 @@ A third argument, `{ islands: false }`, keeps a key for the server-rendered tree
 {@render children()}
 ```
 
-### Provide to one part of the page {#provide}
+### Provide to one part of the page
 
-`<Provide values={…}>` wraps a subtree and gives its values to every island inside, shadowing the page root on the same key. Pass a plain object, or an array of them, merged left to right with falsy entries skipped. A `Symbol.for` key works as a computed key. The values are read once, when the provider renders.
+`<Provide values={…}>` scopes context values to a specific subtree, shadowing the page root on matching keys. Pass a plain object, or an array of objects merged left to right (falsy entries are ignored). `Symbol.for` keys work as computed properties. Values are evaluated once when the provider renders.
 
 ```svelte title=src/routes/shop/+page.svelte
 <script>
@@ -234,42 +234,42 @@ A third argument, `{ islands: false }`, keeps a key for the server-rendered tree
 </Provide>
 ```
 
-The two widgets below are separate islands, and neither gets a prop. Both call `getCart()` and reach the same live `Cart`, so clicking Add repaints the count:
+The two widgets below are separate islands receiving no props at all. Both call `getCart()` to access the same live `Cart`, so clicking Add updates the count immediately:
 
 <ContextDemo/>
 
-### What a context value can be {#context-values}
+### What a context value can be
 
-Context values cross like island props:
+Context values follow the same serialization rules as island props:
 
-- *Plain data* comes back as a *copy* taken when it was set. Each island gets its own, so a change in one isn't seen by another. Right for a theme, a user name or config.
-- *A wired class* comes back as *one live instance*, the same object in every island. Use it when islands have to see each other's changes.
-- *A store* comes back as one live store, shared by every island. See [Stores](/docs/data-state/boundary#stores).
-- *A function* crosses only when marked with `import.meta.og.$`. See [Pass a function](/docs/data-state/boundary#functions).
-- *A snippet* crosses through `<Provide>`, as it does as a prop. A drop-in `setContext` doesn't carry snippets.
+- *Plain data* arrives as a *copy* captured when it was set. Each island gets its own copy, so mutations in one do not affect others. This fits themes, display names, or static configuration.
+- *Wired classes* arrive as *one live instance* shared across every island, so updates in one island are immediately visible to all others.
+- *Stores* arrive as one live store shared by every island. See [Stores](/docs/data-state/boundary#stores).
+- *Functions* cross only when wrapped in `import.meta.og.$`. See [Pass a function](/docs/data-state/boundary#functions).
+- *Snippets* cross via `<Provide>` just as they do as props. Drop-in `setContext` does not transport snippets.
 
-What happens to a value that can't cross depends on how you set it. `<Provide>` refuses a bare function ([`function_prop_cannot_cross`](/e/function_prop_cannot_cross), naming the key), and a class without a codec fails the render. With `setContext`, the key is dropped from the page, so islands read `undefined`. The server-rendered tree still sees it, and dev says why ([`context_value_function`](/e/context_value_function), [`context_dropped`](/e/context_dropped), [`context_unserializable`](/e/context_unserializable)). Once the context written into the page passes 32 kB, dev names the largest keys ([`context_marker_large`](/e/context_marker_large)); `{ islands: false }` is usually the fix.
+How unserializable values are handled depends on how you provide them. `<Provide>` rejects bare functions ([`function_prop_cannot_cross`](/e/function_prop_cannot_cross), naming the key) and fails the render on unwired class instances. With `setContext`, the offending key is silently omitted from the page payload so islands read `undefined` while the server tree still sees it, and dev logs the reason ([`context_value_function`](/e/context_value_function), [`context_dropped`](/e/context_dropped), [`context_unserializable`](/e/context_unserializable)). If serialized page context exceeds 32 kB, dev warns and lists the largest keys ([`context_marker_large`](/e/context_marker_large)); adding `{ islands: false }` usually solves it.
 
-When no code in the app sets context through ogygia and an island reads `getContext`, the build warns ([`island_context_unprovided`](/e/island_context_unprovided)): a value set with Svelte's own `setContext` in a `csr = false` layout never reaches the island.
+If an island calls `getContext` in an app where no code sets context through `ogygia`, the build emits [`island_context_unprovided`](/e/island_context_unprovided) as a reminder that Svelte's own `setContext` in a `csr = false` layout cannot reach islands.
 
-### Context on csr = true pages {#csr-true}
+### Context on csr = true pages
 
-When Kit hydrates the whole page, islands are plain components in one tree, so there's nothing to bridge: `setContext`, `createContext` and `<Provide>` from `ogygia` behave exactly like Svelte's. Islands inside a [lake](/docs/regions/lakes) on such a page still wake on ogygia's runtime, and still read the page's context through the bridge. Importing from `ogygia` in a mixed app is safe either way.
+When SvelteKit hydrates the entire page, islands behave like ordinary components in a single tree, so `setContext`, `createContext`, and `<Provide>` from `ogygia` delegate straight to Svelte. Islands nested inside a [lake](/docs/regions/lakes) on a `csr = true` page still wake on ogygia's runtime and read page context through the bridge. Importing from `ogygia` is therefore safe across mixed apps.
 
-### Where context doesn't reach {#context-limits}
+### Where context doesn't reach
 
-- A *server island* (`render: 'deferred'`) renders alone on its endpoint, so it never sees the page's providers. Put the reader in a `wake` island nested inside it.
-- A *provider has to sit above the readers*: `<Provide>` above them in the page, or a drop-in `setContext` anywhere on the page (the page root).
+- *Server islands* (`render: 'deferred'`) render in isolation on their own endpoint and cannot see the host page's providers. Place any context consumer inside a `wake` island nested within the server island.
+- *Providers must sit above consumers:* either `<Provide>` enclosing the islands in the template, or a drop-in `setContext` anywhere on the page (establishing the page root).
 
-## Persistence across navigations {#continuity-surviving-navigation}
+## Persistence across navigations
 
-By default state lasts as long as the page: the next page makes a fresh instance. Give a wired class's codec an `id`, and its instance lasts for the *session* instead: the same live object follows the visitor from page to page in the tab.
+By default, state lives for a single page view and resets on navigation. Assigning an `id` to a wired class's codec scopes that instance to the *browser tab session* instead, carrying the same live object from page to page.
 
-On the next page the server still sends a fresh snapshot. Because the codec is named, the browser joins it to the instance the visitor already has, runs `merge`, and gives every island the same live object. Without a `merge`, the live object wins, so a cart mid-edit beats a fresh server read. Write `merge` to pull in what the server knows better, such as prices or stock.
+On each subsequent page, the server still sends a fresh snapshot. Because the codec has an `id`, the browser reconciles that snapshot with the existing live instance by invoking `merge`, then hands that same live object to every island on the new page. Without a `merge` function, the live instance wins (so an in-progress cart edit takes precedence over a fresh server read). Implement `merge` when you want to fold in server-authoritative fields like updated prices or inventory.
 
-The named instance lives in the tab's memory. Another visitor never sees it, the server never keeps it, and a reload starts fresh. It needs the [SPA router](/docs/app/spa-router), since a full page load clears it. A cart that has to survive reloads or follow a sign-in needs real storage, a database plus a `load`, and `merge` is where the two meet.
+Named instances live strictly in tab memory: they are never shared across visitors, never persisted on the server, and reset on a full reload. Continuity requires the [SPA router](/docs/app/spa-router), since a full page load clears tab memory. For state that must survive reloads or follow a signed-in account, back it with a database and `load` function and use `merge` to reconcile them.
 
-Two classes with the same `id` would share one kept instance, and the browser logs an error in every build ([`continuity_id_collision`](/e/continuity_id_collision)). A context whose value is a named codec carries over with no other change.
+Each class must have a unique `id`. If two classes share the same `id`, the browser logs an error in every build ([`continuity_id_collision`](/e/continuity_id_collision)). Context values backed by a named codec carry across navigations automatically with no extra configuration.
 
 ```ts title=src/lib/cart.svelte.ts
 export class Cart {
@@ -299,21 +299,21 @@ export class Cart {
 }
 ```
 
-### Keep a whole island {#continuity-surviving-navigation-persistent-islands}
+### Keep a whole island
 
-`with { keep: 'name' }` keeps a whole island, not just an object: when the next page places an island with the same name, the live element and its mounted component move there instead of mounting again. Only the component and its `$state` are kept; the new page's props are pushed in, so a prop that changes per page still updates. A music player keeps playing, a chart keeps its zoom.
+Adding `with { keep: 'name' }` preserves an entire island rather than just a state object: when the destination page renders an island with the same `keep` name, ogygia moves the live DOM element and mounted component straight into the new page instead of remounting it. The component and its internal `$state` stay intact while the new page's props are pushed in, so route-specific props still update. A media player keeps playing and a chart keeps its zoom level.
 
-It needs the SPA router; without it, dev warns ([`keep_without_router`](/e/keep_without_router)). [Client islands](/docs/regions/client-islands#keep) has an example. To keep a block of plain markup with the islands inside it, use [`data-ogygia-keep`](/docs/app/spa-router#keep) instead.
+This feature requires the SPA router; without it, dev warns with [`keep_without_router`](/e/keep_without_router). See [Client islands](/docs/regions/client-islands#persistence-across-navigations) for a full example. To preserve a block of plain HTML along with any islands inside it, use [`data-ogygia-keep`](/docs/app/spa-router#persistent-layout) instead.
 
 ### Half-filled forms
 
-Fields a visitor typed into survive leaving the page and coming back, with no setup. Before each navigation, the router records every field inside an island that the visitor changed. When the visitor comes back to the same page in the same tab, by a link or Back, each field is filled in again as its island wakes, and `input` and `change` fire so `bind:` picks the value up. Only islands that wake within 5 seconds of the swap are filled in. The last 20 pages are remembered, in memory only.
+Form fields edited by a visitor automatically survive navigating away and returning, with no configuration required. Right before each navigation, the router snapshots every modified field inside an island. When the visitor returns to that same URL in the same tab (via a link or the Back button), each field is restored as its island wakes, dispatching `input` and `change` events so Svelte's `bind:` picks up the restored value. Restoration applies to islands that wake within 5 seconds of the swap, and the router retains up to the 20 most recent pages in memory.
 
-A page is its path and its query, so `/search?q=a` and `/search?q=b` each keep their own fields, and a link that redirects lands on the fields of the page it reaches. Text-like inputs, text areas, selects, checkboxes and radios are kept. A file input never is, since a browser does not let a page choose files for the visitor. A saved value goes back only into the same kind of field, so text never lands in a button or a checkbox that now stands in its place.
+Pages are keyed by pathname plus query string, so `/search?q=a` and `/search?q=b` maintain separate drafts, and redirected links key against the final destination URL. Text inputs, textareas, selects, checkboxes, and radio buttons are all preserved. File inputs are never restored because browsers restrict programmatic file selection. Saved values are only restored into matching input types, so text can never be written into a button or checkbox that replaced an input.
 
-Secrets are never kept: a password or hidden input, a field whose `autocomplete` is `off` (on the field, or on its form unless the field's own `autocomplete` is exactly `on`), `current-password`, `new-password`, `one-time-code` or any `cc-` card field. A show-password toggle that switches the field to `type="text"` should leave `autocomplete="current-password"` on it, or mark it `data-ogygia-no-keep`, so it stays a secret while shown.
+Sensitive fields are never stored: password and hidden inputs, fields with `autocomplete="off"` (either on the field or inherited from its `<form>`, unless the field explicitly sets `autocomplete="on"`), `current-password`, `new-password`, `one-time-code`, and any `cc-*` payment field. If you build a show-password toggle that switches an input to `type="text"`, keep `autocomplete="current-password"` on it (or add `data-ogygia-no-keep`) so it stays excluded while visible.
 
-`data-ogygia-no-keep` turns keeping off for one field or a subtree, which suits a message box that should start empty. Turn it off everywhere with `ogygia({ router: { forms: false } })`.
+Add `data-ogygia-no-keep` to opt out a single field or subtree (useful for chat or reply boxes that should always start empty), or disable form continuity globally with `ogygia({ router: { forms: false } })`.
 
 ```svelte title=src/lib/ReplyForm.svelte
 <form>
@@ -322,10 +322,10 @@ Secrets are never kept: a password or hidden input, a field whose `autocomplete`
 </form>
 ```
 
-## Limits and errors {#limits}
+## Limits and errors
 
-- A wired class has to be *exported* from a module your app compiles: `export class Cart`, `export { Cart }`, or a named `export default class Cart`. An anonymous `export default class` fails the build ([`wire_class_anonymous`](/e/wire_class_anonymous)). A class declared somewhere the plugin doesn't compile can't be sent ([`transportable_unregistered`](/e/transportable_unregistered)).
-- An island that only *receives* an instance doesn't have to import its class: the build makes sure the class loads. If it can't, the island fails with [`transportable_class_missing`](/e/transportable_class_missing); import the class as a value there (not `import type`).
-- Context needs a key the browser can rebuild, shared by the provider and every reader: the name passed to `createContext`, a string, or `Symbol.for('name')`.
+- Wired classes must be *exported* from a module compiled by your app: `export class Cart`, `export { Cart }`, or a named `export default class Cart`. An anonymous `export default class` fails the build with [`wire_class_anonymous`](/e/wire_class_anonymous), and classes declared outside compiled modules cannot be serialized ([`transportable_unregistered`](/e/transportable_unregistered)).
+- Islands that only *receive* an instance do not need to import its class explicitly; the build ensures the class module loads. If it cannot be resolved, the island fails with [`transportable_class_missing`](/e/transportable_class_missing), which you can fix by importing the class as a runtime value (not `import type`).
+- Context keys must be reconstructible in the browser and shared by both provider and consumer: the name passed to `createContext`, a plain string, or `Symbol.for('name')`.
 
-See [Constraints](/docs/reference/constraints) for every boundary rule.
+See [Constraints](/docs/reference/constraints) for the full set of boundary rules.

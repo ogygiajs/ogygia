@@ -1,12 +1,12 @@
 ---
 title: Markup stripping
-summary: strip_markup_ts removes TypeScript from a Svelte component's template, and js_specifiers points its relative .ts imports at .js, for tools that ship Svelte source another way. Run them on the output of preprocess(), when the script is JavaScript but the template still has types.
+summary: strip_markup_ts removes TypeScript syntax from a Svelte component's template, and js_specifiers rewrites relative .ts imports to .js for custom build tools that ship Svelte source. Run both on the output of preprocess() once the script block is JavaScript.
 related:
   - tsdown-plugin-svelte/how-it-works
   - tsdown-plugin-svelte/overview
 ---
 
-Svelte's `preprocess()` turns a component's `<script lang="ts">` into JavaScript, but it never touches the template, so `{item as Row}` survives it. `strip_markup_ts` is the step of the plugin's build that removes it, exported for tools that ship Svelte source another way. `js_specifiers` is the step after it. Run both on the output of `preprocess()`:
+Svelte's `preprocess()` transpiles `<script lang="ts">` blocks into JavaScript, but it never touches template markup, leaving expressions like `{item as Row}` intact. `strip_markup_ts` is the template-stripping pass from `@ogygia/tsdown-plugin-svelte`, exported directly for custom build scripts that package Svelte source outside tsdown. `js_specifiers` is the import-rewriting pass that follows it. Run both on the output of `preprocess()`:
 
 ```ts title=scripts/ship-component.ts
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ writeFileSync(
 
 ## `strip_markup_ts`
 
-`strip_markup_ts(source, filename?)` parses the file with Svelte's own parser, as TypeScript, and cuts out every type-only part of the template:
+`strip_markup_ts(source, filename?)` parses the component with Svelte's own parser in TypeScript mode and removes every type-only construct from the template:
 
 | Written | Shipped |
 | --- | --- |
@@ -44,13 +44,13 @@ writeFileSync(
 | `{((x: number): number => x + 1)(n)}` | `{((x) => x + 1)(n)}` |
 | `{pick<Row>(rows)}` | `{pick(rows)}` |
 
-It also removes `lang="ts"` from the instance and the module script, with the space before it, and keeps their other attributes. Everything else stays byte for byte as it was. Strings and comments that only look like types are left alone, because nothing is matched by pattern. `filename` is passed to the parser, for its error messages, and a template that doesn't parse throws Svelte's own error.
+It also strips `lang="ts"` (along with its preceding space) from both instance and module `<script>` tags while preserving all other attributes. Everything else remains byte-for-byte identical. Because stripping is driven by Svelte's AST rather than regular expressions, string literals and comments that resemble TypeScript syntax are never modified. The optional `filename` argument is forwarded to Svelte's parser for diagnostic messages, and syntax errors in the template throw Svelte's native parse error.
 
-It doesn't touch the script's content: that's the preprocessor's job. It knows the file is TypeScript by the `lang="ts"` (or `lang='ts'`) that `preprocess()` leaves on the script. A file without it is returned unchanged.
+`strip_markup_ts` does not modify `<script>` bodies; that remains the preprocessor's job. It detects TypeScript components by looking for the `lang="ts"` (or `lang='ts'`) attribute that `preprocess()` leaves behind on `<script>` tags, returning files without it unchanged.
 
 ## `js_specifiers`
 
-`js_specifiers(source)` rewrites each relative import that ends in `.ts` to end in `.js`: static imports, `import()` calls and JSDoc `import()` types, starting `./` or `../`. A shipped component sits beside the built modules, so `./util.ts` has to become `./util.js`. Package imports and other extensions stay as they are. The plugin runs it on each component and each `.svelte.d.ts`.
+`js_specifiers(source)` rewrites every relative import specifier starting with `./` or `../` that ends in `.ts` to end in `.js`, covering static imports, dynamic `import()` calls, and JSDoc `import()` types. Because shipped components sit next to compiled JavaScript modules, `./util.ts` must resolve to `./util.js`. Bare package specifiers and other file extensions are left untouched. The plugin runs `js_specifiers` on every emitted `.svelte` file and `.svelte.d.ts` file.
 
 ```ts title=scripts/specifiers.ts
 import { js_specifiers } from '@ogygia/tsdown-plugin-svelte';

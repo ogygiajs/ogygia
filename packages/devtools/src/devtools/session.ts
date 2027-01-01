@@ -15,6 +15,7 @@ import { OG_FP, OGYGIA_DEVTOOLS_HOST } from '@ogygia/core/internal/instruments';
 import { flights, scope, STALE } from '@ogygia/machine';
 import { all_regions, region_name } from './regions.ts';
 import { on_hook } from './hook-entries.ts';
+import { PROFILER_BASE } from './profiler-base.ts';
 import type {
 	HookEntry,
 	SessionClick,
@@ -420,7 +421,7 @@ export function start_session(prior?: SavedPart[]): Recorder {
 			if (
 				r.startTime < from ||
 				requests.length >= 2000 ||
-				r.name.includes('/__profiler/') ||
+				r.name.includes(`${PROFILER_BASE}/`) ||
 				r.name.includes('/__ogygia_devtools')
 			)
 				continue;

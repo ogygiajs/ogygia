@@ -45,7 +45,14 @@ export type LiveTick = {
 	/** The order the frame store judged its HTML at, carried on the value from its decode
 	 *  (transport.ts, ../frame.ts `written_order`); none for a value that never went through it. */
 	written?: FrameOrder | undefined;
+	/** What the server painted in the element, on a tick from a baked element hydration found
+	 *  (../region-parts/live-value.svelte.ts); none otherwise. */
+	served?: LiveServed | undefined;
 };
+
+/** What the server painted in a baked element: the value's address and the order it stands at, or
+ *  `null` for a value with no address. */
+export type LiveServed = { address: string; order: FrameOrder; from: 'store' | 'own' } | null;
 
 /** How a tick reaches the live program: the region's first value, a later one, or its last one again
  *  as the region comes back onto the page (./core.ts `#live_put_back`). */
@@ -58,6 +65,8 @@ export type LiveLink = {
 	live: (el: Element) => import('./region-machines.ts').Live;
 	paint: (el: Element) => import('./region-machines.ts').Paint;
 	box: (el: Element) => import('@ogygia/machine').Mailbox;
+	/** The region element's lifetime: what it waits for before it paints is its own. */
+	life: (el: Element) => import('@ogygia/machine').Life;
 	/** A nested region refreshes against the HTML that came in around it. */
 	renew: (el: Element) => void;
 	region_fragment: typeof import('./core.ts').region_fragment;
@@ -67,6 +76,7 @@ export type LiveLink = {
 	use_code_sheets: typeof import('./region-sheets.ts').use_code_sheets;
 	init_shadow_registries: typeof import('./html-sink.ts').init_shadow_registries;
 	vouch_remote_answer: typeof import('./html-sink.ts').vouch_remote_answer;
+	noscript_ready: typeof import('./html-sink.ts').noscript_ready;
 	frameAddress: typeof import('../frame.ts').frameAddress;
 	older_by: typeof import('../frame.ts').older_by;
 	island_entry_of: typeof import('./entry-locations.ts').island_entry_of;
@@ -143,7 +153,11 @@ export async function apply_live(
 		const boot = boot_link();
 		const peek = boot[L_FRAMES_PEEK];
 		const ticket = boot[L_FRAMES_TICKET];
-		const baked = adopt_baked(el, st);
+		const adopted = adopt_baked(el, st);
+		const served = adopted ? desc.served : undefined;
+		// @why the element shows what the server painted, so a tick from hydration is judged against that, as any later tick is; a tick is the value the server painted only when it cannot be told apart from it: no address on either, or nothing said of the paint (test: test/browser/live-baked-served-order.test.ts › a baked held value that is another call on the client than on the server shows the client’s value once hydrated)
+		if (served !== undefined) st.shown = served;
+		const baked = adopted && (served === undefined || (served === null && address === null));
 		const own = (shows: Shown): Promise<void> | void =>
 			baked
 				? said_live(el)
@@ -167,12 +181,13 @@ export async function apply_live(
 		if (stored !== null && (desc.written || link.older_by(order, stored) !== null)) {
 			if (baked) st.shown = { address, order, from };
 			return (
-				show_stored(el, address, stored, st, turn, link) ?? (baked ? said_live(el) : undefined)
+				show_stored(el, address, stored, st, turn, link) ?? (adopted ? said_live(el) : undefined)
 			);
 		}
 		// @why the store holds no newer answer: the region keeps what it shows unless the tick stands after it, so a tick whose paint never landed paints when put back, and one the region moved past does not (test: test/browser/live-put-back-forgotten.test.ts › a static held region put back after the store let its address go shows its last tick, which it never painted)
 		const o = st.at(address);
-		if (o !== null && link.older_by(order, o.order) !== null) return;
+		if (o !== null && link.older_by(order, o.order) !== null)
+			return adopted ? said_live(el) : undefined;
 		const shows: Shown = { address, order, from };
 		if (baked) st.shown = shows;
 		return own(shows);
@@ -199,9 +214,12 @@ export async function apply_live(
 	paint.$go('painting');
 	const painting = paint.epoch;
 	st.ready = true;
-	const answer = link.region_fragment(link.vouch_remote_answer(desc.html));
-	// stylesheet before paint — an interactive held region has CSS too (no FOUC). (STALE: the
-	// region left the page meanwhile; another tick took over: it paints)
+	const html = link.vouch_remote_answer(desc.html);
+	const scan = link.noscript_ready(html);
+	if (scan) {
+		$await(turn.wait(scan));
+	}
+	const answer = link.region_fragment(html, el, link.life(el));
 	$await(turn.wait(answer.ready));
 	if (live.epoch !== mine) return;
 	if (paint.epoch === painting) paint.$go('idle');
@@ -283,7 +301,11 @@ async function morph_live(
 	const paint = link.paint(el);
 	paint.$go('painting');
 	const painting = paint.epoch;
-	const answer = link.region_fragment(html);
+	const scan = link.noscript_ready(html);
+	if (scan) {
+		$await(turn.wait(scan));
+	}
+	const answer = link.region_fragment(html, el, link.life(el));
 	$await(turn.wait(answer.ready));
 	if (paint.epoch !== painting) return;
 	paint.$go('idle');

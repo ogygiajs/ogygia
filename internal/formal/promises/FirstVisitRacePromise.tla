@@ -5,18 +5,17 @@
 \* last cookie line it receives.
 EXTENDS Prelude
 
-\* "Each response is consistent: the variants it rendered are the ones its `og-a` entries and
-\* `og-vid` say." What a response rendered is what its cookies, as the browser will hold them after
-\* it, decide.
+\* "Every individual response is internally consistent (the variants rendered match its `og-vid` and
+\* `og-a` cookies)." What a response rendered is what its cookies, as the browser will hold them
+\* after it, decide.
 ResponseConsistent(rendered, cookies_say) == rendered = {cookies_say}
 
-\* "Once a response has been received, every later request decides from its cookies and agrees
-\* with them." A request sent after the browser heard a response mints nothing and renders what
-\* its cookies say.
+\* "once a response settles, all future requests carry those cookies and agree." A request sent after
+\* the browser heard a response mints nothing and renders what its cookies say.
 ConvergesAfterOne(minted, rendered, cookies_say) == ~minted /\ rendered = {cookies_say}
 
-\* "That's harmless when your adapter gives one visitor the same answer every time, for example by
-\* hashing their id." A request of the same `og-vid` sent after the browser received a response
+\* "This is harmless as long as your adapter is deterministic for a given visitor (for example,
+\* hashing their id)." A request of the same `og-vid` sent after the browser received a response
 \* renders that response's arm of the flag.
 KeepsArm(shown, rendered) == rendered = shown
 ====

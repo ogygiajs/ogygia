@@ -1,13 +1,13 @@
 ---
 title: Code highlighting
-summary: import.meta.og.code(source, lang, meta?) highlights a snippet when you build, through the same highlight settings your markdown uses, and puts the result in the module as a static region. The page gets HTML and no highlighter.
+summary: import.meta.og.code(source, lang, meta?) highlights a code snippet at build time using your markdown highlighter configuration and embeds the resulting HTML as a static region, shipping zero highlighter JavaScript to the browser.
 related:
   - content/macros/md
   - content/markdown
   - macros/overview
 ---
 
-A component that shows code (a feature on a landing page, an example beside a demo) needs it highlighted, and shipping a highlighter to the browser for that is a waste. `import.meta.og.code(source, lang, meta?)` highlights the snippet at build time, through your app's own [markdown code settings](/docs/content/markdown#code): the same languages, annotations and meta as a code block in a `.svx` file. The build replaces the call with the finished HTML as a [region](/docs/regions/overview), and you render it with `<Region of={…} />`. It ships no JavaScript.
+When a Svelte component displays a code snippet (such as a landing page feature or a live demo comparison), shipping a syntax highlighter to the browser is unnecessary overhead. `import.meta.og.code(source, lang, meta?)` highlights the snippet at build time using your app's [markdown code settings](/docs/content/markdown#code-highlighting), supporting the same languages, annotations, and fence meta as `.svx` files. The compiler replaces the call with the rendered HTML wrapped as a [region](/docs/regions/overview) that you mount via `<Region of={…} />`, shipping zero JavaScript.
 
 ```svelte title=src/lib/CartExample.svelte
 <script lang="ts">
@@ -22,26 +22,26 @@ A component that shows code (a feature on a landing page, an example beside a de
 <Region of={example} />
 ```
 
-`code` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). It works without the `markdown` option, at the default [code settings](/docs/content/markdown#code). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
+`code` is provided by `@ogygia/content`: register its `content()` plugin alongside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` (see [Install](/docs/content/overview#install)). It works even without a `markdown` option, using the default [code settings](/docs/content/markdown#code-highlighting). Calling it without the plugin fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
 ## Arguments
 
-- *`source`* is the code. A template literal is usually easiest, since code is full of quotes and `<`, none of which need escaping in one.
-- *`lang`* is the language, as you'd write it after the backticks of a code block: `'ts'`, `'svelte'`, `'bash'`. A language the highlighter doesn't have renders as plain text.
-- *`meta`* (optional) is the rest of that opening line, exactly as in a code block: `'title=app.ts'`, `'{2-4}'`, and `'twoslash'` once [type hovers](/docs/content/markdown#twoslash) are on ([Line highlights and annotations](/docs/content/markdown#annotations)).
+- *`source`*: the code string to highlight. A template literal is usually the cleanest choice because quotes and `<` characters do not need escaping.
+- *`lang`*: the language identifier, identical to what follows the opening backticks of a fenced code block (`'ts'`, `'svelte'`, `'bash'`). Unrecognized languages render as plain escaped text.
+- *`meta`* (optional): fence metadata matching the rest of a code block's opening line, such as `'title=app.ts'`, `'{2-4}'`, or `'twoslash'` when [type hovers](/docs/content/markdown#code-highlighting-type-hovers-twoslash) are enabled (see [Line highlights and annotations](/docs/content/markdown#code-highlighting-line-highlights-and-annotations)).
 
-All three are read at build time, so each must be written in the source: a string or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and fewer than two or more than three arguments with [`content_code_arity`](/e/content_code_arity).
+Because all arguments are evaluated at build time, each must be a static string literal or a template literal with no `${…}` expressions. Interpolations throw [`content_code_interpolated`](/e/content_code_interpolated), variables or expressions throw [`content_code_not_static`](/e/content_code_not_static), and passing fewer than two or more than three arguments throws [`content_code_arity`](/e/content_code_arity).
 
 ## Dedent
 
-A snippet inside a call is indented to match the code around the call. `code()` takes off the indentation every line shares and trims blank lines at the start and end, so the snippet renders flush left with its own indentation kept. Write it nested where it sits.
+Snippets written inline inside a `<script>` block are naturally indented to match the surrounding code. `code()` automatically strips the common leading indentation across all lines and trims leading and trailing blank lines, preserving relative indentation while rendering flush left.
 
-## Caching {#cache}
+## Caching
 
-The result is cached in `node_modules/.ogygia/fences/`, the same cache markdown code blocks use, by the snippet, its language and meta, and your highlighting settings. The same snippet in two places renders once, and a build with a warm cache renders none. The HTML matches the same code block in a markdown file, except that a snippet has no `id` (a block in a document gets one from its heading).
+Highlighted snippets share the `node_modules/.ogygia/fences/` build cache with markdown code blocks, keyed by source text, language, meta, and highlighting configuration. Identical snippets reused across multiple components highlight only once, and warm builds skip highlighting altogether. The generated HTML matches an equivalent markdown code block, except inline snippets do not receive a heading-derived `id`.
 
-## Supported places {#where}
+## Supported places
 
-`code()` is rewritten in `.ts` and `.js` modules, in a `.svelte` component's `<script>`, and in a markdown page's (`.svx`, `.md`) `<script>`. It isn't rewritten in markup: call it in the script and use the value in the template ([`macro_in_markup`](/e/macro_in_markup)). The same call in a comment or a string is left alone.
+`code()` is rewritten inside `.ts` and `.js` modules, `.svelte` component `<script>` blocks, and `.svx`/`.md` `<script>` blocks. It is not rewritten inside template markup; assign it in `<script>` and render it in the template (calling it in markup throws [`macro_in_markup`](/e/macro_in_markup)). Calls appearing inside comments or strings are ignored.
 
-For code inside prose, write a code block in markdown. For a whole passage with headings and lists, use [`md`](/docs/content/macros/md). All three end up as static HTML.
+Use standard fenced code blocks for code inside markdown prose, and use [`md`](/docs/content/macros/md) when you need a full markdown passage with headings and lists. All three produce static HTML.

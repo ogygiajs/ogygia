@@ -1,19 +1,19 @@
 ---
 title: Personalization from an audience
-summary: 'Show a different banner by the visitor''s segments from an audience service and the country your CDN puts in a header. The page is stored once per banner, so personalizing it doesn''t make it uncacheable.'
+summary: 'Display targeted banners based on audience segments and CDN geo headers while keeping the page cacheable (at most one copy per banner variant).'
 related:
   - flags/traits
   - flags/adapters
   - flags/caching
 ---
 
-Say your home page shows one of three banners: one for VIP customers, one for visitors in Germany, and none for everyone else. You know who's a VIP from an audience service, and the country from a header your CDN sets.
+Suppose your home page displays one of three banners: a VIP banner for loyalty members, a localized banner for visitors in Germany, and no banner for everyone else. VIP status comes from an audience service, while the visitor's country comes from a header injected by your CDN.
 
-Personalizing a page usually means it can't be cached. Here, the visitor only picks one of three banners, so the page store keeps three copies at most and serves the right one.
+Personalization normally defeats page caching. Here, because every visitor resolves to one of just three banner variants, the page store caches at most three copies and serves the matching one.
 
 ## Traits
 
-Declare the two facts about the visitor that the banner depends on as *traits*. `segments` will come from the audience service, and `country` from the `x-country` header. Then declare `banner` with a `rule` that picks a variant from them:
+Declare both visitor attributes as *traits* (`segments` from your audience adapter and `country` directly from the `x-country` header), then declare `banner` with a `rule` that chooses a variant from those traits:
 
 ```ts title=src/lib/server/flags.ts
 import * as v from 'valibot';
@@ -41,7 +41,7 @@ export const banner = flags.flag(
 );
 ```
 
-The audience adapter fills in `segments`. Give it a short timeout. If the service is slow, the rule sees no segments and picks `none`, and showing no banner is a fine thing to fall back to.
+Implement the audience adapter with a tight timeout. If the audience service slows down, `segments` is omitted and the rule falls back gracefully to `none`.
 
 ```ts title=src/lib/server/flags/audiences.ts
 import { defineAdapter } from '@ogygia/flags';
@@ -66,7 +66,7 @@ export const audiences = defineAdapter<{ segments?: string[] }>({
 
 ## Read it
 
-The load reads `banner` like any other flag:
+Read `banner` inside your server load just like any other flag:
 
 ```ts title=src/routes/+page.server.ts
 import { banner, flags } from '$lib/server/flags';
@@ -80,18 +80,18 @@ export const load: PageServerLoad = async (event) => {
 
 ## How it's cached
 
-The page varies on `flag@main:banner`, which has three values, so the page store keeps three copies at most. Before it looks one up, the page store asks the flags instance to decide `banner` for this request. That runs the audience call, then your rule, and the store serves the copy for whichever banner came out.
+The page varies on `flag@main:banner`, which takes only three values, so the page store holds at most three cached copies. Before serving a cached page, the page store evaluates `banner` for the incoming request (running the audience lookup and your `rule`), then returns the matching copy.
 
-Because `banner` has a rule, it isn't pure, so a CDN can't decide it. Pages that read it are private at the CDN, and every request reaches your server. To let the CDN serve most of the page, put the banner in a server island and keep the rest of the page free of flags.
+Because `banner` uses a custom `rule`, it is impure and cannot be evaluated at the CDN, so pages reading it stay private at the edge and hit origin. To serve the rest of the page from the CDN, place the banner inside a server island so the outer page reads no flags.
 
-If the rule only looked at `country`, it would be much cheaper. A trait from a header needs no network call, so deciding the banner before a lookup takes microseconds.
+If your rule only inspected `country`, evaluation would be even faster: header-sourced traits make no network calls, so computing the banner before a page store lookup takes only microseconds.
 
 ## Check it
 
-To check the VIP banner without being a VIP, pretend to be one with `og-as`:
+Preview the VIP banner without belonging to the VIP segment by impersonating the trait with `og-as`:
 
 ```
 https://example.com/?og-as=traits.segments:["vip"]
 ```
 
-If your `allow` check lets you in, the request renders the VIP banner. A forced read never reaches a cache, so this page isn't stored ([Overrides and QA](/docs/flags/overrides#forcing-who-the-request-is)).
+When your `allow` check permits the request, it renders the VIP banner privately without touching any cache ([Overrides and QA](/docs/flags/overrides#forcing-who-the-request-is)).

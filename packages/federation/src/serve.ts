@@ -10,7 +10,12 @@ import { version } from '$app/env';
 import { backoffAfter, clock, flights, policy, random, say, type Policy } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { ServerApp } from '@ogygia/core/plugin';
-import { EMPTY_REGION_STYLE_TAG, note_fragment, OG_MOVED } from '@ogygia/core/internal/server';
+import {
+	EMPTY_REGION_STYLE_TAG,
+	note_fragment,
+	OG_MOVED,
+	seal_inline_styles
+} from '@ogygia/core/internal/server';
 import { current_federation } from './registry.ts';
 import { broadcast_thaw, deploy_thaws, SourceCapture } from './federate.ts';
 import { set_hole_signer } from './hole.ts';
@@ -249,6 +254,8 @@ async function serve_expose(fed: Federation, event: RequestEvent): Promise<Respo
 	fwd.headers.set('traceparent', trace.traceparent);
 	const app = fed_app();
 	app?.linkRequest(fwd, request, 'forward', claims ?? {});
+	// @why a fragment lands in a host page whose style policy may have gone out already, so its region sheets are linked, never inlined (test: packages/federation/test/serve-expose.test.ts › the table renders a fragment on a request that inlines no region sheet (#2738))
+	seal_inline_styles(fwd);
 	note_fragment(request, fed.base + path);
 
 	const capture = new SourceCapture(request);
