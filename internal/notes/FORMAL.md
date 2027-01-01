@@ -2718,8 +2718,9 @@ a `code` (shown no more than any other), a plain `Error`, or a string.
 
 The router CSS table's rows are orders: the registry giving its key lookup, two pages loading and
 each rendering once it loaded and the registry ran, every interleaving, with and without a key
-lookup. Not tabled yet: Kit's public env as the browser reads it (`kit_env`, #2370: it reads the
-document, so its rows need a browser; the browser tests KIT-PUBLIC-ENV names hold it), and the
+lookup. Not tabled yet: Kit's public env as the browser reads it (`kit_env` and the `env` need's
+wait, #2370: they load Kit's `env.js`, so their rows need a browser; the browser tests
+KIT-PUBLIC-ENV names hold them), and the
 `barrels()` tombstone (#2620: one row, held by `packages/barrels/test/vite-entry.test.ts`).
 
 ## What the models do not say yet

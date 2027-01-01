@@ -7,7 +7,6 @@
  *
  * @packageDocumentation
  */
-import { createHash } from 'node:crypto';
 import { dedent, OGYGIA_VERSION } from '@ogygia/core/contract';
 import { warn } from './messages.ts';
 
@@ -156,88 +155,9 @@ export function patch_kit_module(code: string, id: string): string {
 	return out;
 }
 
-/** What a dev server's identity reads in place of Kit's `version.name` (Compiler.kit_env_build). */
-export const KIT_ENV_DEV_VERSION = 'dev';
-
-/** What names an app on its env channel: only values that are not secret. */
-export interface KitEnvApp {
-	/** the `name` of the app's package.json (`''` when it has none) */
-	readonly name: string;
-	/** Kit's resolved `paths.base` */
-	readonly base: string;
-	readonly app_dir: string;
-	/** Kit's resolved `version.name`, which Kit serves at `<app dir>/version.json` (Kit's default
-	 *  is fixed once per process); `null` when it could not be read */
-	readonly version: string | null;
-}
-
-/** The `name` a package.json's `text` holds: `''` when there is none, or the text does not parse. */
-export function package_name(text: string | null): string {
-	if (text === null) return '';
-	try {
-		const name = (JSON.parse(text) as { name?: unknown } | null)?.name;
-		return typeof name === 'string' ? name : '';
-		// oxlint-disable-next-line ogygia/no-silent-failures -- a package.json that does not parse names no package: the identity is made from the other values
-	} catch {
-		return '';
-	}
-}
-
-/**
- * The build's identity on Kit's env channel: the server writes it beside the env, and the browser's
- * reader reads the env only when the channel bears its own. It ships in every page with a channel,
- * so it is made only of values that are not secret, never of a file of its source: its
- * package name, Kit's `paths.base`, app dir and Kit's `version.name`, as one digest. Both legs and
- * the dev server of one app make the same one from the same values. A federated peer built in
- * another process has another default `version.name` (Kit fixes it once per process), so another
- * identity, and its reader never takes the host's env as its own; an app that pins `version.name`
- * (to a commit, say) has one identity on every build of that version. Two apps with the same package
- * name, base and app dir share one when they pin the same version or are built in one process. It
- * holds no path, so one app built from two folders has one identity. With no `version.name` read
- * (no Kit setup plugin, so no `paths.base` either) it is made from the package name and app dir,
- * and `kit_env_version_unread` says so.
- */
-export function kit_env_build(app: KitEnvApp): string {
-	if (app.version === null) warn('kit_env_version_unread', { name: app.name || '(unnamed)' });
-	return createHash('sha256')
-		.update(JSON.stringify([app.name, app.base, app.app_dir, app.version]))
-		.digest('hex')
-		.slice(0, 12);
-}
-
-/**
- * `ogygia:server/kit-env` for the app's Kit major: Kit 3's `rendered_env`, the object Kit puts in its
- * boot payload as `env` on a csr=true page (public variables only, set again as Kit's server starts),
- * and the identity its channel is written with (`kit_env_build()`, the build's or the dev server's).
- * Kit 2's: what Kit 2's page render sends as `env`, its `public_env` (from `shared_server`, Kit's
- * `runtime/shared-server.js`), or `rendered_env` under `experimental.explicitEnvironmentVariables`.
- * No Kit, or a Kit 2 whose `shared_server` was not found: a `null` env.
- */
-export function kit_public_env_module(
-	major: number | null,
-	build: string,
-	shared_server: string | null = null
-): string {
-	const id = `export function kit_env_build() { return ${JSON.stringify(build)}; }\n`;
-	if (major !== null && major < 3 && shared_server !== null)
-		return `${id}${dedent`
-			import { public_env } from ${JSON.stringify(shared_server)};
-			import { rendered_env } from '__sveltekit/env';
-			export function kit_public_env() {
-				return __SVELTEKIT_EXPERIMENTAL_EXPLICIT_ENVIRONMENT_VARIABLES__ ? rendered_env : public_env;
-			}
-		`}`;
-	if (major === null || major < 3)
-		return `${id}export function kit_public_env() { return null; }\n`;
-	return `${id}${dedent`
-		import { rendered_env } from '<sveltekit:generated>/env/config.js';
-		export function kit_public_env() { return rendered_env; }
-	`}`;
-}
-
-/** `ogygia:server/kit-env-url`: where this app's Kit serves its public env (`env_url`), `null` with no
- *  Kit. Its own module, importing nothing of Kit's, so a server that only asks where `env.js` is
- *  (a region's `needs`) never waits on Kit's env modules. */
+/** `ogygia:server/kit-env-url`: where this app's Kit serves its public env (`env_url`, Kit's
+ *  `get_public_env`, the same in Kit 2 and 3), `null` with no Kit: no region then says it needs env.
+ *  It imports nothing of Kit's. */
 export function kit_env_url_module(major: number | null, env_url: string): string {
 	return `export function kit_env_url() { return ${JSON.stringify(major === null ? null : env_url)}; }\n`;
 }
@@ -248,12 +168,11 @@ export function kit_env_path(base: string, app_dir: string): string {
 	return `${base}/${app_dir}/env.js`;
 }
 
-/** `ogygia:boot/kit-env`: the runtime's reader at `file`, bound to the build's identity (a patched
- *  module hands it its own URL: the app it belongs to), and where this app's Kit serves `env.js`. */
-export function kit_env_reader_module(file: string, build: string, env_url: string): string {
+/** `ogygia:boot/kit-env`: the runtime's reader at `file` (a patched module hands it its own URL:
+ *  the app it belongs to), and where this app's Kit serves `env.js`. */
+export function kit_env_reader_module(file: string, env_url: string): string {
 	return dedent`
-		import { kit_env as read } from ${JSON.stringify(file)};
-		export const kit_env = (at) => read(${JSON.stringify(build)}, at);
+		export { kit_env } from ${JSON.stringify(file)};
 		export const kit_env_url = ${JSON.stringify(env_url)};
 	`;
 }

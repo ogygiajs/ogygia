@@ -62,7 +62,7 @@ const asks_who = async () => {
 			const request = kit_render_context().get('__request__') as {
 				page: { data: { who?: string } };
 			};
-			record_page({ data: request.page.data } as never, ['who'], [], '/who-island.js', false);
+			record_page({ data: request.page.data } as never, ['who'], [], '/who-island.js');
 			gate.asked.resolve();
 			$$renderer.push(`<p>${request.page.data.who ?? 'nobody'}</p>`);
 		}
