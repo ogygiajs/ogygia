@@ -1113,7 +1113,7 @@ async function main(): Promise<void> {
 	if (SHRINK !== undefined) return shrink(SHRINK);
 	if (!existsSync(join(BUILDS[0].output, 'server', 'index.js'))) {
 		console.error(
-			`no build at ${OUTPUT}: run \`pnpm sim:builds\` (two builds, with deploys) or \`OGYGIA_RULES=1 npx vite build\` in ${APP}`
+			`no build at ${OUTPUT}: run \`pnpm sim:builds\` (\`--app <dir>\` for another app): its two builds, with deploys (one build leaves the deploy tests skipped)`
 		);
 		process.exit(2);
 	}
