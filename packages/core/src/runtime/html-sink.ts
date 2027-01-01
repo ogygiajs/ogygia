@@ -126,12 +126,12 @@ type NoscriptText = typeof import('./noscript-text.ts');
 let scanner: NoscriptText | null = null;
 let unloaded: unknown;
 
-const import_scanner = /* @__PURE__ */ import_again(() => import('./noscript-text.ts'));
+let import_scanner: (() => Promise<NoscriptText>) | null = null;
 
 const scanner_load = /* @__PURE__ */ plainFlights({
 	name: 'noscript scan',
 	run: () =>
-		import_scanner().then((m) => {
+		(import_scanner ??= import_again(() => import('./noscript-text.ts')))().then((m) => {
 			scanner = m;
 		}),
 	keep: 0,

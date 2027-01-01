@@ -57,10 +57,6 @@
 			"reason": "browser, once per recorded hole sidecar: one innerHTML into an inert template (#2523)"
 		},
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run > then:0~61cab5",
-			"reason": "the noscript scan's load, once per page: keeps the loaded module (#2523)"
-		},
-		{
 			"id": "packages/core/src/runtime/noscript-text.ts > write_noscript_text",
 			"reason": "browser, once per parse of a noscript: the DOM writes around raw_tags and noscript_marked, which the markup bench counts (#2523)"
 		},
@@ -71,14 +67,6 @@
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > text",
 			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > import_again:0~c17c55",
-			"reason": "the noscript scan's dynamic import, once per page that parses a noscript: a module load, no work of its own (#2523)"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run",
-			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
 		},
 		{
 			"id": "packages/core/src/runtime/noscript-text.ts > find_marked",
@@ -11985,10 +11973,6 @@
 			"reason": "browser only: the once-per-page reload message itself (the boot's message, a page-owned sink), constant work; proven in packages/core/test/import-again.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~791fc4 > then:0~5c8f88",
-			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move and its owner's word on a stuck file; proven in packages/core/test/import-again.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_failed > after_refresh_failed:1~8260b4",
 			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
 		},
@@ -15577,20 +15561,12 @@
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > catch:0~670aab",
-			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
-		},
-		{
 			"id": "packages/core/src/runtime/live-program.ts > wake_live > defer:0~086a3d",
 			"reason": "browser only: the live visit's cleanup: tells the unmount and disposes the island when the visit ends, constant work besides the island's own dispose; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/live-program.ts > wake_live > hydrate_live:4~bb4cf7",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > ours",
-			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/env-need.ts > ready",
@@ -15671,6 +15647,26 @@
 		{
 			"id": "packages/core/src/runtime/boot-link.ts > import_again:0~2bcd13",
 			"reason": "browser only: the env need's loader chunk, imported once per document where a region needs env; proven in packages/core/test/browser/kit-env-loader-lost.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run > then:0~61cab5",
+			"reason": "the noscript scan's load, once per page: keeps the loaded module (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run > import_again:0~c17c55",
+			"reason": "the noscript scan's dynamic import, once per page that parses a noscript: a module load, no work of its own (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run",
+			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > task:0~784060 > catch:0~670aab",
+			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~131ecb > then:0~5c8f88",
+			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move and its owner's word on a stuck file; proven in packages/core/test/import-again.test.ts"
 		}
 	]
 }

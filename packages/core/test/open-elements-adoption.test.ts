@@ -229,3 +229,121 @@ test('the model holds the browser’s open elements after every tag of pages of 
 		{ runs: 2000 }
 	);
 });
+
+/** The model's open elements after `html` (in a body, with an `<x-z>` after it), the formatting
+ *  elements it opened again in their places, or `null` when it says it is unsure. */
+function model_stack(html: string): string[] | null {
+	const open = new OpenElements(['html', 'body']);
+	for (const at = new MarkupCursor(`${html}<x-z>`, open); at.next(););
+	if (open.unsure !== '' || open.contested !== '') return null;
+	return with_reopened(open, true).filter((n) => !IMPLIED.has(n));
+}
+
+describe('the list of formatting elements the browser opens again, and its markers', () => {
+	test.each([
+		[
+			'a heading after a <p> it closes closes the heading the <p> was in (#2648)',
+			'<h3><p><h3>x',
+			['html', 'body', 'h3', 'x-z']
+		],
+		[
+			'a heading after a <p> it closes closes the heading below an element adopted away (#2648)',
+			'<h3><nobr><p><nobr><h3>x',
+			['html', 'body', 'h3', 'nobr', 'x-z']
+		],
+		[
+			'a </template> clears the list only back to its last marker, so an <a> before an inner <marquee> opens again after it (#2649)',
+			'<template><a><marquee></template>x',
+			['html', 'body', 'a', 'x-z']
+		],
+		[
+			'a formatting element from before a marker that outlived its element does not open again (#2649)',
+			'<p><b><template><td></template></p>x',
+			['html', 'body', 'x-z']
+		],
+		[
+			'an <a> from before a marker that outlived its element is not closed by a new <a> (#2649)',
+			'<a><template><td></template><a>x',
+			['html', 'body', 'a', 'a', 'x-z']
+		],
+		[
+			'an end tag for a formatting element from before a marker that outlived its element closes it as any other end tag does, never past a block (#2649)',
+			'<b><template><td></template><div></b>x',
+			['html', 'body', 'b', 'div', 'x-z']
+		],
+		[
+			'formatting elements a block closed open again in the order they were opened (#2650)',
+			'<div><a><b><i></b></div>x',
+			['html', 'body', 'a', 'i', 'x-z']
+		],
+		[
+			'a </table> in a <template>’s <caption> closes the caption (#2651)',
+			'<template><caption></table>x',
+			['html', 'body', 'template', 'x-z']
+		]
+	])('%s', (_, html, browser) => {
+		expect(browser_stack(`${html}<x-z>`), 'the browser’s open elements').toEqual(browser);
+		expect(model_stack(html), 'the model’s, sure').toEqual(browser);
+	});
+
+	test('a <form> in a <template> of table rows is read as in a table', () => {
+		const html = '<template><td></td><form>';
+		expect(browser_stack(`${html}<x-z>`), 'the parser drops the form').toEqual([
+			'html',
+			'body',
+			'template',
+			'x-z'
+		]);
+		const model = model_stack(html);
+		expect(model === null || matches(model, browser_stack(`${html}<x-z>`)), String(model)).toBe(
+			true
+		);
+	});
+});
+
+const MARKER_TAGS = [
+	'a',
+	'b',
+	'i',
+	'em',
+	'p',
+	'h2',
+	'h3',
+	'div',
+	'span',
+	'template',
+	'marquee',
+	'object',
+	'table',
+	'caption',
+	'tr',
+	'td',
+	'th'
+];
+
+const MARKER_PIECES = fc.array(
+	fc.oneof(
+		{ weight: 4, arbitrary: fc.constantFrom(...MARKER_TAGS).map((t) => `<${t}>`) },
+		{ weight: 3, arbitrary: fc.constantFrom(...MARKER_TAGS).map((t) => `</${t}>`) },
+		{ weight: 2, arbitrary: fc.constant('x') }
+	),
+	{ minLength: 1, maxLength: 24 }
+);
+
+test('the model holds the browser’s open elements after every tag of pages of markers, headings, template table parts and formatting elements, or says it is unsure', () => {
+	fuzz(
+		MARKER_PIECES,
+		(pieces) => {
+			for (let n = 1; n <= pieces.length; n++) {
+				const html = pieces.slice(0, n).join('');
+				const model = model_stack(html);
+				if (model === null) return;
+				const browser = browser_stack(`${html}<x-z>`);
+				expect(matches(model, browser), `${html}\n${model.join(' ')}\n${browser.join(' ')}`).toBe(
+					true
+				);
+			}
+		},
+		{ runs: 3000 }
+	);
+});

@@ -194,6 +194,3 @@ minimumReleaseAgeExclude:
   - '@rolldown/binding-android-arm64@1.2.2'
   - '@rolldown/binding-linux-arm-gnueabihf@1.2.2'
   - '@rolldown/binding-linux-arm64-musl@1.2.2'
-  # ogygia's own bench engine, taken the day it was released (internal/heisenbench); remove after
-  # 2026-12-24 16:16Z
-  - heisenbench@0.6.1

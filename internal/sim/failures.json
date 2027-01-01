@@ -6941,6 +6941,12 @@
 			"name": "a live region on a page whose Kit cannot start keeps its HTML, hydrates nothing and goes back to rest"
 		},
 		{
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > reject:0",
+			"reason": "a failed download gives its place in the downloads line back (the wait beside it says the failure); proved by hand: the handler made a no-op turns the test red (the place stays out)",
+			"test": "packages/core/test/browser/live-left-mid-load-slot.test.ts",
+			"name": "a live region whose island download fails gives its download place back"
+		},
+		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > apply_live > catch:0",
 			"reason": "a live tick's hydrate core that cannot load is said, coded, and the tick ends; proved by hand: the catch emptied (nothing said) and made to rethrow (the tick throws at its caller) each turn the test red",
 			"test": "packages/core/test/browser/live-region-core-failed.test.ts",
@@ -7103,7 +7109,7 @@
 			"name": "a hole, a static live region and an interactive one that leave the page while their answers wait on the noscript scan add no sheet to the head and end their paint"
 		},
 		{
-			"site": "packages/core/src/runtime/html-sink.ts > (module) > import:0",
+			"site": "packages/core/src/runtime/html-sink.ts > run > import:0",
 			"reason": "a scan load that fails (the test fails it after its import, as a cut download rejects) is retried once by import_again and the flights policy, then the parse that waited reads the noscript with scripting off and says noscript_scan_unloaded once, with the error",
 			"test": "packages/core/test/browser/noscript-scan-unloaded.test.ts",
 			"name": "a noscript scan that does not load is said once, by the parse that needed it, with the load’s error"
