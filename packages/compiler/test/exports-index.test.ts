@@ -472,4 +472,40 @@ describe('a barrel’s map, name by name', () => {
 			expect(map.deps.size).toBe(count - 1);
 		}
 	});
+
+	it('a dense ring of barrels, each starring every other, builds in time polynomial in its files and edges', async () => {
+		const N = 8;
+		const files: Record<string, string> = {};
+		for (let i = 0; i < N; i++) {
+			const stars = [];
+			for (let j = 0; j < N; j++) if (j !== i) stars.push(`export * from './m${j}';`);
+			files[`/app/lib/m${i}.ts`] = `export { v${i} } from './l${i}';\n${stars.join('\n')}`;
+			files[`/app/lib/l${i}.ts`] = `export const v${i} = 1;`;
+		}
+		const count = 2 * N;
+		const edges = N * N;
+		const g = graph(files);
+		let steps = 0;
+		const counted = policy({
+			kept: () => {
+				steps++;
+				return false;
+			}
+		});
+		const names = Array.from({ length: N }, (_, i) => `v${i}`).sort();
+		for (const id of ['m0', 'm3', `m${N - 1}`]) {
+			const before = steps;
+			const map = (await g.index.map(`/app/lib/${id}.ts`, '$lib', counted))!;
+			expect(steps - before, `${id}: ${count} files, ${edges} edges`).toBeLessThanOrEqual(
+				4 * (count + edges)
+			);
+			expect([...map.entries.keys()].sort(), id).toEqual(names);
+			for (let i = 0; i < N; i++)
+				expect(map.entries.get(`v${i}`), `${id} v${i}`).toEqual({
+					id: `/app/lib/l${i}.ts`,
+					name: `v${i}`
+				});
+			expect(map.cycles.size).toBe(0);
+		}
+	});
 });
