@@ -71,8 +71,6 @@ export class IslandGraph {
 			if (hrefs.length) tail.graph(url, hrefs, island.fp, island.src);
 			if (island.wake.on === 'load') {
 				tail.load_island(island.src, hrefs, wake_hrefs);
-				// the env.js its code waits for (runtime/region-needs.ts): fetched beside the page, as Kit's
-				// own prerendered page preloads it
 				const env = island.needs ? env_preload_href() : null;
 				if (env) tail.hints([env]);
 			}

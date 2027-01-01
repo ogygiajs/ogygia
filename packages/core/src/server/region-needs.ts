@@ -15,7 +15,8 @@ export function region_needs(entry: string): string | undefined {
 }
 
 /** Where this app's Kit serves `env.js`, when ogygia reads env from it: what a page preloads for a
- *  region that needs env and wakes at load. */
+ *  region that needs env and wakes at load, so it is fetched beside the page, as Kit's own
+ *  prerendered page preloads it. */
 export function env_preload_href(): string | null {
 	return kit_env_url();
 }
