@@ -4021,7 +4021,7 @@
 			"reason": "says federation_replay_full once per full streak, constant work; said in packages/federation/test/replay-memory-full.test.ts"
 		},
 		{
-			"id": "packages/federation/src/wire.ts > minter > capability:0~81c9d6 > signer > verify",
+			"id": "packages/federation/src/wire.ts > minter > capability:0~6ab177 > signer > verify",
 			"reason": "the mint side's verify stub: a minter checks nothing (the receiver brings its keys), no work"
 		},
 		{

@@ -46,7 +46,6 @@ export const OFF_SITE_PATH_RE: RegExp = /^(?:[/\\]{2}|\\)/;
 
 // ── headers ──────────────────────────────────────────────────────────────────────────────────
 const USER_HEADER = 'x-og-user';
-/** The call capability: `v1.<signed at + 1 ms>.<nonce>.<ML-DSA-65 signature, base64url>`. */
 const CAP_HEADER = 'x-og-cap';
 export const DEFAULT_SKEW_MS = 120_000;
 /** Default cap on a forwarded fragment/notice body (form posts are small; 1 MiB is generous). */
@@ -79,8 +78,6 @@ const body_hash = (body?: ArrayBuffer | Uint8Array | null) =>
 		.digest('base64');
 
 // ── KeyObject caches ─────────────────────────────────────────────────────────────────────────
-// DER parsing is avoidable per-call work. Keys are few and static, so cache parsed KeyObjects by
-// their base64 string, capped as a safety valve (the least recently used goes first).
 const MAX_CACHED_KEYS = 64;
 const private_keys = cache<string, ReturnType<typeof createPrivateKey>>({
 	name: 'federation private keys',
@@ -120,8 +117,6 @@ function public_key(b64: string) {
 // ── the call capability ──────────────────────────────────────────────────────────────────────
 // A signed call as a capability (@ogygia/machine): the method, path, body hash and claims as
 // length-prefixed fields, the audience, a nonce, and when it was signed. It is minted for 1 ms:
-// the receiver's `skewMs` is its whole window (signed within skewMs either way of its own clock).
-// Proved in test/federation.test.ts › "the call capability".
 const CALL = { name: 'federation.call', version: 1, ttl: { max: 1 } } as const;
 
 /** The mint side, one per private key (as cached as its KeyObject). */
@@ -164,7 +159,6 @@ function checker(skew: number): Capability {
 
 const ML_DSA_65_SIG_B64URL = /^[A-Za-z0-9_-]{4412}$/;
 
-/** Does any ML-DSA-65 key in `keys` verify `sig` (canonical base64url of 3,309 bytes)? */
 function any_key(keys: readonly string[]) {
 	return (message: string, sig: string): boolean => {
 		if (!ML_DSA_65_SIG_B64URL.test(sig)) return false;
@@ -267,7 +261,7 @@ export function verify_signed_request(
 	const pathq = url.pathname + url.search;
 	const token = request.headers.get(CAP_HEADER);
 	if (token === null) return null;
-	const now = clock.wall(); // wall: against the sender's signed expiry
+	const now = clock.wall(); // wall: against the sender's signed timestamp
 	const fields = call_fields(request.method, pathq, bhash, user_b64);
 	const verify = any_key(cfg.publicKeys);
 	for (const aud of audiences) {
