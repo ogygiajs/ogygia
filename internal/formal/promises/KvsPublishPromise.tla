@@ -14,12 +14,12 @@ NoLostPut(stored) == stored
 \* so writers never retry against each other." No two processes send a batch at once.
 OneWriterWhileLeased(both_sending) == ~both_sending
 
-\* Proposed: "The old build's nodes are deleted after the deploy drain, and the sweep never reaches
-\* a node of the build the pointer names." Every node the current build published stays.
+\* Proposed: "Old build nodes are deleted only after the deploy drain, and the sweep never deletes
+\* nodes belonging to the active build pointer." Every node the current build published stays.
 SweepAfterDrain(stored) == stored
 
-\* Proposed: "The pointer moves to a new build only after the nodes queued for that build before it
-\* are published." Once the pointer names the new build, its node is in the store.
+\* Proposed: "The build pointer advances to a new build only after all nodes queued ahead of it for
+\* that build have been published." Once the pointer names the new build, its node is in the store.
 PointerAfterNodes(moved, published) == moved => published
 
 \* Proposed: "A node an edge reads that disagrees with origin's walk is repaired on the request

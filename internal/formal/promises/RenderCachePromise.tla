@@ -33,11 +33,11 @@ SharedAlike(joined, got, rendered) == joined => got = rendered
 \* flight's signal." A shared render's signal is aborted exactly when no call waits on it.
 StopsWhenAllLeft(aborted, waiting) == aborted <=> ~waiting
 
-\* The flags docs: "A render that read a flag per visitor (a forced variant, an assignment that
-\* isn't sticky) is kept only if its key names the visitor. For a visitor without a session it isn't
-\* kept at all, so two visitors in different variants never share a render, and a visitor who asks
-\* while another visitor's render is in flight gets their own." A render that read the visitor is
-\* kept only under a session, and a visitor without one gets only their own.
+\* The flags docs: "If a server island performs a per-visitor read (such as an override or a
+\* non-sticky assignment), it is only cached when its cache key identifies the visitor; for visitors
+\* without a session, it is never cached at all, preventing cross-visitor leakage even when requests
+\* arrive concurrently." A render that read the visitor is kept only under a session, and a visitor
+\* without one gets only their own.
 KeptOnlyNamed(kept_personal, named) == kept_personal => named
 OwnVariant(got_personal, anonymous, by, self) == (got_personal /\ anonymous) => by = self
 

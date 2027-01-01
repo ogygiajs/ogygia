@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/devtools/report'
-summary: Reading a saved profiler report in Node. Open an exported .ogp, check a dump, build its JSON report, and add up what its fixes are worth.
+summary: Read saved profiler reports in Node: decode exported .ogp files, validate dumps, build JSON reports, run profilePage(), and calculate fix savings.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+This page is generated from the package's `.d.ts` files on every build, so the signatures, descriptions, and examples below always match the source.
 
 > MODULE: @ogygia/devtools/report

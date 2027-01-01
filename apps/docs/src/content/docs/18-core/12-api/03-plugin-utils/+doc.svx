@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/core/plugin/utils'
-summary: Pure helpers plugins share, safe in any bundle. Safe HTML building and escaping, URL and srcset checks, hashing, a bounded cache, dedent and the Standard Schema types.
+summary: Pure, stateless helpers shared across plugins and safe in any bundle: HTML escaping, URL and srcset checks, hashing, bounded LRU caching, dedent, and Standard Schema types.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. `ogygia/plugin/utils` re-exports the same module. [Utils](/docs/core/helpers#utils) lists what each helper is for.
+This page is generated directly from the package's `.d.ts` files on every build, so the signatures, descriptions, and examples below always match the source. `ogygia/plugin/utils` re-exports the same module. See [Utils](/docs/core/helpers#utils) for an overview of each helper.
 
 > MODULE: @ogygia/core/plugin/utils

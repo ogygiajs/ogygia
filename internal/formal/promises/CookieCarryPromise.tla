@@ -35,13 +35,15 @@ FirstCarries(later) == later = 0
 \* without a word". A write of the request's own after the answer is refused, and none before it.
 RefusedAfter(refused, own, after) == refused <=> (own /\ after)
 
-\* The core docs' request model page: "Core calls each owner's `persist` once per response, when it
-\* builds the response headers, on every kind of response, page store hits included." The first answer asks the owner once,
-\* and carries one line for the state it holds, and none when it holds none.
+\* The core docs' request model page: "Core calls each owner's `persist` hook once per response when
+\* assembling response headers, covering every response type including page store hits." The first
+\* answer asks the owner once, and carries one line for the state it holds, and none when it holds
+\* none.
 PersistOnce(calls, carried, owed) == calls = 1 /\ carried = owed
 
-\* The core docs' request model page: "Once the headers have gone out, a new cookie can't go with
-\* them ... and core warns with ... once per route, so the change is never dropped silently." It is
-\* said (`state_after_answer`) exactly when the owner's state changed after the answer persisted it.
+\* The core docs' request model page: "Once response headers have been flushed, no new cookies can be
+\* attached ... causing core to warn once per route with ... instead of silently dropping the
+\* update." It is said (`state_after_answer`) exactly when the owner's state changed after the answer
+\* persisted it.
 StateAfterAnswerSaid(changed_after, said) == said <=> changed_after
 ====

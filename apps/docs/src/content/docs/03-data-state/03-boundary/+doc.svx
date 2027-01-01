@@ -1,17 +1,17 @@
 ---
 title: Serialization
-summary: Every value a page hands an island, as a prop or through context, is serialized into the HTML and rebuilt in the browser. Data crosses as a copy, wired classes and stores cross live, and functions cross when marked with import.meta.og.$.
+summary: Every value passed from a page to an island (via props or context) is serialized into HTML and reconstructed in the browser. Plain data crosses as a copy, wired classes and stores cross as live shared instances, and functions cross when wrapped with import.meta.og.$.
 related:
   - data-state/state-context
   - macros/wire
   - regions/snippets
 ---
 
-Each island is its own hydration root. A value the server-rendered page hands an island, as a prop or through [context](/docs/data-state/state-context#context), is written into the HTML and rebuilt when the island wakes. So every such value crosses a *serialization boundary*, and one rule decides what happens to it: data crosses as a copy, and anything else crosses only if it knows how to rebuild itself on the other side.
+Because every island hydrates as its own root, any value passed from the server-rendered page into an island (whether as a prop or via [context](/docs/data-state/state-context#context)) must be serialized into the HTML and rebuilt when the island wakes. Every value therefore crosses a *serialization boundary* governed by one core rule: plain data crosses as a copy, and everything else crosses only if it defines how to reconstruct itself on the client.
 
-Plain data needs no work. This page covers the rest: live objects, stores, functions, and what ogygia says when a value can't cross.
+Plain data works automatically. This guide covers everything else: live objects, stores, functions, and how ogygia reports values that cannot cross.
 
-In the example, a page passes one store and a number to two islands. Each island gets its own copy of `step`, but both get the same store, so a click in one repaints the other.
+In the example below, the page passes one shared store and a plain number to two islands. Each island gets its own copy of `step`, while both share the exact same store instance so clicking either button updates both.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -36,30 +36,30 @@ In the example, a page passes one store and a number to two islands. Each island
 >
 ```
 
-## Value types {#what-crosses}
+## Value types
 
-The same rules apply to island props, context values and the props of a held region.
+The same serialization rules apply to island props, context values, and held region props.
 
 | You pass | How it crosses | What you do |
 | --- | --- | --- |
-| Plain data, `Date`, `Map`, `Set`, `URL`, … | A copy (devalue). Each island gets its own. | Nothing. |
-| An instance of a wired class | *Live*: every island gets the same instance. | Add a [wire codec](/docs/macros/wire) to the class. |
-| A store (`writable`, anything with `subscribe`) | *Live*: its value crosses, and every island shares one store. | Nothing. See [Stores](#stores). |
-| A store with its own methods | Live, with its methods rebuilt from its factory. With no factory found or marked: *refused*, naming the method. | Usually nothing. Otherwise mark its factory with `import.meta.og.store`. See [Factory stores](#stores-factory-stores). |
-| A `derived` store | A frozen copy of its value. `og_derived` crosses live. | See [Derived stores](#derived). |
-| A function | Its code ships as a build file, and what it captured crosses as data. | Mark it with `import.meta.og.$`. See [Pass a function](#functions). |
-| Children and snippets | Frozen to HTML, or hydrated inside the island. | Nothing. See [Snippets](/docs/regions/snippets). |
-| A component | *Refused*, naming the prop: a component crosses neither as a snippet nor as a value ([`function_prop_cannot_cross`](/e/function_prop_cannot_cross)). | Import it inside the island, or pass a snippet that renders it. To render it on the server as its own part of the page, use a [held region](/docs/regions/held-regions). |
-| A bare function as a prop | *Refused*: the server build marks every snippet, so a function with no mark is a callback ([`function_prop_cannot_cross`](/e/function_prop_cannot_cross)). | Mark it with `import.meta.og.$`, or don't pass it. |
-| A DOM node, a class with no codec | *Refused*, with the path to the part that can't cross. | Change the value. |
+| Plain data, `Date`, `Map`, `Set`, `URL`, … | Serialized copy (via devalue); each island gets its own copy. | Nothing. |
+| An instance of a wired class | *Live*: every island receives the same shared instance. | Add a [wire codec](/docs/macros/wire) to the class. |
+| A store (`writable`, or anything with `subscribe`) | *Live*: its value crosses and every island shares one store instance. | Nothing. See [Stores](#stores). |
+| A store with custom methods | Live, with methods reconstructed from its factory. If no factory is found or marked, it is *refused*, naming the method. | Usually nothing; otherwise wrap its factory with `import.meta.og.store`. See [Factory stores](#stores-factory-stores). |
+| A `derived` store | Frozen snapshot of its value. `og_derived` crosses live. | See [Derived stores](#stores-derived-stores). |
+| A function | Its code ships as a separate chunk, and captured locals cross as data. | Wrap it with `import.meta.og.$`. See [Pass a function](#functions). |
+| Children and snippets | Frozen to static HTML, or hydrated live inside the island. | Nothing. See [Snippets](/docs/regions/snippets). |
+| A component | *Refused*, naming the prop: components cross neither as snippets nor as values ([`function_prop_cannot_cross`](/e/function_prop_cannot_cross)). | Import it inside the island, or pass a snippet that renders it. To render it on the server as a standalone piece, use a [held region](/docs/regions/held-regions). |
+| A bare function as a prop | *Refused*: the server build marks every snippet, so an unmarked function is treated as a callback ([`function_prop_cannot_cross`](/e/function_prop_cannot_cross)). | Wrap it with `import.meta.og.$`, or avoid passing it. |
+| A DOM node or unwired class | *Refused*, reporting the exact path to the unserializable value. | Change the value. |
 
 ## Functions
 
-A function can't be serialized: there's no way to read what it closed over. What can cross is where its code lives plus what it captured. `import.meta.og.$(fn)` marks a function for that. The build moves the function into a module of its own, turns each local it captures into a parameter, and the island rebuilds the function from that module and the captured values. Its source is never written into the page.
+JavaScript functions cannot be serialized directly because there is no runtime way to inspect their closure. What *can* cross is a reference to the function's module plus the values it closed over. Wrapping a function in `import.meta.og.$(fn)` instructs the build to hoist the function into its own module, convert each captured local variable into a parameter, and reconstruct the function inside the island from that module and the serialized captures. Function source code is never embedded in the HTML.
 
-Write the function inline in the mark. A function passed by name is checked as a value and refused ([`boundary_refused`](/e/boundary_refused)).
+Always write the function inline inside `import.meta.og.$()`. Passing a function by variable name checks it as a runtime value and rejects it with [`boundary_refused`](/e/boundary_refused).
 
-In the example, a layout provides a price formatter that captures the tax rate, and any island calls it as an ordinary function.
+In the example below, a layout provides a price formatter that closes over the tax rate, and any island can invoke it like an ordinary function.
 
 ```svelte title=src/routes/+layout.svelte
 <script>
@@ -89,17 +89,17 @@ In the example, a layout provides a price formatter that captures the tax rate, 
 <span>{fmt(amount)}</span>
 ```
 
-The rules:
+The rules for `import.meta.og.$`:
 
-- *Captures cross like props.* A captured local has to be data, a wired instance or a store. A store or wired instance captured this way stays live, so every island's copy of the function sees the same state.
-- *Each island rebuilds its own copy.* The function itself isn't shared, so keep state in what it captures, not in the function.
-- *A capture from a server-only module fails the build* ([`macro_dollar_misuse`](/e/macro_dollar_misuse)): `$app/server`, `$env/static/private`, `$env/dynamic/private` or a `*.server.*` file. Its value would end up in the page's HTML. Do the server work in a remote function and capture its result.
-- *The mark takes exactly one argument*, and a `$()` inside another `$()` fails the build. Mark the outer one.
-- It works in a component's `<script>`, in its markup, and in a `.ts` module of your app. An installed package can use it only in files it lists in `"ogygia.files"` ([`macro_outside_app`](/e/macro_outside_app)).
+- *Captures follow prop rules.* Every captured variable must be plain data, a wired class instance, or a store. Captured stores and wired instances stay live, so every island's copy of the function operates on the same shared state.
+- *Each island reconstructs its own function wrapper.* The function object itself is not shared across islands, so store mutable state in captured stores or wired objects rather than on the function itself.
+- *Capturing from server-only modules fails the build* ([`macro_dollar_misuse`](/e/macro_dollar_misuse)). This blocks `$app/server`, `$env/static/private`, `$env/dynamic/private`, and any `*.server.*` module so secrets cannot leak into HTML. Perform server work in a remote function and capture its result instead.
+- *Exactly one argument is allowed*, and nesting `$()` inside another `$()` fails the build. Wrap the outer function only.
+- *Allowed locations:* component `<script>` blocks, component markup, and `.ts` modules inside your app. Installed packages may only use it in files listed under `"ogygia.files"` ([`macro_outside_app`](/e/macro_outside_app)).
 
-### Check a value where it crosses {#check}
+### Check a value where it crosses
 
-Give `import.meta.og.$` something other than an inline function, and it checks the value where you wrote it. A store, a wired instance or plain data passes, and you get the same value back. A DOM node, a bare function inside an object or a class with no codec throws on that line when it runs ([`boundary_refused`](/e/boundary_refused)), with the path inside the value that failed, instead of failing later inside a serializer. You never need this for values that cross on their own, but it shows the next reader where the page splits.
+Passing anything other than an inline function to `import.meta.og.$` validates the value right at the call site. Stores, wired instances, and plain data pass through unchanged. A DOM node, a bare function nested inside an object, or an unwired class throws [`boundary_refused`](/e/boundary_refused) immediately on that line with the exact property path that failed, rather than failing deeper inside the serializer. You never need this for values that already cross cleanly, though it can help document explicit boundary crossings for future readers.
 
 ```svelte title=src/routes/shop/+page.svelte
 <script>
@@ -115,9 +115,9 @@ Give `import.meta.og.$` something other than an inline function, and it checks t
 
 ## Stores
 
-A store (`writable`, or any object with `subscribe`) crosses live with no mark. Its current value crosses when the page renders, and in the browser every island that gets the store, by prop or context, gets the *same store*. A `set` in one island repaints every other. The same store under two context keys stays one store.
+Standard Svelte stores (`writable`, or any object implementing `subscribe`) cross live with no annotation needed. Their current value is serialized during SSR, and in the browser every island that receives the store (via prop or context) gets the *same live store instance*. Calling `set` or `update` in one island immediately updates every other island, and providing the same store under two different context keys still resolves to one shared store.
 
-The server never shares a store between requests: each render rebuilds it fresh, as it does for a wired class.
+As with wired classes, the server never shares store instances between requests; each render reconstructs them fresh.
 
 ```svelte title=src/routes/+layout.svelte
 <script>
@@ -133,9 +133,9 @@ The server never shares a store between requests: each render rebuilds it fresh,
 
 ### Factory stores
 
-A store with its own methods (`add`, `reset`) needs its factory on the other side, since methods are code and never cross. The factory's first parameter is the seed: the store's value, which does cross.
+A custom store with extra methods (`add`, `reset`, and so on) needs its factory available on the client so those methods can be rebuilt, since methods themselves cannot be serialized. The factory's first parameter receives the seed (the serialized store value).
 
-The build finds a factory on its own when it can prove the factory returns a store: an exported `const` arrow function that returns an object with `subscribe`, or calls `writable()` or `readable()` from `svelte/store` directly. For any other factory, such as one that returns a helper's result, mark it with `import.meta.og.store(factory)`. It takes exactly one argument, a function or a function's name ([`macro_store_misuse`](/e/macro_store_misuse)). `ogygia/types` declares it ([Types](/docs/macros/overview#types)).
+The build automatically detects a factory when it can statically prove it returns a store: an exported `const` arrow function returning an object literal with `subscribe`, or calling `writable()` or `readable()` from `svelte/store` directly. For any other factory (such as one delegating to a helper), wrap it with `import.meta.og.store(factory)`. It takes exactly one argument, either a function expression or a function identifier ([`macro_store_misuse`](/e/macro_store_misuse)). Type declarations live in `ogygia/types` ([Types](/docs/macros/overview#types)).
 
 ```ts title=src/lib/stores.ts
 import { writable } from 'svelte/store';
@@ -158,13 +158,13 @@ export const createWishlist = +++ import.meta.og
   ((seed: string[] = []) => makeStore(seed));
 ```
 
-A store with methods of its own whose factory the build neither found nor saw marked can't cross: its methods would be lost on the way. The server render stops with [`store_method_cannot_cross`](/e/store_method_cannot_cross), naming the method, such as `reset`. Mark its factory with `import.meta.og.store(factory)`. A store with only `subscribe`, `set` and `update` needs no factory: it crosses as a plain writable.
+If a custom store has methods whose factory was neither auto-detected nor marked, crossing the boundary would silently strip its methods, so SSR halts with [`store_method_cannot_cross`](/e/store_method_cannot_cross) naming the method (such as `reset`). Wrap its factory with `import.meta.og.store(factory)` to fix it. Stores exposing only `subscribe`, `set`, and `update` need no factory and cross as plain writables.
 
-When a store reaches an island whose code never loaded its factory, it becomes a plain writable: the value stays, the methods are gone, and the browser warns, naming the module to import ([`store_factory_missing`](/e/store_factory_missing)). It never crashes. A factory that returns something other than a store on some path warns at build time ([`macro_store_returns_non_store`](/e/macro_store_returns_non_store)); return a store on every path, say `writable(seed)` behind your guard.
+If a store arrives at an island whose bundle never imported its factory, it degrades gracefully to a plain writable: its value is preserved, custom methods are absent, and the browser logs [`store_factory_missing`](/e/store_factory_missing) naming the module to import rather than crashing. A factory that might return a non-store on some code path emits a build-time warning ([`macro_store_returns_non_store`](/e/macro_store_returns_non_store)); ensure every branch returns a store (for example, `writable(seed)`).
 
-### Derived stores {#derived}
+### Derived stores
 
-A `derived` store crosses as a frozen copy of its value, because the derivation is code. To keep it live across islands, build it with `og_derived` from `ogygia` and mark the formula with `import.meta.og.$`. Its sources cross as live stores and its formula as a function, so each island derives again from the shared sources. Without the mark, the formula can't cross ([`og_derived_formula_missing`](/e/og_derived_formula_missing)).
+Because a standard `derived` store's derivation callback is executable code, it crosses as a frozen snapshot of its value. To keep a derived store reactive across islands, construct it with `og_derived` from `ogygia` and wrap the derivation callback in `import.meta.og.$`. Its source stores cross live and the formula crosses as a marked function, allowing each island to recompute reactively from the shared sources. Omitting the mark fails with [`og_derived_formula_missing`](/e/og_derived_formula_missing).
 
 ```ts title=src/lib/stores.ts
 import { og_derived } from 'ogygia';
@@ -177,25 +177,25 @@ export const doubled = og_derived(
 );
 ```
 
-A `$store` read inside a snippet that crosses into an island is a frozen copy too. See [Snippets](/docs/regions/snippets#captures).
+Reading a `$store` inside a snippet that crosses into an island also captures a frozen snapshot. See [Snippets](/docs/regions/snippets#captured-values).
 
-## Server-only values {#islands-false}
+## Server-only values
 
-Some context is only read by the server-rendered page around the islands: element refs, a callback, a large config. `setContext(key, value, { islands: false })` keeps it out of the HTML, and same-tree `getContext` still reads it. See [Swap the import in an existing layout](/docs/data-state/state-context#drop-in).
+Some context values are only needed by the server-rendered shell around your islands, such as element references, callbacks, or large configuration objects. Calling `setContext(key, value, { islands: false })` excludes them from the serialized HTML while keeping them readable by same-tree `getContext` calls during SSR. See [Swap the import in an existing layout](/docs/data-state/state-context#context-swap-the-import-in-an-existing-layout).
 
 ## Secrets
 
-Everything that crosses is written into the page's HTML, readable by anyone who views the source. ogygia doesn't filter it: a token in a prop or a context value ships. Pass the browser only what it may see, and read anything private on the server, in a remote function or a server island.
+Everything that crosses an island boundary is serialized into the page HTML, where anyone inspecting the page source can read it. ogygia performs no automatic redaction: any token passed in a prop or context value ships to the browser. Only pass data the client is permitted to see, and keep secrets strictly on the server inside remote functions or server islands.
 
-## Refused values {#refused}
+## Refused values
 
-What you see depends on where the value was going:
+How ogygia handles an unserializable value depends on where it was passed:
 
-- *A prop* that can't be copied stops the server render with [`prop_not_serializable`](/e/prop_not_serializable).
-- *A bare function prop* stops the server render with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross), naming the prop. The server build marks every snippet it compiles and every `createRawSnippet` result, so a function with no mark is a callback, and the server never calls it to find out. A bare function in `<Provide>` values is refused the same way, naming the key. So is a function kept as an extra property of an array, a `Date`, a `RegExp`, a `Map`, a `Set` or a boxed value, which a copy would drop. A component passed as a prop is refused too, naming the prop: import it in the component that renders it, or pass a snippet that renders it. A snippet compiled ahead of time in a package's `.js` has no mark either: ship the package's `.svelte` files so the app's build compiles them. Likewise, call `createRawSnippet` in a module that imports it from `svelte`: a bare re-export of it (`export { createRawSnippet as raw } from 'svelte'`) isn't followed. A dependency's `.js` that calls `createRawSnippet` and stays external in the server build (not bundled by Vite) isn't marked either; list it in `ssr.noExternal` so the build transforms it. A `createRawSnippet` reached through a dynamic `await import('svelte')` isn't marked either: import it statically.
-- *A `<Provide>` value* that can't be copied, such as a class with no codec, stops the server render.
-- *A store with methods of its own* whose factory ogygia doesn't know stops the render on every path it would cross by (island or region props, `<Provide>`, a load's data), with [`store_method_cannot_cross`](/e/store_method_cannot_cross) naming where and the method. In `setContext` the page still renders: that key stays out of the islands, the server logs the same code naming the key (once per key and method per server process, up to 1,024 pairs), and an island that uses it throws it. A getter on such a store is named as an accessor.
-- *A held or server region's prop* that is a function is refused with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross), naming the region and the prop. A region's props go to its endpoint as data, so pass data and keep the behavior in the region's component.
-- *A `setContext` value* that can't cross is dropped from the page, so islands read `undefined`, and dev names the key, the path to the part that failed and what to do ([`context_dropped`](/e/context_dropped), [`context_unserializable`](/e/context_unserializable), [`context_value_function`](/e/context_value_function)).
-- *A value marked with `import.meta.og.$`* throws on the line where it's marked ([`boundary_refused`](/e/boundary_refused)).
-- *A wired instance* whose class the island can't load fails with [`transportable_class_missing`](/e/transportable_class_missing).
+- *Unserializable prop:* halts server rendering with [`prop_not_serializable`](/e/prop_not_serializable).
+- *Bare function prop:* halts server rendering with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross), naming the prop. Because the server build marks every compiled snippet and every `createRawSnippet` result, any unmarked function is treated as a callback and never invoked speculatively. Bare functions in `<Provide>` values are refused the same way (naming the key), as are functions attached as extra properties on arrays, `Date`, `RegExp`, `Map`, `Set`, or boxed primitives (which serialization would silently drop). Passing a component as a prop is also refused with the prop name: import it directly in the receiving component or pass a snippet that renders it. Precompiled snippets shipped as `.js` inside a dependency lack the compiler mark, so publish `.svelte` source files for the app build to compile. Similarly, call `createRawSnippet` from a module that imports it directly from `svelte` (bare re-exports like `export { createRawSnippet as raw } from 'svelte'` are not followed), add external dependencies calling `createRawSnippet` to `ssr.noExternal` so Vite transforms them, and use static imports rather than dynamic `await import('svelte')`.
+- *Unserializable `<Provide>` value:* halts server rendering (for example, when passing an unwired class instance).
+- *Custom store with unknown factory:* halts rendering on every direct crossing path (island or region props, `<Provide>`, or load data) with [`store_method_cannot_cross`](/e/store_method_cannot_cross), identifying the location and method name (getters are reported as accessors). Inside `setContext`, the page still renders while omitting that key from islands: the server logs the same error code with the key name (once per key/method pair per server process, up to 1,024 pairs), and any island reading it throws.
+- *Function prop on a held or server region:* refused with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross), naming both the region and the prop. Region props are transmitted to endpoints as data, so pass plain data and keep behavior inside the region component.
+- *Unserializable `setContext` value:* omitted from the page payload so islands read `undefined`, while dev logs the key, failing path, and suggested fix ([`context_dropped`](/e/context_dropped), [`context_unserializable`](/e/context_unserializable), [`context_value_function`](/e/context_value_function)).
+- *Value checked with `import.meta.og.$`:* throws [`boundary_refused`](/e/boundary_refused) right on the line where it was wrapped.
+- *Wired instance with missing class:* fails in the browser with [`transportable_class_missing`](/e/transportable_class_missing) if the island cannot load its class module.

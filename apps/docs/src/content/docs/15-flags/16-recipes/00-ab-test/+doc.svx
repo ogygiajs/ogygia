@@ -1,19 +1,19 @@
 ---
 title: A/B test on a cached page
-summary: 'Test a new hero headline on a page your CDN caches. The page is stored once per variant, the CDN picks the right copy for each visitor, and every view is counted.'
+summary: 'Run a headline A/B test on a CDN-cached page: store one copy per variant, let the edge select the matching copy for each visitor, and count every view accurately.'
 related:
   - flags/caching
   - flags/experiments
   - postrender/overview
 ---
 
-Say your home page is served from a CDN and you want to test a bolder hero headline against the current one. You want three things at once. Every visitor sees their own variant every time, the page keeps coming from the CDN instead of your server, and your analytics counts every view.
+Suppose your home page is served from a CDN and you want to test a bolder hero headline against the existing copy. You need three things simultaneously: every visitor should see a consistent variant on repeat visits, the page should stay served from the CDN rather than hitting origin on every request, and your analytics should count every view.
 
-This recipe gets you all three with an experiment the CDN can decide on its own.
+A pure experiment achieves all three because the CDN can evaluate the split on its own.
 
 ## Declare a pure experiment
 
-Declare `hero` with two variants, split 50/50, and the metric you'll count:
+Declare `hero` with a 50/50 split and the conversion metric you want to measure:
 
 ```ts title=src/lib/server/flags.ts
 import { env } from '$env/dynamic/private';
@@ -31,11 +31,11 @@ export const hero = flags.experiment('hero', {
 });
 ```
 
-`hero` has no `rule` and no `eligible`, it buckets by browser, and no adapter can answer it, since `analytics` only tracks. That makes it *pure*, and `hero.keep` is `'hash'`. A visitor's variant is just a hash of their browser id, `og-vid`, so there's no `og-a` cookie to write and the CDN can work out the variant itself.
+Because `hero` has no `rule` or `eligible` function, buckets on the browser id, and cannot be answered by any custom adapter (`analytics` only implements `track`), it is *pure* (`hero.keep === 'hash'`). Each visitor's variant is derived directly from `og-vid`, so no `og-a` cookie is needed and the CDN can compute the variant independently.
 
 ## Wire the page store
 
-Create a page store and list both it and the flags owner in your handle:
+Create a page store and register both `flags.owner` and `postrender` in your server handle:
 
 ```ts title=src/lib/server/postrender.ts
 import { postrender } from '@ogygia/postrender';
@@ -56,7 +56,7 @@ export const handle = ogygia.handle({
 
 ## Read it in the load
 
-Read `hero` in the page's load like any other flag:
+Read `hero` inside your server load function:
 
 ```ts title=src/routes/+page.server.ts
 import { flags, hero } from '$lib/server/flags';
@@ -68,16 +68,16 @@ export const load: PageServerLoad = async (event) => {
 };
 ```
 
-Here's what happens as visitors arrive:
+Here is what happens as traffic arrives:
 
-1. The first visitor who lands in `bold` gets a fresh render. The render read `flag@main:hero` as `bold`, so the page store keeps the copy under that value. The response's `og-vary` header carries the small program that decides `hero`.
-2. The next visitor in `bold` gets the stored copy. Before looking it up, the page store decides `hero` for them, which is only a hash and calls no adapter.
-3. If you list a CDN in `postrender({ edges })`, the CDN reads that program from `og-vary`, hashes each visitor's `og-vid` itself, and serves the right copy without asking your server. Two copies of the page, one per variant, serve everyone.
-4. Every view sends one exposure to `analytics`, whether your server or the CDN served it. Views the CDN served are counted from its logs.
+1. The first visitor bucketed into `bold` triggers a fresh render. Because the render read `flag@main:hero = bold`, the page store caches the HTML under that key and emits `hero`'s compact pure program in the `og-vary` header.
+2. Subsequent `bold` visitors receive the cached copy from the page store after a microsecond hash lookup that calls no adapters.
+3. When you configure a CDN in `postrender({ edges })`, the edge reads the program from `og-vary`, hashes each visitor's `og-vid` locally, and serves the matching copy directly from the edge cache without touching origin. Just two cached copies serve all traffic.
+4. Every confirmed view emits one exposure to `analytics`, whether served by origin or reconstructed from CDN logs for edge hits.
 
 ## Or keep the page whole
 
-If the test only changes one block, you don't need a copy of the whole page per variant. Put the block in a server island instead. The page reads no flag, so it's stored once for everyone, and only the island is stored per variant:
+If the experiment only touches one section of the page, you do not need to cache separate copies of the entire document. Move that section into a server island instead so the outer page reads no flags and is cached once for everyone, while only the island varies by variant:
 
 ```svelte title=src/routes/+page.svelte
 <script lang="ts">
@@ -101,7 +101,7 @@ If the test only changes one block, you don't need a copy of the whole page per 
 
 ## Count a conversion
 
-When a visitor signs up, track the `signup` metric with the experiment it belongs to:
+When a visitor signs up, record the `signup` conversion alongside the experiment:
 
 ```ts title=src/routes/signup/+page.server.ts
 import { flags, hero } from '$lib/server/flags';
@@ -114,4 +114,4 @@ export const actions = {
 };
 ```
 
-To ramp the test later, raise `bold` and lower `control` by the same amount. That only moves visitors from `control` into `bold`, so nobody who saw `bold` goes back. Any other change to the split needs a new `revision` ([Ramps and revisions](/docs/flags/experiments#ramps-and-revisions)).
+To ramp traffic later, increase `bold` and decrease `control` by the same amount. That moves visitors strictly from `control` into `bold`, so nobody who already saw `bold` flips back. Any other edit to the split requires bumping `revision` ([Ramps and revisions](/docs/flags/experiments#ramps-and-revisions)).

@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/content'
-summary: Collections, sources, the site layer and shells.
+summary: Core collections, sources, site builders, and shell components.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+This page is generated from the package's `.d.ts` files on every build, so the signatures, descriptions, and examples below always match the source.
 
 > MODULE: @ogygia/content

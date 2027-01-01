@@ -6,8 +6,8 @@
 \* the render among requests whose recomputed values are equal; otherwise it is per-visitor.
 EXTENDS Prelude
 
-\* "A vary is keyed when it was recorded with a value and its owner can work that value out for any
-\* request; every other vary is per-visitor." A vary noted is keyed exactly when it has a value and
+\* "That is a keyed vary: it was recorded with a value and its owner can recompute that value for any
+\* request. Every other vary is per-visitor." A vary noted is keyed exactly when it has a value and
 \* an owner that recomputes.
 NotedWithValue(keyed, valued, recomputes) == keyed <=> (valued /\ recomputes)
 
@@ -35,9 +35,9 @@ SameReadsNoRequest(same, read_request) == same => ~read_request
 \* the page store builds from an owner's inputs recomputes to the value it was built for.
 InputsRoundTrip(asked, got) == got = asked
 
-\* "A listed query parameter is part of the resource, the address the store keeps copies under, so
-\* reading it records no vary." The resource holds the query exactly when it is listed and present,
-\* and reading it notes no vary.
+\* "Listing parameters in `vary.query` (such as `page`) includes them in the cache resource address
+\* itself, so reading them does not record a vary." The resource holds the query exactly when it is
+\* listed and present, and reading it notes no vary.
 ResourceIncludesListedQuery(in_resource, listed_present, noted) ==
     (in_resource <=> listed_present) /\ ~noted
 ====

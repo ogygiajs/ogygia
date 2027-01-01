@@ -1,13 +1,13 @@
 ---
 title: Helpers
-summary: 'What a plugin''s server code uses besides the hooks: region values it can hand to <Region>, late regions that arrive after the document, route config for a programmatic router, the CSS of components it renders, and the pure helpers in plugin/utils.'
+summary: 'Server-side helpers a plugin uses beyond hooks: region values for <Region>, late regions streamed after the document, route config for programmatic routers, component CSS, and pure utilities in plugin/utils.'
 related:
   - core/context
   - regions/held-regions
   - router/overview
 ---
 
-The hooks are when a plugin runs. This page is what it works with: values, wires and small helpers from `@ogygia/core/plugin`, `/plugin/css` and `/plugin/utils`. Each also comes from `ogygia/plugin…` under the same subpath.
+Hooks control when a plugin runs; this page covers the primitives and utilities it works with from `@ogygia/core/plugin`, `/plugin/css`, and `/plugin/utils`. Each subpath is also re-exported under `ogygia/plugin…`.
 
 ```ts title=src/server.ts
 import { defineServer, htmlRegion } from '@ogygia/core/plugin';
@@ -21,29 +21,29 @@ export default defineServer({});
 
 ## Region values
 
-A plugin's server code can make the same values an app places with `<Region>`, so a load can return them like any [held region](/docs/regions/held-regions):
+A plugin's server code can construct the same region values an app renders with `<Region>`, allowing load functions to return them just like any [held region](/docs/regions/held-regions):
 
 | Function | What it makes |
 | --- | --- |
-| `region(Component, props)` | A region of a component, the same as `region` from `ogygia`, without loading the whole front door. |
-| `htmlRegion(html)` | A region holding finished HTML, placed as it is, with no island. Escape what goes in it: `html` from `plugin/utils` does. |
-| `deferredRegion(id, url)` | A region whose HTML the browser fetches from `url`, a [capability](/docs/core/context#capabilities) your plugin minted (`''` for one that never fetches). It's HTML only: islands in the answer wake by themselves. |
+| `region(Component, props)` | Wraps a component in a region value, equivalent to `region` from `ogygia` without importing the entire entry point. |
+| `htmlRegion(html)` | Wraps finished HTML as a static region with no island. Always escape untrusted values, for example with `html` from `plugin/utils`. |
+| `deferredRegion(id, url)` | Creates a region whose HTML the browser fetches from `url`, a [capability](/docs/core/context#capabilities) minted by your plugin (pass `''` for one that never fetches). It delivers HTML only, while any islands inside that response wake on their own. |
 
-[Federation](/docs/federation/remote-regions) makes another app's page into a region this way.
+[Federation](/docs/federation/remote-regions) uses these helpers to turn another app's page into a region on yours.
 
 ## Late regions
 
-A late region is one whose HTML arrives after the document has flushed, down the same response, the way a [streamed page](/docs/router/streaming) fills its slots. A plugin that renders a page itself, outside Kit's routes, drives it in three steps:
+A late region streams its HTML down the same response after the initial document has flushed, much like a [streamed page](/docs/router/streaming) fills its slots. A plugin rendering pages outside SvelteKit's routes drives late regions in three steps:
 
-1. `openLateScope()`, before the render, arms the request's capture: a `<Region of={promise}>` in that render then registers its promise, and its placeholder is wrapped in a slot.
-2. `takeLateRegions()`, after the render, returns `{ id, promise }` for each slot, or `null` when none registered, and clears the list.
-3. For each one, as it settles, write `lateChunk(id, html)` down the response. `lateSlot(id, html)` makes a slot by hand, and `LATE_BOOT_SCRIPT` is the inline script for the `<head>` that moves each chunk into its slot as the document parses.
+1. Call `openLateScope()` before rendering to arm capture for the current request. Any `<Region of={promise}>` rendered in that scope registers its promise and wraps its placeholder in a slot.
+2. Call `takeLateRegions()` after rendering to retrieve `{ id, promise }` entries for each registered slot (or `null` if none registered) and clear the scope.
+3. As each promise settles, stream `lateChunk(id, html)` down the response. You can also create a slot manually with `lateSlot(id, html)`, and inject `LATE_BOOT_SCRIPT` in `<head>` so each arriving chunk moves into its slot while the document parses.
 
-The [server router](/docs/router/overview) is built on these.
+The [server router](/docs/router/overview) is built on these primitives.
 
 ## Route config for routers
 
-`ctx.routeConfig(key)` reads a key from the page's `config`. For Kit routes the build reads it ([Route config](/docs/core/build#route-config)). A programmatic router, whose pages are values rather than files, answers for its own paths with `registerRouteConfig(key, matcher)`:
+`ctx.routeConfig(key)` looks up a claimed key from the page's `config`. For SvelteKit routes, the build collects it automatically ([Route config](/docs/core/build#route-config)). Programmatic routers, whose pages are runtime values rather than route files, supply config for their own paths via `registerRouteConfig(key, matcher)`:
 
 ```ts title=src/router.ts
 import {
@@ -60,11 +60,11 @@ registerRouteConfig('my-router', (pathname) =>
 );
 ```
 
-The matcher returns `undefined` for a path that isn't its own, so the next matcher, then the Kit page, answers. For a path it claims, it returns the route's merged config, and a key that config lacks answers `undefined` without asking Kit. Registering the same `key` again replaces the old matcher, which matters in dev, where `hooks.server.ts` runs again on an edit.
+Return `undefined` for paths your router does not own so the next matcher, and eventually the Kit route, can answer. For paths your router claims, return the merged route config; any key missing from that object resolves to `undefined` without falling back to Kit. Calling `registerRouteConfig` again with the same `key` replaces the previous matcher, which is important during dev when `hooks.server.ts` reloads.
 
 ## Component CSS
 
-A page rendered outside Kit's routes has no file-derived link to its components' styles. `componentCssHead(components)` from `@ogygia/core/plugin/css` is async. It resolves to the `<link>` and `<style>` tags for the components one render placed (a layout chain and its page), each component's whole tree, without the ones this request already linked. Put the result in the document's head.
+Pages rendered outside SvelteKit's routes do not automatically link their components' stylesheets. `componentCssHead(components)` from `@ogygia/core/plugin/css` is an async helper that resolves to the `<link>` and `<style>` tags for the full component trees rendered by a layout chain and page, deduplicated against styles already linked for the current request. Insert the returned string into the document `<head>`.
 
 ```ts title=src/render.ts
 import { componentCssHead } from '@ogygia/core/plugin/css';
@@ -80,28 +80,28 @@ export async function documentHead(
 }
 ```
 
-It needs the components' modules named as [page modules](/docs/core/build#page-modules). On the dev server, a render with none named warns once with [`router_css_inactive`](/e/router_css_inactive). Outside the app's Vite pipeline, such as in a unit test, it resolves to an empty string.
+The rendered component modules must be registered as [page modules](/docs/core/build#page-modules). During dev, rendering without any registered page modules logs a one-time warning with [`router_css_inactive`](/e/router_css_inactive). Outside Vite's pipeline, such as in unit tests, `componentCssHead` resolves to an empty string.
 
 ## Stored documents
 
-`STORED_DOCUMENT_META` is the `<meta name="ogygia-stored" content="hit">` tag a plugin puts in a document it serves from a store rather than from the render that just happened. With it, the runtime treats `render: 'live'` lakes as stale on their first mount and fetches them fresh. [Postrender](/docs/postrender/overview) stamps it on every hit.
+`STORED_DOCUMENT_META` is the `<meta name="ogygia-stored" content="hit">` tag that caching plugins inject into documents served from storage rather than freshly rendered. When present, the runtime treats `render: 'live'` lakes as stale on first mount and fetches fresh content. [Postrender](/docs/postrender/overview) adds this tag on every cache hit.
 
 ## Utils
 
-`@ogygia/core/plugin/utils` holds pure helpers with no context and no state, safe in any bundle, a browser's included:
+`@ogygia/core/plugin/utils` exports pure, stateless helpers with no server context dependencies, safe to bundle anywhere including the browser:
 
 | Helper | What it does |
 | --- | --- |
-| `html`, `attr`, `trustedHtml`, `Html` | Build HTML with each value escaped for where it sits: text, a quoted attribute, or a URL attribute, where a `javascript:` URL becomes harmless. `attr(name, value)` is an optional attribute. `html.svelte` also escapes `{` and `}`, for markup written into a Svelte template. |
-| `escapeText`, `escapeAttr` | Escape `&`, `<` and `>` for text, or `&` and `"` for an attribute value. |
-| `decodeText` | Turn HTML text back into plain text, decoding its character references. |
-| `closeSafe` | Make code safe to write inline in a `<script>`: no `</script` and no `<!--` inside. |
-| `isScriptUrl` | Whether a browser would run a URL as script (`javascript:`, `vbscript:`, `data:`), its scheme read as a URL parser reads it. |
-| `srcsetCandidates` | Split a `srcset` value as the HTML spec does. |
-| `isSpace` | Whether a character code is whitespace, as `\s` matches it. |
-| `fnv1a32` | A fast 32-bit hash, stable across runs. Not for anything secret. |
-| `SizedLru` | A cache map bounded by bytes and entries: `new SizedLru(maxBytes, maxEntries)`, then `set(key, value, bytes, expires)` and `get(key, now)`. |
-| `sourceTag` | The receipt tag one call to an `import.meta.og.source` function files, or `null` for any other function. |
-| `dedent` | Strip the common indent of a block of text, as a function or a template tag. |
-| `contentCssKey` | The stable key of a markup module's own scoped CSS. |
-| `StandardSchemaV1`, `StandardResult`, `StandardIssue` | The [Standard Schema](https://standardschema.dev) types, to validate a value with any schema library. |
+| `html`, `attr`, `trustedHtml`, `Html` | Tagged template utilities that escape values based on position: text, quoted attributes, or URL attributes (neutralizing `javascript:` URLs). `attr(name, value)` emits an optional attribute, and `html.svelte` additionally escapes `{` and `}` for markup written into Svelte templates. |
+| `escapeText`, `escapeAttr` | Escape `&`, `<`, and `>` for HTML text, or `&` and `"` for attribute values. |
+| `decodeText` | Decode HTML character references back into plain text. |
+| `closeSafe` | Sanitize code for inline `<script>` tags by neutralizing `</script` and `<!--`. |
+| `isScriptUrl` | Detect whether a URL uses an executable scheme (`javascript:`, `vbscript:`, `data:`), parsed according to URL rules. |
+| `srcsetCandidates` | Split a `srcset` attribute value according to the HTML specification. |
+| `isSpace` | Check whether a character code is whitespace matching `\s`. |
+| `fnv1a32` | Fast, deterministic 32-bit hash for non-cryptographic uses. |
+| `SizedLru` | LRU cache bounded by both byte size and entry count: `new SizedLru(maxBytes, maxEntries)`, with `set(key, value, bytes, expires)` and `get(key, now)`. |
+| `sourceTag` | Return the receipt tag emitted by an `import.meta.og.source` function, or `null` for any other function. |
+| `dedent` | Strip common leading indentation from a block of text, usable as a function or tagged template. |
+| `contentCssKey` | Compute the stable key for a markup module's scoped CSS. |
+| `StandardSchemaV1`, `StandardResult`, `StandardIssue` | [Standard Schema](https://standardschema.dev) types for validating values with any compatible schema library. |

@@ -1,12 +1,12 @@
 ---
 title: Workers KV
-summary: 'cloudflareKv(namespace, { prefix?, now?, owner? }) keeps pages in a Workers KV namespace. KV is eventual, with up to a minute of lag, no conditional write and one write per key per second.'
+summary: 'cloudflareKv(namespace, { prefix?, now?, owner? }) stores pages in a Cloudflare Workers KV namespace, with eventual consistency (up to 60 s lag), no conditional writes, and one write per key per second.'
 related:
   - postrender/stores
   - postrender/cdns/cloudflare
 ---
 
-If your app runs on Cloudflare Workers, a KV namespace is already at hand, and every location can read it. Pass its binding to `cloudflareKv()`:
+If your app runs on Cloudflare Workers, a KV namespace is already available and readable from every edge location. Pass its binding directly to `cloudflareKv()`:
 
 ```ts title=src/lib/server/postrender.ts
 import { postrender } from '@ogygia/postrender';
@@ -18,37 +18,37 @@ export const store = postrender({
 });
 ```
 
-`env.PAGES` is a KV namespace binding of your app's Worker. On adapter-cloudflare it's on `platform.env`.
+Here, `env.PAGES` is a KV namespace binding on your Worker (exposed via `platform.env` when using `@sveltejs/adapter-cloudflare`).
 
-## Options {#options}
+## Options
 
 | Option | Meaning |
 | --- | --- |
-| `prefix` | Put before every key. Default `og:`. |
-| `now` | Its clock, in epoch ms. For tests. |
-| `owner` | The scope its timers belong to. |
+| `prefix` | Prepended to every key. Defaults to `og:`. |
+| `now` | Custom clock in epoch milliseconds, intended for tests. |
+| `owner` | Scope that owns the backend's internal timers. |
 
-## Caps {#caps}
+## Caps
 
-These come from the KV limits the code assumes:
+These capabilities reflect the Workers KV platform limits assumed by the backend:
 
 | Cap | Value |
 | --- | --- |
 | Shared | yes |
-| Atomic compare | no. KV has no conditional write, so a put reads and then writes. |
+| Atomic compare | no. KV does not support conditional writes, so `put` performs a read followed by a write. |
 | Consistency | eventual, 60 s lag (`KV_LAG_MS`) |
 | Largest value | 25 MiB |
-| Longest key | 512 bytes (`KV_MAX_KEY_BYTES`). Longer keys are hashed. |
+| Longest key | 512 bytes (`KV_MAX_KEY_BYTES`). Longer keys are hashed automatically. |
 | Writes per key | 1 per second (`KV_KEY_WRITES_PER_SEC`) |
-| Shortest expiry | 60 s (`KV_MIN_TTL_SEC`). A shorter entry is kept that long, and the store's own `expires` check ends it. |
+| Shortest expiry | 60 s (`KV_MIN_TTL_SEC`). Shorter entries are retained for 60 s in KV while the store's own `expires` check enforces the shorter TTL. |
 
-## What the caps mean for you {#effects}
+## What the caps mean for you
 
-- If two processes race to write the same key, it may be written twice. The worst case is one extra write of an identical page.
-- A refresh lease holds per process, so two processes can each refresh the same page.
-- Other locations see an evict within the lag, so for up to a minute a location may still read a page you evicted. Put a CDN edge in front and evict by source, since the CDN purge doesn't wait on KV. Keep `ttl` short for pages nothing evicts.
-- A second write to one key within a second gets a 429. The backend takes that to mean another writer just won.
-- A page stored while an evict of it runs could be left with no index key, since KV can't write conditionally. So each evict runs a second pass a minute later (`KV_LAG_MS`) that takes out what the first pass reached and what the index names by then. A page stored fresh in that minute is taken out too, and its next request renders it again. The second pass runs on the backend's `owner` scope, so a Worker that ends sooner skips it.
-- A page's old tag keys stay until they expire. If you store a page again from a render that no longer reads a source, evicting that source still evicts the page until then, and its next request renders it again.
+- When two processes race to write the same key, both may succeed; at worst, this causes one redundant write of an identical page.
+- Refresh leases are held per process, so two processes can independently refresh the same stale page.
+- Evictions propagate to other locations within the KV lag window, meaning another edge location may still read an evicted entry for up to a minute. Put a CDN edge in front and evict by data source so CDN purges do not wait on KV, and keep `ttl` short for pages without explicit invalidation.
+- A second write to the same key within one second returns HTTP 429, which the backend treats as another writer having just won the race.
+- Because KV does not support conditional writes, a page stored while an eviction is in flight could end up orphaned without an index key. To clean that up, every eviction schedules a second pass a minute later (`KV_LAG_MS`) that clears everything reached by the first pass plus anything indexed by then. Any page stored fresh during that minute is cleared too and re-renders on the next request. That second pass runs on the backend's `owner` scope, so a Worker that terminates earlier skips it.
+- Old tag index entries remain until they expire. If a re-rendered page stops reading a data source, evicting that source will still clear the page until the old tag key expires, causing one extra re-render on the next request.
 
-The index is kept as keys (`i:<id>` and `t:<tag>`), so an evict looks up by id or tag and never scans entries. An id longer than 400 characters is hashed in its index key, and an evict by id prefix then reaches it only by its whole id.
+Indexes are stored as dedicated keys (`i:<id>` and `t:<tag>`) so evictions look up by ID or tag without scanning. Any ID longer than 400 characters is hashed in its index key, after which prefix evictions no longer match it and it must be evicted by its full ID.

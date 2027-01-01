@@ -1,13 +1,13 @@
 ---
 title: Keys and signing
-summary: Every call between apps is signed with the caller's Ed25519 private key and checked against the public keys the receiver lists. A signature is bound to the method, path, body, visitor claims, the receiving host and a moment in time, and a replay inside its window is refused, up to a limit.
+summary: Every server-to-server call is signed with the caller's Ed25519 private key and verified against the receiver's configured public keys. Signatures bind the method, path, body, visitor claims, receiving host, and timestamp, and replays within the freshness window are rejected up to a memory cap.
 related:
   - federation/setup
   - federation/security
   - cli/commands
 ---
 
-Every server-to-server call is signed by the app that makes it, with an Ed25519 private key only that app holds. The app it calls lists the caller's public key and checks the signature before it does anything else. There's no shared secret to hand out, rotate or leak: a public key can't sign anything.
+Every server-to-server call is signed by the calling app using an Ed25519 private key that only it holds. The receiving app lists the caller's public key and verifies the signature before doing any other work. Because it uses asymmetric keys, there is no shared secret to distribute, rotate in lockstep, or worry about leaking: a public key cannot sign requests.
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -25,11 +25,11 @@ export const { cms } = federate({
 });
 ```
 
-An unsigned call, a bad signature or a key the receiver doesn't list gets a 401 before any routing, widget or notice runs.
+An unsigned request, an invalid signature, or a signature from an unlisted key immediately receives a 401 before any routing, widget rendering, or thaw handling runs.
 
 ## Make a key pair
 
-Make one pair with `mintKeys(name)` from `@ogygia/federation/tools`, in a short Node script:
+Generate a key pair with `mintKeys(name)` from `@ogygia/federation/tools` using a small Node script:
 
 ```ts title=scripts/keys.ts
 import { mintKeys } from '@ogygia/federation/tools';
@@ -37,7 +37,7 @@ import { mintKeys } from '@ogygia/federation/tools';
 process.stdout.write(mintKeys(process.argv[2]).env);
 ```
 
-It prints the pair as two environment lines. `<NAME>_SIGNING_KEY` is the private key: it stays with this app, as `federate({ key })`, in your secret store. `<NAME>_PUBLIC_KEY` goes to every app this one talks to, as `peers.<name>.key`. The private key is base64 PKCS#8 DER and the public key base64 SPKI DER. Any Ed25519 pair in those formats works too.
+This prints the pair as two environment variable lines. `<NAME>_SIGNING_KEY` is the private key, which stays with this app as `federate({ key })` in your secret store. `<NAME>_PUBLIC_KEY` goes to every app this one communicates with, configured under `peers.<name>.key`. The private key is encoded as base64 PKCS#8 DER and the public key as base64 SPKI DER, so any Ed25519 key pair in those formats works as well.
 
 ```bash
 node scripts/keys.ts shell >> .env
@@ -45,32 +45,32 @@ node scripts/keys.ts shell >> .env
 # SHELL_PUBLIC_KEY=MCowBQYDK2VwAyEA…
 ```
 
-The signing key is a secret: keep `.env` out of git (list it in `.gitignore`), and in production put the key in your host's secret store.
+Treat the signing key as a secret: keep `.env` out of git (add it to `.gitignore`), and store the key in your host's secret manager in production.
 
 ## Signed fields
 
-A signature proves that the holder of one private key sent exactly this request, to this app, just now. It covers:
+A valid signature proves that the holder of a specific private key sent this exact request to this app just now. The signature covers:
 
-- the method and the path with its query string;
-- a SHA-256 hash of the body (of no bytes for a `GET`);
+- the HTTP method and the path, including its query string;
+- a SHA-256 hash of the request body (the hash of an empty body for `GET` requests);
 - the visitor claims, when the call carries any ([Visitor identity](/docs/federation/identity));
-- the *audience*, the host the call is meant for;
-- the time it was signed, and a random nonce, new for every call.
+- the *audience*, meaning the host the call is intended for;
+- the signing timestamp and a fresh random nonce for every call.
 
-Change any of them and the signature fails. Other headers aren't covered. Claims are signed but not encrypted, so anyone who can read the traffic can read them: run the calls between apps over TLS.
+Modifying any of those fields invalidates the signature. Other HTTP headers are not covered. Claims are signed rather than encrypted, so anyone who can inspect the network traffic can read them; always run app-to-app traffic over TLS.
 
-Each call carries the signature twice, as an `x-og-cap` token and as the older `x-og-ts`, `x-og-n` and `x-og-sig` headers, with one nonce between them. A receiver that reads the token checks it alone. The two forms share a replay record, so a replay in either form is refused, within the limits under [Replay and clocks](#replay-and-clocks). [Non-ogygia hosts](/docs/federation/other-hosts#signing) shows the exact bytes.
+Each outbound call sends the signature in two formats: as an `x-og-cap` token and as the older `x-og-ts`, `x-og-n`, and `x-og-sig` headers, sharing a single nonce between them. A receiver that understands the token verifies it directly. Both formats share the same replay cache, so replaying a request in either form is rejected within the limits described under [Replay and clocks](#replay-and-clocks). See [Non-ogygia hosts](/docs/federation/other-hosts#signing) for the exact wire format.
 
 ## Audience
 
-The audience stops a call signed for one app from being replayed at another. Say the cms and the dash both trust the shell's key. A call the shell signed for `cms.internal` is refused at `dash.internal`, because its signature names the wrong host.
+Audience binding prevents a call signed for one app from being replayed against another. Suppose both `cms` and `dash` trust the shell's public key: a request the shell signed for `cms.internal` is rejected by `dash.internal` because the signature names the wrong host.
 
-- *The caller* signs each call for the peer's `audience` option, or, when you don't set one, the host (port included) of the origin it's sending to. With [replicas](/docs/federation/caching#replicas), that's each replica's own host, so set `audience` on a peer with several origins.
-- *The receiver* checks the call against its own `federate({ audience })`, a host or a list of hosts, or the host of its `ORIGIN` environment variable when you don't set one. It never uses the `Host` the request names, since a caller could pick that.
+- *The caller* signs each request for the peer's `audience` option, or, if omitted, the host (including port) of the target origin. When a peer has [replicas](/docs/federation/caching#replicas), that default resolves to each replica's own host, so you should set `audience` explicitly on any peer with multiple origins.
+- *The receiver* checks incoming calls against its own `federate({ audience })` (a host or list of hosts), falling back to the host of its `ORIGIN` environment variable. It never trusts the incoming `Host` header, since a caller can forge that.
 
-With peers that have keys and neither `audience` nor `ORIGIN`, `federate()` warns with [`federation_audience_missing`](/e/federation_audience_missing), and every signed call to the app gets a 401.
+If an app configures peers with keys but provides neither `audience` nor `ORIGIN`, `federate()` logs [`federation_audience_missing`](/e/federation_audience_missing) and rejects every signed call with a 401.
 
-The two sides must name the same host. When the caller reaches the app under another name than the one it answers on, such as an internal host behind a proxy, either set the peer's `audience` on the caller, or list both hosts in the receiver's `audience`. Listing both is the safer choice today, since [thaw notices ignore the peer's `audience`](/docs/federation/thaw#delivery). A producer that answers on a public [`ORIGIN`](/docs/federation/islands#asset-origin) while its callers reach it internally needs both hosts for the same reason.
+Both sides must agree on the host name. When a caller reaches an app under a different host than the one it serves on (for example, an internal hostname behind a proxy), either set the peer's `audience` on the caller or list both hosts in the receiver's `audience`. Listing both on the receiver is the safer approach right now, because [thaw notices ignore the peer's `audience`](/docs/federation/thaw#delivery). A producer answering on a public [`ORIGIN`](/docs/federation/islands#asset-origin) while callers reach it over an internal hostname needs both hosts for the same reason.
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -97,23 +97,23 @@ federate({
 
 ## Replay and clocks
 
-A signature is fresh for `skewMs` either side of the receiver's clock, 120 seconds by default. A call signed 121 seconds ago gets a 401, so keep the servers' clocks in sync. Within that window, your app remembers the signatures it accepted and refuses a second delivery of the same call with a 401. That memory has limits, so treat it as a guard against casual replays, not a guarantee:
+A signature is considered fresh within `skewMs` on either side of the receiver's clock, which defaults to 120 seconds. A request signed 121 seconds ago receives a 401, so keep server clocks synchronized. Within that window, your app records accepted signatures and rejects any duplicate delivery with a 401. That replay cache has two practical limits, so treat it as a guard against casual replays rather than a strict distributed guarantee:
 
-- *It's per server process.* A replay sent to another instance of the same app inside the window isn't caught. Audience binding is what holds across instances, and the window bounds the rest.
-- *It holds 100,000 live calls*, shared by every peer that calls the process. When it's full, a new signed call gets a 401 and the server warns [`federation_replay_full`](/e/federation_replay_full), rather than forget a call that could still be replayed. At the default window that's about 833 calls a second per process. Any trusted peer that sends that many fills the memory and blocks the other peers until its calls expire, so trust only peers you'd trust with that.
+- *It is per server process.* A replay sent to a different instance of the same app within the freshness window will not be caught. Audience binding holds across instances, and the short window bounds the remaining exposure.
+- *It holds up to 100,000 live calls*, shared across every peer calling that process. Once full, any new signed call gets a 401 and the server logs [`federation_replay_full`](/e/federation_replay_full) instead of evicting an entry that could still be replayed. At the default window, that works out to roughly 833 calls per second per process. A trusted peer sending that much traffic will fill the cache and block other peers until entries expire, so only trust peers you are comfortable giving that capacity to.
 
-Keep `skewMs` short, and treat a call that carries identity, or changes data, as one that could arrive twice at another instance: make mutations safe to repeat.
+Keep `skewMs` tight, and design endpoints that carry identity or mutate data so they are safe if a call arrives twice at different instances.
 
 ## Key rotation
 
-`peers.X.key` takes a list so that a new key can overlap the old one, and no valid call gets a 401 along the way:
+`peers.X.key` accepts an array of public keys so a new key can overlap the old one without causing 401s during rollout:
 
-1. Make the new pair: `node scripts/keys.ts shell-2026q4 >> .env`, which writes `SHELL_2026Q4_SIGNING_KEY` and `SHELL_2026Q4_PUBLIC_KEY`. Store them under those names, or rename them in your secret store.
-2. *Add* the new public key to the `key` list of every app that hears from the shell, keeping the old one. Deploy those apps.
-3. Switch the shell's own `key` to the new private key, and deploy the shell.
-4. *Remove* the old public key from those apps, and deploy them.
+1. Generate the new pair: `node scripts/keys.ts shell-2026q4 >> .env`, which outputs `SHELL_2026Q4_SIGNING_KEY` and `SHELL_2026Q4_PUBLIC_KEY`. Store them under those names or rename them in your secret manager.
+2. *Add* the new public key to the `key` array on every app that receives calls from the shell, while keeping the old key in place. Deploy those apps.
+3. Switch the shell's own `key` to the new private key and deploy the shell.
+4. *Remove* the old public key from the receiving apps and deploy them.
 
-You can stop after any step. To retire a leaked key fast, skip the overlap: switch the shell's key and remove the old public key everywhere at once, and accept 401s from the old shell instances until they're gone.
+You can pause safely after any step. If you need to revoke a leaked key immediately, skip the overlap: swap the shell's private key and remove the old public key everywhere at once, accepting brief 401s from any old shell instances until they shut down.
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -141,12 +141,12 @@ federate({
 });
 ```
 
-A key list is also how one peer name covers two callers, such as a second team's service signing as the shell. Each key checks on its own. Thaw notices are told apart by the key that checks them, so a caller that sends notices needs its own peer entry ([Cross-app thaw](/docs/federation/thaw#receiving)).
+Passing an array of keys also lets a single peer name cover multiple callers, such as a second team's service signing on behalf of the shell. Each key is verified independently. Because thaw notices identify the sender by the key that verifies them, any caller that sends notices still needs its own peer entry ([Cross-app thaw](/docs/federation/thaw#receiving)).
 
-A key is trusted both ways. One list of every peer's keys checks all inbound calls, so listing a peer's public key, even only to take its thaw notices, also lets that peer call your exposed pages and widgets as any visitor it names ([#2311](https://github.com/ogygiajs/ogygia/issues/2311)). List only apps you'd trust to vouch for your visitors.
+Keep in mind that keys are trusted in both directions. One combined list of all configured peer keys checks every inbound call, so adding a peer's public key, even if you only intend to accept its thaw notices, also allows that peer to call your exposed pages and widgets as any visitor it claims ([#2311](https://github.com/ogygiajs/ogygia/issues/2311)). Only list apps you trust to vouch for your visitors.
 
 ## Open endpoints
 
-`open: true` turns the signature check off for `expose` and `widgets`, for an app that sits behind mTLS or a service mesh that already checks who calls. Anyone who can reach the endpoint can then call it, so use it only behind such a check. Nothing proves who's calling, so an open app ignores every claim a caller sends, even a signed one: `user(c)` and `info.user` are always `undefined`, and `c.visitor` falls back to your table's own `visitor`.
+Setting `open: true` disables signature verification on `expose` and `widgets` for apps sitting behind mTLS or a service mesh that already authenticates callers. Anyone able to reach the endpoint can invoke it, so only enable this behind a trusted network boundary. Because nothing proves the caller's identity at the application layer, an open app ignores all incoming claims, even signed ones: `user(c)` and `info.user` are always `undefined`, and `c.visitor` falls back to your own table's `visitor` function.
 
-`/og/thaw` stays signed on an open app, since a notice clears pages. Without `open`, an app that exposes something and lists no peer key refuses every call ([Fail closed](/docs/federation/setup#fail-closed)).
+`/og/thaw` always remains signed, even on an open app, because a thaw notice clears cached pages. Without `open: true`, an app that exposes routes or widgets without listing any peer keys rejects every call ([Fail closed](/docs/federation/setup#fail-closed)).
