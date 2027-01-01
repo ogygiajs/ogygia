@@ -1,15 +1,15 @@
 ---
 title: Rolldown
-summary: The plugin uses only standard build hooks, so it also works in a plain rolldown build. Set up one output file per source file and the .ts declarations yourself, which tsdown would otherwise give it.
+summary: Because the plugin relies only on standard build hooks, it works directly in a plain rolldown build once you configure module preservation and TypeScript declarations yourself.
 related:
   - tsdown-plugin-svelte/overview
   - tsdown-plugin-svelte/options
 ---
 
-tsdown runs on [rolldown](https://rolldown.rs), and the plugin uses only two standard build hooks, `buildStart` and `writeBundle`, and `this.emitFile`, so it also works in a plain rolldown build. This setup was tested with rolldown 1.2.16 and rolldown-plugin-dts 0.28. You set up the two things tsdown would otherwise give it:
+Under the hood, tsdown runs on [rolldown](https://rolldown.rs). Because `@ogygia/tsdown-plugin-svelte` only uses standard build hooks (`buildStart`, `writeBundle`, and `this.emitFile`), you can drop it straight into a plain rolldown build. This configuration was tested with rolldown 1.2.16 and `rolldown-plugin-dts` 0.28. You just need to configure the two pieces that tsdown normally handles for you:
 
-- *One output file per source file*, so a component's `./util.ts` import finds `./util.js` beside it: `preserveModules` with `preserveModulesRoot: 'src'`, and `entryFileNames: '[name].js'`.
-- *Types for your `.ts` files*: [rolldown-plugin-dts](https://github.com/sxzz/rolldown-plugin-dts), the plugin tsdown uses. This plugin only adds the `.svelte.d.ts` files.
+- *Preserve module structure*, so a component's `./util.ts` import resolves to `./util.js` beside it: set `preserveModules: true`, `preserveModulesRoot: 'src'`, and `entryFileNames: '[name].js'`.
+- *Generate `.ts` declarations* using [rolldown-plugin-dts](https://github.com/sxzz/rolldown-plugin-dts), the same plugin tsdown uses internally. `@ogygia/tsdown-plugin-svelte` only emits `.svelte.d.ts` files.
 
 ```ts title=rolldown.config.ts
 import { defineConfig } from 'rolldown';
@@ -32,11 +32,11 @@ export default defineConfig({
 
 ## Inputs
 
-List every `.ts` file a component imports in `input`, so each one is built to its own file. A file only a component imports is otherwise never built, since rolldown doesn't read the components: they're assets to it. A `.svelte.ts` rune module goes in `input` too.
+Include every `.ts` file imported by a component in `input` so rolldown emits it to its own output file. Because rolldown treats `.svelte` files as opaque assets rather than parsing their imports, any TypeScript module imported only by a component will not be built unless it is listed in `input`. Include `.svelte.ts` rune modules in `input` as well.
 
 ## Output folder
 
-Set the plugin's `out` to `output.dir` when that isn't `dist`. Unlike tsdown, rolldown doesn't empty the folder first, so stale files from an earlier build stay unless you remove them.
+If `output.dir` is something other than `'dist'`, pass the same directory to `svelte({ out })`. Unlike tsdown, rolldown does not clean the output directory before building, so stale artifacts from previous runs will linger unless you remove them yourself.
 
 ```ts title=rolldown.config.ts
 import { defineConfig } from 'rolldown';

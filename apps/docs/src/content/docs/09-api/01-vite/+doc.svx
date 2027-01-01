@@ -1,8 +1,8 @@
 ---
 title: ogygia/vite
-summary: The Vite plugin and its configuration options.
+summary: The ogygia() Vite plugin and its configuration options.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+Generated automatically from the package's `.d.ts` declarations on every build so the signatures, descriptions, and examples below always stay in sync with the source.
 
 > MODULE: ogygia/vite

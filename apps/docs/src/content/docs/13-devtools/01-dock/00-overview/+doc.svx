@@ -1,15 +1,15 @@
 ---
 title: Dock
-summary: A panel on your page that outlines every region, says what each one cost to load, shows the data the server sent it and times when it woke. Always on in dev, and switched on per browser in a preview build.
+summary: An on-page panel that outlines every region, reports its JavaScript cost, shows the data sent from the server, and times when each island wakes. Always on in dev, and opt-in per browser in preview builds.
 related:
   - devtools/dock/regions
   - devtools/dock/page-load
   - regions/overview
 ---
 
-An ogygia page is server HTML with a few islands of JavaScript in it. When something is off, the questions are about those islands: which parts of the page are islands at all, what each one cost to download, what data the server sent it, whether it woke from the server's markup, and why it woke late. Your browser's devtools can't answer them, because they don't know what a region is.
+An ogygia page is mostly server-rendered HTML with a handful of interactive islands mixed in. When something feels off, your questions are almost always about those islands: which parts of the page are islands at all, how much JavaScript each one downloaded, what data the server passed to it, whether it hydrated cleanly from the server's markup, and why it woke up late. Standard browser devtools can't answer those questions because they don't know what a region is.
 
-The dock can. It's a panel that mounts on the page and reads the events ogygia's runtime sends as it works, plus the server's events for the same page. List the plugin, start the dev server, and click *og devtools* at the bottom right of any page.
+The dock fills that role. It mounts directly on the page and reads the live events emitted by ogygia's runtime alongside the server's events for the same request. Add the Vite plugin, start the dev server, and click *og devtools* in the bottom-right corner of any page.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -28,42 +28,42 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-[Installation](/docs/devtools/overview#install) covers the setup, and [Options](/docs/devtools/overview#options) lists the plugin's options.
+See [Installation](/docs/devtools/overview#installation) for setup details and [Options](/docs/devtools/overview#options) for all plugin options.
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
 </script>
 
-## Dev server {#dev}
+## Dev server
 
-On the dev server, the dock is always on. Every page gets a small *og devtools* button at the bottom right (on a `csr = true` page the dock shows the Page tab alone, see [below](#csr-true)). The dock's own code loads once the page has finished loading and the browser is idle, so its work never lands inside the page load it measures. A click before then loads it at once.
+On the dev server, the dock is always enabled. Every page gets a small *og devtools* button in the bottom-right corner (on a `csr = true` page, only the Page tab is shown; see [below](#kit-hydrated-pages)). The dock's own bundle waits until the page has finished loading and the browser is idle before loading, so it doesn't skew the page load it is measuring. Clicking the button before then loads it immediately.
 
-The dev server also tells the dock each island's component name and an estimate of its code size, which is why the tabs say `Counter` rather than a hashed file name.
+The dev server also supplies each island's component name and an estimated module size, which is why the tabs show readable names like `Counter` instead of hashed filenames.
 
-In dev, `ogygia.devtools.on()` and the other switches below just answer that the dock is always on.
+In dev mode, calling `ogygia.devtools.on()` or the other console helpers below simply reports that the dock is always on.
 
-## Builds {#build}
+## Builds
 
-A build that lists the plugin, such as a QA or preview deploy, shows visitors nothing. Their pages carry no launcher, take no measurements and get none of the server's events. What they do pay for is small: a launcher module that checks a cookie and stops there, and the runtime's [event stream](/docs/devtools/dock/events), which keeps its events in memory and sends nothing anywhere.
+In a build that includes the plugin, such as a QA or preview deploy, ordinary visitors see nothing. Their pages have no launcher, take no measurements, and receive no server events in the HTML. The only footprint is small: a tiny launcher check that looks for a cookie and exits early, plus the runtime's [event stream](/docs/devtools/dock/events), which buffers events in memory without transmitting them anywhere.
 
-To use the dock on that build, turn it on in your own browser:
+To turn the dock on in your own browser against that build, do either of the following:
 
-- add `?og-devtools=on` to any page's address (`1` and `true` work too; the address drops it once applied), or
+- append `?og-devtools=on` to any page URL (`1` and `true` also work; the parameter is stripped from the URL once applied), or
 - run `ogygia.devtools.on()` in the browser console.
 
 ```text
 https://preview.example.com/pricing?og-devtools=on
 ```
 
-Either one sets an `og_devtools` cookie (path `/`, `SameSite=Lax`, 30 days). The server reads it too: a `?og-devtools=on` request sets it on that very response. From then on, in that browser only:
+Either method sets an `og_devtools` cookie (path `/`, `SameSite=Lax`, 30 days). The server checks this cookie too, and a `?og-devtools=on` request sets it right on that response. From that point on, in your browser only:
 
-- the launcher shows on every page, and the dock's code downloads when you open it;
-- pages are measured from the start of each load, for the [Page tab](/docs/devtools/dock/page-load), and `ogygia.handle()` sends them with `Document-Policy: js-profiling`, so the Page tab can sample the main thread;
-- the server adds its events to each page, for the Wire tab and the island cards, and answers those pages with `cache-control: private, no-store` so a shared cache never keeps a copy with them in. A page stored by [postrender](/docs/postrender/debug#bypass) is rendered fresh for you instead.
+- the launcher appears on every page, and the dock's code downloads when you open it;
+- pages are measured from the start of every load for the [Page tab](/docs/devtools/dock/page-load), and `ogygia.handle()` sends `Document-Policy: js-profiling` so the Page tab can sample the main thread;
+- the server embeds its events in each page for the Wire tab and island cards, and responds with `cache-control: private, no-store` so a shared cache never stores a copy with devtools data inside. Pages cached by [postrender](/docs/postrender/debug#bypass-codes) are rendered fresh for you instead.
 
-`ogygia.devtools.on()` shows the launcher at once; measuring starts with the next load. A prerendered page has no server to read the cookie, so it shows the launcher but carries no server events.
+Calling `ogygia.devtools.on()` displays the launcher immediately, and measurements begin on the next page load. Prerendered pages have no live server to inspect the cookie, so they show the launcher but don't include server events.
 
-To turn it off, use `?og-devtools=off` (or `0`, `false`), `ogygia.devtools.off()`, or the *hide* button in the dock's title bar. The launcher and dock go at once. `ogygia.devtools.off()` and *hide* also forget the dock's saved position; `?og-devtools=off` keeps it, so a dock left open comes back open the next time you turn it on ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). `ogygia.devtools.status()` says whether it's on in this browser.
+To turn the dock back off, visit `?og-devtools=off` (or `0`, `false`), run `ogygia.devtools.off()`, or click the *hide* button in the dock's title bar. Both the launcher and panel disappear immediately. Note that `ogygia.devtools.off()` and *hide* also clear the dock's saved window layout, whereas `?og-devtools=off` preserves it so a dock you left open reopens the next time you enable it ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Call `ogygia.devtools.status()` to check whether it is currently active in your browser.
 
 ```js title=console
 ogygia.devtools.status();
@@ -72,39 +72,39 @@ ogygia.devtools.on();
 // 'ogygia devtools: on in this browser (stays on; ogygia.devtools.off() to hide it)'
 ```
 
-A few things stay dev-only:
+A few capabilities remain dev-only:
 
-- A Kit-hydrated (`csr = true`) page gets no dock in a build.
-- Component names come from the build, but the module-by-module size estimates and the few findings built on them (barrels, one heavy module) need the dev server.
+- Kit-hydrated (`csr = true`) pages do not get the dock in a build.
+- Component names are preserved in builds, but module-by-module size estimates and the findings built on them (such as barrel imports and single heavy modules) require the dev server.
 
-## Window {#open}
+## Window
 
-Click the launcher, or press *Alt+O*, to open the dock; press *Alt+O* again or *✕* to close it. Once the dock's code is in (on the dev server, shortly after the page loads; in a build, once you open it on that page, or at once when you left it open), the launcher peeks up from the bottom edge and shows itself fully when you hover it. You can then drag it out of the way, and it rests above any fixed bar at the bottom of your page (a phone-style tab bar), so it never covers your own buttons. Until then, in a build, it's a plain button pinned at the bottom right that brightens on hover.
+Click the launcher or press *Alt+O* to open the dock, and press *Alt+O* again or click *✕* to close it. Once the dock's code has loaded (shortly after load on the dev server, or in a build as soon as you open it, or immediately if you left it open), the launcher tucks into the bottom edge and pops out on hover. You can drag it wherever you like, and it automatically sits above any fixed bottom bar (like a mobile tab bar) so it won't block your UI. Before the dock code loads in a build, the launcher is a simple button pinned at the bottom right that brightens on hover.
 
-The dock opens near the launcher at 600 × 680 px. Drag it by its title bar and resize it from any edge or corner, down to 300 × 200. It can sit partly off-screen without giving your page a scrollbar. Its position, size and whether it's open are saved in `localStorage` (`ogygia:devtools:layout:v4`), so a reload brings it back as you left it. While it's open, the visible tab refreshes about every 0.7 seconds.
+The panel opens near the launcher at 600 × 680 px. Drag it by the title bar or resize it from any edge or corner down to 300 × 200 px. It can hang partly off-screen without causing horizontal scrollbars on your page. Its position, size, and open state are stored in `localStorage` (`ogygia:devtools:layout:v4`), so reloading brings it back in the same spot. While open, the active tab refreshes roughly every 0.7 seconds.
 
-The title bar has two more buttons:
+Two extra buttons live in the title bar:
 
-- *trace* copies every event the dock has buffered to the clipboard, as JSON ([the trace format](/docs/devtools/dock/events#trace)). Where the browser refuses the clipboard, such as plain `http` on a phone on your network, it downloads `ogygia-trace-<time>.json` instead.
-- *hide*, in a build only, turns the devtools off in this browser.
+- *trace* copies all buffered events to your clipboard as JSON ([the trace format](/docs/devtools/dock/events#traces)). If the browser blocks clipboard access (for instance, over plain `http` on a phone on your local network), it downloads `ogygia-trace-<time>.json` instead.
+- *hide* (builds only) disables the devtools in your browser.
 
-The dock lives in a shadow root on `<html>`, above everything else on the page. Your page's CSS can't reach in, its own CSS can't leak out, and a router swap of `<body>` never removes it. A page whose Content-Security-Policy refuses inline styles still gets a styled dock.
+The dock renders inside a shadow root attached to `<html>`, stacked above everything else on the page. Your app's CSS cannot leak in, the dock's CSS cannot leak out, and SPA router swaps of `<body>` leave it untouched. Even on pages whose Content-Security-Policy disallows inline styles, the dock still renders styled.
 
-A dock left open when a page loads draws its own text during that load, and the browser may count that text as the page's first paint. The Page tab says so when it happens ([`dock-in-paint`](/docs/devtools/dock/page-findings#this-page)). Close the dock and reload for clean numbers, then open it again: it reads the same visit.
+If you leave the dock open across a page reload, it paints its own UI during the load, and the browser may attribute that text to the page's first paint. The Page tab flags this when it happens ([`dock-in-paint`](/docs/devtools/dock/page-findings#measurement)). For clean paint metrics, close the dock, reload the page, and then reopen it; it still reads the same visit.
 
-## Keyboard shortcuts {#keys}
+## Keyboard shortcuts
 
 | Keys | What they do |
 | --- | --- |
-| *Alt+O* | Open or close the dock. Before the dock's code is in, it loads the code and opens. |
-| *Esc* | Cancel *pick on page* in the Lens tab. |
-| *Tab*, *Shift+Tab* | Move through the tabs, buttons and rows. Each row's name is a button. |
-| *Enter*, *Space* | Press the focused tab or button. On a row's name, open the row, as a click does. |
-| *Arrow keys*, *Page Up/Down* | Scroll the focused panel. The panel under the tabs takes focus, so you can scroll it without a mouse. |
+| *Alt+O* | Toggle the dock open or closed. If the dock code hasn't loaded yet, it loads it and opens. |
+| *Esc* | Cancel *pick on page* mode in the Lens tab. |
+| *Tab*, *Shift+Tab* | Move focus through tabs, buttons, and rows. Every row's name is a focusable button. |
+| *Enter*, *Space* | Activate the focused tab or button, or open a focused row just like clicking it. |
+| *Arrow keys*, *Page Up/Down* | Scroll the focused panel. The panel beneath the tab bar accepts focus so you can scroll with the keyboard. |
 
-The tabs are a real tab list, so a screen reader announces them as tabs with the open one selected. Text in the dock meets 4.5:1 contrast.
+The tab bar is a proper ARIA tab list, so screen readers announce tabs and the active selection accurately. All text in the dock meets 4.5:1 contrast.
 
-On a Mac, *Option+O* types `ø`, and the dock checks for the letter `o`, so the shortcut doesn't open it there with most keyboard layouts. Click the launcher instead. This is a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
+On macOS, *Option+O* produces the character `ø`, and because the dock checks for the letter `o`, the shortcut does not fire on most Mac keyboard layouts. Click the launcher instead. This is a known issue ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 
 ## Tabs
 
@@ -112,22 +112,22 @@ On a Mac, *Option+O* types `ø`, and the dock checks for the letter `o`, so the 
 | --- | --- | --- |
 | *Lens* | Where is each region on the page, and what kind is it? | [Lens](/docs/devtools/dock/regions#lens) |
 | *Page* | What did the browser measure on this load, and what went wrong? | [Page load](/docs/devtools/dock/page-load) |
-| *Record* | What does using the page do: clicks, requests, errors, server time? | [Session recording](/docs/devtools/dock/record) |
-| *Hydration* | Did each island wake from the server's markup? If not, what differed? | [Hydration](/docs/devtools/dock/regions#hydration) |
-| *Bytes* | How much JavaScript does each island cost, alone and shared? | [Bytes](/docs/devtools/dock/regions#bytes) |
-| *Wire* | What data did the server send each island, and the page? | [Wire](/docs/devtools/dock/regions#wire) |
-| *Hub* | Which shared objects do several islands hold? | [Hub](/docs/devtools/dock/regions#hub) |
-| *Nav* | What did the last in-app navigation keep, patch, mount and remove? | [Nav](/docs/devtools/dock/regions#nav) |
-| *Timeline* | When did each island connect, wake and finish hydrating? | [Timeline](/docs/devtools/dock/regions#timeline) |
-| *Profiler* | Where did this page's server render spend its time? | [Profiler tab](/docs/devtools/dock/page-load#profiler) |
+| *Record* | What happens as you use the page: clicks, requests, errors, and server time? | [Session recording](/docs/devtools/dock/record) |
+| *Hydration* | Did each island wake cleanly from the server's markup, and if not, what changed? | [Hydration](/docs/devtools/dock/regions#hydration) |
+| *Bytes* | How much JavaScript does each island cost, on its own and shared? | [Bytes](/docs/devtools/dock/regions#bytes) |
+| *Wire* | What data did the server send to each island and to the page? | [Wire](/docs/devtools/dock/regions#wire) |
+| *Hub* | Which shared objects are held by multiple islands? | [Hub](/docs/devtools/dock/regions#hub) |
+| *Nav* | What did the last in-app navigation keep, patch, mount, and remove? | [Nav](/docs/devtools/dock/regions#nav) |
+| *Timeline* | When did each island connect, wake, and finish hydrating? | [Timeline](/docs/devtools/dock/regions#timeline) |
+| *Profiler* | Where did this page's server render spend its time? | [Profiler tab](/docs/devtools/dock/page-load#profiler-tab) |
 
-Clicking a region in the Lens, Page or Profiler tab, or a Hydration row with no difference, opens its [island card](/docs/devtools/dock/regions#card), which pulls every tab's numbers for that one region together.
+Clicking a region in the Lens, Page, or Profiler tab (or a Hydration row with no diff) opens its [island card](/docs/devtools/dock/regions#island-card), which brings together every tab's numbers for that single region.
 
 <DockMock pair tab="lens" />
 
-## Region kinds {#kinds}
+## Region kinds
 
-The dock reads each `<ogygia-region>` on the page and sorts it by the two settings the compiler writes on it. Each kind shows different things:
+The dock inspects every `<ogygia-region>` element on the page and categorizes it using the two attributes written by the compiler. Each kind reports slightly different columns:
 
 | Region | Shown as | Its wake column | Its state | JS cost |
 | --- | --- | --- | --- | --- |
@@ -136,26 +136,26 @@ The dock reads each `<ogygia-region>` on the page and sorts it by the two settin
 | [Server island](/docs/regions/server-islands) | hole | `hole` | `pending` until its HTML arrives, then `filled` | 0 B |
 | [Lake](/docs/regions/lakes) | lake | `lake` | `pending` | 0 B |
 
-A nested island never wakes on its own: it hydrates as part of the island around it, so the dock reports it with that island: asleep while its parent is, awake with it, never on its own. A lake is plain server HTML with no life in the browser, but the Lens still lists it as `pending`, and that never changes. Read it as "nothing to wait for"; it's a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). A [live region](/docs/regions/live-regions) reads `filled` once its first answer is on the page.
+A nested island never wakes independently; it hydrates as part of its enclosing island, so the dock reports it alongside that parent (asleep while the parent is asleep, awake once the parent wakes). A lake is static server HTML with no browser lifecycle, though the Lens tab currently displays its state as `pending` permanently. Treat that as "nothing to wait for"; it is a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). A [live region](/docs/regions/live-regions) switches to `filled` once its first response arrives on the page.
 
-Only islands have a hydration status, a byte row and a lifecycle. Every region the server rendered appears in the Wire tab with its mode. Holes also get their own waterfall in the Page tab, with how long each one showed its fallback, and the Wire tab lists the signed capability each one was given.
+Only client islands have a hydration status, a Bytes row, and a lifecycle timeline. Every region rendered by the server appears in the Wire tab along with its mode. Holes also get their own waterfall in the Page tab showing how long each one displayed its fallback, and the Wire tab lists the signed capability issued to each hole.
 
-## Kit-hydrated pages {#csr-true}
+## Kit-hydrated pages
 
-On a `csr = true` page, SvelteKit hydrates the whole page and ogygia's runtime never starts, so there are no islands, no wire and no byte ledger. On the dev server the dock still opens there. Its title bar says `csr=true`, it explains why the island tabs are missing, and it shows the Page tab alone, with the vitals, the files, other origins and styles. A build gives such a page no dock.
+On a `csr = true` page, SvelteKit hydrates the entire document and ogygia's runtime never boots, so there are no islands, wire data, or byte ledgers to inspect. On the dev server, the dock still opens: its title bar displays `csr=true`, it explains why the island tabs are absent, and it shows only the Page tab with web vitals, files, third-party origins, and styles. In a build, `csr = true` pages do not mount the dock at all.
 
-## Error handling {#failures}
+## Error handling
 
-The dock never breaks your page. When something goes wrong, it says so in the browser console with a message code:
+The dock is designed never to break your page. If something fails, it logs a message code to the browser console:
 
 | Code | When |
 | --- | --- |
-| [`devtools_dock_load_failed`](/e/devtools_dock_load_failed) | The dock's code didn't download (a network error, or a deploy removed the file). The launcher goes back to *og devtools*, and the next click or Alt+O asks again under a fresh URL. Also said when a recording can't resume on the next page. |
-| [`devtools_page_beacon_load_failed`](/e/devtools_page_beacon_load_failed) | In a build with the devtools on, in an app without `ogygia.handle()`: the script that measures the page didn't load or start, so this page isn't measured. The next load tries again. Said once per page. |
-| [`devtools_on_in_build`](/e/devtools_on_in_build) | Printed by `vite build` once, whenever the dock is listed in a build. |
+| [`devtools_dock_load_failed`](/e/devtools_dock_load_failed) | The dock bundle failed to download (for example, due to a network blip or a deploy removing the old chunk). The launcher resets to *og devtools*, and the next click or *Alt+O* retries with a fresh URL. Also logged if a session recording cannot resume after a page load. |
+| [`devtools_page_beacon_load_failed`](/e/devtools_page_beacon_load_failed) | In a build with devtools enabled in an app without `ogygia.handle()`, the page-measurement script failed to load or start, so the current page isn't measured. The next load retries. Logged at most once per page. |
+| [`devtools_on_in_build`](/e/devtools_on_in_build) | Printed once by `vite build` whenever the dock is enabled in a build. |
 
-The dock never mounts on the profiler's own pages (`/__profiler` and below), so it never inspects itself.
+The dock never mounts on the profiler's own routes (`/__profiler` and below), so it won't inspect itself.
 
-## Overhead {#cost}
+## Overhead
 
-The devtools measure the page they show, so they're built not to change it. Turning the devtools on adds the server's events to the HTML and a small recorder to the page. A check in the repo loads a heavy test page (17,000 elements, 30 islands) with the devtools on and off in turn, and fails if they add more than 60 ms of main-thread time or 4 KB of HTML. With the dock closed, nothing of it runs in a loop; with it open, each tab does a few milliseconds of work per refresh and never causes a long task.
+Because the devtools measure the page they run on, they are engineered to stay out of the way. Enabling them adds the server's event payload to the HTML and a small measurement script to the page. A CI check loads a heavy benchmark page (17,000 elements, 30 islands) with devtools on and off and fails if enabling them adds more than 60 ms of main-thread time or 4 KB of HTML. While the dock is closed, nothing runs on an interval; while open, each tab takes only a few milliseconds per refresh and avoids causing long tasks.

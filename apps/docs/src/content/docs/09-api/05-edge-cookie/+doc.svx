@@ -1,8 +1,8 @@
 ---
 title: ogygia/edge-cookie
-summary: The browser id's Set-Cookie line, for an edge function that mints og-vid itself.
+summary: Zero-dependency helpers for emitting the og-vid browser ID Set-Cookie header inside edge functions.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [The browser id](/docs/core/request-model#the-browser-id) explains when core mints one.
+Generated automatically from the package's `.d.ts` declarations on every build so the signatures, descriptions, and examples below always stay in sync with the source. See [The browser id](/docs/core/request-model#the-browser-id) for when core mints a browser ID.
 
 > MODULE: ogygia/edge-cookie

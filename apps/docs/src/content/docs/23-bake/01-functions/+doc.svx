@@ -1,28 +1,28 @@
 ---
 title: Baked functions
-summary: A baked function runs alone in Node at build time. It can use the module's imports, literals and await, but not the module's other variables or anything that exists only while the app runs. Imports that only fed it are dropped.
+summary: A baked function executes in an isolated Node bundle at build time. It can use module imports, literals, and await, but not local module variables or runtime-only APIs. Imports used only by baked functions are stripped.
 related:
   - bake/values
   - bake/overview
   - macros/overview
 ---
 
-A baked function doesn't run where you wrote it. The build copies its source, together with the module's imports, into a bundle of its own and runs that in Node. So what the function can reach is what that bundle carries: the imports, not the rest of the module.
+A baked function does not execute in place inside your module. Instead, the build extracts its source along with the module's imports into a standalone Node bundle and runs it there. That means the function can access its imports, but not the rest of the surrounding module scope.
 
 ## Rules
 
-`fn` must be *self-contained*:
+Every baked function `fn` must be *self-contained*:
 
-- It's the call's *only argument*, written inline as an arrow function or a `function` expression. Two arguments, or none, fail with [`macro_bake_arity`](/e/macro_bake_arity). A variable that holds a function fails with [`macro_bake_not_function`](/e/macro_bake_not_function), because the build reads the function's source.
-- It can use the module's *imports* and literals, and `await` freely: `async` functions and `Promise.all` work.
-- It must *not* use the module's other local variables. The bundle carries the imports, not the surrounding scope, so such a reference fails when it runs.
-- It must *not* touch what exists only while the app runs: `$app/*`, a request, the browser.
-- Its result must be *serializable*. See [Serialization](/docs/bake/values).
-- Its own body must be *plain JavaScript*: no type annotations, `as`, `!` or `satisfies` inside it. The build runs the function's source as JavaScript, so in a `.ts` module TypeScript syntax there fails with `macro_bake_eval_failed` ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). Put typed code in the module you import.
+- Pass `fn` as the *only argument*, written inline as an arrow function or `function` expression. Calling `bake()` with zero arguments or more than one fails with [`macro_bake_arity`](/e/macro_bake_arity). Passing a variable reference fails with [`macro_bake_not_function`](/e/macro_bake_not_function), since the build extracts the function's literal source.
+- You can freely use module *imports*, literals, and `await` (`async` functions and `Promise.all` are fully supported).
+- Do *not* reference other local variables declared in the same module. Because the isolated bundle only carries imports, referencing module-local bindings throws at evaluation time.
+- Do *not* access runtime-only APIs such as `$app/*`, incoming request objects, or browser globals.
+- Return a *serializable* value. See [Serialization](/docs/bake/values).
+- Write the inline function body in *plain JavaScript*, without TypeScript annotations, `as`, `!`, or `satisfies`. The build currently evaluates the extracted function body as plain JS, so TypeScript syntax inside the inline callback fails with `macro_bake_eval_failed` ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). Place typed logic inside an imported helper module instead.
 
-When `fn` throws, or reaches something it can't, the build fails with [`macro_bake_eval_failed`](/e/macro_bake_eval_failed), which carries the error.
+If `fn` throws or hits an undefined reference during evaluation, the build fails with [`macro_bake_eval_failed`](/e/macro_bake_eval_failed), surfacing the underlying error.
 
-In the example, the function awaits two imported loaders, and the module ships one constant.
+In this example, the baked callback awaits two imported server helpers and compiles down to a single constant:
 
 ```ts title=src/lib/site-config.ts
 import { readTheme } from '$lib/server/theme';
@@ -39,7 +39,7 @@ export const config = import.meta.og.bake(async () => {
 
 ## Local variables
 
-A value the function needs goes in through an import, or is written inside the function. Here `SIZE` is a local of the module, so the first bake fails with `macro_bake_eval_failed` (`SIZE is not defined`). The second writes the value inside the function, and the third imports it from a module of its own. Both work.
+Any value a baked function needs must either be written inline or imported from another module. Below, `SIZE` is a module-local constant, so the first call fails with `macro_bake_eval_failed` (`SIZE is not defined`). Writing the literal inline or importing `MAX_WIDTH` from another file both succeed:
 
 ```ts title=src/lib/sizes.ts
 import { widths } from '$lib/server/widths';
@@ -61,13 +61,13 @@ export const wide = import.meta.og.bake(() =>
 
 ## Imports
 
-The function can import anything Node can run at build time:
+A baked function can import anything runnable in Node at build time:
 
-- your own modules, through relative paths, `$lib` and the other aliases in your Vite config;
-- npm packages, which are bundled into the run;
-- Node's own modules (`node:fs`, `node:path`), which stay outside the bundle and load at run time.
+- your own modules via relative paths, `$lib`, or other Vite aliases;
+- npm packages, which Vite bundles into the temporary runner;
+- Node built-in modules (`node:fs`, `node:path`), which stay external and load directly from Node.
 
-Only the imports the functions name go into the bundle. A `.svelte` file's component imports stay out, so a bake in a component's `<script>` works too.
+Only the imports actually referenced by baked functions are pulled into the temporary bundle. Svelte component imports in a `.svelte` file are ignored, so baking inside a component `<script>` works cleanly.
 
 ```ts title=src/lib/changelog.ts
 import { readFile } from 'node:fs/promises';
@@ -80,19 +80,19 @@ export const changelog = import.meta.og.bake(async () =>
 
 ## Dropped imports
 
-Once a function is baked, an import that *only* fed it is dead code, so `bake` removes it. In the example above, `node:fs/promises` and `marked` disappear from the output: the module ships one string, and the browser never sees either package. An import the rest of the module still uses stays.
+After baking, any import used *exclusively* by baked functions is removed from the output module. In the changelog example above, both `node:fs/promises` and `marked` disappear completely, leaving a single exported string that can safely be imported in browser code. Any import still referenced elsewhere in the module is preserved.
 
-The check is careful in one direction. It looks for each imported name anywhere outside the import lines and the baked calls, as a whole word, so a property key or a string with the same name counts as a use. That can keep an import that's really dead, which the bundler then removes, but it never removes one that's live.
+This dead-import check errs on the side of safety: it scans for each imported identifier as a whole word anywhere outside import declarations and baked calls, so a matching property key or string literal counts as a reference. At worst, an unused import stays for the bundler to tree-shake later; a live import is never accidentally dropped.
 
 ## Where calls work
 
-- `.ts` and `.js` modules, and the `<script>` blocks of a `.svelte` component (both the instance and the module script).
-- Your app's own source, and the files an installed package lists in `"ogygia.files"` ([Packaging](/docs/reference/packaging)). Anywhere else a call fails with [`macro_outside_app`](/e/macro_outside_app).
-- Not in a component's markup: a call in a template expression fails with [`macro_in_markup`](/e/macro_in_markup). Bake in the `<script>` and use the value in the markup.
+- Inside `.ts` and `.js` modules, as well as both `<script>` and `<script module>` blocks of `.svelte` components.
+- Inside your app's source files and files listed in an installed package's `"ogygia.files"` ([Packaging](/docs/reference/packaging)). Calling `bake` elsewhere fails with [`macro_outside_app`](/e/macro_outside_app).
+- Never inside template markup: a call in a template expression fails with [`macro_in_markup`](/e/macro_in_markup). Move the call into `<script>` and reference the resulting constant in markup.
 
-A module can hold several calls. They run in one bundle, in the order they appear, and each is replaced by its own result.
+A single module may contain multiple `bake` calls. They run in one shared bundle in source order, and each call is replaced by its own serialized value.
 
-In a component, keep the `<script>` that bakes free of TypeScript syntax: write it without `lang="ts"`, or with no annotations anywhere in it. Today a component whose `<script lang="ts">` holds any type annotation is skipped without a word, and its `import.meta.og.bake` call reaches the server render, which fails with `Cannot read properties of undefined (reading 'bake')` ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). Bake in a `.ts` module and import the value instead when the component needs types.
+In `.svelte` components, keep any `<script>` containing a `bake` call free of TypeScript syntax (omit `lang="ts"`, or avoid type annotations anywhere in that script). Currently, a `<script lang="ts">` block containing type annotations is silently skipped, causing `import.meta.og.bake` to reach SSR and throw `Cannot read properties of undefined (reading 'bake')` ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). When a component needs TypeScript, bake the value in a `.ts` module and import it instead.
 
 ```svelte title=src/lib/Footer.svelte
 <script>
@@ -112,4 +112,4 @@ In a component, keep the `<script>` that bakes free of TypeScript syntax: write 
 
 ## Dev
 
-In dev the bake runs when Vite first transforms the module, and again whenever one of your own modules the bundle read changes: edit `$lib/server/nav-builder.ts` and the module that bakes from it gets the new value. A change inside `node_modules`, or to a file the function only reads from disk (as `CHANGELOG.md` above), isn't watched. Restart the dev server, or save the baking module, to run it again.
+During development, `bake` evaluates when Vite first transforms the module and re-runs whenever you edit any local module imported by the baked function (for instance, editing `$lib/server/nav-builder.ts` refreshes `nav.ts`). Changes inside `node_modules` or to arbitrary files read via `fs` (such as `CHANGELOG.md` above) are not watched automatically; save the baking module or restart the dev server to re-run them.

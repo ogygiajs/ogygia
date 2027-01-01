@@ -1,8 +1,8 @@
 ---
 title: ogygia/server
-summary: The SvelteKit server handle.
+summary: The SvelteKit server handle and server-side request utilities.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+Generated automatically from the package's `.d.ts` declarations on every build so the signatures, descriptions, and examples below always stay in sync with the source.
 
 > MODULE: ogygia/server

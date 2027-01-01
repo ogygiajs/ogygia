@@ -4,15 +4,15 @@
 \* `SCROLL_HOLD_MS` (packages/core/src/runtime/router-nav.ts) and AGENTS.md, with no mechanism.
 EXTENDS Prelude
 
-\* Page swaps: Back and Forward "put the scroll back where the visitor left it. The router holds
-\* that position while islands above it wake and grow". `hold_scroll`: "each time the page's size
+\* Page swaps: Back and Forward "restore the visitor's previous scroll position. The router locks
+\* onto that scroll offset as islands above it wake and expand". `hold_scroll`: "each time the page's size
 \* changes it is put back". While the hold is on and the page has laid out (no change of its size
 \* still to be seen, no scroll still to be heard), the page is where the visitor left it, or as near
 \* as the page's height lets it be.
 PutBack(held, laid_out, at, wanted) == held /\ laid_out => at = wanted
 
-\* Page swaps: the router holds it "until the visitor scrolls, clicks or types". Once the visitor
-\* did, the page is theirs.
+\* Page swaps: the router holds it, "releasing control as soon as the visitor scrolls, clicks, or
+\* types". Once the visitor did, the page is theirs.
 UntilVisitor(visitor, held) == visitor => ~held
 
 \* `hold_scroll`: it is held "until the islands above the saved position that wake on their own
