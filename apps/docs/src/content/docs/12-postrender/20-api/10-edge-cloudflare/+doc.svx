@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/postrender/edge/cloudflare'
-summary: 'cloudflare() is the Worker in front of origin. It looks up nodes, builds keys, stitches holes and fills its cache.'
+summary: 'API reference for cloudflare(), the Cloudflare Worker edge half that walks nodes, builds cache keys, stitches holes, and fills the cache.'
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Cloudflare](/docs/postrender/cdns/cloudflare#worker) has the setup.
+This reference is generated from the package's `.d.ts` files on every build, so all signatures, descriptions, and examples match the source. See [Cloudflare](/docs/postrender/cdns/cloudflare#worker) for Worker setup instructions.
 
 > MODULE: @ogygia/postrender/edge/cloudflare

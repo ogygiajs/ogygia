@@ -1,14 +1,14 @@
 ---
 title: Testing
-summary: Test your edge setup on one machine before it meets a real CDN. Run your real edge half in front of your app with emulate(), check a backend or an edge half with the conformance kits, and make sure edge and origin work out every value alike.
+summary: Test your edge setup locally before deploying to a real CDN. Run your real edge half in front of your app with emulate(), verify backends and edge halves with conformance kits, and confirm edge and origin evaluate every value identically.
 related:
   - postrender/debug
   - postrender/release-checklist
 ---
 
-A mistake in an edge setup can show one visitor's page to another, and you don't want to find that on real traffic. `@ogygia/postrender/testing` lets you run the whole path on your machine first.
+A misconfigured edge setup can serve one visitor's page to another, and you do not want to discover that on live traffic. `@ogygia/postrender/testing` lets you exercise the entire path locally first.
 
-The kits in it register [Vitest](https://vitest.dev) tests, so your app needs Vitest installed to import `@ogygia/postrender/testing`. It's an optional peer dependency of `@ogygia/postrender`: an app that never imports `/testing` doesn't need it.
+The test kits register [Vitest](https://vitest.dev) suites, so your app needs Vitest installed to import `@ogygia/postrender/testing`. Vitest is an optional peer dependency of `@ogygia/postrender`, meaning apps that never import `/testing` do not need it.
 
 ```bash
 pnpm add -D vitest
@@ -16,7 +16,7 @@ pnpm add -D vitest
 
 ## Emulator {#emulate}
 
-`emulate()` runs your real edge half in front of your built app:
+`emulate()` runs your actual edge half directly in front of your built app:
 
 ```ts title=scripts/edge-local.ts
 import { emulate, TEST_EDGE_CERT } from '@ogygia/postrender/testing';
@@ -26,30 +26,30 @@ import worker from '../worker/index.ts';
 emulate({ profile: 'cloudflare', edge: worker, origin: handler, cert: TEST_EDGE_CERT }).listen(8787);
 ```
 
-The edge half runs on an emulated platform: the Workers globals and Cache API, the EdgeWorkers request and response objects with sub-requests, or the CloudFront Functions runtime with a KeyValueStore. Under it sits a CDN that keeps what the platform's key and lifetime say, and purges by tag.
+Your edge half executes on an emulated platform runtime: Cloudflare Workers globals and the Cache API, Akamai EdgeWorkers request and response objects with sub-requests, or the CloudFront Functions runtime backed by a KeyValueStore. Underneath sits a simulated CDN cache that honors the platform's cache keys, lifetimes, and tag-based purges.
 
-Origin runs behind a real `node:https` server that asks for a client certificate. The edge connects with `TEST_EDGE_CERT`, so `mtls({ pins: [TEST_EDGE_CERT.pin], via: 'socket' })` proves the edge exactly as it does in production.
+Origin runs behind a real `node:https` server configured to request a client certificate. The edge connects with `TEST_EDGE_CERT`, so `mtls({ pins: [TEST_EDGE_CERT.pin], via: 'socket' })` authenticates the edge the exact same way it does in production.
 
 | Option | Meaning |
 | --- | --- |
-| `profile` | `'cloudflare'`, `'cloudflare-workers-cache'`, `'akamai'` or `'cloudfront'`. Two more run no edge half: `'rfc'`, a by-the-book cache keyed by URL, and `'hostile'`, one that ignores `Vary`, the query and the answer's lifetime. |
-| `edge` | The edge half: a Worker module (`{ fetch }`) or its bundle's text, an EdgeWorker (`{ onClientRequest, onClientResponse }`), or CloudFront Functions source text. |
-| `origin` | Your app: a Fetch handler, or a Node handler such as adapter-node's `handler`. |
+| `profile` | `'cloudflare'`, `'cloudflare-workers-cache'`, `'akamai'`, or `'cloudfront'`. Two additional profiles run without an edge half: `'rfc'` simulates a standards-compliant cache keyed by URL, and `'hostile'` simulates a misbehaving cache that ignores `Vary`, query strings, and response lifetimes. |
+| `edge` | Your edge half: a Worker module (`{ fetch }`) or its bundled source text, an EdgeWorker (`{ onClientRequest, onClientResponse }`), or CloudFront Functions source text. |
+| `origin` | Your app as a Fetch handler or a Node handler such as adapter-node's `handler`. |
 | `cert` | `TEST_EDGE_CERT`. |
 
-A request you send straight to origin's port carries no certificate. It skipped the edge, so it's unproven, as it would be in production.
+Any request sent directly to origin's port carries no client certificate. Because it bypassed the edge, origin treats it as unproven, matching production behavior.
 
-An edge given as source text runs in a VM context that holds only its platform's globals, so a Node-only API fails there.
+When you pass an edge half as source text, it runs inside a VM context containing only that platform's globals, so accidentally calling a Node-only API fails immediately.
 
-For this run only, build the app with the store's `edgeOrigin` pinned to `TEST_EDGE_CERT.pin`. That pin is never right in production, and a check that sees it logs [`postrender_edge_pin_unused`](/e/postrender_edge_pin_unused).
+For local emulator runs only, build your app with the store's `edgeOrigin` pinned to `TEST_EDGE_CERT.pin`. Never ship that pin to production; if a configuration check sees it there, it logs [`postrender_edge_pin_unused`](/e/postrender_edge_pin_unused).
 
 ## Backend conformance {#backend}
 
-`backendConformance(make)` checks that a backend keeps the contract ([Writing a backend](/docs/postrender/backends/custom#conformance)).
+`backendConformance(make)` verifies that a custom backend upholds the storage contract ([Writing a backend](/docs/postrender/backends/custom#conformance)).
 
 ## Edge conformance {#edge}
 
-`edgeConformance()` runs the tests every edge half must pass. It runs them in the emulator, against a stand-in origin that grants through your origin half. Call it in a test file of your app with the same origin half and edge half you deploy:
+`edgeConformance()` runs the full suite of invariants every edge half must satisfy. It executes inside the emulator against a stand-in origin that grants responses through your origin half. Call it in a test file using the same origin half and edge half you plan to deploy:
 
 ```ts title=test/edge.test.ts
 import { edgeConformance } from '@ogygia/postrender/testing';
@@ -65,27 +65,27 @@ edgeConformance({
 
 | Option | Meaning |
 | --- | --- |
-| `target` | The origin half. The edge reads its grant headers and caps. |
-| `edge`, `profile` | The edge half and its platform, as `emulate()` takes them. |
-| `endpoint` | Where origin answers node reads. Default `/__ogygia__`. |
-| `app` | For CloudFront, the app name the function was generated with. |
+| `target` | The origin half. The edge reads its grant headers and tag caps. |
+| `edge`, `profile` | The edge half and target platform, using the same format as `emulate()`. |
+| `endpoint` | Path where origin answers node reads. Defaults to `/__ogygia__`. |
+| `app` | For CloudFront, the app name used when generating the function. |
 
-It checks that:
+The suite verifies that:
 
-- a client's `og-key` never reaches origin as sent;
-- every request through the edge reaches origin on a proved connection;
-- a page that reads nothing per visitor is served from the edge within two trips;
-- a page that varies is kept once per value, and each value gets its own copy;
-- an answer that varies reaches the browser private, with no `og-` header and no `Vary: og-key`;
-- no kept copy carries a `Set-Cookie`;
-- one purge of a page's tag removes every copy of that page;
-- the tags origin sends are ones the CDN accepts, within its limits;
-- each request writes one log record origin can read;
-- a node read is never answered with a page, and a page is never kept as a node.
+- a client-supplied `og-key` never reaches origin intact;
+- every request passing through the edge reaches origin over an authenticated connection;
+- a page with no per-visitor dependencies is served from the edge within two requests;
+- a page that varies is cached once per distinct value, and each visitor receives the matching variant;
+- any varying response reaches the browser marked private, stripped of `og-` headers and `Vary: og-key`;
+- no cached copy includes a `Set-Cookie` header;
+- purging a page's tag evicts every cached variant of that page;
+- the tags origin emits conform to the CDN's format and count limits;
+- every request emits a log record that origin can parse;
+- a node read is never answered with page HTML, and a page is never stored as a node.
 
 ## Edge and origin agreement {#differential}
 
-The edge works out a flag's arm from its own copy of the program, and origin asks the flag's owner. If the two ever disagree, a visitor gets the wrong copy. `differential()` draws seeded requests and checks, for every value you name, that what the edge works out from its sources equals what the owner works out at origin:
+The edge evaluates a flag's arm using its own compiled copy of the program, while origin asks the flag's owner directly. If those two evaluations ever diverge, visitors can receive the wrong cached variant. `differential()` generates seeded requests and verifies, for every value you list, that the edge's evaluation matches what the owner computes at origin:
 
 ```ts title=test/differential.test.ts
 import { differential } from '@ogygia/postrender/testing';
@@ -102,10 +102,10 @@ differential({
 });
 ```
 
-It also checks that every key the edge builds parses back to the same values and is one origin accepts, and that the edge writes the `og-vid` cookie line byte for byte as core does.
+It also verifies that every cache key the edge constructs parses back to the exact same values, is accepted by origin, and that the edge formats the `og-vid` cookie header byte for byte identically to core.
 
-A failure names the value and a request where the two disagree. Run it whenever you change an interpreter or where a value comes from.
+Any mismatch fails the test with the specific dependency name and the exact request that triggered the divergence. Run this suite whenever you change an interpreter or alter where a dependency reads its input.
 
 ## Real CDNs {#real}
 
-The emulator stands in for what each CDN documents. It can't prove how a CDN behaves on real traffic. Those facts are on the [release checklist](/docs/postrender/release-checklist). Before a release, check them against a real distribution with [`store.probe()`](/docs/postrender/debug#probe).
+The emulator models each CDN based on its documented behavior, which cannot guarantee how a live distribution behaves under real traffic. Those live verification steps live on the [release checklist](/docs/postrender/release-checklist). Before releasing, validate them against a real distribution with [`store.probe()`](/docs/postrender/debug#probe).

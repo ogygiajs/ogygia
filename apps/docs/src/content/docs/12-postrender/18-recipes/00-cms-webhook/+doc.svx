@@ -1,12 +1,12 @@
 ---
 title: CMS publish webhook
-summary: 'Evict exactly the pages a CMS entry appears on when it is published, at origin and at every edge, with data sources and one webhook route.'
+summary: 'Evict the exact pages that render a CMS entry as soon as it is published, across origin and every edge, using data sources and a single webhook route.'
 related:
   - postrender/invalidate
   - postrender/freshness
 ---
 
-Your site renders pages from a headless CMS. You want to keep pages for a day, but when an editor publishes an entry, it should show up everywhere within seconds. That includes pages that only show it in a sidebar.
+When your site renders pages from a headless CMS, you typically want to cache pages for a full day while still reflecting editor publishes within seconds, including on pages that only reference the entry in a sidebar or banner.
 
 ## Declare the loads as sources
 
@@ -23,7 +23,7 @@ export const getEntry = import.meta.og.source(async (id: string): Promise<Entry>
 });
 ```
 
-When a page calls `getEntry('promo')` while it renders, the store remembers the call and tags the stored copy with it, at origin and at the edge. Later you can find every page that used the entry.
+Whenever a page calls `getEntry('promo')` during a render, the store records that dependency and tags the cached copy at both origin and the edge. Later, you can evict every page that depended on that entry without maintaining a manual URL map.
 
 ## Keep pages for a day
 
@@ -36,7 +36,7 @@ export const store = postrender({
 });
 ```
 
-The webhook below evicts by source the moment an entry is published, so a long `ttl` doesn't leave pages stale.
+Because the webhook below evicts by source as soon as an entry changes, a 24-hour `ttl` maximizes cache hits without leaving published edits stale.
 
 ## The webhook
 
@@ -56,12 +56,12 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 ```
 
-`evict` settles once origin has evicted. The edge is purged after that, from an outbox that retries for ten minutes. It's purged a second time once a fill that started before the purge can no longer land.
+`evict()` resolves as soon as origin finishes evicting. Edge purges proceed asynchronously through an outbox that retries for up to ten minutes, followed by a second purge once any in-flight fill started before the eviction can no longer land.
 
 ## What a visitor sees
 
-- A page that showed the entry is rendered again on its next request, and stored.
-- A page that was rendering while the webhook ran isn't stored. The requests waiting for it render once more, together ([While a page renders](/docs/postrender/invalidate#while-rendering)).
-- An editor who published through a form post to the page itself sees their change at once, before the edge purge lands ([Read your own writes](/docs/postrender/freshness#read-your-writes)).
+- Any page that displayed the entry re-renders on its next request and caches the updated result.
+- Any page that happened to be mid-render when the webhook arrived is not stored; waiting requests coalesce and render once more with fresh data ([While a page renders](/docs/postrender/invalidate#while-rendering)).
+- An editor who publishes via a form submission directly on the page sees their change immediately, even before the edge purge finishes propagating ([Read your own writes](/docs/postrender/freshness#read-your-writes)).
 
-If the CMS can send a list of changed entries, evict each one. If it can only tell you that something changed, use `evict('all')`.
+If your CMS webhook provides an array of modified entry IDs, evict each one individually. If it only notifies you that something changed without specifying which entry, fall back to `evict('all')`.
