@@ -40,7 +40,7 @@ export interface NeedLoader {
 	ready(entry: string, base?: string): Promise<void>;
 }
 
-const loaders = new Map<string, () => Promise<NeedLoader>>();
+const loaders = lru<string, () => Promise<NeedLoader>>({ name: 'need loaders', max: 64 });
 
 /** How the runtime meets the need `token`: `load` imports its loader's chunk. The boot names each
  *  one (./boot-link.ts), so a server build that reaches this module never reaches a loader, nor the
