@@ -74,6 +74,11 @@
 			lowerBetter: true
 		}
 	];
+	// each metric's value per framework, against the bar's full width
+	const bars = metrics.map((m) => {
+		const vals = frameworks.map((f) => ({ id: f.id, v: m.get(f) }));
+		return { m, vals, max: (m.max ?? Math.max(...vals.map((v) => v.v)) * 1.15) || 1 };
+	});
 	function median(a: number[]) {
 		const s = [...a].sort((x, y) => x - y);
 		return s[Math.floor(s.length / 2)];
@@ -115,9 +120,7 @@
 	</figure>
 
 	<div class="metrics">
-		{#each metrics as m}
-			{@const vals = frameworks.map((f) => ({ id: f.id, v: m.get(f) }))}
-			{@const max = (m.max ?? Math.max(...vals.map((v) => v.v)) * 1.15) || 1}
+		{#each bars as { m, vals, max }}
 			<figure class="bar">
 				<figcaption>{m.label}</figcaption>
 				{#each vals as { id, v }}
