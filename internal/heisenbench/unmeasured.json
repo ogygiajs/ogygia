@@ -1,6 +1,18 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > late_slot_missing > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > late_slot_missing > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/router/src/router.ts > routes > render_page > take",
+			"reason": "once per late-region take of a streamed page: hands the first list over once, then asks take_late_regions, constant work; test/router-stream.test.ts and the router's streamed-page tests run it"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > details",
 			"reason": "a message table entry: wording only"
 		},
