@@ -8,8 +8,6 @@ const by_href = shared<Map<string, { readonly text: string; readonly source: Csp
 	make: () => new Map()
 });
 
-/** A request's inlined styles: their sources, their bytes in the policy, and whether the policy
- *  already went out (`sealed`: a late sheet is linked, #2738). */
 type Noted = { sources: CspSource[]; bytes: number; sealed: boolean };
 
 const by_request = shared<WeakMap<Request, Noted>>({
