@@ -382,7 +382,7 @@ const drill_moved = (a: number, b: number) => Math.abs(b - a) >= Math.max(2, 0.2
 /** The key a drill delta row is listed under, `i` its place in the list: one per row, whatever
  *  its labels hold. */
 export function drill_row_key(path: readonly string[], i: number): string {
-	return path.join('\0') + i;
+	return encode_parts([...path, String(i)]);
 }
 
 /**
