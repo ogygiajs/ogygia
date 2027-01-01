@@ -683,10 +683,13 @@ export function postrender(options: PostrenderOptions = {}): Postrender {
 		const hosts = (fallback: string | undefined) =>
 			fallback !== undefined ? [fallback] : [...new Set(ids.map((r) => r.host))];
 		if (sel === 'all') return { all: name };
+		// @why an evict the backend did not confirm names no resource, so a path or prefix purge knows no host or page to reach: it purges by the evict's tags instead, which every copy of those pages carries at the edge (test: test/comments-b-postrender.test.ts › an evict whose backend call fails still purges the edge and tells the bus, since the store may have dropped the pages before the answer was lost (#2985))
+		const named =
+			sel !== 'inbound' && (ids.length > 0 || ('host' in sel && sel.host !== undefined));
 		if (sel !== 'inbound') {
-			if ('path' in sel && sel.path !== undefined)
+			if ('path' in sel && sel.path !== undefined && named)
 				return { path: store_key(sel.path), hosts: hosts(sel.host) };
-			if ('prefix' in sel && sel.prefix !== undefined)
+			if ('prefix' in sel && sel.prefix !== undefined && named)
 				return {
 					prefix: sel.prefix,
 					host: sel.host ?? ids[0]?.host ?? '',
