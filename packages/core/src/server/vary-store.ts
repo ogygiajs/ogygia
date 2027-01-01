@@ -113,14 +113,10 @@ export const VARY_DOUBTS_MAX = 1_024;
 
 type Running = { prior: string | null; failed: unknown };
 
-/** A resource's doubt: pages of it read at or before `at` are not served; a confirmed evict ends
- *  it only from `until` on (a put that may still land ends there, with the page it carried). */
 type Doubt = { at: number; until: number };
 
-/** What a commit's backend calls are, with what its puts left unknown. */
 type CommitCalls<E> = CommitIO<E> & {
 	readonly puts: Promise<unknown>[];
-	/** When the last page a put whose outcome is unknown carried expires (`-Infinity`: none). */
 	readonly lost_until: number;
 };
 const UNMARKED: Running = { prior: null, failed: null };
