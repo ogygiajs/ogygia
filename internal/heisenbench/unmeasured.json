@@ -2821,6 +2821,10 @@
 			"reason": "the simulation harness (#314): test infrastructure, run only by the simulation tests"
 		},
 		{
+			"id": "packages/core/src/runtime/noscript-text.ts > unattached_closed",
+			"reason": "browser, once per page or region whose closed-mode templates hold a noscript: walks its templates and open roots for one the parse did not attach (#2545)"
+		},
+		{
 			"id": "packages/config/src/sim.ts > macrotask > Promise:0~4d72cf",
 			"reason": "the simulation harness (#314): test infrastructure, run only by the simulation tests"
 		},
