@@ -2013,6 +2013,10 @@
 			"reason": "browser only: history.state with the entry id merged in, one spread of the app's state, constant work; proven in packages/core/test/browser/router-history-state.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #copied",
+			"reason": "browser only: one map read and one read of the Navigation API's current entry key, constant work; proven in packages/core/test/browser/router-history-copy.test.ts (#2887)"
+		},
+		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > get current",
 			"reason": "browser only: the current entry, made from location on first read, constant work; proven in apps/palaestra/e2e/router-history.spec.ts"
 		},
