@@ -127,11 +127,20 @@ test('a <noscript> where svg holds HTML (its <title>) is text, as a full load re
 	expect(noscripts(region(body))).toEqual(loaded);
 });
 
+/** every element under `root` that `selector` matches, template content at any depth included */
+function deep(root: ParentNode, selector: string): Element[] {
+	const out = [...root.querySelectorAll(selector)];
+	for (const t of root.querySelectorAll('template'))
+		out.push(...deep((t as HTMLTemplateElement).content, selector));
+	return out;
+}
+
 /** a closed root's markup, read back through its serialization (scripts off, so a noscript's text
  *  decodes as written) */
 function closed_root_noscripts(host: Element): {
 	texts: string[];
 	marked: number;
+	noembeds: number;
 } {
 	const markup = (host as Element & { getHTML(o: object): string }).getHTML({
 		serializableShadowRoots: true
@@ -139,8 +148,9 @@ function closed_root_noscripts(host: Element): {
 	const doc = new DOMParser().parseFromString(`<div>${markup}</div>`, 'text/html');
 	const content = doc.querySelector('template')!.content;
 	return {
-		texts: texts(content),
-		marked: content.querySelectorAll('noscript[data-ogygia-noscript-text]').length
+		texts: deep(content, 'noscript').map((n) => n.textContent ?? ''),
+		marked: deep(content, '[data-ogygia-noscript-text]').length,
+		noembeds: deep(content, 'noembed').length
 	};
 }
 
@@ -151,11 +161,13 @@ test('a <noscript> in a closed declarative shadow root is text as written, in a 
 	expect(page.querySelector('div')!.shadowRoot).toBeNull();
 	expect(closed_root_noscripts(page.querySelector('div')!)).toEqual({
 		texts: ['<p>x</p>'],
-		marked: 0
+		marked: 0,
+		noembeds: 0
 	});
 	expect(closed_root_noscripts(region(inner).querySelector('div')!)).toEqual({
 		texts: ['<p>x</p>'],
-		marked: 0
+		marked: 0,
+		noembeds: 0
 	});
 });
 
@@ -288,7 +300,7 @@ function dump(n: Node): string {
 		'http://www.w3.org/1998/Math/MathML': 'm:'
 	}[e.namespaceURI ?? ''];
 	const attrs = [...e.attributes]
-		.map((a) => a.name)
+		.map((a) => `${a.name}=${JSON.stringify(a.value)}`)
 		.sort()
 		.join(',');
 	const kids = [...e.childNodes].map(dump).join('');
@@ -296,7 +308,10 @@ function dump(n: Node): string {
 		e.localName === 'template' && 'content' in e
 			? `#content(${dump(e.content as DocumentFragment)})`
 			: '';
-	const shadow = e.shadowRoot ? `#shadow(${dump(e.shadowRoot)})` : '';
+	const root = e.shadowRoot as (ShadowRoot & { clonable?: boolean; serializable?: boolean }) | null;
+	const shadow = root
+		? `#shadow[${root.mode},${root.clonable},${root.serializable},${root.delegatesFocus}](${dump(root)})`
+		: '';
 	return `<${ns ?? ''}${e.localName}${attrs ? ` ${attrs}` : ''}>${kids}${content}${shadow}</>`;
 }
 
@@ -406,6 +421,23 @@ test.each([10, 100, 1000])(
 	}
 );
 
+test.each([
+	'<x-h><template shadowrootmode="open"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h>',
+	'<x-h><template shadowrootmode="open"><div><template><p><i>x</p><noscript><img src="data:,x"></noscript></template></div></template></x-h>',
+	'<template><p><b>x</p><noscript>y</noscript><p>z</p></template><x-h><template shadowrootmode="open"><b>in</b></template></x-h>',
+	'<x-a><template shadowrootmode="open"><x-h><template shadowrootmode="open"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h></template></x-a>',
+	'<template><x-h><template shadowrootmode="open"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h></template>',
+	'<x-h><template shadowrootmode="open" shadowrootclonable shadowrootserializable shadowrootdelegatesfocus><p><b>x</p><noscript a="1">y</noscript><p>z</p></template></x-h>'
+])(
+	'a <noscript> in an open declarative shadow root or a template beside one reopens no formatting a full load leaves closed, in a page and a region (#2545): %s',
+	async (html) => {
+		const page = `<!doctype html><html><head></head><body>${html}</body></html>`;
+		const real = await full_load(page);
+		expect(dump(parse(page).body)).toBe(dump(real.body));
+		expect(dump(region(html))).toBe([...real.body.childNodes].map(dump).join(''));
+	}
+);
+
 /** `page` written by the noscript scan with at most `passes` passes, and whether it settled. */
 function scanned(page: string, passes: number): { doc: Document; settled: boolean } {
 	const doc = new DOMParser().parseFromString('', 'text/html');
@@ -510,6 +542,29 @@ test.each([
 		expect(dump(parse(page).documentElement)).toBe(dump(real.documentElement));
 		const alone = await full_load(`<!doctype html><html><head></head><body>${body}`);
 		expect(all_shapes(region(body))).toEqual(all_shapes(alone.body));
+	}
+);
+
+test('a <noscript> in an open root inside a closed root is text as written, never left a stand-in, in a page and a region', () => {
+	const inner =
+		'<x-c><template shadowrootmode="closed" shadowrootserializable><x-h><template shadowrootmode="open" shadowrootserializable><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h></template></x-c>';
+	const page = parse(`<!doctype html><html><head></head><body>${inner}</body></html>`);
+	for (const host of [page.querySelector('x-c')!, region(inner).querySelector('x-c')!])
+		expect(closed_root_noscripts(host)).toEqual({ texts: ['y'], marked: 0, noembeds: 0 });
+});
+
+test.each([
+	'<ul><li><template shadowrootmode="closed"><p><b>x</p><noscript>y</noscript><p>z</p></template></li></ul>',
+	'<x-h><template shadowrootmode="open"><i>a</i></template><template shadowrootmode="closed"><p><b>x</p><noscript>y</noscript><p>z</p></template></x-h>',
+	'<x-h><template shadowrootmode="open"><ul><li><template shadowrootmode="closed"><p><b>x</p><noscript>y</noscript><p>z</p></template></li></ul></template></x-h>',
+	'<template><ul><li><template shadowrootmode="closed"><p><b>x</p><noscript>y</noscript><p>z</p></template></li></ul></template>'
+])(
+	'a closed-mode template that never becomes a root reopens no formatting a full load leaves closed, in a page and a region: %s',
+	async (html) => {
+		const page = `<!doctype html><html><head></head><body>${html}</body></html>`;
+		const real = await full_load(page);
+		expect(dump(parse(page).body)).toBe(dump(real.body));
+		expect(dump(region(html))).toBe([...real.body.childNodes].map(dump).join(''));
 	}
 );
 

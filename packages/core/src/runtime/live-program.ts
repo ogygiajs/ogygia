@@ -8,7 +8,7 @@
  * @internal
  * @packageDocumentation
  */
-import { STALE, type Life, type Turn } from '@ogygia/machine';
+import { STALE, type Turn } from '@ogygia/machine';
 import { OG_BAKED } from '../wire-markup.ts';
 import { boot_link } from './lazy-link.ts';
 import {
@@ -20,16 +20,10 @@ import {
 	L_PAGE_VALUES_READY
 } from './boot-link-index.ts';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
-import {
-	answerPlaced as HOOK_ANSWER_PLACED,
-	regionMount as HOOK_REGION_MOUNT,
-	regionUnmount as HOOK_REGION_UNMOUNT
-} from 'ogygia:boot/hook-bits';
+import { answerPlaced as HOOK_ANSWER_PLACED } from 'ogygia:boot/hook-bits';
 import type { VerifiedHtml } from './html-sink.ts';
 import type { FrameOrder } from '../frame.ts';
-import type { IslandModule } from './hydrate-core.ts';
-
-type HydrateCore = typeof import('./hydrate-core.ts');
+import type { IslandModule, WakeTurn } from './hydrate-core.ts';
 
 /** A held region's tick, as `applyLive` takes it (./core.ts). */
 export type LiveTick = {
@@ -79,23 +73,22 @@ export type LiveLink = {
 	noscript_ready: typeof import('./html-sink.ts').noscript_ready;
 	frameAddress: typeof import('../frame.ts').frameAddress;
 	older_by: typeof import('../frame.ts').older_by;
-	island_entry_of: typeof import('./entry-locations.ts').island_entry_of;
-	viewport_class: typeof import('./load-scheduler.ts').viewport_class;
-	LoadSlot: typeof import('./load-scheduler.ts').LoadSlot;
-	load_island: (
-		entry: string,
-		cls: import('./load-scheduler.ts').LoadClass
-	) => Promise<import('./hydrate-core.ts').IslandModule>;
 	hydrate_core: () => Promise<typeof import('./hydrate-core.ts') | import('@ogygia/machine').Stale>;
-	devalue_for_wake: () => Promise<unknown> | undefined;
-	dom_ready: () => Promise<unknown>;
 	kit_boot_failed: (err: unknown) => boolean;
-	say_island_failed: (entry: string | null, err: unknown) => void;
 	/** The region failed: the `regionFailed` hook and devtools are told, as for a failed wake. */
 	told_failed: (el: Element, err: unknown) => void;
-	/** The region's component starts: `regionMount` is told, and what owes its `regionUnmount` is
-	 *  returned (closing it tells it once; the region's teardown closes it too). */
-	tell_mount: (el: Element) => Life | null;
+	/** The region's component is let go: the `regionUnmount` its wake's `regionMount` owes is told
+	 *  (once; the region's teardown tells it too). */
+	tell_unmount: (el: Element) => void;
+	/** Its island wakes on the region's wake machine (./core.ts `#hydrate`), for the tick that is
+	 *  hydrating: its code loads under an island's rule for a failed download, then
+	 *  {@link wake_live} mounts it. */
+	wake: (el: Element) => void;
+	/** Its island leaves its wake (a wake in flight, or one waiting to try again, ends, and the
+	 *  mount it told is answered). */
+	sleep: (el: Element) => void;
+	/** Its live island's render threw: an awake wake fails with it. */
+	render_failed: (el: Element, error: unknown) => void;
 };
 
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
@@ -122,8 +115,6 @@ function state_of(el: Element): LiveState {
 	return s;
 }
 
-const hand_back = (release: () => void): void => release();
-
 /** Applies a tick to `el` (see the region element's `applyLive`). */
 export async function apply_live(
 	el: HTMLElement,
@@ -147,6 +138,7 @@ export async function apply_live(
 		const address = desc.url ? link.frameAddress(desc.url) : null;
 		const now = live.now;
 		if (now.kind !== 'static' || now.bound.address !== address) {
+			if (now.kind !== 'static') link.sleep(el);
 			live.$go('static', { bound: { address } });
 			if (address !== null) listen_at(el, address, st, link);
 		}
@@ -208,7 +200,8 @@ export async function apply_live(
 		return morph_live(el, link.vouch_remote_answer(desc.html), null, turn, link);
 
 	const pending: { props: Record<string, unknown> | null } = { props: null };
-	live.$go('hydrating', { module: desc.module, pending });
+	link.sleep(el);
+	live.$go('hydrating', { module: desc.module, props: desc.props, pending });
 	const mine = live.epoch;
 	const paint = link.paint(el);
 	paint.$go('painting');
@@ -230,7 +223,7 @@ export async function apply_live(
 	st.shown = null;
 	if (HOOK_ANSWER_PLACED) hooks().answerPlaced!({ el });
 	link.init_shadow_registries(el);
-	await live_hydrate(el, desc.props, mine, desc.module, pending, turn, link);
+	link.wake(el);
 }
 
 // @why a static tick at another address is a new visit: the old address's subscription, and a frame it queued, end with the old one (test: test/browser/live-static-switch-address.test.ts › an old address refresh queued before the switch does not paint over the new address)
@@ -330,88 +323,60 @@ async function morph_live(
 	el.dispatchEvent(new CustomEvent('ogygia:live', { bubbles: true }));
 }
 
-async function live_hydrate(
+/**
+ * The wake step of a held region's island: ./core.ts `#hydrate` calls it once the island's code is
+ * in, and it mounts the component with the tick's props and goes `live`. What throws here, the
+ * wake's catch judges as it does an island's: the region's wake machine, not this, says whether its
+ * code is tried again (#2646).
+ */
+export async function wake_live(
 	el: HTMLElement,
-	props: Record<string, unknown>,
-	mine: number,
-	module: string,
-	pending: { props: Record<string, unknown> | null },
-	turn: Turn,
-	link: LiveLink
+	entry: string,
+	mod: IslandModule,
+	turn: WakeTurn,
+	link: LiveLink,
+	tick: unknown
 ): Promise<void> {
 	const live = link.live(el);
+	const now = live.now;
+	if (now.kind !== 'hydrating' || now.pending !== tick) return;
+	const { module, props, pending } = now;
+	const mine = live.epoch;
 	const ours = () => el.isConnected && live.epoch === mine;
-	let mounted: Life | null = null;
-	try {
-		$await(turn.wait(link.dom_ready()));
-		if (!ours()) return;
-		const entry = link.island_entry_of(el);
-		if (!entry) return;
-		const cls = () => link.viewport_class(el);
-		const slot = new link.LoadSlot({ kind: 'code', cls, label: entry, el });
-		// (gone while it queued: the slot, when it comes, goes straight back)
-		// oxlint-disable-next-line ogygia/no-silent-failures -- a slot's turn never fails
-		const release = $await(turn.wait(slot.ready), void slot.ready.then(hand_back));
-		let mod: IslandModule, core: HydrateCore;
-		try {
-			if (!ours()) return;
-			const loaded = $await(
-				turn.wait(
-					Promise.all([
-						link.load_island(entry, cls()),
-						link.hydrate_core(),
-						link.devalue_for_wake()
-					])
-				)
-			);
-			[mod, core] = loaded;
-		} finally {
-			release();
-		}
-		$await(turn.wait(boot_link()[L_PAGE_VALUES_READY]?.(el)));
-		if (!ours()) return;
-		link.use_code_sheets(el, mod);
-		// (Kit cannot start: the region keeps its swapped HTML, and the wait said why)
-		$await(
-			turn.wait(core.kit_page_wait(el, live.visit())).catch((err) => {
-				if (link.kit_boot_failed(err)) return STALE;
-				throw err;
-			})
-		);
-		if (!ours()) return;
-		if (HOOK_REGION_MOUNT || HOOK_REGION_UNMOUNT) mounted = link.tell_mount(el);
-		const app = core.hydrate_live(el, entry, mod, props, (error) => {
-			const now = live.now;
-			if (now.kind !== 'live' || now.app !== app) return;
-			link.told_failed(el, error);
-			live.$go('failed', { module, error });
-		});
-		if (!app) return;
-		const failed = app.mount_failure?.();
-		if (failed) {
-			app.dispose();
-			throw failed.error;
-		}
-		live.$go('live', { module, app });
-		const owed = mounted;
-		mounted = null;
-		live.visit().defer(() => {
-			owed?.close();
-			app.dispose();
-		});
-		app.woke?.();
-		if (pending.props) app.set_props?.(pending.props);
-		el.setAttribute('data-hydrated', '');
-		el.dispatchEvent(new CustomEvent('ogygia:hydrated', { bubbles: true }));
-		el.dispatchEvent(new CustomEvent('ogygia:live', { bubbles: true }));
-	} catch (error) {
-		// (a tick that took over, or the region gone: the failure is no longer this visit's)
-		if (live.epoch !== mine) return;
-		link.say_island_failed(el.getAttribute('entry'), error);
+	$await(turn.wait(boot_link()[L_PAGE_VALUES_READY]?.(el)));
+	if (!ours()) return;
+	link.use_code_sheets(el, mod);
+	const core = $await(turn.wait(link.hydrate_core()));
+	if (!ours()) return;
+	// (Kit cannot start: the region keeps its swapped HTML, and the wait said why)
+	$await(
+		turn.wait(core.kit_page_wait(el, live.visit())).catch((err) => {
+			if (link.kit_boot_failed(err)) return STALE;
+			throw err;
+		})
+	);
+	if (!ours()) return;
+	const app = core.hydrate_live(el, entry, mod, props, (error) => {
+		const now = live.now;
+		if (now.kind !== 'live' || now.app !== app) return;
 		link.told_failed(el, error);
+		link.render_failed(el, error);
 		live.$go('failed', { module, error });
-	} finally {
-		mounted?.close();
-		if (live.epoch === mine) live.$go('idle');
+	});
+	if (!app) return;
+	const failed = app.mount_failure?.();
+	if (failed) {
+		app.dispose();
+		throw failed.error;
 	}
+	live.$go('live', { module, app, pending });
+	live.visit().defer(() => {
+		link.tell_unmount(el);
+		app.dispose();
+	});
+	app.woke?.();
+	if (pending.props) app.set_props?.(pending.props);
+	el.setAttribute('data-hydrated', '');
+	el.dispatchEvent(new CustomEvent('ogygia:hydrated', { bubbles: true }));
+	el.dispatchEvent(new CustomEvent('ogygia:live', { bubbles: true }));
 }

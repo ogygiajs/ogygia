@@ -377,6 +377,10 @@
 			"reason": "config time, once per Vite config resolve: one stat of a Kit runtime file, constant work; proven in packages/compiler/test/kit-running.test.ts › a Kit 3 app running a second Kit copy fills that copy's transport, not the root's"
 		},
 		{
+			"id": "packages/core/src/server/vary-store.ts > Store > #doubt_sel",
+			"reason": "runs only on an evict the backend refused or did not finish in time: one doubt per key the selector names (one resource, or its tags or varies), each a bounded #doubt, or the store-wide doubt for a bulk evict; proven in packages/core/test/vary-store.test.ts (a refused tag clear hides only the pages that carry that tag)"
+		},
+		{
 			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > first",
 			"reason": "config time, once per Vite config resolve: at most two stats for the app's hooks file, constant work; proven in packages/compiler/test/kit-dirs.test.ts"
 		},
@@ -1125,6 +1129,10 @@
 			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/browser/rules.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #copied",
+			"reason": "browser only: one map read and one read of the Navigation API's current entry key, constant work; proven in packages/core/test/browser/router-history-copy.test.ts (#2887)"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_parse_upgraded > details",
 			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/browser/inert-parse.test.ts"
 		},
@@ -1745,10 +1753,6 @@
 			"reason": "a constant one-liner: gives back a download slot whose region left while it queued"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > ours",
-			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/hole-fetch.ts > fetch_hole",
 			"reason": "browser only: a hole's network fetch and the reading of its answer (204, redirect, document, renewal); proven in packages/core/test/browser/preload-hole.test.ts, hole-renewal.test.ts and deferred-endpoint.test.ts"
 		},
@@ -1923,6 +1927,18 @@
 		{
 			"id": "packages/core/src/server/shared-cache.ts > note_shared_lifetime",
 			"reason": "one WeakMap set keyed by the page Request (not cloneable), constant work; proven in packages/core/test/shared-cache.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > late_slot_missing > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > late_slot_missing > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/router/src/router.ts > routes > render_page > take",
+			"reason": "once per late-region take of a streamed page: hands the first list over once, then asks take_late_regions, constant work; test/router-stream.test.ts and the router's streamed-page tests run it"
 		},
 		{
 			"id": "packages/core/src/server/early-holes-csp.ts > with_hash > some:0~a1ce32",
@@ -2723,6 +2739,10 @@
 		{
 			"id": "packages/config/src/sim.ts > macrotask",
 			"reason": "the simulation harness (#314): test infrastructure, run only by the simulation tests"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > unattached_closed",
+			"reason": "browser, once per page or region whose closed-mode templates hold a noscript: walks its templates and open roots for one the parse did not attach (#2545)"
 		},
 		{
 			"id": "packages/config/src/sim.ts > macrotask > Promise:0~4d72cf",
@@ -3527,6 +3547,38 @@
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unmark",
 			"reason": "off the restorer bench's path: only for a host that refuses a shadow root, drops one key's og-c markers from its elements, linear in the marked elements; the restorer's browser tests run it"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > holds",
+			"reason": "browser only: does the live run still hold the tick this wake started for, two field reads, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > tick_of",
+			"reason": "browser only: the live run's pending tick, one field read, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #sleep",
+			"reason": "browser only: a held region's island let go by the live program: tells the unmount and moves the wake machine to cold, constant work; proven in packages/core/test/browser/held-region-code-online-retry.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live",
+			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > catch:0~670aab",
+			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > defer:0~086a3d",
+			"reason": "browser only: the live visit's cleanup: tells the unmount and disposes the island when the visit ends, constant work besides the island's own dispose; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > hydrate_live:4~bb4cf7",
+			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > ours",
+			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unsafe_attr",
@@ -4987,10 +5039,6 @@
 		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > kit_boot_failed > details",
 			"reason": "a message table entry: wording only (#820)"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > catch:0~670aab",
-			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > kit_boot_failed",
@@ -9025,23 +9073,11 @@
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > hand_back",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/live-program.ts > apply_live",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/live-program.ts > morph_live",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > cls",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
 		{

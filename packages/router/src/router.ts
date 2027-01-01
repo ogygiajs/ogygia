@@ -52,8 +52,6 @@ import {
 	own_page,
 	page_slot_chunks,
 	type OwnedPage,
-	late_region_chunks,
-	merge_chunks,
 	until_drained,
 	PAGE_SLOT_ID
 } from './stream.ts';
@@ -450,20 +448,23 @@ export function routes<const T extends KeyedTable<T>>(
 		if (method === 'HEAD') return new Response(null, res);
 		const late = take_late_regions();
 		const page_chunks = gen_rest ? page_slot_chunks(gen_rest) : null;
-		const late_chunks = late?.length ? late_region_chunks(late) : null;
-		const chunk_src =
-			page_chunks && late_chunks
-				? merge_chunks(page_chunks, late_chunks)
-				: (page_chunks ?? late_chunks);
-		if (chunk_src && m === 'GET')
+		if ((page_chunks || late?.length) && m === 'GET') {
+			const full = await res.text();
+			let first = late;
+			const take = () => {
+				const list = first ?? take_late_regions();
+				first = null;
+				return list;
+			};
 			return stream_document(
-				await res.text(),
+				full,
 				res,
-				until_drained(chunk_src, take_late_regions),
+				until_drained(page_chunks, take, full),
 				PAGE_SLOT_ID,
 				request_scope(ctx.request),
 				ctx.request
 			);
+		}
 		return res;
 	}
 
