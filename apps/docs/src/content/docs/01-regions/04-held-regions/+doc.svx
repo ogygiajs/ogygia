@@ -1,6 +1,6 @@
 ---
 title: Held regions
-summary: A region as a value. The server picks the component and its props in a load or a remote function, and the page renders whatever arrives with <Region of={…} />, without importing the component itself.
+summary: Pass regions around as values. The server chooses the component and its props inside a load or remote function, and the page renders whatever arrives with <Region of={…} /> without importing the component itself.
 related:
   - regions/live-regions
   - regions/server-islands
@@ -8,9 +8,9 @@ related:
   - content/blocks
 ---
 
-Sometimes the server, not the page, knows which component should appear. A search returns a result card or an empty state. A feed mixes several item types. A CMS decides which blocks make up a page. A [server island](/docs/regions/server-islands) can't help here, because it fills a fixed hole with a fixed component.
+Sometimes only the server knows which component should be rendered. A search query might return a rich result card or an empty state. A feed might interleave several different item types. A CMS might decide which blocks make up a page. A [server island](/docs/regions/server-islands) doesn't fit here because it always fills a fixed slot with one known component.
 
-A *held region* lets the server choose. `region(Component, props)` packs a component and its props into a value. You can return that value from a load or a remote function, put it in an array, pass it around, and render it with `<Region of={value} />`. The props are type-checked against the component. When the region comes from a load or a remote function, the page that renders it never imports the component, so its code isn't in the page's bundle.
+A *held region* gives that choice to the server. Calling `region(Component, props)` packages a component and its type-checked props into a value you can return from a `load` or remote function, store in an array, pass around, and render anywhere with `<Region of={value} />`. When a held region comes from a server `load` or remote function, the page rendering it never imports the component at all, so its code stays completely out of the page's bundle.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -24,26 +24,26 @@ A *held region* lets the server choose. `region(Component, props)` packs a compo
 <Region of={card} />
 ```
 
-A region made and rendered in the same server pass, like this one, renders inline as part of the page. The rest of this page is about regions that travel. To send a region again when its data changes, see [Live regions](/docs/regions/live-regions).
+When a region is created and rendered in the same server pass like this, it simply renders inline as part of the page. The rest of this guide covers regions that travel from the server to the browser. If you also want a region to update whenever its underlying data changes, see [Live regions](/docs/regions/live-regions).
 
 ## Import marks {#marks}
 
-How you import the component decides what the region can do once it leaves the server:
+How you import a component determines what a held region can do once it leaves the server:
 
-| Import | What the region is |
+| Import | Behavior |
 | --- | --- |
-| `import Card from './Card.svelte'` | HTML only. It can travel when it's awaited, as its rendered HTML. |
-| `import Card from './Card.svelte' with { region: 'raw' }` | HTML only, with a signed address, so the browser can also fetch it later. No schedule unless the `region()` call gives one. |
-| `import Card from './Card.svelte' with { wake: 'load' }` | Interactive. It travels with a signed address and hydrates on that schedule. |
-| `import Card from './Card.svelte' with { render: 'deferred' }` | In a `.ts` module, a server island you can place or hand to `region()`. Where it's placed, it shows its fallback and fetches its HTML on its `fetch` schedule (`'load'` by default). |
+| `import Card from './Card.svelte'` | HTML only. Can travel to the client when awaited, carrying its rendered HTML. |
+| `import Card from './Card.svelte' with { region: 'raw' }` | HTML only, with a signed address so the browser can also fetch it lazily. No hydration schedule unless `region()` provides one. |
+| `import Card from './Card.svelte' with { wake: 'load' }` | Interactive. Travels with a signed address and hydrates on the given schedule. |
+| `import Card from './Card.svelte' with { render: 'deferred' }` | In a `.ts` module, a server island you can mount directly or pass to `region()`. Shows its fallback and fetches its HTML on its `fetch` schedule (`'load'` by default). |
 
-A plain import is enough when the region is returned straight from a remote function, because the return awaits it. When a plain-import region ends up somewhere that isn't awaited (inside an array, say), nothing can fetch it, and it fails with [`held_region_plain_import`](/e/held_region_plain_import). Mark the import `region: 'raw'` or `wake` to fix that.
+A plain import works fine when you return the region directly from an `async` remote function, since returning it awaits its HTML. If an unawaited plain-import region ends up nested inside an array or object, the browser has no signed address to fetch it from and the build/runtime fails with [`held_region_plain_import`](/e/held_region_plain_import). Mark the import with `region: 'raw'` or `wake` to support lazy fetching.
 
-A `region: 'raw'` component is signed with your server's key, so `region()` on it has to run on the server: in a load, a remote function or a component's server render. In browser code it throws [`raw_region_on_client`](/e/raw_region_on_client). A `wake`-marked component is a real component in the browser too, and `region()` there makes an inline region.
+Because `region: 'raw'` components are signed with your server secret, calling `region()` on them has to happen on the server (in a `load`, a remote function, or during SSR); calling it in client code throws [`raw_region_on_client`](/e/raw_region_on_client). A `wake`-marked component is a real component in the browser too, so calling `region()` on the client produces an inline region.
 
-In a `.ts` or `.js` module, an import takes exactly one marker: `region: 'raw'`, `wake`, or `render: 'deferred'` with an optional `fetch` ([`held_marker_mixed`](/e/held_marker_mixed)). `fetch` without `render: 'deferred'` fails with [`held_fetch_without_render`](/e/held_fetch_without_render). `render: 'live'` is for `.svelte` files only, and so is `wake: 'none'`: a `.ts` module refuses it ([`wake_strategy_unknown`](/e/wake_strategy_unknown)).
+Inside `.ts` and `.js` modules, an import accepts one marker: `region: 'raw'`, `wake`, or `render: 'deferred'` (optionally paired with `fetch`). Mixing markers fails with [`held_marker_mixed`](/e/held_marker_mixed), and using `fetch` without `render: 'deferred'` fails with [`held_fetch_without_render`](/e/held_fetch_without_render). Both `render: 'live'` and `wake: 'none'` are `.svelte`-only and rejected in `.ts` modules ([`wake_strategy_unknown`](/e/wake_strategy_unknown)).
 
-In the example, `results.ts` imports one component of each kind: an interactive card, a raw empty state that can be fetched later, and a plain banner that travels only when awaited.
+Here, `results.ts` imports one component of each style: an interactive result card, a static empty state that can be fetched lazily, and a plain banner used only when awaited:
 
 ```ts title=src/lib/results.ts
 import PackageCard from '$lib/PackageCard.svelte' with {
@@ -57,11 +57,11 @@ import Banner from '$lib/Banner.svelte';
 
 ## Remote functions {#remote}
 
-The common case is a [remote function](/docs/data-state/remote-functions) that picks a component. Here the server looks the query up and returns an interactive card for a hit, or a static empty state for a miss. The page calls the remote and renders what comes back.
+The most common pattern is a [remote function](/docs/data-state/remote-functions) that picks which component to return. In the example below, the server looks up a search query and returns either an interactive `PackageCard` or a static `EmptyResult`, and the page renders whichever arrives.
 
-Two pieces of setup are needed: Kit's remote functions turned on in your Kit config (`kit.experimental.remoteFunctions` on Kit 2), and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook) in `src/hooks.ts`, which lets Kit send regions from the server to the browser.
+To make this work, enable SvelteKit's remote functions (`kit.experimental.remoteFunctions` on SvelteKit 2) and wire up ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook) in `src/hooks.ts` so SvelteKit knows how to serialize regions across the wire.
 
-`Search` has to be an island, because its form handler runs in the browser. Mark its import `wake` where you place it.
+Because `Search` handles form submissions in the browser, it needs to be a client island, so mark its import with `wake` where you mount it.
 
 ```ts title=src/lib/search.remote.ts
 import { query } from '$app/server';
@@ -116,7 +116,7 @@ export const search = query(v.string(), async (q) => {
 
 ## Demo
 
-The demo below is that search box, as an island on this page. Try `svelte`, `kit`, `vite` or `ogygia`; anything else returns the empty state. This page never imports either result component.
+Here is that exact search box running as a live island on this page. Try searching for `svelte`, `kit`, `vite`, or `ogygia`; anything else returns the empty state. This page never imports either result component.
 
 <script>
   import PartialSearch from '$lib/demos/PartialSearch.svelte' with { wake: 'load' };
@@ -126,27 +126,27 @@ The demo below is that search box, as an island on this page. Try `svelte`, `kit
   <PartialSearch/>
 </div>
 
-The card's star button works, which shows it hydrated. The empty state ships as HTML only: the page source has no JavaScript for it.
+Notice that the card's star button is interactive because it hydrated, while the empty state arrives as plain HTML with zero JavaScript shipped for it.
 
 ## Placeholders {#placeholder}
 
-Fetching a held region has two waits that end at different times. First the request runs and the remote call resolves. Then the paint happens: the HTML lands and its stylesheet loads. A `loading` flag, an `{#await}` or a boundary next to the call only sees the first wait, so it reports "done" before the card is on screen.
+Loading a held region involves two distinct waits: first the remote request resolves with the region payload, and then the browser downloads the component's stylesheet before painting it. A manual `loading` boolean, an `{#await}` block, or a boundary wrapped around the call only sees the first wait, so it flips to "done" before the styled card actually appears.
 
-So don't track the wait yourself. Pass the *promise* from the remote call straight to `of`, and give `<Region>` a `placeholder` snippet. Children work too: they're passed to the rendered component as its `children`, and also shown as the waiting UI when there's no `placeholder`. The region shows the waiting UI from the moment you call until the styled card paints. With neither, it sits empty meanwhile, and dev says so ([`region_promise_no_placeholder`](/e/region_promise_no_placeholder)).
+Instead of tracking loading state yourself, pass the remote call's *promise* straight into `of` and provide a `placeholder` snippet on `<Region>`. (Default children work too: they are passed as `children` to the rendered component and shown as the waiting UI when no `placeholder` is provided.) `<Region>` keeps showing the waiting UI until both the HTML and its styles are ready. If you omit both `placeholder` and children, it stays empty while loading and dev mode logs a reminder ([`region_promise_no_placeholder`](/e/region_promise_no_placeholder)).
 
-On a slow connection, from submit:
+On a slow connection, here is what the visitor sees after submitting:
 
 | Time | What's happening | On screen |
 | --- | --- | --- |
-| `0 ms` | request in flight | the placeholder |
-| request resolves | HTML is here, its stylesheet is downloading | still the placeholder |
-| stylesheet loads | the region paints | the styled card, in one step |
+| `0 ms` | Request in flight | The placeholder |
+| Request resolves | HTML arrived; stylesheet is downloading | Still the placeholder |
+| Stylesheet loads | Region paints | The fully styled card, in one step |
 
-A new query gives `of` a new promise. The region keeps the previous card on screen until the next one has its styles, then morphs it in place, so there's no placeholder flash between results.
+When a new search passes a new promise to `of`, `<Region>` keeps the previous card visible until the next one's styles are ready, then morphs it in place without flashing back to the placeholder.
 
-The wait exists because a held region brings its own CSS: the page never imported `PackageCard`, so its styles are in none of the page's stylesheets. A held region rendered during the page's server pass (a blocks page, say) has no wait at all: its stylesheet links go into the `<head>` during SSR. The stylesheet wait is capped at 5 seconds, so a broken sheet still paints.
+This extra wait only happens for dynamically fetched held regions, because the page didn't import `PackageCard` and therefore doesn't have its CSS yet. A held region rendered during SSR (like a page of CMS blocks) has its stylesheets linked directly in `<head>` with no client wait. The stylesheet wait is also capped at 5 seconds so a broken stylesheet never blocks painting forever.
 
-`placeholder` is for held regions. `ogygiaFallback` is the reserved slot of a `render: 'deferred'` server island, which is a fixed hole rather than a value you place.
+Note the distinction: `placeholder` belongs to `<Region>` for held regions, while `ogygiaFallback` is the reserved fallback snippet for a `render: 'deferred'` server island.
 
 ```svelte title=src/lib/SearchResults.svelte
 <script>
@@ -162,17 +162,17 @@ The wait exists because a held region brings its own CSS: the page never importe
 
 ### Don't await it yourself
 
-With Svelte's async mode on, you can write `of={await search(query)}` inside a `<svelte:boundary>` and let its `pending` snippet show the wait. Don't: the boundary stops waiting when the fetch resolves, while the region still has its HTML and stylesheet to land, so your "done" fires early.
+If you have Svelte's async mode enabled, it can be tempting to write `of={await search(query)}` inside a `<svelte:boundary>` and rely on its `pending` snippet. Avoid doing that: the boundary clears as soon as the fetch resolves, even while the region's stylesheet is still downloading.
 
-The runtime still protects you, since a region never paints without its styles; it keeps its previous content, its placeholder or empty space until the sheet is in. Boundaries, `{#await}` and loading flags are still the right tools for your own UI around the region.
+The runtime still protects against unstyled flashes by holding the previous content, placeholder, or empty space until the stylesheet lands, so keep boundaries, `{#await}`, and loading flags for surrounding UI rather than the region itself.
 
-How a promise renders depends on where it's rendered. With Svelte's async mode, it's awaited during the server render, so the page arrives with the region in it. On a [server router](/docs/router/streaming#late-regions) page, the placeholder flushes with the document and the region streams in later on the same response. Otherwise, the server renders the placeholder and the browser fills it in after the page loads.
+Where a promise resolves depends on your rendering mode. With Svelte's async mode, it's awaited during SSR so the initial HTML already contains the region. On a [server router](/docs/router/streaming#late-regions) route, the placeholder flushes immediately and the region streams in later on the same response. Otherwise, the server renders the placeholder and the browser fills it in after load.
 
 ## Per-value schedules {#schedule}
 
-A `wake` mark on the import bakes one schedule into every region made from it. For a registry of `region: 'raw'` components where each block decides from its own data, pass a function as the third argument of `region()`. It gets the props and returns `{ wake, margin }`. Return `wake: undefined` for HTML only.
+Adding `wake` to an import bakes one fixed schedule into every region created from it. If you have a registry of `region: 'raw'` components where each instance decides whether it should hydrate based on its own data, pass a callback as the third argument to `region()`. It receives the props and returns `{ wake, margin }` (return `wake: undefined` for static HTML).
 
-The third argument is either this schedule function or `{ version }` ([ordering answers](/docs/regions/live-regions#version)), not both.
+That third argument can be either a schedule callback or `{ version }` for [ordering responses](/docs/regions/live-regions#version), not both.
 
 ```ts title=src/lib/blocks.server.ts
 import { region } from 'ogygia';
@@ -190,11 +190,11 @@ export function block(data: {
 
 ## Marked bindings {#mountable-ts-bindings}
 
-A marked import in a `.ts` file is a real component, not only something to hand to `region()`. Code that renders components it gets from a list (a page builder, a CMS renderer) can place it with `<Component />`, and it becomes a region there, with its code loaded only when it's placed and its schedule fires. The same binding can still travel through `region()`, so one registry serves both.
+A marked component import in a `.ts` file isn't limited to `region()` calls; it's also a mountable component. A page builder or CMS renderer can pull it from a lookup table and render `<Component />` directly, turning it into a region whose code only loads when mounted and scheduled. Because the same binding also works with `region()`, one shared registry handles both direct rendering and server-returned regions.
 
-A named import from a package takes the same mark and makes the same binding. A `region: 'raw'` import stays a description only: it renders through `region()`, not by placing it directly.
+Named imports from packages work the exact same way. Only `region: 'raw'` imports stay descriptor-only and must be rendered through `region()` rather than mounted directly.
 
-To render a whole page-builder tree from a registry, see [Blocks](/docs/content/blocks), which builds on this.
+For rendering an entire page-builder tree from a registry, see [Blocks](/docs/content/blocks), which builds directly on this pattern.
 
 ```ts title=src/lib/registry.ts
 import Widget from '$lib/Widget.svelte' with {
@@ -219,7 +219,7 @@ export const registry = { widget: Widget, header: Header };
 
 ## Batching {#many}
 
-Every example so far sends one region. A value can hold any number. The regions in it are the only parts that carry a component; everything else is plain data. So arrays, records and nesting all work, as long as each component in the value is wrapped in a region. The transport walks the value and signs each region it finds, wherever it sits. A region can even be a prop of another region.
+You aren't limited to returning one region at a time. You can return arrays, nested objects, or records containing any number of regions alongside plain data. The transport walks the entire return value and signs every region it finds, wherever it sits. You can even pass one region as a prop to another.
 
 ```ts title=src/lib/feed.remote.ts
 import { query } from '$app/server';
@@ -239,13 +239,13 @@ export const feed = query(v.string(), async (user) => {
 
 ### What awaiting a region does
 
-`await region(…)` renders the component on the server and puts that HTML in the value, so the region paints as soon as the response lands, with no extra request. Returning a region from an async remote function does the same, because `return` awaits it.
+Calling `await region(…)` renders the component on the server and embeds its HTML directly into the value, so it paints immediately when the response arrives without a follow-up request. Returning a region directly from an `async` remote function does the same thing automatically because `return` unwraps thenables.
 
-Regions nested inside an array or an object aren't awaited, so they travel as signed addresses, and the browser fetches each one when it's placed. To bake them too, await them: `await Promise.all(items.map(...))`.
+Regions nested inside an array or object aren't awaited automatically, so they travel as signed addresses and the browser fetches each one when it's mounted. If you want their HTML pre-rendered in the same response instead, await them explicitly with `await Promise.all(items.map(...))`.
 
 ### Keep a returned region lazy
 
-Sometimes you want a returned region to stay an address, so the response carries no rendered HTML and the browser fetches the region only when it's placed. To do that, spread it. A region's `then` isn't enumerable, so the copy isn't awaited.
+Sometimes you want a directly returned region to stay a lazy address rather than baking its HTML into the response, so the browser only fetches it if and when it mounts. Spreading the region drops its non-enumerable `then` method, preventing `return` from awaiting it:
 
 ```ts title=src/lib/card-lazy.remote.ts
 import { query } from '$app/server';
@@ -253,7 +253,7 @@ import { region } from 'ogygia';
 import * as v from 'valibot';
 import Card from '$lib/Card.svelte' with { region: 'raw' };
 
-// the spread drops the region's `then`, so this returns an address, not baked HTML
+// spreading drops the region's `then`, returning a lazy address instead of baked HTML
 export const card = query(v.string(), async (id) => ({
   ...region(Card, { id })
 }));
@@ -261,7 +261,7 @@ export const card = query(v.string(), async (id) => ({
 
 ### Turn a shape back into markup
 
-When the shape needs interpreting (a tree, a feed with headers, a layout), send an ordinary marked component that takes the shape as props and renders it, with a `<Region of={item} />` per leaf. Awaited, the whole composition renders in one server pass, with every leaf's stylesheet in one payload. This works recursively, so a whole page of blocks can cross as one value.
+When you need to render a structured tree (like a feed with section headers or a nested layout), wrap it in a marked container component that takes the data as props and renders `<Region of={item} />` for each child. When awaited, the whole tree renders in a single server pass with every leaf's CSS bundled into one payload. This composes recursively, so an entire page of CMS blocks can travel as a single region value.
 
 ```ts title=src/lib/feed-tree.remote.ts
 import { query } from '$app/server';
@@ -294,9 +294,9 @@ export const feedTree = query(v.string(), async (user) => {
 
 ## Preloading {#preload}
 
-`preload(region)` from `ogygia` fetches a region's HTML now and keeps it ready, so when the region is placed later it paints without a round trip. It takes a region value that arrived as an address, such as one nested in an array a remote function returned. Call it in the browser, from an island. It does nothing on the server, and nothing for a region whose HTML is already baked in.
+Call `preload(region)` from `ogygia` to fetch a lazy region's HTML ahead of time and keep it warm in memory, so it paints instantly when mounted later. Pass it a region that arrived as a signed address (for example, an item in an array returned by a remote query). Call it from browser code inside an island; it's a no-op on the server and for regions whose HTML is already baked in.
 
-In this example, `Tabs` is an island that gets one region per tab from a remote query. Hovering a tab warms that tab's HTML, so the click shows it at once.
+In this tabbed interface, hovering a tab preloads its body region so clicking switches instantly with no network wait:
 
 ```svelte title=src/lib/Tabs.svelte
 <script>
@@ -322,16 +322,16 @@ In this example, `Tabs` is an island that gets one region per tab from a remote 
 
 ## Regions as pages {#document}
 
-`document(region, options)` from `ogygia/server` renders a region into a complete HTML `Response`: doctype, head, the runtime, and the region's HTML with its islands. Use it to answer a request from a handle or a `+server.ts` endpoint without a Kit page.
+`document(region, options)` from `ogygia/server` renders any held region into a full HTML `Response` (complete with doctype, `<head>`, the ogygia runtime, and any nested islands). It's useful when you want to serve a page directly from a server handle or a `+server.ts` endpoint without creating a SvelteKit route.
 
-Its options:
+Supported options:
 
-- *`title`*: the `<title>`, used only when no component set one with `<svelte:head>`.
-- *`head`*: extra HTML for the head, such as meta tags and fonts.
-- *`status`*: the HTTP status, `200` by default.
-- *`headers`*: extra or replacement response headers. By default the response has `content-type` set and `cache-control: no-store`; pass your own `cache-control` to cache it.
-- *`lang`*: `<html lang>`, `'en'` by default.
-- *`pageState`*: what islands on the page read from `$app/state` (`url`, `params`, `route`, `status`, `data`, `form`, `error`). Without it, `page.url` and `page.status` come from the request and `page.data` is empty.
+- **`title`**: the document `<title>`, used as a fallback if no component sets one via `<svelte:head>`.
+- **`head`**: extra HTML injected into `<head>`, such as meta tags or font preloads.
+- **`status`**: HTTP status code (`200` by default).
+- **`headers`**: additional or override response headers. By default, `content-type` is set to HTML and `cache-control` to `no-store`; pass your own `cache-control` to enable caching.
+- **`lang`**: the `<html lang>` attribute (`'en'` by default).
+- **`pageState`**: values exposed to islands via `$app/state` (`url`, `params`, `route`, `status`, `data`, `form`, `error`). If omitted, `page.url` and `page.status` come from the request and `page.data` is empty.
 
 ```ts title=src/routes/preview/+server.ts
 import { document } from 'ogygia/server';
@@ -351,7 +351,7 @@ export const GET: RequestHandler = async ({ url }) => {
 
 ## Do and don't
 
-- *Do* use a held region when the server decides _which_ component to show, and a [server island](/docs/regions/server-islands) when the component is fixed.
-- *Do* import result components `region: 'raw'` when they never need interaction. They ship no JavaScript.
-- *Do* pass the promise to `of` and use `placeholder`.
-- *Don't* import the result components in a page that gets its regions from a load or a remote. The server sends them.
+- **Do** use a held region when the server chooses *which* component to render, and a [server island](/docs/regions/server-islands) when the component is fixed.
+- **Do** import static result components with `region: 'raw'` so they ship zero JavaScript.
+- **Do** pass the remote promise directly to `of` and provide a `placeholder` snippet.
+- **Don't** import result components in a page that receives them from a `load` or remote function; let the server send them.

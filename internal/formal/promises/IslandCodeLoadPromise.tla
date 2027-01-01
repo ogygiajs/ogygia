@@ -5,24 +5,24 @@
 EXTENDS Prelude
 
 \* The client islands docs, of an island whose code can't be fetched: "After a deploy, ogygia
-\* retries with the current build's file before it reports this." The loader, `import_entry`: "the
+\* automatically retries against the current build's manifest before reporting a failure." The loader, `import_entry`: "the
 \* CURRENT build's location" when its own failed. An island runs another build's file only once its
 \* own file failed and a map of the builds named that file for it: never unasked, never one no map
 \* named. This wins over the SPA router docs' "runs its own build's code throughout", which says
 \* which build a page navigates on, not where an island whose own file failed recovers.
 OtherBuildOnlyNamed(other, named) == other => named
 
-\* The client islands docs: "After a deploy, ogygia retries with the current build's file before it
-\* reports this." The SPA router docs: "If they're gone, each island reads" the build's map "and
+\* The client islands docs: "After a deploy, ogygia automatically retries against the current build's
+\* manifest before reporting a failure." The SPA router docs: "If they're gone, each island reads" the build's map "and
 \* wakes on the current build's code". A file gone after a deploy fails no island on its own: an
 \* island's load fails only when a download, a dependency or the map failed it (no answer, a
 \* dependency's failure, an unreadable map, or a map a cache kept from before the deploy).
 FailsOnlyWhenHurt(failed, hurt) == failed => hurt
 
-\* The client islands docs, of a file whose own import failed: "and the browser keeps that failure
-\* until the page reloads", said "once per page". The loader: "A retry whose own file came and
+\* The client islands docs, of a file whose own import failed: "a dependency failed and the browser
+\* cached that rejection until reload", logged "once per page". The loader: "A retry whose own file came and
 \* still failed is a dependency's failure, which no URL fixes". And the islands docs: "After a
-\* deploy, ogygia retries with the current build's file before it reports this": a reload is said
+\* deploy, ogygia automatically retries against the current build's manifest before reporting a failure": a reload is said
 \* only for a file no recovery loads, so never while no island has given up (`early`): a page told
 \* to reload for an island that then woke spends its one message on nothing.
 ReloadOnlyWhenBroken(said, broken, early) == said > 0 => broken /\ ~early

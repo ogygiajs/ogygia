@@ -1,15 +1,15 @@
 ---
 title: Lakes
-summary: A lake is static HTML inside an island, rendered on the server with no JavaScript even though the island around it is interactive. It also keeps site chrome static on pages Kit hydrates.
+summary: Keep static server HTML out of an island's JavaScript bundle, or keep shared layout chrome static even on standard SvelteKit pages with csr = true.
 related:
   - regions/timing-nesting
   - regions/client-islands
   - regions/held-regions
 ---
 
-Unmarked markup on a `csr = false` page already costs nothing. The cost appears once that markup sits *inside* an island: everything a hydrating component renders compiles into the island's client bundle. That includes long prose, a prerendered chart, a highlighted code block or a gallery that never changes.
+On a `csr = false` route, unmarked markup already ships zero JavaScript. That changes once static markup lives *inside* an interactive island, because everything a hydrating component renders gets compiled into its client bundle. Long prose, a server-rendered chart, syntax-highlighted code blocks, or a static image gallery can quickly bloat an island's JavaScript even though they never change in the browser.
 
-A *lake* takes a subtree back out. You mark its import with `wake: 'none'` inside the island's own file. The lake renders on the server like anything else, but its code ships in no bundle. When the island hydrates, ogygia lifts the lake's HTML out of the way, lets the island hydrate around it, and puts it back.
+A *lake* carves that static subtree back out. Mark its import with `wake: 'none'` inside the island's file, and it renders on the server like usual while staying completely out of the client bundle. When the surrounding island hydrates, ogygia temporarily lifts the lake's HTML out of the DOM, lets the island hydrate around it, and puts the static HTML right back.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -35,11 +35,11 @@ A *lake* takes a subtree back out. You mark its import with `wake: 'none'` insid
 <Report {rows} />
 ```
 
-The page places `Dashboard` as an island, so `Filters` hydrates with it. `Report` is a lake: rendered once on the server and never hydrated.
+Here, the page mounts `Dashboard` as an island, so `Filters` hydrates along with it. `Report` is a lake: it renders once on the server and never ships client code.
 
 ## Lakes inside islands {#watch-a-lake-inside-an-island}
 
-The island below is interactive, and its counter counts. The snapshot inside it is a lake: server HTML, lifted out and put back around the island's hydration, with no JavaScript of its own.
+The demo below is a live interactive island with a working counter. The snapshot inside it is a lake: plain server HTML lifted out during hydration and placed right back, with no JavaScript of its own.
 
 <script>
   import LakeDemo from '$lib/demos/LakeDemo.svelte' with { wake: 'load' };
@@ -51,13 +51,13 @@ The island below is interactive, and its counter counts. The snapshot inside it 
 
 ## Use cases {#when-to-use-a-lake}
 
-Use one when a subtree inside an island is expensive to ship and never changes on the client: prose, a large server-rendered chart, a code block highlighted on the server, a list of cards.
+Reach for a lake whenever a subtree inside an island is heavy to bundle and never needs to update on the client, such as article prose, a large server-rendered chart, highlighted code blocks, or a grid of static cards.
 
-Outside an island, you don't need one. Unmarked markup on a `csr = false` page is already static. A lake at the top of such a page renders as plain HTML, the same as if you hadn't marked it.
+Outside an island, you don't need a lake on a `csr = false` route because unmarked markup is already static. Putting `wake: 'none'` at the top level of a `csr = false` page produces the exact same plain HTML as leaving it unmarked.
 
-A lake can't be interactive. Its buttons and inputs do nothing, because none of its code ships. For an interactive part inside a lake, put an island in the lake: an island inside a lake gets its own JavaScript and wakes on its own schedule. See [nesting](/docs/regions/timing-nesting#nesting).
+Because a lake ships no JavaScript, its own buttons and inputs won't respond to events. If you need a small interactive widget *inside* a lake, nest a client island inside the lake component. That inner island gets its own JavaScript and wakes on its own schedule (see [nesting](/docs/regions/timing-nesting#nesting)).
 
-In the example, `Article` is an island, so `Reactions` hydrates with it. `Prose` is a lake, so the article text ships no code, and `CopyButton` inside it is an island of its own again.
+In this example, `Article` is an island (so `Reactions` hydrates with it), `Prose` is a lake that keeps the article body out of the bundle, and `CopyButton` inside `Prose` is its own island again:
 
 ```svelte title=src/lib/Article.svelte
 <script>
@@ -84,27 +84,27 @@ In the example, `Article` is an island, so `Reactions` hydrates with it. `Prose`
 
 ## Live lakes {#live}
 
-A plain lake keeps the HTML it was rendered with. When the island around it hides the lake and shows it again (an `{#if}`, a tab switch), the lake comes back with that same HTML.
+A standard lake holds onto the HTML it originally rendered with. If the parent island hides it and mounts it again later (for instance, with an `{#if}` block or tab switch), the lake reappears with that same cached HTML.
 
-A *live* lake can refresh. Mark it `render: 'live'`, and `wake` becomes its revalidation schedule (`load`, `idle`, `visible` or a media query). When the island mounts the lake again, the lake shows the HTML it had at once, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On a page served from [postrender](/docs/postrender/personal-parts#live-lake)'s store, a live lake also revalidates when the page first loads, so a stored page's header can show the visitor's own data.
+A *live lake* can refresh itself. Mark the import with `render: 'live'`, and `wake` becomes its revalidation schedule (`'load'`, `'idle'`, `'visible'`, or a media query). Whenever the parent island remounts it, the lake immediately displays its previous HTML, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On pages served from [postrender](/docs/postrender/personal-parts#live-lake)'s cache, a live lake also revalidates on initial page load so a cached page's header can pick up visitor-specific data.
 
-An island inside a live lake that mounts again wakes once the fresh HTML is in, on the props it brings. If the fetch fails first (the browser is offline, or a retry is still ahead), the island wakes on the remembered HTML, so it never waits for the network. Fresh HTML that arrives later is swapped in around the awake island, which keeps its props and state until the lake next mounts and wakes it on the fresh props. An island that woke on a stored page's copy before the revalidation landed works the same way.
+If a live lake contains a nested client island and remounts, that inner island waits for the fresh HTML and wakes with the updated props. If the fetch fails or is still retrying (such as when offline), the inner island wakes right away using the remembered HTML instead of stalling on the network. When fresh HTML arrives later, it swaps around the already-awake island, which keeps its current props and state until the next remount. Islands that wake on a cached postrender page before revalidation completes behave the same way.
 
-In the example, `Sidebar` is an island the page places with `wake: 'load'`, and `Prices` is a live lake inside it. Each time the visitor opens the panel again, it shows the last prices at once and fetches new ones when the browser is idle.
+You can fine-tune a live lake inside a [preset](/docs/reference/api#ogygiavite-presets):
 
-Tune a live lake in a [preset](/docs/reference/api#ogygiavite-presets):
+- **`maxAge`**: how long the remembered HTML stays fresh before expiring. Pass a duration string like `'10m'`. Note that a bare number here is treated as milliseconds (unlike a server island's `maxAge`, which is in seconds).
+- **`onExpire`**: what happens when an expired lake remounts. `'fetch'` (the default when revalidation is on) fetches fresh HTML, while `'empty'` mounts empty. When revalidation is disabled, the default is `'empty'`, and setting `'fetch'` fails the build ([`region_import_invalid`](/e/region_import_invalid)).
+- **`revalidate`**: sets the revalidation schedule when the preset doesn't specify `wake` (if both are present, `wake` wins). Pass `false` without `wake` to disable revalidation altogether.
 
-- *`maxAge`*: how old the remembered HTML may get before it counts as expired. Use a duration string (`'10m'`). A bare number here means milliseconds, unlike a server island's `maxAge`, which is seconds.
-- *`onExpire`*: what an expired lake does when it mounts again. `'fetch'` (the default for a live lake) fetches fresh HTML; `'empty'` mounts empty. With revalidation off, the default is `'empty'`, and `'fetch'` fails the build ([`region_import_invalid`](/e/region_import_invalid)).
-- *`revalidate`*: the revalidation schedule, used only when the preset sets no `wake` (a `wake` always wins). Use `false`, with no `wake`, to turn revalidation off.
+If you omit both `wake` and `revalidate`, a live lake revalidates on `'load'`. Without `maxAge`, its remembered HTML never expires.
 
-With neither `wake` nor `revalidate`, a live lake revalidates on `'load'`. With no `maxAge`, its remembered HTML never expires.
+Because a live lake's props have to be serialized for the server endpoint, `bind:` directives, event attributes, function props, and children between its tags are all disallowed and fail the build ([`region_import_invalid`](/e/region_import_invalid)).
 
-A live lake's props are serialized for the endpoint, so `bind:`, an event attribute or a function prop on it fails the build ([`region_import_invalid`](/e/region_import_invalid)). So do children between its tags.
+A live lake also needs a parent island to trigger remounts. Putting one at the top level of a regular page means it has no host island to revalidate it, which logs a dev warning ([`live_region_no_host`](/e/live_region_no_host)). Finally, `render: 'live'` only works in `.svelte` files and isn't allowed in `.ts` modules ([`held_render_live`](/e/held_render_live)).
 
-A live lake needs an island around it, because it refreshes when that island mounts it. A live lake at the top of a page has no host, so on normal pages it never revalidates, and dev warns ([`live_region_no_host`](/e/live_region_no_host)). `render: 'live'` is for `.svelte` files; a `.ts` module can't take it ([`held_render_live`](/e/held_render_live)).
+Don't confuse a live lake with a live region: if you want the server to push updated HTML whenever data changes via `query.live`, see [Live regions](/docs/regions/live-regions#live-regions).
 
-A live lake isn't a live region. For HTML that the server sends again as data changes, a held region over `query.live`, see [live regions](/docs/regions/live-regions#live-regions) instead.
+In this example, `Sidebar` is a `wake: 'load'` island containing `Prices` as a live lake. Whenever the user toggles the panel open again, it shows the last prices immediately and refreshes them once the browser is idle:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -147,14 +147,14 @@ export default defineConfig({
 
 ## Site chrome on Kit pages {#on-a-kit-page}
 
-A lake also works at the top of a layout, as site chrome, and it keeps working on pages Kit hydrates. Mark the header's import with `wake: 'none'`:
+Lakes are also great at the top of a layout for shared site chrome, because they keep working even on `csr = true` pages that SvelteKit hydrates. Mark your header import with `wake: 'none'`:
 
-- On a `csr = false` page, the header is plain server HTML.
-- On a `csr = true` page, Kit hydrates the document but *adopts* the lake: the server element stays exactly as it was, and the header's code ships in no bundle, not even Kit's.
+- On a `csr = false` route, the header is just plain server HTML.
+- On a `csr = true` route, SvelteKit hydrates the page around the lake and adopts its server DOM as-is, without shipping any of the header's component code in SvelteKit's bundle.
 
-Everything inside the lake stays on ogygia's runtime on both kinds of page. A [server island](/docs/regions/server-islands) inside the header (an account menu, a cart count) still fetches, and a `wake: 'interaction'` search box inside it still wakes on the first click. Kit never hydrates inside a lake.
+Anything nested inside that lake stays managed by ogygia on both kinds of routes. A [server island](/docs/regions/server-islands) inside the header (like an account menu or cart count) still fetches normally, and a `wake: 'interaction'` search box still wakes on first click. SvelteKit never hydrates inside a lake.
 
-That gives a site header its usual shape: static markup for the menu, holes for the personal parts, and one small island for search. Anonymous visitors download none of the header's code, and the same header works on the few pages that need `csr = true`.
+This lets you build one shared site header with static navigation links, deferred personalized slots, and a lazy search island, shipping zero header JS to anonymous visitors while working consistently across both static and `csr = true` routes:
 
 ```svelte title=src/routes/+layout.svelte
 <script>
@@ -188,16 +188,16 @@ That gives a site header its usual shape: static markup for the menu, holes for 
 
 ## Server HTML
 
-A lake is server HTML, so it needs a server render to adopt. If Kit mounts a lake fresh during a client-side navigation, there's no HTML for it. ogygia restores it when the document rendered it before; otherwise it stays empty, and dev warns ([`lake_mounted_without_html`](/e/lake_mounted_without_html)).
+Because a lake has no client code, it always needs server-rendered HTML to adopt. If SvelteKit mounts a brand-new lake during a client-side navigation where the server never rendered it, ogygia will restore a previously rendered copy if one exists; otherwise the lake stays empty and dev mode logs a warning ([`lake_mounted_without_html`](/e/lake_mounted_without_html)).
 
-So keep chrome lakes in a layout that stays across navigations, or serve those routes with `csr = false`. To refresh a lake's content after something changes on the server, such as a saved language, render it as a held region instead: see [Refresh a site header](/docs/regions/live-regions#refresh-a-header).
+To avoid that, keep chrome lakes in a shared layout that persists across navigations, or serve those routes with `csr = false`. If you need to refresh a header after a server-side change (like switching languages), render it as a held region instead (see [Header refresh](/docs/regions/live-regions#refresh-a-header)).
 
-After an SPA navigation with ogygia's router, a lake inside kept layout chrome settles again, so the islands inside it can wake. See [SPA router](/docs/app/spa-router#keep).
+During SPA navigations with ogygia's router, a lake inside preserved layout chrome settles again automatically so any islands inside it can wake as expected (see [SPA router](/docs/app/spa-router#keep)).
 
 ## Do and don't
 
-- *Do* put the heaviest static content inside an island (prose, charts, code) in a lake.
-- *Do* use `render: 'live'`, inside an island, when a lake's HTML has to refresh.
-- *Do* mark a header `wake: 'none'` in a layout to keep it static on `csr = true` pages too.
-- *Don't* put interactive UI in a lake directly. Nest a [client island](/docs/regions/client-islands) inside it.
-- *Don't* mark static markup that isn't inside an island. It ships no code without a mark.
+- **Do** wrap heavy static subtrees inside an island (prose, charts, syntax-highlighted code) in a lake.
+- **Do** use `render: 'live'` inside an island when a lake needs to refresh its HTML on remount.
+- **Do** mark a shared layout header with `wake: 'none'` so it stays static on `csr = true` pages too.
+- **Don't** put interactive logic directly inside a lake; nest a [client island](/docs/regions/client-islands) inside it instead.
+- **Don't** mark static markup that isn't inside an island or shared layout chrome, since it already ships zero JS on `csr = false` routes.

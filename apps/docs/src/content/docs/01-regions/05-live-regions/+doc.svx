@@ -1,17 +1,17 @@
 ---
 title: Live regions
-summary: Send a held region again when the data behind it changes. Stream new versions with query.live, repaint from a command's own response, keep the newest answer with a version, and refresh a site header without a navigation.
+summary: Push fresh HTML to an already-mounted held region when its data changes, using query.live streams, command responses, version ordering, or on-demand header refreshes.
 related:
   - regions/held-regions
   - data-state/remote-functions
   - regions/lakes
 ---
 
-A [held region](/docs/regions/held-regions) is a value, so the server can send it again. This page covers the ways a region already on the page gets new HTML: a `query.live` that sends it on every change, a `command` that sends it back with its answer, and a `query` you refresh. Each one repaints the region in place, so the islands inside it keep their state.
+Because a [held region](/docs/regions/held-regions) is just a value, the server can send updated versions of it whenever the underlying data changes. This page covers three ways to refresh a region already on screen: streaming updates over `query.live`, returning an updated region from a `command`, and refreshing a `query` on demand. Every approach updates the region in place so any islands inside it keep their client state.
 
-Two names sound alike here. A *live region* is a held region that a `query.live` sends again and again, covered below. A *live lake* is a lake marked `render: 'live'`, which fetches fresh HTML when its island mounts it again; [Lakes](/docs/regions/lakes#live) covers that one.
+Quick naming note: a *live region* (covered here) is a held region pushed repeatedly by `query.live`. A *live lake* (`render: 'live'`) is a lake inside an island that refetches fresh HTML whenever its parent remounts it; see [Lakes](/docs/regions/lakes#live) for that one.
 
-The smallest case is a `query.live` that yields a region each time the data changes:
+Here's the simplest case, a `query.live` generator that yields a fresh region every time stats change:
 
 ```ts title=src/lib/stats.remote.ts
 import { query } from '$app/server';
@@ -33,11 +33,11 @@ export const stats = query.live(
 
 ## Streaming with query.live {#live-regions}
 
-A `query.live` can send a held region again and again. `yield` a region on each tick, as in the example above, and its rendered HTML rides the live connection you already have, with no fetch per tick.
+A `query.live` stream can yield held regions continuously. Each `yield` sends the newly rendered HTML over the existing live connection without triggering an extra HTTP fetch per update.
 
-`<Region of={…current}>` shows the first tick, then follows. A region with no schedule (`region: 'raw'`) *morphs* in place on each tick, so focus and typed text survive. An interactive one *stays alive*: its new props are pushed into the mounted island, and its own state stays. Either way, one spot on the page shows the latest tick. For a growing feed, collect the ticks into an array yourself.
+Pass the stream's `.current` value to `<Region of={…} />`. If the region is static (`region: 'raw'`), ogygia *morphs* the new HTML in place on every tick so focus and form input survive intact. If the region is interactive, the mounted island *stays alive*: its new props are pushed in while its internal state stays untouched. Either way, that slot always displays the latest update (if you want an append-only feed, collect the yielded regions into an array yourself).
 
-The live connection runs in the browser, so `Stats` has to be an island. The page marks its import `wake`.
+Because the live connection runs in the browser, the component consuming `stats(id).current` needs to be a client island marked with `wake`:
 
 ```svelte title=src/lib/Stats.svelte
 <script>
@@ -61,13 +61,13 @@ The live connection runs in the browser, so `Stats` has to be an island. The pag
 
 ## Command repaints {#repaint-after-command}
 
-A `command` that returns a held region sends the re-rendered HTML in its own response. Any `<Region>` on the page that shows the same region updates from it, with no follow-up fetch. One round trip changes the data and repaints.
+When a `command` returns a held region, the re-rendered HTML rides back in the command's own response. Any `<Region>` on the page displaying that same region updates immediately with no follow-up request, letting you mutate data and repaint the UI in a single round trip.
 
-"The same region" means the same component with the same props, because that pair is the region's address. So keep the props to what names the thing (an id, or nothing at all) and let the component read the data when it renders. If the props carried the count itself, the command's region would have new props, so it would be a different region and nothing on the page would match it.
+Matching "the same region" is based on the component and its props, since that pair forms the region's identity. Keep the props focused on what identifies the item (an ID, or an empty object `{}`) and read the actual data inside the component when it renders. If you passed the count itself as a prop, the command's returned region would have different props and wouldn't match the `<Region>` on screen.
 
-In the example, `badge` and `bump` both return `region(Badge, {})`. `BadgePanel` is an island, because its button runs in the browser. It places the query's region and calls the command, and the badge repaints from the command's answer. The demo below does the same thing.
+In the example below, both `badge` and `bump` return `region(Badge, {})`. `BadgePanel` is an island (since its button runs in the browser) that renders the query's region and triggers the command, repainting the badge directly from the command's response. Try it in the live demo below.
 
-`Badge` reads the count from `$lib/badge-count`, not `$lib/server`. A `region: 'raw'` component is still built into a client chunk (loaded only if a `region()` call gives it a `wake`), so Kit refuses a `$lib/server` import in it.
+Note that `Badge` reads from `$lib/badge-count` rather than `$lib/server`. Because a `region: 'raw'` component is still compiled into a client chunk (in case a `region()` call later attaches a `wake` schedule to it), SvelteKit doesn't allow `$lib/server` imports inside it.
 
 <script>
   import SingleFlightDemo from './SingleFlightDemo.svelte' with { wake: 'load' };
@@ -125,15 +125,15 @@ export const addOne = () => count++;
 <BadgePanel />
 ```
 
-### Order answers with a version {#version}
+### Order responses with a version {#version}
 
-Two commands that return the same region can answer in either order. The browser can't tell which answer has newer data, so by default the last one to arrive stays on screen, even if it was rendered from older data. Pass the data's version as the third argument of `region()`, as `{ version }`, and the browser keeps the newest data instead:
+If two commands targeting the same region overlap in flight, their responses can arrive out of order. Without extra context, the browser keeps whichever response arrived last, even if it was rendered from stale data. Passing `{ version }` as the third argument to `region()` lets the browser keep only the newest data:
 
-- An answer older than the one on screen is dropped. In dev, ogygia says so ([`region_answer_older`](/e/region_answer_older)).
-- Equal versions, or an answer without a version, fall back to arrival order.
-- The version must go up whenever the data changes: a row's update time, or a counter. A `Date`, a number or a date string works. Anything `Date.parse()` can't read throws [`region_version_invalid`](/e/region_version_invalid).
-- Only a held region on the page is ordered this way. An inline region has nothing on screen to compare against.
-- The third argument is either a [schedule function](/docs/regions/held-regions#schedule) or `{ version }`, not both.
+- Any response older than what's already on screen is ignored, and dev mode logs a notice ([`region_answer_older`](/e/region_answer_older)).
+- Responses with equal versions, or without a version, fall back to arrival order.
+- Use a monotonically increasing value whenever the record changes, such as an `updatedAt` timestamp or revision counter. `Date` instances, numbers, and ISO date strings all work; anything `Date.parse()` can't parse throws [`region_version_invalid`](/e/region_version_invalid).
+- Versioning only applies to held regions updated on the page (inline regions have nothing on screen to compare against).
+- The third argument accepts either a [schedule function](/docs/regions/held-regions#schedule) or `{ version }`, not both.
 
 ```ts title=src/lib/rename.remote.ts
 import { command } from '$app/server';
@@ -157,21 +157,21 @@ export const rename = command(
 
 ## Header refresh {#refresh-a-header}
 
-A site header is often a [lake](/docs/regions/lakes): static markup with islands and holes inside. When something it's rendered from changes without a navigation (a saved language, a sign-in), render the header as a held region from a `query`, and refresh that query from a `command`. The refreshed header rides the command's response.
+A site header is often static markup with interactive islands and server islands tucked inside (like a [lake](/docs/regions/lakes)). When something the header depends on changes without a page navigation, such as switching languages or signing in, render the header as a held region from a `query` and call `.refresh()` on it from a `command`. The freshly rendered header rides back on the command's response.
 
-What happens on the refresh:
+Here's what happens during that refresh:
 
-- *The header renders for the page it's on.* The command's request has no page, but the region's components still read the calling page's `page.url`, `page.route`, `page.params` and `page.data`. ogygia looks that page up through Kit's own data request, with the visitor's cookies, after the command's change. A server island fetched on its own gets the same treatment.
-- *It morphs in place.* The header element stays, and so does every island inside it, with its state. An island that reads `page.data` shows the new values.
-- *A hole inside refetches only when its answer can change.* When the locale changed, it fetches its new answer and keeps the current one on screen until then.
+- **It renders in the context of the current page.** Even though the command request isn't a page request, components inside the header can still read the calling page's `page.url`, `page.route`, `page.params`, and `page.data`. ogygia resolves that page through SvelteKit's data endpoint using the visitor's updated cookies after the command runs (standalone server islands get the same treatment).
+- **It morphs cleanly in place.** The header DOM stays mounted, and every island inside it keeps its state while seeing the updated `page.data`.
+- **Nested server islands only refetch when needed.** If a locale change affects a nested hole, it fetches fresh HTML and keeps its previous content visible until the new markup arrives.
 
-Keep these in mind:
+A few practical details to keep in mind:
 
-- *Place the region in an island.* The command is called in the browser, so the `<Region>` and the buttons that call the command go in an island, placed from the layout with `wake: 'load'`. A `csr = false` layout's own script never runs in the browser.
-- *Put the region's remote in its own module.* The header's tree may import remotes, and the remote module imports the header. A component inside the header that triggers the refresh can't import the command without an import cycle, so dispatch a DOM event and call the command in the island that places the `<Region>`.
-- *On a `csr = true` page, Kit owns `page.data`.* Call `await invalidateAll()` first, then refresh the region, so the islands inside read the same values the header rendered with. In dev, ogygia warns when they differ ([`region_newer_page_data`](/e/region_newer_page_data)).
-- *Only server loads count.* A key from a universal load (`+page.ts`, `+layout.ts`) exists only inside a full page render. In dev, a region that reads one names it ([`outside_page_data_key`](/e/outside_page_data_key)).
-- *`locals` set by a load aren't part of the page.* The command's request never runs the layout's load, so set what the header reads from `locals` in the remote function too.
+- **Mount `<Region>` inside an island.** Since the command runs in the browser, both `<Region>` and the controls calling the command belong in a client island mounted in your layout with `wake: 'load'`. A `csr = false` layout's own script never runs on the client.
+- **Keep the remote in its own module.** Because the remote module imports `Header`, a child component inside `Header` shouldn't import that command directly (which would create a circular import). Dispatch a DOM event from the child and invoke the command in the host island instead.
+- **Sync `page.data` on `csr = true` routes.** On standard SvelteKit routes, SvelteKit owns `page.data`, so call `await invalidateAll()` before refreshing the region to keep inner islands in sync. Dev mode warns if they drift out of sync ([`region_newer_page_data`](/e/region_newer_page_data)).
+- **Server loads only.** Keys returned by universal loads (`+page.ts`, `+layout.ts`) only exist during full page renders; dev mode warns if a refreshed region reads one ([`outside_page_data_key`](/e/outside_page_data_key)).
+- **Populate `locals` in the remote if needed.** Because the command doesn't run layout `load` functions, make sure any `locals` properties your header expects are also set during the remote request.
 
 ```ts title=src/lib/header.remote.ts
 import { command, getRequestEvent, query } from '$app/server';
