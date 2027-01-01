@@ -255,7 +255,7 @@ export function close(): void {
 	vi.useRealTimers();
 }
 
-const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 const PEER_PUB = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 const PEER_PRIV = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 

@@ -431,7 +431,7 @@ with it; `internal/formal/test/rig-table.test.ts` fails while it holds any other
 | StoredAssignment  | `packages/flags/test/formal-stored-assignment.test.ts`            | 2 modules, 1 stored entry, a rotation and a revision       | 1840   | 4764  | 12996  | 4289  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                          | 1448   | 3582  | 6918   | 3273  |
 | RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                        | 3476   | 6851  | 12571  | 5305  |
-| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks               | 343    | 1405  | 3204   | 1940  |
+| SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks               | 159    | 369   | 790    | 385   |
 | PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST           | 1612   | 6805  | 23616  | 11827 |
 | ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                           | 741    | 1937  | 5496   | 1437  |
 | DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                         | 893    | 1445  | 2115   | 550   |
@@ -971,10 +971,9 @@ The federation's rig, SignedHop, runs in Node, in the federation's own tests: th
 (`hop.ts`). The receiver's clock is the fake `Date`, a millisecond a tick, and its `skewMs` is the
 design's `Skew`. A sign is `sign_headers` with the clock set to the call's signing time, by the
 listed key for the receiver's audience; a delivery is `verify_signed_request` on the call's headers,
-all of them, only the token or only the older headers: as signed, its first signature changed, or
-a signed field changed with every signature kept, once for each field (the claims in `x-og-user`,
-the path, the method), so a field left out of either form's signed data is accepted where the
-design refuses. A foreign delivery is a call signed on the spot by a key the receiver does not
+carrying its capability token: as signed, its signature changed, or a signed field changed with the
+signature kept, once for each field (the claims in `x-og-user`, the path, the method), so a field
+left out of the signed data is accepted where the design refuses. A foreign delivery is a call signed on the spot by a key the receiver does not
 list, or by the listed key for another app. The rig compares whether the code accepted each, and
 whether it said `federation_replay_full`, with the design's `last`, and that a call the code takes
 into its memory is kept until the tick the design's new entry ends. A request is `peer_fetch` to a
@@ -993,7 +992,7 @@ starts. The rig's own walks reach tick 2, where a call signed at 0 is one tick p
 heap's order is walked at a memory of 2 (`pops_latest`, two calls that end at different ticks) and
 a call signed ahead at 3 ticks (`until_from_clock`). A walk ends only after two deliveries
 (`rests`), so a memory that forgot a call is seen when the call comes again. Its walks, its forks
-and its walks told apart are about 31,000 steps, 5 s in all, so the one test file runs them in the
+and its walks told apart are about 7,000 steps, 4 s in all, so the one test file runs them in the
 federation's `check` on every pull request, and that `check` reads the formal area
 (`packages/federation/turbo.json`).
 
@@ -2306,23 +2305,23 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
 - **SignedHop** (`designs/SignedHop.tla`, from the federation docs' Keys and signing page, the
   machine README's one-use keys, and the federation changelog of #2358 and #2374): signed calls
   between apps and the replay memory that checks them, and a signed request to a peer. A caller
-  signs calls by a key the receiver lists for its own audience, in step with the receiver's clock
-  or ahead of it past the window; a call is delivered (or captured and sent again) with its token
-  and its older headers, or with only one of them, as signed, its first signature changed, or a
-  field the signature covers changed (the claims, the path or the method) with the signature
-  kept; a call by a key the receiver does not list, or for another app, is delivered fresh; time
-  passes a tick at a time; the app's request to a peer is answered with a document or a redirect.
-  It says a delivery is accepted only when a listed key signed it for this app, unchanged, inside
-  its window, a bad token never saved by the older headers (`Authentic`), a call is accepted at
-  most once, in either form, its memory kept until the window of its signed time ends and no live
-  call let go early (`OnceEach`), a good new call is refused for the memory exactly when as many
-  calls as it holds are still inside their window, so a full memory forgets no live call and an
-  expired one makes room (`RefusedWhenFull`), a call refused for a full memory has been said with
-  `federation_replay_full` (`FullSaid`), a signed request reaches only its peer (`OnlyThePeer`)
-  and a redirect fails it, while the peer's own answer is read (`RedirectFails`). It is checked at
-  3 calls, 3 deliveries, a memory of 2 and 4 ticks (2·`Skew`+2, so a call signed ahead reaches the
-  end of its memory): 135,169 states, about 2 minutes with its planted bugs. A foreign call and the
-  request to a peer share nothing with the memory or the clock, so each is taken only first. It
+  signs calls by an ML-DSA-65 key the receiver lists for its own audience, in step with the
+  receiver's clock or ahead of it past the window; a call is delivered (or captured and sent again)
+  with its `x-og-cap` token, as signed, its signature changed, or a field the signature covers
+  changed (the claims, the path or the method) with the signature kept; a call by a key the
+  receiver does not list, or for another app, is delivered fresh; time passes a tick at a time;
+  the app's request to a peer is answered with a document or a redirect. It says a delivery is
+  accepted only when a listed key signed it for this app, unchanged, inside its window
+  (`Authentic`), a call is accepted at most once, its memory kept until the window of its signed
+  time ends and no live call let go early (`OnceEach`), a good new call is refused for the memory
+  exactly when as many calls as it holds are still inside their window, so a full memory forgets no
+  live call and an expired one makes room (`RefusedWhenFull`), a call refused for a full memory has
+  been said with `federation_replay_full` (`FullSaid`), a signed request reaches only its peer
+  (`OnlyThePeer`) and a redirect fails it, while the peer's own answer is read (`RedirectFails`).
+  It is checked at 3 calls, 3 deliveries, a memory of 2 and 4 ticks (2·`Skew`+2, so a call signed
+  ahead reaches the end of its memory): 49,969 states, about 30 seconds with its planted bugs. A
+  foreign call and the request to a peer share nothing with the memory or the clock, so each is
+  taken only first. It
   owes nothing: every step is a caller's, a delivery's, the clock's or the app's. Its rig walks the
   real code (above) and found no difference from main. It does not say yet: a delivery to another
   instance of the app with the same audience (the memory is per process, so there the window alone

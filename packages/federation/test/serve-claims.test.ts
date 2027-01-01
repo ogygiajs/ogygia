@@ -22,7 +22,7 @@ afterEach(() => {
 	reset_deploy_thaw_for_tests();
 });
 
-const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 const pub = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 const priv = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 

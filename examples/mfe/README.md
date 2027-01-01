@@ -18,7 +18,7 @@ wire is language-agnostic), `chaos/` (a latency/failure proxy for the reliabilit
 ```sh
 pnpm install                       # at the REPO root (these apps are workspace members)
 pnpm build:lib
-node gen-keys.ts && source keys.env    # in examples/mfe — mints one Ed25519 pair PER app (gitignored)
+node gen-keys.ts && source keys.env    # in examples/mfe — mints one ML-DSA-65 pair PER app (gitignored)
 # (general apps: `mintKeys(name).env` from @ogygia/federation/tools is one pair as env lines — same format)
 # three terminals (source keys.env in each — every app gets ALL publics + all origins + its own signing key):
 cd dash  && ORIGIN=http://localhost:5191 pnpm dev --port 5191
@@ -64,7 +64,7 @@ not serve: that widget's place shows its boundary card, and the rest of the page
 
 - Foreign islands hydrate through the PRODUCER's `__og_hydrate` (closed over its own svelte core) —
   one scheduler per page, N svelte cores per N builds, no split-brain hydration.
-- Claims are signature-bound: forging identity means forging Ed25519. They ride a Symbol on the
+- Claims are signature-bound: forging identity means forging ML-DSA-65. They ride a Symbol on the
   forwarded Request in-process, so the MFE's standalone front door can never smuggle identity.
 - A deferred remote region's hole URL is a shell-signed capability — the browser chooses nothing,
   so there is no open proxy and no allowlist to maintain.

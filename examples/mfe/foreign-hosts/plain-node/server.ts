@@ -5,26 +5,28 @@
  * Run: node server.ts   (cms on :5192, serves on :5186)
  */
 import http from 'node:http';
-import { createPrivateKey, createHash, randomBytes, sign as ed_sign } from 'node:crypto';
+import { createPrivateKey, createHash, randomBytes, sign } from 'node:crypto';
 
 const PRIV = process.env.SHELL_SIGNING_KEY;
-// The v2 signed message: ts.METHOD.pathq.bhash.claims.audience.nonce (audience = the target host,
-// claims empty here). Signs AS the shell — the cms trusts SHELL_PUBLIC_KEY as a peer.
-const sign_headers = (method, url, body) => {
+// The signed call: one `x-og-cap` capability token, an ML-DSA-65 signature over the length-prefixed
+// message (audience = the target host; claims empty here). Signs AS the shell — the cms trusts
+// SHELL_PUBLIC_KEY as a peer.
+const lp = (s) => `${s.length}:${s}`;
+const sign_headers = (method, url, body, claims) => {
 	if (!PRIV) return {};
 	const key = createPrivateKey({ key: Buffer.from(PRIV, 'base64'), format: 'der', type: 'pkcs8' });
-	const ts = String(Date.now());
-	const nonce = randomBytes(8).toString('hex');
 	const bhash = createHash('sha256')
 		.update(body ?? new Uint8Array(0))
 		.digest('base64');
-	const payload = Buffer.from(
-		`${ts}.${method.toUpperCase()}.${url.pathname + url.search}.${bhash}..${url.host}.${nonce}`
-	);
+	const exp = Date.now() + 1;
+	const nonce = randomBytes(16).toString('base64url');
+	const user = claims ? Buffer.from(JSON.stringify(claims)).toString('base64') : '';
+	const fields = [method.toUpperCase(), url.pathname + url.search, bhash, user];
+	const msg = `${lp('federation.call')}|${lp('1')}|${lp(url.host)}|${lp(String(exp))}|${lp(nonce)}|4|${fields.map(lp).join('|')}`;
+	const sig = sign(null, Buffer.from(msg), key).toString('base64url');
 	return {
-		'x-og-ts': ts,
-		'x-og-n': nonce,
-		'x-og-sig': ed_sign(null, payload, key).toString('base64')
+		'x-og-cap': `v1.${exp}.${nonce}.${sig}`,
+		...(user ? { 'x-og-user': user } : {})
 	};
 };
 

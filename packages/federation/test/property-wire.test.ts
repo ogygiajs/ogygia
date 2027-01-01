@@ -9,7 +9,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { fc } from '@ogygia/config/sim';
 import { absolutize, sign_headers, verify_signed_request } from '../src/wire.ts';
 
-const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 const pub = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 const priv = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 const url = new URL('http://cms.test/og/fragment/page?path=/p');
@@ -35,53 +35,42 @@ describe('signed claims', () => {
 		);
 	});
 
-	// A call with the capability is checked by it alone (the legacy headers ride along for a peer that
-	// does not read it yet): what it covers is the capability and the claims. A call with the legacy
-	// signature alone: every one of its headers.
-	it.each([
-		['with the capability', (h: Record<string, string>) => h, ['x-og-cap', 'x-og-user']],
-		[
-			'with the legacy signature alone',
-			({ 'x-og-cap': _cap, ...legacy }: Record<string, string>) => legacy,
-			null
-		]
-	] as const)(
-		'%s: one header it covers changed in any way is refused, never a throw',
-		(_, sent, covered) => {
-			fc.assert(
-				fc.property(
-					claims,
-					fc.nat(),
-					fc.nat(),
-					fc.string({ minLength: 1, maxLength: 3 }),
-					(c, which, at, put) => {
-						const h = sent(sign_headers(priv, 'GET', url, undefined, c));
-						const names = Object.keys(h).filter(
-							(n) => covered === null || (covered as readonly string[]).includes(n)
-						);
-						const name = names[which % names.length]!;
-						const value = h[name]!;
-						const i = at % (value.length + 1);
-						const changed = value.slice(0, i) + put + value.slice(i + 1);
-						fc.pre(changed !== value);
-						const headers = new Headers();
-						for (const [k, v] of Object.entries({ ...h, [name]: changed })) {
-							try {
-								headers.set(k, v);
-							} catch {
-								fc.pre(false); // (not a value a header can carry)
-							}
+	// A call with the capability is checked by it alone: what it covers is the capability and the
+	// claims.
+	it('one header the capability covers changed in any way is refused, never a throw', () => {
+		fc.assert(
+			fc.property(
+				claims,
+				fc.nat(),
+				fc.nat(),
+				fc.string({ minLength: 1, maxLength: 3 }),
+				(c, which, at, put) => {
+					const h = sign_headers(priv, 'GET', url, undefined, c);
+					const names = Object.keys(h).filter((n) =>
+						(['x-og-cap', 'x-og-user'] as readonly string[]).includes(n)
+					);
+					const name = names[which % names.length]!;
+					const value = h[name]!;
+					const i = at % (value.length + 1);
+					const changed = value.slice(0, i) + put + value.slice(i + 1);
+					fc.pre(changed !== value);
+					const headers = new Headers();
+					for (const [k, v] of Object.entries({ ...h, [name]: changed })) {
+						try {
+							headers.set(k, v);
+						} catch {
+							fc.pre(false); // (not a value a header can carry)
 						}
-						// (a header value is trimmed: a space put at either end changes nothing)
-						fc.pre(headers.get(name) !== value);
-						const req = new Request(url, { headers });
-						expect(verify_signed_request(cfg, req, url)).toBeNull();
 					}
-				),
-				{ numRuns: 500 }
-			);
-		}
-	);
+					// (a header value is trimmed: a space put at either end changes nothing)
+					fc.pre(headers.get(name) !== value);
+					const req = new Request(url, { headers });
+					expect(verify_signed_request(cfg, req, url)).toBeNull();
+				}
+			),
+			{ numRuns: 500 }
+		);
+	});
 });
 
 const graph_open = '<script type="application/json" data-ogygia-graph>';

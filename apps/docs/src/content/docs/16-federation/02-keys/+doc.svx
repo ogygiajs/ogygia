@@ -1,13 +1,13 @@
 ---
 title: Keys and signing
-summary: Every server-to-server call is signed with the caller's Ed25519 private key and verified against the receiver's configured public keys. Signatures bind the method, path, body, visitor claims, receiving host, and timestamp, and replays within the freshness window are rejected up to a memory cap.
+summary: Every server-to-server call is signed with the caller's ML-DSA-65 private key and verified against the receiver's configured public keys. Signatures bind the method, path, body, visitor claims, receiving host, and timestamp, and replays within the freshness window are rejected up to a memory cap.
 related:
   - federation/setup
   - federation/security
   - cli/commands
 ---
 
-Every server-to-server call is signed by the calling app using an Ed25519 private key that only it holds. The receiving app lists the caller's public key and verifies the signature before doing any other work. Because it uses asymmetric keys, there is no shared secret to distribute, rotate in lockstep, or worry about leaking: a public key cannot sign requests.
+Every server-to-server call is signed by the calling app using an ML-DSA-65 private key (FIPS 204) that only it holds. The receiving app lists the caller's public key and verifies the signature before doing any other work. Because it uses asymmetric keys, there is no shared secret to distribute, rotate in lockstep, or worry about leaking: a public key cannot sign requests.
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -37,12 +37,12 @@ import { mintKeys } from '@ogygia/federation/tools';
 process.stdout.write(mintKeys(process.argv[2]).env);
 ```
 
-This prints the pair as two environment variable lines. `<NAME>_SIGNING_KEY` is the private key, which stays with this app as `federate({ key })` in your secret store. `<NAME>_PUBLIC_KEY` goes to every app this one communicates with, configured under `peers.<name>.key`. The private key is encoded as base64 PKCS#8 DER and the public key as base64 SPKI DER, so any Ed25519 key pair in those formats works as well.
+This prints the pair as two environment variable lines. `<NAME>_SIGNING_KEY` is the private key, which stays with this app as `federate({ key })` in your secret store. `<NAME>_PUBLIC_KEY` goes to every app this one communicates with, configured under `peers.<name>.key`. The private key is encoded as base64 PKCS#8 DER and the public key as base64 SPKI DER, so any ML-DSA-65 key pair in those formats works as well. ML-DSA-65 needs Node.js 24.7 or later (OpenSSL 3.5+).
 
 ```bash
 node scripts/keys.ts shell >> .env
-# SHELL_SIGNING_KEY=MC4CAQAwBQYDK2Vw…
-# SHELL_PUBLIC_KEY=MCowBQYDK2VwAyEA…
+# SHELL_SIGNING_KEY=MDQCAQAwCwYJYIZIAWUDBAMSBCKAI…
+# SHELL_PUBLIC_KEY=MIIHsjALBglghkgBZQMEAxIDggeh…
 ```
 
 Treat the signing key as a secret: keep `.env` out of git (add it to `.gitignore`), and store the key in your host's secret manager in production.
@@ -55,11 +55,11 @@ A valid signature proves that the holder of a specific private key sent this exa
 - a SHA-256 hash of the request body (the hash of an empty body for `GET` requests);
 - the visitor claims, when the call carries any ([Visitor identity](/docs/federation/identity));
 - the *audience*, meaning the host the call is intended for;
-- the signing timestamp and a fresh random nonce for every call.
+- the signing time and a fresh random nonce for every call.
 
 Modifying any of those fields invalidates the signature. Other HTTP headers are not covered. Claims are signed rather than encrypted, so anyone who can inspect the network traffic can read them; always run app-to-app traffic over TLS.
 
-Each outbound call sends the signature in two formats: as an `x-og-cap` token and as the older `x-og-ts`, `x-og-n`, and `x-og-sig` headers, sharing a single nonce between them. A receiver that understands the token verifies it directly. Both formats share the same replay cache, so replaying a request in either form is rejected within the limits described under [Replay and clocks](#replay-and-clocks). See [Non-ogygia hosts](/docs/federation/other-hosts#signing) for the exact wire format.
+Each outbound call sends its signature as a single `x-og-cap` capability token, alongside `x-og-user` when the call carries claims. The producer verifies that token, and replaying a captured request within that window is rejected within the limits described under [Replay and clocks](#replay-and-clocks). See [Non-ogygia hosts](/docs/federation/other-hosts#signing) for the exact wire format.
 
 ## Audience
 

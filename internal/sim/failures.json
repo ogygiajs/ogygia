@@ -2777,6 +2777,12 @@
 			"name": "a max that is not a whole number of 1 or more is refused with a code"
 		},
 		{
+			"site": "packages/federation/src/wire.ts > private_key > throw:0",
+			"reason": "`throw new TypeError(...)` rejects non-ML-DSA-65 private keys: proved: the throw removed turns the test red",
+			"test": "packages/federation/test/federation.test.ts",
+			"name": "Ed25519 and non-ML-DSA-65 keys are refused for signing and verification"
+		},
+		{
 			"site": "packages/federation/src/wire.ts > verify_signed_request > not-ok:0",
 			"reason": "a token that does not check for an audience is not taken: proved by hand: the check made never true turns the test red, twice",
 			"test": "packages/federation/test/federation.test.ts",
@@ -10331,7 +10337,6 @@
 		"packages/federation/src/wire.ts > configured_audience > catch:0",
 		"packages/federation/src/wire.ts > claims_of > parse:0",
 		"packages/federation/src/wire.ts > claims_of > catch:0",
-		"packages/federation/src/wire.ts > verify_signed_request > catch:0",
 		"packages/federation/src/wire.ts > pin_graph > parse:0",
 		"packages/insights/src/cpu.ts > host_of > catch:0",
 		"packages/insights/src/fp-drift.ts > props_diff > parse:0",

@@ -6,7 +6,7 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { mintKeys, probePeer, widgetStubs } from '../src/tools.ts';
 
 describe('mintKeys', () => {
-	it('mints an Ed25519 pair whose public key verifies what the signing key signs', () => {
+	it('mints an ML-DSA-65 pair whose public key verifies what the signing key signs', () => {
 		const keys = mintKeys('shell');
 		const priv = createPrivateKey({
 			key: Buffer.from(keys.signingKey, 'base64'),
@@ -18,7 +18,7 @@ describe('mintKeys', () => {
 			format: 'der',
 			type: 'spki'
 		});
-		expect(priv.asymmetricKeyType).toBe('ed25519');
+		expect(priv.asymmetricKeyType).toBe('ml-dsa-65');
 		const data = Buffer.from('a fragment request');
 		expect(verify(null, data, pub, sign(null, data, priv))).toBe(true);
 	});

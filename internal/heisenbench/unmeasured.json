@@ -1,10 +1,6 @@
 {
 	"exempt": [
 		{
-			"id": "packages/core/src/region-snippet.ts > make > thread_head > head:0~5a9bda > title:0~4eebb0",
-			"reason": "Svelte's title callback: its input is Svelte's server renderer, which does not clone; one push, constant work, once per live snippet with a title; proven in packages/core/test/region-snippet-title.test.ts (#2689)"
-		},
-		{
 			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8",
 			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
 		},
@@ -61,10 +57,6 @@
 			"reason": "browser, once per recorded hole sidecar: one innerHTML into an inert template (#2523)"
 		},
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run > then:0~61cab5",
-			"reason": "the noscript scan's load, once per page: keeps the loaded module (#2523)"
-		},
-		{
 			"id": "packages/core/src/runtime/noscript-text.ts > write_noscript_text",
 			"reason": "browser, once per parse of a noscript: the DOM writes around raw_tags and noscript_marked, which the markup bench counts (#2523)"
 		},
@@ -75,14 +67,6 @@
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > text",
 			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run > import_again:0~c17c55",
-			"reason": "the noscript scan's dynamic import, once per page that parses a noscript: a module load, no work of its own (#2523)"
-		},
-		{
-			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run",
-			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
 		},
 		{
 			"id": "packages/core/src/runtime/noscript-text.ts > find_marked",
@@ -375,10 +359,6 @@
 		{
 			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > at",
 			"reason": "config time, once per Vite config resolve: one stat of a Kit runtime file, constant work; proven in packages/compiler/test/kit-running.test.ts › a Kit 3 app running a second Kit copy fills that copy's transport, not the root's"
-		},
-		{
-			"id": "packages/core/src/server/vary-store.ts > Store > #doubt_sel",
-			"reason": "runs only on an evict the backend refused or did not finish in time: one doubt per key the selector names (one resource, or its tags or varies), each a bounded #doubt, or the store-wide doubt for a bulk evict; proven in packages/core/test/vary-store.test.ts (a refused tag clear hides only the pages that carry that tag)"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > first",
@@ -1127,10 +1107,6 @@
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_failure_uncoded > text",
 			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/browser/rules.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > #copied",
-			"reason": "browser only: one map read and one read of the Navigation API's current entry key, constant work; proven in packages/core/test/browser/router-history-copy.test.ts (#2887)"
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_parse_upgraded > details",
@@ -1927,18 +1903,6 @@
 		{
 			"id": "packages/core/src/server/shared-cache.ts > note_shared_lifetime",
 			"reason": "one WeakMap set keyed by the page Request (not cloneable), constant work; proven in packages/core/test/shared-cache.test.ts"
-		},
-		{
-			"id": "packages/core/src/messages/core.ts > WARNINGS > late_slot_missing > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/core.ts > WARNINGS > late_slot_missing > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/router/src/router.ts > routes > render_page > take",
-			"reason": "once per late-region take of a streamed page: hands the first list over once, then asks take_late_regions, constant work; test/router-stream.test.ts and the router's streamed-page tests run it"
 		},
 		{
 			"id": "packages/core/src/server/early-holes-csp.ts > with_hash > some:0~a1ce32",
@@ -2739,10 +2703,6 @@
 		{
 			"id": "packages/config/src/sim.ts > macrotask",
 			"reason": "the simulation harness (#314): test infrastructure, run only by the simulation tests"
-		},
-		{
-			"id": "packages/core/src/runtime/noscript-text.ts > unattached_closed",
-			"reason": "browser, once per page or region whose closed-mode templates hold a noscript: walks its templates and open roots for one the parse did not attach (#2545)"
 		},
 		{
 			"id": "packages/config/src/sim.ts > macrotask > Promise:0~4d72cf",
@@ -3549,34 +3509,6 @@
 			"reason": "off the restorer bench's path: only for a host that refuses a shadow root, drops one key's og-c markers from its elements, linear in the marked elements; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > holds",
-			"reason": "browser only: does the live run still hold the tick this wake started for, two field reads, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > tick_of",
-			"reason": "browser only: the live run's pending tick, one field read, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #sleep",
-			"reason": "browser only: a held region's island let go by the live program: tells the unmount and moves the wake machine to cold, constant work; proven in packages/core/test/browser/held-region-code-online-retry.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > task:0~784060 > catch:0~670aab",
-			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > defer:0~086a3d",
-			"reason": "browser only: the live visit's cleanup: tells the unmount and disposes the island when the visit ends, constant work besides the island's own dispose; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > hydrate_live:4~bb4cf7",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
-		},
-		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unsafe_attr",
 			"reason": "off the restorer bench's path (its hosts carry no attribute diff): one attribute's handler and script-URL check (is_script_url, benched in packages/core/bench/markup.bench.ts), constant work; test/browser/script-url.test.ts runs it"
 		},
@@ -3997,7 +3929,7 @@
 			"reason": "says federation_replay_full once per full streak, constant work; said in packages/federation/test/replay-memory-full.test.ts"
 		},
 		{
-			"id": "packages/federation/src/wire.ts > minter > capability:0~81c9d6 > signer > verify",
+			"id": "packages/federation/src/wire.ts > minter > capability:0~6ab177 > signer > verify",
 			"reason": "the mint side's verify stub: a minter checks nothing (the receiver brings its keys), no work"
 		},
 		{
@@ -4399,86 +4331,6 @@
 		{
 			"id": "packages/core/src/runtime/rules.ts > note_turn",
 			"reason": "browser only, dev and e2e builds: one counter per region element (DOM nodes, not cloneable); proven in packages/core/test/browser/rules.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/env-need.ts > ready",
-			"reason": "browser only, once per region that needs env as its module is imported or warmed: one URL parse and one flights get, kept per app for the document; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
-		},
-		{
-			"id": "packages/core/src/runtime/env-need.ts > own_url",
-			"reason": "browser only: one URL of a constant, once per env.js load; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
-		},
-		{
-			"id": "packages/core/src/runtime/env-need.ts > is_own",
-			"reason": "browser only: three string compares, once per env.js load; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
-		},
-		{
-			"id": "packages/core/src/runtime/env-need.ts > is_record",
-			"reason": "browser only: one typeof check, once per env.js load; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
-		},
-		{
-			"id": "packages/core/src/runtime/env-need.ts > load",
-			"reason": "browser only, once per app per document: one import of its env.js and three map sets; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-needs.ts > absolute",
-			"reason": "browser only: one cached URL resolve per need noted or asked; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-needs.ts > provide_need",
-			"reason": "browser only, once per need at boot: one map set; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-needs.ts > reset_entry_needs",
-			"reason": "a test seam: clears the map"
-		},
-		{
-			"id": "packages/core/src/runtime/kit-env.ts > env_home",
-			"reason": "browser only: one URL parse and one regex, once per env read or wait; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
-		},
-		{
-			"id": "packages/core/src/runtime/kit-env.ts > env_store",
-			"reason": "constant: one global lookup, made on the first ask"
-		},
-		{
-			"id": "packages/core/src/server/region-needs.ts > env_preload_href",
-			"reason": "constant: answers the server module's env.js URL"
-		},
-		{
-			"id": "packages/core/src/region-server.browser.ts > region_needs",
-			"reason": "constant: the browser's stand-in answers undefined"
-		},
-		{
-			"id": "packages/core/src/region-parts/island-wire.svelte.ts > IslandWire > set needs",
-			"reason": "Svelte's $derived setter, never called by ogygia"
-		},
-		{
-			"id": "packages/core/src/runtime/entry-locations.ts > import_entry_now > then:0~1f70ca",
-			"reason": "browser only: the import, once the region's needs are met; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
-		},
-		{
-			"id": "packages/core/src/runtime/env-need.ts > trustedPlainFlights:0~862bfd > keep",
-			"reason": "constant: keeps each settled env.js load for the document"
-		},
-		{
-			"id": "packages/core/src/runtime/env-need.ts > trustedPlainFlights:0~862bfd > run",
-			"reason": "browser only, once per app per document: hands the load its home; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-needs.ts > needs_met > then:0~2baffa",
-			"reason": "browser only: settles the wait once every need's loader answered; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-needs.ts > needs_met > then:0~cc1891",
-			"reason": "browser only: hands the need's loader the entry, once its chunk came; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-needs.ts > needs_met > then:1~2baffa",
-			"reason": "browser only: a loader chunk that did not come is no wait; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
-		},
-		{
-			"id": "packages/core/src/runtime/boot-link.ts > import_again:0~2bcd13",
-			"reason": "browser only: the env need's loader chunk, imported once per document where a region needs env; proven in packages/core/test/browser/kit-env-loader-lost.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > note_shown",
@@ -10578,7 +10430,7 @@
 		},
 		{
 			"id": "packages/federation/src/tools.ts > mintKeys",
-			"reason": "a script's call, once per key pair: one Ed25519 generateKeyPairSync (crypto, its cost is the OS's); proven in packages/federation/test/tools.test.ts"
+			"reason": "a script's call, once per key pair: one ML-DSA-65 generateKeyPairSync (crypto, its cost is the OS's); proven in packages/federation/test/tools.test.ts"
 		},
 		{
 			"id": "packages/federation/src/tools.ts > probePeer",
@@ -12119,10 +11971,6 @@
 		{
 			"id": "packages/core/src/runtime/import-again.ts > reload_needed > once:1~b3964f",
 			"reason": "browser only: the once-per-page reload message itself (the boot's message, a page-owned sink), constant work; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~131ecb > then:0~5c8f88",
-			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move and its owner's word on a stuck file; proven in packages/core/test/import-again.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_failed > after_refresh_failed:1~8260b4",
@@ -15667,6 +15515,158 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
 			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > make > thread_head > head:0~5a9bda > title:0~4eebb0",
+			"reason": "Svelte's title callback: its input is Svelte's server renderer, which does not clone; one push, constant work, once per live snippet with a title; proven in packages/core/test/region-snippet-title.test.ts (#2689)"
+		},
+		{
+			"id": "packages/core/src/server/vary-store.ts > Store > #doubt_sel",
+			"reason": "runs only on an evict the backend refused or did not finish in time: one doubt per key the selector names (one resource, or its tags or varies), each a bounded #doubt, or the store-wide doubt for a bulk evict; proven in packages/core/test/vary-store.test.ts (a refused tag clear hides only the pages that carry that tag)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #copied",
+			"reason": "browser only: one map read and one read of the Navigation API's current entry key, constant work; proven in packages/core/test/browser/router-history-copy.test.ts (#2887)"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > late_slot_missing > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > late_slot_missing > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/router/src/router.ts > routes > render_page > take",
+			"reason": "once per late-region take of a streamed page: hands the first list over once, then asks take_late_regions, constant work; test/router-stream.test.ts and the router's streamed-page tests run it"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > unattached_closed",
+			"reason": "browser, once per page or region whose closed-mode templates hold a noscript: walks its templates and open roots for one the parse did not attach (#2545)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > holds",
+			"reason": "browser only: does the live run still hold the tick this wake started for, two field reads, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > tick_of",
+			"reason": "browser only: the live run's pending tick, one field read, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #sleep",
+			"reason": "browser only: a held region's island let go by the live program: tells the unmount and moves the wake machine to cold, constant work; proven in packages/core/test/browser/held-region-code-online-retry.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live",
+			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > defer:0~086a3d",
+			"reason": "browser only: the live visit's cleanup: tells the unmount and disposes the island when the visit ends, constant work besides the island's own dispose; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > hydrate_live:4~bb4cf7",
+			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > ready",
+			"reason": "browser only, once per region that needs env as its module is imported or warmed: one URL parse and one flights get, kept per app for the document; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > own_url",
+			"reason": "browser only: one URL of a constant, once per env.js load; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > is_own",
+			"reason": "browser only: three string compares, once per env.js load; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > is_record",
+			"reason": "browser only: one typeof check, once per env.js load; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > load",
+			"reason": "browser only, once per app per document: one import of its env.js and three map sets; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > absolute",
+			"reason": "browser only: one cached URL resolve per need noted or asked; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > provide_need",
+			"reason": "browser only, once per need at boot: one map set; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > reset_entry_needs",
+			"reason": "a test seam: clears the map"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_home",
+			"reason": "browser only: one URL parse and one regex, once per env read or wait; browser only; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219, #2221)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_store",
+			"reason": "constant: one global lookup, made on the first ask"
+		},
+		{
+			"id": "packages/core/src/server/region-needs.ts > env_preload_href",
+			"reason": "constant: answers the server module's env.js URL"
+		},
+		{
+			"id": "packages/core/src/region-server.browser.ts > region_needs",
+			"reason": "constant: the browser's stand-in answers undefined"
+		},
+		{
+			"id": "packages/core/src/region-parts/island-wire.svelte.ts > IslandWire > set needs",
+			"reason": "Svelte's $derived setter, never called by ogygia"
+		},
+		{
+			"id": "packages/core/src/runtime/entry-locations.ts > import_entry_now > then:0~1f70ca",
+			"reason": "browser only: the import, once the region's needs are met; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > trustedPlainFlights:0~862bfd > keep",
+			"reason": "constant: keeps each settled env.js load for the document"
+		},
+		{
+			"id": "packages/core/src/runtime/env-need.ts > trustedPlainFlights:0~862bfd > run",
+			"reason": "browser only, once per app per document: hands the load its home; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > needs_met > then:0~2baffa",
+			"reason": "browser only: settles the wait once every need's loader answered; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > needs_met > then:0~cc1891",
+			"reason": "browser only: hands the need's loader the entry, once its chunk came; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-needs.ts > needs_met > then:1~2baffa",
+			"reason": "browser only: a loader chunk that did not come is no wait; proven in packages/core/test/browser/kit-env-needs.test.ts (#2219)"
+		},
+		{
+			"id": "packages/core/src/runtime/boot-link.ts > import_again:0~2bcd13",
+			"reason": "browser only: the env need's loader chunk, imported once per document where a region needs env; proven in packages/core/test/browser/kit-env-loader-lost.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run > then:0~61cab5",
+			"reason": "the noscript scan's load, once per page: keeps the loaded module (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run > import_again:0~c17c55",
+			"reason": "the noscript scan's dynamic import, once per page that parses a noscript: a module load, no work of its own (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run",
+			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > task:0~784060 > catch:0~670aab",
+			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~131ecb > then:0~5c8f88",
+			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move and its owner's word on a stuck file; proven in packages/core/test/import-again.test.ts"
 		}
 	]
 }

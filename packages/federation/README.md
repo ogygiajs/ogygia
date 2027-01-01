@@ -1,6 +1,6 @@
 # @ogygia/federation
 
-Fragment federation for [ogygia](https://ogygiajs.dev). Independent SvelteKit + ogygia apps combine into one page over HTTP, at render time. A peer's routes and widgets are region values you render with `<Region>`, and a whole app mounts under shell chrome. Every hop is Ed25519-signed, and a publish on one team thaws the frozen pages of every team that baked its fragments.
+Fragment federation for [ogygia](https://ogygiajs.dev). Independent SvelteKit + ogygia apps combine into one page over HTTP, at render time. A peer's routes and widgets are region values you render with `<Region>`, and a whole app mounts under shell chrome. Every hop is ML-DSA-65-signed, and a publish on one team thaws the frozen pages of every team that baked its fragments.
 
 Experimental: the API can still change.
 
