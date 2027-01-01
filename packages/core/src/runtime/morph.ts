@@ -1,6 +1,4 @@
-import { warn } from '../messages/core.ts';
-import { closed_root_lost } from './closed-roots.ts';
-import { page_hook } from '../page-globals.ts';
+import { copy_node } from './shadow-copy.ts';
 import {
 	attributes_writer,
 	is_declared_foreign,
@@ -775,33 +773,7 @@ function sync_form_props(from: Element, to: Element): void {
 }
 
 function clone(node: Node): Node {
-	const copy = owner_document(node).importNode(node, true);
-	return node.nodeType === ELEMENT ? carry_shadows_under(node as Element, copy as Element) : copy;
-}
-
-function carry_shadows_under(src: Element, dst: Element): Element {
-	if (import.meta.env.DEV && closed_root_lost(src))
-		warn('closed_shadow_root_lost', { element: `<${src.localName}>` });
-	const root = src.shadowRoot;
-	if (root && root.mode === 'open' && !dst.shadowRoot)
-		dst = page_hook('__og_carry')?.(root, dst, clone) ?? carry_shadows(root, dst);
-	for (
-		let s = src.firstElementChild, d = dst.firstElementChild;
-		s && d;
-		s = s.nextElementSibling, d = d.nextElementSibling
-	)
-		d = carry_shadows_under(s, d);
-	return dst;
-}
-
-function carry_shadows(root: ShadowRoot, dst: Element): Element {
-	const copy = dst.attachShadow({ mode: 'open', delegatesFocus: root.delegatesFocus });
-	for (const c of Array.from(root.childNodes)) copy.appendChild(clone(c));
-	try {
-		if (root.adoptedStyleSheets.length) copy.adoptedStyleSheets = [...root.adoptedStyleSheets];
-		// oxlint-disable-next-line ogygia/no-silent-failures -- sheets made for another document; a restored root's come from the restorer's own copy (__og_carry)
-	} catch {}
-	return dst;
+	return copy_node(node, true);
 }
 
 function owner_document(node: Node): Document {
