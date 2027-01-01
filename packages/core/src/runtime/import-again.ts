@@ -213,16 +213,8 @@ function status_of(entries: readonly PerformanceEntry[]): number | null {
 	return status;
 }
 
-/** The status read's own code (./status-told.ts), a lazy chunk like any other: a download of it that
- *  failed is asked for again under a fresh URL, as every lazy chunk's is. A plain `import()` kept it
- *  failed for the page: every later read told nothing, and a stuck loader never said so (#3275).
- *  Made on first use, so a page that never reads a status hears no downloads for it. */
 let status_read: (() => Promise<typeof import('./status-told.ts')>) | null = null;
 
-/** The status `landed` (a retry's timing) says, asked of the server when the timing has none
- *  (WebKit's 0). `asker` is the loader whose retry is judged: the status read's own retry is read by
- *  its timing alone, as asking it of itself would wait on its own verdict; it imports nothing, so no
- *  dependency can leave it stuck, and it is asked for again. */
 function status_told(
 	url: string,
 	landed: number | null,
