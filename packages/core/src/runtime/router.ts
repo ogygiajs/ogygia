@@ -275,7 +275,8 @@ export class RouterHistory {
 	/** The entry of the page on screen, at the address bar's address while the browser is on it
 	 *  (test/browser/router-history-address.test.ts). */
 	get current(): HistoryEntry {
-		if (typeof (history.state as { ogygia?: unknown } | null)?.ogygia !== 'string') {
+		const named_id = (history.state as { ogygia?: unknown } | null)?.ogygia;
+		if (typeof named_id !== 'string' || this.#copied(named_id)) {
 			const known = this.#keyed();
 			const entry = this.adopt(new URL(location.href));
 			if (!known) return this.#settle(entry);
@@ -295,8 +296,17 @@ export class RouterHistory {
 	 *  (no id: an entry the browser or the app made). */
 	find(state: unknown): HistoryEntry | 'foreign' | null {
 		const id = (state as { ogygia?: unknown } | null)?.ogygia;
-		if (typeof id !== 'string') return null;
+		if (typeof id !== 'string' || this.#copied(id)) return null;
 		return this.#entries.get(id) ?? (id.startsWith(`${this.#doc}.`) ? null : 'foreign');
+	}
+
+	/** Whether the browser is on a copy of the entry `id` names: an entry the app pushed with the
+	 *  router's state copied into it, which the browser keys apart from the router's own. Where the
+	 *  browser keys no entry, a copied state is its source's bytes, and the copy is not told apart. */
+	#copied(id: string): boolean {
+		const key = this.#entries.get(id)?.key;
+		const now = browser_key();
+		return key !== undefined && now !== undefined && key !== now;
 	}
 
 	/**
