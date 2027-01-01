@@ -236,6 +236,24 @@ describe('the pool', () => {
 		await second;
 	});
 
+	it('files a run whose worker ended with the watchdog’s code before its hang report came as hung, never as a crash (#2263)', async () => {
+		const { pool: p, made } = pool(1);
+		const first = run(p, 1);
+		made[0].die(3, null);
+		const { result } = await first;
+		expect(result.broken.map((b) => b.oracle)).toEqual(['hung']);
+		expect(result.broken[0].detail).not.toContain('exited (3)');
+		expect(p.died_between).toEqual([]);
+	});
+
+	it('files a worker that died running a seed as a worker’s death, which no seeded test can show (#2263)', async () => {
+		const { pool: p, made } = pool(1);
+		const first = run(p, 1);
+		made[0].die(1, null, '[sim-worker-died] TypeError: boom');
+		const { result } = await first;
+		expect(result.broken.map((b) => b.oracle)).toEqual(['worker_death']);
+	});
+
 	it('takes no answer from a worker after its exit (its seed already went to a fresh worker)', async () => {
 		const { pool: p, made } = pool(1);
 		vi.spyOn(console, 'error').mockImplementation(() => {});

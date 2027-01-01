@@ -455,9 +455,13 @@ function file(groups: Map<string, Finding[]>): Filed[] {
  *  ever go red for one. */
 const BATCH_ORACLES: ReadonlySet<string> = new Set(['heap', 'idle_crash']);
 
+/** A worker that died running a seed (a throw that ended its process, a kill): the seed run alone in
+ *  a test kills no worker, so its test would pass on day one and prove nothing (#2263). */
+const WORKER_DEATH = 'worker_death';
+
 /** Whether a finding is filed with a seeded test on a branch of its own (test/ci.test.ts). */
 export function seeded_test(f: Pick<Finding, 'oracle'>): boolean {
-	return !BATCH_ORACLES.has(f.oracle);
+	return !BATCH_ORACLES.has(f.oracle) && f.oracle !== WORKER_DEATH;
 }
 
 /** A new finding's issue: what the oracle said, where it was seen, and for one seed its replay,
@@ -477,6 +481,13 @@ export function issue_body(
 		'```',
 		''
 	];
+	if (branch === null && f.oracle === WORKER_DEATH)
+		return [
+			...head,
+			`Seed ${f.seed}, ${f.steps} actions: its worker died running it. It has no seeded test: the seed run alone in a test kills no worker. Replay it in the pool as the run did: \`pnpm -C internal/sim sim --seed ${f.seed} --steps ${f.steps}\`.`,
+			'',
+			mark
+		].join('\n');
 	if (branch === null)
 		return [
 			...head,
