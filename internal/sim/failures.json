@@ -7097,7 +7097,7 @@
 			"name": "a hole, a static live region and an interactive one that leave the page while their answers wait on the noscript scan add no sheet to the head and end their paint"
 		},
 		{
-			"site": "packages/core/src/runtime/html-sink.ts > (module) > import:0",
+			"site": "packages/core/src/runtime/html-sink.ts > run > import:0",
 			"reason": "a scan load that fails (the test fails it after its import, as a cut download rejects) is retried once by import_again and the flights policy, then the parse that waited reads the noscript with scripting off and says noscript_scan_unloaded once, with the error",
 			"test": "packages/core/test/browser/noscript-scan-unloaded.test.ts",
 			"name": "a noscript scan that does not load is said once, by the parse that needed it, with the load’s error"
