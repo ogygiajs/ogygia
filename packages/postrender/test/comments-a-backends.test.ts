@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compile_file, package_options, read_options } from 'ogygia-internal-macros/plugin';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cloudflareKv, KV_META_WINDOWS } from '../src/backends/cloudflare-kv.ts';
+import { cloudflareKv, KV_LAG_MS, KV_META_WINDOWS } from '../src/backends/cloudflare-kv.ts';
 import { dynamo } from '../src/backends/dynamo.ts';
 import { redis_backend } from '../src/backends/redis.ts';
 import { h36 } from '../src/hash.ts';
@@ -87,6 +87,29 @@ it('a Workers KV put writes its index keys before its entry, and an index key an
 	const raced = fakeKv();
 	await raced.put(`og:i:/a\0${h36('k')}`, 'k');
 	expect(await cloudflareKv(raced).put('k', leaf, { ttl: 60_000, id: '/a', tags: [] })).toBe(true);
+});
+
+it('a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, once KV’s read lag has passed (#3277)', async () => {
+	fake_timers();
+	const kv = fakeKv();
+	let raced: Promise<boolean> | null = null;
+	const b = cloudflareKv({
+		...kv,
+		async delete(key) {
+			await kv.delete(key);
+			// a put for the same page lands between the evict's entry delete and its index delete
+			if (key === 'og:e:k' && raced === null) {
+				vi.setSystemTime(Date.now() + 2_000);
+				raced = b.put('k', { ...leaf, written: 2 }, { ttl: 600_000, id: '/a', tags: [] });
+				await raced;
+			}
+		}
+	});
+	expect(await b.put('k', leaf, { ttl: 600_000, id: '/a', tags: [] })).toBe(true);
+	expect(await b.evict({ ids: ['/a'] })).toEqual(['/a']);
+	expect(await raced).toBe(true);
+	await vi.advanceTimersByTimeAsync(KV_LAG_MS + 1_000);
+	expect(await b.get('k')).toBeNull();
 });
 
 const no_meta: MetaStore = {
