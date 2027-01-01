@@ -11906,7 +11906,11 @@
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > claim",
-			"reason": "browser only (a live head and its links): one pass over the head's children per island file loaded and per read of the page's head while a listed URL waits, claiming the unowned listed ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-watch.test.ts run it in three engines (#3068)"
+			"reason": "browser only (a live head and its regions): gathers the URLs the files of the regions on the page list, once per read of the page's head, and hands them to #claim; packages/core/test/browser/region-sheets-claim.test.ts and nav-code-sheet-kept.test.ts run it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #claim",
+			"reason": "browser only (a live head and its links): one pass over the head's children per island file loaded and per read of the page's head, claiming the unowned listed ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-claim.test.ts run it in three engines (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > listed_sheets",
