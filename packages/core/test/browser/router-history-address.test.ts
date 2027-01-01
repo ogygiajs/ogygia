@@ -34,8 +34,9 @@ test('a page script strips a tracking param with its own state: the page on scre
 test('a back step: the page being left keeps its own address while the bar is already on the next', async () => {
 	const h = new RouterHistory();
 	h.start();
-	void h.current;
+	const first = h.current;
 	const second = h.commit(new URL('?elsewhere=1', home), 'push');
+	expect(second).not.toBe(first);
 	await new Promise((landed) => {
 		addEventListener('popstate', landed, { once: true });
 		history.back();
