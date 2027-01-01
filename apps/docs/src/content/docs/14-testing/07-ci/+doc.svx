@@ -1,13 +1,13 @@
 ---
 title: CI reports
-summary: Every report a test takes is attached as ogygia.json, and compare() and toMarkdown() turn two CI runs of the same tests, a base branch and a head branch, into a PR comment that says what moved.
+summary: Every measurement collected during a test is attached as ogygia.json, and compare() plus toMarkdown() turn two CI runs (base and head) into a structured pull request comment highlighting what changed.
 related:
   - testing/profiles
   - testing/matchers
   - devtools/profiler/scripts
 ---
 
-A budget catches a page that got too slow. It doesn't tell you that a pull request made a page slower while it stayed under the budget, or that it fixed a finding. For that you compare two runs of the same tests: the base branch and the head branch. The fixture keeps every report a test takes, and two helpers turn two runs of them into a comment for the pull request.
+Budgets catch pages that cross a hard threshold, but they will not tell you when a pull request slows a page down while still staying under budget, or when it resolves an existing finding. To track relative changes, compare two runs of the same test suite: your base branch and your head branch. The Playwright fixture automatically attaches every report collected during a test, and `compare()` and `toMarkdown()` turn two runs into a ready-to-post PR comment.
 
 ```ts title=scripts/ogygia-comment.ts
 import { readFileSync } from 'node:fs';
@@ -30,11 +30,11 @@ console.log(toMarkdown(compare(base, head)));
 
 ## Attachments
 
-After each test that took a report, the fixture attaches `ogygia.json` to the test's result: `{ test, status, reports }`, where `test` is the test's title path joined with `›`, `status` its Playwright status, and `reports` every report in the order the test took them. Playwright's HTML reporter shows it, and its JSON reporter carries it.
+After every test that collects at least one report, the fixture attaches `ogygia.json` to the Playwright test result with the shape `{ test, status, reports }`, where `test` is the test title path joined with `›`, `status` is the Playwright test status, and `reports` holds each report in the order captured. Both Playwright's HTML reporter and JSON reporter include this attachment.
 
-A full profile is hundreds of KB, so the attachment keeps a slim copy of each profile: its `id`, `target`, `score`, `forecast`, `findings`, asset totals and files, `links`, a server window's `window`, and its ten hottest functions. A session's `server` part is slimmed the same way. The other reports go in whole. `forAttachment(report)` returns that same form, for a harness that writes its own attachments; set `attach: false` in `ogygiaOptions` to turn the fixture's off. `ogygia.reports` holds the full reports during the test.
+Because a full SSR profile can span hundreds of kilobytes, the attachment stores a trimmed copy of each profile containing `id`, `target`, `score`, `forecast`, `findings`, asset totals and files, `links`, any server `window`, and the ten hottest functions. A session's `server` payload is trimmed the same way, while all other report types are attached in full. You can invoke `forAttachment(report)` directly if your harness manages attachments itself (and set `attach: false` in `ogygiaOptions` to disable the fixture's automatic attachment). Meanwhile, `ogygia.reports` always retains the full, untrimmed reports during the test.
 
-With Playwright's JSON reporter, each attachment's body is base64 in the report. This script gathers one run's attachments into the array `compare` takes:
+In Playwright's JSON reporter output, attachment bodies are base64-encoded. The script below collects all `ogygia.json` attachments from a run into the array format `compare()` expects:
 
 ```ts title=scripts/gather.ts
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -67,7 +67,7 @@ for (const suite of report.suites) walk(suite);
 writeFileSync(process.argv[3], JSON.stringify(out));
 ```
 
-Run the suite once on each branch with `--reporter=json`, gather both, and post what `toMarkdown` prints:
+Run the suite on each branch with `--reporter=json`, gather both outputs, and post the markdown from `toMarkdown`:
 
 ```bash
 PLAYWRIGHT_JSON_OUTPUT_NAME=results.json pnpm playwright test --reporter=json
@@ -76,17 +76,17 @@ node scripts/gather.ts results.json head/ogygia-run.json
 
 ## compare
 
-`compare(baseRun, headRun, options?)` takes the two runs as arrays of `{ test, reports }` (the attachment bodies) and returns one `RunDiff` per report of each head test. Tests are matched by `test`, and within a test each report by its kind and position: the second `page()` of a test against the base's second `page()`. A test only the head has gets a diff with its findings as added and nothing else. A test only the base has is left out.
+`compare(baseRun, headRun, options?)` accepts two arrays of `{ test, reports }` (the parsed attachments) and returns one `RunDiff` per report in each head test. Tests match by `test` title, and reports within a test match by kind and ordinal position (so the second `page()` call on head compares against the second `page()` call on base). Tests present only on head produce a diff listing their findings as added; tests present only on base are omitted.
 
-For each report, the diff carries:
+Each `RunDiff` includes:
 
-- *`findings`*: `added` and `fixed`, by code, each as `code: message`.
-- *`score`, `renderMs`, `js`* (profiles): the score, the median server render and the JS at start, base and head. `js.changes` names the files behind a move, known by what they hold since hashed names change every build: `new`, `grew`, `shrank`, `gone`, `now at start` and `now loads later`.
-- *`hydration`*: each island instance that stopped or started hydrating cleanly, as `Carousel#2: clean → failed`. Reports without instance keys (an engine before 2) compare as a count per name and status, such as `Clock: changed ×2`.
-- *`session`*: the counts that moved, among `errors`, `shifts`, `slow`, `navigations` and `cls`. A session's CLS is skipped when either side's engine has no `counts.cls`.
-- *`vitals`*: only those that moved by more than a run's noise ([Noise](#noise)).
+- *`findings`*: `added` and `fixed` arrays keyed by code, formatted as `code: message`.
+- *`score`, `renderMs`, `js`* (for profiles): base and head values for page score, median server render time, and initial JS weight. `js.changes` identifies the underlying files even when build hashes change, classifying each as `new`, `grew`, `shrank`, `gone`, `now at start`, or `now loads later`.
+- *`hydration`*: every island instance whose clean hydration status changed, formatted as `Carousel#2: clean → failed`. For older reports without instance keys (engines prior to version 2), diffs fall back to counts per component name and status, such as `Clock: changed ×2`.
+- *`session`*: counters that changed among `errors`, `shifts`, `slow`, `navigations`, and `cls`. Session CLS is skipped if either side's engine predates `counts.cls`.
+- *`vitals`*: only web vitals that moved beyond the configured noise threshold ([Noise](#noise)).
 
-`navigation-blocked` findings are left out of `findings`, since `navigations` already counts them.
+`navigation-blocked` findings are omitted from `findings` because `navigations` tracks them directly.
 
 ```ts title=scripts/fail-on-regression.ts
 import { readFileSync } from 'node:fs';
@@ -110,7 +110,7 @@ if (broke.length) {
 
 ## Noise
 
-A vital counts as moved only when the medians differ by at least its noise. For timings, the move must also be at least 10 % of the base value. The defaults:
+A web vital is reported as changed only when the medians differ by at least its noise floor. For timing metrics, the change must also be at least 10% of the base value. Default noise thresholds:
 
 | Vital | Noise |
 | --- | --- |
@@ -120,16 +120,16 @@ A vital counts as moved only when the medians differ by at least its noise. For 
 | `inp` | 50 ms |
 | `cls` | 0.02 |
 
-Pass your own as `compare(baseRun, headRun, { noise: { lcp: 300 } })`. A session's CLS uses the `cls` noise too.
+Override any threshold via `compare(baseRun, headRun, { noise: { lcp: 300 } })`. Session CLS uses the same `cls` threshold.
 
 ## Several runs
 
-Real pages are noisy, and comparing one run against one run turns that noise into false regressions, because a scripted session's errors, shifts and slow interactions depend on the path it happened to take. Give a test several runs a side as `{ test, runs: [reports, reports, reports] }`, and `compare` treats the signals differently:
+Single-run comparisons on live browsers are inherently noisy: one-off network hiccups or event-loop jitter can trigger false regressions in scripted sessions. Passing multiple runs per test using `{ test, runs: [reports, reports, reports] }` lets `compare()` filter out flakiness using two distinct strategies:
 
-- *Load signals* (page vitals and findings, hydration, and a profile's score, render time and JS) are compared on the median of the runs. A finding or a broken island counts when most runs have it, and each island instance takes its most common status.
-- *Session signals* (a session's findings, errors, shifts, slow interactions and blocked navigations) count only when every head run has them and no base run does. A count moves only when every head run is above every base run, or every head run is below.
+- *Load signals* (page vitals and findings, hydration, and profile score, render time, and JS weight) are compared using the median across runs. A finding or broken island is reported when a majority of runs exhibit it, and each island instance takes its modal (most frequent) status.
+- *Session signals* (session findings, errors, shifts, slow interactions, and blocked navigations) are flagged only when *every* head run exhibits them and *no* base run does. A numeric count is reported as moved only when every head run is strictly above every base run, or strictly below.
 
-One run a side is the same rules on a single sample. Three runs a side is a good start for the pages whose first pass shows a possible regression. Playwright's `--repeat-each=3` gives you three results per test; group their attachments by `test`.
+Single-run input simply applies these same rules to a sample size of one. Running three iterations per side is a solid starting point whenever an initial pass flags a potential regression. Playwright's `--repeat-each=3` produces three results per test, which you can group by `test` title:
 
 ```ts title=scripts/group-runs.ts
 import type {
@@ -154,7 +154,7 @@ export function groupRuns(
 
 ## toMarkdown
 
-`toMarkdown(diffs)` turns `compare`'s answer into the body of a PR comment. It lists each test whose report moved, by kind, and leaves out the rest. A render time counts as moved at 5 ms or more, and JS at start at 5 KB or more or when a file changed. With nothing moved, it says `**ogygia**: no change in the measured tests.`
+`toMarkdown(diffs)` formats the output of `compare()` into a concise pull request comment, listing only tests with meaningful changes grouped by report kind. Render times count as moved at 5 ms or more, and startup JS weight counts as moved at 5 KB or more (or whenever a file entry changes). If nothing changed, it returns `**ogygia**: no change in the measured tests.`
 
 ```md
 **ogygia**: what changed

@@ -126,6 +126,8 @@ function devtools_vite(ships: DevtoolsShips, profiler: ProfilerOptions | null): 
 			// the profiler is built on the server router, which ships `.svelte`: server-inlined like a listed
 			// plugin even when the app does not list `router()` itself
 			if (ships.measure) out.ssr = { noExternal: ['@ogygia/router'] };
+			if (profiler)
+				out.define = { __OGYGIA_PROFILER_BASE__: JSON.stringify(profiler.path ?? '/__profiler') };
 			return out;
 		},
 		transform(code, id, opts) {

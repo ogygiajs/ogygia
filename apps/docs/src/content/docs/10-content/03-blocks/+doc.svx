@@ -1,6 +1,6 @@
 ---
 title: Blocks
-summary: A page a visual editor or a CMS puts together is data, a tree of blocks that each name a component and its props. blocks() renders that tree through a registry you own, and a page loads the code and styles of only the blocks it uses.
+summary: Visual editors and headless CMSs model pages as a tree of typed blocks with props. blocks() renders that tree through a component registry you own, loading code and styles only for the blocks actually used on each page.
 related:
   - content/collections
   - content/macros/regions
@@ -11,29 +11,29 @@ related:
   import BlocksDemo from '$lib/demos/BlocksDemo.svelte';
 </script>
 
-Some pages aren't written by developers. A marketing team lays out a landing page in a visual editor, or a CMS decides which components appear and in what order, and your app renders what it's given. That page is data: a tree of *blocks*, where each block names a component `type`, its `props` and its `children`.
+Not every page is written by hand in code or markdown. A marketing team might compose a landing page in a visual editor, or a headless CMS might control which sections appear and in what order, leaving your app to render the result. That page is structured data: a tree of *blocks*, where each node specifies a component `type`, its `props`, and any nested `children`.
 
-`blocks()` renders that tree. It's a [collection](/docs/content/collections) source, like `markdown()`: each entry's `body` is the whole tree, rendered, and you place it with `<Region of={entry.body} />`. You decide which component each `type` means in a *registry*, and the CMS owns the arrangement. Each block imported with a mark is its own [held region](/docs/regions/held-regions), so a page loads the styles of only the block types it uses, and the JavaScript of only the interactive ones.
+`blocks()` turns that data into a rendered page. It is a [collection](/docs/content/collections) source just like `markdown()`: each entry's `body` is the rendered block tree, which you mount with `<Region of={entry.body} />`. You map each `type` name to a Svelte component in a *registry*, while the CMS controls the layout. Because each marked block is its own [held region](/docs/regions/held-regions), a page only loads the stylesheets of the block types it actually uses, and only ships JavaScript for the interactive ones.
 
-The panel below is a block tree (a `Hero`, a `Grid` of two `Feature`s, and an interactive counter) rendered from data with this page's registry.
+The demo below renders a block tree (a `Hero`, a `Grid` containing two `Feature`s, and an interactive counter) from JSON data using this page's registry.
 
 <div class="doc-demo">
   <BlocksDemo/>
 </div>
 
-## Block registry {#registry}
+## Block registry
 
-The registry is a plain object from a `type` name to a component. Write it in a `.ts` module, where a mark on an import makes the component a value that can travel as a region. How you import each block decides what it costs a page:
+A registry is a plain object mapping block `type` names to Svelte components. Define it in a `.ts` module, where import marks turn components into values that can travel as regions. The import mark you choose controls what each block costs a page:
 
 | Import | The block |
 | --- | --- |
-| `with { region: 'raw' }` | Renders as server HTML and ships no JavaScript. Its stylesheet loads only on pages that use it. |
-| `with { wake: 'load' }` (or another schedule) | Renders as server HTML, then hydrates on that schedule. Its code and styles load only on pages that use it. |
-| no mark | Renders as server HTML, but its styles are bundled with the page that imports the registry, used or not. |
+| `with { region: 'raw' }` | Renders as static server HTML and ships zero JavaScript. Its stylesheet loads only on pages that use it. |
+| `with { wake: 'load' }` (or another schedule) | Renders as server HTML, then hydrates on that schedule. Both its code and styles load only on pages that use it. |
+| no mark | Renders as server HTML, but its styles are bundled into every page that imports the registry, whether the block is used or not. |
 
-Use `region: 'raw'` for static blocks and `wake` for interactive ones. A registry of a hundred plain imports costs every page the styles of all hundred.
+Use `region: 'raw'` for static blocks and `wake` for interactive ones. Plain imports might look harmless in a small demo, but a registry of a hundred plain imports would ship all hundred stylesheets on every page.
 
-A node whose `type` isn't in the registry is never rendered as something else. It's left out with its children, and dev prints [`content_block_unregistered`](/e/content_block_unregistered). A static block that nests islands of its own still wakes them.
+If a node's `type` is missing from the registry, it is never substituted with another component. Instead, that node and its children are skipped, and development mode logs [`content_block_unregistered`](/e/content_block_unregistered). A static block that wraps interactive islands still wakes those islands normally.
 
 ```ts title=src/lib/blocks.ts
 import Hero from './blocks/Hero.svelte' with { region: 'raw' };
@@ -48,9 +48,9 @@ import Counter from './blocks/Counter.svelte' with {
 export const registry = { Hero, Grid, Feature, Counter };
 ```
 
-### One line for a whole folder {#regions-macro}
+### One line for a whole folder
 
-One import per block drifts out of step with the folder: add a file, forget the line. [`import.meta.og.regions('./blocks/*.svelte')`](/docs/content/macros/regions) imports every match with `region: 'raw'` and keys each by its file name. Spread interactive blocks over it.
+Maintaining one manual import per block easily falls out of sync as components are added. [`import.meta.og.regions('./blocks/*.svelte')`](/docs/content/macros/regions) imports every matching component with `region: 'raw'` and keys each entry by its filename. Spread any interactive blocks on top to override their marks.
 
 ```ts title=src/lib/blocks.ts
 import Counter from './blocks/Counter.svelte' with {
@@ -63,17 +63,17 @@ export const registry = {
 };
 ```
 
-## JSON pages {#tree}
+## JSON pages
 
-A node is `{ type, props?, children? }`: `type` names a registry entry, `props` go to its component, and `children` render inside it, as its `children` snippet. Nesting is what makes it a page tree rather than a flat list: a `Grid` holds `Feature`s, a section holds a grid. A node may carry an `id` too; the renderer ignores it.
+Each block node has the shape `{ type, props?, children? }`: `type` identifies the component in the registry, `props` are passed to it, and `children` render inside it as its `children` snippet. Nesting is what turns a flat list into a real page tree, allowing a `Grid` to hold `Feature`s or a section to wrap a grid. Nodes may also include an `id` field, which the renderer ignores.
 
-A page file can be:
+A page file can use any of three shapes:
 
-- an array of nodes;
-- a single node;
-- `{ blocks: [...], meta: {...} }`, where `meta` (or `data`) becomes the entry's `data`, checked by the collection's schema. A page in the other two shapes has `{}` as its data.
+- An array of block nodes.
+- A single block node.
+- `{ blocks: [...], meta: {...} }`, where `meta` (or `data`) becomes the entry's `data` for schema validation. Pages using the first two shapes have `{}` as their `data`.
 
-A block component renders its children like any Svelte component: `{@render children?.()}`.
+Inside a block component, render nested blocks just like any other Svelte children snippet: `{@render children?.()}`.
 
 ```json title=src/content/pages/landing.json
 {
@@ -92,15 +92,15 @@ A block component renders its children like any Svelte component: `{@render chil
 }
 ```
 
-## Rendering {#render}
+## Rendering
 
-Point a collection at the page files with `blocks(pages, registry, options?)`. `pages` is an `import.meta.glob` map or a raw source of your own (`refs()` and `get()` returning `{ id, value }` records), as in [Load pages from a headless CMS](#cms); ids come from the file names, as for any [file source](/docs/content/collections#ids). `options` takes `id` to choose ids yourself and `schedule` (see [below](#schedule)).
+Create a collection with `blocks(pages, registry, options?)`. `pages` can be an `import.meta.glob` map or a custom raw source (`refs()` and `get()` returning `{ id, value }` records), as shown in [Load pages from a headless CMS](#headless-cms). Entry ids default to file names using the standard [file source rules](/docs/content/collections#entry-ids). `options` accepts an `id` function for custom ids and a `schedule` callback (see [below](#per-block-schedules)).
 
-Then read an entry with `get()` and render its `body` with `<Region>`, as you would a markdown body. On a `csr = false` page, the simplest place is a universal `+page.ts` load (or the page component itself): both run only on the server there, so the body reaches the render as it is and renders in the same pass.
+Read an entry with `get()` and render its `body` with `<Region>`, just like a markdown entry. On a `csr = false` page, you can do this directly in a universal `+page.ts` load (or inside the page component itself): because both run only on the server, `entry.body` renders in the same server pass with no extra round-trip.
 
-A body that has to cross the wire, returned from a [remote function](/docs/content/collections#send) or from a server load whose data Kit serializes, must be awaited first (`await entry.body`), or it fails with [`held_region_plain_import`](/e/held_region_plain_import).
+If a body needs to cross the wire, such as when returned from a [remote function](/docs/content/collections#entries-in-pages) or from a server load whose return value SvelteKit serializes, await it first (`await entry.body`). Returning it unawaited fails with [`held_region_plain_import`](/e/held_region_plain_import).
 
-A blocks collection holds JSON and a registry, not a compiled corpus. Defining it in an ordinary module, so universal code can import it, prints [`content_collection_not_server_only`](/e/content_collection_not_server_only); that's expected here.
+Because a blocks collection holds JSON and a registry rather than a compiled markdown corpus, defining it in a regular module so universal code can import it triggers [`content_collection_not_server_only`](/e/content_collection_not_server_only); that warning is expected in this setup.
 
 ```ts title=src/lib/pages.ts
 import { content, blocks } from '@ogygia/content';
@@ -136,13 +136,13 @@ export const load = async ({ params }) => {
 {#if data.page.body}<Region of={data.page.body} />{/if}
 ```
 
-### Each block's styles travel with it {#css}
+### Each block's styles travel with it
 
-The page never imports `Hero` or `Feature`, so their styles are in none of the page's stylesheets. During the server render, each block that renders links its own stylesheet into `<head>`, once per type. A registry of a hundred blocks costs a page exactly the stylesheets of the blocks it shows.
+Because the page never imports `Hero` or `Feature` directly, their CSS is absent from the page's own stylesheets. During server rendering, each rendered block links its own stylesheet into `<head>` once per block type. Even with a registry of a hundred blocks, a page only loads the stylesheets for the blocks it actually renders.
 
-## Per-block schedules {#schedule}
+## Per-block schedules
 
-A `wake` mark gives every block of that type one schedule. When the data should decide (an editor ticks "interactive"), import the block `with { region: 'raw' }` and pass `schedule`. It gets each node's props and returns `{ wake, margin? }`. A `wake` it returns replaces the import's mark; `undefined` keeps the mark, so only a `region: 'raw'` block stays HTML only. It applies to every node in the tree.
+A `wake` mark on an import assigns a single hydration schedule to every instance of that block type. When the block data itself should decide (for example, an editor toggling an "interactive" flag), import the block `with { region: 'raw' }` and pass a `schedule` function in options. It receives each node's props and returns `{ wake, margin? }`. Returning a `wake` value overrides the import's mark, while returning `undefined` preserves the import's mark, so a `region: 'raw'` block remains static HTML when `wake` is `undefined`. The `schedule` callback runs on every node in the tree.
 
 ```ts title=src/lib/pages.ts
 import { content, blocks } from '@ogygia/content';
@@ -161,11 +161,11 @@ export const pages = content({
 });
 ```
 
-## Trees without collections {#resolve}
+## Trees without collections
 
-When you already hold a tree (a prop, a literal, one CMS call), you don't need a collection. `blocks.resolve(tree, registry, schedule?)` turns it into nodes of `{ of, children? }`, where `of` is a region: the same walk the `blocks()` source runs, unknown types skipped. Render the nodes with a small component you own. ogygia ships none; the component below is the whole recipe.
+If you already have a block tree in hand (from a prop, a literal, or a one-off CMS fetch), you do not need to wrap it in a collection. `blocks.resolve(tree, registry, schedule?)` walks the tree using the same logic as the `blocks()` source, skipping unknown types and returning `{ of, children? }` nodes where `of` is a region. Render those nodes with a small recursive component of your own; ogygia does not ship one, and the example below is all you need.
 
-`blocks.resolve` signs each `region: 'raw'` block with your server's key, so call it where that key is: in a load, a remote function, or the server render of a `csr = false` page. In the browser it throws [`raw_region_on_client`](/e/raw_region_on_client). The page below sets `csr = false`, so its component, and `BlockTree` in it, render only on the server.
+Because `blocks.resolve` signs each `region: 'raw'` block with your server's signing key, only call it on the server (in a `load`, a remote function, or the server render of a `csr = false` page). Calling it in the browser throws [`raw_region_on_client`](/e/raw_region_on_client). In the example below, `csr = false` ensures the page and `BlockTree` run exclusively on the server.
 
 ```svelte title=src/lib/BlockTree.svelte
 <script lang="ts">
@@ -226,11 +226,11 @@ export const load = () => {
 <BlockTree tree={data.tree} {registry} />
 ```
 
-## Headless CMS {#cms}
+## Headless CMS
 
-A headless CMS serves pages as JSON over HTTP. Write a raw source over its API, reshape each result into a block tree with `mapRaw`, and hand it to `blocks()`. `refs()` lists every page for navigation and prerendering; `get(id)` fetches one page when it's read. Everything else in your app stays as it is, because it's a collection like any other.
+Headless CMSs typically return pages as JSON over HTTP. Wrap the API in a raw source, reshape each response into a block tree with `mapRaw`, and pass it to `blocks()`. `refs()` lists every page for navigation and prerendering, while `get(id)` fetches a single page on demand. Because the result is a standard collection, the rest of your app works identically.
 
-The live demo uses local JSON in the same shape: *[/demo/builder/home](/demo/builder/home)* and *[/demo/builder/pricing](/demo/builder/pricing)* are whole pages assembled from data, where only the interactive block ships JavaScript.
+The live demos use local JSON in the same shape: *[/demo/builder/home](/demo/builder/home)* and *[/demo/builder/pricing](/demo/builder/pricing)* are full pages assembled from data where only the interactive blocks ship JavaScript.
 
 ```ts title=src/lib/cms-pages.server.ts
 import {
@@ -295,14 +295,14 @@ export const pages = content({
 });
 ```
 
-## Code splitting {#cost}
+## Code splitting
 
-The registry can hold a thousand blocks while a page that names three loads three. Nothing special makes that happen. The registry is fixed when you build, the page data picks from it when it renders, and each block is a held region whose code and styles load only when it's on the page. However large the registry grows, a page's bundle stays the size of what it shows. [Held regions](/docs/regions/held-regions) covers how a region loads.
+Your registry can contain a thousand block types while a page that uses three only loads those three. There is no special bundler trick required: the registry is fixed at build time, the page data selects from it at render time, and each block is a held region whose code and styles load only when rendered. No matter how large the registry grows, each page only pays for what it displays. See [Held regions](/docs/regions/held-regions) for how region loading works under the hood.
 
 ## Do and don't
 
-- *Do* import static blocks `with { region: 'raw' }` and interactive ones with a `wake` mark.
-- *Do* keep the registry's keys equal to the `type` names your CMS sends.
-- *Do* `await entry.body` when a blocks body is returned from a remote function.
-- *Don't* call `blocks.resolve` in the browser; it needs the server's signing key.
-- *Don't* import every block plainly in a large registry; each page would carry every block's styles.
+- *Do* import static blocks `with { region: 'raw' }` and interactive blocks with a `wake` mark.
+- *Do* keep your registry keys aligned with the `type` names your CMS emits.
+- *Do* `await entry.body` whenever a blocks body crosses from a remote function or serialized server load.
+- *Don't* call `blocks.resolve` in the browser; it requires the server's signing key.
+- *Don't* use plain imports for every block in a large registry, or every page will bundle all of their stylesheets.

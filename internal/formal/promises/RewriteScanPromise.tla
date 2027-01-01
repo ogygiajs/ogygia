@@ -19,10 +19,10 @@ Found(found, doubted, cut, hidden) == (~doubted /\ ~cut /\ ~hidden) => found
 \* found.
 NeverSureAndWrong(found, doubted) == doubted => ~found
 
-\* The rewrite docs: "An element that starts in one chunk and ends in a later one ... goes out as
-\* ogygia rendered it and renders in the browser. Dev says"; the changelog: "is now said as split
-\* (`rewrite_element_split`, in dev) like any element its chunk ends inside". A matched element a
-\* chunk boundary cuts is said split, and only such an element is.
+\* The rewrite docs: "If a matched element opens in one chunk and closes in a later chunk ... ogygia
+\* leaves it untouched so it renders in the browser instead, logging"; the changelog: "is now said as
+\* split (`rewrite_element_split`, in dev) like any element its chunk ends inside". A matched element
+\* a chunk boundary cuts is said split, and only such an element is.
 Split(said_split, cut) == said_split <=> cut
 
 \* The core changelog: "A comment the markup never closes, such as `<!--` or `<?x` near the end,

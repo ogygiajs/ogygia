@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/flags/testing'
-summary: testRequest(), signedFor(), fakeAdapter(), overrideCookie(), splitOf(), checkCatalogs(), checkSplit() and adapterContract().
+summary: Testing utilities for @ogygia/flags, including testRequest(), signedFor(), fakeAdapter(), overrideCookie(), splitOf(), checkCatalogs(), checkSplit(), and adapterContract().
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Testing](/docs/flags/testing) shows them in tests.
+Generated directly from the package's `.d.ts` files on every build so signatures, descriptions, and examples stay in sync with the source. See [Testing](/docs/flags/testing) for usage examples.
 
 > MODULE: @ogygia/flags/testing

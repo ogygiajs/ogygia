@@ -6,6 +6,7 @@
 // test server (`kit_env_files` in vitest.config.ts) serves each, and each app's reader as a chunk of
 // that app. Each test reads its own copy of a reader (its own name).
 import { afterEach, beforeEach, expect, test, vi, type MockInstance } from 'vitest';
+import { observe } from '@ogygia/machine';
 import { Downloads } from '@ogygia/tooling/vitest/downloads';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
@@ -113,4 +114,30 @@ test('a prefetch from a page that needs no env: the island it warms, whose regio
 	await expect.poll(() => is_warmed_module(entry), { timeout: 2_000 }).toBe(true);
 	expect(await read(entry)).toEqual({ PUBLIC_REGION: 'own' });
 	expect(said.mock.calls.flat().join(' ')).not.toContain('kit_env_missing');
+});
+
+test("an app's env.js load not kept is loaded again on the next ask, and one whose keep ran out is loaded again too", async () => {
+	const moves: string[] = [];
+	const off = observe((name, from, to) => {
+		if (name === 'kit env' && to) moves.push(`${from.kind} -> ${to.kind}`);
+	});
+	const platform = globalThis as { buggify?: (point: string) => boolean };
+	const ask = async (name: string) => {
+		note_entry_needs(identity(name, '/@steps'), 'env');
+		await needs_met(identity(name, '/@steps'));
+	};
+	try {
+		// (the simulator's buggify points: an answer not kept, then a keep that ran out at an ask)
+		platform.buggify = (point) => point === 'flights.not-kept';
+		await ask('steps-a');
+		delete platform.buggify;
+		await ask('steps-b');
+		platform.buggify = (point) => point === 'flights.evicted-early';
+		await ask('steps-c');
+		delete platform.buggify;
+		expect(moves).toEqual(['flying -> gone', 'flying -> kept', 'kept -> gone', 'flying -> kept']);
+	} finally {
+		delete platform.buggify;
+		off();
+	}
 });

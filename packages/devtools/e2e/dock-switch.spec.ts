@@ -86,7 +86,7 @@ test.beforeEach(async ({ page }) => {
 			opts?: boolean | AddEventListenerOptions
 		) {
 			const on = this ?? window;
-			if (on === window && type === 'keydown' && fn && String(fn).includes('altKey')) {
+			if (on === window && type === 'keydown' && fn) {
 				keys.add(fn);
 				if (typeof opts === 'object') opts.signal?.addEventListener('abort', () => keys.delete(fn));
 			}
@@ -115,8 +115,28 @@ test.beforeEach(async ({ page }) => {
 			heads.delete(this);
 			return disconnect.call(this);
 		};
+		// a listener is an Alt+O one when it reads altKey: each is handed a key press with no Alt
+		// down, which no listener acts on, and whatever it reads first is noted (by what it does, so
+		// a build's renamed or inlined code counts the same)
+		const reads_alt = (fn: unknown): boolean => {
+			let read = false;
+			const press = {
+				get altKey() {
+					read = true;
+					return false;
+				},
+				key: '',
+				code: ''
+			};
+			try {
+				if (typeof fn === 'function') fn.call(window, press);
+				else (fn as EventListenerObject).handleEvent(press as unknown as Event);
+				// oxlint-disable-next-line ogygia/no-silent-failures -- a listener that throws on the inert press is not an Alt+O one unless it read altKey first
+			} catch {}
+			return read;
+		};
 		(window as unknown as { __dock_probe(): unknown }).__dock_probe = () => ({
-			keys: keys.size,
+			keys: [...keys].filter(reads_alt).length,
 			heads: heads.size,
 			hook: typeof (window as { __ogygia_page?: unknown }).__ogygia_page === 'function',
 			hosts: document.querySelectorAll('[data-ogygia-devtools-host]').length

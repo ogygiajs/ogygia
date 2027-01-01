@@ -1,15 +1,15 @@
 ---
 title: Session recording
-summary: The dock's Record tab measures what using a page does, not only its load. Press Record, click, type and navigate, press Stop, and it lists slow interactions, dead and repeated clicks, failed requests, errors and DOM churn, with the server's side of the same stretch when the profiler is on.
+summary: The dock's Record tab captures what happens as you actually use a page, beyond initial load. Record clicks, typing, and navigations to catch slow interactions, dead and rage clicks, failed requests, errors, DOM churn, and paired server activity.
 related:
   - devtools/dock/page-load
   - devtools/profiler/overview
   - testing/overview
 ---
 
-A page can load fast and still feel slow: a button that takes half a second to react, a click that does nothing, a filter that fires the same request five times. None of that happens during the load, so the [Page tab](/docs/devtools/dock/page-load) can't see it.
+A page can pass every initial-load metric and still feel sluggish in practice: a button takes half a second to respond, a link does nothing when clicked, or a filter fires the same API request five times in a row. Because none of that happens during the initial load, the [Page tab](/docs/devtools/dock/page-load) never sees it.
 
-The *Record* tab can. Press *● Record*, use the page the way a visitor would (click, type, scroll, navigate), then press *■ Stop*. The tab lists what happened during that stretch, with each finding pointing at its elements: hover it to light them up, or press *show on the page* to scroll there.
+The *Record* tab is built for this. Click *● Record*, use the page as a real visitor would (clicking, typing, scrolling, and navigating), and then click *■ Stop*. The tab summarizes everything that went wrong during that session, linking each finding straight to the elements involved. Hover a finding to highlight its target on the page, or click *show on the page* to scroll to it.
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
@@ -17,65 +17,65 @@ The *Record* tab can. Press *● Record*, use the page the way a visitor would (
 
 <DockMock pair tab="record" />
 
-## Multi-page sessions {#across-loads}
+## Multi-page sessions
 
-A session survives a full page load: a plain link, a form post or a reload. As a page goes away it saves its part in `sessionStorage`, and the next page's dock picks the session up and keeps recording. The report covers every page on one clock, with each page load marked on the timeline, and islands keep the names they had on their own page.
+Recordings survive full document loads, including standard links, form submissions, and manual reloads. As you leave a page, the dock stashes its recorded data in `sessionStorage`, and the next page automatically resumes the session. The final report puts every page onto one continuous timeline with page loads clearly marked, and islands retain the component names from the pages where they lived.
 
-The browser's CPU sampler can't be carried across a page load, so the main-thread section and the function names cover only the page you stop on. The heap reading is that page's too, so `heap-growth` is the last page's growth. Everything else covers every page. In-app navigations by the [SPA router](/docs/app/spa-router) aren't page loads, so they don't interrupt anything.
+Because the browser's CPU sampler cannot span across full document unloads, the main-thread breakdown and function names only reflect the final page you stopped on. Similarly, heap measurements come from that last page, so `heap-growth` tracks growth on the final page only. Every other metric spans the entire multi-page session. Client-side navigations handled by the [SPA router](/docs/app/spa-router) are not full page loads, so they don't interrupt CPU or heap tracking at all.
 
-## Server recording {#server}
+## Server recording
 
-With the profiler turned on (`devtools({ profiler: true })`), *and the server* is ticked by default. The server then records over the same stretch as the browser, and the report adds *On the server, meanwhile*:
+When the profiler is enabled (`devtools({ profiler: true })`), *and the server* is checked by default. The server records concurrently over the same window as your browser, adding an *On the server, meanwhile* section to your session report:
 
-- the requests your actions made, slowest first, each with the server's own split when it sent one;
-- the server's hottest code across them, by its own time;
-- the outbound calls the server waited on;
-- the server's findings.
+- every request triggered by your actions, slowest first, including the server's internal breakdown when available;
+- the server's hottest code across those requests, ranked by self-time;
+- outbound upstream calls the server waited on;
+- server-side findings raised during the session.
 
-A slow request also gets *profile it on the server*, which profiles that exact path (three renders) and shows where its time went. *full server report ↗* opens the profiler's report of the whole stretch.
+Any slow request also includes a *profile it on the server* button that runs a targeted three-render profile of that exact path. Click *full server report ↗* to inspect the full profiler report for the recorded window.
 
-Untick *and the server* to record the browser alone. Without the profiler, the box isn't there. The tab looks for the profiler at `/__profiler` only, so a profiler moved to another `path` isn't found ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In a build, log in to it in the same browser first.
+Uncheck *and the server* if you only want to record browser activity. Without the profiler enabled, the checkbox is hidden. The tab looks for the profiler at its `path` option (`/__profiler` by default). In a build, log in to the profiler in the same browser before recording.
 
 ## Report
 
-After you stop, the tab shows:
+Once you stop recording, the tab presents five sections:
 
-- *The counts*: interactions (and how many were slow), long tasks, requests and their bytes, layout shifts nobody caused, DOM changes and errors.
-- *Timeline*: the session on one clock, in six lanes: input, main thread, requests, islands and navigations, layout shifts, and errors. Page loads are marked on it. Each request bar shows its server part and, inside that, the wait for its upstream calls. Hover anything for what it was.
-- *Findings*: what went wrong, worst first. "Nothing in this session looks wrong" when that's the case.
-- *Slowest interactions*: each with its wait, its handlers and its paint.
-- *Main thread in the session*: the busy time, by kind of code and function, from the CPU sampler.
+- *The counts*: total interactions (and how many were slow), long tasks, network requests and bytes, unexpected layout shifts, DOM mutations, and errors.
+- *Timeline*: the full session on one axis across six lanes: input, main thread, requests, islands and navigations, layout shifts, and errors, with page loads marked. Request bars highlight their server time and nested upstream call waits. Hover any bar or marker for details.
+- *Findings*: issues discovered during the session, ordered worst-first (or "Nothing in this session looks wrong" if everything is clean).
+- *Slowest interactions*: broken down into input delay, handler execution, and paint time.
+- *Main thread in the session*: busy time categorized by code type and function from the CPU sampler.
 
-The report stays in the tab until the next recording. An island's card shows its part of it under "in the last session".
+The report stays visible until you start a new recording, and each island's card surfaces its own slice under "in the last session".
 
-## Session findings {#findings}
+## Session findings
 
 | Code | Raised when |
 | --- | --- |
-| `slow-interaction` | A click or key press took 100 ms or more to show a result (a warning from 200 ms). It splits the time into waiting, the handlers and painting, and names the function that ran (from the CPU sampler) or the script (from long-animation-frame records). The five slowest are listed. |
-| `rage-click` | The same element was clicked 3 or more times within a second: to a visitor, nothing seemed to happen. |
-| `dead-click` | A click on something that looks clickable (a link, a button, a control, a pointer cursor) changed nothing: no DOM change, no request and no navigation within half a second, or within 3 seconds in its island. |
-| `late-feedback` | A click's island changed only after half a second. Show a reaction at once. |
-| `long-tasks` | Main-thread tasks of 50 ms or more ran. It names the function that held the main thread outside the interactions, when the CPU sampler caught one. A warning from 300 ms in all. |
-| `unexpected-shift` | The layout moved with no input to cause it, by 0.02 or more in all (a warning from 0.1). It names the island where it started. |
-| `failed-requests` | Requests answered with a status of 400 or more. |
-| `slow-requests` | Requests that took a second or more. |
-| `repeated-requests` | The same `fetch` or XHR path went out 3 or more times. Cache the answer, or share one request. |
-| `server-time` | With the profiler on: a request whose server render took 200 ms or more (a warning from 500 ms), split into CPU, the wait on outbound calls (naming the slowest) and the network. |
-| `islands-woke` | Islands that woke during the session, by name. |
-| `hydrate-failed` | An island failed to hydrate during the session. |
-| `hydrate-recovered` | An island threw away its server HTML and rendered again. |
-| `hydrate-healed` | Another script changed an island's markup before it woke, and the runtime put the server's markup back. |
-| `hydrate-conflict` | A web component changed its own children where Svelte's hydration reads, so the repair removed what it added. Render it with `{@html}`, put it in a lake, or mark it to be kept. |
-| `critical-cap` | The page's critical resources (marked `fetchpriority="high"`) took so long that ogygia stopped holding other downloads back for them. |
-| `loads-held` | ogygia held downloads back so the critical resources and the visible islands went first. A note, with the longest wait. |
-| `errors` | Uncaught errors, unhandled rejections and `console.error` calls. An island's failed hydration is reported once, as `hydrate-failed`. |
-| `dom-churn` | An island, or code outside any island, changed the DOM 300 times or more. Lots of small changes often mean a re-render on every event. |
-| `heap-growth` | The JS heap grew by 5 MB or more on the page you stopped on, in a browser that reports it. If it keeps growing across the same actions, something is being kept. |
-| `slow-navigation` | An in-app navigation took half a second or more, and whether it was reconciled in place or swapped whole. |
+| `slow-interaction` | A click or keypress took 100 ms or longer to paint a visual update (a warning at 200 ms). Breaks duration into input delay, handlers, and paint, naming the function (via CPU sampling) or script (via long-animation-frame records). Lists the five slowest interactions. |
+| `rage-click` | The same element was clicked 3 or more times within a single second, signaling that nothing appeared to happen. |
+| `dead-click` | Clicking an apparently interactive element (a link, button, form control, or element with a pointer cursor) produced no DOM mutation, network request, or navigation within 500 ms (or within 3 seconds inside its island). |
+| `late-feedback` | The clicked island didn't update the DOM until more than 500 ms after the click. Render immediate visual feedback instead. |
+| `long-tasks` | Main-thread tasks ran for 50 ms or longer (a warning at 300 ms cumulative). Names the function holding the main thread outside user interactions when CPU sampling captures it. |
+| `unexpected-shift` | Layout shifted by 0.02 or more without preceding user input (a warning at 0.1), naming the island where the shift originated. |
+| `failed-requests` | One or more requests returned an HTTP status of 400 or higher. |
+| `slow-requests` | One or more requests took at least one second to complete. |
+| `repeated-requests` | The exact same `fetch` or XHR path was requested 3 or more times. Cache the response or deduplicate concurrent requests. |
+| `server-time` | With the profiler enabled: a request whose server render took 200 ms or longer (a warning at 500 ms), split into server CPU, outbound call waits (naming the slowest), and network time. |
+| `islands-woke` | Lists islands that hydrated during the session by name. |
+| `hydrate-failed` | An island threw while hydrating during the session. |
+| `hydrate-recovered` | An island discarded its server HTML and re-rendered from scratch. |
+| `hydrate-healed` | Another script mutated an island's markup before it woke, and ogygia restored the server markup before hydrating. |
+| `hydrate-conflict` | A web component modified its own children in a region Svelte reads during hydration, causing the repair step to strip those additions. Render it via `{@html}`, place it in a lake, or mark it to be preserved. |
+| `critical-cap` | Critical resources (`fetchpriority="high"`) took long enough that ogygia hit its cap and stopped deferring other downloads for them. |
+| `loads-held` | Informational note showing that ogygia deferred lower-priority downloads so critical resources and visible islands could go first, along with the longest wait. |
+| `errors` | Uncaught exceptions, unhandled promise rejections, and `console.error` calls. Failed island hydrations are reported once under `hydrate-failed`. |
+| `dom-churn` | An island (or code outside islands) mutated the DOM 300 or more times, often caused by re-rendering on every high-frequency event. |
+| `heap-growth` | The JS heap grew by 5 MB or more on the final page (in browsers that expose heap size). Repeated growth across identical actions points to a memory leak. |
+| `slow-navigation` | An in-app navigation took 500 ms or longer, noting whether it reconciled in place or performed a full swap. |
 
-[@ogygia/testing](/docs/testing/overview)'s `ogygia.record()` records a session the same way inside a test, and returns these findings with the same codes.
+[@ogygia/testing](/docs/testing/overview)'s `ogygia.record()` captures sessions the same way inside Playwright tests and returns findings with these exact codes.
 
 ## Limits
 
-The tab says which measurements this browser can't take, as the [Page tab does](/docs/devtools/dock/page-load#unmeasured): without interaction timing there are no slow interactions, and without the CPU sampler no function names. A recording runs until you press *■ Stop*; closing the tab or the browser drops it. Pressing *■ Stop* twice is safe.
+Just like the [Page tab](/docs/devtools/dock/page-load#browser-support), the Record tab flags any browser APIs unavailable in your current browser: without interaction timing you won't see slow-interaction findings, and without the CPU sampler you won't see function names. Recordings run until you click *■ Stop*; closing the tab or browser discards an active recording. Clicking *■ Stop* more than once is harmless.

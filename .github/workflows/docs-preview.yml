@@ -6,7 +6,8 @@ name: docs preview
 # labelled PR, this workflow commits `.cf-preview` (the PR number and head commit) on top of that
 # head and pushes it to a new branch `docs-preview/<pr>-<sha7>`. A new branch per head means nothing
 # is ever force-pushed. The PR's older preview branches are then deleted, and one PR comment (kept up
-# to date) names the branch. Taking the label off, or closing the PR, deletes its preview branches.
+# to date) names the branch and updates with the preview URL once Cloudflare Workers Builds finishes.
+# Taking the label off, or closing the PR, deletes its preview branches.
 #
 # Forks never get a preview: the job needs a token that can push. A push made with GITHUB_TOKEN
 # starts no workflow, and no workflow's `push` or `create` trigger matches a `docs-preview/` branch
@@ -42,6 +43,10 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      stale: ${{ steps.push.outputs.stale }}
+      branch: ${{ steps.push.outputs.branch }}
+      preview_sha: ${{ steps.push.outputs.preview_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,6 +59,7 @@ jobs:
           node-version: 22
 
       - name: Push the preview branch
+        id: push
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -63,6 +69,7 @@ jobs:
           if [ "$answer" != current ]; then
             echo "::notice::no preview for #$PR at ${HEAD_SHA:0:7}: ${answer#stale: }"
             echo "STALE=1" >> "$GITHUB_ENV"
+            echo "stale=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           branch="docs-preview/$PR-${HEAD_SHA:0:7}"
@@ -79,6 +86,9 @@ jobs:
           sha="$(git ls-remote origin "refs/heads/$branch" | cut -f1)"
           echo "BRANCH=$branch" >> "$GITHUB_ENV"
           echo "PREVIEW_SHA=$sha" >> "$GITHUB_ENV"
+          echo "stale=0" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "preview_sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Delete the PR's older preview branches
         if: env.STALE != '1'
@@ -99,10 +109,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          body="$MARK
-          **Docs preview** for ${HEAD_SHA:0:7}: branch \`$BRANCH\`.
-
-          The preview is built by Cloudflare Workers Builds. Its URL is in the Workers Builds check on [the branch's commit](https://github.com/$GITHUB_REPOSITORY/commit/$PREVIEW_SHA). Each new push to this PR gets a new branch while the \`$LABEL\` label stays on. Take the label off to stop (each build costs Cloudflare build minutes)."
+          body="$(printf '{"check_runs":[]}' | node .github/scripts/docs-preview-url.ts --comment)"
           id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq ".[] | select(.body | startswith(\"$MARK\")) | .id" | head -1)"
           if [ -n "$id" ]; then
@@ -110,6 +117,62 @@ jobs:
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
           fi
+
+  update_url:
+    needs: preview
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.preview.outputs.stale != '1' &&
+      needs.preview.outputs.preview_sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: docs-preview-url-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      checks: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Wait for Workers Builds and update the PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ needs.preview.outputs.branch }}
+          PREVIEW_SHA: ${{ needs.preview.outputs.preview_sha }}
+        run: |
+          for _ in $(seq 1 48); do
+            answer="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | node .github/scripts/docs-preview-current.ts)"
+            if [ "$answer" != current ]; then
+              echo "::notice::stopping URL wait for #$PR at ${HEAD_SHA:0:7}: ${answer#stale: }"
+              exit 0
+            fi
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW_SHA/check-runs")"
+            state="$(printf '%s' "$runs" | node .github/scripts/docs-preview-url.ts --state)"
+            if [ "$state" != pending ]; then
+              body="$(printf '%s' "$runs" | node .github/scripts/docs-preview-url.ts --comment)"
+              id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+                --jq ".[] | select(.body | startswith(\"$MARK\")) | .id" | head -1)"
+              if [ -n "$id" ]; then
+                gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+              else
+                gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+              fi
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::notice::Workers Builds did not finish within 8 minutes for $PREVIEW_SHA"
 
   remove:
     if: >-

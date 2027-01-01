@@ -1,79 +1,79 @@
 ---
 title: Recording
-summary: Every way to capture a profile. Profile a page by its path, one live request with a header, a window of requests you start and stop, or the slow request you can't reproduce with the trap.
+summary: All four ways to capture an SSR profile: profile a page by path, capture a single live request with a header, record a time window of requests, or catch hard-to-reproduce slow requests with the trap.
 related:
   - devtools/profiler/overview
   - devtools/profiler/reading-reports
   - devtools/profiler/scripts
 ---
 
-A recording samples the process's CPU through the V8 inspector and logs every outbound call, wait and allocation while it runs. There are four ways to start one, each for a different question:
+While a recording is active, the profiler samples the process's CPU through the V8 inspector and tracks every outbound call, wait, and memory allocation. Four recording modes cover different debugging scenarios:
 
 | You know | Use | What it records |
 | --- | --- | --- |
-| which page is slow | a [page profile](#profile-a-page) | the page rendered several times in a row |
-| which request is slow, right now | the [`x-profile` header](#profile-a-single-request) | that one request |
-| which actions are slow | a [window](#windows) | every request between a start and a stop |
-| only that something is sometimes slow | the [trap](#catch-the-slow-one) or [sampling](#always-on-sampling) | short coarse windows in the background, kept as a report when a request was slow (trap), or folded into a rolling hot-functions table (sampling) |
+| which page is slow | a [page profile](#page-profiles) | the page rendered multiple times in a row |
+| which request is slow, right now | the [`x-profile` header](#single-requests) | that single request |
+| which user actions are slow | a [window](#recording-windows) | every request between a start and stop call |
+| only that something is occasionally slow | the [trap](#slow-request-trap) or [sampling](#always-on-sampling) | short coarse background windows, saved as a report when a request exceeds a threshold (trap) or aggregated into a rolling hot-functions table (sampling) |
 
-The usual one is the page profile. On the dashboard, type a path and press *Profile*, or ask for it from a script:
+Page profiles are the most common starting point. Enter a path on the dashboard and click *Profile*, or trigger one from the command line:
 
 ```bash
 curl -X POST 'http://localhost:5173/__profiler/page?p=/products&runs=5&format=json'
 ```
 
-## Page profiles {#profile-a-page}
+## Page profiles
 
-A page profile renders one path through your real server several times in a row and profiles only those renders. Everything the page depends on (a session, cookies your request carried, a `load`) runs exactly as it does for a visitor, because the profiler asks Kit to render it the way a browser navigation does.
+A page profile renders a single path through your real server several times in sequence and isolates only those renders. Everything the route relies on (sessions, cookies forwarded from your request, `load` functions) runs identically to a real visit because the profiler invokes SvelteKit the same way a browser navigation does.
 
-In order, one page profile:
+A page profile runs through five stages in order:
 
-1. *Follows redirects.* It renders the path once, follows up to five redirects (a trailing slash, an i18n redirect, a prerendered meta refresh), and profiles the final address. The report says where it came from.
-2. *Profiles the cold render.* That first render is recorded on its own as a light window, so the report can show what loading modules and filling caches cost, per file ([Cold starts](/docs/devtools/profiler/timeline#cold-start-the-first-render-on-its-own)). Pass `cold=0` to skip it.
-3. *Times the runs.* It renders the page `runs` times under the full recorder. A render another visitor's request for the same path overlapped is set aside, and when fewer than two ran clean it renders up to twice as many to find some.
-4. *Adds the extra renders.* One with V8's inlining off counts calls (the `×N` on each row). One under a live-objects sampler, followed by a full collection, finds [what a render keeps](/docs/devtools/profiler/memory#memory-kept-after-every-render), and up to six more confirm whether it's a leak. Up to three more serve the answers that came back the same each time from memory, to [measure caching](/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast).
-5. *Weighs the page.* In a build, it fetches every file the HTML names to weigh the JS, CSS and fonts for the [page score](/docs/devtools/profiler/reading-reports#the-page-score).
+1. *Follows redirects.* It renders the path once, follows up to five redirects (trailing slashes, i18n redirects, or prerendered meta refreshes), and profiles the final destination, noting where it started in the report.
+2. *Profiles the cold render.* That initial render is captured separately in a lightweight window so the report can break down module-loading and cache-warming costs per file ([Cold starts](/docs/devtools/profiler/timeline#cold-starts)). Pass `cold=0` to skip this step.
+3. *Times the runs.* It renders the page `runs` times under the full recorder. Any render overlapped by another visitor hitting the same path is set aside, and if fewer than two clean runs remain, it renders up to twice as many times to collect clean samples.
+4. *Adds diagnostic renders.* One render runs with V8 inlining disabled to collect exact call counts (the `×N` shown on each row). Another runs under a live-objects sampler followed by a full GC to identify [what a render retains](/docs/devtools/profiler/memory#retained-memory), with up to six additional renders to confirm whether retained memory is a leak. Up to three more renders replay identical upstream responses from memory to [measure caching potential](/docs/devtools/profiler/slow-patterns#forecast).
+5. *Weighs the page.* In a build, it fetches every asset referenced in the HTML to measure JS, CSS, and fonts for the [page score](/docs/devtools/profiler/reading-reports#page-score).
 
-Then it answers with a redirect (`303`) to the report.
+Once finished, it responds with a `303` redirect to the report page.
 
-The dashboard form goes through `GET /__profiler/run?p=/products&runs=5`, a page that shows progress and opens the report when it's done. Add `against=<report id>` and it opens the new report compared with that one, which is how you check a fix in one click. A link to `/run` from another site opens it waiting for a click rather than starting on its own.
+Submitting the dashboard form navigates to `GET /__profiler/run?p=/products&runs=5`, which shows live progress and opens the report upon completion. Including `against=<report id>` automatically opens a side-by-side comparison against that earlier report, letting you verify a fix in one click. If `/run` is opened via a cross-site link, it waits for a manual click instead of starting automatically.
 
-### Page profile parameters {#page-parameters}
+### Page profile parameters
 
-`POST /__profiler/page` takes its settings in the query string. A `GET` answers `405`, because a recording changes the profiler's state.
+`POST /__profiler/page` accepts its parameters in the query string. `GET` requests return `405` because starting a profile mutates profiler state.
 
 | Parameter | Default | What it does |
 | --- | --- | --- |
-| `p` | required | The path to profile, starting with `/`, with its query if any. Anything else answers `400`. |
-| `runs` | `5` | Timed renders, 1 to 50. Use 5 or more when you compare numbers. |
-| `interval` | `200` | Microseconds between CPU samples, 50 to 10,000. |
-| `cold` | on | `cold=0` skips profiling the first render on its own. |
-| `gc` | on | `gc=0` records without [GC attribution](/docs/devtools/profiler/memory#who-caused-the-gc), the cheaper recording. |
-| `weigh` | budgeted | `weigh=full` weighs every file the page loads (up to 2,000), however long it takes, so the totals don't vary from run to run. By default weighing stops after a few seconds. |
-| `format` | redirect | `json` answers the [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts). `ogp` answers the encrypted [`.ogp` file](/docs/devtools/profiler/storage#exports). `keep` answers `{ id, url, dump }` for a browser to keep. |
-| `fields` | all | With `format=json`, only these top-level keys (comma-separated), plus the ones that name the report. |
+| `p` | required | The path to profile, starting with `/` (including any query string). Invalid values return `400`. |
+| `runs` | `5` | Number of timed renders, from 1 to 50. Use 5 or more when comparing before-and-after timings. |
+| `interval` | `200` | Microseconds between CPU samples, from 50 to 10,000. |
+| `cold` | on | Pass `cold=0` to skip profiling the initial cold render separately. |
+| `gc` | on | Pass `gc=0` to skip [GC attribution](/docs/devtools/profiler/memory#gc-attribution) for a lighter recording. |
+| `weigh` | budgeted | Pass `weigh=full` to weigh every referenced asset (up to 2,000) regardless of duration so totals stay consistent across runs. By default, asset weighing stops after a few seconds. |
+| `format` | redirect | `json` returns the [JSON report](/docs/devtools/profiler/scripts#json-reports). `ogp` returns the encrypted [`.ogp` file](/docs/devtools/profiler/storage#exports). `keep` returns `{ id, url, dump }` for browser storage. |
+| `fields` | all | With `format=json`, returns only the specified comma-separated top-level keys plus report metadata. |
 
-An `Accept: application/json` header does the same as `format=json`. In a build, send the secret in the `x-profiler-key` header, as [Scripts and CI](/docs/devtools/profiler/scripts#auth) shows.
+Sending `Accept: application/json` behaves the same as `format=json`. In a build, authenticate using the `x-profiler-key` header as shown in [Scripts and CI](/docs/devtools/profiler/scripts#authentication).
 
-## Single requests {#profile-a-single-request}
+## Single requests
 
-Send any request with the header `x-profile: <secret>` and you get a profile of exactly that request. The report's address comes back in the `x-profile-report` response header:
+Attach an `x-profile: <secret>` header to any HTTP request to profile that exact request. The server returns the report URL in the `x-profile-report` response header:
 
 ```bash
 curl -sD - 'https://example.com/slow/page' -H "x-profile: $OGYGIA_PROFILER_SECRET" | grep x-profile-report
 ```
 
-On the dev server any value works. In a build it must be the secret, and a wrong one counts against the [login limit](/docs/devtools/profiler/production#in-production). While your address is locked out, even the right secret gets the request answered without a profile.
+On the dev server, any header value is accepted. In a build, it must match the configured secret, and invalid values count toward the [login rate limit](/docs/devtools/profiler/production#login). If your client address is locked out, even a valid secret is served without a profile.
 
-The profile starts with the request, samples every 100 µs, and adds the profiler's start-up cost to that request's latency. That makes it the right tool for catching one specific request (a logged-in user's, a tenant's) and the wrong one for steady numbers.
+Single-request profiling starts when the request enters the server, samples every 100 µs, and adds the inspector's startup overhead directly to that request's latency. That makes it great for inspecting a specific live request (such as a particular user or tenant), but less suited for steady baseline benchmarks.
 
-Only one recording runs at a time. When another one holds the recorder, the request is answered unprofiled and no `x-profile-report` comes back. With the [trap](#catch-the-slow-one) or [sampling](#always-on-sampling) on, a background window holds the recorder most of the time, so a header profile usually misses ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 15). Turn them off while you use the header, or use a page profile, which waits for them.
+Because only one recording can run at a time, if the recorder is already busy, the request is served unprofiled with no `x-profile-report` header. When the [trap](#slow-request-trap) or [sampling](#always-on-sampling) is enabled, background windows occupy the recorder most of the time, so header profiles will usually be skipped ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 15). Disable background recording when using `x-profile`, or use a page profile, which waits for the recorder to free up.
 
-## Recording windows {#windows}
+## Recording windows
 
-A window records every request between a start and a stop: the CPU across all of them, their outbound calls, and the requests themselves. It's what the dock's [Record tab](/docs/devtools/dock/record) and [`@ogygia/testing`](/docs/testing/sessions#server-recording) use to put a server side on a session of clicks.
+A window captures every request served between a start and stop call, combining their CPU profiles, outbound calls, and request timings into a single report. This is the mechanism behind the dock's [Record tab](/docs/devtools/dock/record) and [`@ogygia/testing`](/docs/testing/sessions#server-recording) when pairing browser sessions with server telemetry.
 
-`POST /__profiler/window/start` answers `{ ok, id, header, shared, max_ms }`. Drive the app, then `POST /__profiler/window/stop` answers the window's [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) with a `window` field: how long it ran, every request it saw, and how many instances served them. The first finding, `window-requests`, names the slowest requests and splits each into CPU and waiting.
+`POST /__profiler/window/start` returns `{ ok, id, header, shared, max_ms }`. Exercise your app, then call `POST /__profiler/window/stop` to receive the window's [JSON report](/docs/devtools/profiler/scripts#json-reports) containing a `window` field with duration, all captured requests, and how many instances handled them. Its top finding, `window-requests`, highlights the slowest requests split into CPU and wait time.
 
 ```ts title=scripts/window.ts
 const origin = 'http://localhost:4173';
@@ -106,13 +106,13 @@ const report = (await stop.json()) as {
 console.log(report.window.requests);
 ```
 
-A window is capped at 60 seconds (`max_ms`), so a forgotten stop can't hold the recorder. Only one runs at a time: a second start answers `409`. In a build a window needs the secret, because its id is signed with it.
+Windows automatically cap at 60 seconds (`max_ms`) so a forgotten stop call cannot hold the recorder indefinitely. Only one window can be active at a time; starting a second returns `409`. In a build, windows require a configured secret because the window ID is cryptographically signed with it.
 
-`header` is `x-og-window`. Send it with the window's id on each request when your requests can land on different instances. With a [store](/docs/devtools/profiler/storage) that keeps visit rows (`shared: true`), every instance writes each such request to the store before it answers, and the stop, on whichever instance, gathers them. The CPU profile stays the starting instance's, because sampling is per process.
+The returned `header` is `x-og-window`. Pass it with the window ID on each request when traffic may hit multiple server instances. If you have a shared [store](/docs/devtools/profiler/storage) that supports visit rows (`shared: true`), every instance writes its requests to the store before responding, and whichever instance handles `/window/stop` aggregates them all. CPU samples still come only from the instance that started the window, since V8 sampling is per-process.
 
-## Slow-request trap {#catch-the-slow-one}
+## Slow-request trap
 
-A page profile only helps with a page you already suspect. The p99 request you can't reproduce needs the profiler to be watching when it happens. Turn on the trap:
+Page profiles help once you already suspect a route. For rare p99 spikes you cannot reproduce on demand, enable the slow-request trap so the profiler watches in the background:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -136,29 +136,29 @@ export default defineConfig({
 });
 ```
 
-A coarse sampler then runs in rolling windows, and a window is kept only when a request inside it took longer than `over` ms. The report is labelled *caught* on the dashboard, its timeline is the slowest such request's, and the findings that name the slow step still work.
+A lightweight sampler runs in rolling windows and discards them unless a request inside the window exceeds `over` ms. Saved reports appear labeled *caught* on the dashboard, with their timeline focused on the slowest request and all findings intact.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `over` | required | The threshold, ms. The trap is off when it's 0 or less. |
+| `over` | required | Latency threshold in milliseconds. Setting 0 or less disables the trap. |
 | `interval` | `10` | Milliseconds between CPU samples. |
-| `window` | `5000` | The length of one window, ms. |
-| `keep` | `3` | How many reports to keep before the trap stops. |
-| `replay` | none | Request headers to keep with a caught request, so a [replay](#replay-a-caught-request) carries them. Never cookies unless you name them. |
+| `window` | `5000` | Duration of each rolling window in milliseconds. |
+| `keep` | `3` | Maximum number of caught reports to save before the trap pauses itself. |
+| `replay` | none | Request header names to preserve on caught requests for [replay](#request-replay). Cookies are never captured unless explicitly listed. |
 
-The trap stays cheap: a 10 ms interval, no per-request context (the request is matched to the window by time), no stacks on calls and no heap sampling, about 1 to 3 percent CPU while it watches. It's off on a serverless host, where an instance lives for one request. If one of its windows fails (another debugger holds the inspector, usually), the trap stops, the dashboard says why, and the server prints [`devtools_profiler_background_stopped`](/e/devtools_profiler_background_stopped).
+The trap is tuned for low overhead: a 10 ms sample interval, no per-request async context (requests are matched to windows by timestamp), no call stacks on outbound fetches, and no heap sampling, costing roughly 1 to 3 percent CPU while active. It is automatically disabled on serverless hosts where instances handle one request at a time. If a window fails (typically because another debugger attached to the V8 inspector), the trap stops, the dashboard explains why, and the server logs [`devtools_profiler_background_stopped`](/e/devtools_profiler_background_stopped).
 
 ## Always-on sampling
 
-`sample: { every: 60, window: 2000 }` takes one 2-second coarse sample every 60 seconds and folds it into a rolling *hot functions* table on the dashboard, over the last 60 windows (an hour at the defaults). Its accuracy comes from volume: a function that's hot across sixty windows is hot in real traffic, whatever a single recording of a single page shows.
+Setting `sample: { every: 60, window: 2000 }` captures one 2-second coarse CPU sample every 60 seconds and folds the results into a rolling *hot functions* table on the dashboard covering the last 60 windows (one hour by default). Its strength comes from aggregate traffic: a function that stays hot across sixty samples is genuinely expensive under real production load, regardless of what a synthetic single-page profile shows.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `every` | `60` | Seconds between windows. |
-| `window` | `2000` | The length of one window, ms. |
+| `every` | `60` | Seconds between sampling windows. |
+| `window` | `2000` | Duration of each window in milliseconds. |
 | `interval` | `10` | Milliseconds between CPU samples. |
 
-It costs what the trap costs, since the two share the recorder and take turns, and it's off on serverless hosts too. The same failure rule applies.
+Overhead matches the trap (they share the recorder and take turns), and it is likewise disabled on serverless hosts with the same failure behavior.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -179,47 +179,47 @@ export default defineConfig({
 });
 ```
 
-## Request replay {#replay-a-caught-request}
+## Request replay
 
-A report from the trap (marked *caught*) and a report you took with the header both carry a *replay* button. It sends `POST /__profiler/replay/<id>`, which runs a full page profile of the same path with the same query and the headers `trap.replay` named, then opens the new report. That turns the p99 request the trap caught with its coarse sampler into a proper profile with stacks, calls and heap, as long as the request is reproducible. A report with no request to replay answers `404`.
+Reports captured by the trap (marked *caught*) or via `x-profile` include a *replay* button. Clicking it sends `POST /__profiler/replay/<id>`, which runs a full page profile against the same path, query string, and any headers saved via `trap.replay`, then opens the new report. This upgrades a coarse trap capture into a full high-resolution profile complete with call stacks, outbound calls, and heap data, provided the slowness is reproducible. Replaying a report without a recorded request returns `404`.
 
-## Concurrency {#one-at-a-time}
+## Concurrency
 
-The V8 inspector is one per process, so only one recording runs at a time:
+Because each Node process has a single V8 inspector, only one recording can run at once:
 
-- A *page profile* waits up to 8 seconds for a background window (the trap, sampling, or a window you started) to give the recorder back. When another page profile holds it, it answers `409` with `retry-after: 2` and says who holds it. The run page retries for you.
-- A *header profile* never waits: it's answered unprofiled.
-- A *window start* waits for the trap or sampling, and answers `409` when a page profile or another window holds the recorder.
+- A *page profile* waits up to 8 seconds for any active background window (trap, sampling, or manual window) to finish. If another page profile is already running, it returns `409` with `retry-after: 2` and identifies the active recording. The `/run` progress page retries automatically.
+- A *header profile* never waits and simply serves the request unprofiled.
+- A *window start* waits for the trap or sampling to yield, and returns `409` if a page profile or another window is already active.
 
-`GET /__profiler/status.json` answers `{ recording, inflight, rss_mb, reports }`, cheaply, for a script that wants to know. When a recording is stuck (its request died before it cleaned up), *Reset* on the dashboard (`POST /__profiler/reset`) frees the recorder and ends any window.
+Scripts can poll `GET /__profiler/status.json` for a lightweight `{ recording, inflight, rss_mb, reports }` snapshot. If a recording ever gets wedged (for example, if its client disconnected mid-flight), click *Reset* on the dashboard (`POST /__profiler/reset`) to release the recorder and close any open window.
 
 ## Limits
 
-A recording renders your page many times and can't be allowed to take the server down. These limits apply to every page profile:
+Because a page profile runs multiple renders on a live server, built-in guardrails prevent it from overloading the process:
 
-- *The heap.* When the heap is 75% full or more, a page profile refuses to start (`503`) and says what to fix. During the runs it stops rendering at 85%, and it skips the extra renders past 70%. The report says what it left out (`heap-near-limit`).
-- *One render.* A render that doesn't answer within 15 seconds ends the runs; the report keeps the runs it has. When none answered, the profile fails with `504`.
-- *One recording.* A recording never runs longer than 30 seconds, on any host, because it holds the network attribution open for the whole site. The report says how many runs fit (`budget`).
-- *Serverless budgets.* On a host that cuts requests, the runs fit inside the host's limit less 5 seconds for the analysis: 300 seconds on Vercel, 10 on Netlify, 30 on AWS Lambda and Amplify. Set `OGYGIA_PROFILER_BUDGET_MS` when you raised or lowered your function's timeout.
-- *Recorded calls.* Up to 100 outbound calls per request and 2,000 per window, and up to 2,000 spans per request.
+- *Heap guard:* If heap usage is already at 75% or higher, a page profile refuses to start (`503`) with guidance. During runs, it halts rendering at 85% and skips extra diagnostic renders past 70%, noting what was omitted (`heap-near-limit`).
+- *Per-render timeout:* Any single render that takes longer than 15 seconds stops further runs, keeping whatever runs already completed. If zero runs completed, the profile fails with `504`.
+- *Total recording cap:* Every recording is capped at 30 seconds on any host so network attribution cannot remain open indefinitely. The report records how many runs fit (`budget`).
+- *Serverless timeouts:* On platforms with hard request timeouts, runs are budgeted to finish 5 seconds before the platform limit to leave room for analysis: 300 seconds on Vercel, 10 on Netlify, and 30 on AWS Lambda and Amplify. Set `OGYGIA_PROFILER_BUDGET_MS` if you customized your function timeout.
+- *Event caps:* Up to 100 outbound calls per request, 2,000 outbound calls per window, and 2,000 custom spans per request.
 
-A runtime that can't record answers `501` ([Requirements](/docs/devtools/profiler/overview#what-it-needs)). Any other failure answers `500` with its message.
+Unsupported runtimes return `501` ([Requirements](/docs/devtools/profiler/overview#requirements)); unexpected errors return `500` with details.
 
-## Moved sections {#moved}
+## Moved sections
 
-These sections used to be on this page. Each now lives on its own page:
+These sections used to live on this page and have moved to dedicated pages:
 
-- <a id="for-agents-and-scripts" href="/docs/devtools/profiler/scripts#for-agents-and-scripts">JSON reports</a>, in Scripts and CI
-- <a id="report-in-code" href="/docs/devtools/profiler/scripts#report-in-code">Reports in code</a>, in Scripts and CI
-- <a id="in-ci-budgets-and-the-first-bad-commit" href="/docs/devtools/profiler/scripts#profile-page">Profile from a script</a>, in Scripts and CI
-- <a id="serverless-and-edge" href="/docs/devtools/profiler/production#serverless-and-edge">Serverless hosts</a>, in Production
-- <a id="in-production" href="/docs/devtools/profiler/production#in-production">Login</a>, in Production
-- <a id="sharper-names-with-source-maps" href="/docs/devtools/profiler/production#sharper-names-with-source-maps">Source maps</a>, in Production
-- <a id="on-the-dev-server" href="/docs/devtools/profiler/overview#on-the-dev-server">Dev server</a>, in SSR profiler
-- <a id="cost-and-safety" href="/docs/devtools/profiler/configuration#cost-and-safety">Overhead</a>, in Configuration
+- <a id="for-agents-and-scripts" href="/docs/devtools/profiler/scripts#json-reports">JSON reports</a>, in Scripts and CI
+- <a id="report-in-code" href="/docs/devtools/profiler/scripts#reports-in-code">Reports in code</a>, in Scripts and CI
+- <a id="in-ci-budgets-and-the-first-bad-commit" href="/docs/devtools/profiler/scripts#profile-from-a-script">Profile from a script</a>, in Scripts and CI
+- <a id="serverless-and-edge" href="/docs/devtools/profiler/production#serverless-hosts">Serverless hosts</a>, in Production
+- <a id="in-production" href="/docs/devtools/profiler/production#login">Login</a>, in Production
+- <a id="sharper-names-with-source-maps" href="/docs/devtools/profiler/production#source-maps">Source maps</a>, in Production
+- <a id="on-the-dev-server" href="/docs/devtools/profiler/overview#dev-server">Dev server</a>, in SSR profiler
+- <a id="cost-and-safety" href="/docs/devtools/profiler/configuration#overhead">Overhead</a>, in Configuration
 - <a id="options" href="/docs/devtools/profiler/configuration#options">Options</a>, in Configuration
-- <a id="ephemeral-hosts-the-browser-keeps-the-report" href="/docs/devtools/profiler/storage#ephemeral-hosts-the-browser-keeps-the-report">Browser copies</a>, in Report storage
-- <a id="shared-report-storage" href="/docs/devtools/profiler/storage#shared-report-storage">Stores</a>, in Report storage
-- <a id="shared-report-storage-the-bundled-stores" href="/docs/devtools/profiler/storage#the-bundled-stores">Bundled stores</a>, in Report storage
-- <a id="shared-report-storage-writing-your-own-store" href="/docs/devtools/profiler/storage#writing-your-own-store">Custom stores</a>, in Report storage
-- <a id="the-sink-the-whole-site-from-ephemeral-instances" href="/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances">Site sink</a>, in Report storage
+- <a id="ephemeral-hosts-the-browser-keeps-the-report" href="/docs/devtools/profiler/storage#browser-copies">Browser copies</a>, in Report storage
+- <a id="shared-report-storage" href="/docs/devtools/profiler/storage#stores">Stores</a>, in Report storage
+- <a id="shared-report-storage-the-bundled-stores" href="/docs/devtools/profiler/storage#stores-bundled-stores">Bundled stores</a>, in Report storage
+- <a id="shared-report-storage-writing-your-own-store" href="/docs/devtools/profiler/storage#stores-custom-stores">Custom stores</a>, in Report storage
+- <a id="the-sink-the-whole-site-from-ephemeral-instances" href="/docs/devtools/profiler/storage#site-sink">Site sink</a>, in Report storage

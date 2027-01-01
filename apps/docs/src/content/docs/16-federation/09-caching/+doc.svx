@@ -1,13 +1,13 @@
 ---
 title: Caching and failover
-summary: Each peer can keep its page documents in the app's vary store, once per value of what they read. Calls fail over across replicas and each one has a timeout. A peer that fails costs one part of the page, never the page, and each failure is logged with its code.
+summary: Each peer can cache its page documents in the app's vary store, keyed by the values they read. Requests fail over across replicas with per-attempt timeouts, failures stay isolated to the affected part of the page, and every failure is logged with a diagnostic code.
 related:
   - federation/setup
   - federation/thaw
   - federation/remote-regions
 ---
 
-Each peer handle carries its own transport: an optional document cache, replicas and a timeout. You set them on the peer in `federate()`, and every region, mount and hole that uses the peer gets them:
+Each peer handle comes with its own transport layer supporting an optional document cache, multiple replicas, and per-attempt timeouts. Configure them on the peer inside `federate()`, and every region, mount, and deferred hole using that peer inherits them automatically:
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -33,49 +33,49 @@ export const { cms } = federate({
 
 ## Document cache
 
-`cache: { ttl }` keeps the page documents behind `peer.page()`, deferred page holes and `mount()` reads in the app's [vary store](/docs/core/vary-store), under the name `peers`. Widget calls aren't cached. `ttl` is in milliseconds; a copy exactly `ttl` old is no longer served. The store keeps at most 500 documents, dropping the least recently used.
+Setting `cache: { ttl }` caches the page documents behind `peer.page()`, deferred page holes, and `mount()` reads inside the app's [vary store](/docs/core/vary-store) under the `peers` namespace. Widget calls are not cached. `ttl` is measured in milliseconds, and an entry that is exactly `ttl` milliseconds old is treated as expired. The store holds up to 500 documents, evicting least recently used entries when full.
 
-- *What's kept.* Only answers with a status under 400 and no redirect. A document is kept per peer, path and query string, once per value of the varies its render read ([Carried varies](/docs/federation/identity#carried-varies)). A document whose render read a vary the hop didn't carry, such as the visitor, is per visitor and isn't kept.
-- *Shared misses.* Requests that miss the same copy at the same time share one call to the peer, and each gets its answer when the page read nothing per visitor. When every request waiting on a call has ended, the call is cancelled. Without `cache`, every read is its own call.
-- *How copies leave.* By age, when the store is full, when a [thaw notice](/docs/federation/thaw) names one of its tags, and when a `POST` through the peer, such as a [mounted form](/docs/federation/mounts#forms), clears the peer's documents, at its start and again at its end.
+- *What gets cached.* Only responses with a status code under 400 and no redirect. Documents are keyed by peer, path, query string, and the values of any varies read during the render ([Carried varies](/docs/federation/identity#carried-varies)). If the render read a vary that the hop did not carry (such as visitor identity), the document is per-visitor and is not cached.
+- *Request coalescing.* Concurrent requests that miss on the same cache entry share a single outbound call to the peer, and every waiter receives the result as long as the page read nothing per-visitor. If all waiting requests abort before the peer responds, the outbound call is cancelled. Without `cache` enabled, every read issues its own request.
+- *Eviction.* Entries leave the cache when they expire, when the 500-document cap evicts them, when a [thaw notice](/docs/federation/thaw) matches one of their tags, or when a `POST` to that peer (such as a [mounted form](/docs/federation/mounts#forms)) clears the peer's documents both before and after the submission.
 
-A read never returns a page from before a change it waited across. When a thaw or a `POST` lands while a fetch is out, the fetch is let go, and the reads waiting on it fetch again. A thaw lets go every fetch the store has out, not only those of the pages it names. When that happens 16 times in a row, the read gives up with a 504 and logs [`federation_peer_read_dropped`](/e/federation_peer_read_dropped). That usually means something is clearing the page's sources on every request.
+A read will never return stale data from before an invalidation that landed while it was in flight. If a thaw notice or a `POST` arrives while a fetch is pending, the in-flight fetch is discarded and waiting reads re-fetch fresh data. Note that a thaw discards all in-flight fetches in the store, not only those matching the specific tags in the notice. If this happens 16 times in a row for a single read, the read gives up with a 504 and logs [`federation_peer_read_dropped`](/e/federation_peer_read_dropped), which typically indicates that something is invalidating the page's sources on every request.
 
-The memory backend lives in each server process. A thaw or a `POST` reaches only the process that received it, so on several instances a copy can outlive a change by up to its `ttl`.
+Because the default memory backend is per server process, a thaw notice or `POST` only clears the cache of the instance that received it; across multiple instances, a cached document can survive a change for up to its `ttl`.
 
 ## Replicas
 
-`origin` takes a list of origins that run the same build. Reads, page documents and widgets alike, ask the first, and move on to the next when it gives no answer, times out, or answers 500 or above. An answer under 500 is the answer, a 404 included. A `POST` goes only to the first origin: sending a form to a second server after the first may have run it risks writing twice.
+`origin` accepts an array of origins running the same build. Read calls (both page documents and widgets) try the first origin and fail over to the next whenever an attempt gets no response, times out, or returns a 500 or higher status. Any status below 500, including 404, is treated as a valid response and stops failover. `POST` requests always go exclusively to the first origin, avoiding the risk of applying a form mutation twice if the first replica already processed it.
 
-Each replica is signed for its own host unless the peer sets `audience`, as above ([Audience](/docs/federation/keys#audience)). All the origins are also where the peer's islands may load code from on your pages ([Code origins](/docs/federation/islands#code-origins)).
+By default, each replica request is signed for that replica's own host, so set `audience` explicitly on the peer as shown above ([Audience](/docs/federation/keys#audience)). Every listed origin is also added to the allowed [code origins](/docs/federation/islands#code-origins) from which that peer's islands can load JavaScript on your pages.
 
 ## Timeouts
 
-`timeout` bounds each attempt of an uncached call, 5000 milliseconds by default. Each replica is a new attempt with its own timeout, so a peer with three origins can take up to three timeouts before it fails. A kept copy never waits.
+`timeout` caps each attempt of an uncached call, defaulting to 5000 milliseconds. Each replica gets its own fresh timeout budget, so a peer configured with three origins can spend up to three timeouts before failing completely. Cached hits return immediately without waiting.
 
 ## Failures
 
-A call fails when the peer gives no answer in time, or answers with something your app can't use. Your app logs it once with a code, and the part of the page that needed it fails, never the page:
+A call fails if the peer does not respond in time or returns something unusable. Your app logs the failure once with a diagnostic code, isolating the impact to the affected region or mount rather than taking down the entire page:
 
 | Code | Means |
 | --- | --- |
-| [`federation_peer_unreachable`](/e/federation_peer_unreachable) | No answer: the connection failed, the name didn't resolve, or nothing came back within `timeout`. Check the peer is up and reachable at its configured origin. |
-| [`federation_peer_answer_invalid`](/e/federation_peer_answer_invalid) | An error status, or a body that isn't the peer's JSON document. A 401 or 403 means the two apps' keys or audience don't match; a 404 on a widget, that the peer has no widget of that name; a broken body, that a proxy or CDN answered. |
-| [`federation_peer_read_dropped`](/e/federation_peer_read_dropped) | A page read whose fetch was let go by thaws or posts 16 times (above). |
+| [`federation_peer_unreachable`](/e/federation_peer_unreachable) | No response received: the connection failed, DNS did not resolve, or `timeout` elapsed. Verify the peer is running and reachable at its configured origin. |
+| [`federation_peer_answer_invalid`](/e/federation_peer_answer_invalid) | An unexpected error status or a body that is not a valid JSON fragment document. A 401 or 403 indicates mismatched keys or audience; a 404 on a widget means that widget name does not exist on the peer; a malformed body usually means a proxy or CDN intercepted the request. |
+| [`federation_peer_read_dropped`](/e/federation_peer_read_dropped) | A page read whose in-flight fetch was discarded by thaws or `POST` requests 16 times in a row (see above). |
 
-The status each failure turns into is the peer's own 503 or 504 when it sent one, 504 for no answer, and 502 for anything else. A page read throws it, a hole answers it, and a static widget shows a card in its place. [Remote regions](/docs/federation/remote-regions#failures) and [Mounting apps](/docs/federation/mounts#documents) show what the visitor sees for each.
+Failures translate into HTTP statuses: the peer's own 503 or 504 if it returned one, 504 for timeouts or unreachable peers, and 502 for everything else. A static page read throws that error, a deferred hole responds with it, and a static widget renders a fallback card in its slot. See [Remote regions](/docs/federation/remote-regions#failures) and [Mounting apps](/docs/federation/mounts#documents) for the exact visitor-facing behavior.
 
-A page the peer doesn't have isn't a failure: the peer answers its own not-found page as a document with status 404.
+A route that does not exist on the peer is not treated as a transport failure: the peer returns its own not-found page wrapped in a valid fragment document with `status: 404`.
 
 ## HTTP caches
 
-Don't put a CDN or a shared cache in front of the `/og/` paths. A fragment's answer depends on the signed claims in the request's headers, which a cache keyed by URL doesn't see, and a cache would keep one visitor's answer for the next. A deferred region's hole answers with `cache-control: no-store` for that reason. The catalog at `/og/fragment/__catalog` is the exception: it's the same for every caller.
+Never place a CDN or shared HTTP cache in front of `/og/` endpoints. Fragment responses vary based on signed claims carried in request headers that URL-keyed caches ignore, which would leak one visitor's response to another. Deferred region holes explicitly send `cache-control: no-store` for this reason. The only exception is `/og/fragment/__catalog`, which returns identical metadata to every caller.
 
 ## Tracing
 
-The W3C `traceparent` header continues through mounts, `mount.kit()` and deferred holes: the call to the peer is a new span of the incoming request's trace, so one trace id runs from the browser through your app to the peer, and on down a chain. Static regions break it today: a static `peer.page()` starts a trace of its own, and a static `peer.widget()` sends no `traceparent` at all ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 15).
+The W3C `traceparent` header propagates through mounts, `mount.kit()`, and deferred holes: each outbound peer call starts a child span of the incoming request's trace, tying the browser request, shell, peer, and any downstream peers into a single trace ID. Static remote regions do not yet preserve the incoming trace: a static `peer.page()` begins a fresh trace, and a static `peer.widget()` sends no `traceparent` header ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 15).
 
-- *On a mounted page*, the response carries `Server-Timing: <label>;dur=<ms>` for the call and `<label>-render;dur=<ms>` for the peer's own render, with the peer's `label` (its name by default), and `x-og-trace` with the peer render's trace id. DevTools' network panel then shows which team made the page slow. A [streamed mount](/docs/federation/mounts#streamed-mounts) sends neither, since its headers leave before the peer answers ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 14).
-- *On the peer*, every fragment and widget answer carries `Server-Timing: og-fragment;dur=<ms>`, and its document carries `trace` and `server_ms`.
+- *On a mounted page*, the response includes `Server-Timing: <label>;dur=<ms>` for the round-trip call and `<label>-render;dur=<ms>` for the peer's own render duration (using the peer's `label`, or its name by default), plus `x-og-trace` with the peer render's trace ID. This lets you see directly in browser DevTools which team contributed latency to a page. [Streamed mounts](/docs/federation/mounts#streamed-mounts) omit both headers because response headers flush before the peer responds ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 14).
+- *On the peer*, every fragment and widget response sends `Server-Timing: og-fragment;dur=<ms>`, and the JSON document includes `trace` and `server_ms`.
 
-`child_traceparent(incoming)` from `@ogygia/federation` makes a new span of an incoming `traceparent`, or starts a trace when there's none, for calls you make yourself.
+If you make custom calls yourself, `child_traceparent(incoming)` from `@ogygia/federation` generates a child span from an incoming `traceparent` header, or starts a new trace when none is present.

@@ -1,125 +1,125 @@
 ---
 title: Options
-summary: 'Every option of postrender(), of a route''s config.postrender, of a remote policy, of the handle''s vary and vid options the store reads, and of evict(), warm(), probe() and views().'
+summary: 'Complete reference for every option on postrender(), route config.postrender, remote policies, the handle''s vary and vid settings, and evict(), warm(), probe(), and views().'
 related:
   - postrender/reference/defaults
   - postrender/api/postrender
 ---
 
-This page lists every option you can pass to the page store and its methods. Each row links to the page that explains it.
+This page summarizes every option accepted by the page store and its methods. Follow the links in each row for the full guide.
 
-## postrender() {#postrender}
+## postrender()
 
-You pass these when you make the store.
+Pass these options when creating the store.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `name` | `string` | `'app'` | Names this app in tags (`og.o.<name>`), the bus channel and KeyValueStore keys. Use lower-case letters, digits, `.`, `_`, `~` and `-`, up to 123 characters ([`postrender_name_invalid`](/e/postrender_name_invalid)). Two apps that share a backend, a bus or a CDN zone need different names. |
-| `backend` | `Backend` | `memory({ maxBytes: 64 MiB })` | Where origin keeps nodes and leaves ([Backends](/docs/postrender/stores)). |
-| `regions` | `Backend[]` | none | Other regions' backends. An evict reaches each one. Reads and writes use `backend` ([Regions](/docs/postrender/stores#regions)). |
-| `bus` | `Bus` | none | Tells every process about an evict, so in-process tiers drop the page too ([A memory tier](/docs/postrender/stores#bus)). |
-| `fresh` | `{ ttl?, swr?, sie? }` | `{ ttl: 3600, swr: 0, sie: 600 }` | App-wide freshness, in seconds ([Freshness](/docs/postrender/freshness)). |
-| `routes` | `'all' \| 'opt-in'` | `'all'` | Which routes keep pages when the route says nothing ([Route policy](/docs/postrender/choose)). |
-| `remote` | `RemotePolicy[]` | none | Remote queries that may be kept ([Remote queries](/docs/postrender/data-and-remote#remote)). |
-| `refreshConcurrency` | `number` | `4` | How many background renders (refreshes and `warm`) one process runs at once. |
-| `edges` | `EdgeTarget[]` | none | The CDNs in front ([Edges](/docs/postrender/edges)). |
-| `edgeOrigin` | `EdgeProof` | none | The edge proof, `mtls({ pins, via })`. Required with `edges`. |
-| `deployDrainMs` | `number` | `600000` | After a deploy, the previous build is purged again after this many ms. It's never below an edge's `settledMs`. |
-| `observe` | `(trace) => void` | none | One trace per judged request, after the answer ([Traces](/docs/postrender/debug#traces)). |
-| `header` | `boolean` | `false` | Sends `x-ogygia-postrender` in production. It's always on in dev. |
-| `maxTags` | `number` | none | A further cap on tags per object. |
-| `cutTtl` | `number` | `60` | The edge lifetime, in seconds, of a copy whose optional tags were cut. |
+| `name` | `string` | `'app'` | Identifies this app in cache tags (`og.o.<name>`), the bus channel, and KeyValueStore keys. Must use lowercase letters, digits, `.`, `_`, `~`, and `-`, up to 123 characters ([`postrender_name_invalid`](/e/postrender_name_invalid)). Any two apps sharing a backend, a bus, or a CDN zone must use distinct names. |
+| `backend` | `Backend` | `memory({ maxBytes: 64 MiB })` | Where origin stores decision-tree nodes and rendered leaves ([Backends](/docs/postrender/stores)). |
+| `regions` | `Backend[]` | none | Backends in other regions. Evictions fan out to each of them, while normal reads and writes use `backend` ([Regions](/docs/postrender/stores#regions)). |
+| `bus` | `Bus` | none | Broadcasts evictions across processes so in-process memory tiers drop evicted pages as well ([A memory tier](/docs/postrender/stores#a-memory-tier-over-a-shared-store)). |
+| `fresh` | `{ ttl?, swr?, sie? }` | `{ ttl: 3600, swr: 0, sie: 600 }` | App-wide freshness windows in seconds ([Freshness](/docs/postrender/freshness)). |
+| `routes` | `'all' \| 'opt-in'` | `'all'` | Default caching policy for routes that do not declare `config.postrender` ([Route policy](/docs/postrender/choose)). |
+| `remote` | `RemotePolicy[]` | none | Remote queries opted into caching ([Remote queries](/docs/postrender/data-and-remote#remote-queries)). |
+| `refreshConcurrency` | `number` | `4` | Maximum concurrent background renders (refreshes and `warm` jobs) per process. |
+| `edges` | `EdgeTarget[]` | none | CDN edge targets sitting in front of origin ([Edges](/docs/postrender/edges)). |
+| `edgeOrigin` | `EdgeProof` | none | Edge authentication proof (`mtls({ pins, via })`). Required whenever `edges` is configured. |
+| `deployDrainMs` | `number` | `600000` | Delay in milliseconds after a deploy before the previous build receives a second purge. Clamped to at least the highest edge `settledMs`. |
+| `observe` | `(trace) => void` | none | Callback invoked with one trace per evaluated request after the response is sent ([Traces](/docs/postrender/debug#traces)). |
+| `header` | `boolean` | `false` | Emits the `x-ogygia-postrender` diagnostic header in production. Always enabled in dev. |
+| `maxTags` | `number` | none | Optional extra cap on the number of cache tags per stored object. |
+| `cutTtl` | `number` | `60` | Edge lifetime in seconds for a cached copy whose optional tags had to be trimmed. |
 
-## A route's config.postrender {#route}
+## A route's config.postrender
 
-A route sets its own policy with these keys.
+Routes override app-wide defaults using these keys.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `keep` | `boolean \| 'with-credentials'` | `true` with `routes: 'all'`; with `'opt-in'`, `true` once the route sets any key | Whether the route keeps pages; `'with-credentials'` stores from requests that carry credentials too. |
+| `keep` | `boolean \| 'with-credentials'` | `true` with `routes: 'all'`; with `'opt-in'`, `true` once the route sets any key | Controls whether the route caches pages. `'with-credentials'` allows caching responses to requests that carry credentials. |
 | `fresh` | `{ ttl?, swr?, sie? }` | the app's | Can lower the app's `ttl` and `sie`, and sets `swr`. |
-| `forms` | `('document' \| 'data' \| 'answer')[]` | `['document']` | Which forms of the page are kept ([Forms](/docs/postrender/data-and-remote)). |
+| `forms` | `('document' \| 'data' \| 'answer')[]` | `['document']` | Which response forms of the route are cached ([Forms](/docs/postrender/data-and-remote)). |
 
-Any other key, or a value of the wrong type, throws [`postrender_route_config_invalid`](/e/postrender_route_config_invalid) in dev. In production it's logged once and the route keeps nothing.
+Any unrecognized key or mistyped value throws [`postrender_route_config_invalid`](/e/postrender_route_config_invalid) in dev. In production, it is logged once and caching is disabled for that route.
 
-## A remote policy {#remote}
+## A remote policy
 
-Each entry of `remote` names one remote query.
+Each entry in `remote` configures caching for a single remote query.
 
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `fn` | the `query` | The server-side remote `query`, imported from its `.remote` module. |
-| `keep` | `true \| 'with-credentials'` | `true` keeps its answers. `'with-credentials'` keeps answers to requests with credentials too. |
-| `fresh` | `{ ttl?, swr?, sie? }` | Its freshness. Leave it out to use the app's. |
+| `keep` | `true \| 'with-credentials'` | `true` caches unauthenticated responses; `'with-credentials'` also caches responses to requests with credentials. |
+| `fresh` | `{ ttl?, swr?, sie? }` | Freshness overrides for this query. Omit to inherit the app defaults. |
 
-## What the store reads from ogygia.handle() {#handle}
+## What the store reads from ogygia.handle()
 
-Some settings live on the handle, because core uses them too.
+Several settings live on `ogygia.handle()` because core reads them alongside the page store.
 
 | Option | Meaning for the page store |
 | --- | --- |
-| `postrender` | The store. |
-| `vary.cookies`, `vary.headers` | Cookies and headers a render may read and still be kept, once per value. |
-| `vary.query` | Query parameters that name another resource. A request with any other parameter isn't stored. |
-| `vary.inert` | Cookies no render depends on. They never count as credentials or as varies. |
-| `vary.owners` | Vary owners beside the built-in ones, such as a flags instance. |
-| `vid` | The browser id (`og-vid`): its lifetime in `days`, and the consent cookie it `requires` before it's minted. The edge halves mint it under the same rule. |
+| `postrender` | The page store instance. |
+| `vary.cookies`, `vary.headers` | Cookies and headers a render may read and still be cached, stored once per distinct value. |
+| `vary.query` | Query parameters that identify distinct resources. Requests carrying any unlisted query parameter bypass the store. |
+| `vary.inert` | Cookies that no render depends on. They never count as credentials or as varies. |
+| `vary.owners` | Additional vary owners beyond the built-in ones, such as a flags instance. |
+| `vid` | Browser ID (`og-vid`) settings: its lifetime in `days` and the consent cookie it `requires` before minting. Edge halves follow the exact same rule. |
 
-[Request model](/docs/core/request-model) has the full options.
+See [Request model](/docs/core/request-model) for the complete list of handle options.
 
-## evict(selector, options) {#evict}
+## evict(selector, options)
 
-Pass one selector to say what to take out.
+Pass a selector describing which cached entries to remove.
 
 | Selector | Evicts |
 | --- | --- |
-| `{ path, host? }` | One page and all its forms. |
-| `{ prefix, host? }` | Every page under a prefix. |
-| `{ host }` | Every page of a host. |
-| `{ source, args }` | Every page whose render called that source with those arguments. |
-| `{ tags }` | Every page carrying one of the tags. |
-| `{ varies }` | Every page that read one of the varies. |
-| `{ build }` | Every page a build stored. |
-| `'all'` | Every page this app stored. |
+| `{ path, host? }` | A single page and all of its cached forms. |
+| `{ prefix, host? }` | Every page under the given path prefix. |
+| `{ host }` | Every page belonging to a host. |
+| `{ source, args }` | Every page whose render called that source with matching arguments. |
+| `{ tags }` | Every page carrying any of the listed tags. |
+| `{ varies }` | Every page that read any of the listed varies. |
+| `{ build }` | Every page stored by a specific build. |
+| `'all'` | Every page stored by this app. |
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `wait` | `'origin'` | With `'regions'`, the call settles once every region evicted or gave up. |
+| `wait` | `'origin'` | When set to `'regions'`, the returned promise settles only after every configured region has evicted or exhausted its retries. |
 
-It returns `{ resources, failed }` and never rejects ([Invalidation](/docs/postrender/invalidate)).
+Returns `{ resources, failed }` and never rejects ([Invalidation](/docs/postrender/invalidate)).
 
-## warm(plan) {#warm}
+## warm(plan)
 
-`warm` renders pages ahead of visitors.
-
-| Key | Meaning |
-| --- | --- |
-| `from` | `'previous-build'`, or a list of paths. |
-| `host` | The host to render for. |
-| `concurrency` | How many renders run at once. The default is `refreshConcurrency`. |
-| `signal` | Stops it. |
-| `walks` | It's in the type, but `warm` ignores it today. |
-
-It returns `{ rendered, skipped }`.
-
-## probe(options) {#probe}
-
-`probe` checks a CDN in front of you from the outside.
+`warm()` renders and stores pages ahead of visitor traffic.
 
 | Key | Meaning |
 | --- | --- |
-| `url` | A page's URL, through the CDN. |
-| `variants` | Two request inits that should land under two keys. |
-| `origin` | Origin's own URL, to check that a forged `og-key` isn't granted. |
-| `fetch`, `signal` | The `fetch` to send with, and a signal that stops it. |
+| `from` | `'previous-build'` or an explicit list of paths. |
+| `host` | Target host to render for. |
+| `concurrency` | Number of concurrent renders. Defaults to `refreshConcurrency`. |
+| `signal` | `AbortSignal` to cancel warming early. |
+| `walks` | Present in the type definition, but currently ignored by `warm()`. |
 
-## views(batch) {#views}
+Returns `{ rendered, skipped }`.
 
-`views` reads a batch of your CDN's log lines.
+## probe(options)
+
+`probe()` tests a live CDN distribution in front of your app from the outside.
 
 | Key | Meaning |
 | --- | --- |
-| `target` | The edge target's name. |
-| `lines` | The CDN's log lines. |
+| `url` | Page URL routed through the CDN. |
+| `variants` | Two `RequestInit` objects expected to resolve to two distinct cache keys. |
+| `origin` | Origin's direct URL, used to verify that a forged `og-key` is not granted. |
+| `fetch`, `signal` | Custom `fetch` implementation and an `AbortSignal` to cancel the probe. |
 
-It returns `{ lines, records, exposed, dropped, lost }` ([Views](/docs/postrender/views)).
+## views(batch)
+
+`views()` ingests a batch of CDN log lines to count edge views and experiment exposures.
+
+| Key | Meaning |
+| --- | --- |
+| `target` | Name of the edge target. |
+| `lines` | Array of raw CDN log lines. |
+
+Returns `{ lines, records, exposed, dropped, lost }` ([Views](/docs/postrender/views)).

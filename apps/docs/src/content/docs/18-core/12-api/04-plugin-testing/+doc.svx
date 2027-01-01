@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/core/plugin/testing'
-summary: Run a plugin's server half in a unit test without a server. startPlugin, inRequest and the route config helpers.
+summary: Unit-test a plugin's server half without running a server, using startPlugin, inRequest, and route config helpers.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. `ogygia/plugin/testing` re-exports the same module. [Plugin tests](/docs/core/testing) shows it in use.
+This page is generated directly from the package's `.d.ts` files on every build, so the signatures, descriptions, and examples below always match the source. `ogygia/plugin/testing` re-exports the same module. See [Plugin tests](/docs/core/testing) for usage examples.
 
 > MODULE: @ogygia/core/plugin/testing

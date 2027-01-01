@@ -1,61 +1,61 @@
 ---
 title: Wire formats
-summary: 'Every header, cookie, key and record that passes between a browser, an edge half and origin, and who writes and reads each.'
+summary: 'Reference for every header, cookie, key, and log record exchanged between browser, edge half, and origin, including who writes and reads each.'
 related:
   - postrender/edges
   - postrender/reference/defaults
 ---
 
-If you're reading a CDN log, writing your own edge half or just wondering what a header means, this page has it. Each format is written and read by one function in `@ogygia/postrender/edge`. Origin, the emulator and every edge half share those functions, so they agree byte for byte.
+Whether you are inspecting CDN logs, implementing a custom edge half, or tracking down what a specific header does, this page documents every wire format in the protocol. Each format is encoded and decoded by a single shared function in `@ogygia/postrender/edge` used by origin, the emulator, and every edge half so they agree byte for byte.
 
-A browser never sends or sees an `og-*` header. An edge half deletes every inbound `og-*` header before it does anything else, and strips them from every answer on the way out.
+Browsers never send or receive `og-*` headers. Every edge half strips all inbound `og-*` headers before processing a request, and removes them from every outgoing response.
 
 ## Edge to origin
 
 | Header | Holds |
 | --- | --- |
-| `og-key` | The key the edge looked up ([grammar](/docs/postrender/edges#key)). Read only on a proved connection. |
-| `og-rid` | The request's id, which its log record carries; origin remembers proved misses by it for the [log gap](/docs/postrender/views#gap). Read only on a proved connection. |
-| `og-strip` | The edge's strip list, so origin can see a conflict with `vary.query`. |
-| `x-ogygia-purpose: warm` | An edge's background refresh. It never counts as a view. |
+| `og-key` | The cache key the edge resolved ([grammar](/docs/postrender/edges#the-og-key-header)). Honored only on an authenticated edge connection. |
+| `og-rid` | The request ID embedded in the edge's log record. Origin tracks proved misses by this ID to detect [log gaps](/docs/postrender/views#missing-log-records). Honored only on an authenticated edge connection. |
+| `og-strip` | The edge's query-parameter strip list, allowing origin to detect conflicts with `vary.query`. |
+| `x-ogygia-purpose: warm` | Marks a background refresh initiated by the edge so it is never counted as a visitor view. |
 
 ## Origin to edge
 
 | Header | Holds |
 | --- | --- |
-| `og-chain` | Every node origin looked up for this page, root first, each with the key it's filed under, then `leaf`. A `put` edge learns its nodes from this. |
-| `og-bypass` | The root's bypass cookies (owners' QA overrides). |
-| `og-key-granted` | The key origin granted the copy under. A copy served under another key is served `no-store` and logged as [`postrender_edge_key_ignored`](/e/postrender_edge_key_ignored). |
-| `og-tags` | Cloudflare: the copy's tags. |
-| `og-edge-cache` | Cloudflare: `ttl=,swr=,sie=,until=,read=`. The Worker ages the copy from `read`. |
-| `edge-control`, `edge-cache-tag` | Akamai: `max-age=N[, dca=esi]` and the tags. |
-| your `tagHeader` | CloudFront: the tags. |
-| `Vary: og-key` | On every proved public answer, so a cache keyed by URL alone never keeps it for every key. |
+| `og-chain` | Every decision-tree node origin walked for this page, starting at the root with each node's lookup key and ending with `leaf`. A `put` edge populates its local node cache from this header. |
+| `og-bypass` | The root node's bypass cookies (such as owners' QA overrides). |
+| `og-key-granted` | The cache key under which origin granted this response. If a CDN serves a copy granted under a different key, the response is forced to `no-store` and logged as [`postrender_edge_key_ignored`](/e/postrender_edge_key_ignored). |
+| `og-tags` | Cloudflare: cache tags attached to this copy. |
+| `og-edge-cache` | Cloudflare: `ttl=,swr=,sie=,until=,read=`. The Worker computes response age starting from `read`. |
+| `edge-control`, `edge-cache-tag` | Akamai: `max-age=N[, dca=esi]` and the response's cache tags. |
+| your `tagHeader` | CloudFront: cache tags for this copy. |
+| `Vary: og-key` | Attached to every proved public response so any intermediate cache keyed only by URL will not serve it across different keys. |
 
-Origin answers a node read with `204` and no body. The headers carry the answer. `og-node` and `og-vary` give the next vary, as an RFC 8941 item with its sources and source hash. `og-leaf: 1` means the lookup is complete, and `og-node: unknown` means origin has no such node.
+Origin answers node-lookup requests with `204 No Content` and no body, placing the entire payload in headers. `og-node` and `og-vary` describe the next vary as an RFC 8941 item along with its sources and source hash. `og-leaf: 1` signals that the walk has reached a leaf, while `og-node: unknown` indicates origin has no node at that key.
 
 ## Origin to browser
 
 | Header or cookie | Holds |
 | --- | --- |
-| `x-ogygia-postrender` | What the store did ([Debugging](/docs/postrender/debug#header)). Always in dev; in production with `header: true`. |
-| `og-vid` | The browser id, minted by the edge (or origin) under the handle's `vid` rule. An answer that sets it is never stored. |
-| `og-fresh` | Set after a clearing write. It holds up to eight resource hashes, `.`-joined, is `HttpOnly`, and lives as long as the slowest purge's latency plus five seconds. The edge goes around its cache for a resource it names. |
+| `x-ogygia-postrender` | Diagnostic outcome from the page store ([Debugging](/docs/postrender/debug#the-x-ogygia-postrender-header)). Always sent in dev; enabled in production with `header: true`. |
+| `og-vid` | Browser ID minted by the edge (or origin) following the handle's `vid` rule. Any response setting `og-vid` is never stored. |
+| `og-fresh` | Set after a clearing write. Holds up to eight `.`-joined resource hashes, is `HttpOnly`, and expires after the slowest edge purge latency plus five seconds. The edge bypasses its cache for any resource listed in this cookie. |
 
-The browser's copy is `private, max-age=0`.
+The browser copy always receives `private, max-age=0`.
 
 ## Inside origin
 
 | Header | Holds |
 | --- | --- |
-| `x-ogygia-refresh` | `REFRESH_HEADER`. A process puts its own token on a refresh it makes, so only that refresh renders past a copy it serves stale. |
+| `x-ogygia-refresh` | `REFRESH_HEADER`. A process attaches its own token to background refresh requests it issues, ensuring only that refresh renders past a copy currently being served stale. |
 
 ## The log record
 
-An edge half writes one line per visitor request. It starts with `og1`, followed by `&`-joined, URL-encoded fields. The fields are the request id, `page` or `hole`, the cache result where the half knows it, how many lookups it took, `og-vid`, the request's `Sec-Purpose`, `og-a` when the lookup used it, the key and an error. On Cloudflare it also has the hole count, path, status, user agent and time.
+Each edge half emits one log line per visitor request. Every line starts with `og1`, followed by `&`-delimited, URL-encoded fields: the request ID, `page` or `hole`, the cache outcome (where known), the number of lookup steps, `og-vid`, the request's `Sec-Purpose`, `og-a` (when read during the walk), the resolved key, and any error. On Cloudflare, the record also includes the hole count, path, status code, user agent, and timestamp.
 
-A line never exceeds the CDN's `LOG_RECORD_BYTES`. To fit, the user agent is clipped first. Then `key`, `purpose` and `og-a` are dropped in that order, and dropping `purpose` or `og-a` marks the line `t=1`. A path over `LOG_PATH_CHARS` is cut and also marks it `t=1`. The id, `og-vid` and the kind are never dropped. `logRecord` writes a line and `parseLogRecord` reads one.
+Records never exceed the CDN's `LOG_RECORD_BYTES` budget. When trimming is necessary, the user agent is clipped first, followed by dropping `key`, `purpose`, and `og-a` in that order. Dropping `purpose` or `og-a` sets `t=1` to mark the record truncated, as does clipping a path longer than `LOG_PATH_CHARS`. The request ID, `og-vid`, and kind are never dropped. `logRecord` serializes records and `parseLogRecord` parses them.
 
 ## KeyValueStore keys
 
-CloudFront's KeyValueStore holds `<app>.b`, which points at the current build, and `<app>.n.<build8>.…`, the nodes of each build. `build8` is an eight-character hash of the build id.
+CloudFront's KeyValueStore stores `<app>.b` (pointing to the active build) and `<app>.n.<build8>.…` (the decision-tree nodes for each build), where `build8` is an eight-character hash of the build ID.
