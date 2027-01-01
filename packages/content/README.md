@@ -25,7 +25,7 @@ import { preprocess, extensions } from '@ogygia/content/vite';
 
 export default {
 	extensions: extensions(),
-	preprocess: [vitePreprocess(), ...preprocess()]
+	preprocess: [...preprocess(), vitePreprocess()]
 };
 ```
 

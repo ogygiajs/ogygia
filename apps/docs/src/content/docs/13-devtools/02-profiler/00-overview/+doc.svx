@@ -1,15 +1,15 @@
 ---
 title: SSR profiler
-summary: An SSR profiler for SvelteKit that you turn on with one Vite plugin. Open /__profiler, type a path, and it names the components, functions, outbound calls and allocations that made the server render slow, without any timing code of your own.
+summary: An SSR profiler for SvelteKit enabled through a single Vite plugin. Open /__profiler, enter a path, and see the exact components, functions, outbound calls, and memory allocations slowing down your server render.
 related:
   - devtools/profiler/recording
   - devtools/profiler/reading-reports
   - devtools/profiler/production
 ---
 
-When a page takes seconds to render on the server, the cause is rarely visible from the outside. It might be a heavy component, a `load` that awaits three services one after another, a markdown pass, or the garbage collector. A CPU profiler on its own misses the time spent waiting, and a request log on its own misses the time spent computing, so neither tells you the whole story.
+When a server render takes seconds, the root cause is rarely obvious from the outside. It could be a heavy component tree, a `load` function awaiting three services sequentially, a slow markdown pass, or garbage collection pauses. A standalone CPU profiler misses time spent waiting on I/O, while request logs miss time spent computing, so neither gives you the complete picture.
 
-The profiler answers one question, *why is this server render slow?*, by naming the lines responsible. You don't wrap components or add timing code. Turn it on in `vite.config.ts`, start the dev server, open `/__profiler` and profile a path.
+The SSR profiler answers one focused question: *why is this server render slow?* It pinpoints the exact lines responsible without requiring you to wrap components or add manual timing code. Turn it on in `vite.config.ts`, start the dev server, open `/__profiler`, and profile a path.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -30,28 +30,28 @@ export default defineConfig(({ mode }) => ({
 
 ## How it works
 
-While a render runs, the profiler watches the *whole Node process* through the built-in V8 inspector and splits the wall clock into everything that happened during it:
+While a render executes, the profiler observes the *entire Node process* through the built-in V8 inspector and accounts for every millisecond of wall-clock time:
 
-- component SSR and `load` functions, down to the line;
-- outbound `fetch` and `http` calls, tied to the request and the line that made them;
-- garbage collection, and what each render allocates and keeps;
-- time spent *waiting* rather than computing, and on what.
+- component SSR and `load` functions, attributed down to the source line;
+- outbound `fetch` and `http` calls, tied to both the incoming request and the line that initiated them;
+- garbage collection pauses, along with what each render allocates and retains;
+- idle time spent *waiting* instead of computing, and what the server was waiting on.
 
-Svelte compiles each component to a function *named after its file*, so a CPU sample taken inside a render already knows it is in `Cart` or `ProductGrid`. The profiler reads those names straight off the stack, maps each frame back to your source through the build's source maps, and then reads your source to recognize known slow habits on the costly lines. The result is a report that leads with what to fix and what each fix is worth.
+Because Svelte compiles each component to a function *named after its file*, CPU samples captured during SSR already know they ran inside `Cart` or `ProductGrid`. The profiler reads those names straight from the call stack, maps each frame back to your original files via source maps, and inspects your source to spot common slow patterns on the hottest lines. The resulting report leads with the highest-impact fixes and how much time each one is worth.
 
-It also hears the browser. When you open a page while logged in to the profiler, a small script reports what your browser measured (vitals, each island's hydration, layout shifts, the main thread's CPU), and the report puts the browser and the server on one clock.
+It also pairs server data with real browser telemetry. When you browse your app while logged in to the profiler, a lightweight script reports what your browser measured (web vitals, per-island hydration, layout shifts, and main-thread CPU), placing server and browser on a single unified timeline.
 
-## Installation {#install}
+## Installation
 
-The profiler ships in `@ogygia/devtools`:
+The profiler ships inside `@ogygia/devtools`:
 
 ```bash
 pnpm add @ogygia/devtools
 ```
 
-You turn it on in `vite.config.ts` and nowhere else. List `devtools()` after `ogygia()` and before `sveltekit()`, as above. The `mode` check is the recommended default: devtools are on in dev and in builds for other modes (`vite build --mode staging`), and left out of production builds entirely. Keeping the profiler in a production build is an advanced option with caveats; [Production](/docs/devtools/profiler/production) explains both. `ogygia.handle()` mounts the profiler for you, so there's no hook to add and no route files to write: `src/hooks.server.ts` stays a plain `sequence(...)`.
+You configure it solely in `vite.config.ts`, placing `devtools()` after `ogygia()` and before `sveltekit()` as shown above. The `mode !== 'production'` guard is the recommended default: devtools stay active in local dev and in staging or preview builds (`vite build --mode staging`), and are completely excluded from production builds. Keeping the profiler in a production build is an advanced option with specific trade-offs; see [Production](/docs/devtools/profiler/production) for details. `ogygia.handle()` mounts the profiler automatically, so you don't need extra server hooks or route files, and `src/hooks.server.ts` stays a plain `sequence(...)`.
 
-`devtools({ profiler: true })` also turns on the [dock](/docs/devtools/dock/overview). For the profiler alone, turn the dock off. To change a setting, pass an object in place of `true`. [Configuration](/docs/devtools/profiler/configuration) lists every option.
+Passing `devtools({ profiler: true })` also enables the on-page [dock](/docs/devtools/dock/overview). If you only want the profiler, set `dock: false`. To customize profiler behavior, pass an options object instead of `true`; [Configuration](/docs/devtools/profiler/configuration) lists every setting.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -75,86 +75,86 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-The profiler's own code loads on the first request through a dynamic import, so the plugin costs nothing at boot. If it can't load (a dev server in the middle of an edit, or a broken install), every request is still answered and the server prints [`devtools_profiler_mount_failed`](/e/devtools_profiler_mount_failed) once. The next request tries again.
+The profiler loads lazily on the first request via dynamic import, adding zero startup cost at boot. If loading fails (for example, during a mid-edit dev reload or a broken install), requests continue to be served normally, the server logs [`devtools_profiler_mount_failed`](/e/devtools_profiler_mount_failed) once, and the next request retries.
 
 ## Dev and builds
 
-Where the profiler runs decides how open it is and how exact its numbers are:
+Where the profiler runs determines both access control and measurement fidelity:
 
 | Where | Access | Numbers |
 | --- | --- | --- |
-| `vite dev` | Open at `/__profiler`, no login, to anyone who can reach the dev server. The `x-profile` header profiles a request whatever its value. Don't expose `vite dev --host` on a network you don't trust. | Include Vite's module loading and transforms (the `dev-mode` note says so). The page's files aren't weighed. Good for finding the lines. |
-| `vite build --mode staging` + `vite preview` | Build rules: nobody can log in or record until you set a secret of 16 bytes or more, then `/__profiler` asks for a [login](/docs/devtools/profiler/production#in-production). With no secret it answers a plain 404; a shorter one falls through to your app ([Secret](/docs/devtools/profiler/production#secret)). | Real: the code your visitors run, its JS weighed, its source maps read. |
-| A deployed build | The same login, on a staging or preview deploy only your team can open. A production build has no profiler with the recommended setup ([Production](/docs/devtools/profiler/production)). | Real, on the host's own hardware. [Production](/docs/devtools/profiler/production) covers serverless hosts. |
+| `vite dev` | Open at `/__profiler` with no login to anyone who can reach the dev server. The `x-profile` header profiles any request regardless of its value. Do not expose `vite dev --host` on untrusted networks. | Include Vite's module loading and on-the-fly transforms (noted by the `dev-mode` finding). Page assets are not weighed. Ideal for locating hot lines. |
+| `vite build --mode staging` + `vite preview` | Follows build rules: no one can log in or record until you configure a secret of at least 16 bytes, after which `/__profiler` requires [login](/docs/devtools/profiler/production#login). Without a secret it returns a plain 404; a shorter secret falls through to your app ([Secret](/docs/devtools/profiler/production#secret)). | Realistic: runs your compiled production code, weighs shipped JS/CSS, and uses build source maps. |
+| A deployed build | Uses the same login on a staging or preview deployment accessible only to your team. Production builds omit the profiler under the recommended setup ([Production](/docs/devtools/profiler/production)). | Realistic, measured on actual deployment hardware. See [Production](/docs/devtools/profiler/production) for serverless hosts. |
 
-To profile a build on your own machine, build it in a mode other than `production`, so the plugin is listed, and start the preview with a secret. Then open `http://localhost:4173/__profiler` and log in with the same string:
+To profile a compiled build locally, build in a non-production mode so the plugin is included, then start `vite preview` with a secret and log in at `http://localhost:4173/__profiler`:
 
 ```bash
 pnpm vite build --mode staging
 OGYGIA_PROFILER_SECRET=$(openssl rand -hex 32) pnpm vite preview
 ```
 
-Compare forecasts and timings on a build. Use the dev server to find the lines and check that a fix changed them.
+Use compiled builds when comparing timings and forecasts, and use the dev server for quick iteration to locate hot lines and verify fixes.
 
-## Dev server {#on-the-dev-server}
+## Dev server
 
-`vite dev` gives the same findings as a build. Vite runs each server module as transformed code built from a string, which hides where the code came from in four ways, and the profiler handles each of them:
+`vite dev` surfaces the same findings as a compiled build. Because Vite evaluates server modules as transformed strings, four pieces of metadata are normally obscured, and the profiler bridges all four:
 
-- *Lines.* A profile's line numbers refer to the transformed code. The maps back to your source live in Vite's module graph, and the ogygia plugin hands them to the profiler.
-- *Callers.* A stack frame in such code has no file name, only its `sourceURL`, which the profiler reads instead.
-- *Call counts.* Coverage names such a script `/app/x.ts` while the CPU profile says `file:///app/x.ts`, so the counts are matched by script id.
-- *Memory.* The memory sampler leaves such a script unnamed, and the profiler names it from the CPU profile.
+- *Lines:* Profile line numbers point into Vite's transformed code. The ogygia plugin extracts the source maps from Vite's module graph and passes them to the profiler.
+- *Callers:* Stack frames in evaluated modules lack file paths and only expose `sourceURL`, which the profiler resolves automatically.
+- *Call counts:* V8 coverage identifies evaluated scripts as `/app/x.ts` while the CPU profile uses `file:///app/x.ts`, so counts are matched by script ID instead.
+- *Memory:* The allocation sampler leaves evaluated scripts unnamed, so the profiler resolves their names from the CPU profile.
 
-Vite's pre-bundled dependencies (`node_modules/.vite/`) are filed under the package they belong to, including Svelte's own runtime, even in a shared chunk named something like `dev-Cl0b.js`.
+Vite's pre-bundled dependencies (`node_modules/.vite/`) are grouped under their real package names, including Svelte's own runtime, even when bundled into a shared chunk like `dev-Cl0b.js`.
 
-Which `page.data` keys each island reads is normally the build's answer. On the dev server the plugin runs the same analysis whenever the profiler asks, covering the island's component, the app modules it imports, and a helper it hands the page to, one level deep. That's why "ships all page data" and "waits for a late island" work in dev too. The seed the dev server sends is unchanged, and its timings are the dev server's.
+Determining which `page.data` keys each island reads normally happens at build time. On the dev server, the plugin runs the same static analysis on demand whenever the profiler requests it, inspecting the island component, imported app modules, and helpers passed `page` one level deep. That allows findings like "ships all page data" and "waits for a late island" to work in dev too, without altering the seed or dev timings.
 
-A few things exist only in dev: an opened row shows your source lines with the hot line marked (`GET /__profiler/source`, which reads only files inside the project). And a few exist only in a build: the page's weight and score parts that need it, and the [standalone HTML](/docs/devtools/profiler/storage#take-the-report-with-you-the-standalone-html) download.
+A couple of features are environment-specific: in dev, expanding a row shows your source code inline with the hot line highlighted (`GET /__profiler/source`, restricted to files inside the project root). Conversely, asset weight metrics, weight-dependent score categories, and [standalone HTML](/docs/devtools/profiler/storage#standalone-html) exports require a build.
 
 ## Dashboard
 
-`/__profiler` opens on the dashboard. From top to bottom:
+Opening `/__profiler` lands on the dashboard, organized from top to bottom:
 
-- *Profile a page*: a path and a number of renders (5 by default). Tick *.ogp* on a serverless host to get the report back as an encrypted file. [Recording](/docs/devtools/profiler/recording) covers every way to record.
-- *In the background*: the [slow-request trap](/docs/devtools/profiler/recording#catch-the-slow-one) and [always-on sampling](/docs/devtools/profiler/recording#always-on-sampling) when they're configured, what they caught, and why one stopped.
-- *Pages over time*: each profiled page's median render and score over its reports, with a link to compare any two.
-- *Fix once, faster on every page*: [slow lines that several pages share](/docs/devtools/profiler/compare#fix-once-faster-on-every-page).
-- *Reports*: the reports this instance holds, each with its biggest fix, plus the ones a [store](/docs/devtools/profiler/storage) or this browser kept.
-- *Holes on this server*: every [deferred hole](/docs/regions/server-islands) the server answered, with its cache and render-slot figures.
-- *Slowest routes*: p50 and p95 per route from the always-on request log. `?by=<key>` splits it by a [`tag()`](/docs/devtools/profiler/spans#tags), though only requests made while a recording ran carry tags.
-- *Recent requests*: the request log itself, the last 500 by default.
+- *Profile a page:* Enter a path and render count (5 by default). Check *.ogp* on serverless hosts to download the report as an encrypted file immediately. See [Recording](/docs/devtools/profiler/recording) for all recording modes.
+- *In the background:* Status for the [slow-request trap](/docs/devtools/profiler/recording#slow-request-trap) and [always-on sampling](/docs/devtools/profiler/recording#always-on-sampling) when configured, including captured reports and any reason a loop stopped.
+- *Pages over time:* Each profiled route's median render time and page score across runs, with links to compare any two reports.
+- *Fix once, faster on every page:* [Slow lines shared across multiple pages](/docs/devtools/profiler/compare#site-wide-fixes).
+- *Reports:* All reports held by this instance (highlighting each one's top fix), alongside reports from a configured [store](/docs/devtools/profiler/storage) or your browser's local copies.
+- *Holes on this server:* Every [deferred hole](/docs/regions/server-islands) rendered by this server, with cache hit rates and render-slot stats.
+- *Slowest routes:* p50 and p95 latencies per route from the always-on request log. Adding `?by=<key>` groups them by a [`tag()`](/docs/devtools/profiler/spans#tag) (note that only requests served during a recording carry tags).
+- *Recent requests:* The live request log itself, retaining the last 500 requests by default.
 
-The sidebar adds *Whole site* (the [site view](/docs/devtools/profiler/compare#the-whole-site-the-request-cloud-and-the-layer-cake)) and *Import .ogp*. *Reset* frees a wedged recording.
+The sidebar also provides *Whole site* (the [site view](/docs/devtools/profiler/compare#site-view)), *Import .ogp*, and *Reset* to clear a stuck recording.
 
-## Requirements {#what-it-needs}
+## Requirements
 
-Recording needs a *Node.js server*: `vite dev`, `vite preview`, `adapter-node`, or a Node host. It uses `node:inspector` for the CPU and heap, `perf_hooks` and `process.cpuUsage`.
+Active recording requires a *Node.js server* (`vite dev`, `vite preview`, `adapter-node`, or another Node host), because it relies on `node:inspector` for CPU and heap profiling along with `perf_hooks` and `process.cpuUsage`.
 
-On a runtime that lacks one of those (an edge runtime such as Cloudflare Workers or Deno Deploy), the profiler keeps going without it: every request is still answered and logged, and a recording you ask for is refused with a 501. The server prints [`devtools_profiler_runtime_unsupported`](/e/devtools_profiler_runtime_unsupported) once, naming what's missing.
+On runtimes missing those APIs (such as edge platforms like Cloudflare Workers or Deno Deploy), the profiler degrades gracefully: requests are still served and logged, recording attempts return `501`, and the server logs [`devtools_profiler_runtime_unsupported`](/e/devtools_profiler_runtime_unsupported) once naming what is unavailable.
 
-On a serverless Node host (AWS Lambda, Amplify, Vercel, Netlify) recording works, but the instance is short-lived. Take the report with you as a file, or give every instance a shared store. [Serverless hosts](/docs/devtools/profiler/production#serverless-and-edge) covers both.
+On serverless Node hosts (AWS Lambda, Amplify, Vercel, Netlify), recording works in-process, though instances are ephemeral. You can either download/retain reports in your browser or attach a shared store; [Serverless hosts](/docs/devtools/profiler/production#serverless-hosts) covers both approaches.
 
-In any build, every route stays closed until you set a secret and log in, and the CPU is sampled only while a recording runs ([Overhead](/docs/devtools/profiler/configuration#cost-and-safety)). Even so, the recommended default leaves devtools out of production builds. [Production](/docs/devtools/profiler/production) explains the recommended setup and the advanced option of keeping the profiler in.
+In any build, all profiler endpoints stay locked until you configure a secret and log in, and CPU sampling only runs during an active recording ([Overhead](/docs/devtools/profiler/configuration#overhead)). Even so, the recommended default is to exclude devtools from production builds entirely; see [Production](/docs/devtools/profiler/production) for the full guidance.
 
-## Next steps {#what-you-get}
+## Next steps
 
 Recording and setup:
 
-- [Recording](/docs/devtools/profiler/recording): profile a page, one request, a window of requests, or the slow request you can't reproduce.
-- [Configuration](/docs/devtools/profiler/configuration): every option, `Server-Timing`, environment variables and overhead.
-- [Production](/docs/devtools/profiler/production): the secret, the login, serverless hosts, source maps and error codes.
-- [Report storage](/docs/devtools/profiler/storage): where reports live, stores, exports and share links.
-- [Scripts and CI](/docs/devtools/profiler/scripts): the JSON report, every route, `@ogygia/devtools/report` and `profilePage()`.
-- [Custom spans](/docs/devtools/profiler/spans): name the waits the profiler can't see, on the server and in the browser.
+- [Recording](/docs/devtools/profiler/recording): profile a page, a single request, a time window, or hard-to-reproduce slow requests with the trap.
+- [Configuration](/docs/devtools/profiler/configuration): every option, `Server-Timing`, environment variables, and overhead.
+- [Production](/docs/devtools/profiler/production): secrets, login, serverless hosts, source maps, and error codes.
+- [Report storage](/docs/devtools/profiler/storage): where reports live, storage adapters, exports, and share links.
+- [Scripts and CI](/docs/devtools/profiler/scripts): JSON reports, every HTTP route, `@ogygia/devtools/report`, and `profilePage()`.
+- [Custom spans](/docs/devtools/profiler/spans): instrument waits the profiler can't see automatically, on both server and browser.
 
 Reading a report:
 
-- [Reports](/docs/devtools/profiler/reading-reports): the layout, the first fixes and the page score.
-- [Slow patterns](/docs/devtools/profiler/slow-patterns): the slow habits found on your lines, and the forecast.
-- [Render timeline](/docs/devtools/profiler/timeline): one render step by step, its waits, and the network.
-- [CPU](/docs/devtools/profiler/cpu): the treemap, components, functions and the flame graph.
-- [Memory](/docs/devtools/profiler/memory): GC, heap growth, and what a render keeps.
-- [Page data](/docs/devtools/profiler/page-data): who reads which key, the seed, islands and holes.
-- [Browser metrics](/docs/devtools/profiler/browser): vitals, hydration and third parties on one clock.
-- [Comparisons](/docs/devtools/profiler/compare): since your last profile, two reports side by side, and the whole site.
-- [Findings](/docs/devtools/profiler/findings): every finding code, what triggers it and its threshold.
+- [Reports](/docs/devtools/profiler/reading-reports): report layout, top fixes, and the page score.
+- [Slow patterns](/docs/devtools/profiler/slow-patterns): slow coding patterns detected on hot lines and the projected forecast.
+- [Render timeline](/docs/devtools/profiler/timeline): step-by-step render phases, waits, and outbound network calls.
+- [CPU](/docs/devtools/profiler/cpu): the treemap, component and function tables, and flame graph.
+- [Memory](/docs/devtools/profiler/memory): garbage collection, heap growth, and retained allocations.
+- [Page data](/docs/devtools/profiler/page-data): data lineage, page seed, islands, and server holes.
+- [Browser metrics](/docs/devtools/profiler/browser): web vitals, hydration, and third-party impact on one clock.
+- [Comparisons](/docs/devtools/profiler/compare): changes since your last profile, side-by-side diffs, and the whole-site view.
+- [Findings](/docs/devtools/profiler/findings): every finding code, its trigger, and its threshold.

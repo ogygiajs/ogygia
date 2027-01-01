@@ -1,13 +1,13 @@
 ---
 title: Setup
-summary: Each app calls federate() once to say who it is, which apps it talks to and what it serves. That one call is the whole federation config, and it returns a typed handle for each peer.
+summary: Each app calls federate() once to declare its identity, the apps it talks to, and what it serves. That single call is the entire federation configuration and returns a typed handle for each peer.
 related:
   - federation/keys
   - federation/exposing
   - federation/remote-regions
 ---
 
-Every app that federates calls `federate()` once, in a server module that runs when the server starts. The call says who the app is (`name` and its private `key`), which apps it talks to (`peers`), and, when other apps call it, what it serves (`expose` and `widgets`). It returns one handle per peer, keyed by the names you gave them.
+Every app that participates in federation calls `federate()` once in a server module that runs at startup. That call defines who the app is (`name` and its private `key`), which apps it communicates with (`peers`), and, if other apps call it, what it serves (`expose` and `widgets`). It returns a typed handle for every peer, keyed by the names you choose.
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -30,11 +30,11 @@ export const { cms, dash } = federate({
 });
 ```
 
-Read keys with `$env/dynamic/private`, as above. Keep the module on the server: a `$lib/server/` path or a `.server.ts` name makes Kit refuse it in browser code, and it has to stay there because a handle signs with the private key.
+Load keys through `$env/dynamic/private`, as shown above. Keep this module strictly on the server: placing it in `$lib/server/` or giving it a `.server.ts` suffix makes SvelteKit block it from browser bundles, which is essential because the handles sign outbound calls using your private key.
 
 ## Registration
 
-`federate()` registers the app with ogygia's handle, which serves the federation endpoints from then on. So the module that calls it has to run before the first federation request arrives. Import it from `hooks.server.ts`, directly or through a module that imports it, such as your route table:
+`federate()` registers the app with `ogygia.handle()`, which serves the federation endpoints from that point forward. Because of this, the module calling `federate()` must execute before the first federation request arrives. Import it from `hooks.server.ts`, either directly or through another module that already imports it, such as your route table:
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -43,19 +43,19 @@ import '$lib/server/peers';
 export const handle = ogygia.handle();
 ```
 
-A federation request that comes in before any `federate()` ran isn't served: it goes on to your app's routes, usually a 404, and the server says [`federation_unregistered`](/e/federation_unregistered) once. That happens when `federate()` lives in a module that only some routes import, such as a `+page.server.ts`: a fresh server hasn't loaded it yet.
+If a federation request arrives before `federate()` has run, it is not handled as a federation endpoint: it falls through to your normal routes (usually resulting in a 404), and the server logs [`federation_unregistered`](/e/federation_unregistered) once. This typically happens when `federate()` lives in a module that is only imported by specific routes, such as a `+page.server.ts`, so a freshly booted server has not loaded it yet.
 
-There's one registration per server. A second `federate()` call replaces the first, which is what happens in dev when the module is edited and runs again.
+There is one active registration per server process. Calling `federate()` a second time replaces the first registration, which is what happens during development when you edit the module and it reloads.
 
 ## Roles
 
-The same call describes every kind of app. What you pass decides its role:
+The same `federate()` call configures every kind of app. The options you pass determine its role:
 
-- *A shell* consumes fragments. It has `peers` and a `key`, and no `expose` or `widgets`.
-- *A producer* serves fragments to other apps, with `expose` (a whole [route table](/docs/federation/exposing)) or `widgets` (a [catalog](/docs/federation/widgets)) or both. Its `peers` list the apps that call it, with their public keys. Visitors' browsers load its island code, CSS and images straight from it, so the origin it answers on must be one the browser can reach: a public `ORIGIN`, or a public address its callers use ([Asset origin](/docs/federation/islands#asset-origin)).
-- *A chain* does both: a producer that places another team's fragments in its own pages, and is itself placed in a shell.
+- *A shell* consumes fragments. It defines `peers` and a `key`, with no `expose` or `widgets`.
+- *A producer* serves fragments to other apps using `expose` (an entire [route table](/docs/federation/exposing)), `widgets` (a [catalog](/docs/federation/widgets)), or both. Its `peers` map lists the apps allowed to call it along with their public keys. Visitors' browsers fetch its island code, CSS, and images directly from it, so it must answer on an origin browsers can reach, either via a public `ORIGIN` or a public address configured by its callers ([Asset origin](/docs/federation/islands#asset-origin)).
+- *A chain* acts as both: a producer that embeds another team's fragments in its own pages while also being embedded inside a shell.
 
-A producer exposes its table like this. Its `peers` name the shell that calls it, and `audience` names the host the shell's calls are signed for ([Audience](/docs/federation/keys#audience)):
+Here is how a producer exposes its route table. Its `peers` map lists the shell that calls it, and `audience` names the host those calls are signed for ([Audience](/docs/federation/keys#audience)):
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -79,63 +79,63 @@ export const { shell } = federate({
 
 ## Peers
 
-`peers` is symmetric: every app lists every app it talks to, in either direction, under a name of your choosing. That one map is the whole trust configuration.
+The `peers` map is symmetric: every app lists every other app it communicates with, in either direction, under whatever local name you prefer. That single map is your entire trust configuration.
 
-- *`peers.X.key`* is X's *public* key, or a list of them. It checks calls and [thaw notices](/docs/federation/thaw) that come in from X. Every listed key is trusted for both ([a key is trusted both ways](/docs/federation/keys#key-rotation)).
-- *The top-level `key`* is this app's *private* key. It signs every call and notice this app sends.
-- *`peers.X.origin`* is where X is reached, and where its islands' code may load from on your pages ([Code origins](/docs/federation/islands#code-origins)).
+- *`peers.X.key`* is X's *public* key, or an array of public keys. It verifies incoming calls and [thaw notices](/docs/federation/thaw) from X. Every listed key is trusted for both ([a key is trusted both ways](/docs/federation/keys#key-rotation)).
+- *The top-level `key`* is this app's *private* key. It signs every outbound call and thaw notice this app sends.
+- *`peers.X.origin`* is where X is reached, and it also determines which origins are allowed to serve island code on your pages ([Code origins](/docs/federation/islands#code-origins)).
 
-A peer you only call, and never hear from, can leave out `key`. Only an app that never calls a peer and never sends a [thaw notice](/docs/federation/thaw) can leave out its own `key`: one that makes no postrender clears, and, if it's a producer with postrender, sets `deploy: 'manual'`. A producer whose fragments shells store needs a key, since every postrender clear and every deploy sends notices, and without a key they go out unsigned and every peer refuses them. The name you give a peer is also the prefix your stored pages file its fragments under, so pick one and keep it.
+If you only call a peer and never receive requests or notices from it, you can omit its `key`. You can only omit your own top-level `key` if the app never calls any peers and never sends [thaw notices](/docs/federation/thaw), meaning it triggers no postrender invalidations and (if it is a producer using postrender) sets `deploy: 'manual'`. Any producer whose fragments are stored by shells needs a private key, because every postrender clear and every deploy sends thaw notices; without a key, those notices go out unsigned and every peer rejects them. Keep in mind that the name you assign a peer is also the prefix your stored pages use to tag its fragments, so pick a stable name and stick with it.
 
 ## Endpoints
 
-`ogygia.handle()` serves these paths once `federate()` ran. Kit shells and router shells get the same ones, since every ogygia app has the handle:
+Once `federate()` has run, `ogygia.handle()` serves the following endpoints. Both SvelteKit shells and server-router shells get the exact same routes because every ogygia app uses the handle:
 
 | Path | What it serves | Signed |
 | --- | --- | --- |
-| `/og/fragment/page` | A page of the exposed route table, as a fragment document. | yes |
-| `/og/fragment/<name>` | One widget of the catalog. | yes |
-| `/og/fragment/__catalog` | The catalog's list of widgets and their props. | no, on purpose |
-| `/og/thaw` | Thaw notices from peers. | yes, always |
-| `/og/frag` | The browser's fetch of a deferred remote region, checked against this app's own signed URL. | this app's own |
+| `/og/fragment/page` | A page from the exposed route table, returned as a fragment document. | yes |
+| `/og/fragment/<name>` | A single widget from the catalog. | yes |
+| `/og/fragment/__catalog` | The catalog listing of widgets and their props. | no, on purpose |
+| `/og/thaw` | Thaw notices sent by peers. | yes, always |
+| `/og/frag` | The browser's fetch for a deferred remote region, verified against this app's own signed URL. | this app's own |
 
-[Non-ogygia hosts](/docs/federation/other-hosts#endpoints) lists each endpoint's requests and answers in full.
+[Non-ogygia hosts](/docs/federation/other-hosts#endpoints) documents every endpoint's exact request and response format.
 
 ## Fail closed
 
-A producer that exposes a table or widgets but lists no peer with a key can't check anyone, so `federate()` warns with [`federation_open_without_keys`](/e/federation_open_without_keys). Every call to its page and widget endpoints then gets a 401: with no keys, no signature can pass. The catalog stays public, as always. The warning's own text says the calls would be unauthenticated, which isn't what happens ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 1).
+If a producer exposes a route table or widgets without listing any peer that has a public key, it has no way to verify callers, so `federate()` logs [`federation_open_without_keys`](/e/federation_open_without_keys). Every request to its page and widget endpoints then receives a 401, because no signature can pass without a configured key. The catalog remains public as usual. Note that the warning's message currently implies calls would be accepted unauthenticated, which is inaccurate ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 1).
 
-When the endpoint is meant to take unsigned calls, because something in front of it already checks the caller (mTLS, a service mesh), pass `open: true` ([Open endpoints](/docs/federation/keys#open-endpoints)).
+If an endpoint is intentionally meant to accept unsigned calls because an outer layer such as mTLS or a service mesh already authenticates callers, pass `open: true` ([Open endpoints](/docs/federation/keys#open-endpoints)).
 
 ## Peer options
 
-Each entry of `peers` takes these options:
+Each entry in `peers` accepts the following options:
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `origin` | required | The peer's origin, or a list. Extra entries are replicas of the same build, asked in order for reads; a `POST` goes only to the first ([Replicas](/docs/federation/caching#replicas)). |
-| `key` | none | The peer's public key, base64 SPKI DER, or a list while [rotating](/docs/federation/keys#key-rotation). Checks calls and notices from it. Leave it out for a peer you only call. |
-| `timeout` | `5000` | Milliseconds for each attempt of an uncached call. Each replica is a new attempt with its own timeout. |
-| `cache` | off | `{ ttl }`: keep the peer's page documents for `ttl` milliseconds. See [Document cache](/docs/federation/caching#document-cache). |
-| `vary` | none | What each call to this peer carries a value for, such as the flags its pages read. Each entry is a vary's name or something that has one, like a flag. See [Carried varies](/docs/federation/identity#carried-varies). |
-| `audience` | the origin's host | The audience signed into calls to this peer. It must equal what the peer checks as its own. Set it when you reach the peer under another host than it answers on, and on a peer with replicas. |
-| `label` | the peer's name | The name in a mount's `Server-Timing` entries ([Tracing](/docs/federation/caching#tracing)). |
+| `origin` | required | The peer's origin, or an array of origins. Extra entries act as replicas of the same build and are tried in order for reads; a `POST` only goes to the first origin ([Replicas](/docs/federation/caching#replicas)). |
+| `key` | none | The peer's public key in base64 SPKI DER format, or an array of keys during [rotation](/docs/federation/keys#key-rotation). Verifies calls and notices from that peer. Omit it for a peer you only call. |
+| `timeout` | `5000` | Milliseconds allowed for each attempt of an uncached call. Each replica gets a fresh attempt with its own timeout. |
+| `cache` | off | `{ ttl }`: caches the peer's page documents for `ttl` milliseconds. See [Document cache](/docs/federation/caching#document-cache). |
+| `vary` | none | Values that every call to this peer should carry, such as flags its pages read. Each entry is a vary name or an object that exposes one, like a flag. See [Carried varies](/docs/federation/identity#carried-varies). |
+| `audience` | the origin's host | The audience signed into calls to this peer, which must match what the peer checks as its own. Set this when reaching a peer under a different host than the one it answers on, or when a peer has multiple replicas. |
+| `label` | the peer's name | The label used in a mount's `Server-Timing` header entries ([Tracing](/docs/federation/caching#tracing)). |
 
 ## Federate options
 
-`federate()` itself takes these options:
+`federate()` itself accepts these top-level options:
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `name` | required | This app's name. It's sent in this app's thaw notices. Peers file your fragments under the name _they_ gave you in their own `peers`. |
-| `key` | none | This app's private key, base64 PKCS#8 DER. Signs every outbound call and thaw notice. Without it, calls and notices go out unsigned, and peers refuse them. |
-| `peers` | none | Every app this one talks to, by name (above). |
-| `vary` | none | What this app's exposed pages and widgets read, such as flags. The catalog lists them, so the apps that call yours know what to carry. See [Carried varies](/docs/federation/identity#carried-varies). |
+| `name` | required | This app's name, included in outbound thaw notices. Peers file your fragments under the name _they_ assigned you in their own `peers` map. |
+| `key` | none | This app's private key in base64 PKCS#8 DER format. Signs every outbound call and thaw notice. Without it, calls and notices go out unsigned and peers reject them. |
+| `peers` | none | Every app this one communicates with, keyed by name (see above). |
+| `vary` | none | Values read by this app's exposed pages and widgets, such as flags. The catalog advertises them so calling apps know what to carry. See [Carried varies](/docs/federation/identity#carried-varies). |
 | `expose` | none | A route table served as fragments at `/og/fragment/page` ([Exposing routes](/docs/federation/exposing)). |
-| `base` | `''` | The `base` that exposed table renders under, the same as its `routes(table, { base })`. |
+| `base` | `''` | The `base` path that the exposed table renders under, matching its `routes(table, { base })`. |
 | `widgets` | none | The widget catalog served at `/og/fragment/<name>` ([Widgets and catalog](/docs/federation/widgets)). |
-| `audience` | the host of `ORIGIN` | The host, or list of hosts, inbound calls must be signed for. With neither, every signed call is refused ([Audience](/docs/federation/keys#audience)). |
-| `skewMs` | `120000` | How far a caller's clock may be from this one, in milliseconds, which is also how long a signature counts as fresh ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). |
-| `open` | `false` | Serve `expose` and `widgets` to unsigned callers, for an endpoint behind mTLS or a mesh ([Fail closed](#fail-closed)). |
-| `maxBodyBytes` | `1048576` (1 MiB) | The largest request body accepted on `/og/fragment/page` and `/og/thaw`. A larger one gets a 413, before any signature check. |
-| `deploy` | `'auto'` | `'auto'` tells every peer to clear what it stored from this app after a deploy; `'manual'` leaves that to you ([Deploys](/docs/federation/thaw#deploys)). |
+| `audience` | the host of `ORIGIN` | The host, or list of hosts, that incoming calls must be signed for. Without either `audience` or `ORIGIN`, every signed call is rejected ([Audience](/docs/federation/keys#audience)). |
+| `skewMs` | `120000` | Maximum allowed clock drift between caller and receiver in milliseconds, which also sets how long a signature stays valid ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). |
+| `open` | `false` | Allows `expose` and `widgets` to serve unsigned callers, intended for endpoints behind mTLS or a service mesh ([Fail closed](#fail-closed)). |
+| `maxBodyBytes` | `1048576` (1 MiB) | Maximum request body size accepted on `/og/fragment/page` and `/og/thaw`. Larger bodies receive a 413 before signature verification runs. |
+| `deploy` | `'auto'` | `'auto'` notifies every peer to clear stored pages from this app after a deploy; `'manual'` leaves invalidation up to you ([Deploys](/docs/federation/thaw#deploys)). |

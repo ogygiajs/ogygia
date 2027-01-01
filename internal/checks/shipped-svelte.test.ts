@@ -10,6 +10,9 @@ import {
 	as_shipped,
 	CLEAN_PACKAGES,
 	compile_findings,
+	CONST_FREE_PACKAGES,
+	CONST_TAG,
+	const_tag_findings,
 	find_all,
 	MARKUP_FREE,
 	MARKUP_WHY,
@@ -206,6 +209,37 @@ test("each clean package's components hold the structured-comments rule as an er
 			as_error.has(`packages/${pkg}/src/**/*.svelte`) || as_error.has(`packages/${pkg}/src/**`),
 			pkg
 		);
+});
+
+test('each {@const} tag is named by its line, inside blocks too', () => {
+	const source = dedent`
+		<script lang="ts">
+			let { items }: { items: number[] } = $props();
+		</script>
+
+		{#if items.length}
+			{@const first = items[0]}
+			<p>{first}</p>
+			{#each items as n}
+				{@const twice = n * 2}
+				<i>{twice}</i>
+			{/each}
+		{/if}
+	`;
+	assert.deepEqual(const_tag_findings(source, 'Const.svelte'), [
+		`6: ${CONST_TAG}`,
+		`9: ${CONST_TAG}`
+	]);
+	assert.deepEqual(const_tag_findings(clean, 'Clean.svelte'), []);
+});
+
+test("a const-free package's components hold no {@const} tag, so the app's Svelte 5.63 says nothing of them", async () => {
+	assert.ok(CONST_FREE_PACKAGES.has('core'));
+	const found = await find_all();
+	assert.deepEqual(
+		found.filter((f) => f.includes(CONST_TAG)),
+		[]
+	);
 });
 
 test('the shipped components are every package src component, and nothing else', () => {

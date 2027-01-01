@@ -1,16 +1,20 @@
 import { parse_module, type AstNode } from '../parse/oxc.ts';
 import { walk_ast } from '../parse/ast.ts';
+import { each_free_reference } from '../free-vars.ts';
+import type { SvelteNode } from '../region/ir.ts';
 
 const SVELTE_CLIENT_RE =
-	/(?:^|\/)svelte\/(?:src\/)?internal\/client(?:\/index\.js)?$|svelte_internal_client/;
+	/(?:^|\/)svelte\/(?:src\/)?internal\/client(?:\/index\.js|\/dom\/blocks\/svelte-head\.js)?$|svelte_internal_client/;
 const MENTIONS_CLIENT_RE = /internal\/client|svelte_internal_client/;
 
 /**
  * Whether compiled module `code` uses Svelte's `head` (what a `<svelte:head>` compiles to), read by
- * its binding, never by its text: a named import of `head` from `svelte/internal/client` under any
- * local name, or `head` read off a namespace import of it, or a re-export of `head`. A string that
- * spells `$.head(` uses nothing. Code that does not parse, but imports Svelte's client runtime, counts
- * as a use: the check fails closed.
+ * its binding, never by its text: a named import of `head` from `svelte/internal/client` (or from
+ * its source file) under any local name, or `head` read off a namespace import of it, or a
+ * re-export of `head`. A name that shadows the import (a minified parameter) reads nothing of it, and
+ * a string that spells `$.head(` uses nothing. A dynamic import of the runtime counts as a use (what
+ * is read off it is not followed), and so does code that does not parse but imports the runtime:
+ * the check fails closed.
  */
 export function uses_svelte_head(code: string): boolean {
 	if (!MENTIONS_CLIENT_RE.test(code)) return false;
@@ -32,25 +36,27 @@ export function uses_svelte_head(code: string): boolean {
 		}
 		if (node.type === 'ImportDeclaration') imports.push(node);
 	}
+	let loads = false;
+	walk_ast(parsed.program, (n) => {
+		const from = n.type === 'ImportExpression' ? n.source : undefined;
+		if (from?.type === 'Literal' && typeof from.value === 'string')
+			loads ||= SVELTE_CLIENT_RE.test(from.value);
+	});
+	if (loads) return true;
 	if (names.size === 0 && spaces.size === 0) return false;
 	const skip = new Set(imports);
-	const read_off = new WeakSet<AstNode>();
 	let used = false;
 	for (const node of parsed.program.body as AstNode[]) {
 		if (skip.has(node)) continue;
-		walk_ast(node, (n) => {
+		each_free_reference(node as SvelteNode, (id, parent) => {
 			if (used) return;
-			if (
-				n.type === 'MemberExpression' &&
-				n.object?.type === 'Identifier' &&
-				spaces.has(n.object.name)
-			) {
-				read_off.add(n.object);
-				used = n.computed
-					? n.property?.type !== 'Literal' || n.property.value === 'head'
-					: n.property?.name === 'head';
-			} else if (n.type === 'Identifier')
-				used = names.has(n.name) || (spaces.has(n.name) && !read_off.has(n));
+			if (names.has(id.name)) used = true;
+			else if (!spaces.has(id.name)) return;
+			else if (parent?.type === 'MemberExpression' && parent.object === id)
+				used = parent.computed
+					? parent.property?.type !== 'Literal' || parent.property.value === 'head'
+					: parent.property?.name === 'head';
+			else used = true;
 		});
 		if (used) return true;
 	}

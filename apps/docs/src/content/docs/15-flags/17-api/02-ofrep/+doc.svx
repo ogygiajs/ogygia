@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/flags/ofrep'
-summary: ofrep(), an adapter that asks an OFREP endpoint for all the flags a request needs in one bulk call.
+summary: ofrep(), an adapter that evaluates all flags for a request in a single bulk call against an OFREP endpoint.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [OpenFeature and OFREP](/docs/flags/openfeature#ofrep) explains when to use it.
+Generated directly from the package's `.d.ts` files on every build so signatures, descriptions, and examples stay in sync with the source. See [OpenFeature and OFREP](/docs/flags/openfeature#ofrep) for setup and usage.
 
 > MODULE: @ogygia/flags/ofrep

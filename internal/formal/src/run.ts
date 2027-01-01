@@ -217,8 +217,11 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	Stage: { MaxSteps: 3 },
 	World: { Keys: 3, KeysKept: 2, MaxMoves: 3 },
 	Cache: {
-		Keys: 3,
-		Pinned: { is: '{1}', why: 'one key whose values are pinned, beside two a set may let go' },
+		Keys: 4,
+		Pinned: {
+			is: '{1, 2}',
+			why: 'two keys whose values are pinned, enough to fill `max`, beside two a set may let go'
+		},
 		Max: 2,
 		MaxSets: 3,
 		MaxStamp: 1

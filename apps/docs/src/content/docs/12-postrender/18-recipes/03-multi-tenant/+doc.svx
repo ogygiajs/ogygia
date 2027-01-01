@@ -1,12 +1,12 @@
 ---
 title: Many hosts
-summary: 'Serve many tenant hosts from one app: each host''s pages are their own resources, evicted one host at a time, with a shared backend and CDN zone.'
+summary: 'Serve multiple tenant hostnames from a single app with isolated per-host caching and targeted per-tenant eviction on a shared backend and CDN zone.'
 related:
   - postrender/invalidate
   - postrender/what-gets-stored
 ---
 
-Your app serves `a.example.com`, `b.example.com` and a custom domain per tenant. You want each tenant's pages kept apart, and you want to clear one tenant without touching the others. You get the first part for free. Every page the store keeps includes its host, so two tenants' `/` are two pages, at origin and at the edge.
+If your app serves `a.example.com`, `b.example.com`, and custom tenant domains from the same deployment, you want each tenant's cached pages isolated and independently evictable. Isolation comes built in: every resource stored by postrender includes its hostname, so `/` on two different tenants is always two separate entries at both origin and the edge.
 
 ## Evict one tenant
 
@@ -24,13 +24,13 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 ```
 
-`{ host }` evicts every page of one tenant, and `{ path, host }` evicts one page on one tenant. A `{ path }` without `host` reaches that path on every tenant.
+Passing `{ host }` evicts every page belonging to that tenant, while `{ path, host }` targets a single page on that tenant. Omitting `host` and passing `{ path }` alone evicts that path across all tenants.
 
-At the edge, `{ host }` is purged by the host tag. That tag is optional, so a page with many tags may lose it. That copy then lives at most `cutTtl` (60 seconds) at the edge ([Tags](/docs/postrender/edges#tags)).
+At the edge, `{ host }` purges via the host cache tag. Because the host tag is optional, a page with a large number of tags may have it trimmed, in which case that copy's edge lifetime is capped at `cutTtl` (60 seconds) ([Tags](/docs/postrender/edges#tags)).
 
 ## Data per tenant
 
-Key each source on the tenant, so one tenant's publish doesn't reach another's pages.
+Include the tenant identifier in each data source's key so publishing content for one tenant never evicts another tenant's pages:
 
 ```ts title=src/lib/server/cms.ts
 export const getPage = import.meta.og.source(
@@ -41,4 +41,4 @@ export const getPage = import.meta.og.source(
 
 ## Several apps, one backend
 
-Two separate apps that share a Valkey, a bus or a CDN zone need different `name`s. The `name` scopes `evict('all')`, the bus channel and the KeyValueStore keys. Two apps with one name log [`postrender_name_clash`](/e/postrender_name_clash).
+If two separate apps share a Valkey instance, a bus, or a CDN zone, give each app a distinct `name`. The `name` scopes `evict('all')`, the bus channel, and KeyValueStore keys. Two apps configured with the same name will log [`postrender_name_clash`](/e/postrender_name_clash).

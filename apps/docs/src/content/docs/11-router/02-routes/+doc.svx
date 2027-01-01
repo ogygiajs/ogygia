@@ -1,13 +1,13 @@
 ---
 title: Routes and params
-summary: A route table maps URL patterns to pages and endpoints. Patterns use Kit's grammar ([param], [[optional]], [...rest]), the most specific route wins as in Kit, href() builds a URL from a pattern, and when() switches a route on or off per request.
+summary: A route table maps URL patterns to pages and endpoints. Patterns follow SvelteKit's grammar ([param], [[optional]], [...rest]), the most specific route wins, href() builds typed URLs from patterns, and when() enables or disables routes per request.
 related:
   - router/pages
   - router/endpoints
   - router/types
 ---
 
-In Kit, a route's URL is the folder its files sit in, so a URL that comes from data has no folder to live in. Here a route table is one object instead. Each key is a URL pattern, and each value is what answers it: a [page](/docs/router/pages) made with `page()`, or an [endpoint](/docs/router/endpoints) written as `{ GET, POST, … }`. You pass the object to `routes()`, which checks the patterns and returns the router.
+In SvelteKit, a route's URL comes from its folder path, which makes data-driven URLs awkward to represent. With `@ogygia/router`, your route table is a single object: each key is a URL pattern, and each value is either a [page](/docs/router/pages) created with `page()` or an [endpoint](/docs/router/endpoints) defined as `{ GET, POST, … }`. Passing that object to `routes()` validates the patterns and returns the router instance.
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -34,11 +34,11 @@ export const router = routes({
 export type App = typeof router.$infer;
 ```
 
-The key types everything under it. In the load above, `c.params.slug` is a `string`, and `c.params.id` would be a type error. That holds for loads, actions and handlers, at the top of the table, inside [layouts](/docs/router/pages#layouts) and behind [`when()`](#when).
+The route key automatically types everything beneath it. In the example above, `c.params.slug` is inferred as `string`, while referencing `c.params.id` produces a type error. This inference works for loads, actions, and endpoint handlers, whether defined at the top level, nested inside [layouts](/docs/router/pages#layouts), or wrapped in [`when()`](#conditional-routes).
 
 ## Patterns
 
-Patterns use Kit's route grammar, written as a path instead of folders. Every key starts with `/`.
+Patterns use SvelteKit's route grammar written as path strings instead of directory structures. Every key must start with `/`.
 
 | Pattern | Matches | `c.params` |
 | --- | --- | --- |
@@ -49,39 +49,39 @@ Patterns use Kit's route grammar, written as a path instead of folders. Every ke
 | `/report/[id].json` | `/report/7.json` | `{ id: string }` |
 | `/trips/[from]/[to]` | `/trips/paris/rome` | `{ from: string; to: string }` |
 
-- *`[param]`* matches one segment. A segment can mix text and a param, like `[id].json`.
-- A segment can hold several params too: `/[from]-[to]` matches `/paris-rome`, each param taking the shortest run before the text that follows it and the last taking the rest, as in Kit. Both arrive in `c.params` at run time, but only the first is typed today: `c.params.to` is a type error, and `href()` and the typed client refuse `to` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Give each param its own segment, as `/trips/[from]/[to]` does, until that's fixed.
-- *`[[optional]]`* is a whole segment that may be missing. Its param is `undefined` then.
-- *`[...rest]`* is the last segment. It takes everything after it, slashes included, and can be empty (`''`).
-- Param names are JavaScript identifiers: a letter, `_` or `$`, then letters, digits, `_` or `$`.
+- *`[param]`* matches a single path segment. You can mix static text and parameters within a segment, such as `[id].json`.
+- A single segment can also contain multiple parameters: `/[from]-[to]` matches `/paris-rome`, with each parameter taking the shortest match before the following literal text and the last parameter taking the remainder, just as in SvelteKit. Both values arrive in `c.params` at runtime, though only the first is typed today: accessing `c.params.to` is a type error, and both `href()` and the typed client reject `to` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Until that is fixed, give each parameter its own segment, as in `/trips/[from]/[to]`.
+- *`[[optional]]`* matches an entire segment that may be omitted, in which case its param value is `undefined`.
+- *`[...rest]`* must be the final segment. It captures everything after it, including slashes, and can be empty (`''`).
+- Parameter names must be valid JavaScript identifiers: starting with a letter, `_`, or `$`, followed by letters, digits, `_`, or `$`.
 
-Params arrive decoded: `/posts/caf%C3%A9` gives `slug: 'café'`. A malformed escape like `%E0%A4` is kept as it was written instead of failing the request.
+Parameters are URI-decoded automatically, so `/posts/caf%C3%A9` yields `slug: 'café'`. Malformed escape sequences like `%E0%A4` are left intact rather than failing the request.
 
-Matching ignores a trailing slash: `/about` and `/about/` both match `/about`. To redirect one to the other, set the table's [`slash`](/docs/router/serve#slash) option. A `[...rest]` value keeps the trailing slash, though: `/files/a/` gives `path: 'a/'`, where `/posts/a/` gives `slug: 'a'` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Set `slash: 'never'` to get one value per page. A path longer than 8,192 characters matches no route.
+Matching ignores trailing slashes by default, so `/about` and `/about/` both match `/about`. To redirect one form to the other, configure the table's [`slash`](/docs/router/serve#table-options-pick-a-trailing-slash-policy-with-slash) option. Note that a `[...rest]` parameter currently retains a trailing slash: `/files/a/` yields `path: 'a/'`, whereas `/posts/a/` yields `slug: 'a'` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Setting `slash: 'never'` ensures a single canonical value per page. Any path longer than 8,192 characters matches no route.
 
-### What a pattern can't do {#pattern-limits}
+### What a pattern can't do
 
-`routes()` checks every key when the table is built and throws on one it can't read, so a typo fails when the module loads, not on a request:
+`routes()` validates every key when the table is constructed and throws immediately on invalid patterns, so typos fail at module load time rather than on a live request:
 
-- a key that doesn't start with `/`;
-- a `[...rest]` that isn't the last segment;
-- a segment with a stray bracket, like `[slug` or `a]b`.
+- a key that does not start with `/`;
+- a `[...rest]` parameter that is not the final segment;
+- a segment containing an unmatched bracket, such as `[slug` or `a]b`.
 
-The error says what's wrong and names the key, but has no message code or link yet ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). The same goes for the router's other errors, like a [duplicate layout name](/docs/router/pages#layouts) or an [`href()`](#href) it refuses.
+The thrown error explains what went wrong and names the offending key, though it does not yet carry a message code or documentation link ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). The same applies to the router's other validation errors, such as [duplicate layout names](/docs/router/pages#layouts) or rejected [`href()`](#links) calls.
 
-Kit's param matchers (`[id=integer]`) aren't part of the grammar, and a key with one throws the same way. To accept only numbers, give the page a [`params` schema](/docs/router/types#params): it coerces the param and answers 404 when it doesn't fit. Unlike a matcher, a failed schema doesn't let another route try the path, so two routes that differ only by a matcher in Kit (`/posts/[id=integer]` beside `/posts/[slug]`) need different patterns here. Kit's `(group)` folders aren't part of it either; a [layout](/docs/router/pages#layouts) is what groups routes here.
+SvelteKit's parameter matchers (`[id=integer]`) are not part of the pattern grammar and throw in the same way. To restrict a parameter to numbers, attach a [`params` schema](/docs/router/types#param-schemas) to the page: it coerces the value and responds with 404 when validation fails. Unlike a SvelteKit matcher, a failed schema does not fall through to another route, so two routes that would only differ by a matcher in SvelteKit (`/posts/[id=integer]` alongside `/posts/[slug]`) need distinct patterns here. SvelteKit's `(group)` folders are not part of the grammar either; use a [layout](/docs/router/pages#layouts) to group routes instead.
 
-## Route order {#order}
+## Route order
 
-When several keys match a path, the router picks the one Kit would pick for the same files. Order in the table never matters, so spreading a package's table into yours can't change which route answers.
+When multiple patterns match the same pathname, the router selects the same winner SvelteKit would choose for equivalent files. Key order in the table object never affects matching, so spreading a package's routes into your own table cannot change which route wins.
 
-From the left, segment by segment:
+Comparison proceeds left to right, segment by segment:
 
-- text beats a param: `/posts/new` beats `/posts/[slug]`;
-- a required param beats an optional one;
-- a `[...rest]` loses to any other param: `/posts/[slug]` beats `/posts/[...rest]`;
-- a `[[optional]]` that isn't the last segment counts for nothing, so `/[[lang]]/docs` ranks like `/docs`;
-- a tie goes by the pattern's text, never by table order.
+- static text beats a parameter: `/posts/new` beats `/posts/[slug]`;
+- a required parameter beats an optional one;
+- a `[...rest]` parameter loses to any other parameter: `/posts/[slug]` beats `/posts/[...rest]`;
+- an `[[optional]]` parameter that is not the last segment carries no extra weight, so `/[[lang]]/docs` ranks the same as `/docs`;
+- ties are broken lexicographically by the pattern text, never by insertion order.
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -96,11 +96,11 @@ export const router = routes({
 });
 ```
 
-## Links {#href}
+## Links
 
-`router.href(pattern, params)` fills a pattern with params and puts the table's [`base`](/docs/router/serve#base) in front. The pattern must be a key of the table, and the params are required when the pattern has a required param, so renaming a route or a param turns every stale link into a type error. Values can be strings or numbers.
+`router.href(pattern, params)` interpolates parameters into a pattern and prepends the table's [`base`](/docs/router/serve#table-options-mount-under-a-prefix-with-base). The pattern must be a valid key from the table, and the `params` argument is required whenever the pattern contains a required parameter, turning any stale link into a type error if you rename a route or parameter. Parameter values can be strings or numbers.
 
-Inside a load, action or handler, `c.href(pattern, params)` does the same. It isn't checked against the table's keys.
+Inside a load, action, or endpoint handler, `c.href(pattern, params)` builds URLs the same way, though it is not type-checked against the table's keys.
 
 ```ts title=src/lib/links.ts
 import { router } from '$lib/router';
@@ -112,19 +112,19 @@ router.href('/[[lang]]/about', { lang: 'fr' }); // '/fr/about'
 router.href('/'); // '/'
 ```
 
-Values are encoded the way Kit's `resolve()` writes them. A rest value keeps its `/` and has each piece encoded. An empty optional or rest param drops its segment.
+Values are encoded using the same rules as SvelteKit's `resolve()`. A rest parameter preserves its `/` separators while encoding each individual segment. An empty optional or rest parameter omits its segment altogether.
 
-`href()` throws rather than build a URL that names another route or another site:
+`href()` throws rather than silently producing a URL that could resolve to a different route or origin:
 
-- a value that fills a whole segment with `.` or `..`, which every URL parser drops;
-- a rest value with an empty piece (a leading, trailing or doubled `/`), which could build `//host`;
-- a param that fills its segment empty anywhere but the last segment.
+- a value that makes an entire segment `.` or `..`, which URL parsers normalize away;
+- a rest value containing an empty segment (a leading, trailing, or doubled `/`), which could produce `//host`;
+- a parameter that leaves its segment empty anywhere other than the final segment.
 
-## Conditional routes {#when}
+## Conditional routes
 
-Wrap any entry in `when(gate, entry)` and it exists only for requests the gate allows. The gate can be a boolean [flag](/docs/flags/reading#in-the-router), or any other `Readable<boolean>`. It can also be a function `(c) => boolean`, and if that returns a promise, the router waits for it. So a staged rollout of a page, a beta route or an endpoint kill switch is one wrapper. It works on pages, endpoints and a federation [`mount()`](/docs/federation/mounts#canaries-and-rollouts).
+Wrapping any table entry in `when(gate, entry)` makes that route active only for requests the gate permits. The gate can be a boolean [flag](/docs/flags/reading#in-the-router), any `Readable<boolean>`, or a synchronous or async function `(c) => boolean`. This makes staged rollouts, beta routes, and endpoint kill switches a one-line wrapper. `when()` works on pages, endpoints, and federation [`mount()`](/docs/federation/mounts#canaries-and-rollouts) entries.
 
-When the gate says no, the route doesn't exist for that request. With no [`base`](/docs/router/serve#base), the request goes on to the rest of your app, so during a migration a gated-off route can be served by a Kit route at the same path. Under a `base`, the table answers as for any [unmatched path](/docs/router/errors#unmatched).
+When the gate returns false, the route behaves as if it does not exist for that request. Without a [`base`](/docs/router/serve#table-options-mount-under-a-prefix-with-base), the request falls through to the rest of your app, allowing a gated-off route to fall back to a SvelteKit route at the same path during a migration. Under a `base`, the table handles it as an [unmatched path](/docs/router/errors#not-found).
 
 ```ts title=src/lib/router.ts
 import { routes, page, when } from '@ogygia/router';
@@ -152,15 +152,15 @@ export const router = routes({
 });
 ```
 
-The gate runs after the route matches and before any load, so a request for another route never reads it. A flag used as a gate behaves like any other flag read. A visitor gets the same answer on every request, and a peer that declares the flag gets the same value [carried across federation](/docs/federation/identity#carried-varies). The `App` type sees the entry as if it weren't wrapped.
+The gate runs after a route matches and before any load executes, so requests to unrelated routes never evaluate it. A flag used as a gate works like any other flag read: a visitor receives the same decision across requests, and any federated peer declaring the flag receives the same value [carried across federation](/docs/federation/identity#carried-varies). In the `App` type, the entry appears identically to an unwrapped route.
 
-[`router.entries()`](/docs/router/serve#prerender) still lists a gated page for prerendering, whatever the gate would say ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+Note that [`router.entries()`](/docs/router/serve#prerendering) still includes gated pages for prerendering regardless of what the gate would return ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
-## Matching {#match}
+## Matching
 
-`compile(pattern)` turns one pattern into its regular expression and param list, and throws on a malformed one, as `routes()` does. `match_path(compiled, pathname)` tries a list of compiled patterns in the order you give it and returns the first `{ pattern, params }` that matches, or `null`. Sort the list yourself: unlike a table, `match_path` doesn't apply Kit's order.
+`compile(pattern)` compiles a single pattern into its regular expression and parameter list, throwing on malformed patterns just like `routes()`. `match_path(compiled, pathname)` tests an array of compiled patterns in the order provided and returns the first `{ pattern, params }` match, or `null`. Because `match_path` does not apply SvelteKit's route ranking, sort the array in the order you want checked.
 
-They're for code that needs the router's grammar without a table, like this map from a blog's old URLs to its new ones.
+These helpers are useful when you want the router's pattern grammar outside a full route table, such as mapping a blog's legacy URLs to their new locations:
 
 ```ts title=src/lib/server/redirects.ts
 import { compile, match_path } from '@ogygia/router';

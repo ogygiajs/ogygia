@@ -11,6 +11,7 @@ import {
 	is_same_origin_response,
 	RegionAnswerLater,
 	RegionAnswerRefused,
+	RegionEndpointForeign,
 	renewal_url,
 	retry_after_ms
 } from './region-endpoint-url.ts';
@@ -41,7 +42,7 @@ const RENEWED_EARLY = 'renew-window';
 export async function fetch_hole(endpoint: string, opts: HoleFetch = {}): Promise<VerifiedHtml> {
 	if (!is_allowed_region_endpoint(endpoint)) {
 		if (import.meta.env.DEV) warn('region_endpoint_foreign', { endpoint });
-		throw new Error('foreign region endpoint');
+		throw new RegionEndpointForeign(endpoint);
 	}
 	if (capability_gone(endpoint)) {
 		const res = await renew_hole(endpoint, opts);

@@ -1,15 +1,15 @@
 ---
 title: Experiments
-summary: 'An experiment is a sticky A/B test with what an analysis needs to trust it: who can enter, how many, when, and what it is measured by. Layers keep experiments apart, holdouts keep a share of visitors out of all of them, and checkSplit catches a change that would move visitors already assigned.'
+summary: 'An experiment is a sticky A/B test with everything analysis needs to trust it: eligibility, traffic caps, schedules, and metrics. Layers prevent overlapping tests, holdouts reserve a clean control group, and checkSplit catches changes that would shift existing visitors.'
 related:
   - flags/exposures
   - flags/identity
   - flags/testing
 ---
 
-A test you'll analyse needs more than a split. You want to say who can take part, what share of them enters, when it starts and ends, and which numbers decide it. You also want to know why each visitor got what they got, so an analysis can leave out the ones who were never really in it.
+An experiment you plan to analyze needs more than a weighted split. You need to define who is eligible to participate, what percentage of eligible visitors enter, when the test starts and stops, and which metrics determine the outcome. You also need to know why each visitor saw a given variant so your analysis can exclude visitors who never actually entered the test.
 
-`flags.experiment(name, spec)` declares that. You read it like any other flag, and every decision it makes carries a `by` that names the rule that made it. A visitor who saw the control because traffic was at 20% has `by: 'traffic'`, and one the split put in `short` has `by: 'weights'`.
+`flags.experiment(name, spec)` declares all of that in one place. You read it just like any other flag, and every decision records a `by` field explaining which rule decided it. For instance, a visitor who saw the control because traffic is capped at 20% gets `by: 'traffic'`, while a visitor bucketed into `short` gets `by: 'weights'`.
 
 ```ts title=src/lib/server/flags.ts
 import { defineFlags } from '@ogygia/flags';
@@ -30,42 +30,42 @@ export const checkoutCopy = flags.experiment('checkout-copy', {
 
 | Field | What it does |
 | --- | --- |
-| `variants` | The split among visitors in the experiment, as relative weights. The first is the control. |
-| `traffic` | Percent of eligible visitors that enter, 0 to 100. Default 100. The rest read control, `by: 'traffic'`. |
-| `eligible` | A function over the [evaluation context](/docs/flags/traits#the-evaluation-context): `false` or `undefined` reads control, `by: 'eligibility'`. It makes the experiment impure. |
-| `schedule` | `{ start?, end? }`: outside it, everyone reads control. |
-| `revision` | Part of every salt. Raising it re-draws everyone. Default 0. |
-| `metrics`, `guardrails` | Names an analysis binds to your [`flags.track`](/docs/flags/exposures#conversions) calls. ogygia carries them in the catalog and computes no effect. |
+| `variants` | Relative weights splitting visitors who enter the experiment. The first key is the control. |
+| `traffic` | Percentage of eligible visitors who enter, from 0 to 100. Defaults to 100. Visitors outside this share receive the control with `by: 'traffic'`. |
+| `eligible` | Predicate over the [evaluation context](/docs/flags/traits#the-evaluation-context). Returning `false` or `undefined` assigns the control with `by: 'eligibility'`, and makes the experiment impure. |
+| `schedule` | `{ start?, end? }`. Outside this window, everyone receives the control. |
+| `revision` | Mixed into every bucketing salt. Incrementing it re-buckets all visitors. Defaults to 0. |
+| `metrics`, `guardrails` | Metric names that analysis tools bind to your [`flags.track`](/docs/flags/exposures#conversions) calls. ogygia records them in the catalog without computing statistical effects. |
 | `identity` | `'browser'` (default) or `'user'` ([Identity](/docs/flags/identity)). |
-| `holdout` | `false` opts this one experiment out of the holdouts, so you can test the holdout itself. |
-| `value`, `fallback` | A payload schema, as on a [flag](/docs/flags/declaring#payloads). |
-| `description`, `owner` | Free text, in the catalog. |
+| `holdout` | Setting `false` exempts this experiment from instance and layer holdouts so you can test the holdout itself. |
+| `value`, `fallback` | Optional payload schema and fallback, identical to [variant flags](/docs/flags/declaring#payloads). |
+| `description`, `owner` | Free-form metadata stored in the catalog. |
 
-An experiment is always sticky: a visitor keeps their variant from one request to the next. Overrides, a value carried from a federation shell, the schedule and your adapters get the first say, as for any flag. When none of them answers, the experiment's own rules run, in this order:
+Experiments are always sticky: once assigned, a visitor stays in their variant across requests. Overrides, federation-carried values, the schedule, and your adapters still run first, just like on any flag. If none of those answer, the experiment evaluates its own rules in this order:
 
-| Step | Takes the visitor when | Answer, `by` |
+| Step | Matches when | Result, `by` |
 | --- | --- | --- |
-| Holdout | the visitor is held out | control, `'holdout'` |
-| Layer | the visitor's lane is outside the member's range | control, `'layer'` |
-| `eligible` | it returns `false` or `undefined` | control, `'eligibility'` |
-| Traffic | the visitor's traffic hash is past `traffic` | control, `'traffic'` |
-| Split | always | the arm its hash falls in, `'weights'` |
+| Holdout | The visitor falls in the holdout group | control, `'holdout'` |
+| Layer | The visitor's lane falls outside the member's range | control, `'layer'` |
+| `eligible` | Returns `false` or `undefined` | control, `'eligibility'` |
+| Traffic | The visitor's traffic hash exceeds `traffic` | control, `'traffic'` |
+| Split | Always | The variant matching the visitor's hash, `'weights'` |
 
-A visitor that a holdout, a layer, eligibility or traffic keeps out isn't assigned. Nothing is recorded for them, and their exposures carry the `by` that kept them out, so an analysis can drop them by it. Only `weights` and `stored` decisions are assignments.
+Visitors excluded by a holdout, layer, eligibility rule, or traffic cap are not considered assigned. Nothing is written to `og-a` for them, and their exposures record the excluding `by` value so your analysis pipeline can filter them out cleanly. Only `'weights'` and `'stored'` decisions count as true assignments.
 
-Whether an edge can decide the experiment too depends on what it reads. With no `eligible`, no vendor that handles it, and bucketing on the browser, it's *pure*: its arm follows from its declaration and the browser id alone, so the hash keeps it sticky and an edge decides it the same way origin does. With `eligible`, the arm is kept in an `og-a` entry instead. That entry keeps answering on later visits, even if `traffic` or `eligible` would turn the visitor away now.
+Whether an edge can evaluate the experiment depends on purity. Without an `eligible` function, without a vendor handling it, and with browser identity, the experiment is *pure*: its variant is derived strictly from the declaration and browser id, so the hash keeps it sticky and the edge decides identically to origin. Adding `eligible` makes it impure, so assignments are persisted in `og-a` instead. Once written, a stored `og-a` entry continues to answer on future visits even if `traffic` or `eligible` would later exclude that visitor.
 
 ## Traffic and the split
 
-Each hash is a number from 0 to 9999, drawn from a salt and the visitor's key. Split and traffic use independent salts, so raising traffic adds visitors without moving anyone already in. It also means their arm is drawn independently of the decision to let them in, so the arms stay balanced among the visitors the experiment lets in, at any traffic.
+Each bucketing hash produces a deterministic integer from 0 to 9999 derived from a salt and the visitor's key. Traffic and variant splits use independent salts, which gives you two properties: increasing `traffic` admits new visitors without shifting anyone already assigned, and variant assignment is statistically independent of admission so your arms remain balanced at any traffic level.
 
-The split is laid out so a ramp moves as few visitors as it can. The control takes its range from the bottom, and each treatment takes one from the top down, in the order you declared them. Raising the last-declared treatment, or any treatment of a two-variant flag, moves visitors only from control into it. A rollout is a two-arm split, so raising a rollout only ever turns more browsers on.
+Variant ranges are also arranged to minimize churn during ramps. The control occupies the bottom of the range, while treatments stack from the top down in declaration order. As a result, increasing the weight of the last-declared treatment (or the treatment in a two-variant split) moves visitors exclusively out of control into that treatment. A boolean rollout works the same way, so raising a rollout percentage only ever turns more browsers on.
 
 ## Layers
 
-Two experiments on the same part of the page get in each other's way. If a visitor is in both the `hero` test and the `promo-strip` test, neither result tells you much. A layer keeps them apart. A layer makes its members mutually exclusive: each visitor has one lane in each layer, and a lane belongs to at most one member.
+Running two experiments on the same part of a page causes interference: if a visitor sees both the `hero` test and the `promo-strip` test, neither result is clean. A layer enforces mutual exclusion by giving each visitor a single lane in the layer and letting each experiment claim a disjoint slice of lanes.
 
-Think of the layer as 100 lanes by default. Each visitor hashes into one of them, and each experiment in the layer claims a range of lanes with `lanes: [from, to)`. In the example, `hero` owns lanes 0 to 39, `promo-strip` owns 40 to 69, and 70 to 99 are free for the next test.
+By default, a layer has 100 lanes. Each visitor hashes into one lane, and each experiment claims a half-open range via `lanes: [from, to)`. In the example below, `hero` owns lanes 0 through 39, `promo-strip` owns 40 through 69, and 70 through 99 remain available for future tests.
 
 ```ts title=src/lib/server/flags.ts
 import { defineFlags } from '@ogygia/flags';
@@ -87,19 +87,19 @@ export const promo = home.experiment('promo-strip', {
 home.free(); // [[70, 100]]
 ```
 
-A visitor outside a member's lanes reads its control, whatever members the process has loaded. The lane comes from a hash of the layer's salt and the visitor's key, and each declaration carries its own range, so two servers decide alike even if one has loaded fewer modules. Inside its lanes, an experiment splits with its own salt, so its arms stay balanced there.
+Any visitor whose lane falls outside an experiment's range receives its control, regardless of which other experiments the process has loaded. Because the lane hash depends only on the layer's salt and the visitor's key (and each experiment declares its own range), two servers always agree even if they have loaded different subsets of modules. Within its lanes, each experiment uses its own salt so variant splits stay balanced.
 
-- `layer.experiment(name, spec)` and `layer.flag(name, weights, opts)` take `lanes`. A flag in a layer is sticky.
-- Ranges in one layer can't overlap, and two layers can't share a name ([`flags_layer_overlap`](/e/flags_layer_overlap)). A range that's empty or outside `[0, lanes)` is [`flags_lanes_invalid`](/e/flags_lanes_invalid).
-- `layer.free()` lists the free ranges, for planning the next experiment.
-- `flags.layer(name, { lanes, revision, holdout, identity })`: `lanes` defaults to 100, and raising `revision` re-draws every lane. A layer's own `holdout` adds to the instance's for its members.
-- A layer draws its lanes on one identity, and its members take it. A member that names another identity is a type error, and [`flags_identity_mixed`](/e/flags_identity_mixed) at run time.
+- Both `layer.experiment(name, spec)` and `layer.flag(name, weights, opts)` accept `lanes`. Any flag inside a layer is automatically sticky.
+- Lane ranges within a layer cannot overlap, and layer names must be unique ([`flags_layer_overlap`](/e/flags_layer_overlap)). Empty ranges or ranges outside `[0, lanes)` throw [`flags_lanes_invalid`](/e/flags_lanes_invalid).
+- `layer.free()` returns the unclaimed lane ranges to help you plan upcoming experiments.
+- `flags.layer(name, { lanes, revision, holdout, identity })` defaults to 100 lanes. Incrementing `revision` reshuffles all lanes, and a layer-level `holdout` stacks on top of the instance-level holdout for its members.
+- A layer hashes lanes using a single identity, which all of its members inherit. Declaring a member with a different identity is a compile-time type error and throws [`flags_identity_mixed`](/e/flags_identity_mixed) at runtime.
 
-Adding an experiment in free lanes moves nobody. Narrowing or moving an experiment's range moves visitors out of it, so it needs a new `revision`.
+Adding a new experiment into free lanes never moves existing visitors. Shrinking or shifting an active experiment's lane range moves visitors out of it and therefore requires a new `revision`.
 
 ## Holdouts
 
-Each experiment tells you what it did on its own. To measure what all of them did together, you keep a fixed share of visitors out of every one. That share is a holdout, and there's none unless you declare one:
+Individual experiments measure isolated changes. To measure the cumulative impact of all your experiments together, reserve a fixed percentage of visitors who see no experiments at all. Holdouts are off unless you explicitly configure one:
 
 ```ts title=src/lib/server/flags.ts
 import { defineFlags } from '@ogygia/flags';
@@ -113,14 +113,14 @@ export const flags = defineFlags({
 const lab = flags.layer('lab', { holdout: { pct: 10 } }); // and 10% more of the lab layer's
 ```
 
-- The instance's holdout covers every experiment and every weighted or rollout flag on the instance. A layer's holdout covers the layer's members. Plain on/off flags, targets and rules aren't covered, because they ship features and aren't tests.
-- A held visitor reads control, `by: 'holdout'`. The salt is made from the holdout's scope and revision and never from a flag, so the same 5% are held out of every experiment, now and later.
-- A holdout wins over a stored entry. Only an override, a carried value or a vendor's answer can give a held visitor a treatment. Raising `pct` or `revision` takes effect on the next request, stored arms included.
-- Vendors are told too. Each query carries `holdout: true` for a held visitor, and a vendor should answer control or nothing. One that answers a treatment logs a [`flags_holdout_ignored`](/e/flags_holdout_ignored) warning, and its decision has `by: 'adapter'`.
+- An instance holdout applies to every experiment, weighted flag, and rollout flag on the instance; a layer holdout applies to all members in that layer. Plain boolean kill switches, target functions, and rule-only flags are excluded because they ship features rather than run tests.
+- Held visitors always receive the control with `by: 'holdout'`. Because the holdout salt is derived from the holdout's scope and revision rather than any individual flag, the same 5% remain held out across all current and future experiments.
+- Holdouts take precedence over stored `og-a` entries. Only a QA override, a federation-carried value, or a vendor adapter can assign a treatment to a held visitor. Raising `pct` or `revision` takes effect immediately on the next request, even for visitors with stored arms.
+- Vendor adapters are informed as well: every query includes `holdout: true` for held visitors so the vendor can return control or abstain. If a vendor returns a treatment anyway, the server logs [`flags_holdout_ignored`](/e/flags_holdout_ignored) and records the decision with `by: 'adapter'`.
 
 ## Schedules
 
-A sale banner that should show for one week, or a test that should stop on a fixed date, gets a `schedule`:
+To run a seasonal banner for one week or automatically end an experiment on a set date, attach a `schedule`:
 
 ```ts
 export const sale = flags.flag('sale', 100, {
@@ -128,45 +128,45 @@ export const sale = flags.flag('sale', 100, {
 });
 ```
 
-Outside `[start, end)` a member reads its control, `by: 'schedule'`. That check runs before any adapter and before `og-a` is read. Outside its schedule a member reads its control, stored entries included, so an ended experiment stops for everybody at once. Stored entries aren't deleted. They expire once they've sat unused long enough.
+Outside `[start, end)`, the member resolves to its control with `by: 'schedule'`. Because this check runs before adapters and before reading `og-a`, an ended experiment stops for every visitor at once, including those with stored assignments. Existing `og-a` entries are not actively deleted; they naturally expire once unused.
 
-- Each time is an ISO 8601 time with an offset, or epoch ms, and `start` must come before `end`. Otherwise it's [`flags_schedule_invalid`](/e/flags_schedule_invalid).
-- A request reads the clock once, so every flag the request reads sees the same instant.
-- Caches don't serve a copy past a boundary. Every stored copy and every edge lifetime is capped at the next `start` or `end` of the flags it read, so a page stored at 08:59 expires at 09:00.
+- Both `start` and `end` accept ISO 8601 strings with a timezone offset or epoch milliseconds, and `start` must precede `end` or declaration throws [`flags_schedule_invalid`](/e/flags_schedule_invalid).
+- The clock is sampled once per request so every flag evaluated in that request observes the exact same timestamp.
+- Caches respect schedule boundaries automatically: both page store entries and edge TTLs are capped at the nearest upcoming `start` or `end` of any flag read, so a page cached at 08:59 expires right at 09:00.
 
-Don't build a schedule out of a `rule` that reads the clock. Nothing can tell when such a rule will change its answer, so a cached page can be served after the moment it should have flipped. Use `schedule` instead. To catch the mistake, the dev server runs each decision that a flag's `rule`, `target` or `eligible` made a second time, with the evaluation context's `now` moved far into the past and the future. If the answer changes, it logs a [`flags_schedule_in_rule`](/e/flags_schedule_in_rule) warning once for that flag.
+Never implement a schedule by checking the clock inside a `rule`. Because caches cannot know when an arbitrary function will flip its output, a cached page could be served past the intended cutoff. Always use `schedule` instead. To catch this mistake early, the dev server re-evaluates every decision made by a `rule`, `target`, or `eligible` function with `c.now` shifted far into the past and future; if the output changes, it logs [`flags_schedule_in_rule`](/e/flags_schedule_in_rule) once for that flag.
 
 ## Ramps and revisions
 
-Changing an experiment that's already running can move visitors between arms, and a visitor who moves spoils the analysis. A pure experiment's arm follows from its declaration and the browser id, so any change to the declaration can move someone. This table shows which changes are safe:
+Editing a live experiment can shift visitors between variants, corrupting your analysis. Because a pure experiment's assignment comes directly from its declaration and the browser id, almost any structural edit can move visitors. Use this table to see which changes require a new `revision`:
 
 | Change | Who moves | New `revision`? |
 | --- | --- | --- |
-| Raise `traffic` | only control-by-traffic visitors, into the experiment | no |
-| Lower `traffic` | kept by `og-a`: nobody assigned. Kept by hash: assigned visitors past the new line leave | yes, when kept by hash |
-| Raise the last-declared treatment, or any treatment of a two-arm split | only control visitors, into that treatment | no |
-| Change another weight, or the variants | visitors between arms | yes |
-| Move `schedule.start` later while it runs | everyone, back to control until then | yes |
-| Add a member in free lanes | nobody | no |
-| Narrow or move a member's lanes | visitors out of that member | yes |
-| Raise a holdout's `pct` or `revision` | the newly held, out of every experiment in scope | yes, for each running experiment in scope |
-| Raise `revision` | everyone, drawn again; old entries ignored | none |
+| Raise `traffic` | Only control-by-traffic visitors move into the experiment | no |
+| Lower `traffic` | When kept in `og-a`: no assigned visitors move. When kept by hash: assigned visitors past the new cutoff drop out | yes, when kept by hash |
+| Raise the last-declared treatment, or any treatment in a two-arm split | Only control visitors move into that treatment | no |
+| Change any other weight, or add/remove variants | Visitors shift between arms | yes |
+| Move `schedule.start` later while running | Everyone reverts to control until the new start | yes |
+| Add a member in free lanes | Nobody | no |
+| Narrow or move a member's lanes | Visitors leave that member | yes |
+| Raise a holdout's `pct` or `revision` | Newly held visitors leave every experiment in scope | yes, for each running experiment in scope |
+| Raise `revision` | Everyone is re-bucketed; old stored entries are ignored | none |
 
-Making a "yes" change without raising the revision is what `flags_split_moved` reports. [`checkSplit`](/docs/flags/testing#catalog-checks) compares your declarations with a catalog snapshot you commit, and returns one entry per such change, so a test of yours can fail on it. The dev server runs the same comparison once when it starts, against `flags.catalog.json` at your app's root, and logs each change as a [`flags_split_moved`](/e/flags_split_moved) warning. It calls no vendor. A holdout change also warns with `flags_split_moved` while an experiment in its scope is running. You only need a new revision after raising a holdout to restart the analysis: who gets held is random, so the visitors it takes out are an unbiased sample.
+Making a "yes" change without bumping `revision` triggers `flags_split_moved`. [`checkSplit`](/docs/flags/testing#catalog-checks) diffs your live declarations against a committed catalog snapshot and returns one entry per breaking change so CI tests can catch it. The dev server also runs this check once at startup against `flags.catalog.json` in your project root and logs [`flags_split_moved`](/e/flags_split_moved) without calling any vendors. Changing a holdout while an experiment in its scope is active also triggers `flags_split_moved`; you only need to bump `revision` if you want to restart the analysis, since holdout selection is random and removes an unbiased sample.
 
-Raising `revision` makes every stored entry for the experiment stop matching, so they're all ignored. Restarting an experiment is a change to one number.
+Incrementing `revision` invalidates every prior `og-a` entry for that experiment automatically, letting you restart a test cleanly by changing a single integer.
 
 ## Metrics
 
-`metrics` and `guardrails` are names. ogygia doesn't compute an effect and never stops an experiment on its own. It carries the names in the catalog (`FlagInfo.metrics`, `guardrails`) so an analysis tool can tie your `flags.track(event, 'purchase')` conversions to the experiment.
+`metrics` and `guardrails` are declarative labels. ogygia does not compute statistical significance or auto-stop experiments. Instead, it exposes these names in the catalog (`FlagInfo.metrics` and `guardrails`) so your analytics platform can join your `flags.track(event, 'purchase')` conversions with the experiment.
 
-When a dev session ends (the dev server reloads the module that defines the instance), each metric no `track` call named in that session logs a [`flags_metric_untracked`](/e/flags_metric_untracked) warning.
+When a dev session reloads the module defining the instance, any declared metric that saw no matching `track` call during that session logs [`flags_metric_untracked`](/e/flags_metric_untracked).
 
-Stopping on a guardrail is the job of your vendor or analysis tool. What ogygia does is make the stop reach every cache at once, whether the tool ends the experiment through its adapter's [`changes`](/docs/flags/adapters#changes) or a deploy moves `schedule.end`.
+Stopping an experiment on a guardrail breach is handled by your vendor or analysis tool. ogygia ensures the stop propagates to every cache immediately, whether the vendor pushes an invalidation via [`changes`](/docs/flags/adapters#changes) or you deploy an updated `schedule.end`.
 
 ## Sample-ratio check
 
-A wrong cache key, an edge that ignores one of a page's flags, or an analytics sink that drops one arm's events all show up the same way: the exposures stop matching the weights. A 50/50 test that counts 5,400 `control` and 4,600 `bold` has a bug somewhere. The instance checks for that itself.
+A misconfigured cache key, an edge ignoring one of a page's flags, or an analytics sink dropping events for a single variant all leave the same fingerprint: observed exposures drift away from your declared weights. If a 50/50 split logs 5,400 `control` exposures against 4,600 `bold` exposures, something is broken. The flags instance monitors for this automatically.
 
 ```ts title=src/lib/server/flags.ts
 import { defineFlags } from '@ogygia/flags';
@@ -178,8 +178,8 @@ export const flags = defineFlags({
 });
 ```
 
-Each process counts the assignment exposures of each split flag by variant, including edge hits from the CDN's logs. Assignments here are decisions with `by: 'weights'`, `'rollout'` or `'stored'`. A visitor kept out (`holdout`, `layer`, `traffic`, `schedule`, `no-identity`) isn't an assignment, so they aren't counted, at origin or at an edge.
+Each server process tallies assignment exposures per split flag and variant, including edge cache hits ingested from CDN logs. Only true assignments (`by: 'weights'`, `'rollout'`, or `'stored'`) are counted; excluded visitors (`holdout`, `layer`, `traffic`, `schedule`, `no-identity`) are ignored at both origin and edge.
 
-Once a flag's count passes `min`, and again each time it doubles, the instance runs a chi-square test against the declared weights. A rollout's weights are `off` and `on` at its percent. When the result is below `p`, it logs a [`flags_sample_ratio`](/e/flags_sample_ratio) warning once per flag and revision, with the counts and the expected shares. It only reports; it never changes a decision. Changing the weights starts a new count, so a correct ramp never raises a false alarm. The counts also go to your [`metrics`](/docs/flags/exposures#metrics) sink as `kind: 'exposures'`, so a check across your whole fleet can add up the processes.
+Once a flag crosses `min` exposures (and every time that total doubles), the instance runs a chi-square test against the declared weights (for boolean rollouts, `off` and `on` at the rollout percentage). If the p-value falls below `p`, it logs [`flags_sample_ratio`](/e/flags_sample_ratio) once per flag and revision with the observed counts and expected shares. The check is purely diagnostic and never alters decisions. Changing weights resets the counter so legitimate ramps never trigger false alarms. Counts are also emitted to your [`metrics`](/docs/flags/exposures#metrics) callback as `kind: 'exposures'`, allowing fleet-wide monitoring across all processes.
 
-The check is on in production and off on the dev server. `checks: { sampleRatio: false }` turns it off.
+This check runs by default in production and is disabled in development. Set `checks: { sampleRatio: false }` to disable it entirely.

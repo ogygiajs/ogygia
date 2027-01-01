@@ -5,16 +5,17 @@
 \* notice to each peer; each peer takes it, or is tried again, or is given up.
 EXTENDS Prelude
 
-\* Delivery: "A notice goes to every peer in the producer's peers, each through its own queue, and
-\* never holds up or fails the publish." Once the publish returned, a send to every peer is out or
-\* ended: none waits behind another's.
+\* Delivery: "Each peer in the producer's `peers` map gets its own delivery queue, so sending notices
+\* never blocks or fails the publish action." Once the publish returned, a send to every peer is out
+\* or ended: none waits behind another's.
 EveryPeer(published, started) == published => started
 
-\* Delivery: "A peer that doesn't take it is tried up to 4 times".
+\* Delivery: "If a peer fails to accept a notice, the producer retries up to 4 times".
 TriedUpTo(tries, max) == tries <= max
 
-\* Delivery: "After that the producer logs ... federation_thaw_notice_failed". The outbox's giveUp:
-\* "Hears a send that ran out of tries or time, once." A peer given up has been said, once.
+\* Delivery: "If all attempts fail, the producer logs ... federation_thaw_notice_failed". The
+\* outbox's giveUp: "Hears a send that ran out of tries or time, once." A peer given up has been
+\* said, once.
 GiveUpSaid(missed, said) == missed => said = 1
 
 \* The same lines: only a peer that did not take it is said.
@@ -24,12 +25,12 @@ SaidOnlyMissed(missed, said) == said > 0 => missed
 \* it." A peer counted as having taken the notice applied it.
 TookMeansApplied(took, applied) == took => applied >= 1
 
-\* Receiving: "A notice is applied once: a copy with the same id within 10 minutes is answered
-\* { ok: true, deduped: true }".
+\* Receiving: "Each notice is applied at most once: any duplicate with the same `id` arriving within
+\* 10 minutes returns `{ ok: true, deduped: true }`".
 AppliedOnce(applied) == applied <= 1
 
-\* Receiving: "When the store fails to clear, the app answers 503 and keeps nothing, so the
-\* sender's retry is applied." A peer keeps a notice's id only once it applied it.
+\* Receiving: "If clearing the store fails, the app responds with 503 without recording the ID,
+\* allowing the sender's retry to succeed." A peer keeps a notice's id only once it applied it.
 KeepsOnlyApplied(kept, applied) == kept => applied >= 1
 
 \* broadcast_thaw: "The names of the peers that did not take it". Once it answers, it names

@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/postrender/edge/akamai'
-summary: 'akamai() gives you the EdgeWorker''s onClientRequest and onClientResponse.'
+summary: 'API reference for akamai(), providing the Akamai EdgeWorker onClientRequest and onClientResponse handlers.'
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Akamai](/docs/postrender/cdns/akamai#edgeworker) has the setup.
+This reference is generated from the package's `.d.ts` files on every build, so all signatures, descriptions, and examples match the source. See [Akamai](/docs/postrender/cdns/akamai#edgeworker) for EdgeWorker setup instructions.
 
 > MODULE: @ogygia/postrender/edge/akamai

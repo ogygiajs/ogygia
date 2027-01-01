@@ -5,6 +5,7 @@ import {
 	MarkupCursor,
 	OG_HEAD,
 	OG_OWNER,
+	OG_OWNERS,
 	OG_RESTORE,
 	OG_STAND_INS
 } from '@ogygia/core/internal/instruments';
@@ -278,6 +279,7 @@ class Response {
 	readonly names = new Ids();
 	readonly used: UsedSheet[] = [];
 	readonly owners = new Map<string, Set<string> | null>();
+	readonly named = new Map<string, ReadonlySet<string>>();
 	ids = 0;
 	restorer = false;
 	cut: string | null = null;
@@ -723,9 +725,26 @@ function named_sheets(html: string, res: Response): string {
 function sheet_tags(chosen: readonly RewriteSheet[], head: string[] | null, res: Response): string {
 	let inline = '';
 	for (const s of chosen)
-		if (head) head.push(sheet_tag(s, res.owners.get(s.key)));
-		else inline += sheet_tag(s, null);
+		if (head) {
+			const owners = res.owners.get(s.key);
+			if (owners) res.named.set(s.key, new Set(owners));
+			head.push(sheet_tag(s, owners));
+		} else inline += sheet_tag(s, null);
 	return inline;
+}
+
+// @why a head sheet's tag names the owners known when it was sent, and a streamed document has flushed it by the time a later chunk's region asks for it, so the tail names the rest, keyed by the tag's `data-og-head` (test: test/rewrite.test.ts › a sheet sent in an earlier chunk names a later chunk’s region in the document tail (#2692))
+function late_owners(res: Response): string {
+	let record: Record<string, string[]> | null = null;
+	for (const [key, named] of res.named) {
+		const owners = res.owners.get(key);
+		if (!owners) continue;
+		const late = [...owners].filter((o) => !named.has(o));
+		if (late.length) (record ??= {})[key] = late;
+	}
+	if (record === null) return '';
+	const json = JSON.stringify(record).replaceAll('<', '\\u003c');
+	return `<script type="application/json" ${OG_OWNERS}="${OG_HEAD}">${json}</script>`;
 }
 
 interface UnitOut {
@@ -978,7 +997,7 @@ class Restore {
 }
 
 function left_at_end(res: Response): string {
-	const left = `${res.outside}${res.waiting ? res.waiting.script() : ''}`;
+	const left = `${res.outside}${res.waiting ? res.waiting.script() : ''}${late_owners(res)}`;
 	res.outside = '';
 	res.waiting = null;
 	return left;
