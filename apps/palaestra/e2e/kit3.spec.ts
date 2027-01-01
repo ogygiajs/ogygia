@@ -14,7 +14,9 @@
 // dynamic public env var (dev also edits the dynamic one's default and reloads, and starts once with
 // no dynamic variable, then gains its first and makes it static again); outside the lake, a
 // page whose only region wakes on interaction and reads the dynamic var, opened straight and reached
-// by the router from a page that carries no env.
+// by the router from a page that carries no env; islands that read it and arrive after their page (in
+// a server island's answer, a remote call's, a hover preload's) and on a prerendered page, served
+// with a value the build never had.
 //
 // Standalone install (not a workspace member): a workspace link would resolve ogygia's own Kit 2 dev
 // install next to the app's Kit 3. Usage: pnpm exec playwright test kit3
@@ -171,6 +173,48 @@ async function env_pages(page: Page, base: string, region_name = 'region from en
 	check('env pages: no errors or warnings', errs.length === 0, errs.slice(0, 3).join(' | '));
 }
 
+/** Islands that read the dynamic public env var where no page of theirs carried it: arrived in a
+ *  server island's answer and in a remote call's (/env-later; the remote call's built only), warmed
+ *  by a hover preload from a page that reads no env (/plain → /env-load), and on a prerendered page
+ *  (/env-prerendered, built only).
+ *  Each reads `region_name`, what the running server has. */
+async function later_pages(page: Page, base: string, region_name: string, built: boolean) {
+	const errs: string[] = [];
+	page.on('pageerror', (e) => errs.push(e.message));
+	page.on('console', (m) => {
+		if (m.type() === 'error' || m.type() === 'warning') errs.push(`${m.type()}: ${m.text()}`);
+	});
+	const reads = (where: string, at: string) =>
+		expect
+			.poll(() => page.textContent(`[data-env-reader="${where}"]`), {
+				message: `${at} reads the running server's dynamic public env var`,
+				timeout: 10_000
+			})
+			.toBe(`read: ${region_name}`);
+
+	await page.goto(`${base}/env-later`, { waitUntil: 'networkidle' });
+	await reads('hole', "/env-later: an island in a server island's answer");
+	// (dev renders no region for a lazily returned held region at all, env or not: built only)
+	if (built) await reads('remote', '/env-later: an island in a region a remote call renders');
+
+	await page.goto(`${base}/plain`, { waitUntil: 'networkidle' });
+	await page.click('[data-hello]');
+	check('/plain: its island hydrated', (await page.textContent('[data-hello]')) === 'hello 1');
+	const stamp = await stamp_document(page);
+	await page.hover('[data-to-env-load]');
+	await sleep(1000);
+	await page.click('[data-to-env-load]');
+	await page.waitForSelector('[data-page="env-load"]');
+	check('/plain → /env-load: by the router (no reload)', (await document_stamp(page)) === stamp);
+	await reads('load', '/plain → /env-load (hover preloaded): the island');
+
+	if (built) {
+		await page.goto(`${base}/env-prerendered`, { waitUntil: 'networkidle' });
+		await reads('prerendered', "/env-prerendered: the prerendered page's island");
+	}
+	check('later pages: no errors or warnings', errs.length === 0, errs.slice(0, 3).join(' | '));
+}
+
 /** The app's `vite dev` on DEV_PORT. */
 function spawn_dev(base: string): Promise<SpawnedServer> {
 	return spawn_server({
@@ -244,6 +288,35 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 		}
 	});
 
+	test("production build, served with a dynamic public variable the build never had: every island that reads it reads the server's value", async ({
+		browser
+	}) => {
+		test.setTimeout(5 * 60_000);
+		const base = `http://127.0.0.1:${BUILD_PORT}`;
+		let srv: SpawnedServer | undefined;
+		try {
+			srv = await spawn_server({
+				cmd: 'node',
+				args: ['build/index.js'],
+				cwd: APP,
+				app: null,
+				env: {
+					PORT: String(BUILD_PORT),
+					HOST: '127.0.0.1',
+					PROTOCOL_HEADER: 'x-forwarded-proto',
+					OGYGIA_SECRET: SECRET,
+					PUBLIC_REGION_NAME: 'region deployed'
+				},
+				url: `${base}/`
+			});
+			const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+			await later_pages(await context.newPage(), base, 'region deployed', true);
+			await context.close();
+		} finally {
+			await srv?.kill();
+		}
+	});
+
 	test('dev: islands hydrate on csr=false and csr=true pages, remote form refreshes', async ({
 		browser
 	}) => {
@@ -257,11 +330,14 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 			await fetch(`${base}/kit`);
 			await fetch(`${base}/env`);
 			await fetch(`${base}/plain`);
+			await fetch(`${base}/env-later`);
+			await fetch(`${base}/env-load`);
 			await sleep(1500);
 			const context = await browser.newContext();
 			await exercise(await context.newPage(), base, '/', false);
 			await exercise(await context.newPage(), base, '/kit', true);
 			await env_pages(await context.newPage(), base);
+			await later_pages(await context.newPage(), base, 'region from env', false);
 
 			// a dynamic variable's default edited while dev runs: the next load reads the new value
 			const env_file = join(APP, 'src/env.js');
