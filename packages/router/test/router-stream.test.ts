@@ -6,6 +6,7 @@ import {
 	merge_chunks,
 	own_page,
 	page_slot_chunks,
+	SlotOwners,
 	stream_document,
 	until_drained,
 	type LateChunk
@@ -216,5 +217,17 @@ describe('a late region placed inside the page slot belongs to it (#2972)', () =
 			html.includes('<template data-og-late="pg"><p>second</p>'),
 			html.includes('data-og-late="r0"')
 		]).toEqual([true, false]);
+	});
+});
+
+describe('who owns a late slot’s work (#2972)', () => {
+	it('a slot whose id holds a quote taking new content leaves another slot’s regions running', () => {
+		const owners = new SlotOwners(
+			scope(),
+			'<og-late-slot data-og-slot="r1"><og-late-slot data-og-slot="r2">…</og-late-slot></og-late-slot>'
+		);
+		const r2 = owners.owner('r2');
+		owners.placed('r1"', '<p>new</p>');
+		expect(r2.closed).toBe(false);
 	});
 });
