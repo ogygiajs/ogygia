@@ -1,13 +1,13 @@
 ---
 title: Inline markdown
-summary: import.meta.og.md(text) renders a markdown passage when you build, through your app's own markdown settings, and puts the HTML in the module as a static region. For prose that lives in a component rather than in a collection.
+summary: import.meta.og.md(text) compiles a markdown passage at build time using your app's markdown pipeline and embeds the resulting HTML as a static region, ideal for prose that belongs inside a component rather than a collection.
 related:
   - content/macros/code
   - content/markdown
   - macros/overview
 ---
 
-Some prose belongs to a component rather than to a collection: the intro on a landing page, the help text beside a form. `import.meta.og.md(text)` renders a markdown passage at build time, through your app's own [markdown settings](/docs/content/markdown) (the same parse plugins, the same highlighted code), so it comes out as it would in a `.md` file. The build replaces the call with the HTML as a [region](/docs/regions/overview), and you render it with `<Region of={…} />`. It ships no JavaScript.
+Sometimes a short piece of prose belongs directly inside a component rather than in a standalone content collection, such as landing page copy or help text beside a form. `import.meta.og.md(text)` compiles that markdown passage at build time using your app's [markdown settings](/docs/content/markdown) (including your parse plugins and syntax highlighter), replacing the call with static HTML wrapped as a [region](/docs/regions/overview). Render it with `<Region of={…} />` and ship zero JavaScript.
 
 ```svelte title=src/lib/Intro.svelte
 <script lang="ts">
@@ -27,26 +27,26 @@ Some prose belongs to a component rather than to a collection: the intro on a la
 <Region of={intro} />
 ```
 
-`md` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). It works without the `markdown` option, at the default [markdown settings](/docs/content/markdown#setup). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
+`md` is provided by `@ogygia/content`: register its `content()` plugin alongside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` (see [Install](/docs/content/overview#install)). It works even without a `markdown` option, using the default [markdown settings](/docs/content/markdown#setup). Calling it without the plugin fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## Output {#renders}
+## Output
 
-Everything static the markdown pipeline does: headings with ids and link anchors, lists, emphasis, links, tables, callouts (`::: tip`) and highlighted code blocks. Indentation the lines share is taken off first, as [`code`](/docs/content/macros/code#dedent) does, so you can write the passage nested in the call.
+`md()` supports every static feature of the markdown pipeline: headings with ids and anchor links, lists, emphasis, links, tables, callouts (`::: tip`), and syntax-highlighted code blocks. Common leading indentation is stripped automatically just like [`code`](/docs/content/macros/code#dedent), so you can indent your passage naturally inside the call.
 
-A frontmatter block at the top is read and dropped, since there's no entry to give it to.
+If the passage begins with a frontmatter block, it is parsed and discarded because there is no collection entry to attach it to.
 
-## Static content {#static}
+## Static content
 
-A region made by `md()` is plain HTML, so the passage can't hold anything that has to run. If it compiles to a `<script>`, a component tag, an island import or a Svelte expression (a `{` in the prose), the build fails with [`content_md_dynamic`](/e/content_md_dynamic). Tab groups count: `::: code-group` and `::: tabs` become an island, so they fail too. A component name in backticks or in a code block is text and is fine. For a live part, write it as a component next to the region, or move the passage to a `.svx` file in a collection, where islands are allowed.
+Because `md()` produces plain static HTML, the passage cannot contain dynamic Svelte features. If compiling the passage yields a `<script>` tag, a component tag, an island import, or a Svelte expression (such as an unescaped `{` in prose), the build fails with [`content_md_dynamic`](/e/content_md_dynamic). Tab groups (`::: code-group` and `::: tabs`) also fail this check because they compile into an interactive island. Component names inside backticks or code blocks are plain text and are allowed. If you need interactivity, place your interactive component beside the `<Region>`, or move the content into a `.svx` file in a collection.
 
-The HTML is static, so `markdown.overrides` doesn't apply: links, images and inline code render as plain elements.
+Because the output is static HTML, `markdown.overrides` does not apply; links, images, and inline code render as standard HTML elements.
 
 ## Rules
 
-- *`text` is written in the source.* A string, or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and a call without exactly one argument with [`content_md_arity`](/e/content_md_arity).
-- *It's rewritten in scripts.* A `.ts` or `.js` module, a `.svelte` component's `<script>`, or a markdown page's (`.svx`, `.md`) `<script>`, not the template ([`macro_in_markup`](/e/macro_in_markup)).
-- *No local images.* A passage has no file of its own, so a relative image path has nothing to resolve from. Put the image in the component, with [`<Img>`](/docs/image/show); with `@ogygia/image` listed, a local image in a passage fails the build with [`image_markdown_no_file`](/e/image_markdown_no_file).
+- *`text` must be a static literal.* Pass a string literal or a template literal with no `${…}` expressions. Interpolations throw [`content_code_interpolated`](/e/content_code_interpolated), variables or expressions throw [`content_code_not_static`](/e/content_code_not_static), and passing anything other than a single argument throws [`content_md_arity`](/e/content_md_arity).
+- *Scripts only.* `md()` is rewritten in `.ts` and `.js` modules, `.svelte` component `<script>` blocks, and `.svx`/`.md` `<script>` blocks, never inside template markup ([`macro_in_markup`](/e/macro_in_markup)).
+- *No local relative images.* Because an inline passage has no file path of its own, relative image paths cannot be resolved. Render local images directly in the component with [`<Img>`](/docs/image/show); when `@ogygia/image` is enabled, a local image inside `md()` fails the build with [`image_markdown_no_file`](/e/image_markdown_no_file).
 
 ## md vs code
 
-[`code`](/docs/content/macros/code) renders one highlighted snippet, with a language and the code block's meta. `md` renders a passage, with headings, lists and prose, and code blocks inside it. Use `code` for exactly one block, `md` for a passage. Both give a region you render the same way.
+Use [`code`](/docs/content/macros/code) when you want to highlight a single code snippet with a language and fence metadata. Use `md` when you need a full markdown passage with headings, paragraphs, lists, and embedded code blocks. Both return a static region rendered identically with `<Region>`.

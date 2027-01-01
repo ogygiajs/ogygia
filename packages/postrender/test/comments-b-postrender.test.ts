@@ -404,6 +404,31 @@ describe('the page store when something it leans on fails', () => {
 		expect(said_codes(warn)).toContain('postrender_evict_failed');
 	});
 
+	it('an evict whose backend call fails still purges the edge and tells the bus, since the store may have dropped the pages before the answer was lost (#2985)', async () => {
+		const purged: unknown[] = [];
+		const published: string[] = [];
+		const b = memory({ maxBytes: 1 << 20 });
+		const s = store({
+			backend: {
+				...b,
+				evict: async (sel) => {
+					await b.evict(sel);
+					throw new Error('the reply was lost');
+				}
+			},
+			bus: { publish: async (m: string) => void published.push(m), subscribe() {} },
+			edges: [edge({ purge: async (e: unknown) => void purged.push(e) })],
+			edgeOrigin: mtls({ pins: [PIN], via: { header: 'x-cert', format: 'sha256-hex' } })
+		});
+		const a = app({ postrender: s });
+		await a.serve('/p');
+		await idle();
+		const out = await s.evict({ path: '/p' });
+		await idle();
+		expect(out.failed).toContainEqual(expect.objectContaining({ where: 'origin' }));
+		expect([purged.length > 0, published.length > 0]).toEqual([true, true]);
+	});
+
 	it('the other stores failing a tag evict are reported failed, and said', async () => {
 		const warn = warnings();
 		const s = seen_app(store(), (a) => {

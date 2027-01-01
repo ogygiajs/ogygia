@@ -9,7 +9,7 @@ States == {"idle", "armed", "fetching", "retrying", "offline", "failed"}
 Initial == "idle"
 Steps == [s \in States |->
     CASE s = "idle" -> {"armed", "fetching"}
-      [] s = "armed" -> {"idle", "fetching"}
+      [] s = "armed" -> {"idle", "fetching", "failed"}
       [] s = "fetching" -> {"idle", "retrying", "offline", "failed"}
       [] s = "retrying" -> {"idle", "armed", "fetching", "failed"}
       [] s = "offline" -> {"idle", "armed", "fetching"}
@@ -23,6 +23,7 @@ Go_idle_armed == ~stopped /\ state = "idle" /\ state' = "armed" /\ UNCHANGED sto
 Go_idle_fetching == ~stopped /\ state = "idle" /\ state' = "fetching" /\ UNCHANGED stopped
 Go_armed_idle == ~stopped /\ state = "armed" /\ state' = "idle" /\ UNCHANGED stopped
 Go_armed_fetching == ~stopped /\ state = "armed" /\ state' = "fetching" /\ UNCHANGED stopped
+Go_armed_failed == ~stopped /\ state = "armed" /\ state' = "failed" /\ UNCHANGED stopped
 Go_fetching_idle == ~stopped /\ state = "fetching" /\ state' = "idle" /\ UNCHANGED stopped
 Go_fetching_retrying == ~stopped /\ state = "fetching" /\ state' = "retrying" /\ UNCHANGED stopped
 Go_fetching_offline == ~stopped /\ state = "fetching" /\ state' = "offline" /\ UNCHANGED stopped
@@ -44,6 +45,7 @@ Next ==
     \/ Go_idle_fetching
     \/ Go_armed_idle
     \/ Go_armed_fetching
+    \/ Go_armed_failed
     \/ Go_fetching_idle
     \/ Go_fetching_retrying
     \/ Go_fetching_offline

@@ -1,13 +1,13 @@
 ---
 title: Deployment
-summary: The encoder makes your image files on a live server, sharp() at the app's own endpoint or cloudflare() and vercel() through the platform's image CDN. A prerendered page's files are always made by the build, so a static site needs nothing more.
+summary: Configure image({ encoder }) for live servers using sharp() at your app's endpoint, or cloudflare() and vercel() through your platform's image CDN. Prerendered pages always encode at build time, so static sites need no extra setup.
 related:
   - image/files
   - image/options
   - start/install
 ---
 
-A prerendered page is the easy case: the build makes every file it shows, with sharp, and any static host serves them. Pages rendered on request need someone to make files at run time. That's the *encoder*, `image({ encoder })`:
+Prerendered pages are straightforward: the build encodes every variant with `sharp` and any static host can serve them. Pages rendered dynamically on a server need a runtime *encoder*, configured through `image({ encoder })`:
 
 | Encoder | Who makes a live page's files | Runs on |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ A prerendered page is the easy case: the build makes every file it shows, with s
 | `cloudflare()` | Cloudflare's Image Transformations links, or the Worker's Images binding | Cloudflare Workers |
 | `vercel()` | Vercel's Image Optimization links, for plain resizes | Vercel, usually listed with `sharp()` after it |
 
-All three come from `@ogygia/image/vite`. The dev server always makes files with sharp, but refuses what your encoders can't make on request, on every page ([Why dev refuses more than production](#dev)).
+All three helpers are exported from `@ogygia/image/vite`. In development, the dev server always encodes locally with `sharp`, while still validating each request against your configured encoders' capabilities ([Why dev refuses more than production](#encoder-support-why-dev-refuses-more-than-production)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -32,11 +32,11 @@ export default defineConfig({
 });
 ```
 
-## Node and static hosts {#sharp}
+## Node and static hosts
 
-`sharp()` is the default. The app's image endpoint makes every live file, and the build every file a prerendered page names. List sharp in your app's `dependencies` for a server build ([Where sharp must be listed](/docs/image/overview#sharp)). With [`jumpstart()`](/docs/jumpstart/external), also list it in `external`, and `@resvg/resvg-js` too if you draw social cards: both load native addons.
+`sharp()` is the default encoder. Your app's image endpoint handles dynamic pages at runtime, while the build encodes every variant for prerendered pages. For Node server builds, list `sharp` in `dependencies` ([Where sharp must be listed](/docs/image/overview#install-where-sharp-must-be-listed)). If you also use [`jumpstart()`](/docs/jumpstart/external), add `sharp` to `external` (and `@resvg/resvg-js` if you render social cards), because both load native addons.
 
-It makes AVIF at effort 2 (of 0 to 9): about twice as fast as 4, for files about 0.2% larger. To spend more time on smaller files, raise it with `sharp({ effort: { avif } })`, a whole number from 0 to 9, else [`image_option_invalid`](/e/image_option_invalid). It applies to every file sharp makes: the build's, the dev server's and the endpoint's.
+By default, `sharp()` encodes AVIF at effort `2` (on a scale of `0` to `9`), which runs roughly twice as fast as effort `4` while producing files only about 0.2% larger. To trade build and encode time for smaller files, raise it with `sharp({ effort: { avif } })` using an integer from `0` to `9` (invalid values fail with [`image_option_invalid`](/e/image_option_invalid)). The effort setting applies everywhere `sharp` runs: builds, dev, and the live endpoint.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -55,31 +55,31 @@ export default defineConfig({
 });
 ```
 
-## Runtimes without sharp {#edge}
+## Runtimes without sharp
 
-sharp is a native Node module. A runtime that can't load it (an edge or Workers runtime, or an install that skipped sharp's binary) answers each image request with a `500` and says [`image_no_encoder`](/e/image_no_encoder) once. Prerendered pages and warmed presets are made by the build as static files, so they work there.
+Because `sharp` is a native Node addon, runtimes that cannot load it (such as edge or Workers environments, or installs missing `sharp`'s binary) return `500` for runtime image requests and log [`image_no_encoder`](/e/image_no_encoder) once. Prerendered pages and warmed presets still work because the build emits them as static files.
 
-The build knows an edge adapter by its package: Cloudflare's, Deno's, or one whose name has `-edge`. For those:
+The build detects edge adapters by package name (Cloudflare adapters, Deno adapters, and packages containing `-edge`):
 
-- *On Cloudflare* (adapter-cloudflare, adapter-cloudflare-workers), list `cloudflare()`.
-- *On any other edge adapter*, write `encoder: sharp()` to say that only prerendered pages show images. The build then warns once with `image_no_encoder` instead of failing.
-- *Listing no encoder* on an edge adapter fails the build with [`image_option_invalid`](/e/image_option_invalid), so you choose.
+- *On Cloudflare* (`adapter-cloudflare` or `adapter-cloudflare-workers`), pass `cloudflare()`.
+- *On other edge adapters*, pass `encoder: sharp()` explicitly if only prerendered pages display images; the build will log a single `image_no_encoder` warning instead of failing.
+- *Omitting `encoder`* on a detected edge adapter fails the build with [`image_option_invalid`](/e/image_option_invalid) so you make an explicit choice.
 
-adapter-netlify with `edge: true` and adapter-vercel with `runtime: 'edge'` aren't seen as edge builds, so they neither fail nor warn; choose the encoder yourself there. adapter-vercel's deprecated `runtime: 'edge'` can't build an ogygia server today anyway: its bundle can't import Node's `crypto` and `fs`, which ogygia's server uses.
+Note that `adapter-netlify` with `edge: true` and `adapter-vercel` with `runtime: 'edge'` are not detected as edge adapters, so configure their encoder explicitly. (In addition, `adapter-vercel`'s deprecated `runtime: 'edge'` cannot currently build an ogygia server because its bundle cannot import Node's `crypto` and `fs` modules.)
 
-## Cloudflare Workers {#cloudflare}
+## Cloudflare Workers
 
-On adapter-cloudflare, list `cloudflare()`. A prerendered page's files are still made by the build, with sharp, as static files, so sharp is needed to build only and `devDependencies` is enough. A page the Worker renders on request names its files one of two ways:
+With `adapter-cloudflare`, configure `encoder: cloudflare()`. Prerendered pages are still encoded at build time with `sharp` (so `sharp` only needs to be in `devDependencies`). Dynamic pages rendered by the Worker serve images in one of two modes:
 
-- *Links* (`links: true`, the default): each file is an [Image Transformations](https://developers.cloudflare.com/images/transform-images/transform-via-url/) link, `/cdn-cgi/image/width=640,height=360,fit=cover,quality=60,format=avif/_app/immutable/assets/hero.Ab12.jpg`, made and kept by Cloudflare's CDN. Turn transformations on for the zone. The options come in one fixed order, so a file has one URL, and an island names the same links in the browser, with no key. `wrangler dev` doesn't serve `/cdn-cgi/image`, so these files load only once deployed.
-- *The Images binding* (`links: false`): the Worker's own image endpoint makes each file with its [Images binding](https://developers.cloudflare.com/images/transform-images/bindings/) and keeps it in the Worker's cache (`caches.default`), sent `public, max-age=31536000, immutable`. Use it where the zone has no transformations. `wrangler dev` runs it locally.
+- *Links mode* (`links: true`, default): emits [Image Transformations](https://developers.cloudflare.com/images/transform-images/transform-via-url/) URLs like `/cdn-cgi/image/width=640,height=360,fit=cover,quality=60,format=avif/_app/immutable/assets/hero.Ab12.jpg`, transformed and cached by Cloudflare's CDN. Enable Image Transformations on your zone. Options are emitted in a fixed order so every variant has a canonical URL, and client islands can construct the same URLs without a signing key. Note that `wrangler dev` does not serve `/cdn-cgi/image`, so these URLs only resolve once deployed.
+- *Images binding mode* (`links: false`): routes all requests through the Worker's image endpoint, transforming files via the [Images binding](https://developers.cloudflare.com/images/transform-images/bindings/) and caching results in `caches.default` with `public, max-age=31536000, immutable`. Use this when Image Transformations are not enabled on your zone; it also runs locally under `wrangler dev`.
 
-With links on, the few files a link can't name (a PNG made from another format) still go to the endpoint and its binding, so add the binding either way.
+Even with `links: true`, a few variants that `/cdn-cgi/image` URLs cannot express (such as converting another format to PNG) fall back to the Worker endpoint and its Images binding, so configure the binding either way.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `links` | `true` | Name files as Image Transformations links. `false`: the endpoint makes every file with the Images binding. |
-| `binding` | `'IMAGES'` | The Images binding's name in the Worker's wrangler config. Letters, digits, `_` and `$`, not starting with a digit. |
+| `links` | `true` | Emit Image Transformations links. Set `false` to serve every variant through the endpoint and Images binding. |
+| `binding` | `'IMAGES'` | Name of the Images binding in your Wrangler config (letters, digits, `_`, and `$`, not starting with a digit). |
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -98,7 +98,7 @@ export default defineConfig({
 });
 ```
 
-Add the binding to the `wrangler.jsonc` your adapter-cloudflare app already has, beside its `main`, `assets` and `compatibility_date`:
+Add the Images binding to your `wrangler.jsonc` alongside `main`, `assets`, and `compatibility_date`:
 
 ```jsonc title=wrangler.jsonc
 {
@@ -111,25 +111,25 @@ Add the binding to the `wrangler.jsonc` your adapter-cloudflare app already has,
 }
 ```
 
-A Worker with no such binding answers each file it would make `500` and says [`image_binding_missing`](/e/image_binding_missing) once. `cloudflare()` on any adapter but adapter-cloudflare or adapter-cloudflare-workers fails the server build with [`image_option_invalid`](/e/image_option_invalid): its links and binding exist only on Cloudflare. adapter-auto counts as another adapter, since it can't be handed a platform's config: list `@sveltejs/adapter-cloudflare` itself.
+If the Worker runs without that binding configured, endpoint requests return `500` and log [`image_binding_missing`](/e/image_binding_missing) once. Using `cloudflare()` with any adapter other than `adapter-cloudflare` or `adapter-cloudflare-workers` (including `adapter-auto`, which cannot receive platform-specific config) fails the build with [`image_option_invalid`](/e/image_option_invalid).
 
-### Links are not signed {#cloudflare-links}
+### Links are not signed
 
-Once transformations are on, anyone can ask `/cdn-cgi/image` for any of your originals at any size, quality or option, and Cloudflare bills each one it makes. Keep the zone's transformation sources at their default (this zone only), never "any origin". For a door no one else can open, use `links: false`: the Worker's endpoint signs every file.
+When Image Transformations are enabled on a zone, anyone can request `/cdn-cgi/image` for your assets at arbitrary widths, qualities, or options, and Cloudflare bills each unique transformation. Keep your zone's transformation source policy at its default (this zone only) rather than "any origin". If you want every variant URL strictly signed, set `links: false` so requests go through the Worker's signed endpoint.
 
-A `remoteImage()` with links is `/cdn-cgi/image/<options>/https://images.cms.example.com/…`, so the zone must allow that origin: in the dashboard, under Images, Transformations, list the CMS's host as a source. Allowing any origin lets anyone resize any image through your zone.
+In links mode, `remoteImage()` produces URLs like `/cdn-cgi/image/<options>/https://images.cms.example.com/…`, so you must add the CMS origin under Images > Transformations > Sources in the Cloudflare dashboard. Avoid enabling "any origin", which would allow anyone to proxy arbitrary images through your zone.
 
-### Cloudflare's files differ a little {#cloudflare-differences}
+### Cloudflare's files differ a little
 
-Cloudflare and sharp blur, sharpen and scale differently, so their files differ a little. An animated image keeps its frames, but Cloudflare delivers one past 50 megapixels over all its frames untransformed. AVIF past 1200 pixels a side comes back as WebP or JPEG. A remote source is cropped with `fit=crop`, so it's never enlarged. The Worker's bundle holds no sharp.
+Cloudflare and `sharp` implement blur, sharpen, and resampling slightly differently, so output pixels will not be byte-identical. Animated images preserve all frames, except Cloudflare serves animations exceeding 50 megapixels across all frames untransformed. AVIF outputs larger than 1200 pixels on a side are returned as WebP or JPEG. Remote images are cropped with `fit=crop` so they are never upscaled. The Worker bundle never includes `sharp`.
 
 ## Vercel
 
-On adapter-vercel, `vercel()` names each file of a page rendered on request as a link to Vercel's [Image Optimization](https://vercel.com/docs/image-optimization), `/_vercel/image?url=%2F_app%2Fimmutable%2Fassets%2Fhero.Ab12.jpg&w=640&q=60`, made and kept by Vercel's CDN. An island names the same links in the browser. A prerendered page's files are still made by the build, with sharp, as static files.
+With `adapter-vercel`, `vercel()` emits URLs for Vercel's [Image Optimization](https://vercel.com/docs/image-optimization) service (`/_vercel/image?url=%2F_app%2Fimmutable%2Fassets%2Fhero.Ab12.jpg&w=640&q=60`), cached at Vercel's CDN. Client islands can construct the same URLs directly, while prerendered pages still encode static files at build time with `sharp`.
 
-Vercel only resizes. It keeps the source's shape, makes only the widths its `images.sizes` lists and the qualities its `images.qualities` lists, and picks AVIF or WebP from the browser's `Accept` header. It can't crop (an `aspect`, a `height` with a `width`), place a crop (`position`), apply an operation (`ops`), name PNG or JPEG, or resize a GIF, a TIFF or an animated image (it sends those as they are). So list `sharp()` after it: the first encoder that can make a file makes it, here Vercel's link for a plain resize and the app's own sharp endpoint for the rest.
+Vercel's optimizer only performs plain resizes. It preserves the source aspect ratio, restricts outputs to widths in `images.sizes` and qualities in `images.qualities`, and negotiates AVIF or WebP via the `Accept` header. It cannot crop (`aspect`, or `width` with `height`), apply crop `position`, run pixel `ops`, emit explicit PNG or JPEG, or resize GIF, TIFF, or animated sources (those pass through untouched). Because of that, pair `vercel()` with `sharp()` right after it: the first capable encoder handles each variant, sending plain resizes to Vercel and everything else to your app's `sharp` endpoint.
 
-Keep the encoder in one file so `svelte.config.js` and `vite.config.ts` read the same one, and hand its `images` to the adapter.
+Keep the encoder definition in a shared module so `svelte.config.js` and `vite.config.ts` stay in sync, and pass `VERCEL.images` to `adapter-vercel`:
 
 ```ts title=image.config.ts
 import { sharp, vercel } from '@ogygia/image/vite';
@@ -161,30 +161,30 @@ export default defineConfig({
 });
 ```
 
-### Set Vercel's widths and qualities {#vercel-options}
+### Set Vercel's widths and qualities
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `sizes` | 16, 32, 48, 64, 96, 128, 256, 384, then the default breakpoints (320 to 2048) | The widths Vercel may make, 1 to 99999. Every width a page asks for is snapped up to one of these, or to the image's own width: every file of the app, sharp's crops and the prerendered files too, so one ladder serves all. Keep the small widths when you list your own: without 48 and 96, a 48-pixel `fixed` avatar is made 256 wide. |
-| `qualities` | `[60, 80]` (AVIF's and WebP's defaults) | The qualities Vercel may make, 1 to 100. A plugin, preset or source `quality` must be one of these, or the build fails with [`image_option_invalid`](/e/image_option_invalid). |
+| `sizes` | `16, 32, 48, 64, 96, 128, 256, 384`, plus the default breakpoints (`320` to `2048`) | Allowed output widths from 1 to 99999. Requested widths snap up to the nearest listed size or the source's natural width across the entire app (including `sharp` crops and prerendered files) so one unified ladder serves everything. Keep small sizes if you customize this list; without `48` and `96`, a 48px `fixed` avatar snaps up to `256`. |
+| `qualities` | `[60, 80]` (the defaults for AVIF and WebP) | Allowed qualities from 1 to 100. Any plugin, preset, or source `quality` must appear in this list, or the build fails with [`image_option_invalid`](/e/image_option_invalid). |
 
-`VERCEL.images` is the adapter's `images` config: `{ sizes, qualities, formats: ['image/avif', 'image/webp'], domains: [], localPatterns: [{ pathname: '^/_app/immutable/assets/.+$', search: '' }] }`.
+`VERCEL.images` produces the adapter's `images` configuration: `{ sizes, qualities, formats: ['image/avif', 'image/webp'], domains: [], localPatterns: [{ pathname: '^/_app/immutable/assets/.+$', search: '' }] }`.
 
-### What the build checks {#vercel-check}
+### What the build checks
 
-Once adapter-vercel has written `.vercel/output/config.json`, the build reads its `images` and fails with [`image_vercel_config`](/e/image_vercel_config), printing the exact value to pass, when:
+After `adapter-vercel` writes `.vercel/output/config.json`, the build inspects its `images` block and fails with [`image_vercel_config`](/e/image_vercel_config) (printing the exact config needed) if:
 
-- a width, quality or format the app names is missing;
-- a full-URL `paths.assets` has a host missing from `domains` or `remotePatterns`;
-- a host of `image({ remote: { hosts } })` is missing from `remotePatterns`;
-- `images` opens more than the app needs: no `qualities` (any quality), `localPatterns` unset or wider than the app's originals (the optimizer could read any path of the deployment, a page or an endpoint included), or `remotePatterns` that reach a host `hosts` doesn't list;
-- the adapter isn't adapter-vercel (adapter-auto included): `/_vercel/image` exists only on Vercel.
+- any width, quality, or format used by the app is missing;
+- a full-URL `paths.assets` host is missing from `domains` or `remotePatterns`;
+- a host listed in `image({ remote: { hosts } })` is missing from `remotePatterns`;
+- `images` is overly permissive: omitting `qualities` (allowing any quality), leaving `localPatterns` unset or broader than your image assets (which would let the optimizer fetch arbitrary routes or endpoints), or including `remotePatterns` for hosts not in `remote.hosts`;
+- the active adapter is not `adapter-vercel` (including `adapter-auto`), because `/_vercel/image` only exists on Vercel.
 
-With another `paths.base` or `appDir`, the message gives the `localPatterns` to pass.
+If you customize `paths.base` or `appDir`, the error message outputs the exact `localPatterns` value to use.
 
-### Remote images on Vercel {#vercel-remote}
+### Remote images on Vercel
 
-A `remoteImage()` link is `/_vercel/image?url=https%3A%2F%2Fimages.cms.example.com%2F…`, and Vercel fetches only from the hosts its `images.remotePatterns` lists. `vercel()` can't know your `hosts`, so add one entry per host; the build checks that they reach every host in `hosts` and no other.
+`remoteImage()` emits `/_vercel/image?url=https%3A%2F%2Fimages.cms.example.com%2F…`, and Vercel only proxies hosts matched by `images.remotePatterns`. Because `vercel()` does not automatically know your `remote.hosts`, add matching entries to `remotePatterns`; the build verifies they cover every host in `remote.hosts` and no others.
 
 ```js title=svelte.config.js
 import adapter from '@sveltejs/adapter-vercel';
@@ -207,30 +207,30 @@ export default {
 };
 ```
 
-### Links are not signed {#vercel-links}
+### Links are not signed
 
-Anyone can ask `/_vercel/image` for any of your originals at any width in `sizes` and any quality in `qualities`, and Vercel bills each one it makes. That's why the defaults are tight: list only the widths and qualities your pages use. For a door no one else can open, leave `vercel()` out: the sharp endpoint signs every file.
+Anyone can call `/_vercel/image` for your assets using any width in `sizes` and any quality in `qualities`, and Vercel bills per unique optimization. That is why the defaults stay tight: list only the widths and qualities your site actually uses. If you want strictly signed URLs, omit `vercel()` and rely on the signed `sharp()` endpoint instead.
 
-### Use `vercel()` without sharp {#vercel-alone}
+### Use `vercel()` without sharp
 
-With `vercel()` alone (no `sharp()` after it), the server holds no encoder, and the function's bundle no sharp; sharp is needed to build only.
+If you configure `vercel()` by itself without `sharp()` after it, the serverless function ships no runtime encoder and drops `sharp` from the server bundle (keeping it only for build-time prerendering):
 
-- A page rendered on request that asks for a file Vercel can't make fails to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the need. In dev every page does ([see above](#dev)).
-- No moving image offers a reduced-motion still ([`image_still_left_out`](/e/image_still_left_out)), on prerendered pages too ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
-- A share card rendered on request is still drawn by the function at its own size, but one that shows an image fails with [`image_card_source`](/e/image_card_source), since only sharp fits a card's images.
-- A share card shown through `<Img>` or `getImage()` on a live page asks for resized AVIF and WebP files, which nothing can make: each answers `500` with [`image_settle_failed`](/e/image_settle_failed). It works in dev, where sharp makes them ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Use the card's `src` as it is, or prerender the page.
+- Dynamic pages requesting anything Vercel cannot handle fail to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the missing capability. In dev, all pages enforce this check ([see above](#encoder-support-why-dev-refuses-more-than-production)).
+- Animated images omit reduced-motion stills and log [`image_still_left_out`](/e/image_still_left_out), including on prerendered pages ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+- Dynamic share cards still render at their native size, but any card containing embedded images fails with [`image_card_source`](/e/image_card_source), since `sharp` is required to normalize card images.
+- Rendering a share card through `<Img>` or `getImage()` on a dynamic page requests resized AVIF and WebP variants that cannot be encoded, returning `500` with [`image_settle_failed`](/e/image_settle_failed) in production even though dev succeeds with `sharp` ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Use the card's `src` directly or prerender the page.
 
-Each width keeps its two `<source>` rows (AVIF at quality 60, WebP at 80): the browser picks the row, Vercel the format. `vercel dev` doesn't run the optimizer, so these files load only once deployed.
+Each width still emits two `<source>` rows (AVIF at quality 60, WebP at 80) so the browser selects the candidate and Vercel negotiates the format. Note that `vercel dev` does not run the image optimizer, so `/_vercel/image` links only resolve once deployed.
 
-## Encoder lists {#lists}
+## Encoder lists
 
-`encoder` takes one encoder or a list in order of priority: the first that can make a file makes it. A list holds:
+`encoder` accepts either a single encoder or an ordered priority list where the first capable encoder handles each variant. A valid list must follow three rules:
 
-- one platform at most (`cloudflare()` or `vercel()`);
-- at most one encoder that makes files at the app's endpoint (`sharp()`, or `cloudflare()` with its binding);
-- `sharp()` last, since it makes every file and nothing after it would be asked.
+- at most one platform encoder (`cloudflare()` or `vercel()`);
+- at most one endpoint-backed encoder (`sharp()`, or `cloudflare()` with its binding);
+- `sharp()` must appear last, since it handles every variant and nothing after it would ever run.
 
-Each encoder at most once. Any other list fails the build with [`image_option_invalid`](/e/image_option_invalid): `[sharp(), vercel()]`, `[cloudflare(), sharp()]`, `[cloudflare(), vercel()]`.
+Each encoder can appear at most once. Invalid combinations such as `[sharp(), vercel()]`, `[cloudflare(), sharp()]`, or `[cloudflare(), vercel()]` fail the build with [`image_option_invalid`](/e/image_option_invalid).
 
 ```ts title=image.config.ts
 import { sharp, vercel } from '@ogygia/image/vite';
@@ -240,9 +240,9 @@ export const encoder = [vercel(), sharp()]; // fine
 // [cloudflare(), sharp()]   two encoders make files at the endpoint
 ```
 
-## Encoder support {#encoders}
+## Encoder support
 
-A page rendered on request that asks an encoder for something it can't make, with nothing after it that can, fails to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the encoder and the need. Pick another position or operation, prerender the page, or warm the preset: the build makes prerendered and warmed files with sharp. That fixes production only: dev still fails ([below](#dev)).
+When a dynamic page requests a variant that none of your configured encoders can produce, rendering fails with [`image_encoder_cannot`](/e/image_encoder_cannot), naming both the encoder and the unsupported feature. You can switch to a supported position or operation, prerender the page, or warm the preset (since the build uses `sharp` for prerendered and warmed files). Keep in mind that prerendering or warming only resolves production; dev still checks against your runtime encoder list ([below](#encoder-support-why-dev-refuses-more-than-production)).
 
 | A file that needs | sharp | Cloudflare (links and binding) | Vercel |
 | --- | --- | --- | --- |
@@ -269,8 +269,8 @@ A page rendered on request that asks an encoder for something it can't make, wit
 | an animated source | yes | yes | no (sent as it is) |
 | a moving image's first frame | yes | `anim=false` | no |
 
-### Why dev refuses more than production {#dev}
+### Why dev refuses more than production
 
-The dev server makes every file with sharp, since no platform CDN runs there, but it checks each file against your encoder list as if the page rendered on request. So a crop, operation or format your encoders can't make fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on every page in dev, even a page you prerender or a preset you warm, where production is fine because the build makes those files with sharp ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+Because no platform CDN runs locally, the dev server encodes every image with `sharp`, yet it validates each variant against your configured encoder list as if the page were dynamically rendered. As a result, a crop, operation, or format unsupported by your runtime encoders fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on every page in dev, even on prerendered pages or warmed presets that succeed in production because the build uses `sharp` ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 
-Until that changes, the page works in dev only when the list can make the file. On Vercel, `[vercel(), sharp()]` does. With `cloudflare()`, which takes no `sharp()` after it, only a crop or operation Cloudflare can make works in dev.
+Until that changes, pages only work in dev when your encoder list supports the requested operation. On Vercel, `[vercel(), sharp()]` handles everything; with `cloudflare()` (which cannot be paired with `sharp()`), dev only accepts crops and operations that Cloudflare supports.

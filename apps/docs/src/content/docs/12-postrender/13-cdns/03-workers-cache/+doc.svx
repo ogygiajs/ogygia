@@ -1,20 +1,20 @@
 ---
 title: Workers Cache
-summary: A second Cloudflare target, built on Workers Cache, is designed but not shipped. This page says what it would be and what has to be confirmed first.
+summary: 'A second Cloudflare target built on Workers Cache is designed but not yet shipped. This page outlines its architecture and what must be verified before release.'
 related:
   - postrender/cdns/cloudflare
   - postrender/release-checklist
 ---
 
-If you're on Cloudflare today, use the [Cloudflare](/docs/postrender/cdns/cloudflare) target. It's built on the Cache API and it ships.
+If you are deploying on Cloudflare today, use the [Cloudflare](/docs/postrender/cdns/cloudflare) target, which is built on the Cache API and ready to use.
 
-A second Cloudflare target is designed on Workers Cache. A front Worker would work out each visitor's key. Behind it, an inner Worker would sit behind Workers Cache, keyed by the front Worker's props. Purges would go through a route the front Worker serves on a separate hostname with mutual TLS.
+A second Cloudflare target built on Workers Cache has been designed. In that architecture, a front Worker computes each visitor's lookup key and forwards to an inner Worker sitting behind Workers Cache, keyed by the front Worker's props. Purges are handled through a dedicated route on the front Worker over a separate hostname protected by mutual TLS.
 
-It isn't exported yet, because some of what it relies on isn't verified yet:
+This target is not exported yet because several platform behaviors still need to be verified:
 
-- the `request.cf.tlsClientAuth` fields on a purge hostname with mTLS on;
-- whether a certificate from another CA verifies there;
-- the scope of `ctx.cache.purge`;
-- whether the zone purge API reaches it.
+- the exact `request.cf.tlsClientAuth` fields populated on a purge hostname with mTLS enabled;
+- whether a client certificate issued by an external CA verifies there;
+- the cache scope of `ctx.cache.purge`;
+- whether the zone purge API reaches Workers Cache entries.
 
-Until those pass, its `check()` refuses with [`postrender_target_unverified`](/e/postrender_target_unverified) and nothing is granted to it. It ships once those lines of the [release checklist](/docs/postrender/release-checklist#cloudflare) pass.
+Until those checks pass, `check()` fails with [`postrender_target_unverified`](/e/postrender_target_unverified) and origin grants nothing to this target. It will ship once those items on the [release checklist](/docs/postrender/release-checklist#cloudflare) are verified.

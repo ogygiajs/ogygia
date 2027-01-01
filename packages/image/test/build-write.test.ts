@@ -522,6 +522,19 @@ test("a marked URL made absolute while Kit's prerender origin is its default fai
 		});
 });
 
+test("a prerendered redirect to an image URL fails the build with a code, since Kit's redirect list the adapter reads keeps the mark", async () => {
+	await expect(
+		written(
+			(marked) =>
+				`<script>location.href=${JSON.stringify(marked)};</script><meta http-equiv="refresh" content="0;url=${marked}">`,
+			'https://example.com'
+		)
+	).rejects.toMatchObject({
+		code: 'image_mark_left',
+		message: expect.stringMatching(/redirect/)
+	});
+});
+
 test('a marked URL after a colon that starts no URL (a CSS custom property) is only unmarked', async () => {
 	const html = await written(
 		(marked) => `<div style="--src:${marked}"></div>`,

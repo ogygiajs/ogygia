@@ -1,19 +1,19 @@
 ---
 title: Data, answers and remote queries
-summary: 'Keep what client navigations and remote queries fetch: Kit''s __data.json, a router answer, and the answers of a remote query. Each is kept as its own copy beside the page.'
+summary: 'Cache what client-side navigations and remote queries fetch: SvelteKit''s __data.json, @ogygia/router answers, and remote query responses, each stored beside the page.'
 related:
   - postrender/choose
   - data-state/remote-functions
   - router/overview
 ---
 
-When a visitor clicks a link in your app, the browser doesn't fetch the page's HTML. It fetches the page's data (Kit's `__data.json`) or, with the server router, a router answer. If only the HTML is kept, every client navigation still renders at origin.
+When a visitor clicks an internal link, the browser does not request a full HTML document. Instead, it fetches SvelteKit's `__data.json` or, if you use `@ogygia/router`, a router answer. If you only cache HTML documents, every client-side navigation still hits origin.
 
-The page store can keep those too. Each is a *form* of the page, kept as its own copy beside the document. It can also keep the answers of a remote `query`.
+The page store can cache these responses as additional *forms* of the page, stored right alongside the HTML document, and it can also cache remote `query` responses.
 
-## Kit data requests {#data}
+## Kit data requests
 
-Add `'data'` to the route's `forms`:
+Add `'data'` to the route's `forms` array:
 
 ```ts title=src/routes/blog/[slug]/+page.server.ts
 export const config = {
@@ -21,18 +21,18 @@ export const config = {
 };
 ```
 
-The data request then gets its own id and is kept as JSON:
+The data request gets its own resource ID and is stored as JSON:
 
 | Form | Request | Resource id | Kept as |
 | --- | --- | --- | --- |
 | `document` | `/blog/hello` | `/blog/hello` | `text/html` |
 | `data` | `/blog/hello/__data.json?x-sveltekit-invalidated=01` | `/blog/hello#data:01` | `application/json` |
 
-Kit's `x-sveltekit-invalidated` decides which loads run, so it's part of the id. Each combination is its own copy. A data answer with streamed promises isn't kept, just like a document with them ([Streamed pages](/docs/postrender/streamed#kit)).
+Because SvelteKit's `x-sveltekit-invalidated` parameter controls which `load` functions run, it is included in the resource ID so each invalidation mask is stored separately. Just like documents, a `__data.json` response containing streamed promises is not cached ([Streamed pages](/docs/postrender/streamed#kits-streamed-promises)).
 
-## Router answers {#answer}
+## Router answers
 
-A route of the [server router](/docs/router/overview) answers client navigations with its own form. To keep it, add `'answer'` to `forms` in the route's `config` in the router table:
+Routes defined with the [server router](/docs/router/overview) respond to client-side navigations with their own answer format. To cache them, add `'answer'` to `forms` in the route's `config`:
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -45,11 +45,11 @@ export const router = routes({
 });
 ```
 
-Its id is the page's id plus `#answer:<form>`. Every form shares the page's resource tag, so `evict({ path })` clears all of them at once.
+Its resource ID is the page ID plus `#answer:<form>`. All forms of a page share the same resource tag, so `evict({ path })` clears every form together.
 
-## Remote queries {#remote}
+## Remote queries
 
-A Kit `query` called over `GET` can be kept too, as a resource of kind `remote`. A `.remote` module can export only remote functions, so you can't put a policy beside the query. Pass it where you make the store instead, and name the function itself:
+A SvelteKit `query` called over `GET` can also be cached as a `remote` resource. Because `.remote` modules can only export remote functions, you cannot export a `config` object alongside them. Instead, configure them when creating the store by passing the imported function directly:
 
 ```ts title=src/lib/server/postrender.ts
 import { postrender } from '@ogygia/postrender';
@@ -63,27 +63,27 @@ export const store = postrender({
 | Field | Meaning |
 | --- | --- |
 | `fn` | The server-side `query`, imported from its `.remote` module. |
-| `keep` | `true`, or `'with-credentials'` to also store answers from calls that carry the visitor's cookies. |
-| `fresh` | Its `ttl`, `swr` and `sie`. Left out, it uses the app's. |
+| `keep` | `true`, or `'with-credentials'` to also store responses from requests carrying visitor cookies. |
+| `fresh` | Its `ttl`, `swr`, and `sie`. When omitted, inherits the store's defaults. |
 
-The id is the function's id plus the payload exactly as Kit received it, `<hash>/<name>?payload=…`. A call with another argument is another copy.
+The resource ID combines the function ID with the exact payload SvelteKit received (`<hash>/<name>?payload=…`), so calls with different arguments are stored separately.
 
-Kit stamps every remote answer `private, no-store`. That's Kit's default for remote functions, so the page store doesn't count it as your app asking to skip the store.
+SvelteKit marks all remote responses `private, no-store` by default. The page store recognizes this default and does not treat it as an explicit opt-out from caching.
 
-Which remote functions can be kept:
+Here is which remote function types can be cached:
 
 | Kit remote | Kept? |
 | --- | --- |
 | `query` over `GET`, with a policy | yes |
-| `query.batch` | never, since it's a `POST` |
+| `query.batch` | never, since it uses `POST` |
 | `query.live` | never, since it streams events and never settles |
-| `command`, `form` | never, since they write and evict nothing of their own |
-| `prerender` | never, since Kit builds it to a static file |
+| `command`, `form` | never, since they perform writes and do not evict automatically |
+| `prerender` | never, since SvelteKit builds it to a static file |
 
-A `query` that failed still answers with status 200 and Kit's error body. The page store reads that body and doesn't keep it ([`remote_error`](/e/postrender_refused_remote_error)).
+A failed `query` still returns HTTP 200 with SvelteKit's error payload. The page store inspects the body and refuses to cache it ([`remote_error`](/e/postrender_refused_remote_error)).
 
-A `query` run from the browser sends the visitor's cookies. With a session cookie, the call is served from the store but doesn't store anything, unless the policy says `'with-credentials'`.
+Because browser calls to a `query` include the visitor's cookies, requests carrying a session cookie can receive stored copies but will not store new ones unless the policy sets `keep: 'with-credentials'`.
 
-A function gets its id when Kit loads its module. Sometimes a function in your policy still has no id when a remote call arrives, for example a wrapper, a copy or a function from another module. The store then logs [`postrender_remote_unbound`](/e/postrender_remote_unbound) once and doesn't keep its answers.
+SvelteKit assigns a remote function its ID when loading its module. If a function passed in your policy still lacks an ID when a remote call arrives (for example, because it was wrapped, cloned, or imported from another module), the store logs [`postrender_remote_unbound`](/e/postrender_remote_unbound) once and skips caching its responses.
 
-To evict a remote answer, use the sources it read, as for a page. `evict({ source: getPrice, args: [id] })` clears every kept remote answer whose `query` called `getPrice(id)`. An answer that reads no source expires by its `fresh`, or goes with `evict('all')`.
+Evict cached remote queries using the data sources they read, just like pages: `evict({ source: getPrice, args: [id] })` clears every stored remote response whose `query` called `getPrice(id)`. A query that reads no sources expires via `fresh` or is cleared with `evict('all')`.

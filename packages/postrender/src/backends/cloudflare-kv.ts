@@ -7,7 +7,9 @@
  * record, a wait for the key's next write window (below).
  *
  * The index is kept as keys: `i:<id>\0<h>` and `t:<tag>\0<h>`, each holding the entry's key, so an
- * evict lists by resource id or tag (`list({ prefix })`), never scans entry keys.
+ * evict lists by resource id or tag (`list({ prefix })`), never scans entry keys. An evict runs a
+ * second pass once KV's read lag has passed (`KV_LAG_MS`), so a put that raced the first is taken
+ * out too; a page stored fresh in that window is taken out with it, and renders again.
  *
  * @packageDocumentation
  */
@@ -15,6 +17,7 @@ import { clock, scope, type Scope } from '@ogygia/machine';
 import { h36 } from '../hash.ts';
 import type { Backend, BackendCaps, MetaStore, PageEntry, VaryEntry } from '../types.ts';
 import { defineBackend, expired, not_written } from './define.ts';
+import { warn } from '../messages.ts';
 
 /** The binding surface the backend needs (a Workers `KVNamespace`). */
 export interface KvNamespaceLike {
@@ -119,12 +122,25 @@ export function cloudflareKv<E = PageEntry>(
 		}
 	};
 
-	const evict_by_index_prefixes = async (prefixes: readonly string[]): Promise<string[]> => {
+	const drop_entry = async (key: string): Promise<void> => {
+		const kept = await read_entry(key);
+		if (kept === null) return;
+		await ns.delete(k_entry(key));
+		await Promise.all(
+			[k_id(kept.id, key), ...kept.tags.map((t) => k_tag(t, key))].map((k) => ns.delete(k))
+		);
+	};
+
+	const evict_pass = async (
+		prefixes: readonly string[]
+	): Promise<{ ids: Set<string>; keys: Set<string> }> => {
 		const ids = new Set<string>();
+		const keys = new Set<string>();
 		for (const prefix of prefixes) {
 			for (const index_key of await list_all(prefix)) {
 				const key = await ns.get(index_key, 'text');
 				if (key !== null) {
+					keys.add(key);
 					const kept = await read_entry(key);
 					if (kept !== null) ids.add(kept.id);
 					await ns.delete(k_entry(key));
@@ -132,7 +148,26 @@ export function cloudflareKv<E = PageEntry>(
 				await ns.delete(index_key);
 			}
 		}
-		return [...ids];
+		return { ids, keys };
+	};
+
+	// @why KV has no conditional write and its reads lag its writes, so a put for a page can land between an evict's entry delete and its index delete, leaving an entry no index names; a second pass once the lag has passed takes out every entry the first one reached and what its index names now (test: test/comments-a-backends.test.ts › a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, once KV’s read lag has passed (#3277))
+	const evict_by_index_prefixes = async (prefixes: readonly string[]): Promise<string[]> => {
+		const first = await evict_pass(prefixes);
+		life.timeout(() => {
+			const again = async (): Promise<void> => {
+				await evict_pass(prefixes);
+				for (const key of first.keys) await drop_entry(key);
+			};
+			again().catch((error: unknown) =>
+				warn(
+					'postrender_evict_failed',
+					{ what: `cloudflareKv's second pass over ${prefixes.join(', ')}` },
+					error
+				)
+			);
+		}, KV_LAG_MS);
+		return [...first.ids];
 	};
 
 	// @why a KV key takes one write per second and answers a second one with a 429 (test: test/comments-a-backends.test.ts › a Workers KV meta write another process just made waits a window and lands, and gives up after KV_META_WINDOWS)

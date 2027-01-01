@@ -1,12 +1,12 @@
 ---
 title: Several regions
-summary: 'Run origin in several regions, each with its own Valkey, a memory tier per process with a bus, and evicts that reach every region.'
+summary: 'Run origin across multiple regions with a local Valkey per region, an in-process memory tier backed by a bus, and cross-region evictions.'
 related:
   - postrender/stores
   - postrender/backends/valkey
 ---
 
-Your app runs in two regions, and you want each one to read from a Valkey close to it. Each process also keeps a small memory tier in front. When you evict a page anywhere, every region should drop it.
+When your app runs in multiple regions, you want every region to read from its own nearby Valkey while each server process keeps a small in-memory tier in front. Whenever an eviction runs in one region, every other region should drop the stale page too.
 
 ```ts title=src/lib/server/postrender.ts
 import { memory, postrender, tiered } from '@ogygia/postrender';
@@ -25,17 +25,17 @@ export const store = postrender({
 });
 ```
 
-- *Reads and writes* go to this region's tiers only. A miss renders here and stores here.
-- *An evict* drops this region's tiers, tells this region's processes over the bus, and goes to each other region's Valkey from an outbox that retries for two minutes (`REGION_POLICY`). A region that stays down is logged, and with `wait: 'regions'` it's listed in `failed`.
-- *A refresh* holds its lease in this region's Valkey, so there's one per page per region.
-- *A deploy* evicts the previous build in this region; each region's first request after the deploy does its own.
+- *Reads and writes* stay strictly local to this region's tiers. A cache miss renders locally and writes to the local Valkey.
+- *Evictions* clear this region's tiers, broadcast over the regional bus so every local process drops its memory tier, and fan out to each peer region's Valkey via an outbox that retries for two minutes (`REGION_POLICY`). Any region that stays unreachable is logged and, when you pass `wait: 'regions'`, returned in `failed`.
+- *Background refreshes* take their lease in the local region's Valkey, keeping concurrency to one refresh per page per region.
+- *Deploys* evict the previous build in each region as soon as that region serves its first request on the new build.
 
-Each region's processes need a bus on their own region's Valkey. The bus stays inside one region, and the `regions` outbox carries evicts between them.
+Configure every region's processes with a bus attached to that region's local Valkey. The bus handles intra-region invalidation, while the `regions` outbox propagates evictions across regions.
 
-If your webhook needs every region to drop the page before it answers, wait for them.
+If a webhook must guarantee that every region has dropped the page before returning a response, await all regions explicitly:
 
 ```ts
 const out = await store.evict({ source: getEntry, args: [id] }, { wait: 'regions' });
 ```
 
-With edges in front, the purge goes from the region that ran the evict, once.
+When CDN edges sit in front of your regions, the CDN purge is issued once by the region that handled the `evict()` call.

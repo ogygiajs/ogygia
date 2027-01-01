@@ -1,8 +1,8 @@
 ---
 title: ogygia/events
-summary: The event layer, which records island wakes, server renders and navigations, and the sinks that read them.
+summary: Typed event stream recording island wakes, server renders, and navigations, along with sink helpers.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+Generated automatically from the package's `.d.ts` declarations on every build so the signatures, descriptions, and examples below always stay in sync with the source.
 
 > MODULE: ogygia/events

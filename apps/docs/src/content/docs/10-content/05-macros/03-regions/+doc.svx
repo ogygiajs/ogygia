@@ -1,13 +1,13 @@
 ---
 title: Block registry
-summary: import.meta.og.regions('./blocks/*.svelte') imports every component a glob matches as a static held region and returns them keyed by file name. One line replaces a hand-written import per block, and it can't fall out of step with the folder.
+summary: import.meta.og.regions('./blocks/*.svelte') imports every matched component as a static held region keyed by filename, replacing repetitive manual imports so your block registry stays in sync with your folder.
 related:
   - content/blocks
   - regions/held-regions
   - macros/overview
 ---
 
-A [block](/docs/content/blocks) registry maps each `type` name your CMS sends to a component, and written by hand it's one import per block. Add a file to the folder, forget its line, and the CMS's new block silently doesn't render:
+A [block](/docs/content/blocks) registry maps each `type` name from your CMS to a Svelte component. Writing it by hand means maintaining one import per block; if you add a new component to the folder and forget to register it, that block silently fails to render:
 
 ```ts title=src/lib/blocks.ts
 import Hero from './blocks/Hero.svelte' with { region: 'raw' };
@@ -21,7 +21,7 @@ import Callout from './blocks/Callout.svelte' with {
 export const registry = { Hero, Prose, Callout };
 ```
 
-`import.meta.og.regions(glob)` writes those lines for you. At build time it finds every file the glob matches, relative to the module, writes one `with { region: 'raw' }` import for each, and replaces the call with an object of them, keyed by file name. A file added to the folder is in the registry on the next build.
+`import.meta.og.regions(glob)` generates those imports automatically. At build time, it resolves every file matching the glob relative to the current module, emits a `with { region: 'raw' }` import for each one, and replaces the call with an object keyed by filename. Any new component dropped into the folder is picked up on the next build.
 
 ```ts title=src/lib/blocks.ts
 export const registry = import.meta.og.regions(
@@ -30,17 +30,17 @@ export const registry = import.meta.og.regions(
 // at build: { Callout: …, Hero: …, Prose: … }
 ```
 
-`regions` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
+`regions` is provided by `@ogygia/content`: register its `content()` plugin alongside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` (see [Install](/docs/content/overview#install)). Calling it without the plugin fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
 ## Keys
 
-`Hero.svelte` becomes `Hero`, and `hero-banner.svelte` becomes `hero-banner`. Nothing is recased, because the key has to equal the `type` string in your content exactly, and you control both. Files in sub-folders (`'./blocks/**/*.svelte'`) are keyed by their name alone, so two files with one name in different folders fail the build with [`content_regions_key_collision`](/e/content_regions_key_collision), naming both.
+Filenames become keys verbatim without recasing: `Hero.svelte` becomes `Hero` and `hero-banner.svelte` becomes `hero-banner`, ensuring keys match the exact `type` strings stored in your content. Recursive globs (`'./blocks/**/*.svelte'`) still key each component by its basename alone, so two files with the same name in different subdirectories fail the build with [`content_regions_key_collision`](/e/content_regions_key_collision), naming both paths.
 
-## Held regions {#raw}
+## Held regions
 
-Every match is imported `with { region: 'raw' }`: it renders as server HTML, ships no JavaScript, and its stylesheet loads only on pages that use it. Islands nested inside a block still wake. [Held regions](/docs/regions/held-regions#marks) explains the mark.
+Every matched component is imported `with { region: 'raw' }`, meaning it renders as static server HTML, ships zero JavaScript, and only loads its stylesheet on pages that actually render it. Interactive islands nested inside a static block still hydrate normally. See [Held regions](/docs/regions/held-regions#import-marks) for details on import marks.
 
-A block that should hydrate needs a `wake` schedule, which the macro doesn't give. Import it yourself and spread the registry under it; a key you write after the spread replaces the one the glob made.
+If a block itself needs to hydrate, import it manually with a `wake` mark and place it after spreading `regions()` so it overrides the generated static entry:
 
 ```ts title=src/lib/blocks.ts
 import Counter from './blocks/Counter.svelte' with {
@@ -55,9 +55,9 @@ export const registry = {
 
 ## Rules
 
-- *The glob is a string in the source.* A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./blocks/' + x`) with [`call_arg_in_expression`](/e/call_arg_in_expression).
-- *A glob that matches nothing gives `{}`.* That's no error, so a typo in the path drops every block. The only sign is a dev-only [`content_block_unregistered`](/e/content_block_unregistered) warning for each block the page can't find.
-- *It's rewritten in `.ts` and `.js` modules only.* A held region's mark is read in a script module, so keep the registry in one and import it where you need it. In a `.svelte` file the call is left as it is, with no build error or warning, and it fails when it runs. (The [loaders](/docs/content/macros/loaders#rules) warn in that case; `regions` doesn't yet.)
-- *It runs on the server.* A `region: 'raw'` block is signed with your server's key, so the registry is turned into regions in a load, a remote function or a `csr = false` server render; [`blocks()`](/docs/content/blocks#render) and [`blocks.resolve`](/docs/content/blocks#resolve) do that for you.
-- *It reads the folder when the module is compiled.* In dev, a block file you add or delete shows up once the registry module is compiled again: save it, or restart the dev server.
-- *Node 22 or later.* The macro finds files with Node's `fs.globSync`.
+- *The glob must be a static string literal.* Passing a variable throws [`call_arg_not_literal`](/e/call_arg_not_literal), an interpolated template literal (`${…}`) throws [`call_arg_interpolated`](/e/call_arg_interpolated), and a compound expression (`'./blocks/' + x`) throws [`call_arg_in_expression`](/e/call_arg_in_expression).
+- *An empty match returns `{}`.* A glob that matches zero files does not fail the build, so a typo in the path will silently omit every block; the only signal is a dev-mode [`content_block_unregistered`](/e/content_block_unregistered) warning when rendering.
+- *`.ts` and `.js` modules only.* Held region marks are processed in script modules, so keep your registry in a `.ts` or `.js` file and import it where needed. Inside a `.svelte` file, the call is left unrewritten without a build error or warning and fails at runtime (unlike [loaders](/docs/content/macros/loaders#rules), `regions` does not yet emit a compile-time warning there).
+- *Server-side execution.* Because `region: 'raw'` blocks are signed with the server's key, resolve the registry on the server inside a `load`, remote function, or `csr = false` render; [`blocks()`](/docs/content/blocks#rendering) and [`blocks.resolve`](/docs/content/blocks#trees-without-collections) handle this for you.
+- *Directory scanning happens on module compile.* In development, adding or deleting a block component updates the registry once the registry module recompiles (save the registry file or restart the dev server).
+- *Requires Node 22 or later.* The macro uses Node's built-in `fs.globSync` to scan matching files.
