@@ -12125,7 +12125,7 @@
 			"reason": "browser only: the once-per-page reload message itself (the boot's message, a page-owned sink), constant work; proven in packages/core/test/import-again.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~791fc4 > then:0~5c8f88",
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~131ecb > then:0~5c8f88",
 			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move and its owner's word on a stuck file; proven in packages/core/test/import-again.test.ts"
 		},
 		{
