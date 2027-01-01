@@ -128,7 +128,6 @@ export async function apply_live(
 		const address = desc.url ? link.frameAddress(desc.url) : null;
 		const now = live.now;
 		if (now.kind !== 'static' || now.bound.address !== address) {
-			// (an interactive tick's wake, in flight or waiting to try again, ends here)
 			if (now.kind !== 'static') link.sleep(el);
 			live.$go('static', { bound: { address } });
 			if (address !== null) listen_at(el, address, st, link);
@@ -186,8 +185,6 @@ export async function apply_live(
 		return morph_live(el, link.vouch_remote_answer(desc.html), null, turn, link);
 
 	const pending: { props: Record<string, unknown> | null } = { props: null };
-	// (the tick takes the region over: the last tick's wake ends here, before this tick's state
-	// stands, so no wake of it ever reads this tick's)
 	link.sleep(el);
 	live.$go('hydrating', { module: desc.module, props: desc.props, pending });
 	const mine = live.epoch;
@@ -320,7 +317,6 @@ export async function wake_live(
 ): Promise<void> {
 	const live = link.live(el);
 	const now = live.now;
-	// (only the tick the wake started for: a later one's state is never this wake's)
 	if (now.kind !== 'hydrating' || now.pending !== tick) return;
 	const { module, props, pending } = now;
 	const mine = live.epoch;

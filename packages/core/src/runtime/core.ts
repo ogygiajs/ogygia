@@ -562,9 +562,6 @@ class OgygiaRegion extends HTMLElement {
 	#binding: Life | null = null;
 	#visitor: Promise<unknown> | null = null;
 	#app: IslandHandle | null = null;
-	/** The `regionUnmount` the region's current wake owes: one wake's mount at a time. A wake that
-	 *  starts answers the last one's first, and so does the region's wake put to sleep (#sleep: a
-	 *  tick that takes over, its teardown), so a wake replaced mid-way never leaves its mount open. */
 	#mounted: Life | null = null;
 	#tell_mount(): Life | null {
 		this.#tell_unmount();
@@ -1417,12 +1414,9 @@ class OgygiaRegion extends HTMLElement {
 		const from = this.#wake.$kind;
 		if (this.#app || (from !== 'cold' && from !== 'armed')) return;
 		const tries = this.#wake.now.kind === 'armed' ? this.#wake.now.tries : 0;
-		// (a held region's interactive tick: its island wakes here too, with the tick's props, and
-		// its code's failures follow the same rule as an island's)
 		const live = HAS & F_FRAMES && HAS & F_LIVE ? this.#live_run : null;
 		const tick_of = (): unknown => (live!.now as { pending?: unknown }).pending;
 		const tick = live !== null && live.$kind === 'hydrating' ? tick_of() : null;
-		/** Whether the live machine still holds the tick this wake is for (hydrating, or live). */
 		const holds = (): boolean =>
 			(live!.$kind === 'hydrating' || live!.$kind === 'live') && tick_of() === tick;
 		this.#wake.$go('waking', { tries });
@@ -1530,8 +1524,6 @@ class OgygiaRegion extends HTMLElement {
 					app?.woke?.();
 				}
 				if (this.#wake.$kind !== 'awake') mounted?.close();
-				// (the held region's tick ends with its wake: failed, hydrating or already live, or, not
-				// woken and not trying again, back to no tick; one that waits to try again stays hydrating)
 				if (tick !== null && holds()) {
 					const module = (live!.now as { module: string }).module;
 					if (failure) live!.$go('failed', { module, error: failure.error });
@@ -1560,9 +1552,6 @@ class OgygiaRegion extends HTMLElement {
 		note_unmount(this);
 	}
 
-	/** The region's wake ends, and the mount it owes is answered: a held region's tick that takes
-	 *  over starts its own (any wake in flight, or waiting to try again, ends with its visit), and a
-	 *  region that leaves the page wakes no more. */
 	#sleep(): void {
 		this.#tell_unmount();
 		if (this.#wake.$kind !== 'cold') this.#wake.$go('cold');
@@ -1596,8 +1585,6 @@ class OgygiaRegion extends HTMLElement {
 		const arrival = this.#live_last === null ? 'first' : 'next';
 		this.#live_last = desc;
 		$await(this.#box.ask((turn) => this.#apply_live(desc, arrival, turn)));
-		// (an interactive tick's island wakes in a turn of its own, after it: its first try is the
-		// tick's)
 		const waking = this.#hydrate_run;
 		if (waking !== null) await waking.run;
 	}
@@ -1683,7 +1670,6 @@ class OgygiaRegion extends HTMLElement {
 			tell_unmount: (el) => (el as OgygiaRegion).#tell_unmount(),
 			wake: (el) => {
 				const r = el as OgygiaRegion;
-				// (the tick put the last wake to sleep as it began: `sleep`)
 				if (r.#wake.$kind === 'cold') r.#wake.$go('armed', { tries: 0 });
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a wake; its hydrate says its own failure
 				void r.#fire_hydrate();
