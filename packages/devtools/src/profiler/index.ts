@@ -78,6 +78,8 @@ import {
 const LOGIN_FAILED_PARAM = 'session';
 /** The origin a login's `next` is read against: one it keeps never names another. */
 const SAME_ORIGIN = 'http://same.origin';
+/** The loopback addresses a browser reaches over plain http (`URL.hostname` keeps IPv6's brackets). */
+const LOOPBACK: ReadonlySet<string> = new Set(['127.0.0.1', '[::1]']);
 /** A region entry's id prefix on the dev server (core's ids.ts `islandVirtualId`). */
 const REGION_ENTRY_ID = 'ogygia:region/entry/';
 import {
@@ -2837,11 +2839,21 @@ class Profiler {
 		return null;
 	}
 
+	/** `; Secure` as Kit's own cookies decide it: always, unless this is a dev server or the
+	 *  request is plain http to this machine. A proxy that ends TLS hands the app `http:`, and the
+	 *  visitor is still on https. */
+	#secure(event: RequestEvent): string {
+		const { protocol, hostname } = event.url;
+		const here =
+			hostname === 'localhost' || hostname.endsWith('.localhost') || LOOPBACK.has(hostname);
+		return protocol === 'https:' || !(this.dev || here) ? '; Secure' : '';
+	}
+
 	async #device_cookie(event: RequestEvent): Promise<string> {
 		const nonce = random_id(18);
 		const exp = String(Date.now() + DEVICE_MS);
 		const value = `d1.${nonce}.${exp}.${await this.#device_mac(nonce, exp)}`;
-		const secure = event.url.protocol === 'https:' ? '; Secure' : '';
+		const secure = this.#secure(event);
 		return `${DEVICE_COOKIE}=${value}; Path=${this.base}; HttpOnly; SameSite=Strict${secure}; Max-Age=${DEVICE_MS / 1000}`;
 	}
 
@@ -2889,7 +2901,7 @@ class Profiler {
 
 	/** Cookie header that starts / clears a profiler session (Set-Cookie value). */
 	#session_cookie(token: string, event: RequestEvent): string {
-		const secure = event.url.protocol === 'https:' ? '; Secure' : '';
+		const secure = this.#secure(event);
 		const clear = token === '' ? '; Max-Age=0' : '';
 		// SameSite=Lax (not Strict): the login POST is a fetch and the follow-up to the profiler is a
 		// navigation; behind a proxy/CDN (Amplify) a Strict cookie can be dropped on that hop, which
@@ -2907,7 +2919,7 @@ class Profiler {
 		session: { nonce: string; exp: string } | null,
 		event: RequestEvent
 	): Promise<string> {
-		const secure = event.url.protocol === 'https:' ? '; Secure' : '';
+		const secure = this.#secure(event);
 		if (!session) return `og_profiler_beacon=; Path=/; HttpOnly; SameSite=Lax${secure}; Max-Age=0`;
 		const value = await this.#flag_value(session.nonce, session.exp);
 		const age = Math.max(0, Math.floor((Number(session.exp) - Date.now()) / 1000));
