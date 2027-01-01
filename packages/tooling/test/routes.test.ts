@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Request, Route } from '@playwright/test';
-import { while_open } from '../src/e2e/routes.ts';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { REPO } from '../src/e2e/paths.ts';
+import { test_fetch, while_open } from '../src/e2e/routes.ts';
 
 const route = {} as Route;
 const request = {} as Request;
@@ -47,4 +50,60 @@ describe('while_open', () => {
 		await while_open(async (r, q) => void seen.push(r, q))(route, request);
 		expect(seen).toEqual([route, request]);
 	});
+});
+
+/** A route whose `fetch` throws each of `errors` in turn, then answers. */
+function resetting(method: string, ...errors: string[]) {
+	let asked = 0;
+	const answer = {} as Awaited<ReturnType<Route['fetch']>>;
+	const r = {
+		request: () => ({ method: () => method }),
+		fetch: async () => {
+			const e = errors[asked++];
+			if (e !== undefined) throw new Error(e);
+			return answer;
+		}
+	} as unknown as Route;
+	return { r, answer, asked: () => asked };
+}
+
+describe('test_fetch', () => {
+	it.each(['route.fetch: socket hang up', 'route.fetch: read ECONNRESET'])(
+		"a test's own read whose connection resets is asked again once, as the page never saw it (#2929): %s",
+		async (message) => {
+			const { r, answer, asked } = resetting('GET', message);
+			await expect(test_fetch(r)).resolves.toBe(answer);
+			expect(asked()).toBe(2);
+		}
+	);
+
+	it('a second reset, a POST, or any other failure is the test’s to see', async () => {
+		await expect(
+			test_fetch(resetting('GET', 'socket hang up', 'socket hang up').r)
+		).rejects.toThrow('socket hang up');
+		await expect(test_fetch(resetting('POST', 'socket hang up').r)).rejects.toThrow(
+			'socket hang up'
+		);
+		await expect(test_fetch(resetting('GET', 'net::ERR_CONNECTION_REFUSED').r)).rejects.toThrow(
+			'ERR_CONNECTION_REFUSED'
+		);
+	});
+});
+
+it("no e2e code reads the server through route.fetch itself: each read is test_fetch's, which a reset connection does not fail (#2929)", () => {
+	const files = execFileSync(
+		'git',
+		['ls-files', 'apps/*/e2e/*.ts', 'packages/*/e2e/*.ts', 'packages/*/e2e/**/*.spec.ts'],
+		{ cwd: REPO, encoding: 'utf8' }
+	)
+		.split('\n')
+		.filter(Boolean);
+	const direct = files.flatMap((f) =>
+		readFileSync(`${REPO}/${f}`, 'utf8')
+			.split('\n')
+			.map((line, i) => ({ line, at: `${f}:${i + 1}` }))
+			.filter(({ line }) => /\broute\.fetch\(/.test(line) && !/^\s*(\/\/|\*)/.test(line))
+			.map(({ at }) => at)
+	);
+	expect(direct).toEqual([]);
 });
