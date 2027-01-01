@@ -222,9 +222,11 @@ function cut_short(answer: Answer | undefined): boolean {
 	return answer?.render_cut !== undefined;
 }
 
-/** True when the page at `path` that `realm` loaded last, or a region answer `realm` was sent after
- *  that load, was {@link cut_short}. A page the router shows again from its cache arrived at its last
- *  fetch, so region answers for pages shown between count for it (a known limit). */
+/** True when the page at `path` that `realm` loaded last, or a region answer sent for `realm` after
+ *  that load, was {@link cut_short}: one `realm` asked, or one a server asked while answering it (a
+ *  peer's, its cut recorded on the server's hop). A page the router shows again from its cache
+ *  arrived at its last fetch, so region answers for pages shown between count for it (a known
+ *  limit). */
 function cut_for(world: World, realm: string, path: string): boolean {
 	const load = last_load(world, realm, path);
 	if (load === undefined) return false;
@@ -232,7 +234,7 @@ function cut_for(world: World, realm: string, path: string): boolean {
 		cut_short(load) ||
 		world.network.exchanges.some(
 			(e) =>
-				e.from === realm &&
+				(e.from === realm || e.for === realm) &&
 				e.id > load.id &&
 				new URL(e.url).pathname === '/__ogygia__' &&
 				cut_short(e)
