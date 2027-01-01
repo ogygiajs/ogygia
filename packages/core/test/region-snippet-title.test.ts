@@ -1,14 +1,17 @@
 import { it, expect } from 'vitest';
-import type { Component } from 'svelte';
 import { render } from 'svelte/server';
-// @ts-expect-error -- Svelte ships no types for the internals its compiled server code imports
-import { head } from 'svelte/internal/server';
+import type { Component } from 'svelte';
 import { og_portable } from '../src/region-snippet.ts';
 import { PORTABLE_FORM } from '../src/portable-form.ts';
 
 type R = {
 	push(html: string): void;
 	title(fn: (t: R) => void): void;
+};
+
+const SVELTE_SERVER: string = 'svelte/internal/server';
+const { head } = (await import(SVELTE_SERVER)) as {
+	head: (hash: string, renderer: never, fn: (r: R) => void) => void;
 };
 
 function entry(title: string | null) {
@@ -21,17 +24,17 @@ function entry(title: string | null) {
 	}) as never;
 }
 
-function page(Entry: never): Component<Record<string, never>> {
+function page(Entry: never): Component {
 	return (($$renderer: R) => {
 		head('p1', $$renderer as never, (r: R) => {
 			r.title((t) => t.push('<title>Page</title>'));
 		});
 		const held = og_portable((() => {}) as never, Entry, {}, '/entry.js') as unknown as Record<
-			typeof PORTABLE_FORM,
+			string,
 			(r: R) => void
 		>;
 		held[PORTABLE_FORM]($$renderer);
-	}) as unknown as Component<Record<string, never>>;
+	}) as unknown as Component;
 }
 
 it('a live snippet’s own title takes the page title’s place: the page sends one title (#2689)', () => {

@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fc } from '@ogygia/config/sim';
+import { dedent } from '@ogygia/core/contract';
 import { EVERY_BARREL, ExportIndex, Shapes, type Policy } from '../src/exports/index.ts';
 import { collectFoucCssReachable, through_caller, type WalkResolve } from '../src/fouc-css.ts';
 
@@ -384,6 +385,46 @@ describe('a barrel’s map, name by name', () => {
 		expect(again.entries.get('l')).toEqual({ id: '/app/lib/leaf.ts', name: 'l' });
 	});
 
+	it('an edit to a ring member while the ring is still being built keeps none of its maps', async () => {
+		const files: Record<string, string> = {
+			'/app/lib/a.ts': dedent`
+				export { x } from './x';
+				export * from './b';
+				export * from './z';
+			`,
+			'/app/lib/b.ts': dedent`
+				export { y } from './y';
+				export * from './a';
+			`,
+			'/app/lib/x.ts': 'export const x = 1;',
+			'/app/lib/y.ts': 'export const y = 1; export const w = 1;',
+			'/app/lib/z.ts': 'export const z = 1;'
+		};
+		let reached!: () => void;
+		const at_z = new Promise<void>((r) => (reached = r));
+		let release!: () => void;
+		const gate = new Promise<void>((r) => (release = r));
+		const shapes = new Shapes((id) => files[id] ?? null);
+		const index = new ExportIndex<void>(async (spec, importer) => {
+			if (spec === './z') {
+				reached();
+				await gate;
+			}
+			return `${path.posix.join(path.posix.dirname(importer), spec)}.ts`;
+		}, shapes);
+		const pending = index.map('/app/lib/a.ts', '$lib', EVERY_BARREL);
+		await at_z;
+		files['/app/lib/b.ts'] = dedent`
+			export { w } from './y';
+			export * from './a';
+		`;
+		shapes.invalidate('/app/lib/b.ts', 'update');
+		release();
+		await pending;
+		const b = (await index.map('/app/lib/b.ts', '$lib', EVERY_BARREL))!;
+		expect([...b.entries.keys()].sort(), 'built from the edited member').toEqual(['w', 'x', 'z']);
+	});
+
 	it('a file added while a resolution is out: the resolution is asked again, and its answer is a path', async () => {
 		let asked = 0;
 		let reached!: () => void;
@@ -472,4 +513,85 @@ describe('a barrel’s map, name by name', () => {
 			expect(map.deps.size).toBe(count - 1);
 		}
 	});
+
+	it('a dense ring of barrels, each starring every other, builds in time polynomial in its files and edges', async () => {
+		const N = 8;
+		const files: Record<string, string> = {};
+		for (let i = 0; i < N; i++) {
+			const stars = [];
+			for (let j = 0; j < N; j++) if (j !== i) stars.push(`export * from './m${j}';`);
+			files[`/app/lib/m${i}.ts`] = `export { v${i} } from './l${i}';\n${stars.join('\n')}`;
+			files[`/app/lib/l${i}.ts`] = `export const v${i} = 1;`;
+		}
+		const count = 2 * N;
+		const edges = N * N;
+		const g = graph(files);
+		let steps = 0;
+		const counted = policy({
+			kept: () => {
+				steps++;
+				return false;
+			}
+		});
+		const names = Array.from({ length: N }, (_, i) => `v${i}`).sort();
+		for (const id of ['m0', 'm3', `m${N - 1}`]) {
+			const before = steps;
+			const map = (await g.index.map(`/app/lib/${id}.ts`, '$lib', counted))!;
+			expect(steps - before, `${id}: ${count} files, ${edges} edges`).toBeLessThanOrEqual(
+				4 * (count + edges)
+			);
+			expect([...map.entries.keys()].sort(), id).toEqual(names);
+			for (let i = 0; i < N; i++)
+				expect(map.entries.get(`v${i}`), `${id} v${i}`).toEqual({
+					id: `/app/lib/l${i}.ts`,
+					name: `v${i}`
+				});
+			expect(map.cycles.size).toBe(0);
+		}
+	});
+
+	it('a ring of barrels maps each member the same whichever member a walk begins at', async () => {
+		const MODS = ['a', 'b', 'c', 'd'];
+		const mod = fc.record({
+			own: fc.subarray(['x', 'y']),
+			stars: fc.subarray(MODS)
+		});
+		await fc.assert(
+			fc.asyncProperty(
+				fc.tuple(...MODS.map(() => mod)),
+				fc.constantFrom(...MODS),
+				async (mods, first) => {
+					const files: Record<string, string> = {};
+					mods.forEach((m, i) => {
+						const name = MODS[i];
+						files[`/app/lib/${name}.ts`] = [
+							...m.own.map((o) => `export { ${o} } from './${name}_${o}';`),
+							...m.stars.map((s) => `export * from './${s}';`)
+						].join('\n');
+						for (const o of ['x', 'y'])
+							files[`/app/lib/${name}_${o}.ts`] = `export const ${o} = 1;`;
+					});
+					const shown = (map: Awaited<ReturnType<ExportIndex['map']>>) =>
+						map && {
+							entries: [...map.entries].sort(([x], [y]) => x.localeCompare(y)),
+							opaque: map.opaque
+						};
+					const shared = graph(files).index;
+					await shared.map(`/app/lib/${first}.ts`, '$lib', EVERY_BARREL);
+					for (const name of MODS) {
+						const id = `/app/lib/${name}.ts`;
+						const alone = await graph(files).index.map(id, '$lib', EVERY_BARREL);
+						const after = await shared.map(id, '$lib', EVERY_BARREL);
+						expect(shown(after), `${name} after ${first}: ${JSON.stringify(files)}`).toEqual(
+							shown(alone)
+						);
+					}
+				}
+			),
+			{
+				seed: Number(process.env.OGYGIA_FUZZ_SEED ?? 5),
+				numRuns: Number(process.env.OGYGIA_FUZZ_RUNS ?? 200)
+			}
+		);
+	}, 10_000);
 });
