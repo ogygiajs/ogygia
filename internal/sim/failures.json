@@ -629,7 +629,7 @@
 			"name": "refuses numbers it cannot mean, where they are written"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > throw:1",
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > throw:1",
 			"reason": "a live region whose first effect throws as it hydrates fails that hydrate: taken down, said once, the regionFailed hook told, and never live",
 			"test": "packages/core/test/browser/region-rerender-said.test.ts",
 			"name": "a live region whose first effect throws as it hydrates fails that hydrate: never live, said once, the regionFailed hook told, and its next tick pushes nothing into it"
@@ -3705,12 +3705,6 @@
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/core/test/browser/hole-lifecycle.test.ts",
 			"name": "an interaction island that fails to wake says so, and its click is replayed on the server markup"
-		},
-		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > catch:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
-			"test": "packages/core/test/browser/live-region-failed-file.test.ts",
-			"name": "a live region whose island file cannot load settles: no start per tick, nothing thrown, said once"
 		},
 		{
 			"site": "packages/core/src/runtime/devalue-lane.ts > devalue > throw:0",
@@ -6917,12 +6911,6 @@
 			"name": "an entry that went is never moved again: a rules build refuses the step with its code, and tells no one"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:2",
-			"reason": "the slot's wait is STALE when the region left while it queued: the slot, when it comes, goes straight back; proved by hand: the check made never true, and the give-up without its hand-back, each turn the test red (the background window stays a place short)",
-			"test": "packages/core/test/browser/load-slot-left.test.ts",
-			"name": "a live region taken off the page while its island code queues hands its load slot back when it comes"
-		},
-		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > stale:1",
 			"reason": "the slot's wait is STALE when the region left while it queued: the slot, when it comes, goes straight back (this was listed equivalent with the loads' wait's reason, stale:2's: a mislabel); proved by hand: the check made never true, and the give-up without its hand-back, each turn the test red",
 			"test": "packages/core/test/browser/load-slot-left.test.ts",
@@ -6935,13 +6923,13 @@
 			"name": "an island a visitor woke still comes alive when its replay code cannot load"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:3",
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > stale:2",
 			"reason": "Kit's failed start is the wait's STALE (the handler beside it): the region keeps its swapped HTML; proved by hand: the check made never true turns the test red (the island hydrates on a page Kit never started)",
 			"test": "packages/core/test/browser/live-region-kit-failed.test.ts",
 			"name": "a live region on a page whose Kit cannot start keeps its HTML, hydrates nothing and goes back to rest"
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > .catch:0",
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > .catch:0",
 			"reason": "Kit's failed start ends the hydrate quietly (Kit's wait said it); proved by hand: the handler made to rethrow turns the test red (the live region fails)",
 			"test": "packages/core/test/browser/live-region-kit-failed.test.ts",
 			"name": "a live region on a page whose Kit cannot start keeps its HTML, hydrates nothing and goes back to rest"
@@ -9337,7 +9325,7 @@
 			"name": "\"svelte\": \"catalog:peers\""
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > throw:0",
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > throw:0",
 			"why": "the Kit page wait rejects only with kit_boot_failed's error (its one reject; a waiter's abort settles the flights' get STALE, never a rejection), and the handler turns that one into STALE: no other error reaches this throw. It stays so that one the wait learns later fails the hydrate, not passes it.",
 			"by": "packages/core/src/runtime/kit-page-thread.svelte.ts",
 			"name": "kit_boot_failed"
@@ -9527,20 +9515,16 @@
 			"why": "the sheets' wait is STALE only when the region's mailbox closed (`ready` itself never settles STALE), and the mailbox closes only in the region's teardown, which first moves the live region off this hydrating visit (to idle: a new epoch). Without the check, the `live.epoch !== mine` test right after it returns at the same point: nothing is painted, nothing moves (test: live-region-leaves.test.ts › a live region taken off the page while its island loads goes back to rest, and nothing hydrates)."
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:4",
-			"why": "the page values' wait is STALE only when the region's mailbox closed (the settle never answers STALE), and the mailbox closes only in the region's teardown, which first moves the live region off this visit (a new epoch). Without the check, `ours()` right after it is false and returns at the same point."
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > stale:0",
+			"why": "the page values' wait is STALE only when the wake's turn ended: the region's mailbox closed or its wake moved on, and both happen only as the region leaves the page or a later wake takes over, each of which first moves the live region off this visit (a new epoch). Without the check, `ours()` right after it is false and returns at the same point."
 		},
 		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > stale:3",
 			"why": "the page values' wait answers STALE only once the hydrate's visit is over (the region left or moved). Without the check, the wake goes on to `core.wake_island`, whose first wait answers STALE for the same visit and returns: the same quiet end, as stale:2's (test: region-left-mid-wake, both cases)."
 		},
 		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:0",
-			"why": "the parse wait is STALE only when the region's mailbox closed (dom_ready never settles STALE), and the mailbox closes only in the region's teardown, which first moves the live region off this visit (a new epoch) as the region leaves the page. Without the check, `ours()` right after it is false on both counts and returns at the same point."
-		},
-		{
-			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:1",
-			"why": "the loads' wait is STALE only when the region's mailbox closed: none of its parts can be STALE (the island file and the hydrate core and devalue flights have no world, drop or dispose), and the mailbox closes only in the region's teardown, which first moves the live region off this visit. Without the check, destructuring STALE throws, the finally still releases the slot, and the catch returns quietly because the epoch is no longer `mine`, and the outer finally skips on the same test: no failure said, no state moves (as core.ts hydrate stale:2)."
+			"site": "packages/core/src/runtime/live-program.ts > wake_live > stale:1",
+			"why": "the hydrate core's wait is STALE only when the wake's turn ended (the hydrate core's flight has no world, drop or dispose): the region's mailbox closed or its wake moved on, each of which first moves the live region off this visit (a new epoch). Without the check, `ours()` right after it is false and returns at the same point."
 		},
 		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > fetch_html > stale:0",
@@ -9625,6 +9609,10 @@
 		{
 			"site": "packages/core/src/server/vary-store.ts > Store > mark_running > stale:0",
 			"why": "the mark read's task is STALE only once `io` closed, and the write's task on it just below is then STALE as well, so with the first check never true the same STALE is returned at the second"
+		},
+		{
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > stale:0",
+			"why": "the tick's ask is STALE only when the region's mailbox closed, which happens only in its teardown. Without the check, the code after it awaits a held hydrate run, which is an ask on the same closed mailbox and so has settled STALE too: applyLive returns at the same point with nothing moved."
 		}
 	],
 	"baseline": [

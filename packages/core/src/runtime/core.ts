@@ -1522,7 +1522,8 @@ class OgygiaRegion extends HTMLElement {
 				hydrate_settled(this);
 				if (failure) this.#wake.$go('failed', failure);
 				else if (again) this.#wake_again(again.error, again.next, tries + 1);
-				else if (tick !== null) this.#wake.$go(holds() && live!.$kind === 'live' ? 'awake' : 'cold');
+				else if (tick !== null)
+					this.#wake.$go(holds() && live!.$kind === 'live' ? 'awake' : 'cold');
 				else {
 					const app = this.#app as IslandHandle | null;
 					this.#wake.$go(app ? 'awake' : 'cold');

@@ -1757,10 +1757,6 @@
 			"reason": "a constant one-liner: gives back a download slot whose region left while it queued"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > ours",
-			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/hole-fetch.ts > fetch_hole",
 			"reason": "browser only: a hole's network fetch and the reading of its answer (204, redirect, document, renewal); proven in packages/core/test/browser/preload-hole.test.ts, hole-renewal.test.ts and deferred-endpoint.test.ts"
 		},
@@ -5251,10 +5247,6 @@
 		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > kit_boot_failed > details",
 			"reason": "a message table entry: wording only (#820)"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > catch:0~670aab",
-			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > kit_boot_failed",
@@ -9329,10 +9321,6 @@
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > hand_back",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/live-program.ts > apply_live",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
@@ -9358,14 +9346,6 @@
 		},
 		{
 			"id": "packages/core/src/runtime/live-program.ts > morph_live",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > cls",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
 		{
