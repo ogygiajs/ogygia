@@ -11,9 +11,11 @@ import {
 	page_faults,
 	page_total,
 	PAGES,
+	size_dist_packages,
 	size_filters,
 	size_tool_files,
 	size_tool_key,
+	size_tool_reads,
 	twin_faults,
 	without_speculation_rules
 } from './size-pages.ts';
@@ -213,4 +215,87 @@ test('the Devtools off page is One island built again with devtools({ dock: fals
 		config,
 		/process\.env\.OGYGIA_SIZE_DEVTOOLS === 'off'\s*\?\s*\[devtools\(\{ dock: false, profiler: false \}\)\]/
 	);
+});
+
+test("a script's type or src is read after a quoted attribute with no space before it (#2688)", () => {
+	const html = dedent`
+		<script id="a"type="application/json">{"b":1}</script>
+		<script id='c'src="/x.js"></script>
+		<script id="d"type="module">e()</script>
+	`;
+	assert.deepEqual(inline_scripts(html), ['e()']);
+	assert.equal(
+		without_speculation_rules('<script id="a"type="speculationrules">{}</script><p>'),
+		'<p>'
+	);
+});
+
+/** A checkout holding the size gate's files as `files` says, the rest copied from this one. */
+function tool_root(files: Record<string, string> = {}): string {
+	const root = mkdtempSync(join(tmpdir(), 'size-tool-'));
+	for (const f of [...size_tool_files(REPO), '.github/workflows/e2e.yml']) {
+		mkdirSync(dirname(join(root, f)), { recursive: true });
+		copyFileSync(join(REPO, f), join(root, f));
+	}
+	for (const [f, text] of Object.entries(files)) {
+		mkdirSync(dirname(join(root, f)), { recursive: true });
+		writeFileSync(join(root, f), text);
+	}
+	return root;
+}
+
+test('the size gate follows a file it imports for its effect or imports when it runs (#2688)', () => {
+	const root = tool_root({
+		'apps/palaestra/e2e/bundle-size.ts': dedent`
+			import './side.ts';
+			const later = await import('./later.ts');
+		`,
+		'apps/palaestra/e2e/side.ts': '',
+		'apps/palaestra/e2e/later.ts': ''
+	});
+	assert.deepEqual(size_tool_files(root), [
+		'apps/palaestra/e2e/bundle-size.ts',
+		'apps/palaestra/e2e/later.ts',
+		'apps/palaestra/e2e/side.ts'
+	]);
+});
+
+test('every relative path the size gate names is a file it follows or a package build the key hashes: a path read another way would be left out of the key (#2688)', () => {
+	assert.deepEqual(size_tool_reads(REPO), []);
+	const root = tool_root({
+		'apps/palaestra/e2e/bundle-size.ts': "readFileSync(join(HERE, './pages.json'));"
+	});
+	assert.deepEqual(size_tool_reads(root), ["apps/palaestra/e2e/bundle-size.ts: './pages.json'"]);
+});
+
+test('the size job is planned on the build of every package whose dist the size gate reads, @ogygia/rewrite included (#2688)', () => {
+	const dists = size_dist_packages(REPO);
+	assert.ok(dists.includes('@ogygia/rewrite') && dists.includes('@ogygia/compiler'), dists.join());
+	const plan = readFileSync(join(REPO, '.github/scripts/ci-plan.ts'), 'utf8');
+	assert.match(plan, /size_dist_packages\(/);
+});
+
+test("the size job's skip key changes with the size job's own steps and with the version of a package the gate runs, and not with another job (#2688)", () => {
+	const root = tool_root({
+		'apps/palaestra/node_modules/rolldown/package.json': JSON.stringify({
+			name: 'rolldown',
+			version: '1.0.0'
+		})
+	});
+	const before = size_tool_key(root);
+	const e2e = join(root, '.github/workflows/e2e.yml');
+	const yml = readFileSync(e2e, 'utf8');
+	writeFileSync(e2e, yml.replace('name: Measure the base', 'name: Measure the base first'));
+	assert.notEqual(size_tool_key(root), before, 'a size step changed');
+	writeFileSync(
+		e2e,
+		yml.replace('run: node .github/scripts/ci-plan.ts', 'run: node ./.github/scripts/ci-plan.ts')
+	);
+	assert.equal(size_tool_key(root), before, 'another job changed');
+	writeFileSync(e2e, yml);
+	writeFileSync(
+		join(root, 'apps/palaestra/node_modules/rolldown/package.json'),
+		JSON.stringify({ name: 'rolldown', version: '1.0.1' })
+	);
+	assert.notEqual(size_tool_key(root), before, 'rolldown moved');
 });
