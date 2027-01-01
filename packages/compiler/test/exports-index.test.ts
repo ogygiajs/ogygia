@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fc } from '@ogygia/config/sim';
+import { dedent } from '@ogygia/core/contract';
 import { EVERY_BARREL, ExportIndex, Shapes, type Policy } from '../src/exports/index.ts';
 import { collectFoucCssReachable, through_caller, type WalkResolve } from '../src/fouc-css.ts';
 
@@ -384,6 +385,46 @@ describe('a barrel’s map, name by name', () => {
 		expect(again.entries.get('l')).toEqual({ id: '/app/lib/leaf.ts', name: 'l' });
 	});
 
+	it('an edit to a ring member while the ring is still being built keeps none of its maps', async () => {
+		const files: Record<string, string> = {
+			'/app/lib/a.ts': dedent`
+				export { x } from './x';
+				export * from './b';
+				export * from './z';
+			`,
+			'/app/lib/b.ts': dedent`
+				export { y } from './y';
+				export * from './a';
+			`,
+			'/app/lib/x.ts': 'export const x = 1;',
+			'/app/lib/y.ts': 'export const y = 1; export const w = 1;',
+			'/app/lib/z.ts': 'export const z = 1;'
+		};
+		let reached!: () => void;
+		const at_z = new Promise<void>((r) => (reached = r));
+		let release!: () => void;
+		const gate = new Promise<void>((r) => (release = r));
+		const shapes = new Shapes((id) => files[id] ?? null);
+		const index = new ExportIndex<void>(async (spec, importer) => {
+			if (spec === './z') {
+				reached();
+				await gate;
+			}
+			return `${path.posix.join(path.posix.dirname(importer), spec)}.ts`;
+		}, shapes);
+		const pending = index.map('/app/lib/a.ts', '$lib', EVERY_BARREL);
+		await at_z;
+		files['/app/lib/b.ts'] = dedent`
+			export { w } from './y';
+			export * from './a';
+		`;
+		shapes.invalidate('/app/lib/b.ts', 'update');
+		release();
+		await pending;
+		const b = (await index.map('/app/lib/b.ts', '$lib', EVERY_BARREL))!;
+		expect([...b.entries.keys()].sort(), 'built from the edited member').toEqual(['w', 'x', 'z']);
+	});
+
 	it('a file added while a resolution is out: the resolution is asked again, and its answer is a path', async () => {
 		let asked = 0;
 		let reached!: () => void;
@@ -531,7 +572,10 @@ describe('a barrel’s map, name by name', () => {
 							files[`/app/lib/${name}_${o}.ts`] = `export const ${o} = 1;`;
 					});
 					const shown = (map: Awaited<ReturnType<ExportIndex['map']>>) =>
-						map && { entries: [...map.entries].sort(), opaque: map.opaque };
+						map && {
+							entries: [...map.entries].sort(([x], [y]) => x.localeCompare(y)),
+							opaque: map.opaque
+						};
 					const shared = graph(files).index;
 					await shared.map(`/app/lib/${first}.ts`, '$lib', EVERY_BARREL);
 					for (const name of MODS) {
