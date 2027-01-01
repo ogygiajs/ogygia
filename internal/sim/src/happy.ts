@@ -23,6 +23,7 @@ import XMLEncodeUtility from 'happy-dom/lib/utilities/XMLEncodeUtility.js';
 import WindowBrowserContext from 'happy-dom/lib/window/WindowBrowserContext.js';
 import HappyEventTarget from 'happy-dom/lib/event/EventTarget.js';
 import EventPhaseEnum from 'happy-dom/lib/event/EventPhaseEnum.js';
+import FetchBodyUtility from 'happy-dom/lib/fetch/utilities/FetchBodyUtility.js';
 import type { Loop, Task } from './loop.ts';
 import { stamp } from './timeline.ts';
 
@@ -826,5 +827,52 @@ export function written_pages(): void {
 		const head = frame?.window?.document?.head;
 		if (head) for (const el of head.children) if (!WRITTEN.has(el)) WRITTEN.set(el, this.href);
 		set.call(this, frame, url);
+	};
+}
+
+/**
+ * A BODY THE NETWORK BROKE OFF fails its read with the page's own `TypeError`, as the Fetch standard
+ * says and every browser does (Chromium "network error", Firefox "Error in body stream", WebKit
+ * "Load failed"). happy-dom wrapped any error of the stream in a `DOMException` (`EncodingError`),
+ * no browser's word: the runtime reads a `TypeError` as no response (core runtime/network.ts
+ * `no_response`), and a hole whose answer an outage cut read the failure as the server's answer,
+ * spent its last try and kept its fallback once the tab was back online (#3288,
+ * test/body-errors.test.ts). Only the stream's own `TypeError` changes: an error happy-dom says
+ * itself (a body read twice, a read called off) stays as it says it. Idempotent.
+ */
+export function network_body_errors(): void {
+	const util = FetchBodyUtility as unknown as Record<string, unknown>;
+	if (util.__network) return;
+	util.__network = true;
+	type Consume = (window: { TypeError: typeof TypeError }, body: object) => Promise<Buffer>;
+	const consume = util.consumeBodyStream as Consume;
+	util.consumeBodyStream = async function (
+		this: unknown,
+		window: { TypeError: typeof TypeError },
+		r: { body?: unknown }
+	): Promise<Buffer> {
+		// (the stream's own error, as it came: happy-dom reads it through a reader of its own)
+		let broke: unknown = null;
+		const body = r.body;
+		if (body instanceof ReadableStream) {
+			const real = body.getReader.bind(body);
+			body.getReader = ((...a: []) => {
+				const reader = real(...a);
+				const read = reader.read.bind(reader);
+				reader.read = () =>
+					read().catch((error: unknown) => {
+						broke = error;
+						throw error;
+					});
+				return reader;
+			}) as typeof body.getReader;
+		}
+		try {
+			return await consume.call(this, window, r);
+		} catch (error) {
+			if (broke instanceof TypeError || broke instanceof window.TypeError)
+				throw new window.TypeError((broke as Error).message);
+			throw error;
+		}
 	};
 }
