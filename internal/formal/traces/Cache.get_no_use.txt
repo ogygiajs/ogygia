@@ -10,33 +10,33 @@ It breaks LeastRecentFirst.
      ended = FALSE
 2. Set.
      made: <<>>
-       -> <<[k |-> 2, st |-> 0, pin |-> FALSE]>>
+       -> <<[k |-> 3, st |-> 0, pin |-> FALSE]>>
      ans: "none"
        -> "true"
      uses: <<>>
-       -> <<2>>
+       -> <<3>>
      held: <<>>
        -> <<[v |-> 1, aged |-> FALSE]>>
 3. Set.
-     made: <<[k |-> 2, st |-> 0, pin |-> FALSE]>>
-       -> <<[k |-> 2, st |-> 0, pin |-> FALSE], [k |-> 3, st |-> 0, pin |-> FALSE]>>
-     uses: <<2>>
-       -> <<2, 3>>
+     made: <<[k |-> 3, st |-> 0, pin |-> FALSE]>>
+       -> <<[k |-> 3, st |-> 0, pin |-> FALSE], [k |-> 4, st |-> 0, pin |-> FALSE]>>
+     uses: <<3>>
+       -> <<3, 4>>
      held: <<[v |-> 1, aged |-> FALSE]>>
        -> <<[v |-> 1, aged |-> FALSE], [v |-> 2, aged |-> FALSE]>>
 4. Get.
      ans: "true"
        -> "got"
-     uses: <<2, 3>>
-       -> <<3, 2>>
+     uses: <<3, 4>>
+       -> <<4, 3>>
 5. Set.
-     made: <<[k |-> 2, st |-> 0, pin |-> FALSE], [k |-> 3, st |-> 0, pin |-> FALSE]>>
-       -> <<[k |-> 2, st |-> 0, pin |-> FALSE], [k |-> 3, st |-> 0, pin |-> FALSE], [k |-> 1, st |-> 0, pin |-> TRUE]>>
+     made: <<[k |-> 3, st |-> 0, pin |-> FALSE], [k |-> 4, st |-> 0, pin |-> FALSE]>>
+       -> <<[k |-> 3, st |-> 0, pin |-> FALSE], [k |-> 4, st |-> 0, pin |-> FALSE], [k |-> 1, st |-> 0, pin |-> TRUE]>>
      ans: "got"
        -> "true"
      last: <<>>
        -> <<[v |-> 1, why |-> "size"]>>
-     uses: <<3, 2>>
-       -> <<3, 1>>
+     uses: <<4, 3>>
+       -> <<4, 1>>
      held: <<[v |-> 1, aged |-> FALSE], [v |-> 2, aged |-> FALSE]>>
        -> <<[v |-> 2, aged |-> FALSE], [v |-> 3, aged |-> FALSE]>>

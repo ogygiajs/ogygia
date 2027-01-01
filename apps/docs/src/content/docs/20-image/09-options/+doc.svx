@@ -242,7 +242,7 @@ Every diagnostic emitted by `@ogygia/image` has its own code and reference page.
 | [`image_card_css`](/e/image_card_css) | CSS unsupported by `satori` (at build time or on request). |
 | [`image_card_source`](/e/image_card_source) | An image referenced inside a card that cannot be loaded or drawn (at build time or on request). |
 | [`image_unsettled`](/e/image_unsettled) | The build failed to encode a variant referenced by a prerendered page or warmed preset. |
-| [`image_mark_left`](/e/image_mark_left) | A prerendered image URL was altered so the build could not strip its marker, or resolved against Kit's default origin. |
+| [`image_mark_left`](/e/image_mark_left) | A prerendered image URL was altered so the build could not strip its marker, resolved against Kit's default origin, or used as a prerendered redirect's location. |
 | [`image_vercel_config`](/e/image_vercel_config) | `adapter-vercel`'s `images` config is missing entries or overly broad, or `vercel()` is used on a non-Vercel adapter. |
 | [`image_still_left_out`](/e/image_still_left_out) | Warning: configured encoders cannot extract a reduced-motion still for an animated image. |
 | [`image_remote_stale`](/e/image_remote_stale) | Warning: revalidating a remote image failed, so the build reused its cached copy. |

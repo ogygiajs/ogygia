@@ -188,6 +188,17 @@ If you evict a page while a render is already in flight, that render may have re
 
 Clearing removes the page from the store and purges every configured CDN edge so the next request renders and stores a fresh copy.
 
+### Known limit: other servers during a take-back
+
+A render that read pre-publish content may already have sent its page to the backend. When postrender cannot prove that write failed (because the backend timed out or the connection dropped), it takes the page back out by evicting it, waiting for the write to settle, and evicting it again.
+
+The server performing the take-back will not serve that page in the meantime. However, another server sharing the same backend does not know a take-back is underway, so:
+
+- if the write lands before the take-back's final eviction, another server may serve the pre-publish page until that eviction lands;
+- if the backend reported the write as failed and it lands after the take-back completes, another server may serve that page until its TTL expires.
+
+Because postrender does not fence writes at the backend, both cases can occur when a write fails or stalls during a publish. If a page must never be served stale after a publish, give it a short `ttl` or call `store.evict()` again once the publish has settled.
+
 ## Deploys
 
 A new deploy ships new hashed asset filenames, and older assets may no longer exist. Serving a page cached by a previous build would reference missing files.

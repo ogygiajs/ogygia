@@ -1,6 +1,70 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_mark",
+			"reason": "browser, once per parse whose markup holds a noscript: one case-blind test of the markup per name tried, almost always one (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > stage:1~1eb5cb > build > task:0~3b3829",
+			"reason": "browser only, once per soft refresh whose page holds a noscript: hands the noscript scan's load to the refresh's task (a live promise, not cloneable), constant work (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > noscript_ready",
+			"reason": "browser, once per parse: a regex test, and the scan's load the first time a parse holds a noscript (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > parse_data_script",
+			"reason": "browser, once per recorded hole sidecar: one innerHTML into an inert template (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run > then:0~61cab5",
+			"reason": "the noscript scan's load, once per page: keeps the loaded module (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > write_noscript_text",
+			"reason": "browser, once per parse of a noscript: the DOM writes around raw_tags and noscript_marked, which the markup bench counts (#2523)"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > import_again:0~c17c55",
+			"reason": "the noscript scan's dynamic import, once per page that parses a noscript: a module load, no work of its own (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run",
+			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > find_marked",
+			"reason": "browser, once per parse of a noscript (twice when one turns out svg or math): one selector query over the parsed tree and each template in it (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > reads_raw",
+			"reason": "browser, once per document whose parse holds a noscript in a declarative shadow root: one tiny template parse, then a WeakMap read (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > write_unsafe > inert",
+			"reason": "browser, once per parse of a page holding both a noscript and a declarative shadow root: the innerHTML write the noscript scan judges with (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > map:0~2af2b5",
+			"reason": "module load, once: builds the fixed close regexes for eight raw-text names"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_slot_markup_kept > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -31,10 +95,6 @@
 		{
 			"id": "packages/core/src/kit-paths.ts > literal_path",
 			"reason": "only for a URL holding [, ( or //, which no build or dev URL does; one probe of Kit's asset(); proven in packages/core/test/kit-paths.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_marks_missed > details",
-			"reason": "a message table entry: wording only, built once when a client build stops"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > macro_script_unparsed > details",
@@ -211,22 +271,6 @@
 		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > carry_value",
 			"reason": "only after a hydrate failed: a field's value, checked or selected state copied to its server copy, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > own_root",
-			"reason": "only after a hydrate failed, per element of the region: a shadowRoot read and, when it has one, one registry lookup, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > slots_by_hand",
-			"reason": "only after a hydrate failed, per element of the region: own_root and, when it has a root, one slotAssignment read, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > attrs_back",
-			"reason": "only after a hydrate failed: the region's attributes set back to those it had as its hydrate began, one pass over each list, a handful of attributes; proven in packages/core/test/browser/hydrate-said.test.ts (#2592)"
-		},
-		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > attrs_back > some:0~a30c43",
-			"reason": "only after a hydrate failed, per attribute of the region: two compares, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/resolved-url.ts > ResolvedUrls > forget",
@@ -569,18 +613,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/core/src/server/personal-response.ts > uncached",
-			"reason": "two header writes on a Response, once per personal or cut answer; a Response is not cloneable"
-		},
-		{
-			"id": "packages/machine/src/ports/noted.ts > say",
-			"reason": "one optional call on the platform, rules builds only; a production build folds every call site out"
-		},
-		{
-			"id": "packages/rewrite/src/pass.ts > rewrite_pass > cut",
-			"reason": "one read of the signal and a field, once per page or hole answer a store or cache is about to keep"
-		},
-		{
 			"id": "packages/rewrite/src/pass.ts > Outside > #put",
 			"reason": "at most four calls per chunk with a rewritten element (the waiting items, the stand-in style, the meta, the sheets), each a short insertion; it writes to the live response (not replayable); test/used-by.test.ts and test/rewrite.test.ts prove each placement"
 		},
@@ -643,10 +675,6 @@
 		{
 			"id": "packages/content/src/region-store.ts > hash_shipped",
 			"reason": "build time, reads one package's shipped folder from disk (no step count to measure: file system work), three calls per process; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > installed_now",
-			"reason": "the preprocessor's own memo of app_identity: one read on its first compile, then the kept answer; proven in packages/content/test/markdown-cache-identity.test.ts"
 		},
 		{
 			"id": "packages/content/src/macros/snippets.ts > snippet_macros > env_for",
@@ -1039,6 +1067,10 @@
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #background_notes",
 			"reason": "reads the two loops' states into one note: a profiler instance (not cloneable), constant work; proven in packages/devtools/test/profiler-background-refused.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #secure",
+			"reason": "a few string compares on the request URL per profiler cookie write, constant work; a private method of a live class (not replayable); test/profiler-cookie-secure.test.ts runs it"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #refused",
@@ -1745,14 +1777,6 @@
 			"reason": "browser only: a hole put back with its answer binds again, or paints its own last answer (#336), and asks its address when that answer is another's, constant work; proven in packages/core/test/browser/region-orderings.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #answered_here",
-			"reason": "a constant one-liner: whether the answer up is for the hole's address now; proven in packages/core/test/browser/hole-lifecycle.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~77197d",
-			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/core.ts > hand_back",
 			"reason": "a constant one-liner: gives back a download slot whose region left while it queued"
 		},
@@ -1855,10 +1879,6 @@
 		{
 			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > filter:0~5b6ff6",
 			"reason": "failure path only: keeps the waiting holes that do not go on this try (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > $go:1~ea472f > map:0~f1777a",
-			"reason": "failure path only: the holes that go on the page's try, as a set (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > later:0~1b7126",
@@ -1989,10 +2009,6 @@
 			"reason": "browser only: one comparison with the boot's STALE, inside the navigation chunk; proven in apps/palaestra/e2e/router-ownership.spec.ts and router-race.spec.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/router.ts > SpaRouter > on_pop",
-			"reason": "browser only: once per Back or Forward, a history lookup and one comparison before it starts a navigation (measured there); proven in apps/palaestra/e2e/router-history.spec.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/document-address.ts > document_address",
 			"reason": "reads the document's navigation timing entry (hidden state: the page's own load), one lookup per relative region URL pinned, constant work; proven in packages/core/test/pin-region-urls.test.ts (#1995)"
 		},
@@ -2033,88 +2049,8 @@
 			"reason": "browser only: writes one browser history entry (pushState or replaceState), constant work; proven in apps/palaestra/e2e/router-history.spec.ts and router-document-fetch.spec.ts (#297)"
 		},
 		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > stays",
-			"reason": "browser only, once per navigation and per Back or Forward: two document keys and three string compares, constant work; proven in packages/core/test/browser/router-history-app-replaced.test.ts and the History rig (formal-history-forks.test.ts)"
-		},
-		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > adopt",
 			"reason": "browser only: takes over a history entry with no id (one replaceState), constant work; proven in apps/palaestra/e2e/router-history.spec.ts (#282, Back to the fragments page's first entry)"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > landed",
-			"reason": "browser only, once per Back or Forward: one machine read and one compare of two entries' places, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > arrive",
-			"reason": "browser only, once per Back or Forward a guard lets through: one machine move, constant work; proven in packages/core/test/browser/router-history-guard.test.ts and apps/palaestra/e2e/router-history.spec.ts (#2807)"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > refuse",
-			"reason": "browser only, once per Back or Forward a guard cancels: one machine move and at most one history.go, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > #settle",
-			"reason": "browser only: one machine move as the page's entry changes, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > #browser",
-			"reason": "browser only: one machine read, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > #lands",
-			"reason": "browser only, once per Back or Forward while the router's own step is out: one map read, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > #toward",
-			"reason": "browser only: one machine move and at most one history.go or navigation.traverseTo (one scan of the browser's entries for the key), work in the history's length; proven in packages/core/test/browser/router-history-guard.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > #returning",
-			"reason": "browser only, once per step of the router's: one machine move and one wait on the step's promises, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > SpaRouter > start > addEventListener:1~55b0ab",
-			"reason": "browser only, once per navigate event: hands the event's info to RouterHistory.saw, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > SpaRouter > start > addEventListener:1~f01447",
-			"reason": "browser only, once per navigateerror: RouterHistory.saw with no mark, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > runDef:0~1611e6 > after > returning > ms",
-			"reason": "browser only, once per entry into the history place's returning state: one subtraction, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > runDef:0~1611e6 > after > returning > data",
-			"reason": "browser only, once per step of the router's that does not land in time: one object, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > <anonymous>~5ab0b8",
-			"reason": "browser only: the history place's timed step (its ms), as the machine macro emits it, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > <anonymous>~e77dfc",
-			"reason": "browser only: the history place's timed step (its data), as the machine macro emits it, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > saw",
-			"reason": "browser only, once per navigate event: one field write, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > browser_key",
-			"reason": "browser only: one read of the Navigation API's current entry, constant work; proven in packages/core/test/browser/router-history-guard.test.ts and apps/palaestra/e2e/router-history.spec.ts (#2807)"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > #keyed",
-			"reason": "browser only, when the browser is on an entry no id names: one key read and one map read, constant work; proven in packages/core/test/browser/router-history-guard.test.ts and apps/palaestra/e2e/router-history.spec.ts (#2807)"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > RouterHistory > #here",
-			"reason": "browser only, once per entry the browser is seen on: one key read and one map write, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > distance",
-			"reason": "browser only: one compare of two history entries' places, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/router.ts > RouterHistory > #add",
@@ -2147,14 +2083,6 @@
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #window_report",
 			"reason": "a stopped window's report from its V8 inspector capture, with the requests it saw (moved out of #window_stop as it was, closures too); proven in packages/devtools/test/profiler-recorder.test.ts and packages/devtools/e2e/profiler-window-instances.spec.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/index.ts > runDef:0~57c08c > after > recording > data",
-			"reason": "the recorder machine's timed step (a recording still running 32 s after it started is cut): its data, constant work, after a real wait no bench can make; proven in packages/devtools/test/profiler-recorder.test.ts (the hard cap)"
-		},
-		{
-			"id": "packages/devtools/src/profiler/index.ts > <anonymous>~ecbbc7",
-			"reason": "the same timed step's data as the build compiles it for production: the recorder machine's timed step (a recording still running 32 s after it started is cut): its data, constant work, after a real wait no bench can make; proven in packages/devtools/test/profiler-recorder.test.ts (the hard cap)"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > own_spans",
@@ -2295,22 +2223,6 @@
 		{
 			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > once:1~56678e",
 			"reason": "the e2e harness: the child process's exit event, handed to on_exit"
-		},
-		{
-			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > server > kill > later:0~8d6a1d",
-			"reason": "the e2e harness: the grace time's SIGKILL to the server's process group; proven in packages/tooling/test/servers.test.ts"
-		},
-		{
-			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > exited",
-			"reason": "the e2e harness: a server that exits on its own while it boots fails the boot, once; proven in packages/tooling/test/servers.test.ts"
-		},
-		{
-			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > exited > early",
-			"reason": "the e2e harness: the error for a server that exited while it booted, with its output's tail, once; proven in packages/tooling/test/servers.test.ts"
-		},
-		{
-			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > failed",
-			"reason": "the e2e harness: a boot that never saw a ready answer stops the server and fails, once; proven in packages/tooling/test/servers.test.ts"
 		},
 		{
 			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > signal_group",
@@ -2485,14 +2397,6 @@
 			"reason": "browser only: the wait for Kit to apply its page (a global accessor and a Svelte effect root), once per wait; proven in packages/core/test/browser/kit-page-thread.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > one",
-			"reason": "browser only: a critical resource's load or error event, once per resource per document; proven in packages/core/test/browser/load-scheduler.test.ts and load-scheduler-critical-error.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > later:0~301398",
-			"reason": "browser only: the critical wait's cap (2.5 s), once per document; proven in packages/core/test/browser/load-scheduler.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > on_first_input",
 			"reason": "browser only: the visitor's first click or key, once per document; proven in packages/core/test/browser/load-scheduler.test.ts and load-scheduler-touched.test.ts"
 		},
@@ -2537,14 +2441,6 @@
 			"reason": "one step of the chunk source (a live generator, not cloneable) under the response's scope; proven in packages/router/test/router-stream-cancel.test.ts (#284)"
 		},
 		{
-			"id": "packages/router/src/stream.ts > own_page",
-			"reason": "makes the page generator's owner (a child scope) once per streamed page, constant work; its input is a live generator, not cloneable; proven in packages/router/test/router-stream-cancel.test.ts (#2948)"
-		},
-		{
-			"id": "packages/router/src/stream.ts > own_page > Promise:0~63d953 > defer:0~7666b3",
-			"reason": "ends the page generator with return() when its owner closes, constant work; proven in packages/router/test/router-stream-cancel.test.ts (#2948)"
-		},
-		{
 			"id": "packages/router/src/stream.ts > stream_document > defer:0",
 			"reason": "ends the chunk source with return() when the response's scope closes, constant work; proven in packages/router/test/router-stream-cancel.test.ts (#284)"
 		},
@@ -2587,10 +2483,6 @@
 		{
 			"id": "packages/core/src/runtime/router.ts > SpaRouter > hand_off",
 			"reason": "browser only: ends the visit, then one history replace and a document navigation; proven in apps/palaestra/e2e/mixed.spec.ts (#259) and router-document-fetch.spec.ts (#266: a download and a 204 link, clicked twice)"
-		},
-		{
-			"id": "packages/core/src/runtime/router.ts > SpaRouter > load_document",
-			"reason": "browser only: one location.assign or location.replace (a document load), constant work; proven in packages/core/test/browser/formal-navigation.test.ts (the hand-offs' assign or replace)"
 		},
 		{
 			"id": "packages/core/src/runtime/router.ts > SpaRouter > reload",
@@ -2925,36 +2817,8 @@
 			"reason": "worker only: hands out the index flight (its answer is the built engine, not cloneable), constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
-			"id": "packages/content/src/site/code-tick.ts > ticker",
-			"reason": "browser only: one copy button's tick machine, made once per button, constant work; run by packages/content/test/browser/code-chrome.test.ts"
-		},
-		{
-			"id": "packages/content/src/site/code-tick.ts > ticker > <anonymous>~d9a29e",
-			"reason": "browser only: one copy's tick (a move, the look shown, its undo deferred), constant work; run by packages/content/test/browser/code-chrome.test.ts"
-		},
-		{
 			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > onerror",
 			"reason": "browser only: a worker's crash event, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
-		},
-		{
-			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > defer:0~c32088 > onerror",
-			"reason": "browser only: a worker's crash event while the client's scope holds it, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
-		},
-		{
-			"id": "packages/content/src/site/search-client.ts > end > defer:0~4be1c1",
-			"reason": "a worker's end once it is up, or at the cap: one terminate call, constant work; run by packages/content/test/search-client.test.ts"
-		},
-		{
-			"id": "packages/content/src/site/search-client.ts > runDef:0~f6b5cf > after > failed > data",
-			"reason": "a machine's timed step: copies one number into the idle state, constant work; run by packages/content/test/search-client.test.ts"
-		},
-		{
-			"id": "packages/content/src/site/search-client.ts > runDef:0~f6b5cf > after > failed > ms",
-			"reason": "a machine's timed step: reads the policy's wait for one attempt, constant work; run by packages/content/test/search-client.test.ts"
-		},
-		{
-			"id": "packages/content/src/site/search-client.ts > <anonymous>~b7b98d",
-			"reason": "the same timed step as a production build carries it (compiledRunDef's copy, which no test runs; its dev form is run by packages/content/test/search-client.test.ts), constant work"
 		},
 		{
 			"id": "packages/content/src/site/search-worker.ts > onmessage > drop:0~8b94d4",
@@ -3019,14 +2883,6 @@
 		{
 			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > get tag",
 			"reason": "asked only by a cache that would keep a render (a cached hole's key, a kept render's check), never by a render no cache keeps: one native SHA-256 of the data answer's text the lookup already read, once per looked-up facts, a field read after; proven in packages/core/test/hole-cache-page-visitor.test.ts"
-		},
-		{
-			"id": "packages/core/src/region.ts > make_inline_awaitable > defineProperty:2~b18ea7 > value > run > kit_page_answer:0~bbe862",
-			"reason": "once per inline region awaited on the server: one Svelte render of a live component (not replayable) and its facts tail, in its own read set; packages/core/test/remote-region-page-lookup.test.ts runs it (#2580)"
-		},
-		{
-			"id": "packages/core/src/dev-server.ts > shared:0~03d412 > make",
-			"reason": "builds the process slot's first value once per process (false until core's handle module writes it), constant work; packages/devtools/e2e/profiler-dev-open.spec.ts and profiler-node-env.spec.ts check both answers (#2697)"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
@@ -3185,10 +3041,6 @@
 			"reason": "browser only: cancels the launcher's idle callback when its button visit ends, constant work"
 		},
 		{
-			"id": "packages/devtools/src/devtools/ui.ts > after_load_idle > listen:2~99cbc3",
-			"reason": "browser only: the page's load event arms the launcher's idle wait (one timeout on its visit), constant work"
-		},
-		{
 			"id": "packages/devtools/src/profiler/ui/row-anchor.svelte.ts > follow_hash > apply > timeout:0~21105b",
 			"reason": "browser only: scrolls the opened row into view once it renders (one lookup), constant work"
 		},
@@ -3273,112 +3125,12 @@
 			"reason": "an error made only on a failed hop (a redirect), off the hot path: one template string, constant work; proven in packages/federation/test/peer-redirect.test.ts"
 		},
 		{
-			"id": "packages/federation/src/shared-state.ts > fail",
-			"reason": "an error path (a throw is not replayable): the TypeError or RangeError a state Map or Set method throws for a bad argument or receiver, or the Error that refuses a URL, URLSearchParams, boxed or Temporal value, constant work; proven in packages/federation/test/shared-state.test.ts"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > intrinsic",
-			"reason": "module init, run once per captured Map, Set, WeakMap, Date or RegExp operation at load: one Reflect.get; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > accessor",
-			"reason": "module init, run once per captured getter at load (Map and Set size, RegExp source and flags): one descriptor read; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > next_of",
-			"reason": "module init, run twice at load (the Map and Set iterators' next): one empty collection, one iterator and one prototype read; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > filter:0~371fe0",
-			"reason": "module init, run once at load: keeps the RegExp flag getters this runtime has, one descriptor read per flag (eight); no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > filter:0~64bd71",
-			"reason": "module init, run once at load: one startsWith per own name of Date.prototype to list the Date setters the vanilla door's frozen copy refuses; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > StateMembrane > #writes > preventExtensions",
-			"reason": "an error path (a throw is not replayable): builds the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > shut > refuse",
-			"reason": "an error path (a throw is not replayable): one template string for the TypeError a write to the vanilla door's frozen copy throws, constant work; proven in packages/federation/test/shared-state.test.ts"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > StateMembrane > #not_plain",
-			"reason": "an error path (a throw is not replayable): builds the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > StateMembrane > #writes > setPrototypeOf",
-			"reason": "an error path (a throw is not replayable): one prototype read and compare, then the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > binary",
-			"reason": "module init, run once at load per binary kind (each typed array, ArrayBuffer, DataView): builds the kind's members once; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > binary:2~56ac19",
-			"reason": "the ArrayBuffer kind's byte view: one Uint8Array constructed over the buffer, constant work; its callers (copy, mark, settle) are measured by the binary benches"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > binary:3~ca06ba",
-			"reason": "the ArrayBuffer kind's rebuild: returns the buffer it is given, constant work; its caller (copy) is measured by the binary benches"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > filter:0~02ce65",
-			"reason": "module init, run once at load: keeps the typed-array constructors this runtime has, one typeof per name (eleven); no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > leaf",
-			"reason": "module init, run once at load per kind: spreads the kind's defaults and spec into one object; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > leaf > value",
-			"reason": "the default slot value of a kind that has none: returns undefined, constant work; every kind devalue reads through a slot gives its own, so it never runs"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > map:0~c1fe91",
-			"reason": "module init, run once at load: lists the RegExp flag getter names for the RegExp kind's slots (eight); no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > map:0~148dbe",
-			"reason": "module init, run once at load: captures each RegExp flag getter, one descriptor read per flag (eight); no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > map:0~339b35",
-			"reason": "module init, run once at load: pairs each typed-array name with its constructor, one read per name (eleven); no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > map:0~c36180",
-			"reason": "module init, run once at load: builds one kind per typed-array constructor (eleven); no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > members_of",
-			"reason": "module init, run once at load per kind: one descriptor read per own key of the kind's prototypes; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > typed_leaf",
-			"reason": "module init, run once at load per typed-array constructor (eleven): builds the kind's members and replaces subarray; no input, nothing to scale"
-		},
-		{
-			"id": "packages/federation/src/shared-state.ts > typed_leaf > binary:1~afd676 > brand",
-			"reason": "the typed-array kinds' brand, kept for the shape every kind has: one tag compare, constant work; never ran, because leaf_of finds a typed array by its captured toStringTag getter before it tries any brand"
-		},
-		{
 			"id": "packages/federation/src/serve.ts > apply_thaw",
 			"reason": "applies a signed notice through the store's shared hook and passes it on over the network (not recorded); proven in packages/federation/test/thaw-receive.test.ts"
 		},
 		{
 			"id": "packages/content/src/macros/git.ts > slug_part > replace:1~7e580f",
 			"reason": "escapes one character of a git spec's slug part, constant work; run by packages/content/test/loaders.test.ts"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > text",
-			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > personal_response_unmarked > details",
@@ -3425,24 +3177,8 @@
 			"reason": "browser only: makes a link's download machine and its load/error listeners (a live link element, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
 		},
 		{
-			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~4913c9",
-			"reason": "browser only: a link's error moves its machine to failed, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~3099bf",
-			"reason": "browser only: a link's load moves its machine to loaded, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
-		},
-		{
 			"id": "packages/core/src/runtime/region-sheets.ts > use_sheets",
 			"reason": "browser only: records the head sheets a region's painted answer uses (a WeakMap write keyed by a live element, not cloneable), constant work; proven in apps/palaestra/e2e/hole-kept-sheet.spec.ts (#275)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-sheets.ts > find_same",
-			"reason": "browser only (a live head, and a link's resolved href the node DOM shim does not resolve): one head query, or one pass over the head's links, per sheet place_sheet places; packages/core/test/browser/region-sheets-place.test.ts runs it in three engines (#2583)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-sheets.ts > place_sheet",
-			"reason": "browser only (its callers build the kind-and-key selector with CSS.escape, which the node DOM shim lacks): one head query per sheet a region answer lifts or a navigation took out, then one insert and a WeakMap write, constant work; packages/core/test/browser/nav-lifted-head-sheet.test.ts runs it in three engines (#2579)"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #busy",
@@ -3635,10 +3371,6 @@
 		{
 			"id": "packages/rewrite/src/hold.ts > with_attrs > map:0~3a6621",
 			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
-		},
-		{
-			"id": "packages/core/src/markup-walk.ts > tag_cut",
-			"reason": "one indexOf walk over the text a chunk ends in, from its first < that may open a tag: run once per chunk at most, and only when the chunk ends in text; test/scan-cuts-fuzz.test.ts in rewrite calls it on every cut"
 		},
 		{
 			"id": "packages/core/src/markup-walk.ts > MarkupCursor > get unclosed",
@@ -4077,10 +3809,6 @@
 			"reason": "reads the one export of the server build's profiler-maps module, which exists only inside a built app; constant work"
 		},
 		{
-			"id": "packages/barrels/src/vite.ts > barrels > log",
-			"reason": "the console fallback before configResolved hands the plugin Vite's logger (never reached in a build: configResolved runs first); the logger path is benched in packages/barrels/bench/barrels.bench.ts"
-		},
-		{
 			"id": "packages/barrels/src/rewrite.ts > quote > replace:1~5719f3",
 			"reason": "the escape callback of one character (a table lookup, constant work); quote's escapes are proven in packages/barrels/test/rewrite.test.ts"
 		},
@@ -4191,14 +3919,6 @@
 		{
 			"id": "packages/devtools/src/build/dev-meta.ts > dev_meta_plugin > configureServer > use:0~2175f9",
 			"reason": "dev only: sets one response header and passes on, constant work"
-		},
-		{
-			"id": "packages/devtools/src/ships.ts > decisions:0~f7ab3d > decide",
-			"reason": "once per build, when devtools() reads its options: four boolean reads; every row is listed and checked in packages/devtools/test/devtools-client-realms.test.ts (#2619)"
-		},
-		{
-			"id": "packages/devtools/src/vite.ts > realms",
-			"reason": "once per build, when devtools() makes its plugin: up to two import.meta.resolve calls; packages/devtools/test/devtools-client-realms.test.ts checks each row's paths (#2619)"
 		},
 		{
 			"id": "packages/devtools/src/vite.ts > devtools > dev_meta_plugin:0~479109",
@@ -4793,18 +4513,6 @@
 			"reason": "browser only: a more urgent warm joins one whose import is already on the wire, and its graph links are raised (one preload_island_graph call, measured by its own bench)"
 		},
 		{
-			"id": "packages/core/src/runtime/router-nav.ts > nav_link",
-			"reason": "the navigation's one read of the boot link, a check of one place and a cast; constant work; its refusal proven in packages/core/test/lazy-link.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/boot-link.ts > kit_boot",
-			"reason": "a build word's pick between two constants, made once as the boot makes its link; constant work; proven in packages/core/test/browser/boot-link-index.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/boot-link.ts > graph_reader",
-			"reason": "a build word's pick between two functions, made once as the boot makes its link; constant work; proven in packages/core/test/browser/island-graph-preload.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/boot-link.ts > no_graph",
 			"reason": "a build whose word has no graph: a router read of a fetched page's graph does nothing, constant work; proven in packages/core/test/browser/island-graph-preload.test.ts"
 		},
@@ -5195,10 +4903,6 @@
 		{
 			"id": "packages/federation/src/peer.ts > hop_failure_status",
 			"reason": "the status a failed hop answers with: one class check (hidden state: the error's class), constant work; run by packages/federation/test/hole-peer-failure.test.ts"
-		},
-		{
-			"id": "packages/federation/src/peer.ts > PeerHandle > widgetDoc > hop:2~845e79",
-			"reason": "the widget read's hop (an inline callback, not replayable on its own): one fetch and its body read, network bound; run by packages/federation/test/peer-failover.test.ts"
 		},
 		{
 			"id": "packages/federation/src/serve.ts > thaw_notice > every:0~b2197b",
@@ -5665,10 +5369,6 @@
 			"reason": "closes the bar's scope (its timers), constant work; proven in packages/devtools/test/profiler-fake-progress.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #teardown > note_left:1~da11c6",
-			"reason": "browser only, dev and e2e builds: the rule's reader of the element's busy machines, handed over at its teardown: reads the element's four machines' states for the rule on a region that left, constant work; proven in packages/core/test/browser/rules.test.ts and packages/core/test/browser/paint-left-mid-wait.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/rules.ts > note_left",
 			"reason": "browser only, dev and e2e builds: records a region element that left the page (DOM nodes, not cloneable), constant work; proven in packages/core/test/browser/rules.test.ts"
 		},
@@ -5865,6 +5565,26 @@
 			"reason": "a message's docs paragraph: constant prose, read by the docs build and the error page"
 		},
 		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_preprocess_order > text",
+			"reason": "a message's one line for the thrown error, built once when the svelte config lists a script or style preprocessor before markdown's"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_preprocess_order > details",
+			"reason": "a message's docs paragraph: constant prose, read by the docs build and the error page"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > check_preprocess_order",
+			"reason": "config time, once per build: reads vite-plugin-svelte's resolved options (a live plugin object, not cloneable) and walks the few preprocessor groups; test/content-preprocess-order.test.ts runs it"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > check_preprocess_order > find:0~ce293e",
+			"reason": "one plugin name compare per Vite plugin, once per build"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > check_preprocess_order > findIndex:0~5fd995",
+			"reason": "one group name compare per preprocessor group, once per build"
+		},
+		{
 			"id": "packages/devtools/src/devtools/session.ts > start_session > counting",
 			"reason": "browser only: the recording's console.error wrapper, one line counted (200 at most) and passed on, constant work per call; proven in packages/devtools/test/devtools-session-console.test.ts"
 		},
@@ -5891,6 +5611,14 @@
 		{
 			"id": "packages/compiler/src/driver.ts > result_map > <anonymous>~967d44",
 			"reason": "returns the transform's own map, constant work"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > reads_page_app_module",
+			"reason": "one prefix test against three page-free module names, constant work; test/island-marks-missed.test.ts runs it through the walk and the backstop"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > reads_page_app_module > some:0~0cff08",
+			"reason": "two string compares, constant work"
 		},
 		{
 			"id": "packages/compiler/src/macros/dollar.ts > dollar_edits > find:0~5a7f30",
@@ -7137,18 +6865,6 @@
 			"reason": "the dev boundary check's wording: one name per store member a store would lose, a handful per store"
 		},
 		{
-			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > text",
-			"reason": "an error's one-line text: one template string, only when a value cut off from its prototype is refused"
-		},
-		{
-			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > details",
-			"reason": "an error's details: one template string, only when a value cut off from its prototype is refused"
-		},
-		{
-			"id": "packages/core/src/portable-form.ts > Builtins > static typed_proto",
-			"reason": "one cached read of the typed array prototype, only for a typed array or DataView: a field read after the first call"
-		},
-		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > snippet_freeze_not_installed > text",
 			"reason": "an error's one-line text: one template string, only when a snippet freezes with no renderer installed"
 		},
@@ -7563,14 +7279,6 @@
 		{
 			"id": "packages/insights/src/page-insights.ts > analyze_page > map:0~e59b9a",
 			"reason": "a queued island's name and wait joined into a finding's message, inside analyze_page's pass, constant work per island"
-		},
-		{
-			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_written_twice > details",
-			"reason": "a message's prose for its docs page and build error: constant text, printed once when the build fails"
-		},
-		{
-			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_written_twice > text",
-			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
 		},
 		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_extension_invalid > details",
@@ -8137,6 +7845,10 @@
 			"reason": "build only, on a prerendered remoteImage() with no image({ remote }): builds one error; test/build-write.test.ts runs it"
 		},
 		{
+			"id": "packages/image/src/vite/build-files.ts > is_kit_redirect_page",
+			"reason": "build end, once per prerendered file that holds the mark: a prefix compare and one search for a short needle; test/build-write.test.ts runs it"
+		},
+		{
 			"id": "packages/image/src/vite/build-files.ts > remote_made",
 			"reason": "build only, network and sharp bound: one remote fetch and one encode per prerendered remote file; test/build-write.test.ts runs it"
 		},
@@ -8421,46 +8133,6 @@
 			"reason": "reads the package's own files once per process to key content's markdown cache; packages/image/test/markdown-cache-key.test.ts runs it"
 		},
 		{
-			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig",
-			"reason": "the document key of one compile: the group's fixed settings, built once and kept in its closure (hidden state), joined with each extension's key; every markdown test runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup",
-			"reason": "the preprocessor's compile of one page: mdsvex's session, the build cache and the region emit (not replayable); its pure parts are benched (page_parse, fold_sections, document_plugin, with_metadata, unchanged), and every markdown test runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > map:0~466904",
-			"reason": "one variant generator's ready() per compile, a closure the app passes (not cloneable), constant work per variant"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > some:0~ddfb77",
-			"reason": "whether a file ends in one of the handled extensions, constant work per extension (two by default)"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > register_island_scanner:0~b17628",
-			"reason": "the group's own markup handed to the island scanner, a closure over the group (not cloneable), one call per scanned page"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner",
-			"reason": "sets the build scan on the bridge once per preprocessor (not cloneable: it closes over the group); packages/content/test/markdown.test.ts runs the scan it sets"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan",
-			"reason": "the build scan: reads every page under src from disk and compiles each (not recorded: the file system and the compile); packages/content/test/markdown.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk",
-			"reason": "walks the src tree on disk (not replayable), linear in its entries; packages/content/test/markdown.test.ts runs it, an unreadable folder too"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk > some:0~07a694",
-			"reason": "whether a file ends in one of the handled extensions, constant work per extension"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig > map:0~fb6a41",
-			"reason": "one markdown extension's name and cache key joined into the document key, once per extension per markdown compile, constant work; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/options.ts > check_image_options > some:0~c5be01",
 			"reason": "config time, once per macro call that warms: a type check over the few preset names it lists; test/macro.test.ts runs it"
 		},
@@ -8615,10 +8287,6 @@
 		{
 			"id": "packages/image/src/store.ts > runtime_store",
 			"reason": "once per live server: two mkdirs, two lstats and the store opened; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > kept",
-			"reason": "constant work: one object of the compiled code and its file lists, once per compile kept"
 		},
 		{
 			"id": "packages/image/src/store.ts > open_store > then:0~18a4bb",
@@ -9337,26 +9005,6 @@
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > listen_at",
-			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > LiveState > at",
-			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and live-put-back-store.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > show_stored",
-			"reason": "browser only: the live feature, a static live region painting its address's stored answer, one store read per tick or frame, constant work besides the morph; proven in packages/core/test/browser/live-put-back-store.test.ts and live-static-switch-address.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > adopt_baked",
-			"reason": "browser only: the live feature, one attribute read on a static live region's tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > said_live",
-			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/live-program.ts > morph_live",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and live-static-new-address.test.ts"
 		},
@@ -9409,14 +9057,6 @@
 			"reason": "module setup: builds one flights maker (checked or trusted), four per process, constant work"
 		},
 		{
-			"id": "packages/machine/src/run.ts > graph",
-			"reason": "dev and rules builds only: a definition's graph for the devtools and the docs, linear in its states; proven in packages/machine/test/graph.test.ts"
-		},
-		{
-			"id": "packages/machine/src/run.ts > graph > map:0~aeefa5",
-			"reason": "dev and rules builds only: one state's entry of a definition's graph, linear in its steps; proven in packages/machine/test/graph.test.ts"
-		},
-		{
 			"id": "packages/machine/src/run.ts > notify",
 			"reason": "dev and rules builds only (RULES): tells each move to the observers (devtools, the simulator, rules), constant work per observer; proven in packages/machine/test/machine.test.ts"
 		},
@@ -9431,10 +9071,6 @@
 		{
 			"id": "packages/machine/src/run.ts > enter_told",
 			"reason": "dev and rules builds only (RULES): a move while observers watch, as enter does plus the notice; proven in packages/machine/test/machine.test.ts"
-		},
-		{
-			"id": "packages/machine/src/run.ts > observe > <anonymous>~862ce3",
-			"reason": "dev and rules builds only (RULES): the observer's removal, once per watcher; proven in packages/machine/test/machine.test.ts"
 		},
 		{
 			"id": "packages/machine/src/run.ts > checked_data",
@@ -11005,6 +10641,722 @@
 			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
 		},
 		{
+			"id": "packages/core/src/open-elements.ts > filter:0~7a6a0f",
+			"reason": "module constant: IMPLIED_CLOSERS picks the names that close a <p>, once when the module loads"
+		},
+		{
+			"id": "packages/core/src/open-elements.ts > map:0~1c6dfa",
+			"reason": "module constant: IMPLIED_CLOSERS takes those names, once when the module loads"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > space_in",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_nodes_differ > details",
+			"reason": "the message's prose, read once per route when Kit runs a route's loads differently from the build"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_nodes_differ > text",
+			"reason": "the message's prose, read once per route when Kit runs a route's loads differently from the build"
+		},
+		{
+			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > #need_page_keys",
+			"reason": "per batch call, one table read and one set union (bounded by the batch's call cap); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > newly_differs",
+			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > asked_data",
+			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > asked_data > Proxy:1~70095f > get",
+			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > route_server_nodes",
+			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > route_server_nodes > file",
+			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > load_keys",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > <anonymous>~1a9d6d",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > <anonymous>~76fd15",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > keys_of",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > map:0~44fc39",
+			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > look_up_page > catch:0~a1b2d0#3",
+			"reason": "once per masked lookup Kit answered differently: lets the answer go; proven in packages/core/test/page-facts-failures.test.ts"
+		},
+		{
+			"id": "packages/datashake/src/index.ts > page_reads > server_keys",
+			"reason": "build time, once per server region of a server build: the page.data keys its server render reads; proven in packages/datashake/test/server-reads.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_page_lookup_key_skipped > details",
+			"reason": "the message's prose, read once per broken rule in a rules build"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_page_lookup_key_skipped > text",
+			"reason": "the message's prose, read once per broken rule in a rules build"
+		},
+		{
+			"id": "packages/core/src/server/islands-endpoint.ts > payload_holds_code",
+			"reason": "per region request or batch call, one base64 decode and substring search of a payload capped at the props length limit; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > moved",
+			"reason": "per lookup whose route moved, one bounded map delete and one set read or write (bounded by the build's routes); proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > check_masked",
+			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > check_masked > filter:0~3e0f46",
+			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > install_server_rules > add:1~d59ec5",
+			"reason": "rules builds only (folded out of production): one array read per rule check"
+		},
+		{
+			"id": "packages/core/src/server/rules.ts > note_page_lookup_key_skipped",
+			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > bound_names > every:0~357c1e",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > load_keys > name_at",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > lazy_router_css_edits > filter:0~31027e",
+			"reason": "build time, once per router module: picks the lazy router pages this module imports; proven in packages/compiler/test/router-css-lazy.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > lazy_router_css_edits > find:0~a04831",
+			"reason": "build time, once per dynamic import of a router module: matches the import's literal specifier to a lazy page; proven in packages/compiler/test/router-css-lazy.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > router_css_files > map:0~202423",
+			"reason": "build time, once per build: names each lazy page's file for the router CSS list; proven in packages/compiler/test/router-css-lazy.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/router-css.ts > router_css_roots > sort:0~892a2e",
+			"reason": "build time, once per build: orders the lazy router pages by importer then specifier, so output is deterministic; runs only with two or more lazy pages (packages/compiler/test/router-css-lazy.test.ts)"
+		},
+		{
+			"id": "packages/compiler/src/scan-facts.ts > ScanFacts > fold:1~edf343 > map:0~634c3d",
+			"reason": "dev and build scan, once per file with lazy page imports: the module-lazy-specs query's entry; proven in packages/compiler/test/scan-facts.test.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > lazy_router_css",
+			"reason": "server, once per lazy router page load: wraps the page's import() promise; the import is a real module load, which a measuring window cannot clone; proven in packages/router/e2e/router-css.spec.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > lazy_router_css > then:0~7179ef",
+			"reason": "server, once per lazy router page load: registers the loaded page's CSS; runs on a loaded module, not replayable; proven in packages/router/e2e/router-css.spec.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > lazy_router_css > then:0~7179ef > register_router_css:1~9a872f",
+			"reason": "server, once per render of a lazily loaded router page: reads the page's CSS entries by key; proven in packages/router/e2e/router-css.spec.ts"
+		},
+		{
+			"id": "packages/core/src/router-css.ts > router_css_unkeyed",
+			"reason": "dev and rules builds only, once per check: reads the module-level key registry (hidden state by design: the registry is the page's one router CSS table); proven in packages/core/test/component-css-head-once.test.ts"
+		},
+		{
+			"id": "packages/core/src/portable-form.ts > to_portable",
+			"reason": "the one property read the walk did inline before; with_portable_forms's own measure counts it"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81",
+			"reason": "hands the markup extensions to the server-marks plugin, once per module transform: one flatMap of the configured markup list, measured with the plugin in packages/compiler/bench/server-marks.bench.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81 > flatMap:0~f1f41f",
+			"reason": "reads one markup entry's extensions, constant work; the list it builds is measured in packages/compiler/bench/server-marks.bench.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > callback_refused",
+			"reason": "builds one coded error, once per refused callback, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_key",
+			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path that calls nothing; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_at",
+			"reason": "only after a refusal, to place it at the island's prop or the <Provide>'s key: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > store_refused",
+			"reason": "builds one coded error, once per refused store, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > serialize_context > place_refusal:3~06ed84",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > serialize_context > place_refusal:4~76d30e",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > is_refusal",
+			"reason": "one set lookup of an error code, only after something threw; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > place_refusal",
+			"reason": "only after a refusal: re-probes the keys once to place it; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/props-wire.ts > stringify_props > place_refusal:3~0f6d73",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/props-wire.ts > stringify_props > place_refusal:4~1835ea",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/region-props.ts > region_refusal",
+			"reason": "only after a region prop is refused, to name the region and prop; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/region-props.ts > region_refusal > place_refusal:3~0f6d73",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/region-props.ts > region_refusal > place_refusal:4~1835ea",
+			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/transport.ts > ogygiaServerTransport > [computed] > encode",
+			"reason": "one try around the browser transport's encode, per value Kit hands it; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/store-transport.ts > store_methods",
+			"reason": "walks one store's own and prototype keys, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/callback-refused.ts > refused_within",
+			"reason": "only after a refusal in Kit's transport: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > left_behind",
+			"reason": "once per setContext key the server left behind, as an island's context is collected: one Proxy built; proven in packages/core/test/browser/context-refused-key.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > left_behind > fail",
+			"reason": "only when an island uses a key the server left behind: one coded error thrown; proven in packages/core/test/browser/context-refused-key.test.ts"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > declared_names > flatMap:0~d317e0",
+			"reason": "one name list per declarator of a top-level variable declaration in a helper's module, a handful per declaration; proven in packages/datashake/test/page-keys-summaries.test.ts"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > type_only > every:0~9da3c4",
+			"reason": "one check per statement of a namespace body in a helper's module, run only for a namespace; proven in packages/datashake/test/page-keys-summaries.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/left-behind.ts > say_left_behind",
+			"reason": "once per refused setContext key on the server: one cache lookup and, the first time, one console line; proven in packages/core/test/plain-function-prop.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-server.browser.ts > say_left_behind",
+			"reason": "the browser's stand-in: does nothing, and the browser never leaves a context key behind"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > island_marks_missed > details",
+			"reason": "a message table entry: wording only, built once when a client build stops"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > own_root",
+			"reason": "only after a hydrate failed, per element of the region: a shadowRoot read and, when it has one, one registry lookup, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > slots_by_hand",
+			"reason": "only after a hydrate failed, per element of the region: own_root and, when it has a root, one slotAssignment read, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2591)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > attrs_back",
+			"reason": "only after a hydrate failed: the region's attributes set back to those it had as its hydrate began, one pass over each list, a handful of attributes; proven in packages/core/test/browser/hydrate-said.test.ts (#2592)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > attrs_back > some:0~a30c43",
+			"reason": "only after a hydrate failed, per attribute of the region: two compares, constant work"
+		},
+		{
+			"id": "packages/core/src/server/personal-response.ts > uncached",
+			"reason": "two header writes on a Response, once per personal or cut answer; a Response is not cloneable"
+		},
+		{
+			"id": "packages/machine/src/ports/noted.ts > say",
+			"reason": "one optional call on the platform, rules builds only; a production build folds every call site out"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > rewrite_pass > cut",
+			"reason": "one read of the signal and a field, once per page or hole answer a store or cache is about to keep"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > installed_now",
+			"reason": "the preprocessor's own memo of app_identity: one read on its first compile, then the kept answer; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #answered_here",
+			"reason": "a constant one-liner: whether the answer up is for the hole's address now; proven in packages/core/test/browser/hole-lifecycle.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~77197d",
+			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > $go:1~ea472f > map:0~f1777a",
+			"reason": "failure path only: the holes that go on the page's try, as a set (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > on_pop",
+			"reason": "browser only: once per Back or Forward, a history lookup and one comparison before it starts a navigation (measured there); proven in apps/palaestra/e2e/router-history.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > stays",
+			"reason": "browser only, once per navigation and per Back or Forward: two document keys and three string compares, constant work; proven in packages/core/test/browser/router-history-app-replaced.test.ts and the History rig (formal-history-forks.test.ts)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > landed",
+			"reason": "browser only, once per Back or Forward: one machine read and one compare of two entries' places, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > arrive",
+			"reason": "browser only, once per Back or Forward a guard lets through: one machine move, constant work; proven in packages/core/test/browser/router-history-guard.test.ts and apps/palaestra/e2e/router-history.spec.ts (#2807)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > refuse",
+			"reason": "browser only, once per Back or Forward a guard cancels: one machine move and at most one history.go, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #settle",
+			"reason": "browser only: one machine move as the page's entry changes, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #browser",
+			"reason": "browser only: one machine read, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #lands",
+			"reason": "browser only, once per Back or Forward while the router's own step is out: one map read, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #toward",
+			"reason": "browser only: one machine move and at most one history.go or navigation.traverseTo (one scan of the browser's entries for the key), work in the history's length; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #returning",
+			"reason": "browser only, once per step of the router's: one machine move and one wait on the step's promises, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > start > addEventListener:1~55b0ab",
+			"reason": "browser only, once per navigate event: hands the event's info to RouterHistory.saw, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > start > addEventListener:1~f01447",
+			"reason": "browser only, once per navigateerror: RouterHistory.saw with no mark, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > runDef:0~1611e6 > after > returning > ms",
+			"reason": "browser only, once per entry into the history place's returning state: one subtraction, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > runDef:0~1611e6 > after > returning > data",
+			"reason": "browser only, once per step of the router's that does not land in time: one object, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > <anonymous>~5ab0b8",
+			"reason": "browser only: the history place's timed step (its ms), as the machine macro emits it, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > <anonymous>~e77dfc",
+			"reason": "browser only: the history place's timed step (its data), as the machine macro emits it, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > saw",
+			"reason": "browser only, once per navigate event: one field write, constant work; proven in packages/core/test/browser/router-history-own-step.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > browser_key",
+			"reason": "browser only: one read of the Navigation API's current entry, constant work; proven in packages/core/test/browser/router-history-guard.test.ts and apps/palaestra/e2e/router-history.spec.ts (#2807)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #keyed",
+			"reason": "browser only, when the browser is on an entry no id names: one key read and one map read, constant work; proven in packages/core/test/browser/router-history-guard.test.ts and apps/palaestra/e2e/router-history.spec.ts (#2807)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #here",
+			"reason": "browser only, once per entry the browser is seen on: one key read and one map write, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > distance",
+			"reason": "browser only: one compare of two history entries' places, constant work; proven in packages/core/test/browser/router-history-guard.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > runDef:0~57c08c > after > recording > data",
+			"reason": "the recorder machine's timed step (a recording still running 32 s after it started is cut): its data, constant work, after a real wait no bench can make; proven in packages/devtools/test/profiler-recorder.test.ts (the hard cap)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > <anonymous>~ecbbc7",
+			"reason": "the same timed step's data as the build compiles it for production: the recorder machine's timed step (a recording still running 32 s after it started is cut): its data, constant work, after a real wait no bench can make; proven in packages/devtools/test/profiler-recorder.test.ts (the hard cap)"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > server > kill > later:0~8d6a1d",
+			"reason": "the e2e harness: the grace time's SIGKILL to the server's process group; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > exited",
+			"reason": "the e2e harness: a server that exits on its own while it boots fails the boot, once; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > exited > early",
+			"reason": "the e2e harness: the error for a server that exited while it booted, with its output's tail, once; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/tooling/src/e2e/servers.ts > spawn_server > failed",
+			"reason": "the e2e harness: a boot that never saw a ready answer stops the server and fails, once; proven in packages/tooling/test/servers.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > one",
+			"reason": "browser only: a critical resource's load or error event, once per resource per document; proven in packages/core/test/browser/load-scheduler.test.ts and load-scheduler-critical-error.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #until_critical > then:0~81730e > later:0~301398",
+			"reason": "browser only: the critical wait's cap (2.5 s), once per document; proven in packages/core/test/browser/load-scheduler.test.ts"
+		},
+		{
+			"id": "packages/router/src/stream.ts > own_page",
+			"reason": "makes the page generator's owner (a child scope) once per streamed page, constant work; its input is a live generator, not cloneable; proven in packages/router/test/router-stream-cancel.test.ts (#2948)"
+		},
+		{
+			"id": "packages/router/src/stream.ts > own_page > Promise:0~63d953 > defer:0~7666b3",
+			"reason": "ends the page generator with return() when its owner closes, constant work; proven in packages/router/test/router-stream-cancel.test.ts (#2948)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > load_document",
+			"reason": "browser only: one location.assign or location.replace (a document load), constant work; proven in packages/core/test/browser/formal-navigation.test.ts (the hand-offs' assign or replace)"
+		},
+		{
+			"id": "packages/content/src/site/code-tick.ts > ticker",
+			"reason": "browser only: one copy button's tick machine, made once per button, constant work; run by packages/content/test/browser/code-chrome.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/code-tick.ts > ticker > <anonymous>~d9a29e",
+			"reason": "browser only: one copy's tick (a move, the look shown, its undo deferred), constant work; run by packages/content/test/browser/code-chrome.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > defer:0~c32088 > onerror",
+			"reason": "browser only: a worker's crash event while the client's scope holds it, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > end > defer:0~4be1c1",
+			"reason": "a worker's end once it is up, or at the cap: one terminate call, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > runDef:0~f6b5cf > after > failed > data",
+			"reason": "a machine's timed step: copies one number into the idle state, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > runDef:0~f6b5cf > after > failed > ms",
+			"reason": "a machine's timed step: reads the policy's wait for one attempt, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > <anonymous>~b7b98d",
+			"reason": "the same timed step as a production build carries it (compiledRunDef's copy, which no test runs; its dev form is run by packages/content/test/search-client.test.ts), constant work"
+		},
+		{
+			"id": "packages/core/src/region.ts > make_inline_awaitable > defineProperty:2~b18ea7 > value > run > kit_page_answer:0~bbe862",
+			"reason": "once per inline region awaited on the server: one Svelte render of a live component (not replayable) and its facts tail, in its own read set; packages/core/test/remote-region-page-lookup.test.ts runs it (#2580)"
+		},
+		{
+			"id": "packages/core/src/dev-server.ts > shared:0~03d412 > make",
+			"reason": "builds the process slot's first value once per process (false until core's handle module writes it), constant work; packages/devtools/e2e/profiler-dev-open.spec.ts and profiler-node-env.spec.ts check both answers (#2697)"
+		},
+		{
+			"id": "packages/devtools/src/devtools/ui.ts > after_load_idle > listen:2~99cbc3",
+			"reason": "browser only: the page's load event arms the launcher's idle wait (one timeout on its visit), constant work"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > fail",
+			"reason": "an error path (a throw is not replayable): the TypeError or RangeError a state Map or Set method throws for a bad argument or receiver, or the Error that refuses a URL, URLSearchParams, boxed or Temporal value, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > intrinsic",
+			"reason": "module init, run once per captured Map, Set, WeakMap, Date or RegExp operation at load: one Reflect.get; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > accessor",
+			"reason": "module init, run once per captured getter at load (Map and Set size, RegExp source and flags): one descriptor read; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > next_of",
+			"reason": "module init, run twice at load (the Map and Set iterators' next): one empty collection, one iterator and one prototype read; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > filter:0~371fe0",
+			"reason": "module init, run once at load: keeps the RegExp flag getters this runtime has, one descriptor read per flag (eight); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > filter:0~64bd71",
+			"reason": "module init, run once at load: one startsWith per own name of Date.prototype to list the Date setters the vanilla door's frozen copy refuses; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > StateMembrane > #writes > preventExtensions",
+			"reason": "an error path (a throw is not replayable): builds the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > shut > refuse",
+			"reason": "an error path (a throw is not replayable): one template string for the TypeError a write to the vanilla door's frozen copy throws, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > StateMembrane > #not_plain",
+			"reason": "an error path (a throw is not replayable): builds the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > StateMembrane > #writes > setPrototypeOf",
+			"reason": "an error path (a throw is not replayable): one prototype read and compare, then the membrane's error, constant work; proven in packages/federation/test/shared-state.test.ts"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > binary",
+			"reason": "module init, run once at load per binary kind (each typed array, ArrayBuffer, DataView): builds the kind's members once; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > binary:2~56ac19",
+			"reason": "the ArrayBuffer kind's byte view: one Uint8Array constructed over the buffer, constant work; its callers (copy, mark, settle) are measured by the binary benches"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > binary:3~ca06ba",
+			"reason": "the ArrayBuffer kind's rebuild: returns the buffer it is given, constant work; its caller (copy) is measured by the binary benches"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > filter:0~02ce65",
+			"reason": "module init, run once at load: keeps the typed-array constructors this runtime has, one typeof per name (eleven); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > leaf",
+			"reason": "module init, run once at load per kind: spreads the kind's defaults and spec into one object; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > leaf > value",
+			"reason": "the default slot value of a kind that has none: returns undefined, constant work; every kind devalue reads through a slot gives its own, so it never runs"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > map:0~c1fe91",
+			"reason": "module init, run once at load: lists the RegExp flag getter names for the RegExp kind's slots (eight); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > map:0~148dbe",
+			"reason": "module init, run once at load: captures each RegExp flag getter, one descriptor read per flag (eight); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > map:0~339b35",
+			"reason": "module init, run once at load: pairs each typed-array name with its constructor, one read per name (eleven); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > map:0~c36180",
+			"reason": "module init, run once at load: builds one kind per typed-array constructor (eleven); no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > members_of",
+			"reason": "module init, run once at load per kind: one descriptor read per own key of the kind's prototypes; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > typed_leaf",
+			"reason": "module init, run once at load per typed-array constructor (eleven): builds the kind's members and replaces subarray; no input, nothing to scale"
+		},
+		{
+			"id": "packages/federation/src/shared-state.ts > typed_leaf > binary:1~afd676 > brand",
+			"reason": "the typed-array kinds' brand, kept for the shape every kind has: one tag compare, constant work; never ran, because leaf_of finds a typed array by its captured toStringTag getter before it tries any brand"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cut_response_unmarked > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~4913c9",
+			"reason": "browser only: a link's error moves its machine to failed, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > sheet_of > listen:2~3099bf",
+			"reason": "browser only: a link's load moves its machine to loaded, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > find_same",
+			"reason": "browser only (a live head, and a link's resolved href the node DOM shim does not resolve): one head query, or one pass over the head's links, per sheet place_sheet places; packages/core/test/browser/region-sheets-place.test.ts runs it in three engines (#2583)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > place_sheet",
+			"reason": "browser only (its callers build the kind-and-key selector with CSS.escape, which the node DOM shim lacks): one head query per sheet a region answer lifts or a navigation took out, then one insert and a WeakMap write, constant work; packages/core/test/browser/nav-lifted-head-sheet.test.ts runs it in three engines (#2579)"
+		},
+		{
+			"id": "packages/core/src/markup-walk.ts > tag_cut",
+			"reason": "one indexOf walk over the text a chunk ends in, from its first < that may open a tag: run once per chunk at most, and only when the chunk ends in text; test/scan-cuts-fuzz.test.ts in rewrite calls it on every cut"
+		},
+		{
+			"id": "packages/barrels/src/vite.ts > barrels > log",
+			"reason": "the console fallback before configResolved hands the plugin Vite's logger (never reached in a build: configResolved runs first); the logger path is benched in packages/barrels/bench/barrels.bench.ts"
+		},
+		{
+			"id": "packages/devtools/src/ships.ts > decisions:0~f7ab3d > decide",
+			"reason": "once per build, when devtools() reads its options: four boolean reads; every row is listed and checked in packages/devtools/test/devtools-client-realms.test.ts (#2619)"
+		},
+		{
+			"id": "packages/devtools/src/vite.ts > realms",
+			"reason": "once per build, when devtools() makes its plugin: up to two import.meta.resolve calls; packages/devtools/test/devtools-client-realms.test.ts checks each row's paths (#2619)"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > nav_link",
+			"reason": "the navigation's one read of the boot link, a check of one place and a cast; constant work; its refusal proven in packages/core/test/lazy-link.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/boot-link.ts > kit_boot",
+			"reason": "a build word's pick between two constants, made once as the boot makes its link; constant work; proven in packages/core/test/browser/boot-link-index.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/boot-link.ts > graph_reader",
+			"reason": "a build word's pick between two functions, made once as the boot makes its link; constant work; proven in packages/core/test/browser/island-graph-preload.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer.ts > PeerHandle > widgetDoc > hop:2~845e79",
+			"reason": "the widget read's hop (an inline callback, not replayable on its own): one fetch and its body read, network bound; run by packages/federation/test/peer-failover.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #teardown > note_left:1~da11c6",
+			"reason": "browser only, dev and e2e builds: the rule's reader of the element's busy machines, handed over at its teardown: reads the element's four machines' states for the rule on a region that left, constant work; proven in packages/core/test/browser/rules.test.ts and packages/core/test/browser/paint-left-mid-wait.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > text",
+			"reason": "an error's one-line text: one template string, only when a value cut off from its prototype is refused"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > value_lost_its_prototype > details",
+			"reason": "an error's details: one template string, only when a value cut off from its prototype is refused"
+		},
+		{
+			"id": "packages/core/src/portable-form.ts > Builtins > static typed_proto",
+			"reason": "one cached read of the typed array prototype, only for a typed array or DataView: a field read after the first call"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_written_twice > details",
+			"reason": "a message's prose for its docs page and build error: constant text, printed once when the build fails"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_written_twice > text",
+			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig",
+			"reason": "the document key of one compile: the group's fixed settings, built once and kept in its closure (hidden state), joined with each extension's key; every markdown test runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup",
+			"reason": "the preprocessor's compile of one page: mdsvex's session, the build cache and the region emit (not replayable); its pure parts are benched (page_parse, fold_sections, document_plugin, with_metadata, unchanged), and every markdown test runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > map:0~466904",
+			"reason": "one variant generator's ready() per compile, a closure the app passes (not cloneable), constant work per variant"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > some:0~ddfb77",
+			"reason": "whether a file ends in one of the handled extensions, constant work per extension (two by default)"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > register_island_scanner:0~b17628",
+			"reason": "the group's own markup handed to the island scanner, a closure over the group (not cloneable), one call per scanned page"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner",
+			"reason": "sets the build scan on the bridge once per preprocessor (not cloneable: it closes over the group); packages/content/test/markdown.test.ts runs the scan it sets"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan",
+			"reason": "the build scan: reads every page under src from disk and compiles each (not recorded: the file system and the compile); packages/content/test/markdown.test.ts runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk",
+			"reason": "walks the src tree on disk (not replayable), linear in its entries; packages/content/test/markdown.test.ts runs it, an unreadable folder too"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > register_island_scanner > scan > walk > some:0~07a694",
+			"reason": "whether a file ends in one of the handled extensions, constant work per extension"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > doc_sig > map:0~fb6a41",
+			"reason": "one markdown extension's name and cache key joined into the document key, once per extension per markdown compile, constant work; packages/content/test/markdown-extensions.test.ts runs it"
+		},
+		{
+			"id": "packages/content/src/markdown/preprocess.ts > markdown_group > group > markup > kept",
+			"reason": "constant work: one object of the compiled code and its file lists, once per compile kept"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > listen_at",
+			"reason": "browser only: the live feature, a static live region's subscription at its address, made once per visit and run once per frame at it, constant work besides the morph; proven in packages/core/test/browser/live-static-switch-address.test.ts and frame-paint-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > LiveState > at",
+			"reason": "browser only: the live feature, one address compare per static tick or frame, constant work; proven in packages/core/test/browser/live-static-switch-address.test.ts and live-put-back-store.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > show_stored",
+			"reason": "browser only: the live feature, a static live region painting its address's stored answer, one store read per tick or frame, constant work besides the morph; proven in packages/core/test/browser/live-put-back-store.test.ts and live-static-switch-address.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > adopt_baked",
+			"reason": "browser only: the live feature, one attribute read on a static live region's tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > said_live",
+			"reason": "browser only: the live feature, one event dispatch on a baked live region's first tick, constant work; proven in packages/core/test/browser/live-baked-first-tick.test.ts"
+		},
+		{
+			"id": "packages/machine/src/run.ts > graph",
+			"reason": "dev and rules builds only: a definition's graph for the devtools and the docs, linear in its states; proven in packages/machine/test/graph.test.ts"
+		},
+		{
+			"id": "packages/machine/src/run.ts > graph > map:0~aeefa5",
+			"reason": "dev and rules builds only: one state's entry of a definition's graph, linear in its steps; proven in packages/machine/test/graph.test.ts"
+		},
+		{
+			"id": "packages/machine/src/run.ts > observe > <anonymous>~862ce3",
+			"reason": "dev and rules builds only (RULES): the observer's removal, once per watcher; proven in packages/machine/test/machine.test.ts"
+		},
+		{
 			"id": "packages/content/src/markdown/highlight.ts > fence_highlighter > inline",
 			"reason": "hands one inline code span to mdsvex's live highlighter, a closure over its loaded grammars (not cloneable); the inline code tests run it"
 		},
@@ -11285,122 +11637,6 @@
 			"reason": "one image's alt or title text, a single escape replace; the markdown image growth case in bench/image.bench.ts counts the step that calls it"
 		},
 		{
-			"id": "packages/core/src/open-elements.ts > filter:0~7a6a0f",
-			"reason": "module constant: IMPLIED_CLOSERS picks the names that close a <p>, once when the module loads"
-		},
-		{
-			"id": "packages/core/src/open-elements.ts > map:0~1c6dfa",
-			"reason": "module constant: IMPLIED_CLOSERS takes those names, once when the module loads"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > space_in",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_nodes_differ > details",
-			"reason": "the message's prose, read once per route when Kit runs a route's loads differently from the build"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_nodes_differ > text",
-			"reason": "the message's prose, read once per route when Kit runs a route's loads differently from the build"
-		},
-		{
-			"id": "packages/core/src/server/islands-endpoint.ts > IslandsEndpoint > #need_page_keys",
-			"reason": "per batch call, one table read and one set union (bounded by the batch's call cap); proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > PageRoutes > newly_differs",
-			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > asked_data",
-			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > asked_data > Proxy:1~70095f > get",
-			"reason": "rules builds only (folds out of production): notes a key read outside the request's need; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/kit.ts > route_server_nodes",
-			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/kit.ts > route_server_nodes > file",
-			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > load_keys",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value",
-			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > <anonymous>~1a9d6d",
-			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > <anonymous>~76fd15",
-			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > keys_of",
-			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/relocations.ts > PAGE_NODES > value > map:0~44fc39",
-			"reason": "build time, once per server build: writes each route's load keys into the server manifest; proven in packages/compiler/test/page-reads-build.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/page-facts.ts > look_up_page > catch:0~a1b2d0#3",
-			"reason": "once per masked lookup Kit answered differently: lets the answer go; proven in packages/core/test/page-facts-failures.test.ts"
-		},
-		{
-			"id": "packages/datashake/src/index.ts > page_reads > server_keys",
-			"reason": "build time, once per server region of a server build: the page.data keys its server render reads; proven in packages/datashake/test/server-reads.test.ts"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_page_lookup_key_skipped > details",
-			"reason": "the message's prose, read once per broken rule in a rules build"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > rule_page_lookup_key_skipped > text",
-			"reason": "the message's prose, read once per broken rule in a rules build"
-		},
-		{
-			"id": "packages/core/src/server/islands-endpoint.ts > payload_holds_code",
-			"reason": "per region request or batch call, one base64 decode and substring search of a payload capped at the props length limit; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > PageRoutes > moved",
-			"reason": "per lookup whose route moved, one bounded map delete and one set read or write (bounded by the build's routes); proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > check_masked",
-			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > check_masked > filter:0~3e0f46",
-			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/rules.ts > install_server_rules > add:1~d59ec5",
-			"reason": "rules builds only (folded out of production): one array read per rule check"
-		},
-		{
-			"id": "packages/core/src/server/rules.ts > note_page_lookup_key_skipped",
-			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > bound_names > every:0~357c1e",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > load_keys > name_at",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
 			"id": "packages/content/src/markdown/highlight.ts > PLAIN_TEXT > tokenize",
 			"reason": "makes the plain-text language's tokenizer, once per highlighter, constant work; run by packages/content/test/markdown.test.ts"
 		},
@@ -11423,142 +11659,6 @@
 		{
 			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > plain",
 			"reason": "reads the started highlighter's language table, a private field of a live highlighter (not cloneable); one alias walk per fence, constant work; proven in packages/content/test/markdown.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/router-css.ts > lazy_router_css_edits > filter:0~31027e",
-			"reason": "build time, once per router module: picks the lazy router pages this module imports; proven in packages/compiler/test/router-css-lazy.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/router-css.ts > lazy_router_css_edits > find:0~a04831",
-			"reason": "build time, once per dynamic import of a router module: matches the import's literal specifier to a lazy page; proven in packages/compiler/test/router-css-lazy.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/router-css.ts > router_css_files > map:0~202423",
-			"reason": "build time, once per build: names each lazy page's file for the router CSS list; proven in packages/compiler/test/router-css-lazy.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/router-css.ts > router_css_roots > sort:0~892a2e",
-			"reason": "build time, once per build: orders the lazy router pages by importer then specifier, so output is deterministic; runs only with two or more lazy pages (packages/compiler/test/router-css-lazy.test.ts)"
-		},
-		{
-			"id": "packages/compiler/src/scan-facts.ts > ScanFacts > fold:1~edf343 > map:0~634c3d",
-			"reason": "dev and build scan, once per file with lazy page imports: the module-lazy-specs query's entry; proven in packages/compiler/test/scan-facts.test.ts"
-		},
-		{
-			"id": "packages/core/src/router-css.ts > lazy_router_css",
-			"reason": "server, once per lazy router page load: wraps the page's import() promise; the import is a real module load, which a measuring window cannot clone; proven in packages/router/e2e/router-css.spec.ts"
-		},
-		{
-			"id": "packages/core/src/router-css.ts > lazy_router_css > then:0~7179ef",
-			"reason": "server, once per lazy router page load: registers the loaded page's CSS; runs on a loaded module, not replayable; proven in packages/router/e2e/router-css.spec.ts"
-		},
-		{
-			"id": "packages/core/src/router-css.ts > lazy_router_css > then:0~7179ef > register_router_css:1~9a872f",
-			"reason": "server, once per render of a lazily loaded router page: reads the page's CSS entries by key; proven in packages/router/e2e/router-css.spec.ts"
-		},
-		{
-			"id": "packages/core/src/router-css.ts > router_css_unkeyed",
-			"reason": "dev and rules builds only, once per check: reads the module-level key registry (hidden state by design: the registry is the page's one router CSS table); proven in packages/core/test/component-css-head-once.test.ts"
-		},
-		{
-			"id": "packages/core/src/portable-form.ts > to_portable",
-			"reason": "the one property read the walk did inline before; with_portable_forms's own measure counts it"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81",
-			"reason": "hands the markup extensions to the server-marks plugin, once per module transform: one flatMap of the configured markup list, measured with the plugin in packages/compiler/bench/server-marks.bench.ts"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > server_marks_plugin:0~0d1b81 > flatMap:0~f1f41f",
-			"reason": "reads one markup entry's extensions, constant work; the list it builds is measured in packages/compiler/bench/server-marks.bench.ts"
-		},
-		{
-			"id": "packages/core/src/callback-refused.ts > callback_refused",
-			"reason": "builds one coded error, once per refused callback, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/callback-refused.ts > refused_key",
-			"reason": "only after a callback is refused, to name the key that holds it: one probe per key on a failure path that calls nothing; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/callback-refused.ts > refused_at",
-			"reason": "only after a refusal, to place it at the island's prop or the <Provide>'s key: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/callback-refused.ts > store_refused",
-			"reason": "builds one coded error, once per refused store, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/context-bridge.ts > serialize_context > place_refusal:3~06ed84",
-			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/context-bridge.ts > serialize_context > place_refusal:4~76d30e",
-			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/callback-refused.ts > is_refusal",
-			"reason": "one set lookup of an error code, only after something threw; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/callback-refused.ts > place_refusal",
-			"reason": "only after a refusal: re-probes the keys once to place it; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/props-wire.ts > stringify_props > place_refusal:3~0f6d73",
-			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/props-wire.ts > stringify_props > place_refusal:4~1835ea",
-			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/region-props.ts > region_refusal",
-			"reason": "only after a region prop is refused, to name the region and prop; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/region-props.ts > region_refusal > place_refusal:3~0f6d73",
-			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/region-props.ts > region_refusal > place_refusal:4~1835ea",
-			"reason": "only on the failure path, after a refusal: one probe or one coded error, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/transport.ts > ogygiaServerTransport > [computed] > encode",
-			"reason": "one try around the browser transport's encode, per value Kit hands it; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/store-transport.ts > store_methods",
-			"reason": "walks one store's own and prototype keys, only for a store with no factory tag; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/callback-refused.ts > refused_within",
-			"reason": "only after a refusal in Kit's transport: one coded error built, constant work; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/context-bridge.ts > left_behind",
-			"reason": "once per setContext key the server left behind, as an island's context is collected: one Proxy built; proven in packages/core/test/browser/context-refused-key.test.ts"
-		},
-		{
-			"id": "packages/core/src/context-bridge.ts > left_behind > fail",
-			"reason": "only when an island uses a key the server left behind: one coded error thrown; proven in packages/core/test/browser/context-refused-key.test.ts"
-		},
-		{
-			"id": "packages/datashake/src/analysis.ts > declared_names > flatMap:0~d317e0",
-			"reason": "one name list per declarator of a top-level variable declaration in a helper's module, a handful per declaration; proven in packages/datashake/test/page-keys-summaries.test.ts"
-		},
-		{
-			"id": "packages/datashake/src/analysis.ts > type_only > every:0~9da3c4",
-			"reason": "one check per statement of a namespace body in a helper's module, run only for a namespace; proven in packages/datashake/test/page-keys-summaries.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/left-behind.ts > say_left_behind",
-			"reason": "once per refused setContext key on the server: one cache lookup and, the first time, one console line; proven in packages/core/test/plain-function-prop.test.ts"
-		},
-		{
-			"id": "packages/core/src/region-server.browser.ts > say_left_behind",
-			"reason": "the browser's stand-in: does nothing, and the browser never leaves a context key behind"
 		},
 		{
 			"id": "packages/devtools/src/messages/build.ts > DEVTOOLS_BUILD_WARNINGS > devtools_module_map_left_out > details",
@@ -11661,23 +11761,23 @@
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > delete",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > delete",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > get",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > get",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > getAll",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > getAll",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > serialize",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > serialize",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > set",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > set",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
@@ -11906,7 +12006,11 @@
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > claim",
-			"reason": "browser only (a live head and its links): one pass over the head's children per island file loaded and per read of the page's head while a listed URL waits, claiming the unowned listed ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-watch.test.ts run it in three engines (#3068)"
+			"reason": "browser only (a live head and its regions): gathers the URLs the files of the regions on the page list, once per read of the page's head, and hands them to #claim; packages/core/test/browser/region-sheets-claim.test.ts and nav-code-sheet-kept.test.ts run it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #claim",
+			"reason": "browser only (a live head and its links): one pass over the head's children per island file loaded and per read of the page's head, claiming the unowned listed ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-claim.test.ts run it in three engines (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > listed_sheets",
@@ -15389,8 +15493,8 @@
 			"reason": "runs only on an evict the backend refused or did not finish in time (its input is the store itself, which does not clone); bounded by VARY_DOUBTS_MAX: one map write, and past the cap one sweep of at most VARY_DOUBTS_MAX entries as the oldest folds into the store-wide doubt; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
 		},
 		{
-			"id": "packages/core/src/server/vary-store.ts > Store > #evict > catch:0~7179ca",
-			"reason": "a refused backend evict: records a doubt (see Store > #doubt) and rethrows, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
+			"id": "packages/core/src/server/vary-store.ts > Store > #evict > catch:0~f88e94",
+			"reason": "a refused backend evict: keeps its error and answers STALE, so the evict records a doubt (see Store > #doubt) and is still told, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
 		},
 		{
 			"id": "packages/core/src/server/vary-store.ts > Store > #evict > timeout:0~061b33",

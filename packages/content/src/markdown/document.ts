@@ -14,7 +14,8 @@ const EXPLICIT_ID = /^\{#([A-Za-z0-9_:-]+)\}$/;
 const WS_G = /\s+/g;
 const BRACE_OPEN_G = /\{/g;
 const BRACE_CLOSE_G = /\}/g;
-const AMP_G = /&/g;
+// @why a character reference the author wrote, such as `&amp;` or `&#169;`, shows as its character in HTML, so only a bare `&` is escaped (test: test/markdown-overrides.test.ts › an entity written in an alt or a title shows as its character on)
+const LOOSE_AMP_G = /&(?!#\d{1,7};|#[xX][\da-fA-F]{1,6};|[A-Za-z][A-Za-z\d]{1,31};)/g;
 const LT_G = /</g;
 const PERMALINK_LABEL = `og-permalink-${random.uuid()}-`;
 const PERMALINK_LABEL_G = new RegExp(` aria-label="${PERMALINK_LABEL}(\\d+)"`, 'g');
@@ -42,8 +43,8 @@ export function as_html_tag(markup: string): string {
 	return `{@html \`${markup.replace(TEMPLATE_SPECIAL_G, '\\$&')}\`}`;
 }
 
-function escape_markup(text: string): string {
-	return text.replace(AMP_G, '&amp;').replace(LT_G, '&lt;');
+function inert_text(text: string): string {
+	return escape_braces(text.replace(LOOSE_AMP_G, '&amp;').replace(LT_G, '&lt;'));
 }
 
 /** A code block's id hash (core's `fnv1a32`, base36). The code chrome's client fallback matches
@@ -127,8 +128,6 @@ function tag_of(node: NodeView, depth: number | undefined): string | null {
 
 type Attributes = Record<string, string | boolean>;
 
-const URL_ATTRIBUTES: ReadonlySet<string> = new Set(['href', 'src']);
-
 function as_html(node: NodeView, tag: string, attributes: Attributes): void {
 	for (const k of Object.keys(node.attrs)) delete node.attrs[k];
 	node.type = 'html';
@@ -139,16 +138,21 @@ function as_html(node: NodeView, tag: string, attributes: Attributes): void {
 function slot(node: NodeView, tag: string, alt: string | null): void {
 	const attributes: Attributes = { tag };
 	for (const [k, v] of Object.entries(node.attrs)) {
-		if (typeof v === 'string' && k !== 'tag' && k !== 'attributes')
-			attributes[k] = URL_ATTRIBUTES.has(k) ? escape_braces(escape_markup(v)) : escape_markup(v);
+		if (typeof v === 'string' && k !== 'tag' && k !== 'attributes') attributes[k] = inert_text(v);
 	}
 	const code = node.type === 'code_span' ? node.text_content : null;
 	if (alt !== null) {
-		attributes.alt = escape_braces(escape_markup(alt));
+		attributes.alt = inert_text(alt);
 		while (node.first_child) node.first_child.remove();
 	}
 	as_html(node, SLOT_TAG, attributes);
 	if (code !== null) node.append('text', code);
+}
+
+// @why mdsvex writes a title as written, and Svelte runs a `{…}` in an attribute (test: test/markdown-overrides.test.ts › braces in a title run nothing on)
+function inert_title(node: NodeView): void {
+	const title = node.attrs.title;
+	if (typeof title === 'string') node.attrs.title = escape_braces(title);
 }
 
 function trim_end(node: NodeView, ctx: PluginContext): void {
@@ -223,7 +227,7 @@ export function document_plugin(
 			}
 			while (c.first_child) c.first_child.remove();
 			c.type = 'emphasis';
-			c.append('text', escape_braces(escape_markup(text)));
+			c.append('text', inert_text(text));
 		}
 	};
 
@@ -337,6 +341,7 @@ export function document_plugin(
 			parse(node, ctx) {
 				return () => {
 					if (node.pending) return;
+					inert_title(node);
 					later.push(() => {
 						const url = node.attrs.href;
 						if (typeof url === 'string' && EXTERNAL_URL.test(url)) node.attrs.rel = 'nofollow';
@@ -356,6 +361,7 @@ export function document_plugin(
 		},
 		image: {
 			parse: (node, ctx) => () => {
+				inert_title(node);
 				overridden(node, alt_text(node, ctx));
 				keep_alt(node);
 			}

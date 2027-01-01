@@ -379,6 +379,12 @@ export function order_of(
 /** a move worth naming: 2 ms and a fifth of the row (one render per side, so small moves are noise) */
 const drill_moved = (a: number, b: number) => Math.abs(b - a) >= Math.max(2, 0.2 * Math.max(a, b));
 
+/** The key a drill delta row is listed under, `i` its place in the list: one per row, whatever
+ *  its labels hold. */
+export function drill_row_key(path: readonly string[], i: number): string {
+	return encode_parts([...path, String(i)]);
+}
+
 /**
  * THE DRILL-DOWNS SIDE BY SIDE: every row of one render's tree matched by its place (phase › load
  * file › who › line), and the rows that moved — only the DEEPEST of a chain: a row whose moved

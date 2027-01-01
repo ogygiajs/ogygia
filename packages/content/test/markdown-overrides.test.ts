@@ -3,6 +3,7 @@ import { compile } from 'svelte/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { compiled } from './_compile.ts';
+import { render_markdown } from '../src/markdown/render-md.ts';
 
 let n = 0;
 const render = async (src: string, tags?: string[]): Promise<string> => {
@@ -119,4 +120,35 @@ describe('a slotted element keeps the URL an author wrote as text', () => {
 		expect(code).not.toMatch(/(href|src)="[^"]*\{/);
 		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
 	});
+});
+
+describe("a link's or image's title and alt are inert text, the same on every path", () => {
+	const paths: [string, (src: string) => Promise<string>][] = [
+		[
+			'a page',
+			(src) => compiled(ogygiaPreprocess(), { content: src, filename: `/x/plain-${n++}.md` })
+		],
+		['a page with overrides', (src) => render(src)],
+		['md()', (src) => render_markdown(null, src)]
+	];
+	for (const [path, out] of paths) {
+		it(`braces in a title run nothing on ${path}`, async () => {
+			const code = await out('[x](/f "t {y}") ![i](/i.png "u {z}")');
+			expect(code).toContain('title="t &#123;y&#125;"');
+			expect(code).toContain('title="u &#123;z&#125;"');
+			expect(code).not.toMatch(/title="[^"]*\{/);
+		});
+
+		it(`an entity written in an alt or a title shows as its character on ${path}`, async () => {
+			const code = await out('![a &copy; b {c}](/i.png "t &copy; &amp; u") [x](/f "v &copy;")');
+			expect(code).toContain('alt="a &copy; b &#123;c&#125;"');
+			expect(code).toContain('title="t &copy; &amp; u"');
+			expect(code).toContain('title="v &copy;"');
+		});
+
+		it(`an entity written in a link URL is escaped once on ${path}`, async () => {
+			const code = await out('[x](/a?b=1&amp;c=2)');
+			expect(code).toContain('href="/a?b=1&amp;c=2"');
+		});
+	}
 });
