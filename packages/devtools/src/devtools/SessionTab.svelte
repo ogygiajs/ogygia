@@ -186,6 +186,9 @@
 
 	// CLIENT → SERVER in one click: a slow request found in the session, profiled on the server
 	let server = $state<Record<string, { busy?: boolean; error?: string; p?: SlimProfile }>>({});
+	const with_profiles = <F extends { url?: string }>(findings: F[]) =>
+		findings.map((f) => [f, f.url ? server[f.url] : undefined] as const);
+	const hot_of = (p: SlimProfile) => p.hot.filter((h) => h.ms >= 1);
 	/** The tab's server profiles (their requests, their waits for a busy profiler): end with the tab. */
 	const owner = scope();
 	async function profile_request(url: string) {
@@ -248,34 +251,41 @@
 	{/if}
 
 	{#if last && !live}
-		{@const r = last.report}
 		<div class="stats">
 			<div>
-				<b>{r.counts.interactions}</b><span
-					>interactions{r.counts.slow ? ` · ${r.counts.slow} slow` : ''}</span
+				<b>{last.report.counts.interactions}</b><span
+					>interactions{last.report.counts.slow ? ` · ${last.report.counts.slow} slow` : ''}</span
 				>
 			</div>
-			<div><b>{ms(r.counts.longtask_ms)}</b><span>{r.counts.longtasks} long tasks</span></div>
-			<div><b>{r.counts.requests}</b><span>requests · {kb(r.counts.request_bytes)}</span></div>
-			<div><b>{r.counts.shifts}</b><span>shifts by themselves</span></div>
-			<div><b>{r.counts.mutations}</b><span>DOM changes</span></div>
-			<div class:bad={r.counts.errors > 0}><b>{r.counts.errors}</b><span>errors</span></div>
+			<div>
+				<b>{ms(last.report.counts.longtask_ms)}</b><span
+					>{last.report.counts.longtasks} long tasks</span
+				>
+			</div>
+			<div>
+				<b>{last.report.counts.requests}</b><span
+					>requests · {kb(last.report.counts.request_bytes)}</span
+				>
+			</div>
+			<div><b>{last.report.counts.shifts}</b><span>shifts by themselves</span></div>
+			<div><b>{last.report.counts.mutations}</b><span>DOM changes</span></div>
+			<div class:bad={last.report.counts.errors > 0}>
+				<b>{last.report.counts.errors}</b><span>errors</span>
+			</div>
 		</div>
 
 		{#if server_note}<p class="fix">{server_note}</p>{/if}
 		{#if server_window}
-			{@const sw = server_window}
-			{@const hot = sw.hot.filter((h) => h.ms >= 1)}
 			<h3>
 				On the server, meanwhile <span class="muted"
-					>{sw.window?.requests?.length ?? 0} requests · the profiler's window</span
+					>{server_window.window?.requests?.length ?? 0} requests · the profiler's window</span
 				>
 			</h3>
 			<div class="srvprof" data-og-session-window>
-				{#if sw.window?.requests?.length}
+				{#if server_window.window?.requests?.length}
 					<table>
 						<tbody>
-							{#each sw.window.requests.slice(0, 8) as q, i (q.path + i)}
+							{#each server_window.window.requests.slice(0, 8) as q, i (q.path + i)}
 								<tr
 									><td class="tgt"
 										>{q.method}
@@ -286,10 +296,10 @@
 						</tbody>
 					</table>
 				{/if}
-				{#if hot.length}
+				{#if hot_of(server_window).length}
 					<p class="muted">the server's hottest code across them (own time):</p>
 					<ul>
-						{#each hot.slice(0, 5) as h, k (k)}<li>
+						{#each hot_of(server_window).slice(0, 5) as h, k (k)}<li>
 								{h.name}
 								<span class="muted"
 									>{h.file ? h.file.slice(h.file.lastIndexOf('/') + 1) : ''}{h.line !== null
@@ -300,10 +310,10 @@
 							</li>{/each}
 					</ul>
 				{/if}
-				{#if sw.network?.calls.length}
+				{#if server_window.network?.calls.length}
 					<p class="muted">outbound calls:</p>
 					<ul>
-						{#each [...sw.network.calls]
+						{#each [...server_window.network.calls]
 							.sort((a, b) => b.wait_ms - a.wait_ms)
 							.slice(0, 4) as c, k (k)}<li>
 								{c.method}
@@ -312,13 +322,16 @@
 							</li>{/each}
 					</ul>
 				{/if}
-				{#each sw.findings.filter((x) => x.severity !== 'info').slice(0, 3) as x, k (k)}<p
-						class="fix"
-					>
+				{#each server_window.findings
+					.filter((x) => x.severity !== 'info')
+					.slice(0, 3) as x, k (k)}<p class="fix">
 						{x.message}
 					</p>{/each}
-				{#if sw.links}<a class="full" href={sw.links.html} target="_blank" rel="noopener"
-						>full server report ↗</a
+				{#if server_window.links}<a
+						class="full"
+						href={server_window.links.html}
+						target="_blank"
+						rel="noopener">full server report ↗</a
 					>{/if}
 			</div>
 		{/if}
@@ -331,20 +344,22 @@
 						<span class="ll" style:width="{LANE_W}px">{lane.label}</span>
 						<span class="track">
 							{#each lane.items as it, i (i)}
-								{@const x0 = x_of(it.t0, tl.span)}
-								{@const w = Math.max(3, x_of(it.t1, tl.span) - x0)}
 								<i
 									class="it {it.tone}"
 									class:point={it.t1 - it.t0 < 1}
-									style:left="{x0}px"
-									style:width="{w}px"
+									style:left="{x_of(it.t0, tl.span)}px"
+									style:width="{Math.max(3, x_of(it.t1, tl.span) - x_of(it.t0, tl.span))}px"
 									role="presentation"
 									onmouseenter={() => tl_enter(it)}
 									onmouseleave={tl_leave}
 								>
 									{#if it.server}
-										{@const total = Math.max(1, it.t1 - it.t0)}
-										<b class="srvpart" style:width="{Math.min(100, (it.server.ms / total) * 100)}%"
+										<b
+											class="srvpart"
+											style:width="{Math.min(
+												100,
+												(it.server.ms / Math.max(1, it.t1 - it.t0)) * 100
+											)}%"
 											><b
 												class="uppart"
 												style:width="{it.server.ms
@@ -362,10 +377,10 @@
 			</div>
 		{/if}
 
-		<h3>Findings <span class="muted">{r.findings.length || 'none'}</span></h3>
-		{#if r.findings.length}
+		<h3>Findings <span class="muted">{last.report.findings.length || 'none'}</span></h3>
+		{#if last.report.findings.length}
 			<ul class="findings" data-og-session-findings>
-				{#each r.findings as f, i (f.code + i)}
+				{#each with_profiles(last.report.findings) as [f, sv], i (f.code + i)}
 					<li
 						class={f.severity}
 						data-code={f.code}
@@ -383,7 +398,6 @@
 							>
 						{/if}
 						{#if f.url}
-							{@const sv = server[f.url]}
 							<button
 								class="chip srv"
 								data-og-session-profile
@@ -398,17 +412,15 @@
 							</button>
 							{#if sv?.error}<p class="fix">{sv.error}</p>{/if}
 							{#if sv?.p}
-								{@const p = sv.p}
-								{@const hot = p.hot.filter((h) => h.ms >= 1)}
 								<div class="srvprof" data-og-session-server>
 									<p>
-										<b>{ms(p.render_ms)}</b> per render on the server{#if p.forecast && p.forecast.after_ms < p.forecast.now_ms - 1},
-											<b class="ok">{ms(p.forecast.after_ms)}</b> after its fixes{/if}.
+										<b>{ms(sv.p.render_ms)}</b> per render on the server{#if sv.p.forecast && sv.p.forecast.after_ms < sv.p.forecast.now_ms - 1},
+											<b class="ok">{ms(sv.p.forecast.after_ms)}</b> after its fixes{/if}.
 									</p>
-									{#if hot.length}
+									{#if hot_of(sv.p).length}
 										<p class="muted">hottest code:</p>
 										<ul>
-											{#each hot.slice(0, 3) as h, k (k)}<li>
+											{#each hot_of(sv.p).slice(0, 3) as h, k (k)}<li>
 													{h.name}
 													<span class="muted"
 														>{h.file ? h.file.slice(h.file.lastIndexOf('/') + 1) : ''}{h.line !==
@@ -422,10 +434,10 @@
 									{:else}
 										<p class="muted">Almost no CPU: the server spent the time waiting.</p>
 									{/if}
-									{#if p.network?.calls.length}
+									{#if sv.p.network?.calls.length}
 										<p class="muted">waited on:</p>
 										<ul>
-											{#each [...p.network.calls]
+											{#each [...sv.p.network.calls]
 												.sort((a, b) => b.wait_ms - a.wait_ms)
 												.slice(0, 3) as c, k (k)}<li>
 													{c.method}
@@ -434,13 +446,16 @@
 												</li>{/each}
 										</ul>
 									{/if}
-									{#each p.findings.filter((x) => x.severity !== 'info').slice(0, 2) as x, k (k)}<p
-											class="fix"
-										>
+									{#each sv.p.findings
+										.filter((x) => x.severity !== 'info')
+										.slice(0, 2) as x, k (k)}<p class="fix">
 											{x.message}
 										</p>{/each}
-									{#if p.links}<a class="full" href={p.links.html} target="_blank" rel="noopener"
-											>full report ↗</a
+									{#if sv.p.links}<a
+											class="full"
+											href={sv.p.links.html}
+											target="_blank"
+											rel="noopener">full report ↗</a
 										>{/if}
 								</div>
 							{/if}
@@ -452,11 +467,11 @@
 			<p class="muted ok">Nothing in this session looks wrong.</p>
 		{/if}
 
-		{#if r.interactions.length}
+		{#if last.report.interactions.length}
 			<h3>Slowest interactions</h3>
 			<table>
 				<tbody>
-					{#each r.interactions as x (x.i)}
+					{#each last.report.interactions as x (x.i)}
 						<tr
 							onmouseenter={() =>
 								highlighter.show(els_of([{ kind: 'interaction', i: x.i }]), x.target)}
@@ -475,13 +490,13 @@
 			</table>
 		{/if}
 
-		{#if r.requests.length}
+		{#if last.report.requests.length}
 			<h3>
 				Requests <span class="muted">slowest first · the server's own split where it sent one</span>
 			</h3>
 			<table data-og-session-requests>
 				<tbody>
-					{#each r.requests as q, i (q.url + i)}
+					{#each last.report.requests as q, i (q.url + i)}
 						<tr>
 							<td class="tgt" title={q.url}
 								>{q.url}{#if q.status && q.status >= 400}<span class="warnc">
@@ -491,18 +506,25 @@
 							<td class="num">{ms(q.ms)}</td>
 							<td class="split">
 								{#if q.server_ms !== null}
-									{@const w = Math.max(q.ms, q.server_ms, 1)}
 									<span
 										class="bar"
 										title="server {ms(q.server_ms)}{q.net_ms !== null
 											? ` (waiting on calls ${ms(q.net_ms)})`
 											: ''} · network {ms(Math.max(0, q.ms - q.server_ms))}"
 									>
-										<i class="srv" style:width="{((q.server_ms - (q.net_ms ?? 0)) / w) * 100}%"
-										></i>{#if q.net_ms}<i class="up" style:width="{(q.net_ms / w) * 100}%"
+										<i
+											class="srv"
+											style:width="{((q.server_ms - (q.net_ms ?? 0)) /
+												Math.max(q.ms, q.server_ms, 1)) *
+												100}%"
+										></i>{#if q.net_ms}<i
+												class="up"
+												style:width="{(q.net_ms / Math.max(q.ms, q.server_ms, 1)) * 100}%"
 											></i>{/if}<i
 											class="netw"
-											style:width="{(Math.max(0, q.ms - q.server_ms) / w) * 100}%"
+											style:width="{(Math.max(0, q.ms - q.server_ms) /
+												Math.max(q.ms, q.server_ms, 1)) *
+												100}%"
 										></i>
 									</span>
 									<span class="muted">{ms(q.server_ms)} server{q.up ? ` · ${q.up}` : ''}</span>
@@ -514,11 +536,13 @@
 			</table>
 		{/if}
 
-		{#if r.cpu}
-			<h3>Main thread in the session <span class="muted">{ms(r.cpu.busy_ms)} busy</span></h3>
+		{#if last.report.cpu}
+			<h3>
+				Main thread in the session <span class="muted">{ms(last.report.cpu.busy_ms)} busy</span>
+			</h3>
 			<table>
 				<tbody>
-					{#each r.cpu.fns.slice(0, 8) as f, i (f.name + f.file + i)}
+					{#each last.report.cpu.fns.slice(0, 8) as f, i (f.name + f.file + i)}
 						<tr
 							><td>{f.name}</td><td class="tgt"
 								>{f.file ? f.file.slice(f.file.lastIndexOf('/') + 1) : ''}{f.line !== null

@@ -31,8 +31,7 @@
 
 <main class="views">
 	<div class="views-grid">
-		{#each panels as panel, i (i)}
-			{@const Panel = views[panel.kind]}
+		{#each panels.map((panel) => [panel, views[panel.kind]] as const) as [panel, Panel], i (i)}
 			<div class="views-cell">
 				<Panel title={panel.title} rows={panel.rows} />
 				<a class="views-switch" href={flipped(i)} data-sveltekit-reload>

@@ -8,9 +8,6 @@
 /// <reference path="../../core/virtual/constants.d.ts" />
 // oxlint-enable typescript/triple-slash-reference
 
-/** The profiler's path (`devtools({ profiler: { path } })`), defined by the plugin for the dock. */
-declare const __OGYGIA_PROFILER_BASE__: string | undefined;
-
 interface Window {
 	// Dev-only devtools maps the dock fetches from the plugin's `/__ogygia_devtools_meta` middleware.
 	// `names`: island id → component name (tab labels). `bytes`: island id → transitive dev-module
