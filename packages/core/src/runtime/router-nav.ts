@@ -65,6 +65,7 @@ import {
 	L_NOTE_ENTRY_LOCATION,
 	L_PAGE_CLASSES_FOR,
 	L_PAGE_APPLIED,
+	L_NOSCRIPT_READY,
 	L_PARSE_PAGE_DOCUMENT,
 	L_PRIORITY,
 	L_REGIONS_IN_SHADOW,
@@ -699,6 +700,12 @@ export async function navigate(
 
 		const own = nav_link()[L_VOUCH_PAGE_ANSWER](dest, html);
 		if (own === null) return null;
+		const scan = nav_link()[L_NOSCRIPT_READY](own);
+		if (scan)
+			$await(
+				attempt.task(() => scan),
+				null
+			);
 		const doc = nav_link()[L_PARSE_PAGE_DOCUMENT](own);
 		resolve_head_urls(doc.head, dest);
 
@@ -1023,7 +1030,8 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 	let mine = soft.epoch;
 	const was = r?.nav.now;
 
-	const staged = stage<Document | { kept: string } | 'whole' | null>(soft.visit(), {
+	const refresh = soft.visit();
+	const staged = stage<Document | { kept: string } | 'whole' | null>(refresh, {
 		name: 'soft refresh',
 		build: async ({ signal }) => {
 			const fetched = await fetch_page(url.href, signal);
@@ -1033,6 +1041,12 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 			const own = nav_link()[L_VOUCH_PAGE_ANSWER](landed, fetched.html);
 			if (own === null) return 'whole';
 			if (landed.pathname + landed.search !== url.pathname + url.search) return 'whole';
+			const scan = nav_link()[L_NOSCRIPT_READY](own);
+			if (scan)
+				$await(
+					refresh.task(() => scan),
+					null
+				);
 			const doc = nav_link()[L_PARSE_PAGE_DOCUMENT](own);
 			if (kit_meta_of(doc) !== false) {
 				const ok = fetched.status >= 200 && fetched.status < 300;

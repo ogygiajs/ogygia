@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { build_drill, call_group, tag_fills, type DrillNode } from '../src/profiler/drill.ts';
 import { owner_of_stack, type Timeline } from '../src/profiler/timeline.ts';
 import type { LedgerLine } from '../src/profiler/ledger.ts';
-import { drill_deltas, order_of } from '../src/profiler/compare.ts';
+import { drill_deltas, drill_row_key, order_of } from '../src/profiler/compare.ts';
 
 // One render's time as a tree that adds up at every level: phase → who held it → the line.
 
@@ -902,5 +902,16 @@ describe('build_drill', () => {
 		expect(fn.children!.map((c) => c.why)).toEqual([undefined, ['string-build']]);
 		// the untagged tree stays untagged
 		expect(JSON.stringify(root)).not.toContain('why');
+	});
+});
+
+describe('a drill delta row has a key of its own', () => {
+	it('two rows whose labels and places run together still get two keys (#2990)', () => {
+		expect(drill_row_key(['a', 'b1'], 2)).not.toBe(drill_row_key(['a', 'b'], 12));
+		expect(drill_row_key(['a\0b'], 0)).not.toBe(drill_row_key(['a', 'b'], 0));
+		const keys = Array.from({ length: 20 }, (_, i) =>
+			drill_row_key(['load functions', `row ${i % 3}`], i)
+		);
+		expect(new Set(keys).size).toBe(keys.length);
 	});
 });

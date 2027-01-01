@@ -382,7 +382,7 @@ describe('LiveValue', () => {
 		]);
 	});
 
-	it('a baked value is written by the server inside an element marked baked', () => {
+	it('a baked value is written by the server inside an element marked with the value’s address', () => {
 		let html = '';
 		inside(() => {
 			const live = new LiveValue(plan_of({ baked: true }, value, true));
@@ -393,7 +393,7 @@ describe('LiveValue', () => {
 			html = out.join('');
 		});
 		expect(html).toBe(
-			'<ogygia-region style="display:contents" live data-og-baked><b>one</b></ogygia-region>'
+			'<ogygia-region style="display:contents" live data-og-baked="/__ogygia__?id=held-a"><b>one</b></ogygia-region>'
 		);
 	});
 });

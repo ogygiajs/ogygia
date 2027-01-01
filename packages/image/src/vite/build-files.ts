@@ -26,7 +26,8 @@
  * name those files, and a URL the page made absolute (`new URL(src, page.url)`: an `og:image`, a
  * feed) names them at Kit's prerender origin, which the server realm noted. One that cannot be made
  * fails the build (`image_unsettled`); a mark the page changed another way (escaped, encoded), or
- * made absolute with Kit's default origin, does too (`image_mark_left`).
+ * made absolute with Kit's default origin, or in a prerendered redirect's location, does too
+ * (`image_mark_left`).
  *
  * @packageDocumentation
  */
@@ -680,6 +681,16 @@ function renamed_in(bytes: Buffer, renamed: ReadonlyMap<string, string>): Buffer
 	return out;
 }
 
+const KIT_REDIRECT_HEAD = Buffer.from('<script>location.href=');
+const KIT_REDIRECT_REFRESH = Buffer.from('<meta http-equiv="refresh" content="0;url=');
+// @why Kit writes a prerendered redirect as this page and keeps its location in memory, for the adapter (test: test/build-write.test.ts › a prerendered redirect to an image URL fails the build with a code, since Kit's redirect list the adapter reads keeps the mark)
+function is_kit_redirect_page(bytes: Buffer): boolean {
+	return (
+		bytes.subarray(0, KIT_REDIRECT_HEAD.length).equals(KIT_REDIRECT_HEAD) &&
+		bytes.indexOf(KIT_REDIRECT_REFRESH) !== -1
+	);
+}
+
 function unmark(
 	dir: string,
 	mark: string,
@@ -701,6 +712,11 @@ function unmark(
 		const bytes: Buffer = fs.readFileSync(file);
 		let out: Buffer = bytes;
 		if (mark !== '' && bytes.indexOf(label) !== -1) {
+			if (is_kit_redirect_page(bytes))
+				throw new OgygiaError('image_mark_left', {
+					file: name,
+					form: "made it a redirect's location (Kit keeps a prerendered redirect's location in the list the adapter reads, which no plugin can mend: link the image from a page instead, or do not prerender the redirect)"
+				});
 			out = unmarked(bytes, cut, origin, name);
 			if (out.indexOf(label) !== -1)
 				throw new OgygiaError('image_mark_left', { file: name, form: 'escaped or encoded it' });

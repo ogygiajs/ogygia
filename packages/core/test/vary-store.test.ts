@@ -1403,6 +1403,65 @@ describe('an evict the backend did not confirm', () => {
 		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
 		expect(t.store.evicts_running()).toBe(0);
 	});
+
+	it('a GET is not served a stale page whose put was said failed and landed after its take-back’s last evict (#3089)', async () => {
+		const inner = answering();
+		const g = gated(inner.backend);
+		const t = store({ backend: g.backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('stale', reads('a'), []);
+		await flush();
+		tick();
+		await t.store.evict({ resource: RES });
+		// the client gives up on every put (a timeout): it may still be in flight on the server
+		const lost = g.puts.splice(0);
+		for (const p of lost) p.fail(new Error('ETIMEDOUT'));
+		await kept;
+		await flush();
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		expect(t.store.evicts_running()).toBe(0);
+		// the take-back's evicts answered; now the puts land on the server
+		for (const p of lost) await inner.backend.put(p.key, p.entry, p.o);
+		tick();
+		expect(is_hit(await t.get(visit('a')), 'stale')).toBe(false);
+	});
+
+	it('a late answer to a take-back’s first evict does not clear the doubt its second, refused evict left (#3253)', async () => {
+		const inner = memory_backend<string>();
+		const answers: (() => void)[] = [];
+		const mode: { evict: 'ok' | 'late' | 'refuse' } = { evict: 'ok' };
+		const g = gated({
+			...inner,
+			evict: (sel) => {
+				if (mode.evict === 'refuse') return refuse();
+				const done = inner.evict(sel);
+				return mode.evict === 'ok'
+					? done
+					: new Promise((resolve) => answers.push(() => resolve(done)));
+			}
+		});
+		const t = store({ backend: g.backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('stale', reads('a'), []);
+		await flush();
+		tick();
+		await t.store.evict({ resource: RES });
+		// the commit ends with its puts out: the take-back's first evict runs, and its answer is late
+		mode.evict = 'late';
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2 + evict_deadline(false));
+		expect(answers.length).toBe(1);
+		// the puts land after that evict ran; the take-back's second evict is refused
+		mode.evict = 'refuse';
+		for (const p of g.puts.splice(0)) p.go();
+		await kept;
+		await flush();
+		// the first evict's answer comes now: it ran before the puts landed
+		mode.evict = 'ok';
+		for (const answer of answers.splice(0)) answer();
+		await flush();
+		tick();
+		expect(is_hit(await t.get(visit('a')), 'stale')).toBe(false);
+	});
 });
 
 describe('an evict the backend did not confirm, past its first answer', () => {
