@@ -10,7 +10,7 @@
 // Against the built palaestra (/wake-switch).
 // Usage: pnpm exec playwright test replay-ahead
 import type { Page } from '@playwright/test';
-import { test, expect, while_open } from '@ogygia/tooling/e2e';
+import { test, expect, while_open, test_fetch } from '@ogygia/tooling/e2e';
 
 const HOLD_MS = 4000;
 // @why `setSelectionRange` is also in the hydrate chunk, so holding by it holds hydration too; only the replay chunk exports `after_wake` (test: replay-ahead.spec.ts › an early click wakes the island without waiting for the replay half to download)
@@ -23,7 +23,7 @@ async function hold(page: Page, t0: () => number): Promise<{ replay: number | nu
 	await page.route(
 		(url) => url.pathname.endsWith('.js'),
 		while_open(async (route) => {
-			const response = await route.fetch();
+			const response = await test_fetch(route);
 			const body = await response.text();
 			const is_replay = body.includes(REPLAY);
 			if (is_replay && asked.replay === null) asked.replay = t0();

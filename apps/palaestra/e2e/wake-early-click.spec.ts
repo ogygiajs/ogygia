@@ -14,7 +14,7 @@
 // island), and many runs, each in a fresh browser context: a race can pass by chance in one.
 // Usage: pnpm exec playwright test wake-early-click
 import type { Browser, Page } from '@playwright/test';
-import { test, check, expect, while_open } from '@ogygia/tooling/e2e';
+import { test, check, expect, while_open, test_fetch } from '@ogygia/tooling/e2e';
 import { needs_cdp } from '@ogygia/tooling/e2e/browsers.ts';
 
 const RUNS = 10;
@@ -191,7 +191,7 @@ test('an early click acts before the next click, even when the replay half comes
 	await page.route(
 		(url) => url.pathname.endsWith('.js'),
 		while_open(async (route) => {
-			const response = await route.fetch();
+			const response = await test_fetch(route);
 			const body = await response.text();
 			if (body.includes(REPLAY)) {
 				replay_held = true;

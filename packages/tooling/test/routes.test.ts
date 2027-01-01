@@ -93,7 +93,7 @@ describe('test_fetch', () => {
 it("no e2e code reads the server through route.fetch itself: each read is test_fetch's, which a reset connection does not fail (#2929)", () => {
 	const files = execFileSync(
 		'git',
-		['ls-files', 'apps/*/e2e/*.ts', 'packages/*/e2e/*.ts', 'packages/*/e2e/**/*.spec.ts'],
+		['ls-files', ':(glob)apps/*/e2e/**/*.ts', ':(glob)packages/*/e2e/**/*.ts'],
 		{ cwd: REPO, encoding: 'utf8' }
 	)
 		.split('\n')
