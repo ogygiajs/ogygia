@@ -15,15 +15,12 @@ import { plainFlights, STALE } from '@ogygia/machine';
 import { code_url, import_code } from './code-origins.ts';
 import { env_home, env_store, type FetchedEnv } from './kit-env.ts';
 
-/** This app's home: the folder above the runtime's own file (null in dev). */
 const OWN = env_home(import.meta.url);
 
 function own_url(): string {
 	return new URL(kit_env_url, location.origin).href;
 }
 
-/** Whether `home` is this document's own app: no home (dev), the runtime's own, or the folder its
- *  Kit serves `env.js` from. */
 function is_own(home: string): boolean {
 	return home === '' || home === OWN || `${home}/env.js` === own_url();
 }
@@ -54,8 +51,7 @@ async function load(home: string): Promise<FetchedEnv> {
 	return fetched;
 }
 
-/** One load of each app's env.js for the document, kept once it settled (a failed one too: Kit's
- *  module reads an empty env then, and says why). */
+// @why a failed env.js is kept as settled too: Kit's patched module then reads an empty env and says why, and no load is asked again (test: test/browser/kit-env-needs.test.ts › an env.js that does not load: the wait still settles, and the island reads an empty env and says kit_env_missing (unfetched))
 const loads = plainFlights({
 	name: 'kit env',
 	run: (home: string) => load(home),
