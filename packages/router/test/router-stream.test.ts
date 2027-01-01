@@ -230,4 +230,14 @@ describe('who owns a late slot’s work (#2972)', () => {
 		owners.placed('r1"', '<p>new</p>');
 		expect(r2.closed).toBe(false);
 	});
+
+	it('an og-late-slot with no slot id does not end the scope of the slot that holds it', () => {
+		const owners = new SlotOwners(
+			scope(),
+			'<og-late-slot data-og-slot="pg"><og-late-slot>…</og-late-slot><og-late-slot data-og-slot="r0">…</og-late-slot></og-late-slot>'
+		);
+		const r0 = owners.owner('r0');
+		owners.placed('pg', '<p>next</p>');
+		expect(r0.closed).toBe(true);
+	});
 });
