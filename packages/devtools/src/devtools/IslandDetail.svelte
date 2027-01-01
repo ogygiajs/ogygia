@@ -181,6 +181,10 @@
 		};
 	});
 
+	const browser_row = $derived(model.browser?.row ?? null);
+	const session = $derived(model.session);
+	const server = $derived(model.server);
+
 	// scroll to it AND mark it for a moment: an island already on screen gave no sign at all
 	const owner = scope();
 	onDestroy(() => owner.close());
@@ -230,28 +234,29 @@
 	{#if model.browser}
 		<div class="sec">in the browser <span class="secn">— measured on this visit</span></div>
 		<div class="rows" data-og-detail-browser>
-			{#if model.browser.row}
-				{@const r = model.browser.row}
+			{#if browser_row}
 				<div class="row">
-					<span class="rk">module load</span><span class="v">{r.load_ms} ms</span>
+					<span class="rk">module load</span><span class="v">{browser_row.load_ms} ms</span>
 				</div>
-				{#if r.queue_ms !== null}<div class="row">
-						<span class="rk">waited for its turn</span><span class="v">{r.queue_ms} ms</span>
+				{#if browser_row.queue_ms !== null}<div class="row">
+						<span class="rk">waited for its turn</span><span class="v"
+							>{browser_row.queue_ms} ms</span
+						>
 					</div>{/if}
 				<div class="row">
 					<span class="rk">hydrate step</span><span class="v"
-						>{r.hydrate_ms} ms{#if r.longtask_ms}<span class="muted">
-								· {r.longtask_ms} ms in long tasks</span
+						>{browser_row.hydrate_ms} ms{#if browser_row.longtask_ms}<span class="muted">
+								· {browser_row.longtask_ms} ms in long tasks</span
 							>{/if}</span
 					>
 				</div>
 				<div class="row">
 					<span class="rk">awake at</span><span class="v"
-						>{Math.round(r.done)} ms<span class="muted"> after navigation</span></span
+						>{Math.round(browser_row.done)} ms<span class="muted"> after navigation</span></span
 					>
 				</div>
-				{#if r.shift}<div class="row">
-						<span class="rk">layout shift</span><span class="v">{r.shift}</span>
+				{#if browser_row.shift}<div class="row">
+						<span class="rk">layout shift</span><span class="v">{browser_row.shift}</span>
 					</div>{/if}
 			{/if}
 			{#each model.browser.findings as f, i (f.code + i)}
@@ -260,20 +265,19 @@
 		</div>
 	{/if}
 
-	{#if model.session}
-		{@const ss = model.session}
+	{#if session}
 		<div class="sec">
 			in the last session <span class="secn">— what using it did (Record tab)</span>
 		</div>
 		<div class="rows" data-og-detail-session>
 			<div class="row">
 				<span class="rk">clicks</span><span class="v"
-					>{ss.clicks}{#if ss.mutations}<span class="muted">
-							· {ss.mutations} DOM changes</span
+					>{session.clicks}{#if session.mutations}<span class="muted">
+							· {session.mutations} DOM changes</span
 						>{/if}</span
 				>
 			</div>
-			{#each ss.slow as x, i (i)}
+			{#each session.slow as x, i (i)}
 				<div class="row">
 					<span class="rk">slow interaction</span><span class="v"
 						>{Math.round(x.duration)} ms<span class="muted">
@@ -282,7 +286,7 @@
 					>
 				</div>
 			{/each}
-			{#each ss.requests.slice(0, 5) as q, i (q.url + i)}
+			{#each session.requests.slice(0, 5) as q, i (q.url + i)}
 				<div class="row">
 					<span class="rk">asked the server</span>
 					<span class="v"
@@ -301,11 +305,10 @@
 		</div>
 	{/if}
 
-	{#if model.server}
-		{@const s = model.server.row}
+	{#if server}
 		<div class="sec">
 			on the server <span class="secn"
-				>— last profile, {new Date(model.server.at).toLocaleTimeString()}{model.server.same
+				>— last profile, {new Date(server.at).toLocaleTimeString()}{server.same
 					? ''
 					: ' (same island, other props)'}</span
 			>
@@ -313,35 +316,35 @@
 		<div class="rows" data-og-detail-server>
 			<div class="row">
 				<span class="rk">render</span><span class="v"
-					>{s.ssr_ms !== null ? s.ssr_ms + ' ms' : 'not measured'}</span
+					>{server.row.ssr_ms !== null ? server.row.ssr_ms + ' ms' : 'not measured'}</span
 				>
 			</div>
-			{#if s.props_bytes !== null}<div class="row">
+			{#if server.row.props_bytes !== null}<div class="row">
 					<span class="rk">props</span><span class="v"
-						>{kb(s.props_bytes)}{#if s.culprit}<span class="muted">
-								· not plain JSON: {s.culprit}</span
+						>{kb(server.row.props_bytes)}{#if server.row.culprit}<span class="muted">
+								· not plain JSON: {server.row.culprit}</span
 							>{/if}</span
 					>
 				</div>{/if}
-			{#if s.seed_refs}<div class="row">
-					<span class="rk">seed references</span><span class="v">{s.seed_refs}</span>
+			{#if server.row.seed_refs}<div class="row">
+					<span class="rk">seed references</span><span class="v">{server.row.seed_refs}</span>
 				</div>{/if}
-			{#if s.client_p50_ms !== null}<div class="row">
+			{#if server.row.client_p50_ms !== null}<div class="row">
 					<span class="rk">hydrate, median in browsers</span><span class="v"
-						>{s.client_p50_ms} ms{#if s.recovered}<span class="muted">
-								· recovered {s.recovered}×</span
+						>{server.row.client_p50_ms} ms{#if server.row.recovered}<span class="muted">
+								· recovered {server.row.recovered}×</span
 							>{/if}</span
 					>
 				</div>{/if}
-			{#if s.hazard && !model.t?.hazards?.length}
+			{#if server.row.hazard && !model.t?.hazards?.length}
 				<!-- a build has no dev-server walk: the profiler's reading of its sources says it -->
 				<div class="row" data-og-detail-hazard>
 					<span class="rk">browser-only</span><span class="v"
-						>{s.hazard.file.split('/').pop()}:{s.hazard.line}
+						>{server.row.hazard.file.split('/').pop()}:{server.row.hazard.line}
 						<span class="muted"
-							>· {s.hazard.kind === 'await'
+							>· {server.row.hazard.kind === 'await'
 								? 'awaits at the top of its script'
-								: `reads ${s.hazard.reads ?? 'a browser-only value'} ${s.hazard.guard ? 'in a guard' : 'while rendering'}`}</span
+								: `reads ${server.row.hazard.reads ?? 'a browser-only value'} ${server.row.hazard.guard ? 'in a guard' : 'while rendering'}`}</span
 						></span
 					>
 				</div>
@@ -420,15 +423,14 @@
 			{#if model.t.hazards?.length}
 				<!-- its lines that draw differently in the browser (the dev server read its sources): a
 				     value only the browser has, read while rendering; an await at the top of its script -->
-				{@const h = model.t.hazards[0]}
 				<div class="row" data-og-detail-hazard>
 					<span class="rk">browser-only</span><span class="v"
-						>{h.file.split('/').pop()}:{h.line}
+						>{model.t.hazards[0].file.split('/').pop()}:{model.t.hazards[0].line}
 						<span class="muted"
-							>· {h.kind === 'await'
+							>· {model.t.hazards[0].kind === 'await'
 								? 'awaits at the top of its script'
-								: `reads ${h.reads ?? 'a browser-only value'} while rendering`}{model.t.hazards
-								.length > 1
+								: `reads ${model.t.hazards[0].reads ?? 'a browser-only value'} while rendering`}{model
+								.t.hazards.length > 1
 								? ` · ${model.t.hazards.length - 1} more`
 								: ''}</span
 						></span

@@ -17,7 +17,7 @@
 	import { hole_segments, HOLE_SEG_LABEL } from '@ogygia/insights';
 	import { cache_findings, probe_cache, type CacheProbe } from './cache-headers.ts';
 	import type { StylesReport } from './styles.ts';
-	import type { PageInput, RatedVital } from '@ogygia/insights';
+	import type { IslandRow, PageInput, RatedVital } from '@ogygia/insights';
 
 	interface Props {
 		tick?: number;
@@ -124,6 +124,8 @@
 	// a hole's bar, cut where the browser and the server timed it (the profiler's One clock cuts it
 	// the same way: hole-segments.ts)
 	const hole_segs = hole_segments;
+	const turn_at = (r: IslandRow): number =>
+		r.queue_ms === null ? r.t0 + r.load_ms : r.t0 + r.load_ms + r.queue_ms;
 	const SEG_TITLE = HOLE_SEG_LABEL;
 
 	const kb = (n: number) => {
@@ -250,15 +252,15 @@
 		</div>
 
 		{#if view.since && (view.since.fixed.length || view.since.added.length || view.since.moved.length || view.since.note)}
-			{@const s = view.since}
 			<!-- the dev loop: changed the code, reloaded — what changed on this page -->
 			<div class="since" data-og-page-since>
-				<b>Since your last load</b> <span class="muted">({ms(s.ago_ms)} ago)</span>
-				{#if s.fixed.length}<p class="good">fixed: {s.fixed.join(' · ')}</p>{/if}
-				{#if s.added.length}<p class="bad">new: {s.added.join(' · ')}</p>{/if}
-				{#if s.moved.length}
+				<b>Since your last load</b> <span class="muted">({ms(view.since.ago_ms)} ago)</span>
+				{#if view.since.fixed.length}<p class="good">fixed: {view.since.fixed.join(' · ')}</p>{/if}
+				{#if view.since.added.length}<p class="bad">new: {view.since.added.join(' · ')}</p>{/if}
+				{#if view.since.moved.length}
 					<p>
-						{#each s.moved as m, i (m.what)}{i ? ' · ' : ''}<span class={m.better ? 'good' : 'bad'}
+						{#each view.since.moved as m, i (m.what)}{i ? ' · ' : ''}<span
+								class={m.better ? 'good' : 'bad'}
 								>{m.what}
 								{m.unit ? ms(m.a) : m.a} → {m.unit ? ms(m.b) : m.b}{#if m.part}<span
 										class="muted"
@@ -268,7 +270,7 @@
 							>{/each}
 					</p>
 				{/if}
-				{#if s.note}<p class="muted" data-og-page-since-note>{s.note}</p>{/if}
+				{#if view.since.note}<p class="muted" data-og-page-since-note>{view.since.note}</p>{/if}
 			</div>
 		{/if}
 
@@ -390,7 +392,6 @@
 			</div>
 			<div class="wf">
 				{#each view.report.rows as r (r.fp)}
-					{@const lo = r.queue_ms === null ? r.t0 + r.load_ms : r.t0 + r.load_ms + r.queue_ms}
 					<div
 						class="row"
 						class:bad={r.recovered || r.changed || r.early_ms !== null || r.shift >= 0.01}
@@ -418,12 +419,12 @@
 							{#if r.queue_ms !== null}<i
 									class="seg queue"
 									style:left="{axis.x(r.t0 + r.load_ms)}px"
-									style:width="{Math.max(0, axis.x(lo) - axis.x(r.t0 + r.load_ms))}px"
+									style:width="{Math.max(0, axis.x(turn_at(r)) - axis.x(r.t0 + r.load_ms))}px"
 								></i>{/if}
 							<i
 								class="seg hyd"
-								style:left="{axis.x(lo)}px"
-								style:width="{Math.max(2, axis.x(r.done) - axis.x(lo))}px"
+								style:left="{axis.x(turn_at(r))}px"
+								style:width="{Math.max(2, axis.x(r.done) - axis.x(turn_at(r)))}px"
 							></i>
 						</span>
 						<span
@@ -505,7 +506,6 @@
 					</div>
 				{/each}
 				{#each view.holes ?? [] as h, i (h.endpoint ?? i)}
-					{@const segs = hole_segs(h)}
 					<div
 						class="row"
 						class:bad={!h.below_fold && h.wait_ms >= 1000}
@@ -523,7 +523,7 @@
 									style:left="{axis.x(l.t)}px"
 									style:background={l.c}
 								></i>{/each}
-							{#each segs as s (s.k)}<i
+							{#each hole_segs(h) as s (s.k)}<i
 									class="seg h-{s.k}"
 									title="{SEG_TITLE[s.k]}: {ms(s.b - s.a)}"
 									style:left="{axis.x(s.a)}px"

@@ -9,6 +9,7 @@
 	// the header's Docs popup, not here (svelte.dev's model) — the sidebar is one topic's tree.
 	const path = $derived(decodeURIComponent(page.url.pathname));
 	const topic = $derived(topicFromPath(path));
+	const is_current = (item: NavLeaf) => path === decodeURIComponent(item.href);
 	const groups = $derived(
 		(await nav(topic === 'svelte' ? '' : `${topic}/`))
 			.filter((n): n is NavGroup => n.kind === 'group')
@@ -26,9 +27,8 @@
 				<h3>{group.label}</h3>
 				<ul class="pages">
 					{#each group.items as item (item.href)}
-						{@const current = path === decodeURIComponent(item.href)}
-						<li class="page-item" class:current>
-							<a class="page" href={item.href} aria-current={current ? 'page' : undefined}
+						<li class="page-item" class:current={is_current(item)}>
+							<a class="page" href={item.href} aria-current={is_current(item) ? 'page' : undefined}
 								>{item.title}</a
 							>
 						</li>
