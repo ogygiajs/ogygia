@@ -7821,6 +7821,10 @@
 			"reason": "build only, on a prerendered remoteImage() with no image({ remote }): builds one error; test/build-write.test.ts runs it"
 		},
 		{
+			"id": "packages/image/src/vite/build-files.ts > is_kit_redirect_page",
+			"reason": "build end, once per prerendered file that holds the mark: a prefix compare and one search for a short needle; test/build-write.test.ts runs it"
+		},
+		{
 			"id": "packages/image/src/vite/build-files.ts > remote_made",
 			"reason": "build only, network and sharp bound: one remote fetch and one encode per prerendered remote file; test/build-write.test.ts runs it"
 		},
