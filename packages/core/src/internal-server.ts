@@ -59,7 +59,7 @@ export * from './wire-markup.ts';
 /** The empty-region style a head (or a fragment holding regions) carries. */
 export { EMPTY_REGION_STYLE_TAG } from './empty-region-style.ts';
 /** Notes an inline style the page writes, so its hash joins the page's CSP. */
-export { note_inline_style } from './server/inline-styles.ts';
+export { note_inline_style, seal_inline_styles } from './server/inline-styles.ts';
 /** A federation peer answers a request with a fragment of its page: its kind is `fragment`. */
 export { note_fragment } from './server/view.ts';
 /** The vary store's in-memory backend (the peer-doc cache's). */
