@@ -188,6 +188,17 @@ A page can be rendering when you evict it, and that render may have read the con
 
 Clearing takes the page out of the store and purges it at every CDN edge you configured, and the next request renders it again and stores the new version.
 
+### Known limit: other servers, while a render is taken back {#take-back-limit}
+
+A render that read the content from before the publish may already have sent its page to the backend. When postrender can't prove that write didn't land (the backend timed out or the connection dropped), it takes the page back out: it evicts the page, waits for the write to settle, and evicts it again.
+
+The server doing this never serves that page in the meantime. Another server sharing the same backend doesn't know a take-back is running, so:
+
+- if the write lands before the take-back's last evict, another server can serve the page from before the publish until that evict lands;
+- if the backend reported the write as failed and it lands after the take-back, another server can serve that page until its TTL ends.
+
+Postrender doesn't fence writes at the backend, so this isn't prevented. Both need a write that fails or stalls during a publish. If a page must never be served stale after a publish, give it a short `ttl`, or call `store.evict()` for it again once the publish has settled.
+
 ## Deploys {#deploy}
 
 A new release ships new hashed assets, and the old ones may be gone. A page stored by the old build would point at files that no longer exist.
