@@ -1069,6 +1069,10 @@
 			"reason": "reads the two loops' states into one note: a profiler instance (not cloneable), constant work; proven in packages/devtools/test/profiler-background-refused.test.ts"
 		},
 		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #secure",
+			"reason": "a few string compares on the request URL per profiler cookie write, constant work; a private method of a live class (not replayable); test/profiler-cookie-secure.test.ts runs it"
+		},
+		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #refused",
 			"reason": "moves a loop to refused and says it once: a machine and a message (not replayable), constant work; proven in packages/devtools/test/profiler-background-refused.test.ts"
 		},
