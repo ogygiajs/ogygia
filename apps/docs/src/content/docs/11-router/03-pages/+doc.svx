@@ -1,15 +1,15 @@
 ---
 title: Pages and layouts
-summary: page() pairs a Svelte component with what a +page.server.ts would hold, and layout() wraps a group of routes in a shared component, load and error page. A router page renders as a csr = false ogygia document, with islands, regions and $app/state working as on any ogygia page.
+summary: page() pairs a Svelte component with the server logic a +page.server.ts would hold, and layout() wraps a group of routes in a shared component, load, and error page. Router pages render as csr = false ogygia documents where islands, regions, and $app/state work normally.
 related:
   - router/loads
   - router/errors
   - regions/client-islands
 ---
 
-In Kit, a page is two or three files side by side, and a layout is a file in a parent folder. In a table, each is one call. A page is a component plus its server side: `page(Component, server)` takes the component first and, second, an object shaped like a `+page.server.ts`: its `load`, its `actions`, and a few options. When there's nothing to declare, write `page(Home)`.
+In SvelteKit, a page spans two or three sibling files and a layout lives in a parent folder. In a route table, each is a single function call. `page(Component, server)` pairs a component with an optional object shaped like a `+page.server.ts`: its `load`, `actions`, and route options. When a page needs no server logic, write `page(Home)`.
 
-A layout wraps a group of routes. `layout(name, Component, options)` returns a function: apply it to a table and every page in that table renders inside the layout, with its load's data merged in.
+Layouts wrap groups of routes. `layout(name, Component, options)` returns a wrapper function: pass a route table to it, and every page inside renders within that layout with its load data merged in.
 
 ```ts title=src/lib/router.ts
 import { routes, page, layout } from '@ogygia/router';
@@ -34,16 +34,16 @@ export type App = typeof router.$infer;
 
 ## Declaring pages {#page}
 
-The second argument of `page()` takes these keys. All of them are optional.
+The second argument to `page()` accepts the following optional keys:
 
 | Key | What it is | Covered in |
 | --- | --- | --- |
-| `load` | The page's load: a function of `c` that returns its data. | [Loading data](/docs/router/loads) |
-| `actions` | Form actions, keyed by name, `default` for the unnamed one. | [Form actions](/docs/router/forms) |
-| `params` | A [Standard Schema](https://standardschema.dev) that coerces and checks the path params. A miss answers 404. | [Typed params](/docs/router/types#params) |
-| `search` | A Standard Schema for the query string. A miss answers 400. | [Typed query](/docs/router/types#search) |
-| `entries` | The param sets of a dynamic route to prerender, Kit's `entries`. | [Prerender](/docs/router/serve#prerender) |
-| `config` | Kit's `config` page option, read by plugins. | [config](#config) |
+| `load` | The page's load function, receiving `c` and returning page data. | [Loading data](/docs/router/loads) |
+| `actions` | Form actions keyed by name, using `default` for the unnamed action. | [Form actions](/docs/router/forms) |
+| `params` | A [Standard Schema](https://standardschema.dev) that coerces and validates path params; failures return 404. | [Typed params](/docs/router/types#params) |
+| `search` | A Standard Schema for the query string; failures return 400. | [Typed query](/docs/router/types#search) |
+| `entries` | Parameter sets to prerender for a dynamic route, equivalent to SvelteKit's `entries`. | [Prerender](/docs/router/serve#prerender) |
+| `config` | SvelteKit's `config` page option, read by plugins. | [config](#config) |
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -75,13 +75,13 @@ export const router = routes({
 
 ## Props
 
-The page component gets three props, as a Kit `+page.svelte` does:
+Just like a SvelteKit `+page.svelte`, a page component receives three props:
 
-- `data`: the merged data of every load on its branch, from the table-wide load through each layout to the page.
-- `form`: what the action returned, after a `POST`. It's `undefined` on a `GET`.
-- `params`: the route's params, or the `params` schema's output.
+- `data`: the merged result of every load along its branch, from the table-wide load through each enclosing layout to the page itself.
+- `form`: the value returned by a form action after a `POST`, or `undefined` on a `GET`.
+- `params`: the route's path parameters, or the output of its `params` schema.
 
-Type them with `App['/path']`, the route's key indexed into the table's [`App` type](/docs/router/types#app). There's no `search` prop; see [Type the query string](/docs/router/types#search).
+Type these props with `App['/path']`, indexing the table's [`App` type](/docs/router/types#app) by the route key. There is no `search` prop; see [Type the query string](/docs/router/types#search).
 
 ```svelte title=src/lib/views/Editor.svelte
 <script lang="ts">
@@ -104,14 +104,14 @@ Type them with `App['/path']`, the route's key indexed into the table's [`App` t
 
 ## Components {#component}
 
-The first argument of `page()` is usually a component. It can also be:
+The first argument to `page()` is usually a regular Svelte component, but it also accepts several other forms:
 
-- *A component imported with `wake`.* The whole page is then one [island](/docs/regions/client-islands), hydrated with its props. Use it for a page that's all interaction, like a board or an editor.
-- *A component imported with `render: 'deferred'`.* The whole page is then a [server island](/docs/regions/server-islands): the document goes out with an empty hole, and the browser fetches the page's HTML, rendered with its props, right after. `page()` has no way to give it a loading placeholder, so the hole stays empty until then. For a loading state, keep the page a plain component and put the deferred island, with its fallback, inside it.
-- *A `Readable` of a component*, such as a flag's `pick()`. `page(hero.pick({ control: Hero, bold: HeroBold }))` renders the variant the visitor is in. The router reads it for each request, once the page's loads have run, and waits for the answer. See [In the router](/docs/flags/reading#in-the-router).
-- *An async generator.* The page flushes its first yield at once and swaps in the rest. See [Streaming](/docs/router/streaming).
+- *A component imported with `wake`.* The entire page becomes a single [island](/docs/regions/client-islands) hydrated with its props. This is useful for highly interactive pages such as a board or an editor.
+- *A component imported with `render: 'deferred'`.* The entire page becomes a [server island](/docs/regions/server-islands): the document ships with an empty hole, and the browser fetches the rendered HTML right afterward. Because `page()` has no slot for a loading placeholder, the hole stays empty until it arrives. If you need a fallback UI, keep the page itself a regular component and place the deferred island inside it.
+- *A `Readable` of a component*, such as a flag's `pick()`. Passing `page(hero.pick({ control: Hero, bold: HeroBold }))` renders whichever variant applies to the current visitor. The router resolves it per request after the page's loads finish. See [In the router](/docs/flags/reading#in-the-router).
+- *An async generator.* The page flushes its first yielded view immediately and streams updates as they arrive. See [Streaming](/docs/router/streaming).
 
-A route can also be a federation `mount(peer)` in place of `page()`, which renders another team's app inside your layouts: `'/cms/[...rest]': mount(cms)`. See [Mounting apps](/docs/federation/mounts).
+You can also place a federation `mount(peer)` directly in the table instead of `page()`, rendering another team's app inside your layouts (for example, `'/cms/[...rest]': mount(cms)`). See [Mounting apps](/docs/federation/mounts).
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -135,13 +135,13 @@ export const router = routes({
 
 ## Layouts
 
-`layout(name, Component, { load, error, config })` is Kit's `+layout.svelte` with its server load. Apply it to a table, and every page inside renders within the layout. The result is a table with the same keys, so you can pass it to `routes()` or spread it into a bigger table.
+`layout(name, Component, { load, error, config })` is the route-table equivalent of SvelteKit's `+layout.svelte` and `+layout.server.ts`. Applying it to a table wraps every page inside it and returns a new table with the same keys, which you can pass directly to `routes()` or spread into a larger table.
 
-- `load` runs for every page inside, at the same time as the page's own load. Its data merges into theirs. See [Loading data](/docs/router/loads).
-- `error` is the error page for the routes inside. See [Error pages](/docs/router/errors#error-pages).
-- `config` sets [`config`](#config) keys for every page inside.
+- `load` runs in parallel with the page's own load for every wrapped page, and its returned data merges into theirs. See [Loading data](/docs/router/loads).
+- `error` defines the error page for routes inside the layout. See [Error pages](/docs/router/errors#error-pages).
+- `config` applies [`config`](#config) keys to every page inside the layout.
 
-The layout component gets `data` and `children`, like a Kit layout, and renders `{@render children()}` where the page goes. Type its props with `App['(name)']`: the name in parentheses, like a Kit group. Its `data` is typed as what this layout's load and every layout around it return; at run time it's the page's whole merged `data`, so it holds more than the type says.
+The layout component receives `data` and `children`, rendering `{@render children()}` where the nested layout or page belongs. Type its props with `App['(name)']`, wrapping the layout name in parentheses like a SvelteKit route group. Its `data` type reflects what this layout and any enclosing layouts return; at runtime it actually receives the page's complete merged `data`, so it contains additional keys beyond what the type declares.
 
 ```svelte title=src/lib/views/Shell.svelte
 <script lang="ts">
@@ -155,11 +155,11 @@ The layout component gets `data` and `children`, like a Kit layout, and renders 
 <main>{@render children()}</main>
 ```
 
-A layout's name keys its type, so layouts with different components can't share one: `routes()` throws when the table is built if they do. Applying the same layout value in several places is fine.
+Because a layout's name keys its entry in `App`, two layouts with different components cannot share the same name: `routes()` throws at table construction time if they do. Reusing the exact same layout value in multiple places is allowed.
 
 ### Nest layouts {#nest}
 
-A nested layout is a wrapped table spread into another. A page inside both renders inside both components, outermost first, and its `data` merges both loads with its own.
+To nest layouts, spread one wrapped table inside another. Any page inside both renders within both components from outermost to innermost, and its `data` merges both layout loads with its own.
 
 ```ts title=src/lib/router.ts
 import { routes, page, layout } from '@ogygia/router';
@@ -189,7 +189,7 @@ export const router = routes(
 
 ### Break out of a layout {#break-out}
 
-Kit resets a page to an outer layout with `+page@name.svelte`, or to none with `+page@.svelte`. Here, you place the route in the table wrapped by exactly the layouts you want. No annotation is needed.
+In SvelteKit, breaking out of a layout requires special filenames like `+page@name.svelte` or `+page@.svelte`. In a route table, you simply place the route under whichever layouts you want. No special syntax is needed.
 
 ```ts title=src/lib/router.ts
 import { routes, page, layout } from '@ogygia/router';
@@ -213,13 +213,13 @@ export const router = routes({
 
 ## Islands, regions and page state {#islands}
 
-A router page renders as an ogygia document, the same kind of page as a Kit route with `csr = false`. Kit's client never loads on it. The page is server HTML, and only marked imports inside it run in the browser: [client islands](/docs/regions/client-islands) with `wake`, [server islands](/docs/regions/server-islands) with `render: 'deferred'`, and [held regions](/docs/regions/held-regions) with `<Region>`.
+A router page renders as an ogygia document, identical to a SvelteKit route with `csr = false`. SvelteKit's client runtime never loads on it. The page ships as server-rendered HTML, and only explicitly marked imports run in the browser: [client islands](/docs/regions/client-islands) with `wake`, [server islands](/docs/regions/server-islands) with `render: 'deferred'`, and [held regions](/docs/regions/held-regions) rendered with `<Region>`.
 
-`page` from `$app/state` works on router pages. On the server, every component reads the page's `data`, `params`, `url`, `route.id`, `status`, `form` and `error`. In an island, it reads the same values from the [page seed](/docs/data-state/page-data), which ships only when an island reads `page`; with [`datashake()`](/docs/data-state/page-data#seed) it ships only the keys islands read. `route.id` is the route's pattern, like `/posts/[slug]`.
+`page` from `$app/state` works on router pages just as expected. On the server, any component can read `data`, `params`, `url`, `route.id`, `status`, `form`, and `error`. Inside an island, those values come from the [page seed](/docs/data-state/page-data), which is only serialized when an island actually reads `page`; with [`datashake()`](/docs/data-state/page-data#seed), only the keys read by islands are shipped. `route.id` is the matched route pattern, such as `/posts/[slug]`.
 
-To stream a slow part of the page, see [Streaming](/docs/router/streaming). A promise of plain data in a load [doesn't stream into islands](/docs/router/streaming#plain-data) as it does on a Kit page.
+To stream a slow part of a page, see [Streaming](/docs/router/streaming). Note that returning a promise of plain data from a load [does not stream into islands](/docs/router/streaming#plain-data) the way it does on a SvelteKit page.
 
-The [SPA router](/docs/app/spa-router) moves between router pages, and between router pages and `csr = false` Kit pages, by swapping the body. `goto()`, `invalidateAll()` and the rest of `$app/navigation` work in islands. A page with no islands still gets the SPA router.
+The [SPA router](/docs/app/spa-router) handles client-side navigation between router pages and `csr = false` SvelteKit pages by swapping the document body. `goto()`, `invalidateAll()`, and the rest of `$app/navigation` work inside islands, and even a page with no islands still gets the SPA router.
 
 ```svelte title=src/lib/islands/Greeting.svelte
 <script lang="ts">
@@ -232,27 +232,27 @@ The [SPA router](/docs/app/spa-router) moves between router pages, and between r
 </p>
 ```
 
-In an island, `page.data` isn't typed by the table; see [Where inference stops](/docs/router/types#limits).
+Inside an island, `page.data` is not typed by the route table; see [Where inference stops](/docs/router/types#limits).
 
 ## Head and styles {#head}
 
-A router page isn't rendered from your `app.html`. It gets ogygia's own document: `<html lang="en">`, a UTF-8 charset, a `width=device-width` viewport, the head your components write, and the runtime. So anything your `app.html` adds must come from a component:
+Router pages do not render through your `app.html` template. Instead, they use ogygia's built-in document shell: `<html lang="en">`, a UTF-8 charset, a `width=device-width` viewport, whatever head elements your components emit, and the ogygia runtime. Anything you would normally place in `app.html` belongs in your components instead:
 
-- Set the title and meta tags with `<svelte:head>`, in the page or a layout.
-- Import global CSS from a layout component, as `Shell.svelte` above does with `app.css`. The `router()` plugin links every stylesheet a page's components reach, scoped styles and `.css` imports alike.
-- Fonts, icons and other `<link>` tags go in a layout's `<svelte:head>`.
+- Set titles and meta tags with `<svelte:head>` in a page or layout.
+- Import global stylesheets from a layout component, as `Shell.svelte` does with `app.css` above. The `router()` Vite plugin links every stylesheet reachable from a page's components, including scoped Svelte styles and `.css` imports.
+- Add fonts, favicons, and other `<link>` tags inside a layout's `<svelte:head>`.
 
-The `lang` attribute is always `en` on a router page; there's no option to change it yet ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+The `lang` attribute is currently fixed to `en` on router pages, with no option to customize it yet ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
-A page response carries `cache-control: no-store`, unless [postrender](/docs/postrender/overview) stores it. Whether [`c.setHeaders()`](/docs/router/context#headers) can replace it depends on [how the table is served](/docs/router/serve#modes).
+Every page response carries `cache-control: no-store` by default unless [postrender](/docs/postrender/overview) caches it. Whether [`c.setHeaders()`](/docs/router/context#headers) can override that header depends on [how the table is served](/docs/router/serve#modes).
 
 ## Page options {#config}
 
-`config` is Kit's `config` page option: the router's form of `export const config = { … }` in a `+page.server.ts`. Plugins read their own keys from it. [Postrender](/docs/postrender/choose) reads `postrender` to decide which pages it stores.
+`config` mirrors SvelteKit's `export const config = { … }` in `+page.server.ts`, letting plugins read per-route settings. For example, [postrender](/docs/postrender/choose) reads its `postrender` key to decide which pages to cache.
 
-Set it at three levels. They merge as in Kit: the table first, then each layout from the outermost in, then the page. A later level replaces a key of the same name, top-level keys only. Endpoints have no `config`.
+You can set `config` at three levels: on the table itself, on a layout, and on an individual page. They merge from outermost to innermost (table, then outer-to-inner layouts, then page), with later levels overriding earlier top-level keys of the same name. Endpoints do not accept `config`.
 
-Keep `ogygia.handle()` ahead of `router.handle` in `sequence()`. ogygia's handle reads a table's `config` for any request Kit's file routes didn't claim, so a page postrender stored is served before the table runs.
+Keep `ogygia.handle()` ahead of `router.handle` in `sequence()`. `ogygia.handle()` inspects the table's `config` for any request not claimed by SvelteKit's file routes, allowing postrender to serve cached pages before the router even runs.
 
 ```ts title=src/lib/router.ts
 import { routes, page, layout } from '@ogygia/router';

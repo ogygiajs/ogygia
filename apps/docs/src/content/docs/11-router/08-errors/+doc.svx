@@ -1,13 +1,13 @@
 ---
 title: Error handling
-summary: redirect() and error() are thrown from a load, action or handler, as in Kit. A page's error renders the nearest error page inside the layouts that still work, an endpoint's error answers JSON, and miss decides what an unmatched path under the table's base gets.
+summary: Throw redirect() and error() from loads, actions, or handlers just like in SvelteKit. Page errors render the nearest error page inside working layouts, endpoint errors return JSON, and miss handles unmatched paths under the table's base.
 related:
   - router/pages
   - router/loads
   - router/serve
 ---
 
-A post that doesn't exist, a visitor who isn't signed in, a page that moved: a load often finds out it can't go on. A load, action or handler stops early by throwing. `redirect(status, location)` sends the visitor somewhere else. `error(status, message)` ends the request with an error. Both have Kit's names and arguments, and both come from `@ogygia/router`. `fail(status, data)` is the third, for [form actions](/docs/router/forms#returns), and it's returned, not thrown.
+Missing posts, unauthenticated visitors, and moved URLs are everyday cases where a route needs to short-circuit. A load, action, or endpoint handler stops early by throwing `redirect(status, location)` to send the visitor elsewhere, or `error(status, message)` to abort with an HTTP error. Both match SvelteKit's names and signatures and are imported from `@ogygia/router`. The third control helper, `fail(status, data)`, is used in [form actions](/docs/router/forms#returns) and is returned rather than thrown.
 
 ```ts title=src/lib/router.ts
 import { routes, page, error, redirect } from '@ogygia/router';
@@ -29,16 +29,16 @@ export const router = routes({
 
 ## Redirects {#redirect}
 
-`redirect(status, location)` answers with that status and a `location` header, and `cache-control: no-store`. `location` can be a string or a `URL`. Use `303` after a form post, `307` or `308` to keep the method, `302` or `301` otherwise. The status is sent as you give it: unlike Kit, the router doesn't check it's a 3xx. Nor does `error()` check its status is a 4xx or 5xx ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+`redirect(status, location)` responds with the given status code, a `location` header, and `cache-control: no-store`. `location` accepts either a string or a `URL`. Use `303` after a form post, `307` or `308` to preserve the HTTP method, and `302` or `301` for standard redirects. Unlike SvelteKit, the router sends whatever status code you pass without validating that `redirect()` uses a 3xx code or that `error()` uses a 4xx/5xx code ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
-The [SPA router](/docs/app/spa-router#redirects) follows a redirect within your site without a full page load.
+For same-origin redirects, the [SPA router](/docs/app/spa-router#redirects) follows them without triggering a full page reload.
 
 ## Error pages
 
-An `error()` thrown on a page's branch renders an error page, the router's `+error.svelte`. You set them on the table and on layouts:
+Throwing `error()` on a page's branch renders an error page, the router's counterpart to SvelteKit's `+error.svelte`. You attach error pages to the table or to individual layouts:
 
-- `routes(table, { error: ErrorPage })` is the root error page.
-- `layout(name, Shell, { error: ShellError })` is the error page for the routes inside that layout.
+- `routes(table, { error: ErrorPage })` sets the root error page.
+- `layout(name, Shell, { error: ShellError })` sets the error page for routes inside that layout.
 
 ```ts title=src/lib/router.ts
 import { routes, page, layout } from '@ogygia/router';
@@ -66,33 +66,33 @@ export const router = routes(
 
 ### Which error page renders {#which}
 
-Which page renders mostly follows Kit's rules; the [data it gets](#error-data) doesn't. A layout's error page renders inside that layout and the layouts above it, so the visitor keeps your header and navigation:
+Error page selection mostly mirrors SvelteKit's rules (though [what data it receives](#error-data) has its own behavior). A layout's error page renders inside that layout and any enclosing layouts, preserving your site's header and navigation:
 
-- An error from the *page's load or an action* renders the nearest error page: that of the innermost layout that has one, else the root one. It renders inside every layout up to the one that owns it.
-- An error from a *layout's load* skips that layout's own error page, since the layout couldn't load. The nearest error page above it renders, inside the layouts above that error page. If no layout above has one, the root error page renders, with no layout.
-- An error from the *table-wide load* renders the root error page, with no layout.
-- With *no error page* on the way, the request answers JSON: `{ "error": message, "status": status }`.
+- An error thrown in a *page's load or action* renders the nearest error page: the innermost enclosing layout that defines one, or the root error page if none do. It renders inside every layout up to the one that owns the error page.
+- An error thrown in a *layout's load* skips that layout's own error page (since that layout failed to load) and renders the nearest error page above it, inside the layouts wrapping that error page. If no ancestor layout defines one, the root error page renders with no layout.
+- An error thrown in the *table-wide load* renders the root error page with no layout.
+- If *no error page* is defined along the chain, the router responds with JSON: `{ "error": message, "status": status }`.
 
-The response has the error's status.
+The HTTP response always carries the error's status code.
 
-The root error page always renders with no layout, even when every layout's load succeeded. In Kit, the root `+error.svelte` sits inside the root layout; here it doesn't. To keep your shell on errors, give the outermost layout an `error` of its own.
+Note that the root error page always renders without any layout, even if every layout load succeeded. In SvelteKit, the root `+error.svelte` renders inside the root layout; here it stands alone. If you want your shell to wrap errors, attach an `error` page directly to your outermost layout.
 
 ### What data the error page gets {#error-data}
 
-As in Kit, an error page gets only the data of the loads above it: the table-wide load and the layouts it renders inside. A load that already ran isn't run twice. The page's own data, and a deeper layout's, never reach it, even when that load ran beside the one that failed. An `error()` from the [table-wide load](/docs/router/loads#table-load) stops before any layout or page load starts, so its error page gets empty `data`. An `error()` from an action stops before the page's load runs.
+Just like in SvelteKit, an error page only receives data from loads above it: the table-wide load and the layouts it renders inside. Any load that already succeeded is not re-executed. Data from the failing page or deeper layouts never reaches the error page, even if those loads ran concurrently with the one that threw. An `error()` from the [table-wide load](/docs/router/loads#table-load) aborts before any layout or page load starts, so the error page receives empty `data`. An `error()` from a form action aborts before the page's load runs.
 
 ### Write an error page {#error-component}
 
-An error page is a component. It gets these props:
+An error page is a regular Svelte component that receives four props:
 
 | Prop | What it holds |
 | --- | --- |
-| `status` | The error's status, like `404`. |
-| `error` | `{ message }`, the message given to `error()`, `'Error'` if none. |
-| `data` | The merged data of the loads above the error page. See [above](#error-data). |
-| `params` | The route's params. |
+| `status` | The HTTP error status, such as `404`. |
+| `error` | `{ message }`, using the message passed to `error()` or `'Error'` if omitted. |
+| `data` | Merged data from the loads above the error page. See [above](#error-data). |
+| `params` | The matched route's parameters. |
 
-`page.status` and `page.error` from `$app/state` hold the same values, so an island on the error page can read them.
+`page.status` and `page.error` from `$app/state` expose the same values, so any island rendered on the error page can read them too.
 
 ```svelte title=src/lib/views/ShellError.svelte
 <script lang="ts">
@@ -112,15 +112,15 @@ An error page is a component. It gets these props:
 
 ## Endpoint errors
 
-An endpoint has no error page. `error(status, message)` there answers JSON, `{ "error": message, "status": status }`, with that status. The [typed client](/docs/router/endpoints#client-answers) throws it as an `ApiError` with that object as its `body`.
+Endpoints do not render error pages. Throwing `error(status, message)` in an endpoint returns JSON (`{ "error": message, "status": status }`) with that HTTP status. The [typed client](/docs/router/endpoints#client-answers) catches it and throws an `ApiError` with that JSON object as its `body`.
 
 ## Uncaught errors {#uncaught}
 
-Only the router's own `error()` and `redirect()` are caught. Anything else thrown, a plain `Error` or a database failure, leaves the table. Kit then answers as for any failure in a hook: it calls your `handleError` and sends its static error page (`src/error.html`) with status 500, or JSON to a request that asks for it. Your router error pages don't render.
+The router only intercepts its own `error()` and `redirect()` helpers. Any other thrown exception, such as a plain `Error` or a database failure, propagates out of the table so SvelteKit handles it like any hook failure: calling your `handleError` hook and returning `src/error.html` with status 500 (or JSON if requested). Your router error pages do not render for uncaught exceptions.
 
-Kit's own `error()` from `@sveltejs/kit` isn't caught either. Kit answers it with its static error page at that error's status, so it skips your router error pages: import `error` from `@ogygia/router` in table code. Kit's own `redirect()` is also left to Kit, which answers it as a redirect. Use the router's `redirect()` in table code.
+SvelteKit's own `error()` from `@sveltejs/kit` is also not caught by the router; SvelteKit intercepts it and renders its static error page at that status, bypassing your router error pages. Always import `error` and `redirect` from `@ogygia/router` inside route table code.
 
-When your code catches errors around a call that may throw one of these, rethrow them. `isRedirect(e)` and `isHttpError(e)` from `@ogygia/router` know only the router's own; rethrow Kit's too, with Kit's `isRedirect`, if your code uses Kit's `redirect()`.
+Whenever you wrap router code in `try / catch`, rethrow control-flow exceptions. `isRedirect(e)` and `isHttpError(e)` from `@ogygia/router` only recognize the router's own helpers, so also check SvelteKit's `isRedirect` if your code throws SvelteKit redirects.
 
 ```ts title=src/lib/server/safe.ts
 import { isHttpError, isRedirect } from '@ogygia/router';
@@ -141,21 +141,21 @@ export async function orNull<T>(
 
 ## Not found {#unmatched}
 
-What happens to a path no key matches depends on whether the table has a [`base`](/docs/router/serve#base):
+How the router handles an unmatched path depends on whether the table configures a [`base`](/docs/router/serve#base):
 
-- *Without a `base`*, the table doesn't answer. `router.handle` passes the request on to the rest of your app, Kit's routes included, and `router.fetch` returns `null`.
-- *With a `base`*, a path outside it is passed on the same way. A path under it is the table's to answer, and it does so in this order:
-  1. With a `miss` option, `miss(c)` answers, like an endpoint.
-  2. Otherwise, a browser asking for a page (`GET` or `HEAD`, accepting `text/html`) gets the root error page with status 404 and the message `Not found`, when the table has one.
-  3. Otherwise, a plain-text `404 Not found`.
+- *Without a `base`*, the table declines to respond: `router.handle` passes the request on to the rest of your app (including SvelteKit's routes), and `router.fetch` returns `null`.
+- *With a `base`*, paths outside the prefix pass through the same way. Paths inside the prefix belong to the table and are handled in this order:
+  1. If a `miss` handler is configured, `miss(c)` handles the request like an endpoint.
+  2. Otherwise, if the request is a browser page request (`GET` or `HEAD` accepting `text/html`) and the table has a root error page, that error page renders with status `404` and message `Not found`.
+  3. Otherwise, the router returns a plain-text `404 Not found`.
 
-A route turned off by [`when()`](/docs/router/routes#when) counts as unmatched for that request.
+A route disabled for the current request by [`when()`](/docs/router/routes#when) is treated as unmatched.
 
 ### Answer unmatched paths with miss {#miss}
 
-`miss(c)` answers the way a handler does: a returned `Response` is sent as it is, another value is sent as JSON, a thrown `redirect()` redirects, and a thrown `error()` answers JSON with its status. It runs for every method. Its `c` has empty `params`, and `c.route.id` is `''`. Unlike a handler's, headers it sets with `c.setHeaders()` don't reach the response when the table is served from the hook ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)); put them on the `Response` it returns.
+`miss(c)` follows the same return conventions as an endpoint handler: a returned `Response` is sent as-is, any other value serializes as JSON, a thrown `redirect()` redirects, and a thrown `error()` returns JSON with its status. It runs for all HTTP methods with empty `c.params` and `c.route.id === ''`. Unlike a regular endpoint handler, headers set with `c.setHeaders()` inside `miss` are not attached when served from the hook ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)), so attach custom headers directly to the `Response` you return.
 
-`miss` has no effect without a `base`.
+`miss` has no effect unless the table has a `base`.
 
 ```ts title=src/lib/router.ts
 import { routes, page, redirect } from '@ogygia/router';
@@ -176,17 +176,17 @@ export const router = routes(
 
 ## Failure responses {#answers}
 
-| What happened | The answer |
+| What happened | The response |
 | --- | --- |
-| `error()` on a page's branch | The [nearest error page](#which), with the error's status, or JSON when there's none. |
-| `error()` in an endpoint or `miss` | JSON `{ error, status }`, with the error's status. |
-| `redirect()` anywhere | The redirect, with `cache-control: no-store`. |
-| A path that fails the page's [`params` schema](/docs/router/types#params) | Plain-text `404 Not found`. No error page renders. The page's and layouts' loads don't run (the table-wide load already has). |
-| A query that fails the page's [`search` schema](/docs/router/types#search) | `400` JSON `{ error: 'Invalid query', issues }`. The page's and layouts' loads don't run. |
-| A body that fails an endpoint's [schema](/docs/router/endpoints#body) | `400` JSON `{ error: 'Invalid body', issues }`, or `{ error: 'Invalid JSON body' }`. |
-| A verb the page or endpoint doesn't take | `405`, with an `Allow` header. An `OPTIONS` request gets `204` with that header. |
-| A post to an [action](/docs/router/forms#named) the page doesn't have | `404` through the nearest error page. |
-| A path with the wrong [trailing slash](/docs/router/serve#slash) | `308` to the right one, query kept. |
-| A streamed page that yields nothing | `500` through the nearest error page. |
-| An unmatched path under `base` | [`miss`, the root error page, or a 404](#unmatched). |
-| Any other throw | [Kit's error page](#uncaught): 500, or the status of a Kit `error()`. |
+| `error()` on a page's branch | The [nearest error page](#which) with the error's status, or JSON if none is defined. |
+| `error()` in an endpoint or `miss` | JSON `{ error, status }` with the error's status. |
+| `redirect()` anywhere | The redirect response with `cache-control: no-store`. |
+| Path failing a page's [`params` schema](/docs/router/types#params) | Plain-text `404 Not found` with no error page; layout and page loads do not run (the table-wide load has already run). |
+| Query failing a page's [`search` schema](/docs/router/types#search) | `400` JSON `{ error: 'Invalid query', issues }`; layout and page loads do not run. |
+| Body failing an endpoint's [schema](/docs/router/endpoints#body) | `400` JSON `{ error: 'Invalid body', issues }` or `{ error: 'Invalid JSON body' }`. |
+| Unsupported HTTP method on a page or endpoint | `405` with an `Allow` header (`OPTIONS` returns `204` with the same header). |
+| `POST` to a missing [action](/docs/router/forms#named) | `404` rendered through the nearest error page. |
+| Wrong [trailing slash](/docs/router/serve#slash) | `308` redirect to the canonical URL, preserving the query string. |
+| Streamed page generator that yields nothing | `500` rendered through the nearest error page. |
+| Unmatched path under `base` | [`miss`, the root error page, or a 404](#unmatched). |
+| Any other thrown error | [SvelteKit's error page](#uncaught): `500`, or the status of a SvelteKit `error()`. |

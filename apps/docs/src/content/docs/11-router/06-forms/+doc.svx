@@ -1,13 +1,13 @@
 ---
 title: Form actions
-summary: A page's actions answer a <form method="POST"> as Kit's form actions do, returning fail() to show the form again or throwing redirect() when done, with a typed form prop. use:enhance doesn't work on router pages; a remote form() in an island submits without a page load.
+summary: Page actions handle <form method="POST"> submissions just like SvelteKit form actions, returning fail() to re-render the form or throwing redirect() on success, with a typed form prop. use:enhance does not work on router pages; use a remote form() in an island to submit without a full reload.
 related:
   - router/pages
   - router/errors
   - data-state/remote-functions
 ---
 
-A sign-in form, a comment box or a settings page has to send something back to the server and show what happened. An action handles that post. You list a page's actions under `actions`, keyed by name, and a plain `<form method="POST">` on the page sends to them. The action reads the `FormData` itself, as in Kit, does the work, and says what happens next: return `fail()` to show the form again with a message, throw `redirect()` to move on, or return data for the page to show.
+Forms like sign-in screens, comment boxes, and settings pages need to post data back to the server and reflect the outcome. Page actions handle those submissions. You define them under `actions` keyed by name, and a standard `<form method="POST">` submits directly to them. Just like in SvelteKit, the action reads `FormData` itself, performs the work, and decides what happens next: return `fail()` to re-render the form with validation errors, throw `redirect()` to move on, or return data for the page to display.
 
 ```ts title=src/lib/router.ts
 import { routes, page, fail, redirect } from '@ogygia/router';
@@ -42,9 +42,9 @@ export const router = routes({
 export type App = typeof router.$infer;
 ```
 
-A cookie set or cleared before a `redirect()` goes out with the redirect, however the table is served. [Set cookies](/docs/router/context#cookies) has the details.
+Any cookie set or deleted before calling `redirect()` is sent along with the redirect response, regardless of how the table is served. See [Cookies](/docs/router/context#cookies) for details.
 
-The component reads what the action returned from its `form` prop. It's `undefined` until the visitor posts, so read it with `?.`.
+Your page component reads the action's return value through its `form` prop. Because `form` is `undefined` until a submission occurs, access its fields with optional chaining (`?.`).
 
 ```svelte title=src/lib/views/Login.svelte
 <script lang="ts">
@@ -63,39 +63,39 @@ The component reads what the action returned from its `form` prop. It's `undefin
 
 ## Post lifecycle {#post}
 
-1. The browser posts the form. The [SPA router](/docs/app/spa-router) doesn't take form posts, so it's a normal page load.
-2. The router picks the action (see [Named actions](#named)) and runs it.
-3. Then every load on the page's branch runs, so the page shows fresh data.
-4. The page renders with `form` set to what the action returned.
+1. The browser submits the form. Because the [SPA router](/docs/app/spa-router) does not intercept form posts, this triggers a standard full-page POST.
+2. The router resolves the matching action (see [Named actions](#named)) and runs it.
+3. Every load on the page's branch runs afterward so the page renders with fresh data.
+4. The page renders with `form` set to the action's return value.
 
-A [late region](/docs/router/streaming#after-post) on that page doesn't stream after a post.
+Note that [late regions](/docs/router/streaming#after-post) on that page do not stream after a `POST`.
 
-The browser shows that rendered page at the form's URL. Reloading it posts again, so when an action has changed something, finish with `redirect(303, …)` and let the browser `GET` the next page.
+Because the browser renders the response at the form's URL, refreshing the page would resubmit the form. Whenever an action mutates state, finish with `redirect(303, …)` so the browser performs a clean `GET` for the next page.
 
-An island can read the same result from `page.form` in `$app/state`, with no prop. See [Page data](/docs/data-state/page-data).
+Islands on the page can also read the action result from `page.form` in `$app/state` without passing it down as a prop. See [Page data](/docs/data-state/page-data).
 
 ## Return values {#returns}
 
-| The action | The answer |
+| The action | The response |
 | --- | --- |
-| returns data | The page renders with `form` set to that data, status 200. |
-| returns nothing | The page renders with no `form`, status 200. |
-| returns `fail(status, data)` | The page renders with `form` set to `data`, and the response has `status`. |
-| throws `redirect(status, to)` | A redirect to `to`. Use 303 after a post. |
-| throws `error(status, msg)` | The nearest [error page](/docs/router/errors#error-pages) renders, inside its layouts, with `status`. |
-| returns a `Response` | That response is sent as it is; nothing renders. |
+| returns data | Re-renders the page with `form` set to that data and status 200. |
+| returns nothing | Re-renders the page with no `form` value and status 200. |
+| returns `fail(status, data)` | Re-renders the page with `form` set to `data` using the given `status`. |
+| throws `redirect(status, to)` | Sends a redirect to `to` (use 303 after a POST). |
+| throws `error(status, msg)` | Renders the nearest [error page](/docs/router/errors#error-pages) inside its layouts with `status`. |
+| returns a `Response` | Sends that `Response` directly without rendering the page. |
 
-`fail()` is returned, not thrown, as in Kit. A thrown `fail()` isn't treated as a failure: the request answers with its data as JSON.
+Just like in SvelteKit, `fail()` must be returned rather than thrown. Throwing `fail()` is not treated as a form failure; instead, the request responds with its payload as JSON.
 
 ## Named actions {#named}
 
-A page can have several actions. The `default` one answers a post to the page's own URL. A named one answers a post whose query starts with `?/name`, Kit's convention: `action="?/logout"` on the form, or `formaction="?/delete"` on a button.
+A single page can expose multiple actions. The `default` action handles posts to the page's base URL, while named actions follow SvelteKit's `?/name` query convention, using `action="?/logout"` on a `<form>` or `formaction="?/delete"` on a `<button>`.
 
-- A post to a page with no actions answers `405`, with an `Allow` header of `GET, HEAD`.
-- A post that names an action the page doesn't have answers `404` through the page's error page. The `default` action doesn't run in its place.
-- A post with no `?/name` to a page with only named actions answers `405`. Its `Allow` header still lists `POST` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+- Posting to a page with no actions returns `405` with an `Allow: GET, HEAD` header.
+- Posting to a named action that does not exist returns `404` through the page's error page; it does not fall back to `default`.
+- Posting without `?/name` to a page that only defines named actions returns `405` (note that its `Allow` header still includes `POST` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293))).
 
-`logout` below clears the session cookie and redirects. The cleared cookie goes out with the redirect.
+In the example below, `logout` clears the session cookie and redirects, and the cleared cookie is attached to the redirect response.
 
 ```ts title=src/lib/router.ts
 import { routes, page, redirect } from '@ogygia/router';
@@ -143,11 +143,11 @@ export const router = routes({
 
 ## Types
 
-`App['/path']['form']` is built from what the actions return. It's the union of every action's return type, with each `fail(status, data)` unwrapped to its `data`, plus `null`. A page with no actions has `form: null`. An action that only redirects adds nothing, since `redirect()` never returns.
+`App['/path']['form']` is inferred directly from your actions. It forms the union of every action's return type (with each `fail(status, data)` unwrapped to `data`) plus `null`. Pages without actions have `form: null`, and actions that only throw `redirect()` contribute nothing because `redirect()` never returns.
 
-For the page above, `App['/account']['form']` is `{ renamed: string } | null`.
+In the account example above, `App['/account']['form']` resolves to `{ renamed: string } | null`.
 
-To write an action outside the table, check it with `satisfies Action<'/pattern'>`, which types `c.params` and keeps the return type ([why not an annotation](/docs/router/types#helpers)). `action(fn)` and `action('/pattern', fn)` wrap a function the same way `load()` does, but an action isn't memoized: it runs once per post.
+To define an action outside the route table, validate it with `satisfies Action<'/pattern'>`, which types `c.params` while preserving the return type ([why `satisfies` instead of an annotation](/docs/router/types#helpers)). You can also wrap functions with `action(fn)` or `action('/pattern', fn)` similarly to `load()`, though actions are never memoized and run once per submission.
 
 ```ts title=src/lib/server/save-post.ts
 import { fail, type Action } from '@ogygia/router';
@@ -163,16 +163,16 @@ export const savePost = (async (c) => {
 }) +++satisfies Action<'/posts/[id]/edit'>;+++
 ```
 
-There's no schema for form data: an action reads `FormData` itself, as in Kit. For typed, validated input, use a [remote `form()` or `command()`](/docs/data-state/remote-functions).
+Router actions do not support built-in schemas for form data; like SvelteKit actions, they parse `FormData` manually. For schema-validated, typed form submissions, use a [remote `form()` or `command()`](/docs/data-state/remote-functions).
 
 ## Progressive enhancement {#enhance}
 
-`use:enhance` from `$app/forms` doesn't work on router pages. It posts with `fetch` and expects Kit's JSON action result, but the router answers every post with the whole rendered page, and Kit's client, which `enhance` hands the result to, isn't on the page.
+`use:enhance` from `$app/forms` does not work on router pages. It submits via `fetch` expecting SvelteKit's JSON action response and delegates updates to SvelteKit's client runtime, whereas router actions return full rendered HTML pages and SvelteKit's client is not loaded.
 
-To submit without leaving the page, put the form in an [island](/docs/regions/client-islands) and use a [remote `form()`](/docs/data-state/remote-functions#forms). It sends its own request, shows its result in place, and refreshes the page's data when it's done. A plain `<form method="POST">` to an action keeps working with no JavaScript at all.
+To submit a form without leaving the page, place it inside an [island](/docs/regions/client-islands) and use a [remote `form()`](/docs/data-state/remote-functions#forms). It handles its own request, displays results in place, and refreshes the page's data afterward. Meanwhile, a plain `<form method="POST">` wired to a page action continues working with zero JavaScript.
 
-Fields the visitor typed into islands come back when they return to the page, with no setup. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).
+Any input values a visitor types into islands are automatically restored if they navigate away and come back, with no extra configuration. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).
 
 ## CSRF
 
-Served from Kit, through `router.handle` or a catch-all route, a post goes through Kit's own origin check first. In production, a cross-site form post is refused with a 403 before the action runs, unless the origin is in Kit's `csrf.trustedOrigins`.
+When served through SvelteKit (via `router.handle` or a catch-all route), every form `POST` passes through SvelteKit's built-in origin check first. In production, cross-site form submissions are rejected with `403` before the action runs unless the origin is listed in SvelteKit's `csrf.trustedOrigins`.

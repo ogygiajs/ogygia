@@ -1,13 +1,13 @@
 ---
 title: Request context
-summary: Every load, action, handler and gate gets c, the router's view of the request. It holds the typed params and query, Kit's request event, response helpers, a per-request scratch object and c.visitor, the one identity flags and federation read.
+summary: Every load, action, handler, and gate receives c, the router's request context. It provides typed params and query values, SvelteKit's request event, response helpers, a per-request scratch object, and c.visitor, the shared identity read by flags and federation.
 related:
   - router/loads
   - flags/identity
   - federation/identity
 ---
 
-Code in a table needs the same things a Kit load does: the params, the query, cookies, a way to set a header, and who's asking. Every load, action, endpoint handler, `when()` gate and `miss` gets them in one argument, `c`. It's Kit's `RequestEvent` reshaped for the table: the params and query come typed, the response helpers are on it, and it carries the visitor's identity.
+Handlers inside a route table need the same request details a SvelteKit load does: path parameters, query strings, cookies, header helpers, and visitor identity. Every load, action, endpoint handler, `when()` gate, and `miss` handler receives all of these through a single argument, `c`. Think of it as SvelteKit's `RequestEvent` tailored for the table, with typed params and search values, response helpers, and visitor identity built in.
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -35,51 +35,51 @@ export const router = routes({
 
 | Member | What it is |
 | --- | --- |
-| `c.params` | The path params, typed by the route's key, or the [`params` schema's](/docs/router/types#params) output. |
-| `c.search` | The query: one string per key, first value wins. Or the [`search` schema's](/docs/router/types#search) output. |
-| `c.input` | An endpoint's validated JSON body, with a [body schema](/docs/router/endpoints#body). Otherwise `undefined`. |
-| `c.url`, `c.request` | The request's URL and the `Request`. |
-| `c.route.id` | The matched pattern, like `/posts/[slug]`. `''` in `miss`. |
-| `c.fetch` | Kit's `fetch`, which forwards cookies and answers same-origin requests in-process. The global `fetch` outside Kit. |
-| `c.cookies` | Kit's cookies. See [below](#cookies). |
-| `c.locals`, `c.platform`, `c.getClientAddress` | Kit's, from the request event. |
-| `c.setHeaders(headers)` | Sets headers on the response. See [below](#headers). |
-| `c.event` | Kit's whole `RequestEvent`. |
-| `c.json()`, `c.text()`, `c.redirect()` | Build a `Response`. See [What a handler can return](/docs/router/endpoints#returns). |
-| `c.href(pattern, params)` | A URL to a route of this table, with its `base`. See [Build a link](/docs/router/routes#href). |
-| `c.state` | A plain object for this request only, for a guard to hand something to a later load or handler. |
-| `c.visitor` | Who's asking. See [below](#visitor). |
+| `c.params` | Path parameters typed by the route key, or the output of a [`params` schema](/docs/router/types#params). |
+| `c.search` | Query parameters as one string per key (first value wins), or the output of a [`search` schema](/docs/router/types#search). |
+| `c.input` | An endpoint's validated JSON body when a [body schema](/docs/router/endpoints#body) is set; otherwise `undefined`. |
+| `c.url`, `c.request` | The request's `URL` and `Request` objects. |
+| `c.route.id` | The matched route pattern (for example, `/posts/[slug]`), or `''` inside `miss`. |
+| `c.fetch` | SvelteKit's `fetch`, which forwards cookies and handles same-origin requests in-process; falls back to global `fetch` outside SvelteKit. |
+| `c.cookies` | SvelteKit's cookies API. See [below](#cookies). |
+| `c.locals`, `c.platform`, `c.getClientAddress` | Forwarded from SvelteKit's request event. |
+| `c.setHeaders(headers)` | Sets headers on the outgoing response. See [below](#headers). |
+| `c.event` | SvelteKit's full `RequestEvent`. |
+| `c.json()`, `c.text()`, `c.redirect()` | Helpers for constructing a `Response`. See [What a handler can return](/docs/router/endpoints#returns). |
+| `c.href(pattern, params)` | Builds a URL for a route in this table with `base` prepended. See [Links](/docs/router/routes#href). |
+| `c.state` | A plain per-request object for passing data from a guard to later loads or handlers. |
+| `c.visitor` | The resolved visitor identity. See [below](#visitor). |
 
-`c.cookies`, `c.locals`, `c.platform`, `c.getClientAddress` and `c.event` come from Kit, so they're typed as possibly `undefined`. Served from Kit through `router.handle` or a catch-all route that passes the event, they're always there. A table called with `router.fetch(request)` and no event, in a test say, doesn't have them. `c.setHeaders` is typed as possibly `undefined` too, but it's always there, event or not ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)); write `c.setHeaders?.(…)` to satisfy the type.
+Because `c.cookies`, `c.locals`, `c.platform`, `c.getClientAddress`, and `c.event` come from SvelteKit, their types allow `undefined`. Whenever the table is served through `router.handle` or a catch-all route that forwards the event, they are always present; they are only absent when calling `router.fetch(request)` directly without an event (for example, in unit tests). `c.setHeaders` is also typed as optional even though it is always defined regardless of whether an event was passed ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)), so use `c.setHeaders?.(…)` to satisfy TypeScript.
 
-Each request gets its own `c`. The page's loads, its action and its gate all see the same one, so `c.state` set in the [table-wide load](/docs/router/loads#table-load) is there in the handler.
+Each request gets its own `c` instance shared across its gate, loads, and action, so values stored on `c.state` in a [table-wide load](/docs/router/loads#table-load) are available later in the handler.
 
 ## Headers
 
-`c.setHeaders({ name: value })` sets headers on the response the router builds, from a load, an action or a handler. Use it rather than `c.event.setHeaders`: Kit's own reaches only responses Kit builds through `resolve()`, which a table served from the hook skips.
+Call `c.setHeaders({ name: value })` from a load, action, or endpoint handler to attach headers to the router's response. Prefer `c.setHeaders` over `c.event.setHeaders`: SvelteKit's version only applies to responses built through `resolve()`, which hook-served tables bypass.
 
-- *Once per header, per request.* `c.setHeaders` also hands the headers to Kit, and Kit answers `500` when the same header is set twice in one request: a layout's load and the page's load both setting `x-robots-tag`, say. Set each header in one place. `server-timing` is the exception, which Kit joins; from the hook, though, only the last value set reaches the response.
-- *Not `set-cookie`.* Kit refuses it in `setHeaders` (a `500`). Use [`c.cookies`](#cookies).
-- *`cache-control` depends on [how the table is served](/docs/router/serve#modes).* A page, and JSON from a returned value or `c.json()`, already carry `cache-control: no-store`. From the hook, a header the response already has isn't replaced, so `c.setHeaders({ 'cache-control': … })` has no effect there. From a catch-all route, Kit applies it on top and it does replace `no-store`. For an endpoint served either way, pass the header to `c.json(data, { headers })` or return your own `Response`.
-- *A `Response` you got from `fetch()`* has headers that can't be changed. Returning one from a handler in a request where `c.setHeaders` was called answers `500`. Copy it first: `new Response(res.body, res)`.
+- *Once per header, per request.* Because `c.setHeaders` also forwards headers to SvelteKit, setting the same header twice in a single request (such as both a layout load and a page load setting `x-robots-tag`) causes SvelteKit to respond with `500`. Set each header in one place. `server-timing` is the one exception that SvelteKit concatenates, though in hook mode only the last value reaches the response.
+- *Not `set-cookie`.* SvelteKit rejects `set-cookie` in `setHeaders` with a `500`. Use [`c.cookies`](#cookies) instead.
+- *`cache-control` depends on [how the table is served](/docs/router/serve#modes).* Pages and JSON responses (from returned values or `c.json()`) start with `cache-control: no-store`. In hook mode, headers already present on the response are not overwritten, so `c.setHeaders({ 'cache-control': … })` has no effect there. In a catch-all route, SvelteKit applies `setHeaders` on top, so it does replace `no-store`. For endpoints that need consistent behavior in both modes, pass the header directly to `c.json(data, { headers })` or return a custom `Response`.
+- *Responses returned from `fetch()`* have immutable headers. Returning one from a handler after calling `c.setHeaders` results in a `500`. Clone it first with `new Response(res.body, res)`.
 
-These rough edges are tracked in [#2293](https://github.com/ogygiajs/ogygia/issues/2293).
+These inconsistencies are tracked in [#2293](https://github.com/ogygiajs/ogygia/issues/2293).
 
-A [streamed](/docs/router/streaming) page sends its headers with the first yield, so set them in a load or before the first yield.
+A [streamed](/docs/router/streaming) page flushes its headers with the first yield, so set any headers in a load or before yielding.
 
 ## Cookies
 
-Read cookies with `c.cookies.get()`, and set them with `c.cookies.set()` and `c.cookies.delete()`, however the table is served. From a [catch-all route](/docs/router/serve#catch-all), Kit adds them to the response as usual. From the hook (`router.handle`), `ogygia.handle()` records every cookie the request sets and adds them to the router's answer:
+Read cookies via `c.cookies.get()` and modify them via `c.cookies.set()` and `c.cookies.delete()`, regardless of how the table is served. In a [catch-all route](/docs/router/serve#catch-all), SvelteKit attaches them to the response automatically. In hook mode (`router.handle`), `ogygia.handle()` records every cookie written during the request and appends them to the router's response, including:
 
-- a cookie set in a load or an action, a sign-in cookie before a `redirect()` included;
-- a cookie a hook between `ogygia.handle()` and the table sets, such as an auth hook's refreshed session;
-- a cookie Kit copies from a `c.fetch()` sub-request your app answered.
+- cookies set in a load or action, including a session cookie set right before calling `redirect()`;
+- cookies set by any hook running between `ogygia.handle()` and `router.handle`, such as an auth hook refreshing a session;
+- cookies SvelteKit forwards from a `c.fetch()` sub-request handled by your own app.
 
-Like Kit, it carries none from an answer that came from elsewhere: another origin, or one your `handleFetch` made or proxied itself.
+Just like SvelteKit, it does not copy cookies from external origins or from responses synthesized or proxied by your `handleFetch` hook.
 
-A hook that sets a cookie before `ogygia.handle()` runs can't reach that answer, which is one more reason to keep `ogygia.handle()` first. In dev, the server says so with [`cookie_set_before_handle`](/e/cookie_set_before_handle).
+Any hook that sets a cookie before `ogygia.handle()` runs cannot attach it to the router's response, which is another reason to keep `ogygia.handle()` first. In dev mode, this triggers a [`cookie_set_before_handle`](/e/cookie_set_before_handle) warning.
 
-The headers go out with the first part of the answer. A cookie set after that, from a [late region](/docs/router/streaming#late-regions) or a streamed page after its first yield, throws [`cookie_after_answer`](/e/cookie_after_answer), as Kit does for a cookie set after its response.
+Response headers go out with the first chunk of the response. Attempting to set a cookie afterward, such as inside a [late region](/docs/router/streaming#late-regions) or after the first yield of a streamed page, throws [`cookie_after_answer`](/e/cookie_after_answer), matching SvelteKit's behavior for setting cookies after a response starts.
 
 ```ts title=src/lib/router.ts
 import { routes, page, fail, redirect } from '@ogygia/router';
@@ -109,7 +109,7 @@ export const router = routes({
 
 ## c.visitor {#visitor}
 
-`c.visitor` tells you who's asking. You write one `visitor` function in `ogygia.handle()`, and every part of the app reads its answer: [flags](/docs/flags/identity) stick to it, [federation mounts](/docs/federation/identity) sign it onward to other teams, and loads can personalize with it. It's core's [visitor](/docs/core/request-model#the-visitor), worked out once per request, and `undefined` when you don't set the option.
+`c.visitor` represents the current visitor. You configure a single `visitor` callback on `ogygia.handle()`, and every subsystem reads from it: [flags](/docs/flags/identity) bucket consistently against it, [federation mounts](/docs/federation/identity) sign and forward it to peer apps, and loads can personalize content with it. It exposes core's [visitor](/docs/core/request-model#the-visitor), computed at most once per request, and is `undefined` if you omit the option.
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -123,6 +123,6 @@ export const handle = ogygia.handle({
 });
 ```
 
-The function runs only when something reads `c.visitor`, so an endpoint that never asks never pays for it. A page that reads it belongs to that visitor alone: core records the read as the per-visitor vary `visitor:`, and no cache keeps the page for anyone else. When the request came through a signed [federation](/docs/federation/identity) hop, the hop's claims are the visitor, and your function doesn't run.
+The callback is lazy: it only runs when something reads `c.visitor`, so endpoints that never touch it pay no cost. Reading `c.visitor` marks the page as visitor-specific (core records a per-visitor `visitor:` vary), preventing caches from serving that page to anyone else. When a request arrives via a signed [federation](/docs/federation/identity) hop, the forwarded claims supply `c.visitor` directly and your local callback does not run.
 
-A visitor who never signs in still has a stable id. That's core's browser id, `og-vid`, which a plugin that buckets visitors, such as flags, asks for on its own ([The browser id](/docs/core/request-model#the-browser-id)).
+Anonymous visitors who never sign in still have a stable identifier via core's browser ID cookie, `og-vid`, which plugins like flags request automatically when bucketing ([The browser id](/docs/core/request-model#the-browser-id)).

@@ -1,15 +1,15 @@
 ---
 title: Serving
-summary: A route table answers from your server hooks, ahead of Kit's own routes, or from a catch-all route under a prefix. Options on routes() set the prefix, the trailing-slash policy, the error page, a guard, the visitor and the plugins' config, and entries() lists the pages to prerender.
+summary: Serve a route table from your server hooks ahead of SvelteKit's routes, or from a catch-all route under a prefix. Options on routes() configure the prefix, trailing-slash policy, error page, guard, visitor, and plugin config, while entries() lists pages for prerendering.
 related:
   - router/overview
   - router/errors
   - app/spa-router
 ---
 
-A table is a value; something has to hand it requests. There are two places in a Kit app. *The server hook* puts the table in front of the whole app: it answers every path it matches, and Kit gets the rest. *A catch-all route* gives the table one subtree, like `/app/…`. It's the way to prerender a table's pages.
+A route table is just a value, so you need to wire it into your app to receive requests. In SvelteKit, there are two ways to do this. Mounting it via *the server hook* places the table in front of your entire app: it handles every path it matches and passes the rest to SvelteKit. Mounting it via *a catch-all route* confines the table to a single subtree, such as `/app/…`, and is also how you prerender a table's pages.
 
-Either way, keep `ogygia.handle()` first. The table's pages need its request scope, and it reads the table's [`config`](/docs/router/pages#config) for plugins like postrender before the table runs.
+Whichever approach you choose, keep `ogygia.handle()` first in `sequence()`. Router pages rely on its request scope, and `ogygia.handle()` reads the table's [`config`](/docs/router/pages#config) for plugins like postrender before the table runs.
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
@@ -24,17 +24,17 @@ export const handle = sequence(
 
 ## Server hook {#handle}
 
-`router.handle` is a Kit `handle`. For each request, the table answers if it matches the path; if it doesn't, the request goes on to `resolve`, so Kit's routes and endpoints answer as usual.
+`router.handle` is a standard SvelteKit `handle` hook. For each incoming request, the table responds if the path matches; otherwise, the request continues to `resolve`, letting SvelteKit's file routes and endpoints handle it normally.
 
-The hook runs before Kit renders its route, so *the table wins* over a Kit route at the same path. Use that to move routes into the table one at a time, or [`when()`](/docs/router/routes#when) to hand a path back to Kit for some requests.
+Because the hook runs before SvelteKit resolves its own routes, *the table takes precedence* when both define the same path. You can use this to migrate routes into the table incrementally, or pair it with [`when()`](/docs/router/routes#when) to conditionally fall back to a SvelteKit route for specific requests.
 
-A key that matches everything, like `/[...rest]` with no [`base`](#base), also matches Kit's own requests that pass through the hook, such as the `/_app/remote/…` calls of [remote functions](/docs/data-state/remote-functions), and answers them in Kit's place. Give a catch-all key a `base`, or use narrower keys.
+Be careful with top-level catch-all keys like `/[...rest]` when no [`base`](#base) is set: they will also intercept SvelteKit's internal requests that pass through hooks, including `/_app/remote/…` calls for [remote functions](/docs/data-state/remote-functions). Scope catch-all keys under a `base` or use more specific patterns.
 
 ## Catch-all route {#catch-all}
 
-To give the table one subtree, add a Kit catch-all `+server.ts` there and pass each request to `router.fetch(request, event)`. It returns the table's `Response`, or `null` when the table doesn't answer. Export the handler as `GET` and as Kit's `fallback`, so posts to [actions](/docs/router/forms) and every endpoint verb reach the table too.
+To scope a table to a single subtree, create a SvelteKit catch-all `+server.ts` route and forward requests to `router.fetch(request, event)`. It returns a `Response` when the table handles the request, or `null` when it does not. Export the handler as both `GET` and SvelteKit's `fallback` so that form [actions](/docs/router/forms) and every HTTP method reach the table.
 
-Set the table's `base` to the route's path. With Kit's `paths.base`, include it: a site served under `/docs` with the route at `src/routes/app/[...path]` needs `base: '/docs/app'`.
+Set the table's `base` option to match the catch-all route's path. If your app configures SvelteKit's `paths.base`, include that prefix too: a site served at `/docs` with a catch-all at `src/routes/app/[...path]` needs `base: '/docs/app'`.
 
 ```ts title=src/routes/app/[...path]/+server.ts
 import { error } from '@sveltejs/kit';
@@ -62,58 +62,58 @@ export const router = routes(
 export type App = typeof router.$infer;
 ```
 
-Under a `base`, the table answers every path inside it, matched or not; see [An unmatched path](/docs/router/errors#unmatched). The `?? error(404)` covers a request that reaches the route from outside the base.
+When `base` is configured, the table responds to every path inside that prefix, whether matched or not (see [An unmatched path](/docs/router/errors#unmatched)). The `?? error(404)` fallback covers any request that somehow reaches the route from outside `base`.
 
-`router.fetch()` takes any `Request` and doesn't need Kit: the package's own tests call it directly. Without the event, `c.cookies`, `c.locals`, `c.platform`, `c.getClientAddress` and `c.event` are `undefined`, and `c.fetch` is the global `fetch`. [`c.setHeaders()`](/docs/router/context#headers) still works.
+`router.fetch()` accepts any standard `Request` and does not require SvelteKit at all; the package's own test suite invokes it directly. When called without a SvelteKit `event`, `c.cookies`, `c.locals`, `c.platform`, `c.getClientAddress`, and `c.event` are `undefined`, and `c.fetch` falls back to the global `fetch`. [`c.setHeaders()`](/docs/router/context#headers) continues to work either way.
 
 ## Differences {#modes}
 
-Both ways run the same table and render the same pages. In the hook the router answers without Kit's `resolve()`, so it finishes the response itself:
+Both serving modes execute the same table and render the same pages. However, in the hook mode the router responds directly without calling SvelteKit's `resolve()`, which introduces a couple of subtle differences:
 
-- *Cookies.* Served either way, a cookie set with `c.cookies.set()` or `delete()` reaches the browser. From the hook, `ogygia.handle()` collects them and adds them to the router's answer; see [Set cookies](/docs/router/context#cookies).
-- *Headers set with `c.setHeaders()`.* From the hook, the router adds them only where the response has no such header yet, so the `cache-control: no-store` a page carries stays. From a catch-all route, Kit applies them on top, so `c.setHeaders({ 'cache-control': … })` does replace it. See [Set response headers](/docs/router/context#headers) ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+- *Cookies.* In either mode, cookies set via `c.cookies.set()` or `c.cookies.delete()` reach the browser. In hook mode, `ogygia.handle()` collects them and attaches them to the router's response; see [Cookies](/docs/router/context#cookies).
+- *Headers set with `c.setHeaders()`.* In hook mode, the router only applies headers that are not already present on the response, so a page's default `cache-control: no-store` remains intact. In a catch-all route, SvelteKit merges them on top, so `c.setHeaders({ 'cache-control': … })` does override it. See [Headers](/docs/router/context#headers) ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
 ## Table options {#options}
 
-`routes(table, options)` takes these, all optional:
+`routes(table, options)` accepts the following optional configuration keys:
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `base` | `''` | The prefix the table lives under. See [below](#base). |
-| `slash` | `'ignore'` | The trailing-slash policy: `'ignore'`, `'never'` or `'always'`. See [below](#slash). |
+| `base` | `''` | The URL prefix the table lives under. See [below](#base). |
+| `slash` | `'ignore'` | The trailing-slash policy: `'ignore'`, `'never'`, or `'always'`. See [below](#slash). |
 | `error` | none | The root [error page](/docs/router/errors#error-pages). |
-| `miss` | none | What an unmatched path under `base` answers. See [miss](/docs/router/errors#miss). |
-| `load` | none | A [table-wide load](/docs/router/loads#table-load) that runs before every route. |
-| `config` | none | Kit's [`config`](/docs/router/pages#config) for every page in the table. |
+| `miss` | none | Response handler for unmatched paths under `base`. See [miss](/docs/router/errors#miss). |
+| `load` | none | A [table-wide load](/docs/router/loads#table-load) that runs before every matched route. |
+| `config` | none | SvelteKit's [`config`](/docs/router/pages#config) applied to every page in the table. |
 
 ### Mount under a prefix with base {#base}
 
-`base` is stripped from the path before matching, so a table with `base: '/app'` matches `/app` against its `/` key and `/app/settings` against `/settings`. A trailing `/` on `base` is ignored. A path outside the prefix isn't the table's: `router.handle` passes it on, and `router.fetch` returns `null`.
+The `base` prefix is stripped from the pathname before route matching, so a table with `base: '/app'` matches `/app` against `/` and `/app/settings` against `/settings`. A trailing `/` on `base` is ignored. Paths outside the prefix do not belong to the table: `router.handle` passes them along, and `router.fetch` returns `null`.
 
-[`href()`](/docs/router/routes#href) puts `base` in front of every URL it builds, and so do the paths [`entries()`](#prerender) lists.
+Both [`href()`](/docs/router/routes#href) and [`entries()`](#prerender) automatically prepend `base` to every URL they generate.
 
 ### Pick a trailing-slash policy with slash {#slash}
 
-By default (`'ignore'`), a key matches its path with or without a trailing slash, and both get the page. Search engines then see two URLs for one page. Pick one:
+With the default `'ignore'` policy, a route matches with or without a trailing slash, serving the page at both URLs. Because search engines treat those as duplicate URLs, you can enforce one canonical form:
 
-- `'never'` answers `/about/` with a `308` to `/about`;
-- `'always'` answers `/about` with a `308` to `/about/`.
+- `'never'` redirects `/about/` to `/about` with a `308` response;
+- `'always'` redirects `/about` to `/about/` with a `308` response.
 
-The redirect keeps the query string and always stays on your site. The root, `/`, is never redirected. The policy is the table's own: Kit's `trailingSlash` option doesn't apply to it.
+The redirect preserves the query string and always stays on your origin. The root path `/` is never redirected. This policy belongs strictly to the table and is independent of SvelteKit's `trailingSlash` setting.
 
-The policy runs before matching, for every path under `base` and every method, so it covers endpoints too. With `'always'`, a `POST` to `/api/posts` gets a 308 to `/api/posts/`, a file-like key such as `/report/[id].json` redirects to `/report/7.json/`, and every call of the [typed client](/docs/router/endpoints#client), which builds paths with no trailing slash, costs a redirect.
+Because the policy runs before matching for every path under `base` and every HTTP method, it affects endpoints as well. Under `'always'`, a `POST` to `/api/posts` receives a `308` to `/api/posts/`, a file-like pattern such as `/report/[id].json` redirects to `/report/7.json/`, and every call from the [typed client](/docs/router/endpoints#client) (which builds paths without trailing slashes) incurs a redirect.
 
 ## Prerendering {#prerender}
 
-`router.entries()` lists the paths of the table's pages for a prerender crawl, each as `{ path }` with `base` in front:
+`router.entries()` returns the list of page paths in the table for prerender crawling, formatted as `{ path }` objects with `base` prepended:
 
-- a page whose key has no param is always listed;
-- a page with params is listed once per param set its `entries` option returns, filled into the pattern;
-- a page with params and no `entries` isn't listed: it can still be found by Kit's crawler through a link, or rendered live;
+- a page whose pattern has no parameters is always included;
+- a page with parameters is included once for each param set returned by its `entries` option, interpolated into the pattern;
+- a page with parameters and no `entries` option is omitted (though SvelteKit's crawler can still discover it via links, or it can be rendered on demand);
 - endpoints are never listed;
-- a page behind [`when()`](/docs/router/routes#when) is listed as if it weren't gated. If the gate is off at build time, its prerender answers 404 or falls through, and the build fails. Filter those paths out in your catch-all's `entries` export ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+- a page wrapped in [`when()`](/docs/router/routes#when) is still listed as if it were ungated. If the gate evaluates to false at build time, prerendering that path returns 404 or falls through and fails the build. Filter those paths out in your catch-all route's `entries` export ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
-`entries` on a page is Kit's per-route `entries` export: a function, async or not, that returns the param sets, values as strings.
+A page's `entries` option mirrors SvelteKit's per-route `entries` export: a synchronous or async function returning an array of parameter objects with string values.
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -136,7 +136,7 @@ export const router = routes(
 );
 ```
 
-To prerender, serve the table from a [catch-all route](#catch-all) and export `prerender` and `entries` there. Kit's `entries` wants the catch-all's own param, without a leading `/`, so map the list: passing `router.entries` straight through makes Kit stop the build with "Parameter 'path' … cannot start or end with a slash". Use `prerender = 'auto'`, so the route still answers live for paths that weren't prerendered and for posts. Keep posts on `fallback`: Kit won't prerender a `+server.ts` that exports `POST`, `PUT`, `PATCH` or `DELETE`.
+To prerender those pages, serve the table from a [catch-all route](#catch-all) and export `prerender` and `entries` from it. SvelteKit's `entries` expects the catch-all parameter without a leading `/`, so strip the prefix when mapping: passing `router.entries` directly causes SvelteKit to abort the build with "Parameter 'path' … cannot start or end with a slash". Use `prerender = 'auto'` so the route still handles dynamic paths and form submissions live, and keep non-GET requests on `fallback` because SvelteKit refuses to prerender a `+server.ts` that explicitly exports `POST`, `PUT`, `PATCH`, or `DELETE`.
 
 ```ts title=src/routes/app/[...path]/+server.ts
 import { error } from '@sveltejs/kit';
@@ -159,11 +159,11 @@ export const entries: EntryGenerator = async () =>
 
 ## Kit routes
 
-One app can have both. Kit's file routes keep working for every path the table doesn't answer, and you can move routes from one to the other one at a time.
+A single app can use both systems side by side. SvelteKit's file routes continue handling every path the table does not match, letting you migrate routes one at a time.
 
-- *Navigation between them.* The [SPA router](/docs/app/spa-router) moves between router pages and `csr = false` Kit pages without a full page load, in both directions. A link to a `csr = true` Kit page is a [full page load](/docs/app/spa-router#full-load), as from any ogygia page.
-- *Page state.* On a router page, `$app/state` and `$app/navigation` work in islands and components as on a `csr = false` Kit page. See [Islands, regions and page state](/docs/router/pages#islands).
-- *The document.* A router page doesn't use `app.html`. See [Set the title, styles and head](/docs/router/pages#head).
-- *Hooks.* Your `handle`, `handleError` and `handleFetch` still run around the table: `locals` set by an earlier hook in the `sequence()` is on `c.locals`.
-- *`reroute`.* The table matches the URL as it was requested. Kit's `reroute` hook changes only which Kit route answers, not which table route does.
-- *Kit's form check.* Kit's cross-site form check runs before any hook, so it guards the table's [actions](/docs/router/forms#csrf).
+- *Navigation between them.* The [SPA router](/docs/app/spa-router) transitions between router pages and `csr = false` SvelteKit pages without a full reload in either direction. Navigating to a `csr = true` SvelteKit page triggers a [full page load](/docs/app/spa-router#full-load), just as it does from any other ogygia page.
+- *Page state.* On a router page, `$app/state` and `$app/navigation` work inside islands and components just like they do on a `csr = false` SvelteKit page. See [Islands, regions and page state](/docs/router/pages#islands).
+- *The document.* Router pages do not use `app.html`. See [Head and styles](/docs/router/pages#head).
+- *Hooks.* Your `handle`, `handleError`, and `handleFetch` hooks still wrap the table, so any `locals` attached by an earlier hook in `sequence()` are available on `c.locals`.
+- *`reroute`.* The table matches the originally requested URL. SvelteKit's `reroute` hook only affects which SvelteKit file route responds, not which table route matches.
+- *Kit's form check.* SvelteKit's cross-site form check runs before any hooks, so it automatically protects the table's [actions](/docs/router/forms#csrf).

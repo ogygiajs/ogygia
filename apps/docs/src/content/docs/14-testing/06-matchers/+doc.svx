@@ -1,13 +1,13 @@
 ---
 title: Matchers and budgets
-summary: The three matchers @ogygia/testing adds to expect, toHaveNoFindings, toMeetBudget and toHydrateCleanly, every budget line for each kind of report, and checkBudget() for your own logic.
+summary: Reference for the three matchers @ogygia/testing adds to expect (toHaveNoFindings, toMeetBudget, and toHydrateCleanly), every budget key for each report type, and checkBudget() for custom logic.
 related:
   - testing/page-load
   - testing/sessions
   - testing/profiles
 ---
 
-Every report `@ogygia/testing` returns is plain JSON, so you can assert on any field with ordinary `expect`. For the common checks there are three matchers. `withOgygia` adds them to the `expect` it returns, and `ogygiaMatchers` adds them to any runner's `expect.extend` ([Other runners](/docs/testing/runners#vitest-and-jest)).
+Because every report returned by `@ogygia/testing` is plain JSON, you can assert on any property using standard `expect` calls. For the most common checks, ogygia provides three custom matchers. `withOgygia` registers them automatically on the returned `expect`, and `ogygiaMatchers` lets you add them to any runner via `expect.extend` ([Other runners](/docs/testing/runners#vitest-and-jest)).
 
 ```ts title=tests/budget.spec.ts
 import { test, expect } from './fixtures';
@@ -31,9 +31,9 @@ test('the pricing page holds its budget', async ({
 
 ## toHaveNoFindings
 
-`toHaveNoFindings({ severity?, ignore? })` passes when the report has no finding at or above `severity` (`info`, `warn` or `error`; by default any finding fails), except the codes listed in `ignore`. It reads the `findings` of a page, session or profile report, so the codes are the [page findings](/docs/devtools/dock/page-findings), the [session findings](/docs/devtools/dock/record#findings) and the [profiler's findings](/docs/devtools/profiler/findings). A hydration report has no findings, so it always passes there.
+`toHaveNoFindings({ severity?, ignore? })` passes when a report contains no findings at or above `severity` (`'info'`, `'warn'`, or `'error'`; by default, any finding fails), excluding any finding codes listed in `ignore`. It inspects the `findings` array of page, session, and profile reports, matching codes from [page findings](/docs/devtools/dock/page-findings), [session findings](/docs/devtools/dock/record#findings), and [profiler findings](/docs/devtools/profiler/findings). Hydration reports have no findings, so the matcher always passes on them.
 
-The failure lists each finding:
+When it fails, the output lists every matching finding:
 
 ```text
 expected no ogygia findings at warn or above, found 1:
@@ -60,7 +60,7 @@ test('the search box has no warnings but a known slow suggest', async ({
 
 ## toMeetBudget
 
-`toMeetBudget(budget)` passes when every line of the budget is met. A line is checked only on the report kind it belongs to, so `lcp` on a session report or `score` on a page report is skipped, not failed. A hydration report has no budget lines, so `toMeetBudget()` always passes on one. A line whose value wasn't measured (no LCP in WebKit, no `jsBytes` on the dev server) fails with "not measured". The failure lists each missed line:
+`toMeetBudget(budget)` passes when every applicable budget threshold is satisfied. Each key is evaluated only against its corresponding report type, so passing `lcp` against a session report or `score` against a page report simply skips that key rather than failing. Hydration reports have no budget keys, so `toMeetBudget()` always passes on them. If a requested metric was not measured (such as LCP in WebKit or `jsBytes` on the dev server), the check fails with `"not measured"`. Failures list every missed threshold:
 
 ```text
 ogygia budget missed (page):
@@ -68,7 +68,7 @@ ogygia budget missed (page):
   - cls: not measured (budget 0.1)
 ```
 
-Every line, by report:
+All supported budget keys by report type:
 
 | Report | Line | Passes when |
 | --- | --- | --- |
@@ -76,21 +76,21 @@ Every line, by report:
 |  | `fcp` | First Contentful Paint ≤ the limit, in ms. |
 |  | `cls` | Cumulative Layout Shift ≤ the limit. |
 |  | `inp` | Interaction to Next Paint ≤ the limit, in ms. |
-|  | `ttfb` | Time to first byte ≤ the limit, in ms. |
-|  | `longTaskMs` | The page load's long tasks add up to ≤ the limit, in ms. |
-|  | `islandWakeMs` | The slowest island's wake-to-ready ≤ the limit, in ms. |
-| [`record()`](/docs/testing/sessions) | `maxInteractionMs` | The slowest interaction ≤ the limit, in ms. |
-|  | `slowInteractions` | Interactions of 100 ms or more ≤ the limit. |
-|  | `errors` | Errors, unhandled rejections and `console.error` calls ≤ the limit. |
-|  | `cls` | Shifts with no input add up to ≤ the limit. |
-|  | `longTaskMs` | The session's long tasks add up to ≤ the limit, in ms. |
+|  | `ttfb` | Time to First Byte ≤ the limit, in ms. |
+|  | `longTaskMs` | Total page-load long task duration ≤ the limit, in ms. |
+|  | `islandWakeMs` | Slowest island wake-to-ready duration ≤ the limit, in ms. |
+| [`record()`](/docs/testing/sessions) | `maxInteractionMs` | Slowest interaction ≤ the limit, in ms. |
+|  | `slowInteractions` | Number of interactions taking 100 ms or more ≤ the limit. |
+|  | `errors` | Total uncaught errors, unhandled rejections, and `console.error` calls ≤ the limit. |
+|  | `cls` | Unexpected layout shifts without user input ≤ the limit. |
+|  | `longTaskMs` | Total session long task duration ≤ the limit, in ms. |
 |  | `failedRequests` | Failed requests among the session's `requests` (the twelve slowest) ≤ the limit. |
-|  | `serverBusyMs` | With `server: true`, the server's busy CPU ≤ the limit, in ms. |
-| [`profile()`](/docs/testing/profiles) | `score` | The page score is *at least* the limit. |
-|  | `renderMs` | The median render ≤ the limit, in ms. |
-|  | `jsBytes` | JavaScript at start ≤ the limit, in bytes (a build only). |
+|  | `serverBusyMs` | With `server: true`, server busy CPU time ≤ the limit, in ms. |
+| [`profile()`](/docs/testing/profiles) | `score` | Page score is *at least* the limit. |
+|  | `renderMs` | Median server render duration ≤ the limit, in ms. |
+|  | `jsBytes` | Initial JavaScript weight at startup ≤ the limit, in bytes (builds only). |
 
-The `Budget` type has every line, so one object can hold a page's whole budget and you pass it to each report.
+Because the `Budget` type includes every key across all report types, you can define a single budget object per page and pass it to `page()`, `record()`, and `profile()` assertions alike.
 
 ```ts title=tests/budgets.ts
 import type { Budget } from '@ogygia/testing';
@@ -108,7 +108,7 @@ export const home: Budget = {
 
 ## toHydrateCleanly
 
-`toHydrateCleanly({ allow?, allowAttributeChanges?, allowInput? })` passes when no island failed, recovered, was healed or changed its markup. `allow` lets more statuses through, `allowAttributeChanges` passes a change only in attributes, and `allowInput` passes a change in an island that input landed on while it hydrated. It takes only a `hydration()` report. [Hydration checks](/docs/testing/hydration) has the statuses and an example of each option.
+`toHydrateCleanly({ allow?, allowAttributeChanges?, allowInput? })` passes when no island failed, recovered, was healed, or altered its server markup. Use `allow` to permit specific statuses, `allowAttributeChanges` to ignore attribute-only diffs, and `allowInput` to permit changes when user input landed during hydration. This matcher only accepts `hydration()` reports. See [Hydration checks](/docs/testing/hydration) for all statuses and detailed examples.
 
 ```ts title=tests/hydration.spec.ts
 import { test, expect } from './fixtures';
@@ -126,7 +126,7 @@ test('islands hydrate, a consent script aside', async ({
 
 ## Negation
 
-Each matcher works with `.not`, and its message then says what it expected to miss: "expected ogygia findings, found none", "expected the ogygia budget to be missed, it was met", "expected an island to hydrate badly, all were clean". It's useful for a test that proves a planted problem is caught.
+All three matchers support `.not`, producing clear failure messages when negated: `"expected ogygia findings, found none"`, `"expected the ogygia budget to be missed, it was met"`, and `"expected an island to hydrate badly, all were clean"`. Negation is handy for meta-tests that verify an intentional regression is caught.
 
 ```ts title=tests/lab.spec.ts
 import { test, expect } from './fixtures';
@@ -142,7 +142,7 @@ test('the broken lab page is caught', async ({
 
 ## checkBudget
 
-`checkBudget(report, budget)` returns the lines `toMeetBudget()` checks, as data: `{ key, measured, limit, ok }[]`, with `measured` `null` when nothing was measured. Use it to log every line, to warn rather than fail, or to build your own report.
+`checkBudget(report, budget)` evaluates the exact same rules as `toMeetBudget()` and returns structured results as `{ key, measured, limit, ok }[]`, with `measured` set to `null` when a metric was unavailable. Use it when you want to log every metric, emit soft warnings via annotations instead of failing the test, or build custom reporting.
 
 ```ts title=tests/soft-budget.spec.ts
 import { test, expect } from './fixtures';
