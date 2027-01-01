@@ -1,53 +1,59 @@
-FlagDecide, with the planted bug deadline_never_fires: the source's deadline never fires, so a source that never answers holds its request for ever
-It breaks PrimeReturns.
+FlagDecide, with the planted bug deadline_never_fires: the vendor's timeout never fires, so a vendor that never answers holds its read for ever
+It breaks DecisionComes.
 
 1. It starts.
      phase = "idle"
+     wrote = "none"
      reads = 0
-     second = "none"
-     said = <<>>
+     jar = [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
      sentv = "none"
      who = "none"
-     streaks = 0
+     viewed = FALSE
      ovr = "none"
-     recorded = "none"
-     open = FALSE
+     noted = 0
      asks = 0
+     valued = 0
      car = "none"
-     gates = 0
-     early = FALSE
-     prior = <<"none", "none">>
-     map = "unset"
-     anyearly = FALSE
+     kept = "none"
+     prior = [v |-> "none", who |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
+     ent = "none"
      sent = 0
-     unprimed = 0
-     marks = 0
+     past = FALSE
      got = "none"
+     waiting = FALSE
+     spent = FALSE
+     loaded = FALSE
      started = 0
-     held = FALSE
-     memo = "none"
+     memo = [v |-> "none", by |-> "none"]
      timer = "none"
      call = "none"
+     outside = FALSE
+     hold = FALSE
 2. Starts.
      phase: "idle"
-       -> "new"
+       -> "open"
      started: 0
        -> 1
-3. Primes.
-     phase: "new"
-       -> "priming"
+3. Answers.
+     phase: "open"
+       -> "answered"
+4. Starts.
+     phase: "answered"
+       -> "open"
+     started: 1
+       -> 2
+5. First read.
+     who: "none"
+       -> "k1"
      asks: 0
        -> 1
-     map: "unset"
-       -> "priming"
+     waiting: FALSE
+       -> TRUE
      timer: "none"
        -> "set"
      call: "none"
        -> "out"
-4. Primes again.
-     second: "none"
-       -> "waiting"
-5. Owed by.
+6. Owed by.
      call: "out"
        -> "hung"
 Then nothing more happens, for ever.

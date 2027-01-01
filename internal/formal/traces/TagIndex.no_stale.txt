@@ -1,8 +1,9 @@
-TagIndex, with the planted bug no_stale: a clear by source leaves the render in flight open, so it stores the page from before the clear once the clear answered, and the next GET is served that
+TagIndex, with the planted bug no_stale: a clear by source leaves the fence of the ticket out where it was, so the ticket stores the page from before the clear once the clear answered, and the next GET is served that
 It breaks NotBefore.
 
 1. It starts.
      rcall = "none"
+     byid = FALSE
      rcame = 0
      bph = "none"
      rstale = FALSE
@@ -18,7 +19,7 @@ It breaks NotBefore.
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
      ptag = <<"none", "none">>
-2. Miss.
+2. Get.
      rph: "idle"
        -> "render"
      rtag: "none"
@@ -47,9 +48,13 @@ It breaks NotBefore.
        -> "sent"
      rph: "render"
        -> "put"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
 7. Owed by.
      rcall: "sent"
        -> "half"
+     byid: FALSE
+       -> TRUE
      idx: [t1 |-> FALSE, t2 |-> FALSE]
        -> [t1 |-> TRUE, t2 |-> FALSE]
 8. Owed by.
@@ -64,10 +69,8 @@ It breaks NotBefore.
        -> "idle"
      rtag: "t1"
        -> "none"
-     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
-       -> [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
-10. Hit.
-     ans: [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
+10. Get.
+     ans: [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
        -> [tag |-> "t1", v |-> 0, via |-> "hit", came |-> 1]
      gets: 1
        -> 2

@@ -280,7 +280,7 @@ shapes.get('circle');
 
 ### Definer calls
 
-A plugin's definer (`content()`, `flag()`) owns what it defines by the run of the module that called it. In dev, ogygia's transform marks each such call: `defineRun(id)` runs at the top of the module, once per evaluation, and its calls go through the wrapper it returns. The definer reads that run with `defining()`.
+A plugin's definer (`content()`, `defineFlags()`) owns what it defines by the run of the module that called it. In dev, ogygia's transform marks each such call: `defineRun(id)` runs at the top of the module, once per evaluation, and its calls go through the wrapper it returns. The definer reads that run with `defining()`.
 
 ```ts
 import { defining, registry, scope } from '@ogygia/machine';

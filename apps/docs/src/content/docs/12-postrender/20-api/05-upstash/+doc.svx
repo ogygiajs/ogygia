@@ -1,0 +1,8 @@
+---
+title: '@ogygia/postrender/upstash'
+summary: 'upstash() is a backend over Upstash''s REST API.'
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Upstash](/docs/postrender/backends/upstash) has the setup.
+
+> MODULE: @ogygia/postrender/upstash

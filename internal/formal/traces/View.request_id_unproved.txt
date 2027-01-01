@@ -1,0 +1,22 @@
+View, with the planted bug request_id_unproved: origin takes `og-rid` as the exposure id on a connection with no edge proof, so a client chooses an id another request's view has, and a sink drops one as a copy
+It breaks EdgeAndOriginOnce.
+
+1. It starts.
+     made = {}
+     rids = "none"
+     reqs = <<>>
+     said = 0
+     log = {}
+     exp = {}
+     losses = 0
+     got = {}
+2. Direct.
+     reqs: <<>>
+       -> <<[cache |-> "origin", key |-> "none", bot |-> FALSE, hole |-> "ok", via |-> "direct"]>>
+     exp: {}
+       -> {[r |-> 1, part |-> "page", via |-> "origin", id |-> <<"r", 1, "page">>, right |-> TRUE]}
+3. Direct.
+     reqs: <<[cache |-> "origin", key |-> "none", bot |-> FALSE, hole |-> "ok", via |-> "direct"]>>
+       -> <<[cache |-> "origin", key |-> "none", bot |-> FALSE, hole |-> "ok", via |-> "direct"], [cache |-> "origin", key |-> "none", bot |-> FALSE, hole |-> "ok", via |-> "direct"]>>
+     exp: {[r |-> 1, part |-> "page", via |-> "origin", id |-> <<"r", 1, "page">>, right |-> TRUE]}
+       -> {[r |-> 1, part |-> "page", via |-> "origin", id |-> <<"r", 1, "page">>, right |-> TRUE], [r |-> 2, part |-> "page", via |-> "origin", id |-> <<"r", 1, "page">>, right |-> TRUE]}

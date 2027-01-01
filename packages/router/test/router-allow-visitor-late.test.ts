@@ -1,12 +1,17 @@
 /**
  * Three small promises of the router: a page answers OPTIONS and a wrong verb with the verbs it
- * takes (POST only when it has an action); `c.visitor` is worked out once per request, and signed
- * claims a shell attached win over the app's resolver; late regions stream each once, in the order
+ * takes (POST only when it has an action); `c.visitor` is core's visitor, worked out once per
+ * request, and a verified hop's claims under a federation forward; late regions stream each once, in the order
  * they finish, and the stream ends.
  */
 import { describe, expect, it } from 'vitest';
+import { defineServer } from '@ogygia/core/plugin';
+import { startPlugin } from '@ogygia/core/plugin/testing';
 import { error, page, routes } from '../src/index.ts';
 import { late_region_chunks } from '../src/stream.ts';
+
+const { handle } = await import('@ogygia/core/server');
+const started = startPlugin(defineServer({}), { name: 'router-test' });
 
 const req = (path: string, init?: RequestInit) => new Request(`http://x${path}`, init);
 const body = async function* () {
@@ -45,48 +50,52 @@ describe('c.visitor', () => {
 	function counting(answer: { sub: string } | undefined) {
 		let calls = 0;
 		const seen: unknown[] = [];
-		const app = routes(
-			{
-				'/who': {
-					GET: (c) => {
-						seen.push(c.visitor, c.visitor);
-						return c.json({});
-					}
-				}
-			},
-			{
-				visitor: () => {
-					calls++;
-					return answer;
+		handle({
+			visitor: () => {
+				calls++;
+				return answer;
+			}
+		});
+		const app = routes({
+			'/who': {
+				GET: (c) => {
+					seen.push(c.visitor, c.visitor);
+					return c.json({});
 				}
 			}
-		);
+		});
 		return { app, seen, calls: () => calls };
 	}
 
-	it('is worked out once per request, however often it is read', async () => {
+	it('is core’s visitor: the handle’s `visitor`, asked once per request however often it is read', async () => {
 		const v = counting({ sub: 'u1' });
 		await v.app.fetch(req('/who'));
 		expect(v.calls()).toBe(1);
 		expect(v.seen).toEqual([{ sub: 'u1' }, { sub: 'u1' }]);
 	});
 
-	it('an anonymous answer is remembered too: the resolver runs once', async () => {
+	it('an anonymous answer is remembered too: the handle’s `visitor` runs once', async () => {
 		const v = counting(undefined);
 		await v.app.fetch(req('/who'));
 		expect(v.calls()).toBe(1);
 		expect(v.seen).toEqual([undefined, undefined]);
 	});
 
-	it('signed claims a shell attached win, and the resolver never runs', async () => {
+	it('under a verified hop it is the hop’s claims, and the handle’s `visitor` never runs', async () => {
 		const v = counting({ sub: 'from-cookie' });
-		const request = req('/who');
-		(request as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.claims')] = {
-			sub: 'signed'
-		};
-		await v.app.fetch(request);
+		const shell = req('/who');
+		const forwarded = req('/who');
+		started.app.linkRequest(forwarded, shell, 'forward', { sub: 'signed' });
+		await v.app.fetch(forwarded);
 		expect(v.calls()).toBe(0);
 		expect(v.seen).toEqual([{ sub: 'signed' }, { sub: 'signed' }]);
+	});
+
+	it('reading it notes the request as per visitor', async () => {
+		const v = counting({ sub: 'u1' });
+		const request = req('/who');
+		await v.app.fetch(request);
+		expect(started.app.reads(request).perVisitor).toBe('visitor:');
 	});
 });
 

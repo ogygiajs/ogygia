@@ -67,7 +67,7 @@
 		"@types/node": "catalog:",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
-		"anumana": "https://pkg.pr.new/PuruVJ/anumana@dce70c1",
+		"anumana": "catalog:",
 		"fast-check": "catalog:",
 		"playwright": "catalog:",
 		"rolldown": "catalog:",

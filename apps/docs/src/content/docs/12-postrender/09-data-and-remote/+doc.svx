@@ -1,0 +1,89 @@
+---
+title: Data, answers and remote queries
+summary: 'Keep what client navigations and remote queries fetch: Kit''s __data.json, a router answer, and the answers of a remote query. Each is kept as its own copy beside the page.'
+related:
+  - postrender/choose
+  - data-state/remote-functions
+  - router/overview
+---
+
+When a visitor clicks a link in your app, the browser doesn't fetch the page's HTML. It fetches the page's data (Kit's `__data.json`) or, with the server router, a router answer. If only the HTML is kept, every client navigation still renders at origin.
+
+The page store can keep those too. Each is a *form* of the page, kept as its own copy beside the document. It can also keep the answers of a remote `query`.
+
+## Kit data requests {#data}
+
+Add `'data'` to the route's `forms`:
+
+```ts title=src/routes/blog/[slug]/+page.server.ts
+export const config = {
+  postrender: { +++forms: ['document', 'data']+++ }
+};
+```
+
+The data request then gets its own id and is kept as JSON:
+
+| Form | Request | Resource id | Kept as |
+| --- | --- | --- | --- |
+| `document` | `/blog/hello` | `/blog/hello` | `text/html` |
+| `data` | `/blog/hello/__data.json?x-sveltekit-invalidated=01` | `/blog/hello#data:01` | `application/json` |
+
+Kit's `x-sveltekit-invalidated` decides which loads run, so it's part of the id. Each combination is its own copy. A data answer with streamed promises isn't kept, just like a document with them ([Streamed pages](/docs/postrender/streamed#kit)).
+
+## Router answers {#answer}
+
+A route of the [server router](/docs/router/overview) answers client navigations with its own form. To keep it, add `'answer'` to `forms` in the route's `config` in the router table:
+
+```ts title=src/lib/router.ts
+import { routes, page } from '@ogygia/router';
+import Post from '$lib/views/Post.svelte';
+
+export const router = routes({
+  '/blog/[slug]': page(Post, {
+    +++config: { postrender: { forms: ['document', 'answer'], fresh: { ttl: 300 } } }+++
+  })
+});
+```
+
+Its id is the page's id plus `#answer:<form>`. Every form shares the page's resource tag, so `evict({ path })` clears all of them at once.
+
+## Remote queries {#remote}
+
+A Kit `query` called over `GET` can be kept too, as a resource of kind `remote`. A `.remote` module can export only remote functions, so you can't put a policy beside the query. Pass it where you make the store instead, and name the function itself:
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+import { getProduct } from '$lib/product.remote';
+
+export const store = postrender({
+  remote: [{ fn: getProduct, keep: true, fresh: { ttl: 300 } }]
+});
+```
+
+| Field | Meaning |
+| --- | --- |
+| `fn` | The server-side `query`, imported from its `.remote` module. |
+| `keep` | `true`, or `'with-credentials'` to also store answers from calls that carry the visitor's cookies. |
+| `fresh` | Its `ttl`, `swr` and `sie`. Left out, it uses the app's. |
+
+The id is the function's id plus the payload exactly as Kit received it, `<hash>/<name>?payload=…`. A call with another argument is another copy.
+
+Kit stamps every remote answer `private, no-store`. That's Kit's default for remote functions, so the page store doesn't count it as your app asking to skip the store.
+
+Which remote functions can be kept:
+
+| Kit remote | Kept? |
+| --- | --- |
+| `query` over `GET`, with a policy | yes |
+| `query.batch` | never, since it's a `POST` |
+| `query.live` | never, since it streams events and never settles |
+| `command`, `form` | never, since they write and evict nothing of their own |
+| `prerender` | never, since Kit builds it to a static file |
+
+A `query` that failed still answers with status 200 and Kit's error body. The page store reads that body and doesn't keep it ([`remote_error`](/e/postrender_refused_remote_error)).
+
+A `query` run from the browser sends the visitor's cookies. With a session cookie, the call is served from the store but doesn't store anything, unless the policy says `'with-credentials'`.
+
+A function gets its id when Kit loads its module. Sometimes a function in your policy still has no id when a remote call arrives, for example a wrapper, a copy or a function from another module. The store then logs [`postrender_remote_unbound`](/e/postrender_remote_unbound) once and doesn't keep its answers.
+
+To evict a remote answer, use the sources it read, as for a page. `evict({ source: getPrice, args: [id] })` clears every kept remote answer whose `query` called `getPrice(id)`. An answer that reads no source expires by its `fresh`, or goes with `evict('all')`.

@@ -23,6 +23,7 @@ import * as machine from '@ogygia/machine/messages';
 import * as postrender from '@ogygia/postrender/internal/messages';
 import * as rewrite from '@ogygia/rewrite/internal/messages';
 import * as testing from '@ogygia/testing/internal/messages';
+import * as heisenbench from 'ogygia-internal-heisenbench/messages';
 import * as perf from 'ogygia-internal-perf/messages';
 
 export type Kind = 'error' | 'warning';
@@ -70,6 +71,8 @@ const TABLES: Array<[Kind, Table]> = [
 	['warning', rewrite.REWRITE_WARNINGS],
 	['error', testing.TESTING_ERRORS],
 	['warning', testing.TESTING_WARNINGS],
+	['error', heisenbench.HEISENBENCH_ERRORS],
+	['warning', heisenbench.HEISENBENCH_WARNINGS],
 	['error', perf.PERF_ERRORS],
 	['warning', perf.PERF_WARNINGS]
 ];

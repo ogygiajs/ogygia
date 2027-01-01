@@ -11,7 +11,6 @@ An app that other teams [mount](/docs/federation/mounts) or place as [remote pag
 
 ```ts title=src/lib/server/router.ts
 import { routes, page } from '@ogygia/router';
-import { user } from '@ogygia/federation';
 import Home from '$lib/views/Home.svelte';
 import Post from '$lib/views/Post.svelte';
 import { posts } from '$lib/server/posts';
@@ -24,7 +23,7 @@ export const cmsRouter = routes(
     '/posts/[id]': page(Post, {
       load: async (c) => ({
         post: await posts.get(c.params.id),
-        viewer: +++user(c)+++ ?? null
+        viewer: +++c.visitor+++ ?? null
       })
     })
   },
@@ -52,7 +51,7 @@ export const { shell } = federate({
 });
 ```
 
-`posts` stands for your own data module. `user(c)` is the visitor the shell signed into the call ([Visitor identity](/docs/federation/identity)).
+`posts` stands for your own data module. Through a shell, `c.visitor` is the visitor the shell signed into the call ([Visitor identity](/docs/federation/identity)).
 
 ## Base
 
@@ -75,7 +74,7 @@ const cms: Handle = ({ event, resolve }) =>
 export const handle = sequence(ogygia.handle(), cms);
 ```
 
-On your own door there's no signed call, so `user(c)` is `undefined` and `c.visitor` is whatever your table's `visitor` works out. Through a shell, both are the signed claims. A header can't make one door look like the other ([Threat model](/docs/federation/security)).
+On your own door there's no signed call, so `c.visitor` is whatever your `ogygia.handle({ visitor })` works out. Through a shell, it's the signed claims. A header can't make one door look like the other ([Threat model](/docs/federation/security)).
 
 ## Call handling
 
@@ -84,9 +83,9 @@ A shell's call arrives at `/og/fragment/page?path=<route>&search=<query>`. Your 
 - at your own origin, with `base` and the path, so a `path` that would leave the origin (`//host`, `/\host`) gets a 400;
 - with the caller's method, headers and body, minus the raw `x-og-user` header;
 - with a `traceparent` that continues the shell's trace;
-- with the verified claims attached in process, where `user(c)` and `c.visitor` read them.
+- linked in process to the call as a forward, so the verified claims are its visitor: `c.visitor` and `visitor(event)` read them.
 
-Your loads, actions, layouts and error boundaries run as for any request. Flags read through `c` stick to the shell's visitor, and a decision the shell already made wins ([Routing and federation](/docs/flags/routing#federation)).
+Your loads, actions, layouts and error boundaries run as for any request. When the shell carried a value, such as a flag you listed in `federate({ vary })`, your own flags instance works it out from the claims, so the flag gets the same variant it got on the shell ([Carried varies](/docs/federation/identity#carried-varies)).
 
 ## Fragment document
 
@@ -103,6 +102,7 @@ Your app lifts the page's HTML into a JSON document and answers it with a 200, w
 | `runtime` | The absolute URL of your ogygia runtime, which wakes the islands in the body on another app's page. |
 | `path` | Your own path for the page, `base` plus the route, which shells file their stored copies under ([Cross-app thaw](/docs/federation/thaw)). |
 | `sources` | The data-source receipts the render read, with any it took from its own peers. |
+| `reads` | The varies the render read, by name, with the value it saw, or `null` for a per-visitor read. The shell adds them to what its own page read ([Carried varies](/docs/federation/identity#carried-varies)). |
 | `build` | Your build id, Kit's `version.name`. |
 | `trace` | The trace and span id of this render. `server_ms` is how long it took, also sent as `Server-Timing: og-fragment;dur=`. |
 

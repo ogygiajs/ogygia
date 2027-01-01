@@ -32,7 +32,7 @@ function event(url: string, address: string) {
 		url: u,
 		request: new Request(u),
 		getClientAddress: () => address,
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,

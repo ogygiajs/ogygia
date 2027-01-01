@@ -1,11 +1,12 @@
-import { describe, expect, it, beforeAll, afterAll } from 'vitest';
+import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { __set_build_cache_root, dedent } from '@ogygia/compiler';
 import { rewrite_bake } from '../src/bake.ts';
 
-__set_build_cache_root(fs.mkdtempSync(path.join(os.tmpdir(), 'og-bake-cache-')));
+const CACHE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'og-bake-cache-'));
+__set_build_cache_root(CACHE_ROOT);
 const NO_ALIAS = { alias: [], root: '/app' };
 
 describe('rewrite_bake — validation (no execution)', () => {
@@ -179,5 +180,69 @@ describe('rewrite_bake — dev: an edited input bakes fresh', () => {
 			)
 		);
 		for (const out of outs) expect(out).toContain(`"shared"`);
+	});
+
+	it('a second bake of one module, while the first is still running, joins its run: one temp file written, both answer', async () => {
+		fs.writeFileSync(path.join(dir, 'held.ts'), `export const held = () => 'held';`);
+		const src = dedent`
+			import { held } from './held';
+			export const V = import.meta.og.bake(async () => {
+				await Reflect.get(globalThis, '__og_bake_hold')();
+				return held();
+			});
+		`;
+		const file = path.join(dir, 'hold.ts');
+		const g = globalThis as { __og_bake_hold?: () => Promise<void> };
+		let release!: () => void;
+		const gate = new Promise<void>((r) => (release = r));
+		const arrivals: Array<() => void> = [];
+		let arrived = 0;
+		const arrival = (n: number) =>
+			new Promise<void>((r) => {
+				const check = () => arrived >= n && r();
+				arrivals.push(check);
+				check();
+			});
+		g.__og_bake_hold = () => {
+			arrived++;
+			for (const a of arrivals) a();
+			return gate;
+		};
+		const writes = new Map<string, number>();
+		const real_write = fs.writeFileSync;
+		const spy = vi.spyOn(fs, 'writeFileSync').mockImplementation(((
+			f: fs.PathOrFileDescriptor,
+			...rest: [never]
+		) => {
+			if (typeof f === 'string' && f.startsWith(CACHE_ROOT) && f.endsWith('.mjs')) {
+				writes.set(f, (writes.get(f) ?? 0) + 1);
+				if (writes.get(f)! > 1) {
+					real_write(f, ...rest);
+					fs.rmSync(f, { force: true });
+					return;
+				}
+			}
+			return real_write(f, ...rest);
+		}) as typeof fs.writeFileSync);
+		try {
+			const first = rewrite_bake(src, file, { alias: [], root: dir });
+			await arrival(1);
+			let second_bundled!: () => void;
+			const bundled = new Promise<void>((r) => (second_bundled = r));
+			const second = rewrite_bake(src, file, {
+				alias: [],
+				root: dir,
+				watch: () => second_bundled()
+			});
+			await Promise.race([bundled, arrival(2)]);
+			release();
+			const outs = await Promise.all([first, second]);
+			for (const out of outs) expect(out).toContain(`"held"`);
+			expect([...writes.values()]).toEqual([1]);
+		} finally {
+			spy.mockRestore();
+			release();
+			delete g.__og_bake_hold;
+		}
 	});
 });

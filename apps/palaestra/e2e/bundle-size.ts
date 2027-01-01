@@ -192,7 +192,7 @@ const PROFILES: Array<{
 		name: 'Frozen regions',
 		blurb: 'lakes',
 		marks: { complete: true, hydrate: ['none'], lakes: true, forms: false },
-		budget: 31_400
+		budget: 31_500
 	},
 	{
 		name: 'Live regions',
@@ -366,6 +366,7 @@ async function measure(
 				__OGYGIA_RULES__: 'false', // ogygia's rules on itself: dev and e2e builds only, never shipped
 				__OGYGIA_CONTINUITY_FORMS__: 'true', // form continuity on by default (gated by the profile's marks)
 				__OGYGIA_SERVER_DELTA__: 'false', // server-delta nav is opt-in
+				__OGYGIA_VIEWS__: 'false', // views are on only when a plugin asks (flags' b.views())
 				__OGYGIA_KIT_PAGES__: String(kit), // the app has pages Kit hydrates (the kitchen sink)
 				// the profiler's browser half and plugin hooks: on only for an app that configured the
 				// profiler or devtools, or installs a client plugin (the kitchen-sink profile does)

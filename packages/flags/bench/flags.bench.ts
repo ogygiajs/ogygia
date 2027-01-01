@@ -1,128 +1,97 @@
-// Flag evaluation, per read per request: sticky rollouts, weighted variants, a mutual-exclusion
-// layer, the `?og-exp` override and a context rule, read for a crowd of visitors. Each visitor is
-// a fresh request (reads are memoized per request, as on a real server).
+// The per-read work of flags with no adapter call: the pure decision of a crowd of visitors, the
+// bucket of a many-armed split, and the og-a cookie parsed and verified as it grows.
 import { bench } from '@bench/heisenbench/bench';
-import { startPlugin } from '@ogygia/core/plugin/testing';
-import { dedent } from '@ogygia/core/plugin/utils';
-import { decide, flag, flush_exposures, type CtxLike } from '../src/index.ts';
-import { collect_flag_sites } from '../src/inventory.ts';
-import { FLAGS_WARNINGS } from '../src/messages.ts';
-import server from '../src/server.ts';
+import { bucket } from '../src/model.ts';
+import { decidePure, type FlagProgram } from '../src/pure.ts';
+import { decode, encode, type Entry } from '../src/stored.ts';
 
-const { ctx } = startPlugin(server, { name: '@ogygia/flags' });
-decide({ overrides: () => true, source: undefined, exposure: undefined });
-
-const checkout = flag('checkout-v2', 25);
-const hero = flag('hero', { control: 2, video: 1, quiz: 1 });
-const hero_video = flag('hero-video', 100, { layer: 'hero-surface' });
-const hero_quiz = flag('hero-quiz', 100, { layer: 'hero-surface' });
-const pricing = flag('pricing', { a: 1, b: 1, c: 1, d: 1 });
-const beta = flag('beta', (c: CtxLike) => c.url.searchParams.has('beta') || undefined);
-
-const FLAGS = [checkout, hero, hero_video, hero_quiz, pricing, beta];
-
-function visitor(i: number): CtxLike {
-	const url = `https://example.test/catalog?page=${i % 5}${i % 9 === 0 ? '&og-exp=pricing:c' : ''}${i % 13 === 0 ? '&beta' : ''}`;
-	return {
-		request: new Request(url),
-		url: new URL(url),
-		cookies: { get: (n: string) => (n === 'og-vid' ? `v-${i}` : undefined) }
-	};
-}
-
-bench(
-	'flags: six flags read for 500 visitors',
-	({ crowd }) => {
-		let on = 0;
-		for (const c of crowd) {
-			for (const f of FLAGS) {
-				const v = f(c);
-				if (v !== false && v !== 'control' && v !== 'a') on++;
-			}
-		}
-		return on;
+const PROGRAMS: readonly FlagProgram[] = [
+	{
+		kind: 'flags',
+		v: 1,
+		name: 'checkout',
+		variants: ['off', 'on'],
+		split: { weights: [7500, 2500] },
+		revision: 0,
+		sticky: true
 	},
 	{
-		setup: () => ({ crowd: Array.from({ length: 500 }, (_, i) => visitor(i)) }),
-		scale: (_ctx, k) => ({ crowd: Array.from({ length: 500 * k }, (_, i) => visitor(i)) })
-	}
-);
-
-// The exposure queue: reads buffer exposures, each request's end sends them (one send at a time,
-// what is read meanwhile goes in the next), and a sink that fails is said, not thrown.
-bench(
-	'flags: exposures of 200 requests sent at each request end, through a sink that sometimes fails',
-	async ({ crowd }) => {
-		const quiet = console.warn;
-		console.warn = () => {};
-		let sends = 0;
-		let events = 0;
-		decide({
-			exposure: async (batch) => {
-				await Promise.resolve();
-				if (++sends % 5 === 0) throw new Error('pipeline down');
-				events += batch.length;
-			},
-			batch: { max: 8, ms: 1 }
-		});
-		try {
-			// requests one after another, two at a time in flight: the second's exposures wait for the
-			// first's send
-			for (let i = 0; i < crowd.length; i += 2) {
-				for (const f of FLAGS) f(crowd[i]);
-				const first = server.done!(ctx(crowd[i].request));
-				if (i + 1 < crowd.length) for (const f of FLAGS) f(crowd[i + 1]);
-				const second = i + 1 < crowd.length ? server.done!(ctx(crowd[i + 1].request)) : undefined;
-				await Promise.all([first, second]);
-			}
-			// reads outside a request: the age cap sends them
-			for (const f of FLAGS) f(visitor(crowd.length));
-			await new Promise((r) => setTimeout(r, 5));
-			await flush_exposures();
-		} finally {
-			decide({ exposure: undefined, batch: { max: 25, ms: 2000 } });
-			console.warn = quiet;
-		}
-		const said = FLAGS_WARNINGS.flags_exposure_failed;
-		return sends * 1000 + events + said.text().length + said.details().length;
+		kind: 'flags',
+		v: 1,
+		name: 'hero',
+		variants: ['control', 'video', 'quiz'],
+		split: { weights: [5000, 2500, 2500] },
+		revision: 3,
+		sticky: true
 	},
 	{
-		setup: () => ({ crowd: Array.from({ length: 200 }, (_, i) => visitor(i)) }),
-		scale: (_ctx, k) => ({ crowd: Array.from({ length: 200 * k }, (_, i) => visitor(i)) })
+		kind: 'flags',
+		v: 1,
+		name: 'promo',
+		variants: ['none', 'sale'],
+		split: { weights: [0, 10000] },
+		revision: 1,
+		sticky: false,
+		schedule: { start: 1000, end: 9_000_000 }
 	}
-);
+];
 
 bench(
-	'flags: the same flags read again in one request (memoized)',
-	({ c }) => {
+	'flags: three pure flags decided for 500 visitors',
+	({ keys }) => {
 		let n = 0;
-		for (let i = 0; i < 200; i++) for (const f of FLAGS) n += String(f(c)).length;
+		for (const k of keys) for (const p of PROGRAMS) n += decidePure(p, k, 5000).length;
 		return n;
 	},
-	{ setup: () => ({ c: visitor(7) }) }
+	{
+		setup: () => ({ keys: Array.from({ length: 500 }, (_, i) => `v-${i}`) }),
+		scale: (_ctx, k) => ({ keys: Array.from({ length: 500 * k }, (_, i) => `v-${i}`) })
+	}
 );
 
-/** A module declaring `flags` flags, each among a few lines of other code. */
-function flags_module(flags: number): string {
-	let src = `${dedent`
-		import { flag } from '@ogygia/flags';
-		import { format } from '$lib/format';
-	`}\n\n`;
-	for (let i = 0; i < flags; i++)
-		src = `${dedent`
-			${src}export const flag${i} = flag('flag-${i}', { a: 50, b: 50 });
-			export const label${i} = format('label ${i}');
-		`}\n\n`;
-	return src;
+/** A split of `arms` arms, equal weights summing to 10000. */
+function arms_of(arms: number): { variants: string[]; w: number[] } {
+	const variants = Array.from({ length: arms }, (_, i) => `arm-${i}`);
+	const w = variants.map(() => Math.floor(10000 / arms));
+	w[0]! += 10000 - w.reduce((a, b) => a + b, 0);
+	return { variants, w };
 }
 
-// Growth: the inventory is linear in the module's size. It was quadratic while each flag's line
-// was counted from the top of the file.
+// Growth: the bucket walks the arms once, linear in their count.
 bench(
-	'flag inventory: the flag calls of a module as it grows',
-	({ source }) => collect_flag_sites(source, '/app/src/lib/flags.ts', 'src/lib/flags.ts').length,
+	'flags: the bucket of every hundredth of a split as its arms grow',
+	({ split }) => {
+		let n = 0;
+		for (let at = 0; at < 10000; at += 100) n += bucket(split.variants, split.w, at).length;
+		return n;
+	},
 	{
-		setup: () => ({ source: flags_module(20) }),
-		scale: (_ctx, k) => ({ source: flags_module(20 * k) })
+		setup: () => ({ split: arms_of(4) }),
+		scale: (_ctx, k) => ({ split: arms_of(4 * k) })
+	}
+);
+
+/** An og-a value of `n` entries, signed with the first secret. */
+function cookie_of(n: number): string {
+	const entries: Entry[] = Array.from({ length: n }, (_, i) => ({
+		name: `flag-${i}`,
+		variant: i % 2 ? 'on' : 'control',
+		revision: i % 3,
+		week: 2900 + (i % 5)
+	}));
+	return encode(entries, 'old-secret');
+}
+
+// Growth: parsing and verifying og-a is linear in its entries; a rotated secret verifies on the
+// second try.
+bench(
+	'flags: og-a parsed and verified under two secrets as its entries grow',
+	({ value }) => {
+		const r = decode(value, ['new-secret', 'old-secret']);
+		return r.state === 'ok' ? r.entries.size : 0;
+	},
+	{
+		setup: () => ({ value: cookie_of(10) }),
+		scale: (_ctx, k) => ({ value: cookie_of(10 * k) })
 	}
 );

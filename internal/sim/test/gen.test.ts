@@ -123,7 +123,7 @@ describe('the random app', () => {
 				else
 					expect(
 						readFileSync(join(at, p.data || p.flagged ? '+page.server.ts' : '+page.ts'), 'utf8')
-					).toContain('export const config = { postrender: true };');
+					).toContain('export const config = { postrender: { keep: true } };');
 			}
 		} finally {
 			rmSync(app, { recursive: true, force: true });
@@ -260,7 +260,7 @@ describe('the random app', () => {
 					expect(router).toContain(`'/bad': page(Q0, { load: () => error(400, 'a bad request') })`);
 				if (edge === 'who') {
 					expect(router).toContain(
-						`'/who': page(Who, { load: (c) => ({ sub: user(c)?.sub ?? '' }) })`
+						`'/who': page(Who, { load: (c) => ({ sub: c.visitor?.sub ?? '' }) })`
 					);
 					expect(lib('Who.svelte')).toContain('<p data-gen-who>{data.sub}</p>');
 				}
@@ -506,22 +506,24 @@ describe('the random app', () => {
 			expect(readFileSync(join(lib, 'flags.server.ts'), 'utf8')).not.toContain('flag(');
 			write(app, plan(seed), seed);
 			const flags = readFileSync(join(lib, 'flags.server.ts'), 'utf8');
-			expect(flags).toContain("export const gate = flag('gen-gate');");
-			expect(flags).toContain('decide({ exposure:');
+			expect(flags).toContain("export const gate = flags.flag('gen-gate');");
+			expect(flags).toContain('batch: { max: 3, ms: 500 }');
 			for (const p of plan(seed)) {
 				const dir = join(app, 'src', 'routes', p.path.slice(1));
 				const page = readFileSync(join(dir, '+page.svelte'), 'utf8');
 				expect(page.includes('data-gen-flag')).toBe(p.flagged === true);
 				if (p.flagged)
-					expect(readFileSync(join(dir, '+page.server.ts'), 'utf8')).toContain('gate: gate(event)');
+					expect(readFileSync(join(dir, '+page.server.ts'), 'utf8')).toContain(
+						'gate: (await flags.read(event, { gate })).gate'
+					);
 			}
 		} finally {
 			rmSync(app, { recursive: true, force: true });
 		}
 		const root = join(import.meta.dirname, '../../../apps/sim-gen');
-		expect(readFileSync(join(root, 'src/hooks.server.ts'), 'utf8')).toContain(
-			"import '$lib/gen/flags.server';"
-		);
+		const hooks = readFileSync(join(root, 'src/hooks.server.ts'), 'utf8');
+		expect(hooks).toContain("import { owners } from '$lib/gen/flags.server';");
+		expect(hooks).toContain('vary: { owners }');
 		expect(readFileSync(join(root, 'vite.config.ts'), 'utf8')).toContain('flags()');
 	});
 

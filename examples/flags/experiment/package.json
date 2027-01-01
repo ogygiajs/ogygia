@@ -1,0 +1,32 @@
+{
+	"name": "flags-example-experiment",
+	"version": "0.0.0",
+	"private": true,
+	"description": "An @ogygia/flags experiment in a layer, with a holdout, exposures and a conversion.",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev --port 3142",
+		"build": "vite build",
+		"preview": "vite preview --port 3142",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsrs -p e2e && vitest run",
+		"test": "vitest run",
+		"e2e": "playwright test"
+	},
+	"dependencies": {
+		"@ogygia/flags": "workspace:*",
+		"ogygia": "workspace:*"
+	},
+	"devDependencies": {
+		"@ogygia/tooling": "workspace:*",
+		"@playwright/test": "catalog:",
+		"@sveltejs/adapter-node": "catalog:",
+		"@sveltejs/kit": "catalog:",
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"tsrs": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	}
+}

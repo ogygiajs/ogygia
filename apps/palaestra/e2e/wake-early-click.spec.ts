@@ -14,7 +14,7 @@
 // island), and many runs, each in a fresh browser context: a race can pass by chance in one.
 // Usage: pnpm exec playwright test wake-early-click
 import type { Browser, Page } from '@playwright/test';
-import { test, check } from '@ogygia/tooling/e2e';
+import { test, check, expect, while_open } from '@ogygia/tooling/e2e';
 import { needs_cdp } from '@ogygia/tooling/e2e/browsers.ts';
 
 const RUNS = 10;
@@ -175,4 +175,66 @@ test.describe('an early click on a visible island acts once, at wake (#260)', ()
 			runs.join(',')
 		);
 	});
+});
+
+test('an early click acts before the next click, even when the replay half comes in after the island could go live', async ({
+	page
+}) => {
+	const REPLAY = 'as after_wake';
+	const SWITCH = 'data-wake-switch';
+	let early_sent!: () => void;
+	const early = new Promise<void>((r) => (early_sent = r));
+	let replay_go!: () => void;
+	const replay_released = new Promise<void>((r) => (replay_go = r));
+	let replay_held = false;
+	await page.addInitScript(watch_clicks);
+	await page.route(
+		(url) => url.pathname.endsWith('.js'),
+		while_open(async (route) => {
+			const response = await route.fetch();
+			const body = await response.text();
+			if (body.includes(REPLAY)) {
+				replay_held = true;
+				await replay_released;
+			} else if (body.includes(SWITCH)) await early;
+			return route.fulfill({ response, body });
+		})
+	);
+	await page.goto('/wake-switch', { waitUntil: 'domcontentloaded' });
+	await page.waitForFunction(() => !!customElements.get('ogygia-region'));
+	await expect(page.locator('ogygia-region[data-hydrated]')).toHaveCount(0);
+	const sw = page.locator('[data-wake-switch]');
+	const box = (await sw.boundingBox())!;
+	const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+	await page.mouse.click(x, y);
+	const first = await first_press(page);
+	expect(first, 'the early click was held, before the island was live').toEqual({
+		trusted: true,
+		live: false,
+		held: true
+	});
+	early_sent();
+	const went_live = await page
+		.locator('ogygia-region[data-hydrated]')
+		.waitFor({ timeout: 3000 })
+		.then(
+			() => true,
+			() => false
+		);
+	if (went_live) await page.mouse.click(x, y);
+	expect(replay_held, 'the replay half was held back').toBe(true);
+	replay_go();
+	if (!went_live) {
+		await live(page);
+		await expect.poll(() => flips(page)).toBe(1);
+		await page.mouse.click(x, y);
+	}
+	await expect.poll(() => flips(page)).toBe(2);
+	await page.waitForTimeout(1000);
+	const heard = (await clicks(page)).map((c) => (c.trusted ? 'T' : 'r') + (c.live ? 'L' : '-'));
+	expect(heard, 'the early click acted first, on the live island, then the next click').toEqual([
+		'rL',
+		'TL'
+	]);
+	expect(await flips(page), 'each click acted once').toBe(2);
 });
