@@ -1,23 +1,23 @@
 ---
 title: Streamed pages
-summary: 'How the page store keeps a page that streams late regions. The first visitor gets the live stream, and the next request gets the finished page from the store.'
+summary: 'How the page store caches pages with streamed regions: the first visitor receives the live stream, and subsequent requests receive the settled page from the store.'
 related:
   - postrender/what-gets-stored
   - core/vary-store
 ---
 
-A streamed page sends its shell first and its slow parts as they finish. That's good for the first visitor, but it means the headers go out before the page has finished reading what it reads. By the time the page store knows whether the page is the same for everyone, the headers are already sent, and they can't be changed to let a CDN cache them.
+A streamed page sends its shell immediately and streams slower regions as they finish. That gives the first visitor a fast start, but it also means the response headers leave origin before every region has finished reading its inputs. By the time the page store knows whether the full page is safe to share, the headers have already been sent and can no longer be modified to grant CDN caching.
 
-So the page store doesn't share the first answer. It keeps the finished bytes, and the next request gets those.
+For that reason, the page store never shares the initial streamed response. Instead, it captures the settled HTML as it finishes and serves that complete copy to every subsequent request.
 
 ## How it works {#flow}
 
-1. The first request renders and streams as usual. Its trace shows `refused:streamed`. The visitor gets the headers the render sent, and `private, no-store` when the page reads a flag or another input it's kept by.
-2. As the bytes go out, the page store copies them: the shell, the late chunks in order, and the tail.
-3. If the stream closed whole, the copy is stored. It's keyed on every input the render read, including the ones the late parts read.
-4. The next request is a hit. It's served whole, with `content-length` and an `etag`, and from then on a CDN may cache it.
+1. The first request renders and streams normally. Its trace records `refused:streamed`. The visitor receives the headers the render emitted, or `private, no-store` if the page reads a flag or another vary it is keyed on.
+2. As chunks flush out, the page store buffers a copy of the shell, each late chunk in order, and the closing tail.
+3. Once the stream closes cleanly, the assembled copy is stored, keyed on every vary read during the render, including those read by late-resolving parts.
+4. The next request hits the store and receives the complete page in one response with `content-length` and `etag`, which a CDN can then cache.
 
-Only a stream that closed whole is kept, with no error card and no per-visitor read anywhere in it. The first answer is never granted. And a streamed page's stored copy is keyed on every read, after the first yield included, so a late part that reads a flag makes one copy per arm.
+Only streams that close cleanly without error cards or per-visitor reads are stored. The first streamed response is never granted to upstream caches. Because the stored copy keys on every read across the entire stream, a late region that reads a flag still produces one cached copy per arm.
 
 ## Streams that aren't kept {#refusals}
 
@@ -32,22 +32,22 @@ Only a stream that closed whole is kept, with no error card and no per-visitor r
 
 ## Requests during a stream {#joiners}
 
-Say a second request for the same page arrives while the first is still streaming. Waiting for the first stream's tail would cost it its first byte, so it doesn't wait. Each request renders for itself, and the first stream to close whole stores the page, even if the first visitor left.
+If a second request arrives while the first is still streaming, it does not wait for the first stream to finish (which would delay its time to first byte). Each request streams independently, and the first stream to close cleanly stores the page, even if the first visitor disconnected early.
 
-A process runs at most four renders of one page at once (`STREAM_RENDERS_PER_KEY`). A fifth request waits for the earliest to end.
+Each process allows up to four concurrent streamed renders per page (`STREAM_RENDERS_PER_KEY`); a fifth request waits for the earliest one to finish.
 
-If you evict the page while a stream runs, that stream never stores its bytes after the evict. That holds in this process and in any other process sharing the backend.
+If you evict the page while a stream is in progress, that stream is prevented from writing its copy afterward, both in the current process and in any other process sharing the backend.
 
 ## Kit's streamed promises {#kit}
 
-When a `load` returns a promise without awaiting it, Kit streams it with its own mechanism. That bakes the resolve scripts of one particular render into the bytes, so the bytes can't be replayed to someone else. The page store refuses those answers ([`stream_kit_unreplayable`](/e/postrender_refused_stream_kit_unreplayable)).
+When a SvelteKit `load` function returns an unawaited promise, SvelteKit streams it using its own inline resolution scripts. Because those scripts bake one render's resolution state into the HTML, the output cannot be safely replayed to other visitors, so the page store refuses it with [`stream_kit_unreplayable`](/e/postrender_refused_stream_kit_unreplayable).
 
-Await the promise in `load`, or move the slow part into a streamed region. The page store keeps a streamed region's stream.
+Either await the promise in `load` or move the slow work into a streamed region, which the page store knows how to cache.
 
-The same goes for the `data` form. A `__data.json` with streamed promises isn't kept.
+The same restriction applies to the `data` form: a `__data.json` response containing streamed promises is not stored.
 
 ## Limits
 
-- A busy page whose visitors usually leave before the tail may never be stored. Nothing finishes rendering a stream nobody is reading.
-- When Kit's CSP is on in nonce mode, streamed inline scripts carry a nonce, and the page isn't kept ([`csp_nonce`](/e/postrender_refused_csp_nonce)).
-- On the first answer, a late part that reads a flag after the headers left keeps the page private at the edge. From the second request on, the stored copy covers it and the CDN may cache it.
+- On a busy page where visitors routinely navigate away before the stream finishes, the page may never be stored because no stream runs to completion.
+- When SvelteKit's CSP is configured in nonce mode, streamed inline scripts include a per-request nonce, causing the page to be refused with [`csp_nonce`](/e/postrender_refused_csp_nonce).
+- On the first streamed response, a late region reading a flag after headers are sent keeps that response private at the edge. From the second request onward, the stored copy covers the flag and the CDN can cache it.

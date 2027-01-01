@@ -1,15 +1,15 @@
 ---
 title: Backends
-summary: 'Where origin keeps its pages. Use one process''s memory, a shared store, a memory tier over a shared store with a bus, or one store per region, and see what happens when a backend fails.'
+summary: 'Where origin stores cached pages: in-process memory, a shared store, a memory tier over a shared store with a bus, or one store per region, plus how backend failures are handled.'
 related:
   - core/vary-store
   - postrender/backends/memory
   - postrender/backends/custom
 ---
 
-By default the page store keeps pages in the memory of the process that rendered them. That's fine for one server. Once you run two, each keeps its own copies and renders its own misses, and an evict in one leaves the other serving the old page.
+By default, the page store keeps cached pages in the memory of the process that rendered them. That works well for a single server, but once you run multiple processes, each one maintains its own isolated cache and renders its own misses, and an eviction in one process leaves the others serving stale HTML.
 
-A *backend* is where origin keeps its stored pages. It's core's `VaryBackend` with a name, so one backend can also serve the region render cache and the federation peer cache.
+A *backend* is where origin stores cached pages. It wraps core's `VaryBackend` with a name, so a single backend can also back the region render cache and the federation peer cache.
 
 | Backend | Import | Shared | Atomic compare | Lag | Largest value |
 | --- | --- | --- | --- | --- | --- |
@@ -19,13 +19,13 @@ A *backend* is where origin keeps its stored pages. It's core's `VaryBackend` wi
 | [`cloudflareKv()`](/docs/postrender/backends/cloudflare-kv) | `@ogygia/postrender/cloudflare-kv` | yes | no | 60 s | 25 MiB |
 | [your own](/docs/postrender/backends/custom) | `defineBackend()` | per its caps | | | |
 
-With no `backend`, the store uses `memory({ maxBytes: 67_108_864 })`, which is 64 MiB inside the process.
+When no `backend` is passed, the store defaults to `memory({ maxBytes: 67_108_864 })` (64 MiB inside the process).
 
 ## One process or many {#shared}
 
-`memory()` belongs to one process. Put two processes behind a load balancer and each keeps its own copies and renders its own misses. Worse, an evict drops only the copies in the process that ran it. The other process keeps serving the old page until its `ttl` ends.
+`memory()` is local to one server process. Behind a load balancer with multiple instances, each process caches independently, and an eviction only clears the process that handled the webhook while the rest keep serving old pages until their `ttl` expires.
 
-When more than one process serves the app, use a shared backend:
+When running more than one process, switch to a shared backend:
 
 ```ts title=src/lib/server/postrender.ts
 import { postrender } from '@ogygia/postrender';
@@ -39,11 +39,11 @@ export const store = postrender({
 });
 ```
 
-If you configure `edges` with a backend that isn't shared and pass no `bus`, the store throws [`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store). Otherwise an evict that reached one process would leave the others filling the CDN with the old page again.
+If you configure `edges` with a non-shared backend and no `bus`, the store throws [`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store). Without shared state, evicting on one process would leave other processes refilling the CDN with stale pages.
 
 ## A memory tier over a shared store {#bus}
 
-A shared store is a network call away. To serve hot pages from memory and still share them, put a memory tier in front with `tiered([a, b])`:
+Every read against a shared store costs a network round trip. To serve hot pages directly from local memory while still sharing state across processes, stack a memory tier in front using `tiered([a, b])`:
 
 ```ts title=src/lib/server/postrender.ts
 import { memory, postrender, tiered } from '@ogygia/postrender';
@@ -60,15 +60,15 @@ export const store = postrender({
 });
 ```
 
-A read tries each tier in order, and a hit fills the tiers before it. A write goes to every tier, the last one first, and an evict reaches every tier. The last tier is the source of truth, so its caps are the backend's caps.
+Reads check each tier in order, and a hit in a lower tier populates the faster tiers ahead of it. Writes go to every tier starting from the last one, and evictions propagate to every tier. The final tier acts as the source of truth, so its capabilities become the tiered backend's capabilities.
 
-An evict in one process reaches the shared tier at once. It reaches the other processes' memory tiers only through the `bus`. Without one, the store warns with [`postrender_memory_tier_without_bus`](/e/postrender_memory_tier_without_bus), and each process keeps an evicted page for as long as its memory tier's `ttl`.
+An eviction in one process clears the shared tier immediately, while other processes only clear their local memory tiers if a `bus` notifies them. Without a `bus`, the store logs [`postrender_memory_tier_without_bus`](/e/postrender_memory_tier_without_bus), and each process can hold an evicted page until its memory tier's `ttl` expires.
 
-`valkeyBus` publishes on the channel `og:bus:<name>`. Any object with `publish(message)` and `subscribe(on, owner)` works as a bus.
+`valkeyBus` publishes invalidation messages on the `og:bus:<name>` channel. Any object implementing `publish(message)` and `subscribe(on, owner)` can serve as a bus.
 
 ## Regions {#regions}
 
-When your app runs in several regions, each with its own backend, each region reads and writes its own backend. An evict has to reach all of them:
+In a multi-region deployment where each region runs its own backend, every region reads and writes locally, and evictions need to reach all of them:
 
 ```ts title=src/lib/server/postrender.ts
 export const store = postrender({
@@ -77,30 +77,30 @@ export const store = postrender({
 });
 ```
 
-Each evict goes to every region's backend through an outbox that retries for two minutes (`REGION_POLICY`). `evict(sel, { wait: 'regions' })` settles once every region has evicted or given up, and lists the ones that gave up in `failed`. [Multi-region](/docs/postrender/recipes/multi-region) has a full setup.
+Every eviction fans out to each region's backend through an outbox that retries for two minutes (`REGION_POLICY`). Passing `{ wait: 'regions' }` to `evict()` waits until every region has evicted or exhausted retries, reporting any failures in `failed`. See [Multi-region](/docs/postrender/recipes/multi-region) for a complete example.
 
 ## When the backend fails {#failures}
 
-A backend failure never fails a request:
+A backend outage never breaks a visitor's request:
 
-- A read that fails counts as a miss, and the page renders.
-- A write that fails keeps nothing ([`store_failed`](/e/postrender_refused_store_failed)). When a write's outcome is unknown, such as a timeout, the store evicts the key again, since the write may have landed.
-- An evict that fails at origin is returned in `failed` and logged as [`postrender_evict_failed`](/e/postrender_evict_failed). The CDN purge still goes out.
+- A failed read is treated as a cache miss, and the page renders normally.
+- A failed write skips storing the copy ([`store_failed`](/e/postrender_refused_store_failed)). When the outcome is ambiguous (such as a timeout), the store evicts the key afterward in case the write actually landed.
+- A failed eviction at origin is returned in `failed` and logged as [`postrender_evict_failed`](/e/postrender_evict_failed), while CDN purges still go out.
 
-Failures in a row are logged once, with the error, as [`postrender_store_failed`](/e/postrender_store_failed).
+Consecutive failures are logged once with the underlying error as [`postrender_store_failed`](/e/postrender_store_failed).
 
 ## Caps {#caps}
 
-A backend's `caps` tell the store what it can rely on:
+A backend's `caps` object tells the store what behavior it can rely on:
 
 | Cap | Meaning |
 | --- | --- |
-| `shared` | A write in one process is seen by the others. |
-| `atomicCompare` | A conditional write is atomic. Without it, two renders that overlap may both write. The worst case is one extra write of an identical page. A refresh lease then holds per process. |
-| `consistency`, `lagMs` | How long a write may stay unseen by another reader. 0 for strong. |
-| `maxValueBytes` | The largest entry. A larger page isn't kept ([`too_large`](/e/postrender_refused_too_large)). |
-| `maxKeyBytes` | The longest key. Longer keys are hashed, so no key is refused for its length. |
-| `keyWritesPerSec` | How many writes one key takes per second. |
-| `ttl` | `'native'` when the backend drops expired entries itself. Either way, every read checks `expires`. |
+| `shared` | Writes from one process are visible to other processes. |
+| `atomicCompare` | Conditional writes are atomic. Without this, overlapping renders may both write (at worst, one extra write of an identical page), and refresh leases are held per process. |
+| `consistency`, `lagMs` | How long a write may remain invisible to another reader (`0` for strong consistency). |
+| `maxValueBytes` | Maximum entry size; larger pages are refused with [`too_large`](/e/postrender_refused_too_large). |
+| `maxKeyBytes` | Maximum key length; longer keys are hashed automatically so no key is refused for length. |
+| `keyWritesPerSec` | Maximum writes per second allowed on a single key. |
+| `ttl` | `'native'` when the backend expires entries on its own. Either way, every read verifies `expires`. |
 
-Caps that can't be right, like a strong backend with a lag or a lag that isn't whole milliseconds, throw [`postrender_backend_caps_invalid`](/e/postrender_backend_caps_invalid).
+Contradictory capability declarations, such as strong consistency with a non-zero lag or a fractional millisecond lag, throw [`postrender_backend_caps_invalid`](/e/postrender_backend_caps_invalid).

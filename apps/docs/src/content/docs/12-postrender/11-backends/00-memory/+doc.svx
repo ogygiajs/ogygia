@@ -1,12 +1,12 @@
 ---
 title: Memory
-summary: 'memory({ maxBytes, ttl?, now? }) keeps pages in one process, bounded by bytes. It''s the default backend, and the first tier in front of a shared store.'
+summary: 'memory({ maxBytes, ttl?, now? }) caches pages in a single process with a byte limit. It is the default backend and works well as a fast first tier in front of a shared store.'
 related:
   - postrender/stores
   - postrender/backends/valkey
 ---
 
-If you run one server process, you don't need a database to keep pages. `memory()` keeps them in the process itself, up to a size you set. When it's full, the entry used longest ago goes first.
+When running a single server process, you do not need an external database to cache pages. `memory()` stores pages right inside the process up to a configurable byte cap, evicting the least recently used entries first when full.
 
 ```ts title=src/lib/server/postrender.ts
 import { memory, postrender } from '@ogygia/postrender';
@@ -16,26 +16,26 @@ export const store = postrender({
 });
 ```
 
-With no `backend`, `postrender()` uses `memory({ maxBytes: DEFAULT_MEMORY_BYTES })`, which is 64 MiB.
+If you omit `backend`, `postrender()` defaults to `memory({ maxBytes: DEFAULT_MEMORY_BYTES })` (64 MiB).
 
 ## Options {#options}
 
 | Option | Meaning |
 | --- | --- |
-| `maxBytes` | The most bytes it keeps, measured as each entry's JSON. Past it, the least recently used entry goes first. |
-| `ttl` | A further limit, in seconds, on how long any entry is kept. Use it on a memory tier in front of a shared store. |
-| `now` | Its clock, in epoch ms. For tests. |
+| `maxBytes` | Maximum memory budget, measured by each entry's serialized JSON size. Least recently used entries are evicted first when exceeded. |
+| `ttl` | Optional cap, in seconds, on how long any entry stays in memory. Useful when layering memory in front of a shared store. |
+| `now` | Custom clock in epoch milliseconds, intended for tests. |
 
-It isn't shared between processes. Its conditional writes are atomic, a write is seen at once, and the largest entry is 8 MiB. The compare and the write run in one synchronous step, which is what makes it atomic. An entry is dropped when it's read past its `expires`. No timer runs.
+`memory()` is local to one process. Conditional writes are atomic (the comparison and write run synchronously in a single step), writes are visible immediately, and individual entries can be up to 8 MiB. Expired entries are dropped lazily on read rather than by background timers.
 
 ## Use it for {#use}
 
-- One server process, such as a single container or `node build`.
-- Tests and local builds.
-- The first tier of `tiered([memory(…), valkey(…)])`, with a `bus` ([A memory tier over a shared store](/docs/postrender/stores#bus)).
+- Single-process deployments, such as a single container or `node build`.
+- Local production previews and automated tests.
+- The first tier of `tiered([memory(…), valkey(…)])`, paired with a `bus` ([A memory tier over a shared store](/docs/postrender/stores#bus)).
 
 ## Limits
 
-- Each process has its own copy. With more than one process, an evict reaches only the process that ran it.
-- With `edges`, a memory backend on its own throws [`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store) unless you pass a `bus`.
-- A restart starts empty, so the deploy step that evicts the previous build's pages finds nothing to evict.
+- Cache state is per process. With multiple processes, an eviction only clears the process that ran it.
+- Using `memory()` alone alongside `edges` throws [`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store) unless you also configure a `bus`.
+- Process restarts start with an empty cache, so deploy-time eviction of the previous build finds nothing to clear.

@@ -1,13 +1,13 @@
 ---
 title: Getting started
-summary: 'Keep your first page in one server process''s memory, see it served from the store in a build, opt a route out, and evict a page from a webhook.'
+summary: 'Store your first page in a single server process''s memory, verify cache hits in a production build, opt a route out, and evict a page from a webhook.'
 related:
   - postrender/choose
   - postrender/invalidate
   - postrender/debug
 ---
 
-You want to see a page served from the store before you set up anything bigger. This page keeps pages in one server's memory, so you need no extra service and no CDN. Once it works, [Backends](/docs/postrender/stores) moves pages to a shared store and [Edges](/docs/postrender/edges) puts a CDN in front.
+Before wiring up external backends or a CDN, it helps to see a page served from the store locally. This guide stores pages in memory inside a single server process, with no extra services required. Once you have it working, [Backends](/docs/postrender/stores) shows how to move to a shared store and [Edges](/docs/postrender/edges) shows how to put a CDN in front.
 
 ## Store setup {#make-the-store}
 
@@ -15,7 +15,7 @@ You want to see a page served from the store before you set up anything bigger. 
 pnpm add @ogygia/postrender
 ```
 
-Make the store once, in a server-only module, so your handle and your webhooks share it:
+Create the store once in a server-only module so both your server hook and your webhooks import the same instance:
 
 ```ts title=src/lib/server/postrender.ts
 import { postrender } from '@ogygia/postrender';
@@ -26,11 +26,11 @@ export const store = postrender({
 });
 ```
 
-With no `backend`, pages go to `memory()` inside the process, up to 64 MiB. `name` tags this app's copies. Two apps that share a backend, a bus or a CDN zone need different names. [Options](/docs/postrender/reference/options) lists every option.
+Without a `backend` option, pages are stored in `memory()` inside the current process, capped at 64 MiB. `name` namespaces this app's cached copies; if two apps share a backend, a message bus, or a CDN zone, give them distinct names. See [Options](/docs/postrender/reference/options) for the full configuration reference.
 
 ## Handle setup {#wire-it}
 
-Pass the store to `ogygia.handle()`:
+Pass the store to `ogygia.handle()` in your server hooks:
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -41,13 +41,13 @@ export const handle = ogygia.handle({
 });
 ```
 
-There's no Vite plugin and no order to get right. The store opens with the handle, so calling `store.evict()` before any request reached the handle throws [`postrender_not_wired`](/e/postrender_not_wired).
+There is no Vite plugin and no middleware ordering to manage. The store initializes when wired into the handle, so calling `store.evict()` before any request has reached the handle throws [`postrender_not_wired`](/e/postrender_not_wired).
 
 ## A first stored page {#see-a-stored-page}
 
-`vite dev` never stores or serves a page, so every edit shows up. Each answer still carries `x-ogygia-postrender` with what a build would do. You'll see `stored` for a page a build keeps and `refused:<code>` for one it doesn't.
+In `vite dev`, pages are never stored or served from cache so every edit shows up immediately. Responses still include the `x-ogygia-postrender` header showing what a production build would do: `stored` for a cacheable page, or `refused:<code>` for one that would be skipped.
 
-To see a real hit, build and run the app, then ask for a page twice:
+To see an actual cache hit, build and preview the app, then request a page twice:
 
 ```bash
 pnpm build && pnpm preview
@@ -58,20 +58,20 @@ curl -s -o /dev/null -D - http://localhost:4173/about | grep -i x-ogygia-postren
 # x-ogygia-postrender: hit
 ```
 
-Use `curl` here. Your browser sends cookies, and a request with credentials is served stored copies but never stores one ([Credentials](/docs/postrender/what-gets-stored#credentials)).
+Use `curl` for this check rather than a regular browser window. Browsers usually send cookies, and requests carrying credentials can receive stored copies but never write new ones ([Credentials](/docs/postrender/what-gets-stored#credentials)).
 
-When a page read something personal, the header tells you what:
+When a page reads something personal, the header tells you exactly what triggered the refusal:
 
 ```bash
 curl -s -o /dev/null -D - -H 'cookie: session=abc' http://localhost:4173/account | grep -i x-ogygia-postrender
 # x-ogygia-postrender: refused:per_visitor_vary; vary="locals.user"
 ```
 
-[Debugging](/docs/postrender/debug) lists every value of the header.
+See [Debugging](/docs/postrender/debug) for every possible header value.
 
 ## Opting a route out {#opt-a-route-out}
 
-Every route keeps pages unless it says otherwise. To make sure a route is never kept, say so in Kit's own `config`:
+By default, every route is eligible for caching. To ensure a specific route is never stored, set `postrender.keep` to `false` in SvelteKit's `config` export:
 
 ```ts title=src/routes/checkout/+page.server.ts
 export const config = {
@@ -79,11 +79,11 @@ export const config = {
 };
 ```
 
-If you'd rather keep only the routes that ask, make the store with `routes: 'opt-in'` and set `keep: true` where you want it. [Route policy](/docs/postrender/choose) covers the rest, including credentials, freshness and forms.
+If you prefer to cache only explicitly selected routes, initialize the store with `routes: 'opt-in'` and set `keep: true` on the routes you want. [Route policy](/docs/postrender/choose) covers the remaining route options, including credentials, freshness, and data forms.
 
 ## Evicting a page {#evict-when-content-changes}
 
-A kept page lives for an hour by default (`ttl: 3600`). When its content changes sooner, evict it from a webhook your CMS calls:
+Stored pages live for one hour by default (`ttl: 3600`). When content changes sooner, evict the page from a webhook that your CMS calls:
 
 ```ts title=src/routes/api/publish/+server.ts
 import { error } from '@sveltejs/kit';
@@ -99,11 +99,11 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 ```
 
-`evict` settles once origin has evicted, and it never rejects. Anything that failed is logged and listed in `failed`. Evicting by path is the simplest way. You can also evict by the data a page read, with a source, and that reaches every page that showed the data, wherever it's kept ([Invalidation](/docs/postrender/invalidate#sources)).
+`evict()` resolves once origin has cleared its copies and never rejects; any failures are logged and returned in `out.failed`. Evicting by path is the simplest starting point, though you can also evict by data source so every page displaying a given record is cleared wherever it is cached ([Invalidation](/docs/postrender/invalidate#sources)).
 
 ## Next steps {#next}
 
-- [Freshness](/docs/postrender/freshness): serve a stale page while a refresh runs, or while renders fail.
-- [Personalization](/docs/postrender/personal-parts): keep a page whose header shows the visitor's cart.
-- [Backends](/docs/postrender/stores): run more than one server process.
-- [Edges](/docs/postrender/edges): put a CDN in front that keys each page on what it read.
+- [Freshness](/docs/postrender/freshness): serve stale pages while a background refresh runs or while origin renders fail.
+- [Personalization](/docs/postrender/personal-parts): cache a page even when its header displays the visitor's cart.
+- [Backends](/docs/postrender/stores): share cached pages across multiple server processes.
+- [Edges](/docs/postrender/edges): put a CDN in front that keys each page on the inputs it read.

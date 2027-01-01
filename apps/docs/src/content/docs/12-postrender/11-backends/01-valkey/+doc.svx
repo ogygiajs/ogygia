@@ -1,12 +1,12 @@
 ---
 title: Valkey and Redis
-summary: 'valkey(client, { prefix? }) shares stored pages between processes on Valkey or Redis, through your own ioredis or node-redis client. valkeyBus(client, { name }) tells memory tiers about evicts.'
+summary: 'valkey(client, { prefix? }) shares stored pages across processes on Valkey or Redis via your ioredis or node-redis client, and valkeyBus(client, { name }) broadcasts evictions to local memory tiers.'
 related:
   - postrender/stores
   - postrender/recipes/multi-region
 ---
 
-When several processes serve your app, they need one place to keep pages so an evict in one reaches all of them. If you already run Valkey or Redis, pass your client to `valkey()`:
+When multiple server processes serve your app, they need a shared cache so an eviction on one process clears pages for all of them. If you already run Valkey or Redis, pass your existing client to `valkey()`:
 
 ```ts title=src/lib/server/postrender.ts
 import { postrender } from '@ogygia/postrender';
@@ -19,21 +19,21 @@ export const store = postrender({
 });
 ```
 
-ioredis and node-redis both work, and ogygia doesn't depend on either. The backend uses only `eval`. Every operation is one Lua script, so a conditional write and its index updates happen atomically.
+Both `ioredis` and `node-redis` clients work, and ogygia has no direct dependency on either. The backend relies solely on `eval`, executing every operation as a single Lua script so conditional writes and index updates happen atomically.
 
 ## Options {#options}
 
 | Option | Meaning |
 | --- | --- |
-| `prefix` | Put before every key it writes. Default `{og}:`. Change it when the database holds other data under that prefix. |
+| `prefix` | Prepended to every key written by the backend. Defaults to `{og}:`. Change it if the database already stores other keys under that prefix. |
 
-It's shared between processes, its conditional writes are atomic, a write is seen at once, and the largest value is 512 MiB. Valkey drops expired keys itself, and the store still checks `expires` on every read.
+The backend is shared across processes with atomic conditional writes, strong consistency, and a 512 MiB maximum value size. Valkey expires keys natively, and the store still validates `expires` on every read.
 
-Point it at one primary. A replica that answers reads lags behind the primary, and this backend doesn't declare a lag.
+Always point `valkey()` at a primary node. Read replicas lag behind the primary, and this backend assumes zero replication lag.
 
 ## The bus {#bus}
 
-With a memory tier in each process in front of Valkey, an evict has to reach every process's memory. `valkeyBus(client, { name })` sends it over Valkey pub/sub, on the channel `og:bus:<name>`.
+When each process keeps a local memory tier in front of Valkey, evictions must propagate to every process's memory. `valkeyBus(client, { name })` handles this over Valkey pub/sub on the `og:bus:<name>` channel:
 
 ```ts title=src/lib/server/postrender.ts
 import { memory, postrender, tiered } from '@ogygia/postrender';
@@ -50,8 +50,8 @@ export const store = postrender({
 });
 ```
 
-A connection in subscribe mode can't run anything else, so the bus opens a second one with `client.duplicate()` and closes it when the store closes.
+Because a Valkey connection in subscribe mode cannot execute regular commands, the bus opens a dedicated connection via `client.duplicate()` and closes it when the store shuts down.
 
-If subscribing fails, the store logs [`postrender_store_failed`](/e/postrender_store_failed). That process's memory tier then keeps evicted pages until their `ttl` ends, so keep that `ttl` short.
+If subscribing fails, the store logs [`postrender_store_failed`](/e/postrender_store_failed). That process's memory tier will hold evicted pages until their local `ttl` expires, so keep the memory tier's `ttl` short.
 
-The same backend can serve the [region render cache](/docs/core/vary-store#backends) too, so one Valkey covers both.
+You can pass the same Valkey backend to the [region render cache](/docs/core/vary-store#backends) so a single Valkey instance serves both.
