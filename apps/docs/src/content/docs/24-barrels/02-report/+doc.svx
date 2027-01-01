@@ -69,4 +69,4 @@ If a `.svelte` file cannot be parsed by the Svelte parser, its imports are left 
 | namespace | The barrel is imported as a namespace (`import * as`). | Switch to named imports for the bindings the island uses. |
 | unparsable | A component importing the barrel failed to parse. | Fix the syntax error flagged in the build log. |
 
-When `barrels()` is not installed, the finding recommends adding it. See [Page findings](/docs/devtools/dock/page-findings#code) and the profiler's [Findings](/docs/devtools/profiler/findings).
+When `barrels()` is not installed, the finding recommends adding it. See [Page findings](/docs/devtools/dock/page-findings#code-and-files) and the profiler's [Findings](/docs/devtools/profiler/findings).

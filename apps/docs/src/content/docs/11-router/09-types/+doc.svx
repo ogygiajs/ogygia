@@ -29,7 +29,7 @@ export type App = +++typeof router.$infer;+++
 
 Every inferred type comes from your table definition (the route patterns, load return types, action return types, endpoint return types, and schemas) and never from the Svelte components themselves. That breaks any circular dependency between a component importing `App` and the router module importing that component.
 
-## App types {#app}
+## App types
 
 `App` contains one entry per route and one per layout:
 
@@ -44,7 +44,7 @@ Every inferred type comes from your table definition (the route patterns, load r
 - `params` is inferred from the route pattern, or replaced by the `params` schema's output type.
 - `search` is the `search` schema's output type, or `{}` if no schema is set.
 - A layout's `data` is typed from its own load and any ancestor layouts. At runtime, it receives the page's complete merged `data` object.
-- Each endpoint verb exposes `out` (the handler's plain return type, or `unknown` if it returns a `Response`) and `in` (the body schema's output type, or `undefined` if none is set). Both are consumed by the [typed client](/docs/router/endpoints#client).
+- Each endpoint verb exposes `out` (the handler's plain return type, or `unknown` if it returns a `Response`) and `in` (the body schema's output type, or `undefined` if none is set). Both are consumed by the [typed client](/docs/router/endpoints#typed-client).
 
 Because route keys always start with `/` and layout keys always start with `(`, the two namespaces never collide.
 
@@ -60,7 +60,7 @@ Because route keys always start with `/` and layout keys always start with `(`, 
 
 Typing component props with `App['/posts/[slug]']` enforces end-to-end safety: if the load stops returning `post`, the component immediately fails type checking, just like SvelteKit's `PageProps`.
 
-### Params from a pattern {#pattern-params}
+### Params from a pattern
 
 Each segment syntax produces its corresponding parameter type:
 
@@ -74,9 +74,9 @@ Each segment syntax produces its corresponding parameter type:
 
 Parameter types are strict: accessing `c.params.slug` inside a load, action, or handler for a route without a `slug` segment is a type error. You can extract the same parameter type anywhere using `Params<'/docs/[slug]'>`.
 
-## Param schemas {#params}
+## Param schemas
 
-Raw path parameters are always strings. Passing a [Standard Schema](https://standardschema.dev) (such as Valibot, Zod, or ArkType) to a page's `params` option validates and coerces them into the types you actually want. The schema runs before any action, layout load, or page load (only the [table-wide load](/docs/router/loads#table-load) runs earlier), and its output replaces `c.params` in the page's load and actions, `params` in `App`, and the component's `params` prop.
+Raw path parameters are always strings. Passing a [Standard Schema](https://standardschema.dev) (such as Valibot, Zod, or ArkType) to a page's `params` option validates and coerces them into the types you actually want. The schema runs before any action, layout load, or page load (only the [table-wide load](/docs/router/loads#table-wide-loads) runs earlier), and its output replaces `c.params` in the page's load and actions, `params` in `App`, and the component's `params` prop.
 
 If validation fails, the router responds with a plain-text `404 Not found` without rendering an error page or running layout and page loads (the table-wide load has already run). This covers the same use cases as SvelteKit's param matchers, with one key difference: a failing schema immediately returns 404 instead of falling through to test another route, so two routes that would only differ by a matcher in SvelteKit must use distinct patterns here.
 
@@ -98,7 +98,7 @@ export const router = routes({
 export type App = typeof router.$infer; // App['/posts/[id]']['params'] is { id: number }
 ```
 
-## Query strings {#search}
+## Query strings
 
 Without a schema, `c.search` is a plain object mapping each query key to its first string value (use `c.url.searchParams.getAll(key)` if you need repeated keys).
 
@@ -138,31 +138,31 @@ export const router = routes({
 
 Although `App['/archive']` includes a `search` field, the page component itself does not receive a `search` prop. Return any query values the template needs from your load function, as `page` does above.
 
-Endpoints do not have a `search` schema option; for validating endpoint JSON payloads, see [Validation](/docs/router/endpoints#body).
+Endpoints do not have a `search` schema option; for validating endpoint JSON payloads, see [Validation](/docs/router/endpoints#validation).
 
-## Helpers outside the table {#helpers}
+## Helpers outside the table
 
 Inside the table, each route key types its handlers automatically. When moving a function into a separate file, check it with `satisfies` so TypeScript types `c` while preserving the function's exact return type for `App`:
 
 | Helper | Types |
 | --- | --- |
-| `Load<'/pattern'>` | A load function. See [Loads outside the table](/docs/router/loads#outside). |
+| `Load<'/pattern'>` | A load function. See [Loads outside the table](/docs/router/loads#loads-outside-the-table). |
 | `Action<'/pattern'>` | A form action. |
 | `Handler<'/pattern', Input>` | An endpoint handler with `c.input` typed as `Input`. |
 
-Avoid using a type annotation like `const l: Load<'/p'> = …`: annotating widens the return type to `unknown`, erasing the inferred types for `data`, `form`, or endpoint `out`. (Note that the generated API reference still shows an annotation for `Load`; see [below](#api-page).)
+Avoid using a type annotation like `const l: Load<'/p'> = …`: annotating widens the return type to `unknown`, erasing the inferred types for `data`, `form`, or endpoint `out`. (Note that the generated API reference still shows an annotation for `Load`; see [below](#helpers-outside-the-table-where-the-api-page-is-older-than-this-guide).)
 
 Additional exported utility types include:
 
 - `Ctx<Params, Search, Input>` types the request context `c`.
-- `Params<'/pattern'>` extracts a pattern's params object; `HrefParams<'/pattern'>` types the string-or-number values accepted by [`href()`](/docs/router/routes#href), and `HrefArgs<'/pattern'>` types its full argument tuple (making `params` optional when none are required).
+- `Params<'/pattern'>` extracts a pattern's params object; `HrefParams<'/pattern'>` types the string-or-number values accepted by [`href()`](/docs/router/routes#links), and `HrefArgs<'/pattern'>` types its full argument tuple (making `params` optional when none are required).
 - `InferOutput<Schema>` extracts a Standard Schema's output type, and `StandardSchemaV1` types the schema interface itself.
 - `InferMap<Table>` produces the same type as `$infer` for a table type you already hold, and `Simplify<T>` flattens intersection types for cleaner tooltips.
 - `Router`, `RoutesOptions`, `PageServer`, `PageDef`, `LayoutDef`, `LoadDef`, `ActionDef`, `Endpoint`, `VerbEntry`, and `RouteTable` describe the values returned by `routes()`, `page()`, `layout()`, `load()`, `action()`, and the HTTP verb wrappers.
 - `ActionFailure<Data>` types the return value of `fail()`.
 - `AnyComponent` matches any Svelte component; `page()` accepts one of these, a `Readable` yielding one (such as a flag's `pick()`), or an async generator.
-- `CompiledPattern` is the return type of [`compile()`](/docs/router/routes#match).
-- `ApiClient<App>` and `ApiClientOptions` type the [typed client](/docs/router/endpoints#client).
+- `CompiledPattern` is the return type of [`compile()`](/docs/router/routes#matching).
+- `ApiClient<App>` and `ApiClientOptions` type the [typed client](/docs/router/endpoints#typed-client).
 
 `Params` is particularly handy for shared server helpers called by multiple routes. Below, both a page load and an API endpoint share `findPost`, and passing parameters with the wrong shape produces a type error (checked structurally by property names, so any route with matching param names works):
 
@@ -192,12 +192,12 @@ export const router = routes({
 });
 ```
 
-### Where the API page is older than this guide {#api-page}
+### Where the API page is older than this guide
 
 The [API reference](/docs/router/api/router) is generated from JSDoc comments in the package source, and two descriptions lag behind current behavior. Where they conflict, follow this guide:
 
-- *`Router.fetch`* states that it returns `null` on no match. When `base` is set, unmatched paths inside `base` return a `404` response instead; see [Not found](/docs/router/errors#unmatched).
-- *`when()`* states that a gated-off route under a `base` renders the app's error page. In practice, `miss` runs first, and requests that do not accept HTML receive plain text; see [Not found](/docs/router/errors#unmatched).
+- *`Router.fetch`* states that it returns `null` on no match. When `base` is set, unmatched paths inside `base` return a `404` response instead; see [Not found](/docs/router/errors#not-found).
+- *`when()`* states that a gated-off route under a `base` renders the app's error page. In practice, `miss` runs first, and requests that do not accept HTML receive plain text; see [Not found](/docs/router/errors#not-found).
 
 ## Limits
 

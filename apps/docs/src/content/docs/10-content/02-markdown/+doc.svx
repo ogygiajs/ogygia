@@ -47,7 +47,7 @@ Because markdown files compile to Svelte components, a bare `{` in prose begins 
 
 ## Frontmatter
 
-The block between the `---` fences at the top of a file becomes the entry's `data`, which is then validated by the collection's [schema](/docs/content/collections#schema). It is parsed by a YAML parser tailored specifically for frontmatter:
+The block between the `---` fences at the top of a file becomes the entry's `data`, which is then validated by the collection's [schema](/docs/content/collections#schemas). It is parsed by a YAML parser tailored specifically for frontmatter:
 
 - Block mappings and sequences at any consistent indentation, inline `[a, b]` and `{ a: 1 }`, and `|` and `>` block scalars.
 - Single and double quotes, plus `#` comments preceded by a space.
@@ -72,7 +72,7 @@ summary: >
 ---
 ```
 
-## Heading ids {#headings}
+## Heading ids
 
 By default, every heading receives an `id` so it can be linked to directly. You can write an explicit id at the end of the heading line, such as `## Install {#install}`, using letters, digits, `_`, `:`, and `-`. Any heading without an explicit id gets one derived from its text prefixed with its ancestor heading ids: under `## Setup`, a `### Vite` heading receives `setup-vite`, which keeps identically named subheadings in different sections distinct. An `h1` participates in this chain too, so in a file starting with `# Guide`, `## Setup` becomes `guide-setup`; either give the `h1` an explicit id or omit the `h1` from the markdown file if you prefer shorter ids. Duplicate generated ids receive `-1`, `-2`, and so on, and an explicit id reserves its name so a later generated heading that collides gets a suffix. Two identical explicit ids fail the build with [`content_heading_id_taken`](/e/content_heading_id_taken), naming the page and both headings. A heading containing no letters or digits falls back to `section`.
 
@@ -173,7 +173,7 @@ Ship the static index; the worker filters it.
 
 :::
 
-## Code highlighting {#code}
+## Code highlighting
 
 Code blocks are highlighted at build time by mdsvex's highlighter, [twinkleplop](https://github.com/pngwn/twinkleplop), so the browser receives static HTML and no highlighter runtime. The defaults are:
 
@@ -181,7 +181,7 @@ Code blocks are highlighted at build time by mdsvex's highlighter, [twinkleplop]
 - *Languages*: every language built into twinkleplop is available out of the box: bash, c, cpp, css, diff, dockerfile, dotenv, go, graphql, html, http, ini, javascript, json, jsonc, markdown, powershell, python, rust, shellsession, sql, svelte, toml, tsx, typescript, yaml, along with their standard aliases (`ts`, `sh`, `yml`, `md`, and so on). Use `highlight.languages` to register additional languages or aliases. Any unrecognized language renders as escaped plain text and logs a warning (`content_markdown_warning`, `unknown_language`) once per language per file. Blocks without a language render as plain text with no warning.
 - *Wrapper*: each block is wrapped in `<div class="code-only">`. Set `markdown.wrapperClass` to rename it, or `false` to omit the wrapper.
 
-Anything after the language on the opening fence line is parsed as block *meta*. `title=src/lib/site.server.ts` (or `file=`) sets the filename; the site code header displays it, and the `<pre>` element carries it in `data-file`. Wrap values containing spaces in double quotes. Because unquoted values read to the end of the token, paths containing `/`, `.`, and `+page` work without quotes. `copy=false` and `link=false` are also parsed into block meta (as are `/// copy:` and `/// link:` when using [`slash_meta()`](#slash-meta)) for custom variant generators, though the default output ignores them.
+Anything after the language on the opening fence line is parsed as block *meta*. `title=src/lib/site.server.ts` (or `file=`) sets the filename; the site code header displays it, and the `<pre>` element carries it in `data-file`. Wrap values containing spaces in double quotes. Because unquoted values read to the end of the token, paths containing `/`, `.`, and `+page` work without quotes. `copy=false` and `link=false` are also parsed into block meta (as are `/// copy:` and `/// link:` when using [`slash_meta()`](#code-highlighting-file-names-in-a-comment)) for custom variant generators, though the default output ignores them.
 
 Every code block also gets a deterministic `id` of the form `<heading-id>-code-<hash>` (or `code-<hash>` before the first heading), derived from its section and contents, so deep links to a snippet stay stable even when new blocks are inserted above it. Set `markdown.codeIds: false` to disable code block ids.
 
@@ -191,7 +191,7 @@ export const site = {};
 ```
 ````
 
-### Line highlights and annotations {#annotations}
+### Line highlights and annotations
 
 Block meta also supports highlighting lines and words out of the box:
 
@@ -213,7 +213,7 @@ content({
 });
 ```
 
-### Type hovers (twoslash) {#twoslash}
+### Type hovers (twoslash)
 
 Any `ts`, `tsx`, or `js` code block marked with `twoslash` is type-checked at build time so every symbol gets a hover tooltip with its inferred type. Enable it via `highlight.twoslash` after installing the optional peer dependency:
 
@@ -251,7 +251,7 @@ import '@twinkleplop/twoslash/style.css';
 
 If a `twoslash` block also uses line highlights, line numbers, diff marks, or `[!…]` annotations, it renders without hovers and logs a `meta_prop_ignored` warning.
 
-### File names in a comment {#slash-meta}
+### File names in a comment
 
 Content migrated from svelte.dev often specifies filenames with a first-line comment such as `/// file: App.svelte` (or `<!--- file: … --->`, `### file: …`). Add `slash_meta()` from `@ogygia/content/markdown` to `markdown.code.meta` alongside the default `infostring()`. The comment is extracted as the filename and stripped from the rendered code. Meta parsers run in order, with later parsers winning on duplicate keys.
 
@@ -280,7 +280,7 @@ export default defineConfig({
 });
 ```
 
-## Code colors {#code-colors}
+## Code colors
 
 Syntax colors are driven by CSS rather than baked into the HTML at build time. `@ogygia/content/theme.css` includes the code stylesheet automatically. If you are not using the ogygia theme, import it once in your root layout:
 
@@ -292,7 +292,7 @@ This stylesheet styles all syntax tokens for both light and dark modes based on 
 
 Rendered code blocks use `pre.twinkleplop` with modifier classes like `has-highlight`, `has-diff-add`, and `has-diff-del` reflecting their active annotations. Individual lines are `span.l` (with `highlight`, `diff-add`, `diff-del`, or `focus`), tokens are `span.tok <type>`, line numbers are `span.ln`, and `/word/` matches use `.highlighted-word`.
 
-## Code diffs {#diff}
+## Code diffs
 
 Two meta parsers from `@ogygia/content/markdown` highlight code changes in the style used by svelte.dev. They leave blocks without markers untouched, and the markers themselves are stripped before rendering.
 
@@ -354,7 +354,7 @@ export default defineConfig({
 });
 ```
 
-## Components in markdown {#islands}
+## Components in markdown
 
 A `<script>` block inside a markdown file behaves just like one in a Svelte component, including support for the [`code`](/docs/content/macros/code) and [`md`](/docs/content/macros/md) macros. Calling `loader` or `regions()` inside markdown fails the build with [`macro_in_markup`](/e/macro_in_markup); define collections in server-only `.ts` modules and import what you need. Components imported with a mark become [client islands](/docs/regions/client-islands) or [server islands](/docs/regions/server-islands), just as in `.svelte` files, while unmarked components render as static server HTML. The interactive demos throughout these docs are islands imported directly into `.svx` pages.
 
@@ -372,7 +372,7 @@ Click it:
 <Counter start={3} />
 ```
 
-## Frontmatter, templates and math {#templates}
+## Frontmatter, templates and math
 
 Frontmatter values are exposed inside the markdown file on the `metadata` object rather than as individual top-level variables: write `{metadata.title}`, not `{title}`.
 
@@ -380,15 +380,15 @@ mdsvex 1.x wraps pages with a *template* rather than a layout. Register template
 
 `math` enables `$…$` inline math and `$$…$$` display math. Pass options for temml (the default renderer) or supply your own renderer function. Math rendering is off by default.
 
-## Plugins {#extend}
+## Plugins
 
-See [`markdown` options](/docs/content/api/config#markdown) for the complete reference.
+See [`markdown` options](/docs/content/api/config#markdown-settings) for the complete reference.
 
 - *`parsePlugins`*: mdsvex 1.x parse plugins that handle AST nodes during parsing (for example, a `table` handler that attaches attributes). They run alongside the built-in passes.
 - *`code.meta`*: fence meta parsers with signature `(fence) => fence`, executed in order. Defaults to `[infostring()]`.
-- *`code.variants`*: generators that expand a single code block into multiple switchable versions (such as TypeScript and JavaScript). The first generator that claims a block renders all variants as static HTML with a switcher bound to a persisted [`preference`](/docs/reference/api#ogygia-preference).
+- *`code.variants`*: generators that expand a single code block into multiple switchable versions (such as TypeScript and JavaScript). The first generator that claims a block renders all variants as static HTML with a switcher bound to a persisted [`preference`](/docs/reference/api#ogygia-save-a-visitors-choice-with-preference).
 - *`highlight`*: mdsvex 1.x highlight options using camelCase keys: `languages`, `defaultLanguage`, `onUnknownLanguage`, `lineNumbers`, `annotations`, `render`, `parseMeta`, and `twoslash`. ogygia maps each key to its mdsvex equivalent (for instance, `lineNumbers` maps to `line_numbers`).
-- *`overrides`*: wraps selected HTML elements (`a`, `img`, and `code` when set to `true`, or a custom `{ tags }` list) so a site can replace how they render with custom components. Allowed tags are `a`, `img`, `code`, `pre`, `p`, `em`, `strong`, `del`, `sup`, `sub`, `blockquote`, `ul`, `ol`, `li`, `input`, `hr`, `br`, `h1` to `h6`, and the table tags `table`, `thead`, `tbody`, `tr`, `th`, and `td`; any other tag fails the build with `content_overrides_tag_unknown`. See [Swap how markdown elements render](/docs/content/sites/shell#overrides).
+- *`overrides`*: wraps selected HTML elements (`a`, `img`, and `code` when set to `true`, or a custom `{ tags }` list) so a site can replace how they render with custom components. Allowed tags are `a`, `img`, `code`, `pre`, `p`, `em`, `strong`, `del`, `sup`, `sub`, `blockquote`, `ul`, `ol`, `li`, `input`, `hr`, `br`, `h1` to `h6`, and the table tags `table`, `thead`, `tbody`, `tr`, `th`, and `td`; any other tag fails the build with `content_overrides_tag_unknown`. See [Swap how markdown elements render](/docs/content/sites/shell#element-overrides).
 
 All option keys across `markdown`, `markdown.code`, and `markdown.highlight` are camelCase. Passing a snake_case key (like `heading_ids` or `line_numbers`) fails the build with `content_markdown_option_unknown` and tells you the camelCase equivalent (`headingIds`, `lineNumbers`). Any other unrecognized key fails with the same error, including mdsvex 1.x options that ogygia manages internally (`components`, `directives`, `footnotes`, `links`, `snippets`, `sources`, and similar). Options removed from earlier versions (`themes`, `defaultColor`, `transformers`, `remark`, `rehype`, `layout`, and `langs`) fail with `content_markdown_option_removed` and point to their replacements.
 
@@ -417,7 +417,7 @@ export default defineConfig({
 });
 ```
 
-## Moving from mdsvex 0.x {#mdsvex-0}
+## Moving from mdsvex 0.x
 
 Pages compile with mdsvex 1.x and its markdown dialect, PFM, so documents written for CommonMark have a few behavioral differences to watch for:
 
@@ -440,7 +440,7 @@ Stylesheets targeting Shiki markup or the old `og-diff` classes no longer apply;
 
 `splitSections(entry)` and `stripProse(entry)` now accept an entry (`source` and `meta`) and are async. Pages compiled by `markdown()` carry the sections extracted during compilation, so search indexing does not need to re-parse them.
 
-## Build cache {#cache}
+## Build cache
 
 Markdown compilation is the slowest step in a content build, so results are cached in `node_modules/.ogygia/`: compiled documents live under `markup/` and highlighted code blocks under `fences/`. Cache keys hash the source text, relevant settings, and the package's own code, so changing any of them automatically produces a new cache entry without manual invalidation. Hosts that persist `node_modules` between builds benefit immediately, recompiling only modified files. Documents containing islands are always recompiled so their islands are registered with the build.
 

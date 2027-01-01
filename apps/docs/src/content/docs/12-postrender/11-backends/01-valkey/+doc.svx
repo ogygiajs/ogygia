@@ -21,7 +21,7 @@ export const store = postrender({
 
 Both `ioredis` and `node-redis` clients work, and ogygia has no direct dependency on either. The backend relies solely on `eval`, executing every operation as a single Lua script so conditional writes and index updates happen atomically.
 
-## Options {#options}
+## Options
 
 | Option | Meaning |
 | --- | --- |
@@ -31,7 +31,7 @@ The backend is shared across processes with atomic conditional writes, strong co
 
 Always point `valkey()` at a primary node. Read replicas lag behind the primary, and this backend assumes zero replication lag.
 
-## The bus {#bus}
+## The bus
 
 When each process keeps a local memory tier in front of Valkey, evictions must propagate to every process's memory. `valkeyBus(client, { name })` handles this over Valkey pub/sub on the `og:bus:<name>` channel:
 

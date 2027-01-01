@@ -26,7 +26,7 @@ A *held region* gives that choice to the server. Calling `region(Component, prop
 
 When a region is created and rendered in the same server pass like this, it simply renders inline as part of the page. The rest of this guide covers regions that travel from the server to the browser. If you also want a region to update whenever its underlying data changes, see [Live regions](/docs/regions/live-regions).
 
-## Import marks {#marks}
+## Import marks
 
 How you import a component determines what a held region can do once it leaves the server:
 
@@ -55,11 +55,11 @@ import EmptyResult from '$lib/EmptyResult.svelte' with {
 import Banner from '$lib/Banner.svelte';
 ```
 
-## Remote functions {#remote}
+## Remote functions
 
 The most common pattern is a [remote function](/docs/data-state/remote-functions) that picks which component to return. In the example below, the server looks up a search query and returns either an interactive `PackageCard` or a static `EmptyResult`, and the page renders whichever arrives.
 
-To make this work, enable SvelteKit's remote functions (`kit.experimental.remoteFunctions` on SvelteKit 2) and wire up ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook) in `src/hooks.ts` so SvelteKit knows how to serialize regions across the wire.
+To make this work, enable SvelteKit's remote functions (`kit.experimental.remoteFunctions` on SvelteKit 2) and wire up ogygia's [`transport` hook](/docs/start/install#transport-hook) in `src/hooks.ts` so SvelteKit knows how to serialize regions across the wire.
 
 Because `Search` handles form submissions in the browser, it needs to be a client island, so mark its import with `wake` where you mount it.
 
@@ -128,7 +128,7 @@ Here is that exact search box running as a live island on this page. Try searchi
 
 Notice that the card's star button is interactive because it hydrated, while the empty state arrives as plain HTML with zero JavaScript shipped for it.
 
-## Placeholders {#placeholder}
+## Placeholders
 
 Loading a held region involves two distinct waits: first the remote request resolves with the region payload, and then the browser downloads the component's stylesheet before painting it. A manual `loading` boolean, an `{#await}` block, or a boundary wrapped around the call only sees the first wait, so it flips to "done" before the styled card actually appears.
 
@@ -168,11 +168,11 @@ The runtime still protects against unstyled flashes by holding the previous cont
 
 Where a promise resolves depends on your rendering mode. With Svelte's async mode, it's awaited during SSR so the initial HTML already contains the region. On a [server router](/docs/router/streaming#late-regions) route, the placeholder flushes immediately and the region streams in later on the same response. Otherwise, the server renders the placeholder and the browser fills it in after load.
 
-## Per-value schedules {#schedule}
+## Per-value schedules
 
 Adding `wake` to an import bakes one fixed schedule into every region created from it. If you have a registry of `region: 'raw'` components where each instance decides whether it should hydrate based on its own data, pass a callback as the third argument to `region()`. It receives the props and returns `{ wake, margin }` (return `wake: undefined` for static HTML).
 
-That third argument can be either a schedule callback or `{ version }` for [ordering responses](/docs/regions/live-regions#version), not both.
+That third argument can be either a schedule callback or `{ version }` for [ordering responses](/docs/regions/live-regions#command-repaints-order-responses-with-a-version), not both.
 
 ```ts title=src/lib/blocks.server.ts
 import { region } from 'ogygia';
@@ -188,7 +188,7 @@ export function block(data: {
 }
 ```
 
-## Marked bindings {#mountable-ts-bindings}
+## Marked bindings
 
 A marked component import in a `.ts` file isn't limited to `region()` calls; it's also a mountable component. A page builder or CMS renderer can pull it from a lookup table and render `<Component />` directly, turning it into a region whose code only loads when mounted and scheduled. Because the same binding also works with `region()`, one shared registry handles both direct rendering and server-returned regions.
 
@@ -217,7 +217,7 @@ export const registry = { widget: Widget, header: Header };
 {/each}
 ```
 
-## Batching {#many}
+## Batching
 
 You aren't limited to returning one region at a time. You can return arrays, nested objects, or records containing any number of regions alongside plain data. The transport walks the entire return value and signs every region it finds, wherever it sits. You can even pass one region as a prop to another.
 
@@ -292,7 +292,7 @@ export const feedTree = query(v.string(), async (user) => {
 </ul>
 ```
 
-## Preloading {#preload}
+## Preloading
 
 Call `preload(region)` from `ogygia` to fetch a lazy region's HTML ahead of time and keep it warm in memory, so it paints instantly when mounted later. Pass it a region that arrived as a signed address (for example, an item in an array returned by a remote query). Call it from browser code inside an island; it's a no-op on the server and for regions whose HTML is already baked in.
 
@@ -320,7 +320,7 @@ In this tabbed interface, hovering a tab preloads its body region so clicking sw
 {/if}
 ```
 
-## Regions as pages {#document}
+## Regions as pages
 
 `document(region, options)` from `ogygia/server` renders any held region into a full HTML `Response` (complete with doctype, `<head>`, the ogygia runtime, and any nested islands). It's useful when you want to serve a page directly from a server handle or a `+server.ts` endpoint without creating a SvelteKit route.
 

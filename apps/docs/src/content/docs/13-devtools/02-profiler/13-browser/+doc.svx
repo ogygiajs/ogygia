@@ -17,28 +17,28 @@ The profiler injects a compact visit-reporting script strictly for logged-in pro
 
 Because the script is inlined directly in `<head>` with zero external dependencies, it works on every page, including `csr = true` pages or static pages that never boot ogygia's runtime. On pages with islands, the plugin's client hooks enrich the visit with exact wake and hydration milestones.
 
-Each visit payload contains navigation timing, all fetched resources, paints, Core Web Vitals, layout shifts, long tasks, per-island wake/hydration timings and bounding boxes, pre- and post-hydration DOM snapshots, and any custom [`mark()`](/docs/devtools/profiler/spans#mark) entries. Visits are posted to `/__profiler/amondin` and also cached locally in your browser's [IndexedDB store](/docs/devtools/profiler/storage#ephemeral-hosts-the-browser-keeps-the-report).
+Each visit payload contains navigation timing, all fetched resources, paints, Core Web Vitals, layout shifts, long tasks, per-island wake/hydration timings and bounding boxes, pre- and post-hydration DOM snapshots, and any custom [`mark()`](/docs/devtools/profiler/spans#mark) entries. Visits are posted to `/__profiler/amondin` and also cached locally in your browser's [IndexedDB store](/docs/devtools/profiler/storage#browser-copies).
 
 Because pages with hundreds of islands easily exceed the 64 KB `sendBeacon` unload limit, the script sends the full visit over a normal `fetch` while the page is open, followed by a compact delta on unload. The server accepts visit payloads up to 512 KB, browser CPU traces up to 6 MB, and up to 400 islands per page.
 
-## End-to-end timeline {#one-clock-from-the-click-to-the-largest-paint}
+## End-to-end timeline
 
 Page reports open with the complete request-to-paint journey on one shared axis. The server render (with its phases) is anchored to end right at TTFB, followed by HTML download, every browser resource grouped by type (`css`, `script`, `font`, `img`, and `fetch`, with render-blocking files dashed), main-thread long tasks, and every island wake (light blue for module loading, green for hydration). Paints, `DOMContentLoaded`, and `load` appear as vertical dashed lines, and the first user interaction inside each island is marked directly on its lane.
 
 Bars outlined in white trace the end-to-end critical path, listed underneath with the reason each step is on it: the dominant SSR phase, TTFB wait, the final render-blocking stylesheet before FCP, and the LCP resource or island.
 
-Each server island gets its own lane starting when its request left the browser, broken down into server render-slot wait, server render time, and network plus swap (using the same code as the dock's [Page tab](/docs/devtools/dock/page-load#holes)). If the profiled server render exceeded the visit's TTFB (due to caching or a faster host), the server bar is clipped and labeled accordingly.
+Each server island gets its own lane starting when its request left the browser, broken down into server render-slot wait, server render time, and network plus swap (using the same code as the dock's [Page tab](/docs/devtools/dock/page-load#hole-waterfall)). If the profiled server render exceeded the visit's TTFB (due to caching or a faster host), the server bar is clipped and labeled accordingly.
 
-## Browser vs server {#the-browser-against-the-server}
+## Browser vs server
 
 Compares measured browser vitals (TTFB, FCP, LCP, CLS, and INP) directly against your median SSR render, raising targeted findings when the two diverge:
 
 - `ttfb-gap`: TTFB is at least 2× the server render and 200 ms higher, pointing to overhead outside SSR (a cold container, proxy, CDN, or network latency). For the report's paired visit, browser connection timings and server request logs split the gap further into connection/proxy/cold-start overhead versus in-handler waits outside SSR (such as an awaiting hook).
 - `lcp-gap`: LCP lands at least 500 ms after TTFB and at least 2× TTFB, pointing to client-side work after HTML arrives (blocking assets, fonts, or hydration), naming the exact bottleneck.
 
-In both cases, optimizing SSR code alone won't fix the user-visible delay. When no gap exists, `browser-vitals` simply summarizes the vitals. Loading, visual stability, and responsiveness categories in the [page score](/docs/devtools/profiler/reading-reports#the-page-score) draw directly from these visits.
+In both cases, optimizing SSR code alone won't fix the user-visible delay. When no gap exists, `browser-vitals` simply summarizes the vitals. Loading, visual stability, and responsiveness categories in the [page score](/docs/devtools/profiler/reading-reports#page-score) draw directly from these visits.
 
-## Browser findings {#what-went-wrong-in-the-browser}
+## Browser findings
 
 Visits run through the exact same diagnostic engine as the dock's [Page tab](/docs/devtools/dock/page-load), producing identical island-attributed findings and codes prefixed with "In the browser:" (see [Page findings](/docs/devtools/dock/page-findings) for every code, trigger, and fix). They cover hydration failures and diffs, early clicks, layout shifts, slow modules, eager offscreen islands, long tasks, slow navigations, slow interactions, uncached or duplicate fetches, and slow or failed server holes.
 
@@ -64,9 +64,9 @@ The dock's Page tab renders this exact table from the same shared code.
 
 In browsers supporting the JS Self-Profiling API (Chromium), the page samples main-thread CPU every 10 ms for its first 8 seconds and uploads the trace. Reports gain a *browser CPU* section mirroring the server CPU view: components by self time (mapped from hydrated island chunks), hot functions, and an interactive flame graph. This answers what server profiling never can: which island's hydration saturated the main thread, and whether the time went to your code, a dependency, or Svelte. In JSON reports, per-island hydration windows live under `browser.cpu.by_island`.
 
-Because production client bundles are minified, raw frames look like `Y` in `chunks/DvQX.js`. The profiler resolves them using the hidden client source maps retained on the server ([Source maps](/docs/devtools/profiler/production#sharper-names-with-source-maps)), restoring readable names like `create_effect` in Svelte's runtime or `ProductCard` in your component. Cross-origin scripts retain their minified names and are grouped by CDN package path. Set `clientCpu: false` in profiler options to disable browser CPU sampling.
+Because production client bundles are minified, raw frames look like `Y` in `chunks/DvQX.js`. The profiler resolves them using the hidden client source maps retained on the server ([Source maps](/docs/devtools/profiler/production#source-maps)), restoring readable names like `create_effect` in Svelte's runtime or `ProductCard` in your component. Cross-origin scripts retain their minified names and are grouped by CDN package path. Set `clientCpu: false` in profiler options to disable browser CPU sampling.
 
-## Islands table {#islands-the-server-the-build-and-the-browser-on-one-row}
+## Islands table
 
 Combines server, build, and browser metrics for every island fingerprint onto a single row (duplicate instances group together with a `×N` badge):
 
@@ -76,7 +76,7 @@ Combines server, build, and browser metrics for every island fingerprint onto a 
 
 Rows with actionable advice carry a badge. Expanding a row reveals every module the browser fetches to run that island (its own *this island* code plus shared chunks and their contents), referenced seed keys, any `devalue` culprit, and concrete advice. Shared framework runtimes (Svelte, ogygia, SvelteKit, and `devalue`) load once per page and are never charged as an island's exclusive cost. In JSON reports, `js_only_bytes` gives the exact bytes exclusive to that island that removing or deferring it would save.
 
-This table powers island findings (`wake-inert`, `wake-crowd`, `islands-js-heavy`, `island-heavy-module`, `island-barrel`, `never-hydrated`, `hydration-mismatch`, `client-hydrate`, and `island-browser-read`), with links straight back to each row. See [Findings](/docs/devtools/profiler/findings#data) for every threshold.
+This table powers island findings (`wake-inert`, `wake-crowd`, `islands-js-heavy`, `island-heavy-module`, `island-barrel`, `never-hydrated`, `hydration-mismatch`, `client-hydrate`, and `island-browser-read`), with links straight back to each row. See [Findings](/docs/devtools/profiler/findings#page-data-and-islands) for every threshold.
 
 ## Island cost heatmap
 

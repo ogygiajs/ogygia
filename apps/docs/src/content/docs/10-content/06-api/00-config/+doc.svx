@@ -9,16 +9,16 @@ related:
 
 This reference covers every `@ogygia/content` import path and every option of the `content()` Vite plugin along with its default value. The API pages that follow are generated directly from the package's TypeScript declarations with complete signatures. For `ogygia`'s core entry points and `ogygia()` plugin options, see [API and config](/docs/reference/api).
 
-## Import paths {#entry-points}
+## Import paths
 
 | Import path | What it holds |
 | --- | --- |
 | `@ogygia/content` | Collections, sources, conventions, blocks, the site layer, and UI components (listed below). Safe to import anywhere; what you construct determines where it can execute. |
-| `@ogygia/content/server` | `withRemotes(collection)` for collection [remotes](/docs/content/collections#list), and `remotes(site, options?)` for [site remotes](/docs/content/sites/remotes). Imports `$app/server`, so use it inside `.remote.ts` files. |
-| `@ogygia/content/vite` | The [`content()` plugin](#plugin), `preprocess()` and `extensions()` for `svelte.config.js`, and `invalidateModuleTree(server, module)` for invalidating a module and its dependents on a Vite dev server. |
+| `@ogygia/content/server` | `withRemotes(collection)` for collection [remotes](/docs/content/collections#lists-in-the-browser), and `remotes(site, options?)` for [site remotes](/docs/content/sites/remotes). Imports `$app/server`, so use it inside `.remote.ts` files. |
+| `@ogygia/content/vite` | The [`content()` plugin](#content-plugin), `preprocess()` and `extensions()` for `svelte.config.js`, and `invalidateModuleTree(server, module)` for invalidating a module and its dependents on a Vite dev server. |
 | `@ogygia/content/markdown` | Markdown pipeline utilities: `diff_markers()`, `inline_markers({ classes? })`, `infostring()`, `slash_meta()`, `parseFrontmatter(text)`, `highlight(code, lang, options?)`, and `slugify(text)`. See [Markdown](/docs/content/markdown). Internal helpers `ogygiaPreprocess`, `ogygiaPresetPreprocess`, and `extensions` are also exported for the plugin itself. |
 | `@ogygia/content/docs-shell` | The `DocsShell` layout component. See [Theming](/docs/content/sites/shell). |
-| `@ogygia/content/slot` | `SiteSlot`, the internal wrapper used when markdown [`overrides`](/docs/content/sites/shell#overrides) are enabled. Imported automatically by compiled markdown. |
+| `@ogygia/content/slot` | `SiteSlot`, the internal wrapper used when markdown [`overrides`](/docs/content/sites/shell#element-overrides) are enabled. Imported automatically by compiled markdown. |
 | `@ogygia/content/theme.css` · `/shell.css` | Opt-in stylesheets for the default design tokens and shell layouts. See [Style it](/docs/content/sites/shell#styling). |
 | `@ogygia/content/code.css` | Syntax highlighting colors (light and dark palettes plus line annotations). Bundled in `theme.css`, or import standalone without the ogygia theme. See [Code colors](/docs/content/markdown#code-colors). |
 | `@ogygia/content/themes/*` | Built-in replacement token themes: `alexandria`, `daidalos`, `kalliope`, `nephele`, `pyros`, `selas`, `thalassa`, and `zephyros` (`.css`). |
@@ -26,27 +26,27 @@ This reference covers every `@ogygia/content` import path and every option of th
 
 Calling `highlight(code, lang)` without options reuses the configuration initialized by the markdown pipeline in the same process. If called before initialization or in a process without markdown enabled, it throws [`content_highlight_unconfigured`](/e/content_highlight_unconfigured); pass highlight options (`wrapperClass`, `highlight`) as the third argument in that case.
 
-### What `@ogygia/content` exports {#main-exports}
+### What `@ogygia/content` exports
 
 | Area | Exports |
 | --- | --- |
 | [Collections](/docs/content/collections) | `content`, `fields`, `parseSchema` |
-| [Sources](/docs/content/collections#sources) | `markdown`, `json`, `folder`, `blocks`, `glob`, `defineSource`, `toRawSource`, `mapRaw`, `enrich` |
-| [Folder conventions](/docs/content/macros/loaders#folder-folder-options) | `numbered`, `dated`, `dateOf`, `titleCase`, `stripOrderPrefix`, `orderOf` |
+| [Sources](/docs/content/collections#custom-sources) | `markdown`, `json`, `folder`, `blocks`, `glob`, `defineSource`, `toRawSource`, `mapRaw`, `enrich` |
+| [Folder conventions](/docs/content/macros/loaders#folder-order-folder-options) | `numbered`, `dated`, `dateOf`, `titleCase`, `stripOrderPrefix`, `orderOf` |
 | [Site](/docs/content/sites/site) | `site`, `mountBase`, `outline`, `pick`, `hrefOf`, `dimensions`, `isDimensioned`, `links` |
 | [Search](/docs/content/sites/search) | `createSearch`, `oramaEngine`, `buildDocs`, `splitSections`, `stripProse`, `SearchClient` |
-| [Components](/docs/content/sites/shell#the-components) | `Frame`, `Doc`, `Sidebar`, `OnThisPage`, `Pager`, `Switcher`, `Search`, `SearchPage`, `BlogShell`, `BlogList`, `BlogPost`, `TabGroup`, `Tab`, `CodeChrome`, `Link`, `ThemeToggle`, `Sheet`, `BottomBar`, `SiteSlot`, `getShellContext`, `roving` |
+| [Components](/docs/content/sites/shell#components) | `Frame`, `Doc`, `Sidebar`, `OnThisPage`, `Pager`, `Switcher`, `Search`, `SearchPage`, `BlogShell`, `BlogList`, `BlogPost`, `TabGroup`, `Tab`, `CodeChrome`, `Link`, `ThemeToggle`, `Sheet`, `BottomBar`, `SiteSlot`, `getShellContext`, `roving` |
 
-`parseSchema(schema, data, label)` validates data against a [schema](/docs/content/collections#schema) using the same logic as a collection. It returns a promise resolving to the validated value, or rejects with [`content_schema_failed`](/e/content_schema_failed) referencing `label` on failure. All exported types (`Entry`, `ContentRef`, `RefEntry`, `ContentHandle`, `Source`, `RawSource`, `Format`, `Heading`, `BlockNode`, `BlockRegistry`, `PageView`, and more) are documented on the [generated API page](/docs/content/api/content).
+`parseSchema(schema, data, label)` validates data against a [schema](/docs/content/collections#schemas) using the same logic as a collection. It returns a promise resolving to the validated value, or rejects with [`content_schema_failed`](/e/content_schema_failed) referencing `label` on failure. All exported types (`Entry`, `ContentRef`, `RefEntry`, `ContentHandle`, `Source`, `RawSource`, `Format`, `Heading`, `BlockNode`, `BlockRegistry`, `PageView`, and more) are documented on the [generated API page](/docs/content/api/content).
 
-## content() plugin {#plugin}
+## content() plugin
 
 `content(options)` is the package's Vite plugin. Register it once alongside `ogygia()` and before `sveltekit()`. It enables the content macros (`import.meta.og.loader`, `code`, `md`, and `regions`), configures the markdown compiler when `markdown` is provided, watches content files during development, and runs server-only placement and client-leak checks for collections. No changes to `hooks.server.ts` are required.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `markdown` | off | [Markdown settings](#markdown) for `.svx` and `.md` files. Passing any object (even `{}`) enables markdown compilation. |
-| `presets` | none | Named markdown configurations that a [loader](/docs/content/macros/loaders#preset) can apply to an entire collection. See [Presets](#presets). |
+| `markdown` | off | [Markdown settings](#markdown-settings) for `.svx` and `.md` files. Passing any object (even `{}`) enables markdown compilation. |
+| `presets` | none | Named markdown configurations that a [loader](/docs/content/macros/loaders#presets) can apply to an entire collection. See [Presets](#presets). |
 | `watchDirs` | `[]` | Additional directories (resolved relative to the working directory) to watch for dev reloads beyond `src/content`. Rarely needed because Vite already tracks `import.meta.glob`. |
 | `hmrDebounceMs` | `50` | Debounce window in milliseconds before reloading the dev page after content edits. Must be a finite non-negative number up to `2147483647` (max timer delay); invalid values throw `content_hmr_debounce_invalid`. |
 
@@ -69,7 +69,7 @@ export default defineConfig({
 });
 ```
 
-### The svelte config {#svelte-config}
+### The svelte config
 
 `preprocess()` returns the markdown preprocessor (or an empty array when markdown is disabled), and `extensions()` returns `['.svelte']` plus your configured markdown extensions. Neither takes arguments because both read from `content({ markdown })`. Keep the rest of your SvelteKit config (such as your adapter) unchanged. SvelteKit must load `svelte.config.js` after the Vite plugin list is constructed; otherwise they miss the markdown settings and `content({ markdown })` throws [`content_config_read_first`](/e/content_config_read_first).
 
@@ -85,14 +85,14 @@ export default {
 };
 ```
 
-## Markdown settings {#markdown}
+## Markdown settings
 
 Every option accepted by `content({ markdown })` along with its default value. See [Markdown](/docs/content/markdown) for usage examples.
 
 | Key | Default | What it does |
 | --- | --- | --- |
 | `extensions` | `['.svx', '.md']` | File extensions compiled through the markdown pipeline. |
-| `highlight` | `{}` | mdsvex 1.x highlight options in camelCase: `languages`, `defaultLanguage`, `onUnknownLanguage`, `lineNumbers`, `annotations`, `render`, `parseMeta`, and `twoslash`. See [Highlight code](/docs/content/markdown#code). |
+| `highlight` | `{}` | mdsvex 1.x highlight options in camelCase: `languages`, `defaultLanguage`, `onUnknownLanguage`, `lineNumbers`, `annotations`, `render`, `parseMeta`, and `twoslash`. See [Highlight code](/docs/content/markdown#code-highlighting). |
 | `wrapperClass` | `'code-only'` | CSS class for the `<div>` wrapping each code block, or `false` to omit the wrapper. |
 | `code` | `{}` | Code block pipeline options: `meta` (fence meta parsers, default `[infostring()]`), `variants` (default none), and `cacheSalt`. |
 | `headingIds` | `true` | Parses explicit `## Title {#id}` heading anchors. |
@@ -101,15 +101,15 @@ Every option accepted by `content({ markdown })` along with its default value. S
 | `codeIds` | `true` | Assigns a deterministic `id` to every code block. |
 | `containers` | `true` | Enables `:::` callouts and `::: details` disclosures. |
 | `tabs` | `true` | Enables `::: code-group` and `::: tabs` blocks. |
-| `overrides` | `false` | Set to `true` to route `a`, `img`, and `code` through site [component overrides](/docs/content/sites/shell#overrides), or pass `{ tags }` to choose specific elements. |
-| `parsePlugins` | `[]` | mdsvex 1.x parse plugins executed alongside the built-in passes. See [Plugins](/docs/content/markdown#extend). |
+| `overrides` | `false` | Set to `true` to route `a`, `img`, and `code` through site [component overrides](/docs/content/sites/shell#element-overrides), or pass `{ tags }` to choose specific elements. |
+| `parsePlugins` | `[]` | mdsvex 1.x parse plugins executed alongside the built-in passes. See [Plugins](/docs/content/markdown#plugins). |
 | `region` | `false` | Compiles static `.md` files directly to plain HTML data instead of Svelte components. Disabled automatically whenever `overrides` is enabled. |
-| `templates` | none | mdsvex 1.x templates mapping names to component paths, selected via `defaultTemplate`, `selectTemplate`, or frontmatter `template:`. See [Templates](/docs/content/markdown#templates). |
+| `templates` | none | mdsvex 1.x templates mapping names to component paths, selected via `defaultTemplate`, `selectTemplate`, or frontmatter `template:`. See [Templates](/docs/content/markdown#frontmatter-templates-and-math). |
 | `math` | `false` | Enables `$…$` and `$$…$$` math rendering using temml options or a custom renderer function. |
 
 ## Presets
 
-`presets` defines named markdown configurations for individual collections, such as a blog with different highlight languages or a corpus with element overrides disabled. Opt a collection into a preset via `{ preset: 'name' }` on its [loader macro](/docs/content/macros/loaders#preset), which merges the preset's `markdown` settings over the app's base `markdown` settings. Merging happens shallowly at the top-level key: any key defined by the preset replaces the app's value completely (for example, setting `code: {}` replaces the app's `code.meta` parsers), while omitted keys inherit the app's defaults. Each preset compiles as its own module variant, so two collections reading the same file with different presets render independently.
+`presets` defines named markdown configurations for individual collections, such as a blog with different highlight languages or a corpus with element overrides disabled. Opt a collection into a preset via `{ preset: 'name' }` on its [loader macro](/docs/content/macros/loaders#presets), which merges the preset's `markdown` settings over the app's base `markdown` settings. Merging happens shallowly at the top-level key: any key defined by the preset replaces the app's value completely (for example, setting `code: {}` replaces the app's `code.meta` parsers), while omitted keys inherit the app's defaults. Each preset compiles as its own module variant, so two collections reading the same file with different presets render independently.
 
 Each preset object accepts a single key, `markdown`, and is validated at plugin startup:
 
@@ -148,16 +148,16 @@ export const blog = content({
 });
 ```
 
-## Build caches {#caches}
+## Build caches
 
 `@ogygia/content` stores build caches under `node_modules/.ogygia/`, so CI hosts that persist `node_modules` reuse them across builds automatically. Cache keys hash the inputs and settings that produced each artifact, so manual cache clearing is rarely needed except where noted below.
 
-Functions in your markdown settings (parse plugins, meta parsers, annotations) are hashed by name and function source rather than external modules they call. If you modify a helper imported by one of those functions, bump `markdown.code.cacheSalt` to invalidate both `markup/` and `fences/` (see [Reuse compiled markdown between builds](/docs/content/markdown#cache)).
+Functions in your markdown settings (parse plugins, meta parsers, annotations) are hashed by name and function source rather than external modules they call. If you modify a helper imported by one of those functions, bump `markdown.code.cacheSalt` to invalidate both `markup/` and `fences/` (see [Reuse compiled markdown between builds](/docs/content/markdown#build-cache)).
 
 | Folder | Holds |
 | --- | --- |
 | `markup/` | Compiled markdown documents (documents containing islands are always recompiled). |
 | `fences/` | Highlighted code blocks and [`code()`](/docs/content/macros/code) macro snippets. |
 | `docs/` | Pre-rendered HTML for static `.md` files compiled with `region: true`. |
-| `content/` | Shallow repository checkouts created by [`git()`](/docs/content/macros/loaders#git) loaders. |
+| `content/` | Shallow repository checkouts created by [`git()`](/docs/content/macros/loaders#git-sources) loaders. |
 | `git/` | The last resolved commit SHA for each `git()` loader; delete this folder to fetch newer commits from a branch. |

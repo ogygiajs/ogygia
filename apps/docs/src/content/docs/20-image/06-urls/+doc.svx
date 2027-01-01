@@ -30,11 +30,11 @@ related:
 </svelte:head>
 ```
 
-## Usage {#absolute}
+## Usage
 
 Resolve the root-relative path against `page.url` using `new URL(src, page.url)`. That works identically on both live and prerendered pages with a single configuration setting.
 
-During prerendering, `page.url` uses SvelteKit's `kit.prerender.origin`, which defaults to `http://sveltekit-prerender`. Set `kit.prerender.origin` to your production origin; if you leave the default, the build cannot determine the final URL and fails with [`image_mark_left`](/e/image_mark_left). Modifying a prerendered image URL in other ways (such as escaping it or URL-encoding it into a share link query string) triggers the same error, so perform query-string encoding in the browser rather than during SSR. See [Image URLs on a prerendered page](/docs/image/files#mark) for the underlying reason.
+During prerendering, `page.url` uses SvelteKit's `kit.prerender.origin`, which defaults to `http://sveltekit-prerender`. Set `kit.prerender.origin` to your production origin; if you leave the default, the build cannot determine the final URL and fails with [`image_mark_left`](/e/image_mark_left). Modifying a prerendered image URL in other ways (such as escaping it or URL-encoding it into a share link query string) triggers the same error, so perform query-string encoding in the browser rather than during SSR. See [Image URLs on a prerendered page](/docs/image/files#build-output-image-urls-on-a-prerendered-page) for the underlying reason.
 
 ```js title=svelte.config.js
 import adapter from '@sveltejs/adapter-static';
@@ -47,7 +47,7 @@ export default {
 };
 ```
 
-## Share formats {#share-format}
+## Share formats
 
 Most link previews only support PNG and JPEG, ignoring AVIF and WebP. A [share card's](/docs/image/cards) `src` is already a PNG. For regular images, specify the format explicitly with `getImage(of, { formats: ['jpeg'] })` or via a preset. Use `['jpeg']` for photographs and `['png']` for images with transparency (JPEG drops alpha channels, filling transparent regions with whatever hidden pixel colors are underneath, usually black). Animated images always output animated WebP regardless of `formats`, so pick a still image for social metadata.
 
@@ -76,7 +76,7 @@ export default defineConfig({
 });
 ```
 
-## RSS feeds {#feed}
+## RSS feeds
 
 An RSS feed is typically a prerendered `+server.ts` endpoint. Awaiting a post's `body` renders it to HTML (`body.html`), where you can rewrite image `src` and `srcset` attributes against the request URL and attach each post's cover as an `<enclosure>`. On a live server, the same handler produces signed URLs resolved against the request origin.
 

@@ -106,4 +106,4 @@ export const router = routes({
 });
 ```
 
-Boolean flags work directly with `when()` as route guards, exposing the mounted peer only to visitors who evaluate to `true` ([Conditional routes](/docs/router/routes#when)).
+Boolean flags work directly with `when()` as route guards, exposing the mounted peer only to visitors who evaluate to `true` ([Conditional routes](/docs/router/routes#conditional-routes)).

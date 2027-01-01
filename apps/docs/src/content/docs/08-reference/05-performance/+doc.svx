@@ -15,7 +15,7 @@ A standard SvelteKit page hydrates the entire document, so its JavaScript payloa
 
 This page covers the runtime size budget, benchmark results, tools for measuring your own routes, and the configuration levers that reduce both payload and latency.
 
-## Runtime cost {#runtime}
+## Runtime cost
 
 Because the runtime is *feature-selected*, the build inspects your region marks and bundles only the runtime modules your app actually uses. A site without lakes ships zero lake code, and setting `router: false` strips out the router entirely.
 
@@ -45,7 +45,7 @@ To reproduce these measurements locally, run the command below from the reposito
 pnpm bundle-size
 ```
 
-## Benchmarks {#benchmark}
+## Benchmarks
 
 This benchmark renders the same long-form blog post (identical prose, CSS, and five interactive widgets) across four architectures as the article scales from roughly 9,000 to 71,000 words. Island architectures only ship JavaScript for the five widgets so their payload stays flat, whereas whole-page hydration scales linearly with the surrounding prose.
 
@@ -55,7 +55,7 @@ Every island framework tested uses Svelte 5 islands, isolating architectural dif
 
 Results are maintained in [ogygiajs/bench](https://github.com/ogygiajs/bench), which runs automatically on every commit to `main` and publishes updated datasets. These charts fetch the latest published run when the docs build (falling back to the last snapshot stored in the docs if unavailable) and display the exact ogygia version measured. The same harness also runs on every ogygia pull request to catch size or speed regressions before merge. See its README to run the suite locally.
 
-## Measuring {#measure}
+## Measuring
 
 Synthetic benchmarks only tell part of the story; your real numbers depend on your islands, data, and server code. Four tools measure your app using the same underlying event stream from the runtime and server so their numbers stay consistent:
 
@@ -83,7 +83,7 @@ test('home stays fast', async ({ page, ogygia }) => {
 });
 ```
 
-## Less JavaScript {#less-js}
+## Less JavaScript
 
 Islands account for most of a page's client JavaScript. These optimizations trim that payload, ordered roughly by impact:
 
@@ -95,15 +95,15 @@ Islands account for most of a page's client JavaScript. These optimizations trim
 - *Eliminate barrel bloat.* Importing a single symbol from a barrel `index.ts` can pull an entire library into an island chunk. Add [`barrels()`](/docs/barrels/overview) to rewrite those imports directly to their source modules.
 - *Drop unused runtime features.* Setting `router: false` removes roughly 5 KB from boot, and every other runtime feature is omitted automatically unless a mark uses it.
 
-## Faster pages {#faster}
+## Faster pages
 
 These techniques optimize *when* bytes travel rather than just how many:
 
 - *Prioritize your hero image.* Every wake schedule except `interaction` waits until initial paint and all `fetchpriority="high"` images finish loading (capped at 2.5 s), preventing island scripts from competing with LCP. See [How the code downloads](/docs/regions/timing-nesting#downloads).
-- *Prefetch upcoming routes.* With the SPA router enabled, SvelteKit's `data-sveltekit-preload-data` attributes prefetch both the destination HTML and its islands' code before the click lands. See [Prefetch the next page](/docs/app/spa-router#link-prefetch).
-- *Warm on-demand holes early.* Adding `prefetch: 'idle'` to an `interaction` server island fetches its HTML in the background so the first hover swaps instantaneously. See [Warm it before it swaps](/docs/regions/server-islands#prefetch).
-- *Batch hole requests on navigation.* The SPA router automatically requests every `load`-scheduled server island on the next page in one batched stream, painting fast holes ahead of slow ones. See [Fetch every hole in one request](/docs/app/spa-router#single-flight).
+- *Prefetch upcoming routes.* With the SPA router enabled, SvelteKit's `data-sveltekit-preload-data` attributes prefetch both the destination HTML and its islands' code before the click lands. See [Prefetch the next page](/docs/app/spa-router#prefetching).
+- *Warm on-demand holes early.* Adding `prefetch: 'idle'` to an `interaction` server island fetches its HTML in the background so the first hover swaps instantaneously. See [Warm it before it swaps](/docs/regions/server-islands#prefetching).
+- *Batch hole requests on navigation.* The SPA router automatically requests every `load`-scheduled server island on the next page in one batched stream, painting fast holes ahead of slow ones. See [Fetch every hole in one request](/docs/app/spa-router#single-flight-holes).
 - *Skip unchanged islands on the server.* Enabling `router: { serverDelta: true }` lets the server skip re-rendering islands the browser already holds hydrated (see [Skip re-rendering what didn't change](/docs/app/spa-router#server-delta)), while remaining safe alongside postrender, which never caches partial renders.
-- *Inline small stylesheets.* SvelteKit's `inlineStyleThreshold` applies to island CSS as well, inlining small stylesheets into `<style>` tags to avoid extra round trips. See [Where props and styles go](/docs/regions/timing-nesting#props-css).
-- *Render once and cache.* Combine static prerendering with server islands for [PPR](/docs/app/spa-router#ppr), or use [Postrender](/docs/postrender/overview) to cache full server-rendered pages on first request and serve them directly until invalidated.
+- *Inline small stylesheets.* SvelteKit's `inlineStyleThreshold` applies to island CSS as well, inlining small stylesheets into `<style>` tags to avoid extra round trips. See [Where props and styles go](/docs/regions/timing-nesting#props-and-styles).
+- *Render once and cache.* Combine static prerendering with server islands for [PPR](/docs/app/spa-router#partial-prerendering-ppr), or use [Postrender](/docs/postrender/overview) to cache full server-rendered pages on first request and serve them directly until invalidated.
 - *Speed up serverless cold starts.* On cold-start-sensitive serverless platforms, [`jumpstart()`](/docs/jumpstart/overview) bundles server output into fewer files so startup loads less code.

@@ -28,7 +28,7 @@ const components = +++rewrite+++({
 export const handle = sequence(components, ogygia.handle());
 ```
 
-## Installation {#install}
+## Installation
 
 Install `@ogygia/rewrite` and add its Vite plugin next to `ogygia()`, before `sveltekit()`. The Vite plugin takes no options. If you forget to register it, any request running a rewrite fails with [`rewrite_plugin_missing`](/e/rewrite_plugin_missing) because the browser restorer would not be bundled.
 
@@ -60,7 +60,7 @@ export default defineConfig({
 
 Both modes run on full pages as well as region answers (the HTML fetched for server islands and lakes), so web components inside server islands are rendered too. Multiple rewrites execute in the order you list them over a single marking pass ([Multiple rewrites](/docs/rewrite/page#multiple-rewrites)).
 
-When combining with [postrender](/docs/postrender/overview), keep your rewrites before `ogygia.handle()` and pass the store to `ogygia.handle({ postrender: store })` ([Combining packages](/docs/start/packages#several-packages-in-one-app)).
+When combining with [postrender](/docs/postrender/overview), keep your rewrites before `ogygia.handle()` and pass the store to `ogygia.handle({ postrender: store })` ([Combining packages](/docs/start/packages#combining-packages)).
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
@@ -74,24 +74,24 @@ export const handle = sequence(
 );
 ```
 
-## How it works {#how}
+## How it works
 
 Before your pass runs, ogygia marks region boundaries and every custom element that must be restored for Svelte (`og-h`). Afterward, ogygia analyzes what moved. In the browser, a lightweight restorer runs before any island wakes, moving your rendered output into each marked element's shadow root and restoring Svelte's original light DOM. The browser paints your server-rendered output immediately, and Svelte hydrates its own markup cleanly.
 
 An element is marked for restoration whenever it sits inside Svelte-hydrated markup (an island, or the body of a Kit-hydrated page), whenever it wraps an island or a hole, and unconditionally inside region answers. Any other element can be transformed freely without restoration. Pages with no restored elements ship zero restorer code. See [Restored elements](/docs/rewrite/restored) for what a restored element's render output must preserve.
 
-## Why not transformPageChunk {#transform-page-chunk}
+## Why not transformPageChunk
 
 SvelteKit's `resolve(event, { transformPageChunk })` only runs on full pages (never on server island responses), and any DOM edits it makes inside an island will break hydration without a restorer. Always use `rewrite()` for post-processing ogygia HTML.
 
 The legacy `ogygia.handle({ transform })` option has been removed; passing it fails with [`handle_transform_moved`](/e/handle_transform_moved).
 
-## Integrations {#with-others}
+## Integrations
 
 - *[Postrender](/docs/postrender/overview)*: register your rewrites before `ogygia.handle({ postrender: store })`, as shown in [Server handle](#server-handle).
 - *[Web components](/docs/app/web-components)*: learn how web components paint before their JavaScript loads and how they interact with islands ([DOM ownership](/docs/regions/dom-ownership)).
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
@@ -102,7 +102,7 @@ The legacy `ogygia.handle({ transform })` option has been removed; passing it fa
 | [`@ogygia/rewrite`](/docs/rewrite/api/rewrite) | Generated API reference for the handle and its types. |
 | [`@ogygia/rewrite/vite`](/docs/rewrite/api/vite) | Generated API reference for the Vite plugin. |
 
-## Moved sections {#moved}
+## Moved sections
 
 These sections previously lived on this page when it was the single Server transforms page. Each now has a dedicated home:
 

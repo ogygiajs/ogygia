@@ -3,6 +3,6 @@ title: '@ogygia/flags/vite'
 summary: The flags() Vite plugin, which discovers flag declarations, enables view ids, writes the flag inventory, warns in dev when split edits move visitors, and fails builds that read flags during prerendering.
 ---
 
-Generated directly from the package's `.d.ts` files on every build so signatures, descriptions, and examples stay in sync with the source. See [Feature flags](/docs/flags/overview#install) for installation instructions.
+Generated directly from the package's `.d.ts` files on every build so signatures, descriptions, and examples stay in sync with the source. See [Feature flags](/docs/flags/overview#installation) for installation instructions.
 
 > MODULE: @ogygia/flags/vite

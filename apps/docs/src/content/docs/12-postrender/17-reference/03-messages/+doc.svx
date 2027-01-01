@@ -37,7 +37,7 @@ These errors throw synchronously so a configuration mistake fails fast when the 
 
 ## When a page isn't kept
 
-Every [refusal code](/docs/postrender/what-gets-stored#refusals) maps to a `postrender_refused_<code>` message. In dev, each is logged once per route and code, spanning from [`postrender_refused_per_visitor_vary`](/e/postrender_refused_per_visitor_vary) through [`postrender_refused_stream_kit_unreplayable`](/e/postrender_refused_stream_kit_unreplayable).
+Every [refusal code](/docs/postrender/what-gets-stored#refusal-codes) maps to a `postrender_refused_<code>` message. In dev, each is logged once per route and code, spanning from [`postrender_refused_per_visitor_vary`](/e/postrender_refused_per_visitor_vary) through [`postrender_refused_stream_kit_unreplayable`](/e/postrender_refused_stream_kit_unreplayable).
 
 | Code | When |
 | --- | --- |

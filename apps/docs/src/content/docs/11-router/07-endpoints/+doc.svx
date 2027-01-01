@@ -26,9 +26,9 @@ export const router = routes({
 export type App = typeof router.$infer;
 ```
 
-Every handler's return type is preserved in `App`, allowing the [typed client](#client) to infer what each endpoint returns. This holds whether the endpoint sits at the top level of the table, inside [layouts](/docs/router/pages#layouts), or behind [`when()`](/docs/router/routes#when). Layout loads do not run for endpoints inside them, though the [table-wide load](/docs/router/loads#table-load) does.
+Every handler's return type is preserved in `App`, allowing the [typed client](#typed-client) to infer what each endpoint returns. This holds whether the endpoint sits at the top level of the table, inside [layouts](/docs/router/pages#layouts), or behind [`when()`](/docs/router/routes#conditional-routes). Layout loads do not run for endpoints inside them, though the [table-wide load](/docs/router/loads#table-wide-loads) does.
 
-## Return values {#returns}
+## Return values
 
 - *A plain value* is serialized as JSON with `content-type: application/json` and `cache-control: no-store`. Its TypeScript type flows directly to the typed client.
 - *`null` or `undefined`* responds with `204 No Content`.
@@ -53,7 +53,7 @@ export const router = routes({
 });
 ```
 
-## HTTP methods {#verbs}
+## HTTP methods
 
 Endpoints support `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and `OPTIONS`. Define only the methods you need:
 
@@ -61,7 +61,7 @@ Endpoints support `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and `OPTIONS`
 - `OPTIONS` requests without a custom handler respond with `204` and an `Allow` header listing the endpoint's supported methods.
 - Any other unsupported method returns `405` with the same `Allow` header.
 
-## Validation {#body}
+## Validation
 
 To validate and type incoming request bodies for `POST`, `PUT`, or `PATCH`, wrap the handler with `POST(schema, handler)` (or `PUT` / `PATCH`). Any [Standard Schema](https://standardschema.dev) library (Valibot, Zod, ArkType, and others) works. The router parses the JSON body, validates it against the schema, and exposes the typed output on `c.input`. The handler only runs if validation succeeds.
 
@@ -97,9 +97,9 @@ export const router = routes({
 
 Query parameters are available on `c.search` as a record of strings (first value per key). Endpoints do not have a `search` schema option, so validate query parameters inside the handler.
 
-## Handlers outside the table {#outside}
+## Handlers outside the table
 
-To move a handler into its own module, check it with `satisfies Handler<'/pattern'>`. This types `c.params` while preserving the handler's return type for the typed client ([why `satisfies` instead of an annotation](/docs/router/types#helpers)).
+To move a handler into its own module, check it with `satisfies Handler<'/pattern'>`. This types `c.params` while preserving the handler's return type for the typed client ([why `satisfies` instead of an annotation](/docs/router/types#helpers-outside-the-table)).
 
 For handlers that will be passed to `POST(schema, …)`, pass the input type as a second type argument (`Handler<'/pattern', Input>`) to type `c.input` as well.
 
@@ -113,12 +113,12 @@ export const getPost = (async (c) =>
   )) +++satisfies Handler<'/api/posts/[id]'>;+++
 ```
 
-## Typed client {#client}
+## Typed client
 
 `api<App>(base)` from `@ogygia/router/api` creates a typed fetch client derived from your table's `App` type. Its methods correspond to lowercase HTTP verbs (`get`, `post`, `put`, `patch`, `delete`), and each accepts a route pattern rather than a raw URL:
 
 - Only route keys that implement that HTTP verb are accepted, making page paths or unsupported verbs immediate type errors.
-- `params` is required whenever the pattern has required parameters, and encodes them using the same rules as [`href()`](/docs/router/routes#href).
+- `params` is required whenever the pattern has required parameters, and encodes them using the same rules as [`href()`](/docs/router/routes#links).
 - `body` is typed from the schema passed to `POST(schema, …)` and serialized as JSON.
 - `search` appends query parameters, and `headers` attaches per-request headers.
 - The resolved return value is typed to match the handler's plain return type.
@@ -154,7 +154,7 @@ export const getPost = (async (c) =>
 <p>{message}</p>
 ```
 
-### What the client does with an answer {#client-answers}
+### What the client does with an answer
 
 - A `204` response resolves to `undefined`.
 - A `2xx` response with a JSON content type resolves to the parsed JSON body; any other `2xx` resolves to plain text. If a JSON `2xx` response fails to parse, the promise rejects.

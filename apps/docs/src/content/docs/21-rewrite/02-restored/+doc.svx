@@ -91,7 +91,7 @@ A write is any node insertion into the shadow root while the custom element is d
 
 Any value other than `adopt` or `replace` (including an empty string) falls back to `adopt` and logs [`restore_handoff_unknown`](/e/restore_handoff_unknown).
 
-### Handoff event {#handoff-event}
+### Handoff event
 
 Under `replace`, the host element dispatches `ogygia:handoff` once right after the first write removes the server tree (bubbling and composed, with `detail: { host, root }`, matching `ogygia:restored`). It fires in the same microtask as the removal, before paint. Note that `ogygia:handoff` can fire before `ogygia:restored` when an already-defined element writes during insertion. Morphed copies of an element that already handed off do not fire the event again.
 

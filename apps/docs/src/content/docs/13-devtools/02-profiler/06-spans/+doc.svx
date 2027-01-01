@@ -7,7 +7,7 @@ related:
   - devtools/api/profiler
 ---
 
-Out of the box, the profiler automatically tracks outbound `fetch` and `http` calls, timers, filesystem reads, and raw sockets. Two kinds of server waits stay opaque on their own: database drivers running over their own connection pools, and promise-based queues, cache clients, or workers. On the [render timeline](/docs/devtools/profiler/timeline#why-this-render-took-n-ms-the-critical-path), those appear as grey "nothing recorded" gaps. Wrapping them with `span()` gives them a name, duration, and call site:
+Out of the box, the profiler automatically tracks outbound `fetch` and `http` calls, timers, filesystem reads, and raw sockets. Two kinds of server waits stay opaque on their own: database drivers running over their own connection pools, and promise-based queues, cache clients, or workers. On the [render timeline](/docs/devtools/profiler/timeline#critical-path), those appear as grey "nothing recorded" gaps. Wrapping them with `span()` gives them a name, duration, and call site:
 
 ```ts title=src/routes/orders/[id]/+page.server.ts
 import { span, tag } from '@ogygia/devtools/profiler';
@@ -73,7 +73,7 @@ When a span attribute takes a small set of distinct values, the profiler automat
 
 Spans integrate across the entire report. Timeline gaps inside a span display "in db.user", outbound calls inside a span reference it, sequential-await analysis includes spans alongside HTTP calls, and five dedicated findings inspect them: `span-repeat` (N+1 loops), `span-slow` (at least 20% of the render), `cache-misses`, `span-open`, and `span-errors` ([Findings](/docs/devtools/profiler/findings#spans)).
 
-### Values {#values-not-only-functions}
+### Values
 
 Whenever a span records numeric attributes (`rows`, `bytes`, or any custom number), the Spans table adds a value row showing min, median, max, sum, and how strongly duration scales with that input. *ms per unit* gives the linear regression slope, and *fit* reports R² (where 1.0 means the numeric value completely explains the duration).
 
@@ -112,13 +112,13 @@ export const restore_query = instrument(
 
 The `attrs` callback receives the return value followed by the original call arguments, while preserving `this` binding. If a page renders 300 custom elements through one instrumented `renderToString`, you immediately get 300 `ds.render` spans broken down by tag and flagged by `span-repeat`. When repeated spans execute concurrently (such as inside `Promise.all`), the finding contrasts wall time with summed time so you know to optimize per-item cost rather than batching.
 
-## tag {#tags}
+## tag
 
 `tag(key, value)` attaches metadata to the active request during a recording: in builds, this applies during page profiles (for any request served concurrently, not just the profiled route) and on `x-profile` requests; on the dev server, it also applies during recording windows. Outside a recording it is a no-op, so normal production traffic carries no tags. Values can be strings, numbers, or booleans (truncated to 64 characters), up to 16 keys per request.
 
 Tags appear on each request row in reports, and passing `?by=<key>` to the dashboard breaks down slowest routes by tag among tagged requests. Because untagged live traffic is not included, this split cannot yet answer "is it slow for everyone or only tenant X?" across all production traffic ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 21).
 
-## performance.measure {#user-timings}
+## performance.measure
 
 Any server-side `performance.measure()` calls executed during a recording are also captured (up to 5,000 per recording) and summarized under *User timings* with count, total, average, and max durations. This is useful for timing third-party or shared libraries where you cannot import `@ogygia/devtools/profiler`. In JSON reports, these appear under `user_timings`.
 

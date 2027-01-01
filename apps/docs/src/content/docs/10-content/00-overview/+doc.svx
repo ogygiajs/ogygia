@@ -59,7 +59,7 @@ export default {
 /// <reference types="@ogygia/content/types" />
 ```
 
-## First collection {#first}
+## First collection
 
 Define your collection in a server module. The loader macro discovers every `.svx` and `.md` file in the folder, and the schema validates each file's frontmatter:
 
@@ -73,7 +73,7 @@ export const posts = content({
 });
 ```
 
-Because a page component cannot import a server module directly, it reads a post through a [remote function](/docs/data-state/remote-functions). Awaiting `e.body` renders the entry to HTML on the server so it can safely cross to the browser. This pattern requires SvelteKit's remote functions (`kit.experimental.remoteFunctions`), Svelte's async mode (`compilerOptions.experimental.async`), and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook):
+Because a page component cannot import a server module directly, it reads a post through a [remote function](/docs/data-state/remote-functions). Awaiting `e.body` renders the entry to HTML on the server so it can safely cross to the browser. This pattern requires SvelteKit's remote functions (`kit.experimental.remoteFunctions`), Svelte's async mode (`compilerOptions.experimental.async`), and ogygia's [`transport` hook](/docs/start/install#transport-hook):
 
 ```ts title=src/lib/posts.remote.ts
 import { query } from '$app/server';
@@ -118,7 +118,7 @@ Everything here is static HTML, except this button: <Like />
 
 See [Collections](/docs/content/collections) for 404 handling, prerendering, browser lists, and the full read API.
 
-## Package contents {#map}
+## Package contents
 
 | Part | What it's for |
 | --- | --- |
@@ -138,7 +138,7 @@ See [Collections](/docs/content/collections) for 404 handling, prerendering, bro
 | [Link checking](/docs/content/sites/checks) | Catch broken links in prose at build time rather than in production. |
 | [Configuration](/docs/content/api/config) | Every import path, plugin option, and markdown setting with its default value, presets, and build caches. |
 
-## Integrations {#with-others}
+## Integrations
 
 - *[@ogygia/postrender](/docs/postrender/overview).* Because collection pages are usually identical for every visitor, postrender can cache them on the first request. When an entry changes in a CMS, a webhook can call `store.evict({ path })` to refresh it.
 - *[@ogygia/router](/docs/router/overview).* When routes come from a collection rather than the filesystem, a route table can map them and use `entries` to list the ids to prerender: `'/blog/[slug]': page(Post, { load, entries: async () => (await posts.refs()).map((p) => ({ slug: p.id })) })`.

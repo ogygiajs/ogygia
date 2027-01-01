@@ -11,7 +11,7 @@ Use this page as an index to everything ogygia exports. Each import path links t
 
 This page also documents the core reference surfaces that do not have a standalone guide: the complete `ogygia` export table, `script()` and `preference()`, region import attributes, all `ogygia()` Vite plugin options, and the build helper plugins.
 
-## Import map {#map}
+## Import map
 
 Import paths provided by the `ogygia` package. Because `ogygia` re-exports `@ogygia/core` and `@ogygia/compiler` (`ogygia/vite` is `@ogygia/compiler/vite`), your app only needs to import from `ogygia`.
 
@@ -40,14 +40,14 @@ Companion packages each expose their own import paths once installed:
 | `@ogygia/devtools`, `/vite`, `/report`, `/profiler`, `/profiler/client`, `/profiler/storage`, `/profiler/storage/{sqlite,redis,postgres}` | Dock and profiler plugin, profiler reports, `span` and `instrument`, `mark`, and report stores. | [devtools](/docs/devtools/api/devtools), [report](/docs/devtools/api/report), [profiler](/docs/devtools/api/profiler), [client](/docs/devtools/api/profiler-client), [storage](/docs/devtools/api/profiler-storage) | [Devtools](/docs/devtools/overview) |
 | `@ogygia/testing`, `/vite` | `withOgygia`, `Ogygia`, Playwright matchers, `compare`, and `testing`. | [testing](/docs/testing/api/testing), [vite](/docs/testing/api/vite) | [Testing](/docs/testing/overview) |
 | `@ogygia/rewrite`, `/vite` | `rewrite()` SvelteKit handle for custom HTML post-processing. | [rewrite](/docs/rewrite/api/rewrite), [vite](/docs/rewrite/api/vite) | [Rewrite](/docs/rewrite/overview) |
-| `@ogygia/insights` | Analysis engine powering the dock, profiler, and `@ogygia/testing`, available for custom tooling. | [insights](/docs/api/insights) | [Measure your own app](/docs/reference/performance#measure) |
+| `@ogygia/insights` | Analysis engine powering the dock, profiler, and `@ogygia/testing`, available for custom tooling. | [insights](/docs/api/insights) | [Measure your own app](/docs/reference/performance#measuring) |
 | `@ogygia/datashake/vite` | `datashake()` build plugin. | [vite](/docs/datashake/api/vite) | [Datashake](/docs/datashake/overview) |
 | `@ogygia/bake`, `/types` | `bake()` plugin powering `import.meta.og.bake`. | [bake](/docs/bake/api/bake) | [Bake](/docs/bake/overview) |
 | `@ogygia/barrels/vite` | `barrels()` build plugin. | [barrels](/docs/barrels/api/barrels) | [Barrels](/docs/barrels/overview) |
 | `@ogygia/jumpstart` | `jumpstart()` build plugin. | [jumpstart](/docs/jumpstart/api/jumpstart) | [Jumpstart](/docs/jumpstart/overview) |
 | `@ogygia/tsdown-plugin-svelte` | `svelte()` tsdown plugin for publishing Svelte component libraries (not imported by apps). | [tsdown-plugin-svelte](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte) | [Overview](/docs/tsdown-plugin-svelte/overview) |
-| `@ogygia/machine`, `/testing` | State-machine primitives underlying ogygia's runtime (not imported by apps). | none | [Packages](/docs/start/packages#the-tools) |
-| `@ogygia/core`, `@ogygia/compiler` | Internal packages re-exported by `ogygia`; import from `ogygia` instead. | none | [Packages](/docs/start/packages#the-tools) |
+| `@ogygia/machine`, `/testing` | State-machine primitives underlying ogygia's runtime (not imported by apps). | none | [Packages](/docs/start/packages#tools) |
+| `@ogygia/core`, `@ogygia/compiler` | Internal packages re-exported by `ogygia`; import from `ogygia` instead. | none | [Packages](/docs/start/packages#tools) |
 
 Every package except `@ogygia/tsdown-plugin-svelte` is versioned in lockstep with `ogygia`. Keep their versions aligned.
 
@@ -60,26 +60,26 @@ Import individual exports or use a namespace import (`import * as ogygia from 'o
 | [`region`](/docs/api/ogygia#region) | function | Creates a held region: `region(Component, props, options?)`. `region.snippet()` builds a snippet region manually. | [Held regions](/docs/regions/held-regions) |
 | [`Region`](/docs/api/ogygia#region-1) | component | Renders a held region or a promise of one (`<Region of={x} />`), with an optional `placeholder` snippet. | [Held regions](/docs/regions/held-regions) |
 | [`isRegion`](/docs/api/ogygia#isregion) | function | Type guard distinguishing held regions from other values. | [Held regions](/docs/regions/held-regions) |
-| [`preload`](/docs/api/ogygia#preload) | function | Fetches a held region's HTML immediately, ahead of its schedule. | [Warm a region early](/docs/regions/held-regions#preload) |
+| [`preload`](/docs/api/ogygia#preload) | function | Fetches a held region's HTML immediately, ahead of its schedule. | [Warm a region early](/docs/regions/held-regions#preloading) |
 | `transport` | value | Codecs for SvelteKit's `transport` hook in `src/hooks.ts`, allowing regions to cross from server to client. | [Add the transport hook](/docs/start/install) |
-| [`requestEvent`](/docs/api/ogygia#requestevent) | function | Returns SvelteKit's `RequestEvent` inside any component during SSR, or `null` in the browser. | [Read the visitor's request](/docs/regions/server-islands#request-event) |
-| [`keepFallback`](/docs/api/ogygia#keepfallback) | function | Called inside a server island to keep the existing fallback HTML and send an empty response. | [Keep the fallback](/docs/regions/server-islands#keep-fallback) |
-| [`hydratedBy`](/docs/api/ogygia#hydratedby) | function | Returns which schedule woke the current island (such as `'interaction'`). Call during component setup. | [Know when an island is live](/docs/regions/client-islands#hydrated) |
+| [`requestEvent`](/docs/api/ogygia#requestevent) | function | Returns SvelteKit's `RequestEvent` inside any component during SSR, or `null` in the browser. | [Read the visitor's request](/docs/regions/server-islands#request-data) |
+| [`keepFallback`](/docs/api/ogygia#keepfallback) | function | Called inside a server island to keep the existing fallback HTML and send an empty response. | [Keep the fallback](/docs/regions/server-islands#kept-fallbacks) |
+| [`hydratedBy`](/docs/api/ogygia#hydratedby) | function | Returns which schedule woke the current island (such as `'interaction'`). Call during component setup. | [Know when an island is live](/docs/regions/client-islands#hydration-state) |
 | [`isOgygiaPage`](/docs/api/ogygia#isogygiapage) | function | Returns `true` on `csr = false` pages and `false` on pages hydrated by SvelteKit. | [Share a component with Kit pages](/docs/data-state/page-data#kit-pages) |
-| [`createContext`](/docs/api/ogygia#createcontext) | function | Returns Svelte's `[get, set, has]` keyed by `Symbol.for(name)` so values bridge into islands: `createContext<T>('name')`. | [Define a typed context](/docs/data-state/state-context#create-context) |
-| [`setContext`](/docs/api/ogygia#setcontext) | function | Drop-in replacement for Svelte's `setContext` that also reaches islands. Pass `{ islands: false }` to keep a key server-only. | [Swap the import](/docs/data-state/state-context#drop-in) |
-| [`getContext`](/docs/api/ogygia#getcontext) | function | Re-export of Svelte's `getContext` for unified imports. | [Read it](/docs/data-state/state-context#get-context) |
-| [`Provide`](/docs/api/ogygia#provide) | component | Scopes context values to islands inside a subtree: `<Provide values={{ theme: 'dark' }}>`. | [Provide to one part of the page](/docs/data-state/state-context#provide) |
-| [`og_derived`](/docs/api/ogygia#og-derived) | function | Creates a derived store that stays reactive across islands when its formula is wrapped with `import.meta.og.$`. | [Derived stores](/docs/data-state/boundary#derived) |
-| [`script`](/docs/api/ogygia#script) | function | Safely generates an inline `<script>` HTML string for pre-paint scripts. | [Below](#ogygia-pre-hydration-scripts) |
-| [`preference`](/docs/api/ogygia#preference) | function | Persists a visitor choice in `localStorage` and applies a CSS attribute before first paint without an island (theme, language, tabs). | [Below](#ogygia-preference) |
+| [`createContext`](/docs/api/ogygia#createcontext) | function | Returns Svelte's `[get, set, has]` keyed by `Symbol.for(name)` so values bridge into islands: `createContext<T>('name')`. | [Define a typed context](/docs/data-state/state-context#context-define-a-typed-context) |
+| [`setContext`](/docs/api/ogygia#setcontext) | function | Drop-in replacement for Svelte's `setContext` that also reaches islands. Pass `{ islands: false }` to keep a key server-only. | [Swap the import](/docs/data-state/state-context#context-swap-the-import-in-an-existing-layout) |
+| [`getContext`](/docs/api/ogygia#getcontext) | function | Re-export of Svelte's `getContext` for unified imports. | [Read it](/docs/data-state/state-context#context-read-it) |
+| [`Provide`](/docs/api/ogygia#provide) | component | Scopes context values to islands inside a subtree: `<Provide values={{ theme: 'dark' }}>`. | [Provide to one part of the page](/docs/data-state/state-context#context-provide-to-one-part-of-the-page) |
+| [`og_derived`](/docs/api/ogygia#og-derived) | function | Creates a derived store that stays reactive across islands when its formula is wrapped with `import.meta.og.$`. | [Derived stores](/docs/data-state/boundary#stores-derived-stores) |
+| [`script`](/docs/api/ogygia#script) | function | Safely generates an inline `<script>` HTML string for pre-paint scripts. | [Below](#ogygia-run-code-before-the-first-paint-with-script) |
+| [`preference`](/docs/api/ogygia#preference) | function | Persists a visitor choice in `localStorage` and applies a CSS attribute before first paint without an island (theme, language, tabs). | [Below](#ogygia-save-a-visitors-choice-with-preference) |
 | [`Boundary`](/docs/api/ogygia#ogygiaboundary) | component | Renders its children unchanged; serves as a visual marker for readers around a region (not an error boundary). | none |
 
-Exported types: `RegionValue`, `AwaitableRegion`, `InlineRegion`, `DualRegion`, `DeferredRegion`, `RegionOptions`, `RegionSchedule`, `RegionData`, `Fallback` (props plus `ogygiaFallback` for [server islands](/docs/regions/server-islands#fallback)), `TransportCodec`, `Preference`, and `PreferenceSpec`.
+Exported types: `RegionValue`, `AwaitableRegion`, `InlineRegion`, `DualRegion`, `DeferredRegion`, `RegionOptions`, `RegionSchedule`, `RegionData`, `Fallback` (props plus `ogygiaFallback` for [server islands](/docs/regions/server-islands#fallbacks)), `TransportCodec`, `Preference`, and `PreferenceSpec`.
 
 Compile-time macros (`import.meta.og.wire`, `$`, `source`, and companion plugin macros) are rewritten by Vite and are not runtime exports. See [Macros](/docs/macros/overview) for the full list.
 
-### Run code before the first paint with script() {#ogygia-pre-hydration-scripts}
+### Run code before the first paint with script()
 
 Because a `csr = false` page runs no island code until islands wake, logic that must execute before first paint (such as applying a saved theme without a flash or loading a deferred stylesheet) needs an inline `<script>` in the HTML. Authoring raw `<script>` strings inside a Svelte file is awkward since a literal `</script>` prematurely closes the component's own script tag.
 
@@ -144,9 +144,9 @@ Because `run` is serialized via `Function.prototype.toString`, it must be *self-
 
 By default, `run` emits a classic script that executes synchronously where placed, so putting it in `<head>` runs it before first paint. Setting `type: 'module'` gives it module scope and defers execution until after HTML parsing, so keep pre-paint logic classic. Module scripts also accept `async: true` and `imports`, a map of local names to module URLs (`imports: { carousel: url }`), passed as the first argument to `run` ahead of `args`: `run: ({ carousel }, n) => …`. Never call dynamic `import()` inside `run`, because Vite rewrites it for SSR and `script()` throws [`script_run_rewritten`](/e/script_run_rewritten).
 
-Additional tag attributes (`id`, `nonce`, and `data-*`) go in the same object on any script kind. `true` emits a boolean attribute, while `false`, `null`, and `undefined` omit it. All attribute values, `</script` sequences, and `<!--` tokens are escaped so content cannot break out of the tag. See [Constraints](/docs/reference/constraints#csr-false) for validation errors.
+Additional tag attributes (`id`, `nonce`, and `data-*`) go in the same object on any script kind. `true` emits a boolean attribute, while `false`, `null`, and `undefined` omit it. All attribute values, `</script` sequences, and `<!--` tokens are escaped so content cannot break out of the tag. See [Constraints](/docs/reference/constraints#csr-false-pages) for validation errors.
 
-### Save a visitor's choice with preference() {#ogygia-preference}
+### Save a visitor's choice with preference()
 
 `preference()` persists a site-wide visitor preference (such as theme, preferred code language, or package manager tab) in `localStorage` and mirrors it onto `<html data-pref-<name>="<value>">` before first paint, letting plain CSS render the right variant with zero flash and no island.
 
@@ -190,9 +190,9 @@ Declare a preference with a `name`, allowed `values`, and a `default` (which mus
 </style>
 ```
 
-## Import attributes {#attributes}
+## Import attributes
 
-Attach these attributes to static component imports using `with { … }`. See [Regions](/docs/regions/overview) for usage and [Constraints](/docs/reference/constraints#marks) for build-time validation rules.
+Attach these attributes to static component imports using `with { … }`. See [Regions](/docs/regions/overview) for usage and [Constraints](/docs/reference/constraints#import-marks) for build-time validation rules.
 
 | Attribute | What it sets | Values |
 | --- | --- | --- |
@@ -201,7 +201,7 @@ Attach these attributes to static component imports using `with { … }`. See [R
 | `fetch` | When a `render: 'deferred'` hole fetches its HTML. | `'load'` (default), `'idle'`, `'visible'`, `'interaction'`, a media query |
 | `prefetch` | When a hole's HTML is warmed ahead of its `fetch` trigger. | `'load'`, `'idle'`, `'visible'`, a media query |
 | `keep` | Preserves a live island across SPA navigations. | a string name |
-| `stitch` | Fills a hole into a [stored page](/docs/postrender/personal-parts#stitch-serve) on serve. | `'serve'`, `'edge'` |
+| `stitch` | Fills a hole into a [stored page](/docs/postrender/personal-parts#origin-stitching) on serve. | `'serve'`, `'edge'` |
 | `preset` | Applies a named bundle from `ogygia({ presets })` (must stand alone). | a preset name |
 | `region` | Marks a held region without a schedule (must stand alone). | `'raw'` |
 
@@ -222,7 +222,7 @@ Attach these attributes to static component imports using `with { … }`. See [R
 
 Features shipped in companion packages have their own Vite plugins listed alongside `ogygia()`, each accepting its own options. See [Packages](/docs/start/packages).
 
-### visible {#ogygiavite-visible}
+### visible
 
 Configures the default `rootMargin` for `visible` islands and server islands so they begin loading slightly before scrolling into view. A preset's `margin` overrides this default for imports using that preset.
 
@@ -239,7 +239,7 @@ export default defineConfig({
 });
 ```
 
-### presets {#ogygiavite-presets}
+### presets
 
 A preset is a reusable named bundle referenced on imports with `with { preset: 'name' }`. It accepts the same region attributes as inline marks (`render`, `wake`, `fetch`, `prefetch`, `keep`, `stitch`), plus additional tuning options that cannot be written inline:
 
@@ -247,7 +247,7 @@ A preset is a reusable named bundle referenced on imports with `with { preset: '
 | --- | --- | --- |
 | `margin` | `visible` | Custom `rootMargin` for this preset. |
 | `maxAge` | a hole | Sets browser caching via `Cache-Control: private, max-age=…` (omitted or `0` sends `no-store`). |
-| `sMaxAge` | a hole | Sets CDN caching via `s-maxage`; requires `public`. See [Caching on a CDN](/docs/regions/server-islands#public). |
+| `sMaxAge` | a hole | Sets CDN caching via `s-maxage`; requires `public`. See [Caching on a CDN](/docs/regions/server-islands#caching-on-a-cdn). |
 | `public` | a hole | Must be `'same-for-every-visitor'`, explicitly declaring that a CDN may serve the HTML to any visitor; requires `sMaxAge`. |
 | `maxAge` | a `render: 'live'` lake | Maximum staleness before revalidation triggers. |
 | `onExpire` | a `render: 'live'` lake | Behavior past `maxAge`: `'fetch'` fresh HTML or `'empty'` the lake. |
@@ -293,7 +293,7 @@ export default defineConfig({
 <Chart />
 ```
 
-Because `maxAge` is signed directly into the hole's URL, a copied URL cannot be tampered with to extend caching. `prefetch` warms a hole's HTML into memory on its own schedule while keeping the DOM swap tied to `fetch`, so on-demand holes already have their HTML ready before the first hover (see [Warm it before it swaps](/docs/regions/server-islands#prefetch)).
+Because `maxAge` is signed directly into the hole's URL, a copied URL cannot be tampered with to extend caching. `prefetch` warms a hole's HTML into memory on its own schedule while keeping the DOM swap tied to `fetch`, so on-demand holes already have their HTML ready before the first hover (see [Warm it before it swaps](/docs/regions/server-islands#prefetching)).
 
 ::: warning A bare number changes units
 
@@ -301,7 +301,7 @@ On a hole, `maxAge: 60` means 60 *seconds* (HTTP `max-age`). On a `render: 'live
 
 :::
 
-### router {#ogygiavite-router}
+### router
 
 The SPA router is enabled globally by default and configured through this option:
 
@@ -313,15 +313,15 @@ The SPA router is enabled globally by default and configured through this option
 | `{ forms: false }` | Keeps the router enabled without preserving half-filled form fields across navigations. |
 | `{ serverDelta: true }` | Off by default. Lets the server skip re-rendering islands the browser already has hydrated. |
 
-Form continuity always excludes passwords, hidden inputs, and other sensitive fields (see [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms)). Even with `router: false`, `invalidateAll()` still refreshes `page.data`. See [SPA router](/docs/app/spa-router#config) for full details.
+Form continuity always excludes passwords, hidden inputs, and other sensitive fields (see [Half-filled forms](/docs/data-state/state-context#persistence-across-navigations-half-filled-forms)). Even with `router: false`, `invalidateAll()` still refreshes `page.data`. See [SPA router](/docs/app/spa-router#configuration) for full details.
 
-### ttl {#ogygiavite-ttl}
+### ttl
 
 Controls how long a hole's signed URL stays valid in seconds (default `3600`, clamped between 60 and 86400). Keeping this short limits the lifespan of copied URLs.
 
 Holes automatically receive longer lifetimes when caching requires it. Prerendered and postrendered pages sign their holes for 10 years, which is why you should keep `OGYGIA_SECRET` stable across deploys. On routes whose `load` sets shared caching via `setHeaders({ 'cache-control': 'public, s-maxage=604800' })`, anonymous holes are signed for the page's cache lifetime. Set that header inside `load`, since headers added later in a server handle arrive too late for signing.
 
-### maxPageAge {#ogygiavite-maxpageage}
+### maxPageAge
 
 Defines how long (in seconds) after URL expiry a hole on a cached page may still renew itself: 8 days by default, or `0` to disable renewal. Past this window, the endpoint returns `403` (`x-ogygia-deny: renew-window`) and the hole keeps its fallback. Non-numeric values fail the build with [`max_page_age_invalid`](/e/max_page_age_invalid).
 
@@ -339,7 +339,7 @@ export default defineConfig({
 
 `maxPageAge` is not an extended `ttl`: renewed URLs still expire after `ttl`, and session-bound holes never renew. Because renewal replays the props originally signed into the URL, restrict hole props to routing keys (like locale or page ID) and read sensitive state on the server during render.
 
-### rateLimit {#ogygiavite-ratelimit}
+### rateLimit
 
 Sets a per-client-IP request budget on the region endpoint: `{ max: 60, windowMs: 60_000 }` by default, or `false` to disable rate limiting. Every hole counts as one request (including individual holes inside a batch), and requests exceeding the budget receive `429`.
 
@@ -353,15 +353,15 @@ max ≥ holes per page view × page views per window × people behind one addres
 
 For example, a page with 6 holes viewed 5 times per minute by a single fast visitor consumes 30 holes per minute. Offices and mobile carriers often place many users behind one shared public IP (which the server cannot distinguish from one visitor, so no warning fires), so leave ample headroom. Batched holes still count individually toward the budget, whereas holes served from browser or CDN cache never hit your server and cost zero budget.
 
-### sessionCookie {#ogygiavite-sessioncookie}
+### sessionCookie
 
 Names a cookie to bind into every hole signature (`false` by default). When enabled, a copied hole URL is rejected unless accompanied by that visitor's matching cookie. Prerendered holes and holes rendered without that cookie remain unbound, and session-bound holes never auto-renew.
 
-### importKeys {#ogygiavite-importkeys}
+### importKeys
 
 Renames the import attribute keys recognized by ogygia when another tool already uses `wake`, `fetch`, `render`, `preset`, or `region` on the same imports (for example, `importKeys: { wake: 'hydrate' }`). Every key must be a distinct, valid JavaScript identifier ([`import_key_invalid`](/e/import_key_invalid), [`import_keys_not_distinct`](/e/import_keys_not_distinct)). Preset definitions continue using the standard names.
 
-### OGYGIA\_SECRET {#ogygiavite-ogygia-secret}
+### OGYGIA\_SECRET
 
 The environment variable used to sign hole and live-region URLs. Provide a random secret of at least 16 bytes; production builds reject shorter values with [`secret_too_short`](/e/secret_too_short). Without it, each build generates a random ephemeral key, so every deployment serving your pages or region endpoint must share the same `OGYGIA_SECRET`. Any hole signed with one key and verified against another is rejected with `x-ogygia-deny: foreign-key`.
 
@@ -387,7 +387,7 @@ Because each hole URL identifies its component by ID, pages cached across deploy
 | [`handle()`](/docs/api/server#handle) | The server handle. Accepts `endpoint` (default `/__ogygia__`, must not start with `/_app`), `secret` (see [above](#ogygiavite-ogygia-secret)), plus the [request model](/docs/core/request-model) options `visitor`, `vary`, `vid`, and `postrender`. |
 | [`visitor()`](/docs/api/server#visitor) | Returns the resolved visitor identity from your `visitor` hook; callable from `load` or components ([The visitor](/docs/core/request-model#the-visitor)). |
 | [`readable()`](/docs/api/server#readable), `READ`, `Readable` | Represents a request-dependent value such as a feature flag. `readable((event) => value)` creates one, and `value[READ](event)` resolves it as a promise. |
-| [`document()`](/docs/api/server#document) | Renders a held region into a full HTML `Response` for routes without a `+page.svelte` ([Serve a region as a whole page](/docs/regions/held-regions#document)). |
+| [`document()`](/docs/api/server#document) | Renders a held region into a full HTML `Response` for routes without a `+page.svelte` ([Serve a region as a whole page](/docs/regions/held-regions#regions-as-pages)). |
 | [`transport`](/docs/api/server#ogygiaservertransport) | Server-side region transport codecs. |
 
 ```ts title=src/hooks.server.ts
@@ -400,7 +400,7 @@ Custom HTML post-processing is not an option on `handle()`; use [`rewrite()`](/d
 
 ## `ogygia/app`
 
-Provides `$app/navigation` equivalents for islands. Because SvelteKit's client never boots on `csr = false` pages, these functions drive ogygia's SPA router instead. See [Navigate from code](/docs/app/spa-router#navigate-from-code).
+Provides `$app/navigation` equivalents for islands. Because SvelteKit's client never boots on `csr = false` pages, these functions drive ogygia's SPA router instead. See [Navigate from code](/docs/app/spa-router#programmatic-navigation).
 
 `goto` · `invalidate` · `invalidateAll` · `preloadData` · `preloadCode` · `beforeNavigate` · `afterNavigate` · `disableScrollHandling` (no-op; the router manages scroll) · `bust_page_cache()` (clears all prefetched pages) · `spa_html_cacheable(cacheControl, setCookie)` (checks whether the router may cache a prefetched response).
 
@@ -410,26 +410,26 @@ Navigation types (`NavTarget`, `BeforeNavigation`, `AfterNavigation`, and callba
 
 Exposes ogygia's typed telemetry stream (island wakes, server renders, navigations) along with helpers to subscribe and inspect it (`add_sink`, `snapshot`, `clear`). It is only bundled into your app when a plugin requests it, such as `devtools()`. See [Event stream](/docs/devtools/dock/events) for usage; `@ogygia/insights` turns these events into actionable diagnostics.
 
-## Build helper plugins {#build-helpers}
+## Build helper plugins
 
 These standalone packages optimize how your app is built rather than changing page capabilities. Register each alongside `ogygia()`, paying attention to its import path.
 
-### datashake() {#ogygiavite-datashake}
+### datashake()
 
 `datashake()` from `@ogygia/datashake/vite` trims the page seed to only the `page.data` keys your islands actually read, and allows server islands that read no page data to skip the page lookup. Takes no options. See [Datashake](/docs/datashake/overview).
 
-### barrels() {#ogygiavite-barrels}
+### barrels()
 
 `barrels()` from `@ogygia/barrels/vite` rewrites barrel re-exports directly to their underlying modules. Accepts `packages`, `force`, `keep`, `importers`, `followPackages`, `report`, and `debug`. The legacy `ogygia({ barrels })` option fails with [`option_unknown`](/e/option_unknown) and directs you to `barrels()`. See [Barrels](/docs/barrels/overview).
 
-### bake() {#ogygiavite-bake}
+### bake()
 
 `bake()` from `@ogygia/bake` compiles `import.meta.og.bake(fn)`. Takes no options. See [Bake](/docs/bake/overview).
 
-### image() {#ogygiavite-image}
+### image()
 
 `image()` from `@ogygia/image/vite` compiles `import.meta.og.image()`, `.glob()`, and `.card()`, and serves optimized assets rendered by `<Img>` from `@ogygia/image`. See [Image](/docs/image/overview) and [Options](/docs/image/options).
 
-### jumpstart() {#ogygiavite-jumpstart}
+### jumpstart()
 
 `jumpstart()` from `@ogygia/jumpstart` bundles server output into fewer files to speed up serverless cold starts. Accepts one option: `external`. See [Jumpstart](/docs/jumpstart/overview).

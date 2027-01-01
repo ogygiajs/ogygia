@@ -32,7 +32,7 @@ In that example, the heading ships zero JavaScript. `Cart` still renders on the 
   <Counter start={10} label="A live island" note="Everything else on this page is static HTML." />
 </div>
 
-## Use cases {#when-ogygia-fits}
+## Use cases
 
 ogygia shines on content-heavy pages with pockets of interactivity, like marketing sites, docs, blogs, storefronts, or tile-based dashboards. If you're building one big, deeply interactive application on a single route, standard SvelteKit with `csr = true` is usually the simpler choice.
 
@@ -42,9 +42,9 @@ You also keep the parts of SvelteKit you already like:
 
 - **Regular Svelte components.** An island isn't a special component format; the import attribute is the only new syntax.
 - **Regular SvelteKit.** Server `load` functions, form actions, and remote functions work just like you'd expect, and islands can still read `page.data`.
-- **Server HTML first.** Every region starts as HTML rendered on the server. You can read [What every region promises](/docs/regions/overview#what-every-region-promises) for the exact guarantees of each kind.
+- **Server HTML first.** Every region starts as HTML rendered on the server. You can read [What every region promises](/docs/regions/overview#guarantees) for the exact guarantees of each kind.
 
-## How it works {#how-a-page-works}
+## How it works
 
 On a regular SvelteKit page, the framework boots its client runtime and hydrates the entire tree. When you set `csr = false`, SvelteKit skips the client completely and leaves you with static HTML.
 
@@ -72,7 +72,7 @@ export const csr = false;
 {@render children()}
 ```
 
-## Region kinds {#the-kinds-of-region}
+## Region kinds
 
 Every marked import becomes a *region*: a slice of the page with its own rules for where its HTML comes from and when its JavaScript runs. You pick that behavior using import attributes, or with `region()` when the server decides which component to render at runtime. There are four kinds:
 
@@ -101,7 +101,7 @@ You can compare all four side by side in [Regions](/docs/regions/overview), and 
 <Chart />
 ```
 
-## Features {#everything-ogygia-can-do}
+## Features
 
 Each package in the ecosystem has its own section in the docs, and you can jump between them using the switcher at the top of the sidebar. Everything in the first four groups below comes built into the core `ogygia` package.
 
@@ -152,7 +152,7 @@ Each package in the ecosystem has its own section in the docs, and you can jump 
 - [API and config](/docs/reference/api): every export, import attribute, and `ogygia()` option.
 - [Glossary](/docs/reference/glossary), [Performance](/docs/reference/performance), and [Packaging](/docs/reference/packaging) (for publishing islands in an npm package).
 
-## Next steps {#where-to-start}
+## Next steps
 
 If you're new here, these pages build on each other in order:
 

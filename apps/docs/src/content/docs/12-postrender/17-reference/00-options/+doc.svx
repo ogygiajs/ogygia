@@ -8,7 +8,7 @@ related:
 
 This page summarizes every option accepted by the page store and its methods. Follow the links in each row for the full guide.
 
-## postrender() {#postrender}
+## postrender()
 
 Pass these options when creating the store.
 
@@ -17,10 +17,10 @@ Pass these options when creating the store.
 | `name` | `string` | `'app'` | Identifies this app in cache tags (`og.o.<name>`), the bus channel, and KeyValueStore keys. Must use lowercase letters, digits, `.`, `_`, `~`, and `-`, up to 123 characters ([`postrender_name_invalid`](/e/postrender_name_invalid)). Any two apps sharing a backend, a bus, or a CDN zone must use distinct names. |
 | `backend` | `Backend` | `memory({ maxBytes: 64 MiB })` | Where origin stores decision-tree nodes and rendered leaves ([Backends](/docs/postrender/stores)). |
 | `regions` | `Backend[]` | none | Backends in other regions. Evictions fan out to each of them, while normal reads and writes use `backend` ([Regions](/docs/postrender/stores#regions)). |
-| `bus` | `Bus` | none | Broadcasts evictions across processes so in-process memory tiers drop evicted pages as well ([A memory tier](/docs/postrender/stores#bus)). |
+| `bus` | `Bus` | none | Broadcasts evictions across processes so in-process memory tiers drop evicted pages as well ([A memory tier](/docs/postrender/stores#a-memory-tier-over-a-shared-store)). |
 | `fresh` | `{ ttl?, swr?, sie? }` | `{ ttl: 3600, swr: 0, sie: 600 }` | App-wide freshness windows in seconds ([Freshness](/docs/postrender/freshness)). |
 | `routes` | `'all' \| 'opt-in'` | `'all'` | Default caching policy for routes that do not declare `config.postrender` ([Route policy](/docs/postrender/choose)). |
-| `remote` | `RemotePolicy[]` | none | Remote queries opted into caching ([Remote queries](/docs/postrender/data-and-remote#remote)). |
+| `remote` | `RemotePolicy[]` | none | Remote queries opted into caching ([Remote queries](/docs/postrender/data-and-remote#remote-queries)). |
 | `refreshConcurrency` | `number` | `4` | Maximum concurrent background renders (refreshes and `warm` jobs) per process. |
 | `edges` | `EdgeTarget[]` | none | CDN edge targets sitting in front of origin ([Edges](/docs/postrender/edges)). |
 | `edgeOrigin` | `EdgeProof` | none | Edge authentication proof (`mtls({ pins, via })`). Required whenever `edges` is configured. |
@@ -30,7 +30,7 @@ Pass these options when creating the store.
 | `maxTags` | `number` | none | Optional extra cap on the number of cache tags per stored object. |
 | `cutTtl` | `number` | `60` | Edge lifetime in seconds for a cached copy whose optional tags had to be trimmed. |
 
-## A route's config.postrender {#route}
+## A route's config.postrender
 
 Routes override app-wide defaults using these keys.
 
@@ -42,7 +42,7 @@ Routes override app-wide defaults using these keys.
 
 Any unrecognized key or mistyped value throws [`postrender_route_config_invalid`](/e/postrender_route_config_invalid) in dev. In production, it is logged once and caching is disabled for that route.
 
-## A remote policy {#remote}
+## A remote policy
 
 Each entry in `remote` configures caching for a single remote query.
 
@@ -52,7 +52,7 @@ Each entry in `remote` configures caching for a single remote query.
 | `keep` | `true \| 'with-credentials'` | `true` caches unauthenticated responses; `'with-credentials'` also caches responses to requests with credentials. |
 | `fresh` | `{ ttl?, swr?, sie? }` | Freshness overrides for this query. Omit to inherit the app defaults. |
 
-## What the store reads from ogygia.handle() {#handle}
+## What the store reads from ogygia.handle()
 
 Several settings live on `ogygia.handle()` because core reads them alongside the page store.
 
@@ -67,7 +67,7 @@ Several settings live on `ogygia.handle()` because core reads them alongside the
 
 See [Request model](/docs/core/request-model) for the complete list of handle options.
 
-## evict(selector, options) {#evict}
+## evict(selector, options)
 
 Pass a selector describing which cached entries to remove.
 
@@ -88,7 +88,7 @@ Pass a selector describing which cached entries to remove.
 
 Returns `{ resources, failed }` and never rejects ([Invalidation](/docs/postrender/invalidate)).
 
-## warm(plan) {#warm}
+## warm(plan)
 
 `warm()` renders and stores pages ahead of visitor traffic.
 
@@ -102,7 +102,7 @@ Returns `{ resources, failed }` and never rejects ([Invalidation](/docs/postrend
 
 Returns `{ rendered, skipped }`.
 
-## probe(options) {#probe}
+## probe(options)
 
 `probe()` tests a live CDN distribution in front of your app from the outside.
 
@@ -113,7 +113,7 @@ Returns `{ rendered, skipped }`.
 | `origin` | Origin's direct URL, used to verify that a forged `og-key` is not granted. |
 | `fetch`, `signal` | Custom `fetch` implementation and an `AbortSignal` to cancel the probe. |
 
-## views(batch) {#views}
+## views(batch)
 
 `views()` ingests a batch of CDN log lines to count edge views and experiment exposures.
 

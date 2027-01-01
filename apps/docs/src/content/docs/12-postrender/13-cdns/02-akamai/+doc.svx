@@ -10,7 +10,7 @@ On Akamai, the edge half is an EdgeWorker that determines which variant a visito
 
 To walk the lookup tree, the EdgeWorker reads nodes via cached sub-requests to a node URL under your islands endpoint. Akamai's native ESI processor resolves `stitch: 'edge'` server islands.
 
-## EdgeWorker {#edgeworker}
+## EdgeWorker
 
 ```ts title=edgeworker/main.ts
 import { akamai } from '@ogygia/postrender/edge/akamai';
@@ -49,7 +49,7 @@ Keys are capped at 1,000 characters (`MAX_KEY_CHARS`), staying safely within Aka
 
 Because query rewriting inside EdgeWorkers is not yet verified, stripped tracking parameters are omitted from the cache key while still being forwarded to origin. A cache miss carrying `utm_source` reaches origin with that unlisted parameter and is not stored at origin; nothing wrong is served, and the next request without tracking parameters fills the edge cache.
 
-## Origin half {#origin}
+## Origin half
 
 ```ts title=src/lib/server/postrender.ts
 import { mtls, postrender } from '@ogygia/postrender';
@@ -89,13 +89,13 @@ When origin grants a response to Akamai, it emits `edge-control: max-age=<second
 
 Purges batch up to 500 tags per call at up to 500 calls per minute.
 
-## Edge proof {#proof}
+## Edge proof
 
 Configure mTLS Edge Server to Origin using a certificate from Akamai Keystore and pin its SHA-256 fingerprint in `edgeOrigin`.
 
 Ensure the EdgeWorker runs on every path that forwards to that origin so no client-supplied `og-*` headers can slip through.
 
-## Configuration checklist {#check}
+## Configuration checklist
 
 Because this target has no Akamai read API to inspect your property automatically, `check()` passes with `detail: 'checklist'` and grants begin as soon as the store starts.
 
@@ -107,7 +107,7 @@ You are responsible for verifying the Property Manager rules yourself using [`st
 - the node endpoint rejects requests that are not EdgeWorker sub-requests;
 - DataStream 2 logs every request without logging cookies.
 
-## Views {#views}
+## Views
 
 The EdgeWorker writes its view record into `PMUSER_OG_VIEW`. Capture it as a custom field in DataStream 2 and pass each batch of JSON lines to `store.views({ target: 'akamai', lines })`. A `cacheStatus` of `1` counts as an edge view, and `0` counts as an origin trip.
 

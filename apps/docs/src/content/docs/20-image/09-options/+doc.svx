@@ -7,7 +7,7 @@ related:
   - image/api/vite
 ---
 
-This page is the full reference for `@ogygia/image`. Configuration lives in three places: plugin-level options (`image({ … })` in `vite.config.ts`, setting site-wide defaults), preset options (describing how a category of images renders on the page), and source options (the second argument to `import.meta.og.image()`, attached to the asset itself across every page). Every key is validated at build time: unknown keys fail with [`image_option_unknown`](/e/image_option_unknown) and invalid values fail with [`image_option_invalid`](/e/image_option_invalid), naming the offending key so typos are caught early. The single exception is `ops`, whose values are passed through to `sharp` without upfront validation ([below](#ops)).
+This page is the full reference for `@ogygia/image`. Configuration lives in three places: plugin-level options (`image({ … })` in `vite.config.ts`, setting site-wide defaults), preset options (describing how a category of images renders on the page), and source options (the second argument to `import.meta.og.image()`, attached to the asset itself across every page). Every key is validated at build time: unknown keys fail with [`image_option_unknown`](/e/image_option_unknown) and invalid values fail with [`image_option_invalid`](/e/image_option_invalid), naming the offending key so typos are caught early. The single exception is `ops`, whose values are passed through to `sharp` without upfront validation ([below](#source-options-pixel-operations)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -29,7 +29,7 @@ export default defineConfig({
 });
 ```
 
-## Plugin options {#plugin}
+## Plugin options
 
 | Option | Default | What it does |
 | --- | --- | --- |
@@ -40,8 +40,8 @@ export default defineConfig({
 | `breakpoints` | `[320, 480, 640, 960, 1280, 1600, 2048]` | Responsive width ladder, capped at each source's natural width ([Pick a layout](/docs/image/show#layouts)). |
 | `markdown` | `{}` | Markdown integration: `{ width }` sets the prose column width in CSS pixels when no `prose` preset is defined, `{ animated }` selects a preset for animated markdown images, and `false` disables markdown image rewriting ([Images in markdown](/docs/image/markdown)). |
 | `encoder` | `sharp()` | Runtime image encoder: `sharp()`, `cloudflare()`, `vercel()`, or an ordered priority list ([Deployment](/docs/image/deploy)). |
-| `theme` | none | `{ dark, light }`: CSS selectors representing your app's theme toggle so dark twins follow it ([Follow your app's theme switch](/docs/image/twins#theme)). |
-| `remote` | none | External image configuration: `{ hosts, maxBytes?, timeout?, maxAge? }` ([Images from other hosts](/docs/image/remote#hosts)). |
+| `theme` | none | `{ dark, light }`: CSS selectors representing your app's theme toggle so dark twins follow it ([Follow your app's theme switch](/docs/image/twins#dark-mode-follow-your-apps-theme-switch)). |
+| `remote` | none | External image configuration: `{ hosts, maxBytes?, timeout?, maxAge? }` ([Images from other hosts](/docs/image/remote#allowed-hosts)). |
 
 ## Presets
 
@@ -60,7 +60,7 @@ Each preset supports the keys below. Any prop passed directly to `<Img>` overrid
 | `morph` | Assign a source-based view transition name for client-side navigation. |
 | `quality` | Encoder quality (1 to 100) for variants generated with this preset. |
 | `formats` | Non-empty list of output formats, ordered best first. |
-| `art` | Art-direction crop twins: `[{ media, aspect?, position?, width? }]` ([Art direction](/docs/image/twins#art)). |
+| `art` | Art-direction crop twins: `[{ media, aspect?, position?, width? }]` ([Art direction](/docs/image/twins#small-screens)). |
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -96,7 +96,7 @@ export default defineConfig({
 });
 ```
 
-## Source options {#source}
+## Source options
 
 The second argument to `import.meta.og.image()` configures the source asset itself across every page that renders it. `import.meta.og.image.glob()` accepts the same options except `dark` and `art`.
 
@@ -104,10 +104,10 @@ The second argument to `import.meta.og.image()` configures the source asset itse
 | --- | --- | --- |
 | `quality` | plugin | Encoder quality (1 to 100) for variants of this source. Overridden by preset or `getImage()` quality. |
 | `placeholder` | plugin | Generate a blur placeholder (`false` disables it for this source). |
-| `ops` | none | Pixel operations: rotations, flips, filters, and color adjustments ([below](#ops)). |
-| `warm` | none | Preset name or list of preset names to pre-encode at build time ([`warm`](/docs/image/files#warm)). |
-| `dark` | none | Relative path to a dark-mode asset with the same aspect ratio ([Show a dark version](/docs/image/twins#dark)). |
-| `art` | none | Map of media conditions to alternate relative paths, such as `{ '(max-width: 600px)': './x.jpg' }` ([Art direction](/docs/image/twins#art-source)). |
+| `ops` | none | Pixel operations: rotations, flips, filters, and color adjustments ([below](#source-options-pixel-operations)). |
+| `warm` | none | Preset name or list of preset names to pre-encode at build time ([`warm`](/docs/image/files#warming-with-warm)). |
+| `dark` | none | Relative path to a dark-mode asset with the same aspect ratio ([Show a dark version](/docs/image/twins#dark-mode)). |
+| `art` | none | Map of media conditions to alternate relative paths, such as `{ '(max-width: 600px)': './x.jpg' }` ([Art direction](/docs/image/twins#small-screens-ship-a-designers-second-file-with-the-source)). |
 
 ```ts title=src/lib/images.ts
 export const team = import.meta.og.image('./images/team.jpg', {
@@ -118,13 +118,13 @@ export const team = import.meta.og.image('./images/team.jpg', {
 });
 ```
 
-### Pixel operations {#ops}
+### Pixel operations
 
 `ops` exposes `sharp`'s pixel transforms under their matching names: `rotate` (degrees), `flip` and `flop` (vertical and horizontal mirror), `grayscale`, `blur` (sigma), `sharpen`, `normalize`, `negate`, `gamma`, `tint` (color), and `modulate` (`{ brightness, saturation, hue, lightness }`). Quarter-turn rotations swap the descriptor's `width` and `height`.
 
 `sharp` executes operations in a fixed pipeline order regardless of property order in your object: `flip` and `flop` run first, followed by `rotate`, and then resize or crop. Filters and color transforms (`blur`, `sharpen`, `normalize`, `tint`, `modulate`, and similar) run on the resized pixels, meaning `blur` sigma is in output pixels and `normalize` stretches each variant's own tonal range. `gamma` applies around the resize step. Cloudflare follows the same pipeline order.
 
-Cropping is intentionally not an op because it is a layout decision (`aspect` and `position`). Applied ops are encoded into each variant filename so a transformed source has its own distinct files. Cloudflare supports a subset of ops, while Vercel supports none ([What each encoder can make](/docs/image/deploy#encoders)).
+Cropping is intentionally not an op because it is a layout decision (`aspect` and `position`). Applied ops are encoded into each variant filename so a transformed source has its own distinct files. Cloudflare supports a subset of ops, while Vercel supports none ([What each encoder can make](/docs/image/deploy#encoder-support)).
 
 Op keys are validated at build time, while op values pass straight to `sharp`. An invalid value (`blur: 0.1`, `gamma: 5`, or an unparseable `tint`) fails the build with [`image_decode_failed`](/e/image_decode_failed). When `placeholder: false` is set, the build may not decode the image during compilation, deferring the error until prerendering or warming ([`image_unsettled`](/e/image_unsettled)) or returning `500` on a live request. Cloudflare links clamp `blur` to Cloudflare's range and reject `gamma` and `tint` with [`image_encoder_cannot`](/e/image_encoder_cannot). Stay within `sharp`'s valid ranges (`blur` from 0.3 to 1000, `gamma` from 1 to 3), and stick to quarter turns for `rotate` because non-90-degree angles leave the descriptor with unrotated dimensions ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 
@@ -138,15 +138,15 @@ export const scan = import.meta.og.image('./images/scan.jpg', {
 });
 ```
 
-## Formats and quality {#formats}
+## Formats and quality
 
-By default, every image outputs AVIF at quality 60 and WebP at quality 80 (best first), with WebP as the `<img>` fallback. JPEG defaults to quality 80 via mozjpeg, and PNG encodes losslessly at maximum compression unless a quality is specified. `sharp` uses AVIF effort 2 (out of 0 to 9), adjustable via `sharp({ effort: { avif } })` ([`sharp()`](/docs/image/deploy#sharp)).
+By default, every image outputs AVIF at quality 60 and WebP at quality 80 (best first), with WebP as the `<img>` fallback. JPEG defaults to quality 80 via mozjpeg, and PNG encodes losslessly at maximum compression unless a quality is specified. `sharp` uses AVIF effort 2 (out of 0 to 9), adjustable via `sharp({ effort: { avif } })` ([`sharp()`](/docs/image/deploy#node-and-static-hosts)).
 
 When quality is configured in multiple places, precedence runs from most specific to least specific: `getImage()` or preset, then source, then plugin, then format default.
 
 Special asset types follow their own rules:
 
-- *Animated GIFs, animated WebPs, and other multi-frame sources* (including multi-page TIFFs, [#2290](https://github.com/ogygiajs/ogygia/issues/2290)) always output animated WebP regardless of `formats`, paired with a first-frame still for reduced-motion preferences ([Less motion](/docs/image/twins#motion)). Every frame is preserved; a 1200 × 800, 300-frame screen recording encodes in roughly half a second.
+- *Animated GIFs, animated WebPs, and other multi-frame sources* (including multi-page TIFFs, [#2290](https://github.com/ogygiajs/ogygia/issues/2290)) always output animated WebP regardless of `formats`, paired with a first-frame still for reduced-motion preferences ([Less motion](/docs/image/twins#reduced-motion)). Every frame is preserved; a 1200 × 800, 300-frame screen recording encodes in roughly half a second.
 - *SVGs* are served as-is with no `srcset` and no placeholder, since they scale natively.
 - *Transparent images* omit the blur placeholder so it does not show through alpha regions.
 
@@ -181,7 +181,7 @@ export default defineConfig({
 | A live server's files on disk | 512 MB | least recently used files evicted |
 | Files kept in memory when the disk fails | 64 MB | least recently used files evicted |
 
-## Entry points and types {#exports}
+## Entry points and types
 
 | Import | What it holds |
 | --- | --- |
@@ -190,7 +190,7 @@ export default defineConfig({
 | `@ogygia/image/vite` | `image`, `sharp`, `cloudflare`, `vercel`; types `ImagePluginOptions`, `ImageOptions`, `ImageRemote`, `ImageTheme`, `Encoder`, `SharpOptions`, `CloudflareOptions`, `VercelOptions`, `VercelImages`, `VercelRemotePattern`, plus `ImageLayout`, `ImageOps`, `ImagePosition`, `ImagePreset`, and `OutputFormat`. |
 | `@ogygia/image/types` | Ambient types for `import.meta.og.image`, `.glob()`, and `.card()`, referenced from `src/ogygia.d.ts`. |
 
-## Descriptors {#descriptor}
+## Descriptors
 
 An `ImageDescriptor` is plain serializable data: it passes cleanly through island props, markdown frontmatter, and SvelteKit `load` results, and compiles down to an object literal. It does not list encoded variants; `<Img>` computes those at render time. Always create descriptors with the macro, `remoteImage()`, or a card maker rather than by hand, because rendering validates `id` and `ph` and the live server verifies that `id` matches the bytes at `src`.
 
@@ -211,11 +211,11 @@ An `ImageDescriptor` is plain serializable data: it passes cleanly through islan
 | `card` | Card component identifier and serialized props carried in card variant URLs. |
 | `twins` | Source-level twins (`dark` and `art`), each stored as a `Twin` with its own descriptor. |
 
-## Message codes {#codes}
+## Message codes
 
 Every diagnostic emitted by `@ogygia/image` has its own code and reference page. Errors halt the build or render, while warnings log once and let execution continue.
 
-### At build {#build-codes}
+### At build
 
 | Code | When |
 | --- | --- |
@@ -247,7 +247,7 @@ Every diagnostic emitted by `@ogygia/image` has its own code and reference page.
 | [`image_still_left_out`](/e/image_still_left_out) | Warning: configured encoders cannot extract a reduced-motion still for an animated image. |
 | [`image_remote_stale`](/e/image_remote_stale) | Warning: revalidating a remote image failed, so the build reused its cached copy. |
 
-### At render and on request {#request-codes}
+### At render and on request
 
 | Code | When |
 | --- | --- |
@@ -268,7 +268,7 @@ Every diagnostic emitted by `@ogygia/image` has its own code and reference page.
 | [`image_store_unsafe`](/e/image_store_unsafe) | Warning: the temp store directory is not exclusively owned by the current user; disk caching is disabled. |
 | [`image_share_format`](/e/image_share_format) | Warning (dev only): an `og:image` or `twitter:image` tag points to an AVIF or WebP file. |
 
-### Build bookkeeping {#build-notes}
+### Build bookkeeping
 
 During a build, ogygia records the variants referenced by prerendered pages inside a per-run folder under `node_modules/.ogygia/image/runs/` (or `ogygia-image-<uid>/runs/` in the OS temp directory when no cache exists) and passes that path to child processes via the `__OGYGIA_IMAGE_BUILD` environment variable. The warnings below relate to that handoff and `vite build --watch`. Most occur when a stale `__OGYGIA_IMAGE_BUILD` variable is left in your environment; unset it before running a fresh build.
 

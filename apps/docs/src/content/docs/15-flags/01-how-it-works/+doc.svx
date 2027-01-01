@@ -84,7 +84,7 @@ The decision order, experiment splitting, `og-a` persistence, adapter batching, 
 
 ## Limits
 
-- Flags decided by a vendor or a custom function cannot be evaluated at the edge. Any page reading them is private at the edge and hits your origin on a first visit, unless every adapter answering the flag sets `request: false` and the flag has no split ([Flags the same for everyone](/docs/flags/caching#shared-flags)).
+- Flags decided by a vendor or a custom function cannot be evaluated at the edge. Any page reading them is private at the edge and hits your origin on a first visit, unless every adapter answering the flag sets `request: false` and the flag has no split ([Flags the same for everyone](/docs/flags/caching#flags-the-same-for-everyone)).
 - Pages that read an `identity: 'user'` flag are always private at the edge.
 - Vendor kill switches reach cached edge copies via a purge when the vendor emits [`changes`](/docs/flags/adapters#changes), or otherwise when the cached copy expires. They do not affect pages cached privately in a browser until `max-age` elapses.
 - SvelteKit client-side navigations fetch `__data.json`, which is never counted as a view. In apps using Kit's client router, navigations after the initial document load go uncounted unless you [track them explicitly](/docs/flags/exposures#what-is-counted).

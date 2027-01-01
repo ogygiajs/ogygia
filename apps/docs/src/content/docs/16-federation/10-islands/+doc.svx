@@ -78,7 +78,7 @@ HTML-only tests will not catch missing CORS headers, so maintain a real-browser 
 
 ## What crosses
 
-An island's props travel from the peer's server render to its client hydration on your page following the same serialization rules as any [island prop](/docs/data-state/boundary#what-crosses). Across separate builds, however, a few things cannot cross:
+An island's props travel from the peer's server render to its client hydration on your page following the same serialization rules as any [island prop](/docs/data-state/boundary#value-types). Across separate builds, however, a few things cannot cross:
 
 - *Snippets and children.* A federated fragment is finished HTML, so you cannot pass your own Svelte snippets or children into a peer's island.
 - *Wired classes.* A [wired](/docs/macros/wire) class instance from one build cannot be revived inside another build's Svelte runtime and throws [`wired_class_foreign`](/e/wired_class_foreign). Pass plain data instead.

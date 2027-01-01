@@ -11,7 +11,7 @@ ogygia drops right into an existing SvelteKit app. You wire up a handful of piec
 
 You'll need SvelteKit 2.70.2+ (or SvelteKit 3), Svelte 5.56.8+ (5.x), and Vite 8.2.4+ (8.x).
 
-## Setup with a coding agent {#setup}
+## Setup with a coding agent
 
 If you use a coding agent, it can handle the whole setup for you. The `ogygia` package ships with an agent skill whose "Wire ogygia into an app" section covers every step. Install the package and copy the skill over once:
 
@@ -37,13 +37,13 @@ Then ask your agent to wire ogygia into the app. It merges cleanly into your exi
 - **`src/hooks.server.ts`**: adds `ogygia.handle()`, wrapping it in `sequence()` if you already export a `handle`.
 - **`src/hooks.ts`**: adds the `transport` hook, or spreads ogygia's codecs into your existing `transport`.
 - **`src/ogygia.d.ts`**: adds the type reference (TypeScript projects only).
-- **`.gitignore`**: adds `**/.ogygia-keep-client/`, a temporary directory created and cleaned up during the build (see [Islands-only apps](#all-islands)).
+- **`.gitignore`**: adds `**/.ogygia-keep-client/`, a temporary directory created and cleaned up during the build (see [Islands-only apps](#islands-only-apps)).
 
 It won't install extra feature packages or set `csr = false` on any routes. You opt into those whenever you're ready.
 
 If you prefer to wire things up by hand, follow the steps below.
 
-## Manual install {#install-the-package}
+## Manual install
 
 `ogygia` depends on `@ogygia/core` and `@ogygia/compiler` (and core brings in `@ogygia/machine`). Every other feature lives in its own package, listed on [Packages](/docs/start/packages).
 
@@ -59,7 +59,7 @@ pnpm add ogygia
 
 :::
 
-## Vite plugin {#add-the-vite-plugin}
+## Vite plugin
 
 Place `ogygia()` *before* `sveltekit()` in your Vite plugins list. Because ogygia rewrites marked imports before Svelte compiles them, it needs to run first. It also sets `enforce: 'pre'`, and placing it after `sveltekit()` will fail the build ([`plugin_after_sveltekit`](/e/plugin_after_sveltekit)).
 
@@ -75,13 +75,13 @@ export default defineConfig({
 });
 ```
 
-## Server handle {#add-the-server-handle}
+## Server handle
 
-`ogygia.handle()` powers the signed endpoint that [server islands](/docs/regions/server-islands) and [live lakes](/docs/regions/lakes#live) use to fetch their HTML, and injects the data your islands need into the page. Without it, server islands can't load. That also means server islands, live lakes, and lazily fetched held regions require a running server, so a purely static `adapter-static` build won't be able to serve them.
+`ogygia.handle()` powers the signed endpoint that [server islands](/docs/regions/server-islands) and [live lakes](/docs/regions/lakes#live-lakes) use to fetch their HTML, and injects the data your islands need into the page. Without it, server islands can't load. That also means server islands, live lakes, and lazily fetched held regions require a running server, so a purely static `adapter-static` build won't be able to serve them.
 
 By default, the endpoint lives at `/__ogygia__`. You can change it with the `endpoint` option, omitting SvelteKit's `paths.base` since the path sits underneath it. Make sure your hosting setup or reverse proxy forwards that path to your app, and avoid putting it under SvelteKit's `appDir` (`/_app/…`), which SvelteKit intercepts before any handle runs.
 
-If you already have other server handles, combine them with `sequence()`. Check [Packages](/docs/start/packages#several-packages-in-one-app) for the right order when using additional ogygia packages that register handles.
+If you already have other server handles, combine them with `sequence()`. Check [Packages](/docs/start/packages#combining-packages) for the right order when using additional ogygia packages that register handles.
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -100,7 +100,7 @@ export const handle = sequence(
 );
 ```
 
-## Transport hook {#add-the-transport-hook}
+## Transport hook
 
 A [held region](/docs/regions/held-regions) can be returned from a remote function or a server `load` function and sent to the browser. SvelteKit serializes custom types across that boundary using the `transport` hook in `src/hooks.ts` (the universal hooks file, not `hooks.server.ts`). Export ogygia's `transport` there so SvelteKit knows how to encode and decode regions.
 
@@ -112,7 +112,7 @@ import * as ogygia from 'ogygia';
 export const transport = ogygia.transport;
 ```
 
-## Types {#add-the-types}
+## Types
 
 The Vite plugin provides virtual modules (`ogygia:*`) and `import.meta.og` build-time macros. Add a single reference line to `src/ogygia.d.ts` so your editor and `svelte-check` recognize them. Without it, the build still succeeds, but `svelte-check` will flag those imports as unresolved.
 
@@ -120,13 +120,13 @@ The Vite plugin provides virtual modules (`ogygia:*`) and `import.meta.og` build
 /// <reference types="ogygia/types" />
 ```
 
-## Incremental adoption {#one-route}
+## Incremental adoption
 
 To migrate a route, turn off SvelteKit's client runtime for it and mark the components that should become islands. Because `csr` cascades like any other SvelteKit page option, you can set it in a `+layout.ts` to cover an entire section or in a single `+page.ts`. Every other route in your app keeps running as a standard SvelteKit page.
 
 A good place to start is your most static, highest-traffic route, where dropping the client runtime gives you the biggest win. From there, convert routes gradually and measure as you go. The [Quickstart](/docs/start/quickstart) walks through building your first island.
 
-Keep in mind that on a `csr = false` route, the page's own `<script>` never runs in the browser. Any browser-only logic belongs inside an island (see [boot islands](/docs/regions/client-islands#boot-island) for headless client code). Check [Constraints](/docs/reference/constraints) for the full list of boundary rules.
+Keep in mind that on a `csr = false` route, the page's own `<script>` never runs in the browser. Any browser-only logic belongs inside an island (see [boot islands](/docs/regions/client-islands#boot-islands) for headless client code). Check [Constraints](/docs/reference/constraints) for the full list of boundary rules.
 
 ```ts title=src/routes/blog/+layout.ts
 export const csr = false;
@@ -138,7 +138,7 @@ Routes that really are full interactive applications can stay on `csr = true`. B
 
 - **Navigation.** ogygia's [SPA router](/docs/app/spa-router) is enabled app-wide out of the box with no wrapper component needed. On `csr = true` routes, SvelteKit's own router handles navigation and ogygia stays out of the way. If you'd rather disable ogygia's router everywhere, pass `ogygia({ router: false })`.
 - **Marked imports on a Kit page.** On a `csr = true` route, SvelteKit hydrates the whole page anyway, so `wake` schedules have no effect (in dev, ogygia logs a one-time notice: [`island_on_kit_page`](/e/island_on_kit_page)). Marking imports is still useful for code splitting, though: a marked component only loads if the server actually rendered it. A `csr = true` page that imports a registry of a hundred marked blocks will only ship the JS and CSS for the blocks rendered on that page.
-- **Lakes and server islands on a Kit page.** A [lake](/docs/regions/lakes#on-a-kit-page) is adopted as-is without shipping its component code, while server islands and islands nested inside a lake continue running on ogygia's runtime.
+- **Lakes and server islands on a Kit page.** A [lake](/docs/regions/lakes#site-chrome-on-kit-pages) is adopted as-is without shipping its component code, while server islands and islands nested inside a lake continue running on ogygia's runtime.
 - **Shared code.** If a store or helper needs to behave differently depending on the page type, call `isOgygiaPage()` from `ogygia` (works on both server and client). Always call it inside a function rather than at module top level, since server modules are shared across requests and a top-level call isn't tied to any page.
 
 ```ts title=src/lib/theme.svelte.ts
@@ -152,7 +152,7 @@ export function saveTheme(theme: string) {
 }
 ```
 
-## Islands-only apps {#all-islands}
+## Islands-only apps
 
 If you want to remove SvelteKit's client runtime across the entire app, you can set `csr = false` in your root `+layout.ts`. Normally, when every route has `csr = false`, SvelteKit skips its client build altogether, which would drop your island chunks too. ogygia handles this automatically by inserting a temporary hidden route during the build so SvelteKit still emits the client bundle, then cleaning it up right after. You don't need to keep a dummy `csr = true` route around.
 
@@ -160,7 +160,7 @@ If you want to remove SvelteKit's client runtime across the entire app, you can 
 export const csr = false;
 ```
 
-## Markdown (optional) {#markdown}
+## Markdown (optional)
 
 If you want `.md` and `.svx` [content collections](/docs/content/collections), install `@ogygia/content` and add its `content()` plugin alongside `ogygia()`. See the [`@ogygia/content` docs](/docs/content/overview) for the full guide.
 
@@ -223,7 +223,7 @@ export default defineConfig({
 });
 ```
 
-## Environment variables {#production}
+## Environment variables
 
 Before deploying to production, make sure these two variables are set:
 

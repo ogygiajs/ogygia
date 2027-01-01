@@ -14,7 +14,7 @@ import { defineBackend, type Backend } from '@ogygia/postrender';
 
 `defineBackend()` validates your declared capabilities at startup and wraps every operation: failed reads are treated as cache misses, failed writes propagate their rejection cleanly, and consecutive failures are deduplicated in logs.
 
-## The contract {#contract}
+## The contract
 
 | Member | What it must do |
 | --- | --- |
@@ -25,7 +25,7 @@ import { defineBackend, type Backend } from '@ogygia/postrender';
 | `caps` | Declares what guarantees the store can rely on ([Caps](/docs/postrender/stores#caps)). Be accurate here: claiming `atomicCompare: true` without true conditional writes breaks single-writer guarantees. |
 | `keys(id)`, `size()` | Optional. List all keys for a resource ID, and report total entry count and byte size. |
 
-## Put outcomes {#put}
+## Put outcomes
 
 All backends report `put` outcomes using the same convention:
 
@@ -34,7 +34,7 @@ All backends report `put` outcomes using the same convention:
 - Rejecting with an error carrying `written: false` means the write definitively failed (for example, due to throttling or validation). The error is logged and no cleanup is needed.
 - Any other rejection means the outcome is ambiguous (such as a timeout or dropped connection). The store logs the error and evicts the key afterward in case the write actually landed.
 
-## An example {#example}
+## An example
 
 Here is a backend backed by a generic table keyed by entry key, with secondary indexes on resource ID and tags, conditional writes for `ifOlderThan`, and native TTL expiry via an `expires` attribute. Because the table abstraction is your own code, the backend itself depends on no external SDK.
 
@@ -91,7 +91,7 @@ export function tableBackend(table: Table): Backend {
 
 If your underlying store lacks conditional writes, set `atomicCompare: false` and perform a read before writing. If it replicates asynchronously, set `consistency: 'eventual'` and provide its `lagMs`.
 
-## Conformance tests {#conformance}
+## Conformance tests
 
 Verify your backend against the full contract by calling `backendConformance(make)` inside a Vitest test file, where `make` returns a fresh, empty backend instance:
 

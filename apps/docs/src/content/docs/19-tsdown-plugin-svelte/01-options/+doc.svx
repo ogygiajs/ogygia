@@ -41,13 +41,13 @@ export default defineConfig({
 | `dts` | `true` | Generates a `.svelte.d.ts` file beside each component. Requires `svelte2tsx` and `typescript`. |
 | `tsconfig` | `'tsconfig.json'` | Path to the tsconfig used when generating component type declarations. |
 
-## Preprocessors {#preprocess}
+## Preprocessors
 
 By default, the plugin uses `vitePreprocess({ script: true })` from `@sveltejs/vite-plugin-svelte`, which transpiles `<script lang="ts">` to JavaScript and processes `<style lang="…">` blocks using whichever CSS preprocessors you have installed. Pass a custom `preprocess` value to add extra preprocessors or to avoid depending on `@sveltejs/vite-plugin-svelte`. If neither `preprocess` nor `@sveltejs/vite-plugin-svelte` is present, the build fails with an error prompting you to provide one.
 
 Whichever preprocessor you configure must transpile TypeScript inside `<script>` tags into JavaScript. The plugin itself only strips TypeScript from template markup and removes `lang="ts"` from script tags, so leaving uncompiled TypeScript inside `<script>` will emit invalid JavaScript. Passing `preprocess: []` is only safe when your component scripts are already plain JavaScript.
 
-## Types {#dts-and-tsconfig}
+## Types
 
 Once tsdown finishes writing the bundle, `svelte2tsx` generates declarations for your components and the plugin copies only the resulting `.svelte.d.ts` files next to each component. TypeScript module declarations (`.d.ts`) remain entirely handled by tsdown using your existing configuration.
 
@@ -55,7 +55,7 @@ When generating component types, the plugin extends your configured `tsconfig` w
 
 Setting `dts: false` disables component declaration generation altogether, removing the need to install `svelte2tsx` or `typescript`.
 
-## Monorepos {#in-a-monorepo}
+## Monorepos
 
 `root` (and all paths resolved relative to it) defaults to `process.cwd()`. When invoking tsdown from another directory, such as a monorepo root or a shared build script, set `root` explicitly to the package's directory:
 

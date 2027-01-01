@@ -21,7 +21,7 @@ A *backend* is where origin stores cached pages. It wraps core's `VaryBackend` w
 
 When no `backend` is passed, the store defaults to `memory({ maxBytes: 67_108_864 })` (64 MiB inside the process).
 
-## One process or many {#shared}
+## One process or many
 
 `memory()` is local to one server process. Behind a load balancer with multiple instances, each process caches independently, and an eviction only clears the process that handled the webhook while the rest keep serving old pages until their `ttl` expires.
 
@@ -41,7 +41,7 @@ export const store = postrender({
 
 If you configure `edges` with a non-shared backend and no `bus`, the store throws [`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store). Without shared state, evicting on one process would leave other processes refilling the CDN with stale pages.
 
-## A memory tier over a shared store {#bus}
+## A memory tier over a shared store
 
 Every read against a shared store costs a network round trip. To serve hot pages directly from local memory while still sharing state across processes, stack a memory tier in front using `tiered([a, b])`:
 
@@ -66,7 +66,7 @@ An eviction in one process clears the shared tier immediately, while other proce
 
 `valkeyBus` publishes invalidation messages on the `og:bus:<name>` channel. Any object implementing `publish(message)` and `subscribe(on, owner)` can serve as a bus.
 
-## Regions {#regions}
+## Regions
 
 In a multi-region deployment where each region runs its own backend, every region reads and writes locally, and evictions need to reach all of them:
 
@@ -79,7 +79,7 @@ export const store = postrender({
 
 Every eviction fans out to each region's backend through an outbox that retries for two minutes (`REGION_POLICY`). Passing `{ wait: 'regions' }` to `evict()` waits until every region has evicted or exhausted retries, reporting any failures in `failed`. See [Multi-region](/docs/postrender/recipes/multi-region) for a complete example.
 
-## When the backend fails {#failures}
+## When the backend fails
 
 A backend outage never breaks a visitor's request:
 
@@ -89,7 +89,7 @@ A backend outage never breaks a visitor's request:
 
 Consecutive failures are logged once with the underlying error as [`postrender_store_failed`](/e/postrender_store_failed).
 
-## Caps {#caps}
+## Caps
 
 A backend's `caps` object tells the store what behavior it can rely on:
 

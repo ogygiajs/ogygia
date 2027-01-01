@@ -11,7 +11,7 @@ A [`site()`](/docs/content/sites/site) gives your pages plain data: a sidebar tr
 
 The shells emit semantic HTML and `.og-*` class names without bundling CSS. You opt into visual styling with one or two stylesheet imports: the default theme, one of eight alternative themes, or your own CSS. This documentation site uses `DocsShell` with a custom header and skin, while the *[Playground ↗](/playground)* uses the built-in components with a live theme switcher in the corner.
 
-For the minimal layout, see [the site page](/docs/content/sites/site#render). Here is `DocsShell` with navigation links, a separate home page target for the brand title, and a GitHub link in `actions`:
+For the minimal layout, see [the site page](/docs/content/sites/site#rendering). Here is `DocsShell` with navigation links, a separate home page target for the brand title, and a GitHub link in `actions`:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -42,7 +42,7 @@ For the minimal layout, see [the site page](/docs/content/sites/site#render). He
 
 `DocsShell` is the default export of `@ogygia/content/docs-shell`. On screens wider than 900px, it renders a top header (site brand, nav links, search, theme toggle), a left sidebar, and the main page area. At 900px or narrower, the header and sidebar collapse into a bottom bar with search, the theme toggle, and a menu button that opens the sidebar in a slide-up sheet.
 
-Pass site data to `DocsShell` in one of two ways (provide exactly one): *`meta`* takes the result of the [`meta` remote](/docs/content/sites/remotes) to keep the corpus strictly on the server (the recommended default), while *`site`* accepts the site instance directly for same-pass rendering (see [Start from the scaffold](/docs/content/sites/site#from-zero)).
+Pass site data to `DocsShell` in one of two ways (provide exactly one): *`meta`* takes the result of the [`meta` remote](/docs/content/sites/remotes) to keep the corpus strictly on the server (the recommended default), while *`site`* accepts the site instance directly for same-pass rendering (see [Start from the scaffold](/docs/content/sites/site#scaffold)).
 
 | Prop | Default | What it does |
 | --- | --- | --- |
@@ -53,11 +53,11 @@ Pass site data to `DocsShell` in one of two ways (provide exactly one): *`meta`*
 | `base` | inferred from the current URL | Mount prefix; defaults to the current pathname minus the matched slug. |
 | `home` | `base` | Destination when clicking the site brand. Set `home="/"` if docs live under a separate landing page. |
 
-`DocsShell` mounts its interactive pieces as [islands](/docs/regions/client-islands): the sidebar and mobile bottom bar wake on load and are [kept](/docs/regions/client-islands#keep) across navigations so the active sidebar indicator glides smoothly between pages; the theme toggle and version switcher wake on load; and search wakes when the browser is idle. It also injects a tiny inline script into `<head>` to apply any saved light/dark preference before the first paint.
+`DocsShell` mounts its interactive pieces as [islands](/docs/regions/client-islands): the sidebar and mobile bottom bar wake on load and are [kept](/docs/regions/client-islands#persistence-across-navigations) across navigations so the active sidebar indicator glides smoothly between pages; the theme toggle and version switcher wake on load; and search wakes when the browser is idle. It also injects a tiny inline script into `<head>` to apply any saved light/dark preference before the first paint.
 
 The built-in search box expects the static index at `{base}/search.json` and the no-JavaScript fallback page at `{base}/search`; see [Search](/docs/content/sites/search).
 
-### Replace or remove a region {#regions}
+### Replace or remove a region
 
 Every region inside `DocsShell` is configurable via a snippet prop. Omit a prop to use the built-in region, pass a snippet to replace it, or pass `null` (or a value resolving to `undefined`) to remove it completely.
 
@@ -69,7 +69,7 @@ Every region inside `DocsShell` is configurable via a snippet prop. Omit a prop 
 | `nav` | none | The row of `links`. |
 | `tools` | none | Search, non-version switchers, theme toggle, and `actions`. |
 | `side` | none | Empty by default. Renders at the top of the sidebar and at the top of the mobile sheet. |
-| `sidebar` | `(tree, base)` | The `Sidebar` island populated with the nav tree. Your snippet receives the same [tree](/docs/content/sites/site#nav-tree) and `base`. |
+| `sidebar` | `(tree, base)` | The `Sidebar` island populated with the nav tree. Your snippet receives the same [tree](/docs/content/sites/site#site-api-draw-your-own-sidebar-from-the-tree) and `base`. |
 | `bar` | `(tree, base)` | The mobile bottom bar and slide-up sheet. |
 | `actions` | none | Empty by default. Extra controls (like a GitHub link) appended to the built-in `tools` and shown in the mobile sheet. If you replace `tools`, render your own actions there. |
 
@@ -108,7 +108,7 @@ When you pass `header` (either a custom snippet or `null`), `DocsShell` switches
 </DocsShell>
 ```
 
-All snippets render on the server. Because `actions` and `side` also appear inside the mobile sheet island, they cross the island boundary just like [any snippet passed to an island](/docs/regions/snippets#captures), capturing the values they read during the server render.
+All snippets render on the server. Because `actions` and `side` also appear inside the mobile sheet island, they cross the island boundary just like [any snippet passed to an island](/docs/regions/snippets#captured-values), capturing the values they read during the server render.
 
 ## Blog shell
 
@@ -119,7 +119,7 @@ Two companion components render inside `BlogShell`:
 - *`<BlogList posts={…} />`*: renders the post index newest-first, grouped under year headings (pass `group={false}` for a flat list). Each post renders as a card with date, title, summary, author, and tags, or you can provide a custom `item` snippet. `title` and `intro` head the page, and `posts` is an array of `BlogPostRef` (`{ href, title, date, summary?, author?, tags? }`).
 - *`<BlogPost view={…} />`*: renders a single post from a page view, including a dateline (date and author), title, summary, tags, body, optional `footer` snippet, and previous/next post links. Pass `back` to add a link back to the index above the title (`backLabel` customizes its text). It also populates `<head>` with the title, summary, author, and date.
 
-A blog is a [dated collection](/docs/content/sites/outline#dated) wrapped in its own `site()`. Expose its pages and post index through remotes:
+A blog is a [dated collection](/docs/content/sites/outline#dated-posts) wrapped in its own `site()`. Expose its pages and post index through remotes:
 
 ```ts title=src/lib/blog.remote.ts
 import { remotes, withRemotes } from '@ogygia/content/server';
@@ -192,9 +192,9 @@ Wrap the blog section in `BlogShell`, render `BlogList` on the index route, and 
 <BlogPost {view} back="/blog" />
 ```
 
-## Doc component {#doc}
+## Doc component
 
-`<Doc {view} />` renders a complete documentation page from a [page view](/docs/content/sites/site#page-view): section eyebrow, title and summary, rendered body, "keep reading" cards, previous/next pager, and the right-hand on-this-page rail (which collapses into an inline list below the title on mobile). It also populates `<title>` (combining the page title and shell title) and `<meta name="description">`, and attaches copy and permalink buttons to code blocks. `<Doc>` works with or without a shell.
+`<Doc {view} />` renders a complete documentation page from a [page view](/docs/content/sites/site#site-api-read-one-pages-view): section eyebrow, title and summary, rendered body, "keep reading" cards, previous/next pager, and the right-hand on-this-page rail (which collapses into an inline list below the title on mobile). It also populates `<title>` (combining the page title and shell title) and `<meta name="description">`, and attaches copy and permalink buttons to code blocks. `<Doc>` works with or without a shell.
 
 | Prop | Default | What it does |
 | --- | --- | --- |
@@ -227,27 +227,27 @@ Wrap the blog section in `BlogShell`, render `BlogList` on the index route, and 
 
 Because the body is rendered on the server, any island imported inside the `.svx` file hydrates normally. This page itself is rendered with `<Doc>`.
 
-## Components {#the-components}
+## Components
 
-All components are exported from `@ogygia/content` (except `DocsShell`, exported as the default from `@ogygia/content/docs-shell`) and can be used independently of any shell. Components marked as islands run client JavaScript: the built-in shells import them as islands automatically, and when placing them in your own layout, add a `wake` mark such as `import { Sidebar } from '@ogygia/content' with { wake: 'load' }` (see [named imports](/docs/regions/client-islands#named-and-barrel-imports)).
+All components are exported from `@ogygia/content` (except `DocsShell`, exported as the default from `@ogygia/content/docs-shell`) and can be used independently of any shell. Components marked as islands run client JavaScript: the built-in shells import them as islands automatically, and when placing them in your own layout, add a `wake` mark such as `import { Sidebar } from '@ogygia/content' with { wake: 'load' }` (see [named imports](/docs/regions/client-islands#package-and-barrel-imports)).
 
 | Component | Island | What it does |
 | --- | --- | --- |
 | `DocsShell`, `BlogShell` |  | The documentation and blog shell layouts described above. |
-| `Frame` |  | Minimal sidebar-and-main layout for building [your own shell](#frame). |
-| `Doc` |  | [Single documentation page](#doc). |
+| `Frame` |  | Minimal sidebar-and-main layout for building [your own shell](#custom-shells). |
+| `Doc` |  | [Single documentation page](#doc-component). |
 | `BlogList`, `BlogPost` |  | [Blog index and individual post](#blog-shell). |
 | `Sidebar` | yes | Navigation tree accepting `nav` and `base`, or a `site`. Highlights the active page, scrolls it into view when needed, preserves scroll position per tab, and uses roving tabindex for keyboard arrow navigation. Accepts an `item` snippet (`(leaf, active)`) for custom rows. Groups with `collapsed: true` start closed unless they contain the active page; `collapsed: false` starts open. |
 | `OnThisPage` | yes | Table-of-contents rail built from `headings` with `title` at the top. Tracks the active section while scrolling (`scrollspy`, default `true`), and accepts `label` and an `item` snippet. |
 | `Pager` |  | Previous and next links from `trail`, customizable with `previousLabel` and `nextLabel`. |
-| `Search` | yes | Search trigger and ⌘K command palette. See [Search](/docs/content/sites/search#palette). |
-| `SearchPage` |  | No-JavaScript search results page. See [Search](/docs/content/sites/search#no-js). |
+| `Search` | yes | Search trigger and ⌘K command palette. See [Search](/docs/content/sites/search#search-palette). |
+| `SearchPage` |  | No-JavaScript search results page. See [Search](/docs/content/sites/search#no-js-search). |
 | `Switcher` | yes | Version and language dropdowns driven by a `switcher` object; use `for` to filter to specific axes. See [Let readers switch](/docs/content/sites/dimensions#switcher). |
-| `ThemeToggle` | yes | Toggles the page between light and dark themes. See [Light and dark](#dark-mode). |
+| `ThemeToggle` | yes | Toggles the page between light and dark themes. See [Light and dark](#styling-light-and-dark). |
 | `CodeChrome` | yes | Adds copy and permalink buttons to code blocks matching `selector` (default `.og-body pre`). Included automatically in `Doc` and `BlogPost`. |
 | `TabGroup`, `Tab` |  | Synchronized tabbed panels: `<TabGroup group="...">` (default `'tabs'`) contains `<Tab label="...">` panels. Selections sync across groups sharing a `group` name and persist across pages. Generated automatically by markdown `::: code-group` and `::: tabs` (see [tabs](/docs/content/markdown#tabs)). |
 | `Sheet`, `BottomBar` | `Sheet` | Slide-up mobile dialog (`open` bindable, `label`, and `footer` snippet) and bottom trigger bar (`lead` and `actions` snippets, `label`) for building custom mobile navigation. |
-| `Link` |  | Resolves bare `href` values against the site's page addresses. See [Swap how markdown elements render](#overrides). |
+| `Link` |  | Resolves bare `href` values against the site's page addresses. See [Swap how markdown elements render](#element-overrides). |
 | `SiteSlot` |  | Internal wrapper used by markdown element `overrides`. Not intended for direct use. |
 
 Two helper utilities accompany these components. `getShellContext()` returns what the enclosing shell or `Frame` provides to descendant components: `base` always; `title` under `DocsShell`, `BlogShell`, and `Frame` (when the site defines `data.title`); and `site` and `components` under `Frame` and `DocsShell site={…}`. `roving({ selector, orientation?, loop? })` exposes the sidebar's arrow-key navigation as a Svelte attachment (`{@attach roving({ selector: 'a' })}`) for custom nav menus.
@@ -261,7 +261,7 @@ None of the components import external CSS, and `DocsShell`, `Frame`, and the co
 
 Import these once in the layout that mounts the shell. Every rule in `theme.css`, `shell.css`, all built-in themes, and component scoped styles sits inside `@layer ogygia`, so any unlayered rule in your own CSS wins regardless of specificity without needing `!important`. Below are the three levels of customization, followed by light and dark mode handling.
 
-### Pick a theme {#themes}
+### Pick a theme
 
 Alongside the default `theme.css`, eight complete replacement themes ship under `@ogygia/content/themes/`: `alexandria` (warm paper with serif headings), `daidalos` (compact reference manual with numbered sections), `kalliope` (two-ink print zine), `nephele` (floating glass header and sidebar), `pyros` (stark monochrome with one signal color), `selas` (monospace terminal), `thalassa` (deep ocean blues), and `zephyros` (soft shadows and rounded shapes). Try all nine live with the picker in the [Playground ↗](/playground). In your [layout](#docs-shell), import `shell.css` first and the chosen theme in place of `theme.css`:
 
@@ -272,7 +272,7 @@ Alongside the default `theme.css`, eight complete replacement themes ship under 
 </script>
 ```
 
-### Change the tokens {#tokens}
+### Change the tokens
 
 To keep a theme's layout and typography while adjusting colors, fonts, or widths, override the `--og-*` custom properties in your own stylesheet. Core tokens include `--og-accent`, surfaces (`--og-bg`, `--og-bg-subtle`, `--og-bg-raised`, `--og-bg-inset`), text colors (`--og-text`, `--og-text-dim`, `--og-text-faint`), `--og-line`, fonts (`--og-font`, `--og-mono`), and dimensions (`--og-side-w`, `--og-toc-w`, `--og-content-w`). Values set on `:root` apply to both light and dark modes; to customize dark mode specifically, target both the system preference and explicit `data-theme='dark'`:
 
@@ -294,7 +294,7 @@ To keep a theme's layout and typography while adjusting colors, fonts, or widths
 }
 ```
 
-### Skin it with your own CSS {#skin}
+### Skin it with your own CSS
 
 To match an existing design system, omit `theme.css`, keep `shell.css` for the responsive layout, and style the `.og-*` classes directly (`.og-sidebar`, `.og-nav-link`, `.og-active`, `.og-doc`, `.og-title`, `.og-body`, `.og-pager`, `.og-search-trigger`, and so on). Bridge your existing design tokens onto the handful of properties `shell.css` reads (`--og-bg`, `--og-bg-raised`, `--og-bg-subtle`, `--og-text`, `--og-text-dim`, `--og-text-faint`, `--og-line`, `--og-font`, `--og-mono`, `--og-accent`, `--og-side-w`, `--og-bar-h`). This documentation site uses this approach, importing only `shell.css` and styling the classes in its own stylesheets. Omit both stylesheets if you want completely unstyled markup and full control over layout.
 
@@ -313,7 +313,7 @@ To match an existing design system, omit `theme.css`, keep `shell.css` for the r
 }
 ```
 
-### Light and dark {#dark-mode}
+### Light and dark
 
 All built-in themes follow the visitor's OS color scheme by default, overridden whenever `data-theme="light"` or `data-theme="dark"` is set on `<html>`. `ThemeToggle` switches between the two: choosing a theme different from the system preference sets `data-theme` on `<html>` and saves it in `localStorage` under `key` (default `og-theme`). Switching back to match the system theme clears both, so the page resumes following future OS changes. When reduced motion is not enabled, the switch runs inside a single-page View Transition cross-fade with `data-ph-switching` set on `<html>` during the transition so themes can suppress conflicting transitions. `label` sets the button's accessible name (default `Dark theme`), and `aria-pressed` reflects dark mode.
 
@@ -346,11 +346,11 @@ Both `DocsShell` and `BlogShell` inject a small blocking script in `<head>` to a
 {@render children()}
 ```
 
-## Custom shells {#frame}
+## Custom shells
 
 `Frame` is a minimal layout shell with no opinions baked in: a skip link, an optional header, a sidebar, a main content area, and an optional footer. For each region, pass a component (which receives `site` as a prop), `false` or `null` to omit it, or leave it unset for the default (the default sidebar is the `Sidebar` island; header and footer have no default). `base` overrides the mount prefix inferred from the page. `Frame`'s layout rules (`.og-frame`, `.og-side`, `.og-main`, `.og-header`, `.og-footer`) are included in `theme.css`, so `shell.css` is not required.
 
-Because `Frame` accepts the `site` instance directly rather than `meta`, the site module must be importable by the layout (a regular `.ts` module rather than `.server.ts`). This is the same-pass setup used by [the scaffold](/docs/content/sites/site#from-zero), which logs [`content_collection_not_server_only`](/e/content_collection_not_server_only) as expected. In return, descendant components receive the full site via context, which is required for [element overrides](#overrides).
+Because `Frame` accepts the `site` instance directly rather than `meta`, the site module must be importable by the layout (a regular `.ts` module rather than `.server.ts`). This is the same-pass setup used by [the scaffold](/docs/content/sites/site#scaffold), which logs [`content_collection_not_server_only`](/e/content_collection_not_server_only) as expected. In return, descendant components receive the full site via context, which is required for [element overrides](#element-overrides).
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -417,11 +417,11 @@ If you want a custom layout while keeping the corpus strictly on the server, ski
 </div>
 ```
 
-## Element overrides {#overrides}
+## Element overrides
 
 You can replace how specific markdown HTML elements render across a site, such as rendering every image inside a `<figure>` with a caption or enhancing inline code spans. This takes three steps:
 
-1. *Enable `overrides`* in the `content()` plugin's markdown options. `true` wraps `a`, `img`, and `code`; pass `{ tags: ['a', 'img', 'table'] }` to select specific tags. Each selected element compiles into a slot that looks up its override component at render time. (Note that enabling `overrides` disables [`markdown.region`](/docs/content/api/config#markdown) for all files.)
+1. *Enable `overrides`* in the `content()` plugin's markdown options. `true` wraps `a`, `img`, and `code`; pass `{ tags: ['a', 'img', 'table'] }` to select specific tags. Each selected element compiles into a slot that looks up its override component at render time. (Note that enabling `overrides` disables [`markdown.region`](/docs/content/api/config#markdown-settings) for all files.)
 2. *Map tags to components* via `site({ components })`, passing the Svelte components themselves rather than file paths. Each component receives the element's HTML attributes as props and its inner content as `children`.
 3. *Render within a site-aware shell.* The component map is supplied through shell context, so it applies whenever `DocsShell site={…}` or `Frame` wraps the page in the same server pass.
 
@@ -465,7 +465,7 @@ export const docs = site({
 </figure>
 ```
 
-Mount `docs.load` and `docs.entries` in `+page.server.ts` from `$lib/docs` as [usual](/docs/content/sites/site#mount). In the layout, pass `site={docs}` to `DocsShell`, and in the page component call `docs.page()` directly so the body renders in the same pass inside the shell:
+Mount `docs.load` and `docs.entries` in `+page.server.ts` from `$lib/docs` as [usual](/docs/content/sites/site#routing). In the layout, pass `site={docs}` to `DocsShell`, and in the page component call `docs.page()` directly so the body renders in the same pass inside the shell:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -497,7 +497,7 @@ Mount `docs.load` and `docs.entries` in `+page.server.ts` from `$lib/docs` as [u
 <Doc {view} />
 ```
 
-When `a` has no custom component override, it renders through `Link`. Any bare `href` in prose (no URL scheme, and not starting with `/`, `#`, or `.`, such as `[routing](guides/routing)`) is resolved against the site's current and legacy addresses and prefixed with the shell's `base`, so markdown files never need to hardcode mount prefixes. Unrecognized addresses are left untouched. On a [dimensioned site](/docs/content/sites/dimensions#links), bare links stay inside the page's current version and language, and in preview contexts they also resolve to preview-only draft pages.
+When `a` has no custom component override, it renders through `Link`. Any bare `href` in prose (no URL scheme, and not starting with `/`, `#`, or `.`, such as `[routing](guides/routing)`) is resolved against the site's current and legacy addresses and prefixed with the shell's `base`, so markdown files never need to hardcode mount prefixes. Unrecognized addresses are left untouched. On a [dimensioned site](/docs/content/sites/dimensions#links-stay-in-the-readers-coordinate), bare links stay inside the page's current version and language, and in preview contexts they also resolve to preview-only draft pages.
 
 When using the remotes path, the `page` remote renders the body inside the site context automatically, so both custom `components` overrides and bare `href` resolution work there as well.
 

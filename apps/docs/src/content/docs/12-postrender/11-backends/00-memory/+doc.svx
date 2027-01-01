@@ -18,7 +18,7 @@ export const store = postrender({
 
 If you omit `backend`, `postrender()` defaults to `memory({ maxBytes: DEFAULT_MEMORY_BYTES })` (64 MiB).
 
-## Options {#options}
+## Options
 
 | Option | Meaning |
 | --- | --- |
@@ -28,11 +28,11 @@ If you omit `backend`, `postrender()` defaults to `memory({ maxBytes: DEFAULT_ME
 
 `memory()` is local to one process. Conditional writes are atomic (the comparison and write run synchronously in a single step), writes are visible immediately, and individual entries can be up to 8 MiB. Expired entries are dropped lazily on read rather than by background timers.
 
-## Use it for {#use}
+## Use it for
 
 - Single-process deployments, such as a single container or `node build`.
 - Local production previews and automated tests.
-- The first tier of `tiered([memory(…), valkey(…)])`, paired with a `bus` ([A memory tier over a shared store](/docs/postrender/stores#bus)).
+- The first tier of `tiered([memory(…), valkey(…)])`, paired with a `bus` ([A memory tier over a shared store](/docs/postrender/stores#a-memory-tier-over-a-shared-store)).
 
 ## Limits
 

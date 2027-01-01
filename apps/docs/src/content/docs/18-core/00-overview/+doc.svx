@@ -17,7 +17,7 @@ The plugin API is internal. Currently, ogygia's own packages are its only consum
 
 :::
 
-## Installation {#install}
+## Installation
 
 List `@ogygia/compiler` and `@ogygia/core` as peer dependencies in your plugin package so that it runs against the copies brought in by the app's `ogygia` installation rather than bundling a second copy of its own. Because the API can change in patch releases, pin the exact version your plugin was written and tested against.
 
@@ -34,7 +34,7 @@ List `@ogygia/compiler` and `@ogygia/core` as peer dependencies in your plugin p
 }
 ```
 
-## First plugin {#a-first-plugin}
+## First plugin
 
 A plugin starts as the Vite plugin returned by `definePlugin`. It points to its server half by file location, and the server half uses the `response` hook to add a header in place on every response, whether it is a page or an endpoint. Modifying headers in place matters here: returning a new `Response` would replace the page and drop its streamed tail, while a response forwarded from `fetch()` has immutable headers, which is why the `try` block is needed. See [Server hooks](/docs/core/server#request-stages-response) for the full details on both behaviors.
 
@@ -79,7 +79,7 @@ export default defineConfig({
 });
 ```
 
-## How it works {#how}
+## How it works
 
 A plugin is split across up to three files so that server code never leaks into a browser bundle:
 
@@ -95,7 +95,7 @@ When one plugin makes per-visitor decisions (such as evaluating a feature flag) 
 
 Plugins also coordinate without importing one another. A plugin can invoke a *shared hook* implemented by others (for example, `app.notify.invalidate(tags)` clears every store holding those pages), and it can read or write *request facts* visible to all code on that request (for example, recording a flag evaluation in `facts.reads`, which postrender inspects before storing a page). Both mechanisms are covered in [Contexts and facts](/docs/core/context).
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
@@ -112,7 +112,7 @@ Plugins also coordinate without importing one another. A plugin can invoke a *sh
 | [Views](/docs/core/views) | Tracking which responses a visitor saw, `b.views()` and `x-ogygia-view`, server island `seen` tracking, and edge hits from CDN logs. |
 | [API](/docs/core/api/plugin) | Generated reference for [`/plugin`](/docs/core/api/plugin), [`/plugin/client`](/docs/core/api/plugin-client), [`/plugin/css`](/docs/core/api/plugin-css), [`/plugin/utils`](/docs/core/api/plugin-utils), and [`/plugin/testing`](/docs/core/api/plugin-testing). |
 
-## Integrations {#with-others}
+## Integrations
 
 - *[Regions](/docs/regions/overview)*: a server half can produce the same region values an app renders with `<Region>` ([Helpers](/docs/core/helpers#region-values)). This is how [federation](/docs/federation/overview) turns another app's page into a region on yours.
 - *[@ogygia/postrender](/docs/postrender/overview)* is the most complete example of the server stages: it serves cached pages in `page`, stores new renders in `response`, and implements `invalidate`.
@@ -120,10 +120,10 @@ Plugins also coordinate without importing one another. A plugin can invoke a *sh
 - *[@ogygia/tsdown-plugin-svelte](/docs/tsdown-plugin-svelte/overview)* builds plugin packages that ship Svelte components.
 - [Packaging](/docs/reference/packaging) explains how to ship marked components and route tables in an npm package, which plugins can also take advantage of.
 
-## Moved sections {#moved}
+## Moved sections
 
 These sections previously lived on this page under older anchors:
 
 - <a id="with-ogygias-regions" href="/docs/core/helpers#region-values">Regions</a>, now in Helpers
-- <a id="where-to-go-next" href="#map">Next steps</a>, now Package contents
-- <a id="with-other-packages" href="#with-others">Integrations</a>, now under its new address
+- <a id="where-to-go-next" href="#package-contents">Next steps</a>, now Package contents
+- <a id="with-other-packages" href="#integrations">Integrations</a>, now under its new address

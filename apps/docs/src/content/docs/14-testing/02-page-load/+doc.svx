@@ -112,7 +112,7 @@ See [Matchers and budgets](/docs/testing/matchers) for the full list of budget k
 
 ## Browser support
 
-Chromium supports every metric. Firefox and WebKit lack APIs for certain timings (listed in `unmeasured`), so an empty `findings` array in those browsers provides narrower coverage. Run budgets that rely on layout shifts, long tasks, or CPU sampling in Chromium. See [Browser support](/docs/devtools/dock/page-load#unmeasured) for the full compatibility matrix.
+Chromium supports every metric. Firefox and WebKit lack APIs for certain timings (listed in `unmeasured`), so an empty `findings` array in those browsers provides narrower coverage. Run budgets that rely on layout shifts, long tasks, or CPU sampling in Chromium. See [Browser support](/docs/devtools/dock/page-load#browser-support) for the full compatibility matrix.
 
 ```ts title=tests/vitals.spec.ts
 import { test, expect } from './fixtures';

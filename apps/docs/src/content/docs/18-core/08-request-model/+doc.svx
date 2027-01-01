@@ -165,7 +165,7 @@ Every property on `VaryOwner` except `prefix` is optional:
 | `changesAt(name, value)` | Return the next epoch timestamp (in ms) when `recompute` might stop returning `value` without any request input changing (such as a scheduled rollout). All cache lifetimes are capped at this timestamp. |
 | `inputs(name, value)` | Return request cookies and headers under which `recompute` produces `value`, used by page stores for background refreshes and warming. Never sent to browsers. |
 | `bypass` | Cookie names that force bypassing shared caches, such as QA overrides. |
-| `persist(request)` | Return `Set-Cookie` descriptors needed by this owner's state on the outgoing response ([below](#state-at-the-answer)). |
+| `persist(request)` | Return `Set-Cookie` descriptors needed by this owner's state on the outgoing response ([below](#cookies-an-owner-sets)). |
 | `viewed(view, varies)` | Receive notification when a response qualifies as a view, along with this owner's varies read during that request ([Views](/docs/core/views)). |
 | `wire(app, scope)` | Called once when the handle is first used, receiving the plugin's `app` and a scope tied to the handle's lifetime. |
 
@@ -235,7 +235,7 @@ export function mint(cookies: Map<string, string>): string | null {
 }
 ```
 
-## Cookies an owner sets {#state-at-the-answer}
+## Cookies an owner sets
 
 Some owners persist state in cookies, such as a randomly assigned variant that cannot be recomputed from `og-vid`. Owners should emit these cookies through their `persist` hook rather than calling `cookies.set` directly. Core calls each owner's `persist` hook once per response when assembling response headers, covering every response type including page store hits.
 
@@ -259,7 +259,7 @@ A plugin's `app` exposes the request model's methods, each bound to the app's ac
 | `recompute(request, name)` | Query the owner of `name` for its value on `request`, unobserved, along with its carrier (or `{}` if unavailable). |
 | `varyChanged(owner, names)` | Notify every [vary store](/docs/core/vary-store) to evict entries that read any of `names`. |
 | `unobserved(work)` | Execute `work` without recording any reads it triggers. |
-| `lateState(request, owner, what)` | Emit a `state_after_answer` warning ([above](#state-at-the-answer)). |
+| `lateState(request, owner, what)` | Emit a `state_after_answer` warning ([above](#cookies-an-owner-sets)). |
 | `credentialed(request)`, `listedQuery(url)`, `listedQueryNames()` | Check whether `request` is [credentialed](#inert-cookies), partition its query string into listed and unlisted parameters, and retrieve all parameter names declared in `vary.query` (useful when an upstream edge strips parameters from the URL). |
 | `eventOf(request)`, `requestScope(request)`, `building()` | Retrieve the root SvelteKit `RequestEvent` of the chain, the request's [owner scope](/docs/core/context#app), and whether Kit is prerendering. |
 | `stores`, `views` | Access the app's [vary stores](/docs/core/vary-store) and the [view ingest](/docs/core/views#edge-hits). |

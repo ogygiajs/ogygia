@@ -11,7 +11,7 @@ The emulator and conformance kits model each vendor according to its public docu
 
 A target with unverified items may refuse to issue edge grants ([`postrender_target_unverified`](/e/postrender_target_unverified)). Other targets ship with these items documented as known limits.
 
-## Cloudflare {#cloudflare}
+## Cloudflare
 
 - A Worker's `fetch()` to a proxied origin hostname in the same zone presents the zone-level Authenticated Origin Pulls certificate.
 - A WAF custom rule matching `cf.worker.upstream_zone` blocks Workers from other zones from reaching origin.
@@ -27,7 +27,7 @@ A target with unverified items may refuse to issue edge grants ([`postrender_tar
 - `workers.dev` exposes no Cache API, and the Worker stores nothing there.
 - Workers Cache only: `request.cf.tlsClientAuth` on a purge hostname with mTLS, whether a certificate from another CA verifies there, the exact scope of `ctx.cache.purge`, and whether the zone purge API reaches Workers Cache. Until these pass, the [Workers Cache target](/docs/postrender/cdns/workers-cache) does not ship.
 
-## CloudFront {#cloudfront}
+## CloudFront
 
 - Origin mTLS works against a live origin, and the `OriginMtlsConfig` and `ResponseCompletionTimeout` fields match what the check reads.
 - The distribution configuration check succeeds against a live distribution.
@@ -42,7 +42,7 @@ A target with unverified items may refuse to issue edge grants ([`postrender_tar
 - Whether browsers send `Sec-Purpose` headers to CloudFront hostnames.
 - CloudFront's exact handling of the `Vary` header.
 
-## Akamai {#akamai}
+## Akamai
 
 - Edge Server to Origin mTLS using a Keystore certificate, with Keystore enabled on the account.
 - The EdgeWorker executes on every path routed to the authenticated origin.
@@ -59,7 +59,7 @@ A target with unverified items may refuse to issue edge grants ([`postrender_tar
 - Whether EdgeWorkers log lines include the request ID.
 - EdgeWorkers execution on ESI fragments and which cookies they receive.
 
-## Store backends {#backends}
+## Store backends
 
 - Whether an Upstash global database executes Lua scripts atomically across regions. Until confirmed, `upstash({ global })` does not advertise atomic compare-and-swap.
 - Maximum request payload size on paid Upstash plans. The default `maxValueBytes` (1 MB) reflects the free plan cap.

@@ -34,7 +34,7 @@ Three local adapters ship out of the box:
 
 | Adapter | What it does |
 | --- | --- |
-| `stored({ secret, cookie?, maxAge?, maxEntries?, maxBytes?, idleWeeks? })` | Persists impure sticky assignments in a single signed cookie, `og-a` ([Caching](/docs/flags/caching#og-a)). |
+| `stored({ secret, cookie?, maxAge?, maxEntries?, maxBytes?, idleWeeks? })` | Persists impure sticky assignments in a single signed cookie, `og-a` ([Caching](/docs/flags/caching#og-a-stored-assignments)). |
 | `overrides({ secret, allow?, param?, cookie?, as? })` | Forces variants via `?og-exp=` and QA links, persisting them in a signed cookie ([Overrides and QA](/docs/flags/overrides)). |
 | `carried()` | Resolves flags on a federation peer using the signed varies forwarded by the shell ([Federation](/docs/flags/federation)). |
 
@@ -93,15 +93,15 @@ If an adapter returns a variant not declared on the flag (such as `'bolder'` for
 
 `handles` narrows which flags an adapter can evaluate: pass an array of flag names, a `{ prefix }`, or a predicate function over the query. When `handles` excludes a flag, the adapter is bypassed completely without loading traits or queueing a call.
 
-`handles` also directly controls edge caching. A flag is *pure* (and therefore evaluable at the edge) only when no adapter could answer it. An adapter that omits `handles` or uses a function could match any flag, making every flag on the instance impure. Whenever possible, scope remote adapters with a static list or prefix ([Caching](/docs/flags/caching#pure-flags)).
+`handles` also directly controls edge caching. A flag is *pure* (and therefore evaluable at the edge) only when no adapter could answer it. An adapter that omits `handles` or uses a function could match any flag, making every flag on the instance impure. Whenever possible, scope remote adapters with a static list or prefix ([Caching](/docs/flags/caching#pure-flags-decided-at-an-edge)).
 
 ### needs
 
 `needs` declares what context must be populated before `run` executes: `'none'`, `'identity'` (default), or `'traits'`. Setting `'traits'` ensures all `context` adapters complete first.
 
-### request {#request}
+### request
 
-Some adapters return the exact same value for every visitor, such as a global config service or in-memory rules updated via `changes`. Mark these adapters with `request: false` so flags answered solely by them can be cached once for all visitors ([Flags the same for everyone](/docs/flags/caching#shared-flags)).
+Some adapters return the exact same value for every visitor, such as a global config service or in-memory rules updated via `changes`. Mark these adapters with `request: false` so flags answered solely by them can be cached once for all visitors ([Flags the same for everyone](/docs/flags/caching#flags-the-same-for-everyone)).
 
 ```ts title=src/lib/server/flags/platform.ts
 import { defineAdapter } from '@ogygia/flags';
@@ -193,7 +193,7 @@ export const audiences = defineAdapter<Traits>({
 
 When a vendor requires its own cookie to persist visitor assignments, implement `record.run(decision, io)`. It runs while response headers are being assembled, once per sticky decision the response keeps. Calling `io.setCookie(name, value, { maxAge, httpOnly?, sameSite?, path? })` appends a `Set-Cookie` header. The cookie name must be declared in the adapter's `cookies` list; otherwise it triggers [`flags_record_cookie_unowned`](/e/flags_record_cookie_unowned) (throwing in dev). Cookies default to `HttpOnly`, `SameSite=Lax`, `path=/`, and `Secure` in production.
 
-`record` is invoked whenever a sticky decision's `og-a` entry is missing or changed. If you do not include [`stored()`](/docs/flags/caching#og-a), there is no prior entry to diff against, so `record` runs on every response that read the flag (including empty `204` server island responses). Because setting any cookie forces the response to `private, no-store`, only emit cookies when your vendor truly requires them.
+`record` is invoked whenever a sticky decision's `og-a` entry is missing or changed. If you do not include [`stored()`](/docs/flags/caching#og-a-stored-assignments), there is no prior entry to diff against, so `record` runs on every response that read the flag (including empty `204` server island responses). Because setting any cookie forces the response to `private, no-store`, only emit cookies when your vendor truly requires them.
 
 `record` never runs for non-sticky flags or for non-assignment decisions: overrides, holdouts, out-of-schedule reads, out-of-lane reads, traffic exclusions, failed eligibility, or missing identities.
 
@@ -222,7 +222,7 @@ export const analytics = defineAdapter({
 });
 ```
 
-## Changes {#changes}
+## Changes
 
 When a flag is toggled in an external service, cached pages that read it must be invalidated promptly. `changes.watch(owner)` returns an async iterable yielding arrays of changed flag names. For each batch, core evicts every cached page and fragment that read those flags across all stores and purges matching edge entries.
 
@@ -254,4 +254,4 @@ changes: {
 - `track` preserves the same `idempotencyKey` and event ids across retries;
 - `changes` stops cleanly when `owner` closes.
 
-See [Testing](/docs/flags/testing#adapter-contract) for usage examples.
+See [Testing](/docs/flags/testing#check-an-adapter) for usage examples.

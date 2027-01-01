@@ -24,7 +24,7 @@ export default defineConfig({
 });
 ```
 
-## Feature packages {#the-feature-packages}
+## Feature packages
 
 These packages add new capabilities to your pages, and each has its own section in the docs.
 
@@ -40,7 +40,7 @@ These packages add new capabilities to your pages, and each has its own section 
 | [`@ogygia/testing`](/docs/testing/overview) | `testing()` (in the app under test) | Turns devtools measurements into Playwright assertions for hydration, interactions, server timing, and page weight. |
 | [`@ogygia/rewrite`](/docs/rewrite/overview) | `rewrite()` | Runs custom HTML transforms (such as SSR for web components) without breaking islands. |
 
-## Build helpers {#the-build-helpers}
+## Build helpers
 
 Build helpers optimize how your app is bundled rather than adding page features. Most apps don't need them right away. Each has its own docs section, and note the import path, since not all of them come from `/vite`.
 
@@ -51,7 +51,7 @@ Build helpers optimize how your app is bundled rather than adding page features.
 | [`@ogygia/barrels`](/docs/barrels/overview) | `barrels()` from `@ogygia/barrels/vite` | Rewrites barrel imports (`import { Button } from '$lib/components'`) to direct file imports. |
 | [`@ogygia/jumpstart`](/docs/jumpstart/overview) | `jumpstart()` from `@ogygia/jumpstart` | Bundles the server output into a handful of files for faster serverless cold starts. |
 
-## Tools {#the-tools}
+## Tools
 
 These packages are libraries or build tools without a Vite plugin.
 
@@ -63,7 +63,7 @@ These packages are libraries or build tools without a Vite plugin.
 
 Under the hood, `ogygia` depends on `@ogygia/core` and `@ogygia/compiler` (the region transform and Vite plugin), and core depends on `@ogygia/machine` (the state machines powering the runtime). You won't need to import the compiler or machine packages directly in an app.
 
-## Plugin setup {#turn-a-feature-on}
+## Plugin setup
 
 To enable a package, install it and add its plugin once to your Vite `plugins` array. Put `ogygia()` first, any feature plugins next, and `sveltekit()` last. Each package exports a normal Vite plugin, and `ogygia()` discovers it automatically from that list.
 
@@ -98,7 +98,7 @@ export default defineConfig({
 });
 ```
 
-## Plugin rules {#rules-every-plugin-follows}
+## Plugin rules
 
 The build validates plugin configuration upfront and tells you how to fix any mistakes:
 
@@ -126,7 +126,7 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-## Combining packages {#several-packages-in-one-app}
+## Combining packages
 
 When multiple packages contribute server handles, order them in `sequence()` like this: any [`rewrite()`](/docs/rewrite/overview) handles first, then `ogygia.handle()`, and then the server router. Postrender isn't a standalone handle; you pass its store to `ogygia.handle({ postrender: store })`. Any rewrite handle has to run before `ogygia.handle()` (putting it after fails with [`rewrite_after_ogygia`](/e/rewrite_after_ogygia)), while the server router runs inside the request context that ogygia has already set up. In the example below, `components` is a `rewrite()` handle.
 

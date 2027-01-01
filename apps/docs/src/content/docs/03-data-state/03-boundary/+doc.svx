@@ -36,7 +36,7 @@ In the example below, the page passes one shared store and a plain number to two
 >
 ```
 
-## Value types {#what-crosses}
+## Value types
 
 The same serialization rules apply to island props, context values, and held region props.
 
@@ -46,7 +46,7 @@ The same serialization rules apply to island props, context values, and held reg
 | An instance of a wired class | *Live*: every island receives the same shared instance. | Add a [wire codec](/docs/macros/wire) to the class. |
 | A store (`writable`, or anything with `subscribe`) | *Live*: its value crosses and every island shares one store instance. | Nothing. See [Stores](#stores). |
 | A store with custom methods | Live, with methods reconstructed from its factory. If no factory is found or marked, it is *refused*, naming the method. | Usually nothing; otherwise wrap its factory with `import.meta.og.store`. See [Factory stores](#stores-factory-stores). |
-| A `derived` store | Frozen snapshot of its value. `og_derived` crosses live. | See [Derived stores](#derived). |
+| A `derived` store | Frozen snapshot of its value. `og_derived` crosses live. | See [Derived stores](#stores-derived-stores). |
 | A function | Its code ships as a separate chunk, and captured locals cross as data. | Wrap it with `import.meta.og.$`. See [Pass a function](#functions). |
 | Children and snippets | Frozen to static HTML, or hydrated live inside the island. | Nothing. See [Snippets](/docs/regions/snippets). |
 | A component | *Refused*, naming the prop: components cross neither as snippets nor as values ([`function_prop_cannot_cross`](/e/function_prop_cannot_cross)). | Import it inside the island, or pass a snippet that renders it. To render it on the server as a standalone piece, use a [held region](/docs/regions/held-regions). |
@@ -97,7 +97,7 @@ The rules for `import.meta.og.$`:
 - *Exactly one argument is allowed*, and nesting `$()` inside another `$()` fails the build. Wrap the outer function only.
 - *Allowed locations:* component `<script>` blocks, component markup, and `.ts` modules inside your app. Installed packages may only use it in files listed under `"ogygia.files"` ([`macro_outside_app`](/e/macro_outside_app)).
 
-### Check a value where it crosses {#check}
+### Check a value where it crosses
 
 Passing anything other than an inline function to `import.meta.og.$` validates the value right at the call site. Stores, wired instances, and plain data pass through unchanged. A DOM node, a bare function nested inside an object, or an unwired class throws [`boundary_refused`](/e/boundary_refused) immediately on that line with the exact property path that failed, rather than failing deeper inside the serializer. You never need this for values that already cross cleanly, though it can help document explicit boundary crossings for future readers.
 
@@ -162,7 +162,7 @@ If a custom store has methods whose factory was neither auto-detected nor marked
 
 If a store arrives at an island whose bundle never imported its factory, it degrades gracefully to a plain writable: its value is preserved, custom methods are absent, and the browser logs [`store_factory_missing`](/e/store_factory_missing) naming the module to import rather than crashing. A factory that might return a non-store on some code path emits a build-time warning ([`macro_store_returns_non_store`](/e/macro_store_returns_non_store)); ensure every branch returns a store (for example, `writable(seed)`).
 
-### Derived stores {#derived}
+### Derived stores
 
 Because a standard `derived` store's derivation callback is executable code, it crosses as a frozen snapshot of its value. To keep a derived store reactive across islands, construct it with `og_derived` from `ogygia` and wrap the derivation callback in `import.meta.og.$`. Its source stores cross live and the formula crosses as a marked function, allowing each island to recompute reactively from the shared sources. Omitting the mark fails with [`og_derived_formula_missing`](/e/og_derived_formula_missing).
 
@@ -177,17 +177,17 @@ export const doubled = og_derived(
 );
 ```
 
-Reading a `$store` inside a snippet that crosses into an island also captures a frozen snapshot. See [Snippets](/docs/regions/snippets#captures).
+Reading a `$store` inside a snippet that crosses into an island also captures a frozen snapshot. See [Snippets](/docs/regions/snippets#captured-values).
 
-## Server-only values {#islands-false}
+## Server-only values
 
-Some context values are only needed by the server-rendered shell around your islands, such as element references, callbacks, or large configuration objects. Calling `setContext(key, value, { islands: false })` excludes them from the serialized HTML while keeping them readable by same-tree `getContext` calls during SSR. See [Swap the import in an existing layout](/docs/data-state/state-context#drop-in).
+Some context values are only needed by the server-rendered shell around your islands, such as element references, callbacks, or large configuration objects. Calling `setContext(key, value, { islands: false })` excludes them from the serialized HTML while keeping them readable by same-tree `getContext` calls during SSR. See [Swap the import in an existing layout](/docs/data-state/state-context#context-swap-the-import-in-an-existing-layout).
 
 ## Secrets
 
 Everything that crosses an island boundary is serialized into the page HTML, where anyone inspecting the page source can read it. ogygia performs no automatic redaction: any token passed in a prop or context value ships to the browser. Only pass data the client is permitted to see, and keep secrets strictly on the server inside remote functions or server islands.
 
-## Refused values {#refused}
+## Refused values
 
 How ogygia handles an unserializable value depends on where it was passed:
 

@@ -9,7 +9,7 @@ related:
 
 A reference of all terms used across the docs, organized by topic and linked to their full explanations. Identifiers written in code (`wake`, `region()`) appear in monospace; architectural concepts appear in plain text.
 
-## Pages and regions {#regions}
+## Pages and regions
 
 - *`csr = false` page*: a SvelteKit route exporting `export const csr = false`, so Kit's client runtime never starts and the page ships as static server HTML where only marked islands load JavaScript. See [Introduction](/docs/start/overview).
 - *Kit page* (`csr = true` page): a standard SvelteKit page hydrated end-to-end. Islands behave as ordinary components there, while lakes still preserve static server HTML. See [Keep app-like routes on Kit](/docs/start/install#kit-pages).
@@ -17,61 +17,61 @@ A reference of all terms used across the docs, organized by topic and linked to 
 - *Mark* (marked import): a static component import annotated with region import attributes (`with { … }`), instructing the build to compile it as a region. See [Regions](/docs/regions/overview).
 - *Client island* (island): a component rendered on the server that loads and hydrates its JavaScript according to its `wake` schedule. See [Client islands](/docs/regions/client-islands).
 - *Server island*: a component marked `render: 'deferred'`. The initial page ships a fallback, and the browser fetches fresh HTML from the server without shipping any client JavaScript. See [Server islands](/docs/regions/server-islands).
-- *Hole*: the placeholder slot a server island leaves in the page until its HTML arrives. "Server island" refers to the component; "hole" refers to the slot it fills. A page store caches each hole's HTML as its own resource. See [Holes are resources too](/docs/postrender/personal-parts#holes).
-- *Fallback* (`ogygiaFallback`): the snippet displayed by a server island until its HTML arrives, declared in the component's props. See [Show a fallback](/docs/regions/server-islands#fallback).
-- *On-demand hole*: a server island with `fetch: 'interaction'` that defers fetching until a visitor hovers, focuses, touches, or presses a key inside it. See [Load on demand](/docs/regions/server-islands#on-demand).
+- *Hole*: the placeholder slot a server island leaves in the page until its HTML arrives. "Server island" refers to the component; "hole" refers to the slot it fills. A page store caches each hole's HTML as its own resource. See [Holes are resources too](/docs/postrender/personal-parts#server-islands-holes-are-kept-too).
+- *Fallback* (`ogygiaFallback`): the snippet displayed by a server island until its HTML arrives, declared in the component's props. See [Show a fallback](/docs/regions/server-islands#fallbacks).
+- *On-demand hole*: a server island with `fetch: 'interaction'` that defers fetching until a visitor hovers, focuses, touches, or presses a key inside it. See [Load on demand](/docs/regions/server-islands#on-demand-loading).
 - *Lake*: static server-rendered HTML inside an island (`wake: 'none'`) that ships no client JavaScript even though its enclosing island hydrates. See [Lakes](/docs/regions/lakes).
-- *Live lake*: a lake marked `render: 'live'` that fetches updated HTML whenever its enclosing island remounts (distinct from a live region). See [Keep a lake fresh](/docs/regions/lakes#live).
+- *Live lake*: a lake marked `render: 'live'` that fetches updated HTML whenever its enclosing island remounts (distinct from a live region). See [Keep a lake fresh](/docs/regions/lakes#live-lakes).
 - *Held region*: a region represented as a value. Server code selects a component and props with `region()`, and the page renders it via `<Region of={…} />`. See [Held regions](/docs/regions/held-regions).
-- *Placeholder*: the snippet `<Region>` renders while an awaited held-region promise is still pending. See [Let the region own the wait](/docs/regions/held-regions#placeholder).
+- *Placeholder*: the snippet `<Region>` renders while an awaited held-region promise is still pending. See [Let the region own the wait](/docs/regions/held-regions#placeholders).
 - *Live region*: a held region pushed repeatedly as data changes, via `query.live` or a command response, morphing static HTML in place or updating a mounted island's props. See [Live regions](/docs/regions/live-regions).
-- *Boot island*: a headless island with no markup whose sole job is running an `$effect` on a `csr = false` page. See [Boot islands](/docs/regions/client-islands#boot-island).
+- *Boot island*: a headless island with no markup whose sole job is running an `$effect` on a `csr = false` page. See [Boot islands](/docs/regions/client-islands#boot-islands).
 - *Region snippet*: children or named snippets passed into an island; plain children freeze to static HTML while named snippets hydrate inside the island. See [Children and snippets](/docs/regions/snippets).
-- *Portable binding*: a marked component import that behaves like a normal Svelte component value, so you can pass it as a prop, store it in an array, or render it dynamically. See [Use the island like any component](/docs/regions/client-islands#binding).
+- *Portable binding*: a marked component import that behaves like a normal Svelte component value, so you can pass it as a prop, store it in an array, or render it dynamically. See [Use the island like any component](/docs/regions/client-islands#islands-as-values).
 
-## Marks and schedules {#marks}
+## Marks and schedules
 
 - *Schedule*: the trigger controlling when a region activates: `'load'`, `'idle'`, `'visible'`, `'interaction'`, or a media query. For client islands, it governs JavaScript hydration; for holes, it governs when HTML is fetched. See [Pick a schedule](/docs/regions/timing-nesting#schedules).
 - *`wake`*: the import attribute setting a client island's hydration schedule (`'none'` creates a lake; on a live lake, it sets the revalidation schedule).
 - *`render`*: specifies where HTML comes from: `'static'` (default, inline with the page), `'deferred'` (server island), or `'live'` (refreshing lake).
 - *`fetch`*: the loading schedule for a server island's HTML (server islands never use `wake`).
-- *`prefetch`*: warms a server island's HTML ahead of its `fetch` trigger so the swap completes without waiting on the network. See [Warm it before it swaps](/docs/regions/server-islands#prefetch).
-- *`keep`*: preserves a hydrated island's DOM and state across SPA navigations instead of remounting it. See [Keep an island alive](/docs/regions/client-islands#keep).
-- *`stitch`*: injects a server island into a stored page on serve, either at your origin server (`'serve'`) or at the CDN (`'edge'`, using Akamai ESI or a Cloudflare Worker). See [Personalization](/docs/postrender/personal-parts#stitch-edge).
+- *`prefetch`*: warms a server island's HTML ahead of its `fetch` trigger so the swap completes without waiting on the network. See [Warm it before it swaps](/docs/regions/server-islands#prefetching).
+- *`keep`*: preserves a hydrated island's DOM and state across SPA navigations instead of remounting it. See [Keep an island alive](/docs/regions/client-islands#persistence-across-navigations).
+- *`stitch`*: injects a server island into a stored page on serve, either at your origin server (`'serve'`) or at the CDN (`'edge'`, using Akamai ESI or a Cloudflare Worker). See [Personalization](/docs/postrender/personal-parts#edge-stitching).
 - *`preset`*: a reusable named bundle of region attributes and tuning options defined in `ogygia({ presets })`. See [presets](/docs/reference/api#ogygiavite-presets).
-- *`region: 'raw'`*: marks a component for use with `region()` when the compiler cannot statically see the call site, without baking in a schedule. See [Choose how the component is imported](/docs/regions/held-regions#marks).
+- *`region: 'raw'`*: marks a component for use with `region()` when the compiler cannot statically see the call site, without baking in a schedule. See [Choose how the component is imported](/docs/regions/held-regions#import-marks).
 - *Nesting rule*: the closest marked ancestor decides. An island inside an island hydrates with its parent; placing a lake between them lets the inner island wake on its own schedule. See [Nest regions](/docs/regions/timing-nesting#nesting).
-- *Hydration*: Svelte attaching client JavaScript to server-rendered HTML in place without re-rendering. If another script altered a sleeping island's DOM, ogygia restores the expected HTML before hydrating. See [When another script edits a sleeping island](/docs/regions/client-islands#when-another-script-edits-a-sleeping-island).
+- *Hydration*: Svelte attaching client JavaScript to server-rendered HTML in place without re-rendering. If another script altered a sleeping island's DOM, ogygia restores the expected HTML before hydrating. See [When another script edits a sleeping island](/docs/regions/client-islands#foreign-dom-edits).
 
-## Data and state {#data}
+## Data and state
 
 - *Boundary* (serialization boundary): the edge every value crosses when entering an island. Values are serialized into HTML and reconstructed in the browser, so plain data crosses as a copy. See [Serialization](/docs/data-state/boundary).
-- *Snapshot*: the serialized copy captured at render time when a value crosses into an island or snippet; later mutations on one side do not propagate to the other. See [What a snippet captures](/docs/regions/snippets#captures).
+- *Snapshot*: the serialized copy captured at render time when a value crosses into an island or snippet; later mutations on one side do not propagate to the other. See [What a snippet captures](/docs/regions/snippets#captured-values).
 - *Wired class*: a class declaring `static wire = import.meta.og.wire({ encode, decode })` so every island receiving an instance shares one live reactive object. See [Wired classes](/docs/macros/wire).
-- *Wire codec*: the `{ encode, decode }` pair (plus optional `id` and `merge`) defining how a wired class serializes and optionally persists across navigations. See [Write the codec](/docs/macros/wire#codec).
+- *Wire codec*: the `{ encode, decode }` pair (plus optional `id` and `merge`) defining how a wired class serializes and optionally persists across navigations. See [Write the codec](/docs/macros/wire#codecs).
 - *Factory store*: a custom Svelte store with extra methods reconstructed in islands from its factory function. `og_derived` creates a derived store that stays live across islands. See [Stores](/docs/data-state/boundary#stores).
 - *Module state*: top-level `$state` in a `.svelte.ts` file shared by every island that imports it in the browser. See [Share module state](/docs/data-state/state-context#module-state).
 - *Context bridge*: `createContext`, `setContext`, and `<Provide>` from `ogygia`, carrying context values across island boundaries via the page HTML. See [Reach a subtree with context](/docs/data-state/state-context#context).
-- *Page seed*: the compact inline script delivering `$app/state`'s `page` (or `$app/stores`'s `$page`) to islands, emitted only when an island reads it. See [What the page ships](/docs/data-state/page-data#seed).
+- *Page seed*: the compact inline script delivering `$app/state`'s `page` (or `$app/stores`'s `$page`) to islands, emitted only when an island reads it. See [What the page ships](/docs/data-state/page-data#page-seed).
 - *Data shaking* (`datashake()`): a build plugin that trims the page seed to only the `page.data` keys your islands actually read. See [Datashake](/docs/datashake/overview).
-- *Query seeding*: in production builds, embedding server-awaited remote query results in the HTML so islands hydrate without refetching. See [Why the island doesn't fetch twice](/docs/data-state/remote-functions#seeding).
+- *Query seeding*: in production builds, embedding server-awaited remote query results in the HTML so islands hydrate without refetching. See [Why the island doesn't fetch twice](/docs/data-state/remote-functions#query-why-the-island-doesnt-fetch-twice).
 - *Remote function*: SvelteKit's `query`, `command`, `form`, and `prerender` primitives, usable inside islands without changes. See [Remote functions](/docs/data-state/remote-functions).
-- *Form continuity*: automatic preservation of half-filled form inputs inside islands when navigating away and returning in the same tab. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).
+- *Form continuity*: automatic preservation of half-filled form inputs inside islands when navigating away and returning in the same tab. See [Half-filled forms](/docs/data-state/state-context#persistence-across-navigations-half-filled-forms).
 
-## The server side {#server}
+## The server side
 
 - *Region endpoint*: the server route handled by `ogygia.handle()` (default `/__ogygia__`) that renders holes, live lakes, and held regions on demand. See [Server islands](/docs/regions/server-islands).
-- *Signed URL*: a hole's endpoint URL signed with `OGYGIA_SECRET` at render time so clients can only request that exact component and props, expiring after `ttl` seconds. See [Limits and failures](/docs/regions/server-islands#limits).
+- *Signed URL*: a hole's endpoint URL signed with `OGYGIA_SECRET` at render time so clients can only request that exact component and props, expiring after `ttl` seconds. See [Limits and failures](/docs/regions/server-islands#limits-and-failures).
 - *`OGYGIA_SECRET`*: the shared secret key used to sign region URLs across all deployments. See [`OGYGIA_SECRET`](/docs/reference/api#ogygiavite-ogygia-secret).
 - *Renewal*: the mechanism allowing an expired hole URL on a cached page to re-sign itself when woken, for up to `maxPageAge`. See [maxPageAge](/docs/reference/api#ogygiavite-maxpageage).
-- *`requestEvent()`*: helper returning SvelteKit's `RequestEvent` inside any component during SSR. See [Read the visitor's request](/docs/regions/server-islands#request-event).
-- *`keepFallback()`*: signal called inside a server island to keep the existing fallback HTML and omit a replacement body. See [Keep the fallback](/docs/regions/server-islands#keep-fallback).
-- *PPR* (partial prerendering): a static prerendered page shell whose server islands render dynamically per visitor. See [Partial prerendering](/docs/app/spa-router#ppr).
+- *`requestEvent()`*: helper returning SvelteKit's `RequestEvent` inside any component during SSR. See [Read the visitor's request](/docs/regions/server-islands#request-data).
+- *`keepFallback()`*: signal called inside a server island to keep the existing fallback HTML and omit a replacement body. See [Keep the fallback](/docs/regions/server-islands#kept-fallbacks).
+- *PPR* (partial prerendering): a static prerendered page shell whose server islands render dynamically per visitor. See [Partial prerendering](/docs/app/spa-router#partial-prerendering-ppr).
 - *Postrender* (stored page): a server-rendered page cached once for all matching visitors at origin and CDN, served directly as pre-rendered HTML until it expires or is evicted. See [Postrender](/docs/postrender/overview).
 - *Rewrite*: a custom HTML post-processing pass (such as SSR for web components) whose DOM changes ogygia reconciles before hydration. See [Rewrite](/docs/rewrite/overview).
 - *Streamed page*: a server-router page that flushes chunks incrementally on a single HTTP response as they become ready. See [Streaming](/docs/router/streaming).
 
-## Caching and the request model {#request-model}
+## Caching and the request model
 
 - *Vary*: a request input that affects rendered output, such as a declared cookie (`cookie:locale`), header, visitor identity, browser ID, or feature flag. Core tracks every vary read during a render along with its value so caches serve the right variant. See [Request model](/docs/core/request-model#varies).
 - *Keyed vary*: a vary whose value can be recomputed from future requests (such as a cookie or flag variant), allowing caches to store one copy per value. All other varies are *per-visitor* and cannot be shared.
@@ -81,16 +81,16 @@ A reference of all terms used across the docs, organized by topic and linked to 
 - *Visitor*: the caller identity resolved once per request chain by your `visitor` hook (`sub` for an authenticated user, `bot` for crawlers). See [The visitor](/docs/core/request-model#the-visitor).
 - *Request chain*: an incoming request together with any downstream requests triggered on its behalf (such as federation forwards or anonymous public server islands), ensuring per-visitor decisions happen once at the entry point. See [Request chains](/docs/core/request-model#request-chains).
 - *`og-vid`*: the random browser ID cookie that core sets only when requested by a plugin and permitted by your `vid` consent hook. See [The browser id](/docs/core/request-model#the-browser-id).
-- *Persist*: a vary owner hook that emits `Set-Cookie` headers once per response while core assembles headers; any response setting a cookie becomes `private, no-store`. See [State at the answer](/docs/core/request-model#state-at-the-answer).
+- *Persist*: a vary owner hook that emits `Set-Cookie` headers once per response while core assembles headers; any response setting a cookie becomes `private, no-store`. See [State at the answer](/docs/core/request-model#cookies-an-owner-sets).
 - *Verdict*: the final caching headers core computes once per response from its read set, emitted cookies, page store grant, and edge proof. Plugins never write `cache-control` directly. See [Caching](/docs/core/caching).
 - *Grant*: the sharing policy a page store attaches to `facts.grant`, specifying max-age, stale-while-revalidate, tags, and edge headers. See [Grants](/docs/core/caching#grants).
-- *Edge proof*: cryptographic verification that an upstream edge computed the same cache key as origin, using an `og-key` header over an mTLS connection whose client certificate SHA-256 is pinned via `mtls({ pins })`. Only verified keyed responses are marked public. See [Edge proof](/docs/core/caching#edge-proof) and [The edge proof](/docs/postrender/edges#proof).
+- *Edge proof*: cryptographic verification that an upstream edge computed the same cache key as origin, using an `og-key` header over an mTLS connection whose client certificate SHA-256 is pinned via `mtls({ pins })`. Only verified keyed responses are marked public. See [Edge proof](/docs/core/caching#edge-proof) and [The edge proof](/docs/postrender/edges#edge-proof).
 - *`og-vary`*: the response header informing an edge which varies a page read and how to evaluate each one. See [Edge headers](/docs/core/caching#edge-headers).
 - *Page store*: `@ogygia/postrender`, passed to `ogygia.handle({ postrender })`, which caches complete pages keyed by vary values and exposes a vary store, grant, and edge adapter to core. See [Postrender](/docs/postrender/overview).
-- *Walk*: the decision-tree lookup used by both origin and edge halves to locate a cached page copy. Each node names the next vary read (such as a cookie or flag) and branches on the request's value until reaching a leaf or a cache miss. See [The walk](/docs/postrender/how-it-works#walk).
-- *Node*: a single branching step in a walk, naming a vary and how an edge evaluates it. Written once per build, nodes are the only metadata an edge learns from origin besides cached pages. See [The walk](/docs/postrender/how-it-works#walk).
-- *Leaf*: the cached response at the end of a walk, containing HTML bytes, shared headers, invalidation tags, freshness metadata, and the timestamp when its data was read. See [The walk](/docs/postrender/how-it-works#walk).
-- *Refusal*: a page store's decision not to cache a response, tagged with a reason code such as `per_visitor_vary` or `set_cookie` while still serving the response to the visitor. See [Refusal codes](/docs/postrender/what-gets-stored#refusals).
+- *Walk*: the decision-tree lookup used by both origin and edge halves to locate a cached page copy. Each node names the next vary read (such as a cookie or flag) and branches on the request's value until reaching a leaf or a cache miss. See [The walk](/docs/postrender/how-it-works#lookups).
+- *Node*: a single branching step in a walk, naming a vary and how an edge evaluates it. Written once per build, nodes are the only metadata an edge learns from origin besides cached pages. See [The walk](/docs/postrender/how-it-works#lookups).
+- *Leaf*: the cached response at the end of a walk, containing HTML bytes, shared headers, invalidation tags, freshness metadata, and the timestamp when its data was read. See [The walk](/docs/postrender/how-it-works#lookups).
+- *Refusal*: a page store's decision not to cache a response, tagged with a reason code such as `per_visitor_vary` or `set_cookie` while still serving the response to the visitor. See [Refusal codes](/docs/postrender/what-gets-stored#refusal-codes).
 - *Edge half*: the lightweight CDN function (Cloudflare Worker, Akamai EdgeWorker, or CloudFront Function) that walks page nodes, builds cache keys, serves hits, and forwards misses to origin. See [Edges](/docs/postrender/edges).
 - *Evict*: removing cached entries from a page store and purging them across every configured CDN by path, prefix, host, data source, tag, vary, build, or globally. See [Invalidation](/docs/postrender/invalidate).
 - *Vary store*: core's per-resource cache tree storing renders by vary combinations, preventing in-flight renders started before an eviction from overwriting fresher state. See [Vary store](/docs/core/vary-store).
@@ -104,23 +104,23 @@ A reference of all terms used across the docs, organized by topic and linked to 
 ## Navigation
 
 - *SPA router*: ogygia's default client-side router for `csr = false` pages, swapping DOM in place while preserving layout chrome. See [SPA router](/docs/app/spa-router).
-- *Soft refresh*: the behavior of `invalidateAll()`, re-fetching the current page to update `page.data` without swapping `<body>` or remounting islands. See [Refresh the page's data](/docs/app/spa-router#invalidate).
-- *Single-flight navigation*: batching all `load`-scheduled holes on a destination page into one request that streams responses out of order as each finishes. See [Fetch every hole in one request](/docs/app/spa-router#single-flight).
-- *Single-flight mutation*: returning a held region directly from a remote command so the region repaints from the mutation's response without a second round trip. See [Repaint after a command](/docs/regions/live-regions#repaint-after-command).
+- *Soft refresh*: the behavior of `invalidateAll()`, re-fetching the current page to update `page.data` without swapping `<body>` or remounting islands. See [Refresh the page's data](/docs/app/spa-router#invalidation).
+- *Single-flight navigation*: batching all `load`-scheduled holes on a destination page into one request that streams responses out of order as each finishes. See [Fetch every hole in one request](/docs/app/spa-router#single-flight-holes).
+- *Single-flight mutation*: returning a held region directly from a remote command so the region repaints from the mutation's response without a second round trip. See [Repaint after a command](/docs/regions/live-regions#command-repaints).
 - *Server delta*: an opt-in router mode where the server skips re-rendering islands the browser already has hydrated. See [Skip re-rendering what didn't change](/docs/app/spa-router#server-delta).
-- *`data-ogygia-keep`*: an HTML attribute preserving a DOM subtree and its live state across SPA navigations. See [What data-ogygia-keep means](/docs/regions/dom-ownership#keep).
+- *`data-ogygia-keep`*: an HTML attribute preserving a DOM subtree and its live state across SPA navigations. See [What data-ogygia-keep means](/docs/regions/dom-ownership#data-ogygia-keep).
 
-## Build and runtime {#build}
+## Build and runtime
 
 - *Runtime*: the lightweight client script booted on `csr = false` pages to wake regions without loading Svelte upfront (around 20 KB brotli for `load` islands, 25 KB with the SPA router). See [Performance](/docs/reference/performance).
-- *Feature-selected runtime*: build-time tree-shaking of the ogygia runtime so pages only ship runtime code for region features they actually use. See [What the runtime costs](/docs/reference/performance#runtime).
+- *Feature-selected runtime*: build-time tree-shaking of the ogygia runtime so pages only ship runtime code for region features they actually use. See [What the runtime costs](/docs/reference/performance#runtime-cost).
 - *Macro*: a compile-time `import.meta.og.*` call rewritten by Vite before runtime, such as `wire`, `$`, `bake`, or `image`. See [Macros](/docs/macros/overview).
 - *Barrel*: an index file that re-exports symbols from other modules; `barrels()` rewrites barrel imports directly to their source files. See [Barrels](/docs/barrels/overview).
 - *Plugin* (feature package): a companion package such as `@ogygia/flags` registered via its Vite plugin alongside `ogygia()`. See [Packages](/docs/start/packages).
 - *`ogygia.files`*: the `package.json` field declaring package files that should be compiled like application source. See [Packaging](/docs/reference/packaging).
 - *Message code*: the unique identifier attached to every ogygia error and warning, documented at `/e/<code>`. See [Constraints](/docs/reference/constraints).
 
-## Other packages {#packages}
+## Other packages
 
 - *Collection*: a typed set of content entries loaded from markdown, JSON, or a CMS using `content()`. See [Collections](/docs/content/collections).
 - *Entry*: a single collection item (`{ id, data, meta, body }`) whose `body` is a held region. See [Collections](/docs/content/collections).
@@ -135,8 +135,8 @@ A reference of all terms used across the docs, organized by topic and linked to 
 - *Assignment*: a dynamic flag member constructed per request from external data such as a CMS entry. See [Assignments](/docs/flags/traits#assignments).
 - *Trait*: a visitor attribute evaluated by targeting rules, sourced from a context adapter, header, or cookie. See [Traits](/docs/flags/traits).
 - *Flags adapter*: an integration connecting a flags instance to a flag provider, audience service, or analytics sink via `decide`, `context`, and `track` capabilities. See [Adapters](/docs/flags/adapters).
-- *Pure flag*: a deterministic flag evaluated solely from `og-vid` and the current timestamp so CDNs can evaluate it identically to origin. See [Pure flags](/docs/flags/caching#pure-flags).
-- *`og-a`*: the signed cookie persisting sticky variants that cannot be deterministically recomputed from a hash (such as third-party vendor assignments). See [og-a](/docs/flags/caching#og-a).
+- *Pure flag*: a deterministic flag evaluated solely from `og-vid` and the current timestamp so CDNs can evaluate it identically to origin. See [Pure flags](/docs/flags/caching#pure-flags-decided-at-an-edge).
+- *`og-a`*: the signed cookie persisting sticky variants that cannot be deterministically recomputed from a hash (such as third-party vendor assignments). See [og-a](/docs/flags/caching#og-a-stored-assignments).
 - *Exposure*: an analytics record emitted once per member per view to every `track` adapter when a visitor sees a flag variant. See [Views and exposures](/docs/flags/exposures).
 - *Federation*: rendering another team's app inside your pages as signed regions, where a *peer* is the remote app and a *fragment* is a page or widget it serves. See [Federation](/docs/federation/overview).
 - *Dock*: the in-page development toolbar inspecting each region's type, payload cost, and wake timing. See [Dock](/docs/devtools/dock/overview).

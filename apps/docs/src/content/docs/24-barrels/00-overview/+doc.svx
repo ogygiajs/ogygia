@@ -20,7 +20,7 @@ import Button from '/…/src/lib/components/Button.svelte';
 import { Icon } from '/…/src/lib/components/icon.ts';
 ```
 
-## Installation {#install}
+## Installation
 
 Install `@ogygia/barrels` and add `barrels()` next to `ogygia()`, before `sveltekit()`.
 
@@ -89,13 +89,13 @@ Individual bindings also stay on the barrel if they are declared directly inside
 
 At the end of each build leg, it logs a concise summary of what it rewrote ([Build report](/docs/barrels/report)). Devtools also uses the same analyzer to explain why an island still imports a barrel whole.
 
-## Integrations {#with-others}
+## Integrations
 
-- *[Devtools](/docs/devtools/overview).* The `island-barrel` finding flags any barrel an island still imports whole. When `barrels()` is enabled, the finding also explains why the pass skipped that barrel and how to resolve it ([Page findings](/docs/devtools/dock/page-findings#code)).
-- *[Client islands](/docs/regions/client-islands#named-and-barrel-imports).* Imports marked with region attributes stay as written; import the component directly from its leaf file if you want to bypass its barrel as well.
-- *[Performance](/docs/reference/performance#less-js).* Eliminating barrel imports is one of the primary ways to shrink client JavaScript.
+- *[Devtools](/docs/devtools/overview).* The `island-barrel` finding flags any barrel an island still imports whole. When `barrels()` is enabled, the finding also explains why the pass skipped that barrel and how to resolve it ([Page findings](/docs/devtools/dock/page-findings#code-and-files)).
+- *[Client islands](/docs/regions/client-islands#package-and-barrel-imports).* Imports marked with region attributes stay as written; import the component directly from its leaf file if you want to bypass its barrel as well.
+- *[Performance](/docs/reference/performance#less-javascript).* Eliminating barrel imports is one of the primary ways to shrink client JavaScript.
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |

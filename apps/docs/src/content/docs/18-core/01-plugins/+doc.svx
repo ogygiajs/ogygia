@@ -15,7 +15,7 @@ This API is internal and can change in any release. See [Core](/docs/core/overvi
 
 :::
 
-## `definePlugin` {#the-plugin-defineplugin}
+## `definePlugin`
 
 `definePlugin` is exported from `@ogygia/compiler/vite` and re-exported by `ogygia/vite`. A plugin package typically exposes a factory function from its `./vite` entry point so apps can pass options when registering it:
 

@@ -168,7 +168,7 @@ If a render takes longer than its own TTL, it is already expired before it can b
 
 ## Server islands
 
-Server islands configured with `maxAge` ([Caching](/docs/regions/server-islands#cache)) are stored in core's built-in in-memory `regions` store, capped at 64 MB of HTML and 500 entries with LRU eviction. Renders that read no varies store a single entry per render key; renders that read keyed varies (like listed cookies) store one entry per combination of values. If a server island reads an unkeyed per-visitor input (such as a per-visitor flag for an anonymous user), it renders solely for that request and is not cached.
+Server islands configured with `maxAge` ([Caching](/docs/regions/server-islands#caching)) are stored in core's built-in in-memory `regions` store, capped at 64 MB of HTML and 500 entries with LRU eviction. Renders that read no varies store a single entry per render key; renders that read keyed varies (like listed cookies) store one entry per combination of values. If a server island reads an unkeyed per-visitor input (such as a per-visitor flag for an anonymous user), it renders solely for that request and is not cached.
 
 ## Limits
 

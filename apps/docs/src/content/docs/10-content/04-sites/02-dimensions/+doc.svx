@@ -47,7 +47,7 @@ export const docs = site({
 | --- | --- | --- |
 | `values` | required | All allowed values, in the order they appear in the switcher. |
 | `default` | the first element of `values` | The value served at the bare URL without a prefix segment. |
-| `fallback` | `false` | When `true`, missing pages in non-default values render the default value's page instead of 404ing. See [Fall back](#fallback). |
+| `fallback` | `false` | When `true`, missing pages in non-default values render the default value's page instead of 404ing. See [Fall back](#fallbacks). |
 | `label` | the axis name, capitalized | Label shown in the switcher UI. |
 
 `dimensions()` validates your axes immediately: passing an empty `axes` object throws [`content_dimensions_no_axis`](/e/content_dimensions_no_axis), and specifying a `default` that is not in `values` throws [`content_axis_default_missing`](/e/content_axis_default_missing).
@@ -110,9 +110,9 @@ The default value of each axis is omitted from the URL, while non-default values
 
 Segments must appear in declaration order: `/docs/de/v1/routing` is parsed as German `v2` looking for a page named `v1/routing`. Writing out a default value explicitly is not recognized as a coordinate either, so `/docs/en/routing` looks for a page named `en/routing` and returns a 404. Because any leading segment matching a non-default axis value is interpreted as a coordinate, avoid giving pages slugs that begin with an axis value.
 
-Your route files do not need any changes. The same `[...slug]` catch-all route serves every coordinate, and [`docs.load` and `docs.entries`](/docs/content/sites/site#mount) extract the coordinate from the slug automatically.
+Your route files do not need any changes. The same `[...slug]` catch-all route serves every coordinate, and [`docs.load` and `docs.entries`](/docs/content/sites/site#routing) extract the coordinate from the slug automatically.
 
-## Fallbacks {#fallback}
+## Fallbacks
 
 Partial translations are normal on multilingual sites. On an axis with `fallback: true`, requesting a page that does not exist in a non-default value serves the default value's page at the requested URL instead of returning a 404. Every page therefore exists across every coordinate of that axis, and the switcher can always link directly to the corresponding page.
 
@@ -137,7 +137,7 @@ A fallback page behaves as a full member of the coordinate serving it: it appear
 <Doc {view} {eyebrow} />
 ```
 
-## Links stay in the reader's coordinate {#links}
+## Links stay in the reader's coordinate
 
 All links rendered by a page remain within the reader's current version and language. `related` links, "keep reading" cards, and bare prose links (`[Routing](routing)`) all resolve to `/docs/v1/routing` while viewing a `v1` page, even if `v1` and `v2` share a collection. A bare link that explicitly includes a coordinate prefix (`[v1 routing](v1/routing)`) navigates to that coordinate. Because the default coordinate has no prefix, link back to it from a non-default coordinate using a root-relative path (`/docs/routing`).
 
@@ -149,7 +149,7 @@ All links rendered by a page remain within the reader's current version and lang
 
 You rarely need to call `switcher()` directly. `docs.meta({ slug })` and the `meta(slug)` remote include it automatically, and `DocsShell` renders it using `<Switcher>` (a dropdown per axis that navigates on selection). `DocsShell` places a `version` axis beside the brand and all other axes alongside search and the theme toggle. On mobile, the navigation sheet displays the switchers and top `links` in a header bar above the nav tree (`.og-sheet-chrome`, with links inside `.og-sheet-links`).
 
-In your [shell layout](/docs/content/sites/shell#docs-shell), pass the current slug to the `meta` remote so the shell receives that coordinate's sidebar and switcher. To position a switcher manually, render it inside the [`tools` snippet](/docs/content/sites/shell#regions) and use `for` to select specific axes. Note that replacing `tools` replaces the default search box, switchers, theme toggle, and `actions`, so include any of those you want to keep:
+In your [shell layout](/docs/content/sites/shell#docs-shell), pass the current slug to the `meta` remote so the shell receives that coordinate's sidebar and switcher. To position a switcher manually, render it inside the [`tools` snippet](/docs/content/sites/shell#docs-shell-replace-or-remove-a-region) and use `for` to select specific axes. Note that replacing `tools` replaces the default search box, switchers, theme toggle, and `actions`, so include any of those you want to keep:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -185,7 +185,7 @@ In your [shell layout](/docs/content/sites/shell#docs-shell), pass the current s
 </DocsShell>
 ```
 
-## Cross-version behavior {#matrix}
+## Cross-version behavior
 
 Each site API handles coordinates according to its role:
 
@@ -195,13 +195,13 @@ Each site API handles coordinates according to its role:
 - *Search* indexes only the default coordinate, avoiding duplicate hits from fallback pages and ensuring every search result points to a canonical page.
 - *The sitemap and `llms.txt`* list only the default coordinate's pages, whereas *raw markdown* endpoints serve every coordinate.
 - *Sidebars* include fallback pages positioned alongside the page they follow in the default coordinate.
-- *Previous/next links, `related` links, "keep reading" cards, and bare prose links* stay within the current coordinate (see [above](#links)). If a `related` entry only exists in another coordinate, it is omitted and dev logs [`content_related_in_other_coordinate`](/e/content_related_in_other_coordinate).
+- *Previous/next links, `related` links, "keep reading" cards, and bare prose links* stay within the current coordinate (see [above](#links-stay-in-the-readers-coordinate)). If a `related` entry only exists in another coordinate, it is omitted and dev logs [`content_related_in_other_coordinate`](/e/content_related_in_other_coordinate).
 
 ## Sources
 
-`resolve` can return a collection, an array of [outline](/docs/content/sites/outline#spec) items, an `outline()` instance, or a promise resolving to any of them. It runs lazily the first time a coordinate is read and caches the result. If `resolve` throws, the failure is not cached so the next read can retry.
+`resolve` can return a collection, an array of [outline](/docs/content/sites/outline#manual-outline) items, an `outline()` instance, or a promise resolving to any of them. It runs lazily the first time a coordinate is read and caches the result. If `resolve` throws, the failure is not cached so the next read can retry.
 
-You can source each version however you like: local directories per version, or Git tags from a repository via the [`git` loader](/docs/content/macros/loaders#git) at build time without duplicating files into your repo. `git()` reads `.md` and `.svx` files plus `+meta.json` sidecars, and `page` and `meta` patterns filter them, so both plain `.md` repos and `+doc.svx` corpora (like older tags of this site) work out of the box. Here, `v1` is pulled from the `docs` directory at tag `v1.4.0`:
+You can source each version however you like: local directories per version, or Git tags from a repository via the [`git` loader](/docs/content/macros/loaders#git-sources) at build time without duplicating files into your repo. `git()` reads `.md` and `.svx` files plus `+meta.json` sidecars, and `page` and `meta` patterns filter them, so both plain `.md` repos and `+doc.svx` corpora (like older tags of this site) work out of the box. Here, `v1` is pulled from the `docs` directory at tag `v1.4.0`:
 
 ```ts title=src/lib/docs.server.ts
 import { content, dimensions, site } from '@ogygia/content';

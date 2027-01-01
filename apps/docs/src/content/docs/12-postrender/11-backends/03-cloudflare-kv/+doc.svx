@@ -20,7 +20,7 @@ export const store = postrender({
 
 Here, `env.PAGES` is a KV namespace binding on your Worker (exposed via `platform.env` when using `@sveltejs/adapter-cloudflare`).
 
-## Options {#options}
+## Options
 
 | Option | Meaning |
 | --- | --- |
@@ -28,7 +28,7 @@ Here, `env.PAGES` is a KV namespace binding on your Worker (exposed via `platfor
 | `now` | Custom clock in epoch milliseconds, intended for tests. |
 | `owner` | Scope that owns the backend's internal timers. |
 
-## Caps {#caps}
+## Caps
 
 These capabilities reflect the Workers KV platform limits assumed by the backend:
 
@@ -42,7 +42,7 @@ These capabilities reflect the Workers KV platform limits assumed by the backend
 | Writes per key | 1 per second (`KV_KEY_WRITES_PER_SEC`) |
 | Shortest expiry | 60 s (`KV_MIN_TTL_SEC`). Shorter entries are retained for 60 s in KV while the store's own `expires` check enforces the shorter TTL. |
 
-## What the caps mean for you {#effects}
+## What the caps mean for you
 
 - When two processes race to write the same key, both may succeed; at worst, this causes one redundant write of an identical page.
 - Refresh leases are held per process, so two processes can independently refresh the same stale page.

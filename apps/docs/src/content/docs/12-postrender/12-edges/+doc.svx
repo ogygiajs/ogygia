@@ -39,11 +39,11 @@ export const store = postrender({
 });
 ```
 
-Whenever `edges` is configured, `edgeOrigin` is required (even in dev); omitting it throws [`postrender_edge_origin_open`](/e/postrender_edge_origin_open). You also need a shared backend or a `bus` so evictions reach every server process ([Backends](/docs/postrender/stores#shared)).
+Whenever `edges` is configured, `edgeOrigin` is required (even in dev); omitting it throws [`postrender_edge_origin_open`](/e/postrender_edge_origin_open). You also need a shared backend or a `bus` so evictions reach every server process ([Backends](/docs/postrender/stores#one-process-or-many)).
 
 See each CDN's dedicated guide for its edge half and setup steps: [Cloudflare](/docs/postrender/cdns/cloudflare), [CloudFront](/docs/postrender/cdns/cloudfront), and [Akamai](/docs/postrender/cdns/akamai).
 
-## Edge proof {#proof}
+## Edge proof
 
 The edge half tells origin which variant it is requesting via an `og-key` header. Because an attacker could forge that header directly against origin and trick origin into making a response public under an arbitrary key, origin only trusts `og-key` on requests proven to come from your CDN.
 
@@ -68,7 +68,7 @@ No edge function, KV entry, or environment variable ever stores a shared secret;
 
 For local testing, `@ogygia/postrender/testing` exports `TEST_EDGE_CERT`; its pin is never valid in production.
 
-## The og-key header {#key}
+## The og-key header
 
 The edge half looks up cached pages using the URL combined with the `og-key` header. Origin, the test emulator, and every edge half construct and parse this key identically via helpers in `@ogygia/postrender/edge`. For example, here is the key for the home page in the `bold` arm of the `hero` flag:
 
@@ -89,7 +89,7 @@ On a cache miss, the edge forwards `og-key` to origin. Origin verifies two thing
 
 If you are building a custom edge half, `@ogygia/postrender/edge` exports `edgeKey`, `resourceKey`, `parseKey`, `boundKey`, `walk`, and `EGRESS`.
 
-## Stripped parameters {#strip}
+## Stripped parameters
 
 Because the page store refuses to cache requests with unlisted query parameters, ad tracking parameters like `utm_source` and `gclid` would prevent landing pages from ever being cached. Configure the edge half to strip them before lookup and forwarding:
 
@@ -103,15 +103,15 @@ Never strip a parameter that you also list in `vary.query`, or the edge would lo
 
 Parameter stripping happens exclusively at the edge. On Akamai, the EdgeWorker excludes stripped parameters from the cache key while still forwarding them to origin; origin skips caching that miss, and subsequent requests without tracking parameters populate the edge normally.
 
-## Configuration check {#check}
+## Configuration check
 
 A misconfigured CDN can accidentally serve one visitor's page to someone else, so each edge target inspects the CDN's live configuration before granting public cacheability. Its `check()` verifies that every route to origin runs the edge half, that origin connections present your pinned certificate, that the cache key includes `og-key`, and that logging captures every request without cookies.
 
 Until a target's check passes, pages remain cached at origin and private at that CDN ([`edge_unchecked`](/e/postrender_refused_edge_unchecked)). The check re-runs automatically every six hours (`CHECK_INTERVAL_MS`).
 
-Each [CDN page](#cdns) lists what `check()` verifies automatically and what cannot be checked via API. For everything else, [`store.probe()`](/docs/postrender/debug#probe) sends real requests through your CDN to verify end-to-end behavior.
+Each [CDN page](#cdn-capabilities) lists what `check()` verifies automatically and what cannot be checked via API. For everything else, [`store.probe()`](/docs/postrender/debug#probe) sends real requests through your CDN to verify end-to-end behavior.
 
-## CDN capabilities {#cdns}
+## CDN capabilities
 
 | | [Cloudflare](/docs/postrender/cdns/cloudflare) | [CloudFront](/docs/postrender/cdns/cloudfront) | [Akamai](/docs/postrender/cdns/akamai) |
 | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ Each [CDN page](#cdns) lists what `check()` verifies automatically and what cann
 
 A [Workers Cache target](/docs/postrender/cdns/workers-cache) is designed but not yet shipped.
 
-## Tags {#tags}
+## Tags
 
 Every cached CDN copy carries invalidation tags in the CDN's tag header so purges target the exact affected pages. All tags use a restricted alphabet accepted by every CDN (`[a-z0-9._~/-]`, up to 128 characters):
 
@@ -146,7 +146,7 @@ Every cached CDN copy carries invalidation tags in the CDN's tag header so purge
 
 Your effective tag budget is the smallest limit across all configured `edges`, and you can lower it further with `maxTags`. If a required tag exceeds the budget, the page is stored at origin only ([`tags_over_budget`](/e/postrender_refused_tags_over_budget)). If optional tags exceed the budget, they are dropped from the bottom of the table upward, and the copy's edge lifetime is capped at `cutTtl` (60 seconds) so copies unreachable by a source purge expire quickly.
 
-## Other CDNs {#define-edge}
+## Other CDNs
 
 To integrate another CDN, build a target object and pass it to `defineEdge(target)`, which validates its capabilities and returns it. A target implements `{ name, caps, grant, purge, check?, publish?, list? }`:
 
@@ -162,4 +162,4 @@ To integrate another CDN, build a target object and pass it to `defineEdge(targe
 
 If a CDN cannot read node data at request time, set `nodes: 'none'`. It will still cache pages that read no varies under `l.<resource>`, while pages that vary remain private at that CDN.
 
-Validate any custom edge half with [`edgeConformance()`](/docs/postrender/testing#edge) from `@ogygia/postrender/testing`.
+Validate any custom edge half with [`edgeConformance()`](/docs/postrender/testing#edge-conformance) from `@ogygia/postrender/testing`.

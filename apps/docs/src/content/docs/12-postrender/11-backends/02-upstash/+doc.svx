@@ -20,7 +20,7 @@ export const store = postrender({
 
 Under the hood, it executes the exact same Lua scripts as [`valkey()`](/docs/postrender/backends/valkey), issuing one HTTPS request per command.
 
-## Options {#options}
+## Options
 
 | Option | Meaning |
 | --- | --- |
@@ -33,7 +33,7 @@ Under the hood, it executes the exact same Lua scripts as [`valkey()`](/docs/pos
 
 A single-region Upstash database is shared across processes with atomic conditional writes and immediate read-after-write visibility.
 
-## Global databases {#global}
+## Global databases
 
 A global database replicates reads across regions. Because cross-region script atomicity has not been verified, setting `global` causes the backend to disable `atomicCompare` and declare eventual consistency with the `lagMs` you provide. Upstash does not publish a hard upper bound on replication lag, so measure `lagMs` in your own deployment.
 
@@ -42,4 +42,4 @@ Without atomic compare, two concurrent renders may both write to the store; at w
 ## Limits
 
 - The default `maxValueBytes` of 1 MB reflects the free plan's request limit. Paid plan limits have not been verified yet, so set `maxValueBytes` explicitly to match your plan. Pages exceeding this limit are refused with [`too_large`](/e/postrender_refused_too_large).
-- Error responses (`{ error }` with a 4xx or 5xx status) throw an `UpstashError` carrying its HTTP `status`, and are handled like any other backend failure ([When the backend fails](/docs/postrender/stores#failures)).
+- Error responses (`{ error }` with a 4xx or 5xx status) throw an `UpstashError` carrying its HTTP `status`, and are handled like any other backend failure ([When the backend fails](/docs/postrender/stores#when-the-backend-fails)).

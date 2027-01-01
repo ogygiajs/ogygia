@@ -66,11 +66,11 @@ export default defineConfig({
 
 The plugin reads SvelteKit's paths from `sveltekit()`. If `sveltekit()` is missing from the plugin list, the build stops with [`image_no_kit`](/e/image_no_kit).
 
-### Add the types and the server handle {#types}
+### Add the types and the server handle
 
 `import.meta.og.image` is a compile-time macro, so the build rewrites each call and there is nothing to import at runtime. Its TypeScript definitions live in `@ogygia/image/types`; reference them alongside ogygia's own types.
 
-The image endpoint runs inside ogygia's server handle, which must be exported from `hooks.server.ts`. Every ogygia app already has this in place ([Add the server handle](/docs/start/install#add-the-server-handle)). Without it, the first `<Img>` that renders on the server fails with [`image_no_server`](/e/image_no_server).
+The image endpoint runs inside ogygia's server handle, which must be exported from `hooks.server.ts`. Every ogygia app already has this in place ([Add the server handle](/docs/start/install#server-handle)). Without it, the first `<Img>` that renders on the server fails with [`image_no_server`](/e/image_no_server).
 
 ```ts title=src/ogygia.d.ts
 /// <reference types="ogygia/types" />
@@ -83,7 +83,7 @@ import * as ogygia from 'ogygia/server';
 export const handle = ogygia.handle();
 ```
 
-### Where sharp must be listed {#sharp}
+### Where sharp must be listed
 
 `sharp` is a peer dependency: your app installs it directly so you control its version and its native binary matches your target platform. Both the build and the dev server use `sharp` to inspect images, so it must be installed and listed in your app's `package.json`. Otherwise the build or dev server stops with [`image_sharp_missing`](/e/image_sharp_missing).
 
@@ -94,7 +94,7 @@ Which section of `package.json` it belongs in depends on where your images are e
 
 On a live server, `sharp` is only loaded by the image endpoint on the first image request. See [Deployment](/docs/image/deploy) for host-specific details.
 
-## How it works {#how}
+## How it works
 
 During the build, each image is read once. The plugin records its dimensions, generates a 16-pixel-wide blur placeholder, and hashes the file bytes to produce the source ID. That bundle of metadata is the *descriptor*: plain data that a page passes to `<Img>`. No output variants are encoded yet.
 
@@ -120,7 +120,7 @@ When a page renders, `<Img>` computes every variant the layout needs (each with 
 
 Every generated filename starts with the source ID. Changing the source image produces a new ID and new URLs, so every generated file can be cached forever. See [Image files](/docs/image/files) for the full breakdown of URL signing, storage, static build output, cache headers, and limits.
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
@@ -137,7 +137,7 @@ Every generated filename starts with the source ID. Changing the source image pr
 | [`@ogygia/image`](/docs/image/api/image) | Generated API reference for `<Img>`, `getImage()`, `isImage()`, `remoteImage()`, and exported types. |
 | [`@ogygia/image/vite`](/docs/image/api/vite) | Generated API reference for `image()` and the encoders. |
 
-## Integrations {#with-others}
+## Integrations
 
 - *[@ogygia/content](/docs/content/overview).* When both plugins are enabled, local images in markdown render through `<Img>` and frontmatter image paths automatically become descriptors. See [Markdown images](/docs/image/markdown).
 - *[SPA router](/docs/app/spa-router).* Setting `morph` on two images of the same source assigns them a matching view transition name, so a thumbnail glides into the post's hero during navigation.

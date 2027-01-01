@@ -23,7 +23,7 @@ Every diagnostic ogygia emits starts with `[ogygia]` and ends with a link to `ht
 
 When a diagnostic can originate on either side, the row notes it explicitly. Rules without a message code describe the observed behavior instead, including cases that fail silently.
 
-## App setup {#setup}
+## App setup
 
 These constraints are validated when Vite loads your config. See [Installation](/docs/start/install) and [Packages](/docs/start/packages) for the setup they guard.
 
@@ -44,9 +44,9 @@ These constraints are validated when Vite loads your config. See [Installation](
 | `hooks.server.ts` must export `ogygia.handle()`, directly or inside `sequence()`. | browser warning, [`region_fetch_failed`](/e/region_fetch_failed): the region endpoint returns SvelteKit's 404 and regions stay on their fallback. | Add `export const handle = ogygia.handle()`. |
 | Returning regions across the wire (from remote functions or server loads) requires `transport` in `src/hooks.ts`. | SvelteKit fails to serialize the region. | Export `export const transport = ogygia.transport` ([Add the transport hook](/docs/start/install)). |
 
-## Import marks {#marks}
+## Import marks
 
-Because the build analyzes marks statically from source code, they must sit on static component imports. See [Regions](/docs/regions/overview#rules-that-apply-to-every-kind) for details.
+Because the build analyzes marks statically from source code, they must sit on static component imports. See [Regions](/docs/regions/overview#rules) for details.
 
 | Rule | If you break it | Fix |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Since dynamic imports cannot carry region attributes, gate a static marked impor
 {#if open}<Chart />{/if}
 ```
 
-## Props {#crossing}
+## Props
 
 Because every island hydrates as its own root, props are serialized into HTML and reconstructed in the browser. See [Serialization](/docs/data-state/boundary) for the complete compatibility table.
 
@@ -94,7 +94,7 @@ Because every island hydrates as its own root, props are serialized into HTML an
 | Values validated via `import.meta.og.$(value)` must be serializable. | browser or server error at the call site, [`boundary_refused`](/e/boundary_refused) | Fix the value at the property path reported in the error. |
 | Do not mutate props inside an island. | dev warning, [`prop_mutation`](/e/prop_mutation); changes do not propagate outward. | Copy the prop into local `$state` and mutate that instead. |
 | Snippets crossing into islands cannot reference `$$props` or `$$restProps`. | build error, [`snippet_reads_dollar_props`](/e/snippet_reads_dollar_props) | Extract needed fields into host variables first. |
-| `$store` reads inside crossing snippets capture a static snapshot. | build warning, [`snippet_store_snapshot`](/e/snippet_store_snapshot) ([`snippet_store_unverified`](/e/snippet_store_unverified) if undeclared in the host) | Read the store outside the snippet, or share a [wired class](/docs/data-state/state-context#sharing-state). |
+| `$store` reads inside crossing snippets capture a static snapshot. | build warning, [`snippet_store_snapshot`](/e/snippet_store_snapshot) ([`snippet_store_unverified`](/e/snippet_store_unverified) if undeclared in the host) | Read the store outside the snippet, or share a [wired class](/docs/data-state/state-context#shared-objects). |
 | Crossing snippets should not reference a host-declared store object directly. | build warning, [`snippet_captures_store`](/e/snippet_captures_store) | Read it with `$` inside the snippet, or pass the store as a prop. |
 | Wire codecs must be `static wire = import.meta.og.wire({ encode, decode })` on a named, exported class compiled by the app. | build error, [`macro_wire_misuse`](/e/macro_wire_misuse), [`wire_class_anonymous`](/e/wire_class_anonymous); server error, [`transportable_unregistered`](/e/transportable_unregistered) | See [Wired classes](/docs/macros/wire). |
 | Islands receiving a wired instance must be able to load its class module. | browser error, [`transportable_class_missing`](/e/transportable_class_missing) | Import the class as a runtime value inside the island. |
@@ -121,15 +121,15 @@ Because islands split Svelte's component tree into separate roots, ogygia bridge
 | Server islands cannot read the host page's context. | No error code; they render in isolation with no host context. | Read context inside a `wake` island nested within the server island. |
 | Call `getContext` during component initialization, not inside event handlers. | Standard Svelte runtime error. | Capture the context reference during setup. |
 
-## csr = false pages {#csr-false}
+## csr = false pages
 
 On `csr = false` pages, SvelteKit's client runtime never boots: layouts and pages run strictly on the server, while only your islands run in the browser. See [Introduction](/docs/start/overview).
 
 | Rule | If you break it | Fix |
 | --- | --- | --- |
-| Place client-side logic inside an island. | No error code; `onMount`, `$effect`, and event listeners in pages or layouts never execute. | Move the code into an island, or use a [boot island](/docs/regions/client-islands#boot-island) for headless browser logic. |
-| Inline `<script>` tags in markup run only on initial full loads. | No error code; SPA router swaps do not re-execute them. | Use an island or listen to `og:page-load` (see [Run code on every navigation](/docs/app/spa-router#lifecycle)). |
-| `script()` takes exactly one body key (`run`, `json`, `ld`, `importmap`, or `speculation`), a function for `run`, valid JSON data, `imports` only with `type: 'module'`, and no `import()` inside `run`. | server error, [`script_one_kind`](/e/script_one_kind), [`script_run_not_function`](/e/script_run_not_function), [`script_not_json`](/e/script_not_json), [`script_imports_need_module`](/e/script_imports_need_module), [`script_import_not_url`](/e/script_import_not_url), [`script_run_rewritten`](/e/script_run_rewritten), [`script_bad_attribute`](/e/script_bad_attribute) | See [Pre-paint scripts](/docs/reference/api#ogygia-pre-hydration-scripts). |
+| Place client-side logic inside an island. | No error code; `onMount`, `$effect`, and event listeners in pages or layouts never execute. | Move the code into an island, or use a [boot island](/docs/regions/client-islands#boot-islands) for headless browser logic. |
+| Inline `<script>` tags in markup run only on initial full loads. | No error code; SPA router swaps do not re-execute them. | Use an island or listen to `og:page-load` (see [Run code on every navigation](/docs/app/spa-router#lifecycle-events)). |
+| `script()` takes exactly one body key (`run`, `json`, `ld`, `importmap`, or `speculation`), a function for `run`, valid JSON data, `imports` only with `type: 'module'`, and no `import()` inside `run`. | server error, [`script_one_kind`](/e/script_one_kind), [`script_run_not_function`](/e/script_run_not_function), [`script_not_json`](/e/script_not_json), [`script_imports_need_module`](/e/script_imports_need_module), [`script_import_not_url`](/e/script_import_not_url), [`script_run_rewritten`](/e/script_run_rewritten), [`script_bad_attribute`](/e/script_bad_attribute) | See [Pre-paint scripts](/docs/reference/api#ogygia-run-code-before-the-first-paint-with-script). |
 | Islands navigate via `goto` from `ogygia/app` to same-origin `http(s)` URLs. | browser error, [`goto_not_http`](/e/goto_not_http), [`goto_cross_origin`](/e/goto_cross_origin) | Pass `{ external: true }` for external origins, and use plain `<a>` links for `mailto:`. |
 | SvelteKit's `pushState`, `replaceState`, and `disableScrollHandling` are no-ops under the SPA router. | browser warning, [`shallow_routing_unsupported`](/e/shallow_routing_unsupported), [`scroll_handling_noop`](/e/scroll_handling_noop) | Use `goto()` and store state in the URL. |
 | `keep` requires the SPA router. | dev warning, [`keep_without_router`](/e/keep_without_router) | Remove `router: false`, or remove `keep`. |
@@ -137,14 +137,14 @@ On `csr = false` pages, SvelteKit's client runtime never boots: layouts and page
 | Do not mutate an island's HTML before wake or post-process it outside `rewrite()`. | dev warning, [`island_healed`](/e/island_healed); browser warning, [`hydration_discarded`](/e/hydration_discarded) | Leave `<ogygia-region>` untouched, and use [`rewrite()`](/docs/rewrite/overview) instead of `transformPageChunk`. |
 | Third-party widgets inside an island must not inject nodes where Svelte hydrates. | dev warning, [`ownership_conflict`](/e/ownership_conflict) | See [DOM ownership](/docs/regions/dom-ownership). |
 | On `csr = true` pages, islands behave as plain components. | dev warning, [`island_on_kit_page`](/e/island_on_kit_page); `wake` is ignored. | Place the island inside a lake, or set `csr = false` on the route ([Keep app-like routes on Kit](/docs/start/install#kit-pages)). |
-| Elements inserted by the router or region updates cannot use closed declarative shadow roots. | dev warning, [`closed_shadow_root_lost`](/e/closed_shadow_root_lost); cloned elements lose their shadow root. | Use `shadowrootmode="open"`, or attach the shadow root in JS. See [Web components](/docs/app/web-components#closed-root). |
+| Elements inserted by the router or region updates cannot use closed declarative shadow roots. | dev warning, [`closed_shadow_root_lost`](/e/closed_shadow_root_lost); cloned elements lose their shadow root. | Use `shadowrootmode="open"`, or attach the shadow root in JS. See [Web components](/docs/app/web-components#pitfalls-a-closed-shadow-root-is-lost-on-a-copied-element). |
 | Streamed promises from `load` must settle promptly. | dev warning, [`page_promise_pending`](/e/page_promise_pending) after 10 seconds while the response stays open. | Add a timeout to the underlying async work. See [Stream a slow value](/docs/data-state/page-data#streaming). |
-| A `preference()` default must be listed in its `values`. | server or browser error at the `preference()` call, [`preference_default_invalid`](/e/preference_default_invalid) | Choose a default present in `values`. See [`preference()`](/docs/reference/api#ogygia-preference). |
+| A `preference()` default must be listed in its `values`. | server or browser error at the `preference()` call, [`preference_default_invalid`](/e/preference_default_invalid) | Choose a default present in `values`. See [`preference()`](/docs/reference/api#ogygia-save-a-visitors-choice-with-preference). |
 | Lakes on `csr = true` pages must have server HTML to adopt. | dev warning, [`lake_mounted_without_html`](/e/lake_mounted_without_html); renders empty. | Keep the lake in a persistent layout, or serve the route with `csr = false`. |
 
-## Server islands and held regions {#holes}
+## Server islands and held regions
 
-Server islands and held regions fetch their HTML from a signed endpoint. See [Server islands](/docs/regions/server-islands#limits) and [Held regions](/docs/regions/held-regions) for complete details.
+Server islands and held regions fetch their HTML from a signed endpoint. See [Server islands](/docs/regions/server-islands#limits-and-failures) and [Held regions](/docs/regions/held-regions) for complete details.
 
 | Rule | If you break it | Fix |
 | --- | --- | --- |
@@ -158,9 +158,9 @@ Server islands and held regions fetch their HTML from a signed endpoint. See [Se
 | Passing a promise to `<Region of>` requires a `placeholder` snippet. | dev warning, [`region_promise_no_placeholder`](/e/region_promise_no_placeholder); renders nothing until resolved. | Add `{#snippet placeholder()}`. |
 | `render: 'live'` lakes must sit inside an island. | dev warning, [`live_region_no_host`](/e/live_region_no_host); never refreshes. | Wrap the lake inside a `wake: 'load'` island. |
 | Custom server handles before `ogygia.handle()` must allow `/__ogygia__` through. | browser warning, [`region_answer_redirected`](/e/region_answer_redirected); stays on fallback. | Exempt the region endpoint path in your middleware. |
-| `render: 'live'` lakes cannot take children, `bind:`, event attributes, or function props. | build error, [`region_import_invalid`](/e/region_import_invalid) | Pass plain data props and place markup inside the component. See [Lakes](/docs/regions/lakes#live). |
+| `render: 'live'` lakes cannot take children, `bind:`, event attributes, or function props. | build error, [`region_import_invalid`](/e/region_import_invalid) | Pass plain data props and place markup inside the component. See [Lakes](/docs/regions/lakes#live-lakes). |
 | `render: 'live'` lake props must serialize within the 8192-character URL limit. | server warning, [`live_props_not_serializable`](/e/live_props_not_serializable); renders initially but never refreshes. | Pass an ID and query the record on the server. |
-| Server islands and live regions can only read `page.data` keys returned by server `load` functions. | dev warning, [`outside_page_data_key`](/e/outside_page_data_key); key evaluates to `undefined`. | Return the key from a server load or pass it as a prop. See [Regions rendered outside the page](/docs/data-state/page-data#outside). |
+| Server islands and live regions can only read `page.data` keys returned by server `load` functions. | dev warning, [`outside_page_data_key`](/e/outside_page_data_key); key evaluates to `undefined`. | Return the key from a server load or pass it as a prop. See [Regions rendered outside the page](/docs/data-state/page-data#regions-outside-the-page). |
 | Server islands or server-router pages using `<style lang="scss">` require `sass` or `sass-embedded`. | build warning, [`sass_missing`](/e/sass_missing); raw SCSS ships uncompiled. | Install `sass-embedded` or `sass`. |
 | Server island renders must not throw unhandled errors. | server warning, [`region_render_failed`](/e/region_render_failed); endpoint responds `500` and the hole keeps its fallback. | Handle errors inside the component or fix the underlying exception. |
 | Server island renders should complete within 10 seconds. | server warning, [`region_render_abandoned`](/e/region_render_abandoned) | Add timeouts to slow upstream requests. |
@@ -189,7 +189,7 @@ Because `import.meta.og.*` calls are evaluated at compile time, their arguments 
 | `import.meta.og.store(factory)` expects one factory that returns a store on every code path. | build error, [`macro_store_misuse`](/e/macro_store_misuse); build warning, [`macro_store_returns_non_store`](/e/macro_store_returns_non_store). Declared in `ogygia/types` ([Types](/docs/macros/overview#types)). | Pass a single inline factory returning a store on every branch. |
 | `import.meta.og.bake(fn)` expects one inline, self-contained function returning devalue-serializable data. | build error, [`macro_bake_arity`](/e/macro_bake_arity), [`macro_bake_not_function`](/e/macro_bake_not_function), [`macro_bake_eval_failed`](/e/macro_bake_eval_failed), [`macro_bake_not_serializable`](/e/macro_bake_not_serializable) | See [Rules](/docs/bake/functions#rules). |
 
-## Packaging {#packages}
+## Packaging
 
 Files inside installed packages are compiled like app source only when explicitly declared. See [Packaging](/docs/reference/packaging) for details.
 
@@ -199,11 +199,11 @@ Files inside installed packages are compiled like app source only when explicitl
 | Package `.svelte` files containing marked imports must also be listed. | Compiled too late after runtime features are chosen: build warning, [`runtime_marks_late`](/e/runtime_marks_late), or build error, [`server_features_late`](/e/server_features_late). | Add them to `ogygia.files`. |
 | `ogygia.files` must be an array of strings staying within the package directory. | build error, [`package_files_not_array`](/e/package_files_not_array), [`package_files_escapes`](/e/package_files_escapes) | Provide package-relative paths or globs. |
 | Every path in `ogygia.files` must exist. | build warning, [`package_files_missing`](/e/package_files_missing); missing entries are skipped. | Fix or remove the stale path. |
-| Libraries must never bundle `ogygia`. | App receives a duplicate copy unable to resolve build-time virtual modules. | Mark `ogygia` external ([If your package imports ogygia](/docs/reference/packaging#imports-ogygia)). |
+| Libraries must never bundle `ogygia`. | App receives a duplicate copy unable to resolve build-time virtual modules. | Mark `ogygia` external ([If your package imports ogygia](/docs/reference/packaging#importing-ogygia)). |
 
 ## Production
 
-See [Set the production variables](/docs/start/install#production) for the production configuration behind these checks.
+See [Set the production variables](/docs/start/install#environment-variables) for the production configuration behind these checks.
 
 | Rule | If you break it | Fix |
 | --- | --- | --- |
@@ -224,18 +224,18 @@ Companion packages validate their own wiring. The most frequent checks are liste
 | --- | --- | --- |
 | A `rewrite()` server handle requires `rewrite()` from `@ogygia/rewrite/vite` and must run before `ogygia.handle()`. | server error on every request, [`rewrite_plugin_missing`](/e/rewrite_plugin_missing), [`rewrite_after_ogygia`](/e/rewrite_after_ogygia) | See [Rewrite](/docs/rewrite/overview). |
 | HTML post-processing uses `rewrite()`, not `handle({ transform })`. | server error, [`handle_transform_moved`](/e/handle_transform_moved) | Use `sequence(rewrite({ page: transform }), ogygia.handle())`. |
-| Wire your page store into `ogygia.handle({ postrender })` before calling `evict`, `warm`, or `explain`. | server error, [`postrender_not_wired`](/e/postrender_not_wired) | See [Getting started](/docs/postrender/getting-started#wire-it). |
+| Wire your page store into `ogygia.handle({ postrender })` before calling `evict`, `warm`, or `explain`. | server error, [`postrender_not_wired`](/e/postrender_not_wired) | See [Getting started](/docs/postrender/getting-started#handle-setup). |
 | Plugin keys in a route's `export const config` (such as `postrender`) must be static literals (`true`, `false`, numbers, strings, `null`, or literal objects/arrays of those). | build error, [`kit_config_not_literal`](/e/kit_config_not_literal) | Write literal values directly rather than variables, function calls, or spreads. |
-| Register a flags instance's `owner` in `ogygia.handle({ vary: { owners } })`. | server error in dev, server warning in production: [`flags_not_wired`](/e/flags_not_wired). | See [Installation](/docs/flags/overview#install). |
+| Register a flags instance's `owner` in `ogygia.handle({ vary: { owners } })`. | server error in dev, server warning in production: [`flags_not_wired`](/e/flags_not_wired). | See [Installation](/docs/flags/overview#installation). |
 | Keep content collections in server-only modules (`.server.ts`, `src/lib/server/`, `.remote.ts`). | build warning, [`content_collection_not_server_only`](/e/content_collection_not_server_only), [`content_leaked_to_client`](/e/content_leaked_to_client) | See [Collections](/docs/content/collections). |
 | Call `import.meta.og.loader.*` in a script module, not inside a Svelte component. | build warning, [`content_loader_in_component`](/e/content_loader_in_component) | Define collections in a `.server.ts` file. |
 | `federate()` exposing pages or widgets must configure a public key for each peer. | server warning, [`federation_open_without_keys`](/e/federation_open_without_keys); unverified requests receive `401`. | Configure peer keys, or pass `open: true` if an upstream gateway authenticates callers. See [Fail closed](/docs/federation/setup#fail-closed). |
 | Exclude the devtools dock from production builds. | build warning, [`devtools_on_in_build`](/e/devtools_on_in_build) | Only include `devtools()` when `mode !== 'production'`. |
 
-## Dev vs production {#dev-vs-prod}
+## Dev vs production
 
 Because a few behaviors differ between `vite dev` and a production build, always test critical flows against `vite build` and `vite preview`:
 
-- *Query seeding.* Production builds embed server-awaited query results in the HTML so islands read them without refetching; in dev, islands refetch on wake ([Why the island doesn't fetch twice](/docs/data-state/remote-functions#seeding)).
+- *Query seeding.* Production builds embed server-awaited query results in the HTML so islands read them without refetching; in dev, islands refetch on wake ([Why the island doesn't fetch twice](/docs/data-state/remote-functions#query-why-the-island-doesnt-fetch-twice)).
 - *Dev-only checks.* All dev warnings listed above (including [`prop_mutation`](/e/prop_mutation)) run exclusively in dev mode and stay silent in production.
 - *Internal invariant checks.* ogygia also validates internal invariants in dev and in builds run with `OGYGIA_RULES=1`. If you ever encounter a message code starting with `rule_`, please report it along with a reproduction.

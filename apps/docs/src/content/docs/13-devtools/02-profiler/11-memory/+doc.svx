@@ -33,7 +33,7 @@ export function menu_for(locale: string): Menu {
 }
 ```
 
-## Allocators {#memory}
+## Allocators
 
 Displays the top object allocators across the recording, RSS memory over the window, and every GC pause observed. When garbage collection makes up a noticeable share of busy time, this table pinpoints who generated the garbage.
 
@@ -41,23 +41,23 @@ Allocations are grouped by *component* whenever possible, charging each allocati
 
 Related findings: `gc-heavy` (GC exceeds 15% of busy time and 5 ms per render), `gc-pause` (a single pause exceeds 20 ms), `loop-stall` (event loop p99 delay exceeds 50 ms), and `mem-growth` (RSS grew by more than 50 MB during the recording with no retained-memory explanation; profile again to see if growth repeats).
 
-## GC attribution {#who-caused-the-gc}
+## GC attribution
 
 Page profiles tie individual GC pauses directly back to the allocations that triggered them. The recorder runs V8's sampling allocation profiler throughout the window while retaining already-collected objects in the sample stream, so a single read at the end captures every allocation by call stack, not just survivors. Allocators are ranked by attributed pause time in proportion to their share of total allocated bytes, and built-ins like `replace` or `structuredClone` roll up to the calling line in your code alongside the enclosing component.
 
 Each GC pause lists its timestamp, kind (minor scavenge for young generation vs. major mark-sweep for old generation), bytes allocated since the prior pause, and what the CPU was executing at that moment, with red ticks plotted on the timeline. `gc-cause` flags the top allocator when GC took at least 5 ms and that line drove at least 3 ms and 15% of it, noting whether the heap actually grew (retention) or stayed flat (pure churn).
 
-The allocation profile is read only once at the very end because intermediate reads trigger their own major GC pauses. The profiler's own allocations are subtracted proportionally from every pause. Pass `gc=0` on a [page profile](/docs/devtools/profiler/recording#page-parameters) or set `heap: false` in [options](/docs/devtools/profiler/configuration#options) to skip GC attribution.
+The allocation profile is read only once at the very end because intermediate reads trigger their own major GC pauses. The profiler's own allocations are subtracted proportionally from every pause. Pass `gc=0` on a [page profile](/docs/devtools/profiler/recording#page-profiles-page-profile-parameters) or set `heap: false` in [options](/docs/devtools/profiler/configuration#options) to skip GC attribution.
 
-## Heap growth {#when-the-heap-grew}
+## Heap growth
 
 While allocators show *who* allocated across the entire recording, heap growth shows *when*. During a full window, the recorder polls V8's used heap size every 20 ms (a microsecond-level stat read) and plots it across the timeline alongside GC bars and the explained render.
 
 The sharpest growth bursts are called out alongside the function running at the time (for example, "+29 MB in 20 ms while `toVM` ran"). Because timers only fire when the event loop yields, each polling gap spans between awaits, and the widest gap is also reported as the longest synchronous stretch observed. If a GC occurred inside an interval, the reported growth is marked as a lower bound. `alloc-burst` notes any single stretch responsible for at least 30% of a 20 MB+ heap increase. In JSON reports, this appears under `alloc`.
 
-## Retained memory {#memory-kept-after-every-render}
+## Retained memory
 
-After timed runs complete, the profiler renders the page once more under a live-objects sampler and forces a full garbage collection. Any allocation that survives was created during that warm render (after normal caches were already populated) and stayed reachable: per-request memory growth. The retained-memory card pinpoints the allocating lines, rolls library allocations up to your calling line, and projects an out-of-memory countdown ("the heap (4.1 GB, 1.1 GB used) is full after about 43 more requests"). `retained-per-render` warns at 5 MB or more per render, and at 8 MB or more it jumps to the top of [First fixes](/docs/devtools/profiler/reading-reports#start-here).
+After timed runs complete, the profiler renders the page once more under a live-objects sampler and forces a full garbage collection. Any allocation that survives was created during that warm render (after normal caches were already populated) and stayed reachable: per-request memory growth. The retained-memory card pinpoints the allocating lines, rolls library allocations up to your calling line, and projects an out-of-memory countdown ("the heap (4.1 GB, 1.1 GB used) is full after about 43 more requests"). `retained-per-render` warns at 5 MB or more per render, and at 8 MB or more it jumps to the top of [First fixes](/docs/devtools/profiler/reading-reports#first-fixes).
 
 *Distinguishing a leak from a bounded cache.* When retained memory is detected and budget allows, the profiler runs up to six additional renders with a forced GC after each. A genuine leak grows linearly every render ("confirmed … about 71 MB a render, and kept climbing"), whereas a bounded cache plateaus once full. By comparing live-object samples halfway through and at the end, the profiler confirms a leak when retained bytes double and clears a bounded cache when they level off; ambiguous curves or runs with fewer than five checks receive no verdict (confirming a leak requires six renders so a 4-entry cache isn't mistaken for a leak).
 
@@ -67,14 +67,14 @@ If most retained bytes originate inside a third-party library you called, the ca
 
 *AWS Lambda countdown.* On AWS Lambda (including Amplify SSR), the countdown uses `AWS_LAMBDA_FUNCTION_MEMORY_SIZE` instead of the V8 heap limit because Lambda terminates the container at that ceiling ("the function's memory (1 GB, 384 MB in use now) runs out after about 10 more requests on one instance"), failing that request and forcing a cold start on the next.
 
-## Leftover allocations {#what-a-render-leaves-behind}
+## Leftover allocations
 
 The full table backing the retained-memory card, listing every line whose allocations survived the forced GC along with your calling line, enclosing component, and bytes retained per render. Look to the owner holding references to those objects, most often a module-level map, cache, or registry. In JSON reports, this lives under `retained`.
 
-## Heap pressure {#a-heap-earlier-requests-filled}
+## Heap pressure
 
 A route that leaks memory per render doesn't just risk OOM crashes; it also slows down every subsequent request because a larger live heap makes every GC cycle and allocation slower. Individual runs inside a single profile may appear flat while consecutive profiles on the same server climb steeply (for example, 720 ms on a fresh server, then 1,020 ms, then 1,310 ms on identical code).
 
-`heap-filled-before` warns when a page profile started with 256 MB or more of live heap containing at least six renders' worth of what the route retains (8 MB or more per render). Fix the leak, and in the meantime only compare profiles taken on freshly restarted servers. A [line-by-line comparison](/docs/devtools/profiler/compare#compare-two-reports-line-by-line) between two such reports automatically warns that run order skewed the numbers.
+`heap-filled-before` warns when a page profile started with 256 MB or more of live heap containing at least six renders' worth of what the route retains (8 MB or more per render). Fix the leak, and in the meantime only compare profiles taken on freshly restarted servers. A [line-by-line comparison](/docs/devtools/profiler/compare#line-by-line-comparison) between two such reports automatically warns that run order skewed the numbers.
 
 To protect live servers when memory is tight, page profiles refuse to start above 75% heap utilization, halt further runs at 85%, and skip extra diagnostic renders past 70% (`heap-near-limit`; see [Limits](/docs/devtools/profiler/recording#limits)).

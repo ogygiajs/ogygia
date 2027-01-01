@@ -26,7 +26,7 @@ What varies across environments is which process generates the file and what URL
 <assets or base>/_app/immutable/og/<id>-<w>x<h>[-q<quality>][-p<position>][-s][-o<ops>].<ext>
 ```
 
-## Signed URLs {#endpoint}
+## Signed URLs
 
 On a live server and in dev, every variant URL is signed using the same app secret that signs ogygia regions: `handle({ secret })` or `OGYGIA_SECRET` ([`OGYGIA_SECRET`](/docs/reference/api#ogygiavite-ogygia-secret)). That prevents anyone from asking the endpoint for arbitrary dimensions or formats that no page actually emitted. A tampered or unsigned URL returns `403` with `x-ogygia-deny: sig` and the fingerprint of the key used to verify it (`x-ogygia-key`), leaving the blur placeholder visible on the page.
 
@@ -44,13 +44,13 @@ GET /__ogygia__/i/Hq3…/Xk2jQ81mZaPq0Lw7-640x360/_app/immutable/assets/hero.Bx1
      cache-control: public, max-age=31536000, immutable
 ```
 
-### The same source, or a 404 {#source-changed}
+### The same source, or a 404
 
 Every variant filename starts with the source ID, which is a hash of the original file's bytes. Replacing an image produces a new ID and new URLs, allowing CDNs to cache old variants indefinitely without collisions.
 
 Before encoding, the dev server, build, or live endpoint verifies that the original file on disk still matches the source ID in the URL. If an already-open page requests an outdated variant after you edit `hero.jpg`, the endpoint returns `404` with [`image_source_changed`](/e/image_source_changed) instead of serving new pixels under the old immutable URL. Reloading the page picks up the new URLs. On a live server, a hand-crafted or stale descriptor whose `id` and `src` disagree receives the same `404`, so always create descriptors through the macro.
 
-### Where the endpoint keeps files {#store}
+### Where the endpoint keeps files
 
 The endpoint encodes each variant once on first request, writes it to disk, and serves it with `cache-control: public, max-age=31536000, immutable`. Concurrent requests for the same variant share a single encode.
 
@@ -61,17 +61,17 @@ When either store exceeds its size budget, the least recently used files are evi
 
 If writing to disk fails (such as a full or read-only temp directory), the server still returns the encoded image, logs [`image_store_write_failed`](/e/image_store_write_failed) once, and falls back to an in-memory LRU cache of up to 64 MB until disk writes succeed again.
 
-### How many files are made at once {#limits}
+### How many files are made at once
 
 Encoding concurrency defaults to half the machine's CPU cores, clamped between 1 and 4 (or 4 when using Cloudflare's Images binding). On a live server, up to 64 additional requests can wait in the queue for up to 30 seconds each. Beyond that limit, requests receive `503` with `retry-after: 5` and [`image_busy`](/e/image_busy) (uncached), leaving the placeholder visible until the next load. `remoteImage()` fetches use a separate queue with the same shape and up to 16 concurrent fetches. Builds and dev servers queue all requests without dropping them, since each page only requests a variant once.
 
-To keep early visitors from waiting on cold encodes, [warm](#warm) the presets used on dynamic pages or place a CDN in front of your server so each variant is only requested once.
+To keep early visitors from waiting on cold encodes, [warm](#warming-with-warm) the presets used on dynamic pages or place a CDN in front of your server so each variant is only requested once.
 
 If encoding fails, the endpoint returns `500` with [`image_settle_failed`](/e/image_settle_failed) and the page keeps its placeholder. If the server cannot load its encoder, it returns `500` with [`image_no_encoder`](/e/image_no_encoder). All error responses (`403`, `404`, `405`, `500`, and `503`) include `cache-control: no-store` so caches never retain failures.
 
-## Build output {#built}
+## Build output
 
-Variants for prerendered pages and [warmed presets](#warm) are encoded during the build and written as static files under SvelteKit's `_app/immutable/og/` directory (served from `paths.assets` if configured, otherwise `paths.base`). Every adapter and static host serves `_app/immutable/` with long-lived immutable cache headers.
+Variants for prerendered pages and [warmed presets](#warming-with-warm) are encoded during the build and written as static files under SvelteKit's `_app/immutable/og/` directory (served from `paths.assets` if configured, otherwise `paths.base`). Every adapter and static host serves `_app/immutable/` with long-lived immutable cache headers.
 
 Static filenames contain only the recipe (source content hash, dimensions, crop, quality, and operations) with no signature, so they require no `OGYGIA_SECRET`. Identical images produce identical filenames across builds, deploys only upload changed variants, and HTML cached externally (in CDNs or feed readers) stays valid across deploys.
 
@@ -91,15 +91,15 @@ Static filenames contain only the recipe (source content hash, dimensions, crop,
 />
 ```
 
-### Image URLs on a prerendered page {#mark}
+### Image URLs on a prerendered page
 
 During prerendering, every generated image URL is prefixed with a temporary build marker (`//<random>.ogygia.invalid`). Without that marker, SvelteKit's crawler would try to fetch files under `_app/` before they exist and fail with `404` before any hook runs. Once all variants are written, the build strips the marker from every prerendered output file.
 
-Because of this, always use URLs directly as returned by `<Img>` or `getImage()`, or resolve them with `new URL(src, page.url)` and a real `kit.prerender.origin` ([Make a URL absolute](/docs/image/urls#absolute)). Transforming a prerendered URL in other ways (such as escaping it or URL-encoding it inside a query parameter) prevents the build from recognizing the marker and fails the build with [`image_mark_left`](/e/image_mark_left). Note that a prerendered redirect targeting an image URL can also leave the marker in SvelteKit's redirect manifest ([#2240](https://github.com/ogygiajs/ogygia/issues/2240)).
+Because of this, always use URLs directly as returned by `<Img>` or `getImage()`, or resolve them with `new URL(src, page.url)` and a real `kit.prerender.origin` ([Make a URL absolute](/docs/image/urls#usage)). Transforming a prerendered URL in other ways (such as escaping it or URL-encoding it inside a query parameter) prevents the build from recognizing the marker and fails the build with [`image_mark_left`](/e/image_mark_left). Note that a prerendered redirect targeting an image URL can also leave the marker in SvelteKit's redirect manifest ([#2240](https://github.com/ogygiajs/ogygia/issues/2240)).
 
-Under `vite build --watch` on SvelteKit 3, incremental rebuilds run prerendering directly from Kit's watcher after Vite plugin hooks finish, so rebuilt pages can only reference variants generated by a previous full build. If a rebuilt page introduces a new variant, the rebuild stops with [`image_watch_rebuild`](/e/image_watch_rebuild): run a fresh `vite build` or warm the image. See [Build bookkeeping messages](/docs/image/options#build-notes) for other watch-mode diagnostics.
+Under `vite build --watch` on SvelteKit 3, incremental rebuilds run prerendering directly from Kit's watcher after Vite plugin hooks finish, so rebuilt pages can only reference variants generated by a previous full build. If a rebuilt page introduces a new variant, the rebuild stops with [`image_watch_rebuild`](/e/image_watch_rebuild): run a fresh `vite build` or warm the image. See [Build bookkeeping messages](/docs/image/options#message-codes-build-bookkeeping) for other watch-mode diagnostics.
 
-## Warming with `warm` {#warm}
+## Warming with `warm`
 
 Prerendered pages automatically get all their variants built ahead of time, whereas dynamic pages encode variants on the first request. Use `warm` to pre-generate specific presets during the build for dynamic pages too.
 
@@ -108,7 +108,7 @@ Pass a preset name or an array of preset names to `import.meta.og.image()`. The 
 - *Overriding file-affecting props* (such as `<Img of={hero} preset="cover" width={300}>`, or changing `layout`, size, crop, or `art`) requires different variants, which fall back to the live image endpoint. Props that do not change the generated files (`sizes`, `priority`, `placeholder`, and `morph`) continue using the warmed static files.
 - *Referencing an unknown preset* in `warm` fails the build with [`image_warm_unknown`](/e/image_warm_unknown).
 - *In dev*, all variants are still served through the dev image endpoint whether warmed or not.
-- *On edge runtimes* or with encoders that cannot run certain crops or operations at runtime, warmed variants are built with `sharp` during the build so they work in production, although dev still rejects them ([Why dev refuses more than production](/docs/image/deploy#dev)).
+- *On edge runtimes* or with encoders that cannot run certain crops or operations at runtime, warmed variants are built with `sharp` during the build so they work in production, although dev still rejects them ([Why dev refuses more than production](/docs/image/deploy#encoder-support-why-dev-refuses-more-than-production)).
 
 ```ts title=src/lib/images.ts
 export const hero = import.meta.og.image('./images/hero.jpg', {
@@ -119,7 +119,7 @@ export const team = import.meta.og.image('./images/team.jpg', {
 });
 ```
 
-## Cache headers {#headers}
+## Cache headers
 
 ogygia does not generate custom header config files. Because static build variants live under SvelteKit's `_app/immutable/`, each adapter automatically serves them with immutable cache headers. The table below summarizes what each adapter sends, including how it handles missing files under `_app/immutable/` (which matters during rolling deploys):
 
@@ -133,7 +133,7 @@ ogygia does not generate custom header config files. Because static build varian
 
 Variants generated by the live image endpoint always return `public, max-age=31536000, immutable` on every adapter.
 
-### Give a static host the rule {#static-headers}
+### Give a static host the rule
 
 When deploying with `adapter-static`, configure the immutable cache rule on your host. For Cloudflare Pages and Netlify, place it in `static/_headers` (copied to the build root by the adapter). For Vercel, add the equivalent rule to `vercel.json`. GitHub Pages does not support custom headers and sends `max-age=600`, which is still safe because filenames are content-addressed.
 
@@ -158,7 +158,7 @@ When deploying with `adapter-static`, configure the immutable cache rule on your
 }
 ```
 
-### A 404 kept for a year on adapter-cloudflare {#cloudflare-404}
+### A 404 kept for a year on adapter-cloudflare
 
 On `adapter-cloudflare`, a missing path under `_app/immutable/` returns `404` with the one-year immutable cache header, because SvelteKit's Worker delegates `_app/immutable/*` directly to static assets and the `_headers` rule applies to `404` responses as well. A browser can then cache that `404` for a year.
 

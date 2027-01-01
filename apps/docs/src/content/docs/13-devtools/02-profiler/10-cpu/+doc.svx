@@ -20,7 +20,7 @@ In page profiles, both metrics sum across all timed runs, while the *per call* c
 
 An interactive treemap sizing every tile by its *self* time, so the biggest tile is immediately your top CPU hotspot. Click any tile to zoom in, use the breadcrumb bar to zoom back out, and hover any tile for its file path and cost. Because tiles reflect self time rather than total time, wrapper components like `_layout` and `Root` stay tiny while actual CPU burners stand out.
 
-## Components {#components-self-vs-total}
+## Components
 
 A page's root component naturally has high total time and low self time because it wraps the entire document. Use the sort order that matches your question:
 
@@ -36,7 +36,7 @@ Each row's bar draws self time (bright) inside total time (dim), showing at a gl
 
 To avoid misclassifying PascalCase classes (`IntersectionObserver`, custom `Error` subclasses) as Svelte components in compiled bundles, a bundled function only counts as a component when its call subtree reaches Svelte's SSR internals; everything else is classified as *app code*.
 
-## Render counts {#renders-and-per-call}
+## Render counts
 
 Often a component is expensive not because one render is slow, but because it renders hundreds of times. A *`×N`* badge beside a component name shows how many times it rendered per page render, measured via an extra pass with V8 inlining disabled. `HeavyRow ×800` tells you immediately that you are looking at 800 lightweight renders rather than one heavy component. Rows without a badge rendered once.
 

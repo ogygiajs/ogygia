@@ -44,16 +44,16 @@ test('the cart island hydrates once', async ({ page }) => {
 });
 ```
 
-## Availability {#where}
+## Availability
 
 The event stream is compiled in whenever the dock is enabled (`devtools()` with `dock` left at its default `true`). If you set `dock: false` or omit the plugin entirely, all event calls fold out of the build and none of the APIs below receive events.
 
 - *On the dev server*, every page emits both browser and server events.
-- *In a build*, every visitor's browser buffers client-side events in memory without transmitting them anywhere. Server events are only embedded in pages served to browsers that [enabled the devtools](/docs/devtools/dock/overview#build) before the page loaded.
+- *In a build*, every visitor's browser buffers client-side events in memory without transmitting them anywhere. Server events are only embedded in pages served to browsers that [enabled the devtools](/docs/devtools/dock/overview#builds) before the page loaded.
 
 Server events arrive embedded in the document inside a `<script type="application/ogygia-devtools">` tag written by `ogygia.handle()`. The client runtime reads that tag on boot and merges those events into the stream, so an app without `ogygia.handle()` will only see browser events.
 
-## Window hook {#window}
+## Window hook
 
 The runtime exposes the stream on `window.__ogygia_devtools`, allowing test runners and external scripts to inspect events without importing anything:
 
@@ -63,11 +63,11 @@ The runtime exposes the stream on `window.__ogygia_devtools`, allowing test runn
 | `events()` | Returns a copy of all buffered events, oldest first. |
 | `on(fn)` | Subscribes `fn` to future events and returns an unsubscribe function. |
 | `clear()` | Clears the event buffer (useful between steps in a test). |
-| `trace()` | Serializes the current buffer as a [trace](#trace). |
+| `trace()` | Serializes the current buffer as a [trace](#traces). |
 
 The Playwright example at the top polls `events()`. If you'd rather wait directly for an event instead of polling, subscribe via `on` inside `page.evaluate` and resolve a promise when your target event arrives. For common assertions, [@ogygia/testing](/docs/testing/overview) is usually simpler, since it wraps these measurements into ready-made matchers.
 
-## Sinks {#sink}
+## Sinks
 
 A sink is a callback that receives every event as it is emitted. You can register one from any client-side code, such as a `wake: 'load'` island. The helpers are exported from `@ogygia/devtools` (re-exported unchanged from ogygia's core) as well as from `ogygia/events` if you prefer not to import `@ogygia/devtools` in application code; the example below works identically with either import.
 
@@ -127,7 +127,7 @@ Mount it as a [client island](/docs/regions/client-islands) with `wake: 'load'` 
 - *`DEVTOOLS`* is `true` when the stream is compiled in. Guarding your setup with `if (!DEVTOOLS)` lets bundlers dead-code-eliminate your telemetry when the plugin is omitted.
 - A sink that throws will not disrupt other sinks or the page; its exception is forwarded to the global error handler (`reportError`) so your error monitoring still captures it.
 
-## Traces {#trace}
+## Traces
 
 `to_trace()` packages the buffer into a portable envelope: `{ kind: 'ogygia-devtools-trace', version, events }`. Checking `kind` and `version` lets consumers validate a trace before loading it. The dock's *trace* button copies this exact payload.
 
@@ -155,7 +155,7 @@ export function load_trace(text: string): number {
 }
 ```
 
-## Configuration {#configure}
+## Configuration
 
 By default, the ring buffer retains the newest 4,096 events. You can adjust stream behavior at runtime with `configure()`:
 
@@ -165,11 +165,11 @@ By default, the ring buffer retains the newest 4,096 events. You can adjust stre
 
 Call `clear()` to empty the buffer.
 
-## Built-in sinks {#ready-made}
+## Built-in sinks
 
 `@ogygia/devtools` ships three ready-to-use sinks:
 
-- *`install_window_sink()`* publishes `window.__ogygia_devtools` (the [window hook](#window) above). The runtime installs this automatically whenever the stream is active, so you rarely need to call it directly. Returns the hook object, or `undefined` outside a browser.
+- *`install_window_sink()`* publishes `window.__ogygia_devtools` (the [window hook](#window-hook) above). The runtime installs this automatically whenever the stream is active, so you rarely need to call it directly. Returns the hook object, or `undefined` outside a browser.
 - *`install_postmessage_sink(target)`* forwards each event to a worker, `MessagePort`, or window as `{ __ogygia_devtools: event }`, returning an unsubscribe function.
 - *`install_console_sink(filter?)`* logs events via `console.debug` as `[ogygia:dt] <domain>.<name>`, optionally filtered by a predicate function, and returns an unsubscribe function.
 
@@ -181,7 +181,7 @@ export const stop_logging = install_console_sink(
 );
 ```
 
-## Event envelope {#envelope}
+## Event envelope
 
 Every event has a `domain`, a dotted `name`, its event-specific fields, and four metadata fields stamped by the stream:
 
@@ -194,7 +194,7 @@ Every event has a `domain`, a dotted `name`, its event-specific fields, and four
 
 To keep payloads small and safe, events record byte sizes rather than raw data (`propsBytes`, never the props themselves). An island's `fp` matches the `data-og-fp` attribute on its `<ogygia-region>`, and `entry` is its module URL. Because holes and lakes do not have fingerprints, server events emit `fp: ''` and client events omit `fp` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)); match those regions by `entry` instead. TypeScript narrows each event's payload automatically when you switch on `event.name`.
 
-## Event reference {#events}
+## Event reference
 
 *Server* events, emitted during SSR:
 
@@ -204,7 +204,7 @@ To keep payloads small and safe, events record byte sizes rather than raw data (
 | `server.capability.minted` | A server island's capability token was signed. | `id` (the hole's entry), `ttl` (seconds) |
 | `server.delta.skip` | The server skipped a region the browser already holds. | `fp` |
 | `server.seed.injected` | Page data or the remote query cache was written into the HTML. | `kind` (`page`, `remote`), `bytes` |
-| `server.postrender` | [postrender](/docs/postrender/overview) performed a cache operation on a page. | `op` (`lookup`, `walk`, `node`, `hit`, `stale`, `stored`, `refused`, `evicted`, `purged`, `published`, `edge-key`), `url`, `resource`, `walk`, `fresh`, `tags`, `bytes`, `code` (for `refused`: the [refusal code](/docs/postrender/what-gets-stored#refusals)) |
+| `server.postrender` | [postrender](/docs/postrender/overview) performed a cache operation on a page. | `op` (`lookup`, `walk`, `node`, `hit`, `stale`, `stored`, `refused`, `evicted`, `purged`, `published`, `edge-key`), `url`, `resource`, `walk`, `fresh`, `tags`, `bytes`, `code` (for `refused`: the [refusal code](/docs/postrender/what-gets-stored#refusal-codes)) |
 
 *Runtime* events, emitted in the browser:
 

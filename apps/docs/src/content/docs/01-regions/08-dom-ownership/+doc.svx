@@ -32,9 +32,9 @@ This becomes important whenever you place a third-party widget (like a web compo
 | *Lake* | `wake: 'none'` content | Keeps the server's HTML, lifting it out of the way while the island hydrates |
 | *Slot* | Children passed between an island's tags, rendered in place and adopted by the island | Never repairs it; Svelte adopts it as-is |
 
-You do not need to mark static markup by hand. The compiler automatically detects `{@html}`, `bind:innerHTML`, and custom elements with static children, stamping them in the server HTML with `data-og-opaque`. To see how ogygia restores the markup owned by Svelte's walk, read [Client islands](/docs/regions/client-islands#when-another-script-edits-a-sleeping-island).
+You do not need to mark static markup by hand. The compiler automatically detects `{@html}`, `bind:innerHTML`, and custom elements with static children, stamping them in the server HTML with `data-og-opaque`. To see how ogygia restores the markup owned by Svelte's walk, read [Client islands](/docs/regions/client-islands#foreign-dom-edits).
 
-## Third-party widgets {#placing}
+## Third-party widgets
 
 Any widget that rewrites its own children needs to live somewhere Svelte will not walk during hydration. You have three options:
 
@@ -87,8 +87,8 @@ Rather than hiding this, ogygia surfaces it immediately. In development, you wil
 <x-rating value={stars}><span>loading</span></x-rating>
 ```
 
-## data-ogygia-keep {#keep}
+## data-ogygia-keep
 
-On a regular element, `data-ogygia-keep` tells ogygia that *the live DOM owns this subtree*. Before waking, on hole responses, on live updates, and across navigations, ogygia matches the element and preserves it untouched. When using the SPA router, the same attribute carries layout chrome across navigations; see [Keep layout chrome](/docs/app/spa-router#keep).
+On a regular element, `data-ogygia-keep` tells ogygia that *the live DOM owns this subtree*. Before waking, on hole responses, on live updates, and across navigations, ogygia matches the element and preserves it untouched. When using the SPA router, the same attribute carries layout chrome across navigations; see [Keep layout chrome](/docs/app/spa-router#persistent-layout).
 
-The `keep` import attribute on an island is related, but distinct: it preserves an island across navigations while Svelte still owns its DOM, meaning it is still repaired and hydrated like any other island. See [Client islands](/docs/regions/client-islands#keep).
+The `keep` import attribute on an island is related, but distinct: it preserves an island across navigations while Svelte still owns its DOM, meaning it is still repaired and hydrated like any other island. See [Client islands](/docs/regions/client-islands#persistence-across-navigations).

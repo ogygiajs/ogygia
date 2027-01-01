@@ -61,20 +61,20 @@ Your page component reads the action's return value through its `form` prop. Bec
 </form>
 ```
 
-## Post lifecycle {#post}
+## Post lifecycle
 
 1. The browser submits the form. Because the [SPA router](/docs/app/spa-router) does not intercept form posts, this triggers a standard full-page POST.
-2. The router resolves the matching action (see [Named actions](#named)) and runs it.
+2. The router resolves the matching action (see [Named actions](#named-actions)) and runs it.
 3. Every load on the page's branch runs afterward so the page renders with fresh data.
 4. The page renders with `form` set to the action's return value.
 
-Note that [late regions](/docs/router/streaming#after-post) on that page do not stream after a `POST`.
+Note that [late regions](/docs/router/streaming#late-regions-after-a-form-post) on that page do not stream after a `POST`.
 
 Because the browser renders the response at the form's URL, refreshing the page would resubmit the form. Whenever an action mutates state, finish with `redirect(303, …)` so the browser performs a clean `GET` for the next page.
 
 Islands on the page can also read the action result from `page.form` in `$app/state` without passing it down as a prop. See [Page data](/docs/data-state/page-data).
 
-## Return values {#returns}
+## Return values
 
 | The action | The response |
 | --- | --- |
@@ -87,7 +87,7 @@ Islands on the page can also read the action result from `page.form` in `$app/st
 
 Just like in SvelteKit, `fail()` must be returned rather than thrown. Throwing `fail()` is not treated as a form failure; instead, the request responds with its payload as JSON.
 
-## Named actions {#named}
+## Named actions
 
 A single page can expose multiple actions. The `default` action handles posts to the page's base URL, while named actions follow SvelteKit's `?/name` query convention, using `action="?/logout"` on a `<form>` or `formaction="?/delete"` on a `<button>`.
 
@@ -147,7 +147,7 @@ export const router = routes({
 
 In the account example above, `App['/account']['form']` resolves to `{ renamed: string } | null`.
 
-To define an action outside the route table, validate it with `satisfies Action<'/pattern'>`, which types `c.params` while preserving the return type ([why `satisfies` instead of an annotation](/docs/router/types#helpers)). You can also wrap functions with `action(fn)` or `action('/pattern', fn)` similarly to `load()`, though actions are never memoized and run once per submission.
+To define an action outside the route table, validate it with `satisfies Action<'/pattern'>`, which types `c.params` while preserving the return type ([why `satisfies` instead of an annotation](/docs/router/types#helpers-outside-the-table)). You can also wrap functions with `action(fn)` or `action('/pattern', fn)` similarly to `load()`, though actions are never memoized and run once per submission.
 
 ```ts title=src/lib/server/save-post.ts
 import { fail, type Action } from '@ogygia/router';
@@ -165,13 +165,13 @@ export const savePost = (async (c) => {
 
 Router actions do not support built-in schemas for form data; like SvelteKit actions, they parse `FormData` manually. For schema-validated, typed form submissions, use a [remote `form()` or `command()`](/docs/data-state/remote-functions).
 
-## Progressive enhancement {#enhance}
+## Progressive enhancement
 
 `use:enhance` from `$app/forms` does not work on router pages. It submits via `fetch` expecting SvelteKit's JSON action response and delegates updates to SvelteKit's client runtime, whereas router actions return full rendered HTML pages and SvelteKit's client is not loaded.
 
 To submit a form without leaving the page, place it inside an [island](/docs/regions/client-islands) and use a [remote `form()`](/docs/data-state/remote-functions#forms). It handles its own request, displays results in place, and refreshes the page's data afterward. Meanwhile, a plain `<form method="POST">` wired to a page action continues working with zero JavaScript.
 
-Any input values a visitor types into islands are automatically restored if they navigate away and come back, with no extra configuration. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).
+Any input values a visitor types into islands are automatically restored if they navigate away and come back, with no extra configuration. See [Half-filled forms](/docs/data-state/state-context#persistence-across-navigations-half-filled-forms).
 
 ## CSRF
 

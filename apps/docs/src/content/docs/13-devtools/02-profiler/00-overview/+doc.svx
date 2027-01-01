@@ -41,7 +41,7 @@ Because Svelte compiles each component to a function *named after its file*, CPU
 
 It also pairs server data with real browser telemetry. When you browse your app while logged in to the profiler, a lightweight script reports what your browser measured (web vitals, per-island hydration, layout shifts, and main-thread CPU), placing server and browser on a single unified timeline.
 
-## Installation {#install}
+## Installation
 
 The profiler ships inside `@ogygia/devtools`:
 
@@ -84,7 +84,7 @@ Where the profiler runs determines both access control and measurement fidelity:
 | Where | Access | Numbers |
 | --- | --- | --- |
 | `vite dev` | Open at `/__profiler` with no login to anyone who can reach the dev server. The `x-profile` header profiles any request regardless of its value. Do not expose `vite dev --host` on untrusted networks. | Include Vite's module loading and on-the-fly transforms (noted by the `dev-mode` finding). Page assets are not weighed. Ideal for locating hot lines. |
-| `vite build --mode staging` + `vite preview` | Follows build rules: no one can log in or record until you configure a secret of at least 16 bytes, after which `/__profiler` requires [login](/docs/devtools/profiler/production#in-production). Without a secret it returns a plain 404; a shorter secret falls through to your app ([Secret](/docs/devtools/profiler/production#secret)). | Realistic: runs your compiled production code, weighs shipped JS/CSS, and uses build source maps. |
+| `vite build --mode staging` + `vite preview` | Follows build rules: no one can log in or record until you configure a secret of at least 16 bytes, after which `/__profiler` requires [login](/docs/devtools/profiler/production#login). Without a secret it returns a plain 404; a shorter secret falls through to your app ([Secret](/docs/devtools/profiler/production#secret)). | Realistic: runs your compiled production code, weighs shipped JS/CSS, and uses build source maps. |
 | A deployed build | Uses the same login on a staging or preview deployment accessible only to your team. Production builds omit the profiler under the recommended setup ([Production](/docs/devtools/profiler/production)). | Realistic, measured on actual deployment hardware. See [Production](/docs/devtools/profiler/production) for serverless hosts. |
 
 To profile a compiled build locally, build in a non-production mode so the plugin is included, then start `vite preview` with a secret and log in at `http://localhost:4173/__profiler`:
@@ -96,7 +96,7 @@ OGYGIA_PROFILER_SECRET=$(openssl rand -hex 32) pnpm vite preview
 
 Use compiled builds when comparing timings and forecasts, and use the dev server for quick iteration to locate hot lines and verify fixes.
 
-## Dev server {#on-the-dev-server}
+## Dev server
 
 `vite dev` surfaces the same findings as a compiled build. Because Vite evaluates server modules as transformed strings, four pieces of metadata are normally obscured, and the profiler bridges all four:
 
@@ -109,34 +109,34 @@ Vite's pre-bundled dependencies (`node_modules/.vite/`) are grouped under their 
 
 Determining which `page.data` keys each island reads normally happens at build time. On the dev server, the plugin runs the same static analysis on demand whenever the profiler requests it, inspecting the island component, imported app modules, and helpers passed `page` one level deep. That allows findings like "ships all page data" and "waits for a late island" to work in dev too, without altering the seed or dev timings.
 
-A couple of features are environment-specific: in dev, expanding a row shows your source code inline with the hot line highlighted (`GET /__profiler/source`, restricted to files inside the project root). Conversely, asset weight metrics, weight-dependent score categories, and [standalone HTML](/docs/devtools/profiler/storage#take-the-report-with-you-the-standalone-html) exports require a build.
+A couple of features are environment-specific: in dev, expanding a row shows your source code inline with the hot line highlighted (`GET /__profiler/source`, restricted to files inside the project root). Conversely, asset weight metrics, weight-dependent score categories, and [standalone HTML](/docs/devtools/profiler/storage#standalone-html) exports require a build.
 
 ## Dashboard
 
 Opening `/__profiler` lands on the dashboard, organized from top to bottom:
 
 - *Profile a page:* Enter a path and render count (5 by default). Check *.ogp* on serverless hosts to download the report as an encrypted file immediately. See [Recording](/docs/devtools/profiler/recording) for all recording modes.
-- *In the background:* Status for the [slow-request trap](/docs/devtools/profiler/recording#catch-the-slow-one) and [always-on sampling](/docs/devtools/profiler/recording#always-on-sampling) when configured, including captured reports and any reason a loop stopped.
+- *In the background:* Status for the [slow-request trap](/docs/devtools/profiler/recording#slow-request-trap) and [always-on sampling](/docs/devtools/profiler/recording#always-on-sampling) when configured, including captured reports and any reason a loop stopped.
 - *Pages over time:* Each profiled route's median render time and page score across runs, with links to compare any two reports.
-- *Fix once, faster on every page:* [Slow lines shared across multiple pages](/docs/devtools/profiler/compare#fix-once-faster-on-every-page).
+- *Fix once, faster on every page:* [Slow lines shared across multiple pages](/docs/devtools/profiler/compare#site-wide-fixes).
 - *Reports:* All reports held by this instance (highlighting each one's top fix), alongside reports from a configured [store](/docs/devtools/profiler/storage) or your browser's local copies.
 - *Holes on this server:* Every [deferred hole](/docs/regions/server-islands) rendered by this server, with cache hit rates and render-slot stats.
-- *Slowest routes:* p50 and p95 latencies per route from the always-on request log. Adding `?by=<key>` groups them by a [`tag()`](/docs/devtools/profiler/spans#tags) (note that only requests served during a recording carry tags).
+- *Slowest routes:* p50 and p95 latencies per route from the always-on request log. Adding `?by=<key>` groups them by a [`tag()`](/docs/devtools/profiler/spans#tag) (note that only requests served during a recording carry tags).
 - *Recent requests:* The live request log itself, retaining the last 500 requests by default.
 
-The sidebar also provides *Whole site* (the [site view](/docs/devtools/profiler/compare#the-whole-site-the-request-cloud-and-the-layer-cake)), *Import .ogp*, and *Reset* to clear a stuck recording.
+The sidebar also provides *Whole site* (the [site view](/docs/devtools/profiler/compare#site-view)), *Import .ogp*, and *Reset* to clear a stuck recording.
 
-## Requirements {#what-it-needs}
+## Requirements
 
 Active recording requires a *Node.js server* (`vite dev`, `vite preview`, `adapter-node`, or another Node host), because it relies on `node:inspector` for CPU and heap profiling along with `perf_hooks` and `process.cpuUsage`.
 
 On runtimes missing those APIs (such as edge platforms like Cloudflare Workers or Deno Deploy), the profiler degrades gracefully: requests are still served and logged, recording attempts return `501`, and the server logs [`devtools_profiler_runtime_unsupported`](/e/devtools_profiler_runtime_unsupported) once naming what is unavailable.
 
-On serverless Node hosts (AWS Lambda, Amplify, Vercel, Netlify), recording works in-process, though instances are ephemeral. You can either download/retain reports in your browser or attach a shared store; [Serverless hosts](/docs/devtools/profiler/production#serverless-and-edge) covers both approaches.
+On serverless Node hosts (AWS Lambda, Amplify, Vercel, Netlify), recording works in-process, though instances are ephemeral. You can either download/retain reports in your browser or attach a shared store; [Serverless hosts](/docs/devtools/profiler/production#serverless-hosts) covers both approaches.
 
-In any build, all profiler endpoints stay locked until you configure a secret and log in, and CPU sampling only runs during an active recording ([Overhead](/docs/devtools/profiler/configuration#cost-and-safety)). Even so, the recommended default is to exclude devtools from production builds entirely; see [Production](/docs/devtools/profiler/production) for the full guidance.
+In any build, all profiler endpoints stay locked until you configure a secret and log in, and CPU sampling only runs during an active recording ([Overhead](/docs/devtools/profiler/configuration#overhead)). Even so, the recommended default is to exclude devtools from production builds entirely; see [Production](/docs/devtools/profiler/production) for the full guidance.
 
-## Next steps {#what-you-get}
+## Next steps
 
 Recording and setup:
 

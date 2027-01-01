@@ -441,7 +441,7 @@
 							With partial prerendering, the shell is a static file on the CDN, and the server
 							islands are fetched fresh for each visitor. There's a demo where you reload one page
 							and it shows two different times.
-							<a href="/docs/app/spa-router#ppr">Partial prerendering →</a>
+							<a href="/docs/app/spa-router#partial-prerendering-ppr">Partial prerendering →</a>
 						</p>
 					</li>
 					<li>
@@ -449,7 +449,7 @@
 						<p>
 							When you move to a new page, the SPA router fetches all of its server islands in one
 							request. Each one arrives as soon as it's ready, and none of them waits on another.
-							<a href="/docs/app/spa-router#single-flight">Single-flight navigation →</a>
+							<a href="/docs/app/spa-router#single-flight-holes">Single-flight navigation →</a>
 						</p>
 					</li>
 					<li>
@@ -457,7 +457,7 @@
 						<p>
 							A command sends back the updated region in the same response, so the region on the
 							page updates without a second fetch.
-							<a href="/docs/regions/live-regions#repaint-after-command"
+							<a href="/docs/regions/live-regions#command-repaints"
 								>Repaint after a command →</a
 							>
 						</p>
@@ -467,7 +467,7 @@
 						<p>
 							While you hover a link, the browser's Speculation Rules load the next page in a hidden
 							tab, so the click feels instant.
-							<a href="/docs/app/spa-router#speculate">Speculation →</a>
+							<a href="/docs/app/spa-router#speculation-rules">Speculation →</a>
 						</p>
 					</li>
 				</ol>

@@ -20,7 +20,7 @@ export const nav = +++ import.meta.og
 
 The import of `$lib/server/nav-builder` is also removed from the compiled module because only the baked function used it. That means client islands can safely import `src/lib/nav.ts` without pulling server-only dependencies into the browser bundle.
 
-## Installation {#setup}
+## Installation
 
 Install `@ogygia/bake`, add `bake()` next to `ogygia()` before `sveltekit()`, and reference its ambient types. Note that `bake` is exported from the package root rather than a `/vite` subpath and takes no options.
 
@@ -52,7 +52,7 @@ The macro signature is `bake<T>(fn: () => T | Promise<T>): T`: async functions r
 /// <reference types="@ogygia/bake/types" />
 ```
 
-## How it works {#how}
+## How it works
 
 During transformation, the plugin parses each module to locate `import.meta.og.bake(…)` calls (so occurrences inside comments or strings are ignored). For each module containing calls:
 
@@ -66,13 +66,13 @@ During transformation, the plugin parses each module to locate `import.meta.og.b
 
 Temporary execution bundles are written to `node_modules/.ogygia` (ogygia's build cache) and deleted as soon as evaluation finishes.
 
-## Use cases {#where}
+## Use cases
 
 `bake` is the general-purpose counterpart to what [loaders](/docs/content/macros/loaders) do for content collections and what [`code`](/docs/content/macros/code) and [`md`](/docs/content/macros/md) do for snippets in [`@ogygia/content`](/docs/content/overview): resolve static work at build time and ship only the output.
 
 Use it whenever a value stays constant across all visitors until the next deploy, such as navigation trees, locale lists, parsed configs, or lookup tables derived from large files. Data that changes between deploys belongs in a SvelteKit `load` function or a [remote function](/docs/data-state/remote-functions).
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
@@ -80,7 +80,7 @@ Use it whenever a value stays constant across all visitors until the next deploy
 | [Serialization](/docs/bake/values) | Supported return types and values that fail serialization. |
 | [`@ogygia/bake`](/docs/bake/api/bake) | Generated API reference for the plugin. |
 
-## Moved sections {#moved}
+## Moved sections
 
 These sections previously lived on this page when it was part of Macros. They now live on Baked functions:
 

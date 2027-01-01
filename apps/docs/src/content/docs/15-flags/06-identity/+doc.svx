@@ -43,7 +43,7 @@ Rules, adapters, and `track` receive both identifiers on `c.identity`:
 | `key.browser`, `key.user` | The actual key hashed for each identity (`vid` or `sub`, or `''` when absent). |
 | `from` | `'visitor'`, `'hop'`, `'qa'` (a QA link requesting a fresh identity), or `'nobody'`. |
 
-## identity: 'user' {#identity-user}
+## identity: 'user'
 
 A pricing page shown to signed-in customers should not look different on their phone than on their laptop. Declare that experiment with `identity: 'user'` so it hashes `sub` and assigns one variant per person across all their browsers:
 
@@ -121,7 +121,7 @@ export const handle = ogygia.handle({
 
 Deleting that cookie withdraws consent: subsequent requests ignore `og-vid` immediately, and origin clears it on the next response.
 
-## First visits {#first-visits}
+## First visits
 
 A brand-new browser sends no cookies, and an initial page load with images, server islands, and prefetches can fire several requests in parallel. Each request mints its own `og-vid` and evaluates independently, and the browser retains whichever set of cookies arrives last.
 

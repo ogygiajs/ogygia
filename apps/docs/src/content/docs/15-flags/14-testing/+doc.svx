@@ -99,7 +99,7 @@ To force a specific variant in a test, pass `member.force(variant)` inside `qa`:
 const t = testRequest(flags, { qa: { set: [hero.force('bold')] } });
 ```
 
-## Catalog checks {#catalog-checks}
+## Catalog checks
 
 Two classes of declaration bugs slip past unit request tests: drift between your code and external flag services, and split edits that silently re-bucket assigned visitors. Two CI helpers catch both. Each accepts your flags instance and calls `await flags.catalog()` to load every declaring module first.
 
@@ -148,7 +148,7 @@ Commit the snapshot as `flags.catalog.json` at your app root in the shape `{ v: 
 
 You also get this check automatically in development: the flags Vite plugin passes `flags.catalog.json` to the instance on the dev server, checking your declarations on the first decision and logging [`flags_split_moved`](/e/flags_split_moved) for any unsafe edits. Dev startup never contacts external vendors (`checkCatalogs` only runs where you invoke it), and production builds never read the snapshot file.
 
-## Check an adapter {#adapter-contract}
+## Check an adapter
 
 When you [write a custom adapter](/docs/flags/adapters), run `adapterContract(adapter, cases)` at the top level of a test file to register Vitest contract tests for every capability it implements:
 
@@ -183,7 +183,7 @@ The contract verifies that:
 
 `cases` also accepts `cookies`, `traits`, a `sink` responding to the adapter's HTTP calls, and `slow` for adapters whose timeout test requires a real wait. If your adapter uses a custom `fetch` rather than global `fetch`, pass `withFetch` as a factory taking a `fetch` function and returning the adapter.
 
-## Inventory {#inventory}
+## Inventory
 
 Before retiring a flag, you need to verify nothing in your codebase still reads it. On every build and dev session, the flags Vite plugin writes a module-to-flag map to `node_modules/.ogygia/flags-inventory.json`. Call `flagInventory()` from `@ogygia/flags/inventory` to read it, returning one entry per module with its file path, route under `src/routes`, and the list of flag names it reads in `members`:
 

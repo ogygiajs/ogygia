@@ -36,7 +36,7 @@ Every region comes down to two questions: *when* does it wake up or fetch, and *
 | `interaction` | On the first click, keypress, or focus inside the region | UI that most visitors never touch |
 | a media query | The first time the query matches (e.g. `'(max-width: 600px)'`); stays hydrated afterward | Mobile-only or desktop-only widgets |
 
-Any unrecognized value fails the build: [`region_import_invalid`](/e/region_import_invalid) in `.svelte` files, or [`wake_strategy_unknown`](/e/wake_strategy_unknown) in `.ts` modules. Note that `wake: 'none'` creates a [lake](/docs/regions/lakes), which never hydrates. For server islands, `fetch: 'load'` doesn't wait for first paint; its request kicks off immediately from `<head>`. And `fetch: 'interaction'` creates an [on-demand hole](/docs/regions/server-islands#on-demand) that fetches on the first hover, focus, touch, or keypress inside its fallback.
+Any unrecognized value fails the build: [`region_import_invalid`](/e/region_import_invalid) in `.svelte` files, or [`wake_strategy_unknown`](/e/wake_strategy_unknown) in `.ts` modules. Note that `wake: 'none'` creates a [lake](/docs/regions/lakes), which never hydrates. For server islands, `fetch: 'load'` doesn't wait for first paint; its request kicks off immediately from `<head>`. And `fetch: 'interaction'` creates an [on-demand hole](/docs/regions/server-islands#on-demand-loading) that fetches on the first hover, focus, touch, or keypress inside its fallback.
 
 Each demo below is a live island on this page running its respective schedule (the media-query demo only wakes on narrow viewports):
 
@@ -78,7 +78,7 @@ Each demo below is a live island on this page running its respective schedule (t
 <Panel />
 ```
 
-## Interaction wake {#interaction}
+## Interaction wake
 
 `wake: 'interaction'` is the most aggressive lazy-loading option: the island ships zero JavaScript until someone actually uses it. Any click, keypress, or focus inside the region wakes it up without dropping the user's input:
 
@@ -92,7 +92,7 @@ Try clicking the button below. Zero JavaScript has loaded for it yet, and your v
   <div class="doc-demo"><InteractionWidget/></div>
 </div>
 
-### What a replayed click can't do {#replayed-click}
+### What a replayed click can't do
 
 Because a replayed click is dispatched synthetically by JavaScript, its `event.isTrusted` property is `false`. Browser APIs that require a genuine user gesture, like `window.open`, the Clipboard API, and Fullscreen, will block it. Similarly, any handler that guards on `if (!event.isTrusted) return` will ignore the replay, so tighten that check if needed.
 
@@ -121,7 +121,7 @@ Click replay isn't limited to `wake: 'interaction'`. Any `load`, `idle`, `visibl
 
 While an island is waking from an early click, ogygia holds the event back from page-level listeners too (like a `document` click handler that closes dropdowns or tracks analytics) so they don't see the click twice. They receive it once as the replayed event after hydration (which means they see it slightly later and with `isTrusted === false`). Only capture-phase listeners on `window`, or capture-phase listeners registered on `document` before ogygia booted, observe the raw original click. If hydration fails, ogygia releases the click back to the static HTML.
 
-## Visible margins {#visible}
+## Visible margins
 
 `wake: 'visible'` uses an `IntersectionObserver` with no root margin by default, waking the island right as it enters the viewport. Adding a margin starts hydration earlier so the component is already interactive before the user reaches it.
 
@@ -191,7 +191,7 @@ Mark your hero image with `fetchpriority="high"` (either directly on the `<img>`
 </svelte:head>
 ```
 
-## Props and styles {#props-css}
+## Props and styles
 
 - **Props stream after the HTML.** Serialized island props are emitted at the end of `<body>` in one `<script type="application/ogygia-props">` block per distinct island, never blocking the middle of your markup. The page seed (`page.data`) comes last and is only included if an island actually reads it. By contrast, a `fetch: 'load'` server island kicks off its request from `<head>` because it's fetching visible content rather than JS. If your response has a CSP that would block that small inline script, ogygia automatically adds its hash to the policy.
 - **Props deduplicate against `page.data`.** When the page seed is present, any prop that duplicates a value already in `page.data` is encoded as a compact path pointer into the seed instead of serializing a second copy. Each island still receives its own isolated copy when it wakes, so local mutations never leak back. A CMS page passing slices of one content tree to twelve blocks ships the tree once plus twelve tiny paths. Pair this with [`datashake()`](/docs/datashake/overview) to trim the seed down to only the keys your islands read.

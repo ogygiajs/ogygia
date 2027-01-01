@@ -11,7 +11,7 @@ When a visitor clicks an internal link, the browser does not request a full HTML
 
 The page store can cache these responses as additional *forms* of the page, stored right alongside the HTML document, and it can also cache remote `query` responses.
 
-## Kit data requests {#data}
+## Kit data requests
 
 Add `'data'` to the route's `forms` array:
 
@@ -28,9 +28,9 @@ The data request gets its own resource ID and is stored as JSON:
 | `document` | `/blog/hello` | `/blog/hello` | `text/html` |
 | `data` | `/blog/hello/__data.json?x-sveltekit-invalidated=01` | `/blog/hello#data:01` | `application/json` |
 
-Because SvelteKit's `x-sveltekit-invalidated` parameter controls which `load` functions run, it is included in the resource ID so each invalidation mask is stored separately. Just like documents, a `__data.json` response containing streamed promises is not cached ([Streamed pages](/docs/postrender/streamed#kit)).
+Because SvelteKit's `x-sveltekit-invalidated` parameter controls which `load` functions run, it is included in the resource ID so each invalidation mask is stored separately. Just like documents, a `__data.json` response containing streamed promises is not cached ([Streamed pages](/docs/postrender/streamed#kits-streamed-promises)).
 
-## Router answers {#answer}
+## Router answers
 
 Routes defined with the [server router](/docs/router/overview) respond to client-side navigations with their own answer format. To cache them, add `'answer'` to `forms` in the route's `config`:
 
@@ -47,7 +47,7 @@ export const router = routes({
 
 Its resource ID is the page ID plus `#answer:<form>`. All forms of a page share the same resource tag, so `evict({ path })` clears every form together.
 
-## Remote queries {#remote}
+## Remote queries
 
 A SvelteKit `query` called over `GET` can also be cached as a `remote` resource. Because `.remote` modules can only export remote functions, you cannot export a `config` object alongside them. Instead, configure them when creating the store by passing the imported function directly:
 

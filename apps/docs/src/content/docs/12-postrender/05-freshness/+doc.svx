@@ -33,9 +33,9 @@ export const config = {
 
 A route can lower `ttl` and `sie` relative to the store default, though it cannot raise them. It can set `swr` to any value. `ttl` is clamped between one second and one year (`TTL_MAX_SEC`).
 
-If you evict pages through their [data sources](/docs/postrender/invalidate#sources), your cache stays accurate at any `ttl`. The default simply bounds how stale a page can get when nothing evicts it.
+If you evict pages through their [data sources](/docs/postrender/invalidate#selectors-by-data-source), your cache stays accurate at any `ttl`. The default simply bounds how stale a page can get when nothing evicts it.
 
-## Stale while revalidate {#swr}
+## Stale while revalidate
 
 When `swr` is enabled, the first request arriving after `ttl` expires receives the stale copy immediately and triggers one background refresh. Subsequent requests keep receiving the stale copy until that refresh finishes.
 
@@ -45,7 +45,7 @@ Background refreshes and `warm()` share a concurrency cap, `refreshConcurrency`,
 
 Each refresh request carries an `x-ogygia-refresh` header containing the process's own token. That lets the store recognize its own background refresh and render past the stale copy it is still serving to visitors.
 
-## Stale if error {#sie}
+## Stale if error
 
 `sie` works independently of `swr`. When a request arrives after `ttl` (and after `swr`, if set), origin renders the page normally. If that render throws, returns a 5xx status, or is aborted, the visitor receives the stale copy instead (traced as `stale-sie`) for up to `sie` seconds.
 
@@ -53,13 +53,13 @@ A `404` or `410` response is not treated as an error; it evicts the page.
 
 The default of ten minutes covers the typical window needed to roll back a bad deploy. Set `sie: 0` to disable it.
 
-## Scheduled changes {#changes-at}
+## Scheduled changes
 
 Sometimes a page needs to change at an exact time without an external webhook, such as a sale ending at noon. Any vary owner can report when its value will change next, like a flag's scheduled start or end time ([`changesAt`](/docs/core/request-model#vary-owners)).
 
 The earliest `changesAt` across all varies read by a page caps every freshness window at every tier. A page displaying a sale that ends at 12:00:00 will not be served at 12:00:01, fresh or stale.
 
-## At the edge {#edge}
+## At the edge
 
 A CDN only receives the remaining lifetime of a stored copy (`ttl` minus its current age), never more. That way, a copy ages once no matter how many caching tiers sit in front of origin. Each CDN applies the windows it supports:
 
@@ -73,13 +73,13 @@ Stale-while-revalidate requires origin to distinguish a CDN's background refresh
 
 Browsers always receive `private, max-age=0`, so a visitor's browser never holds a stored page across navigations.
 
-## Read your own writes {#read-your-writes}
+## Read your own writes
 
 When a visitor submits a form, they expect to see their update on the very next page load, even if some edge locations still hold the previous copy for a few seconds.
 
-Any write that evicts its page ([Writes clear their page](/docs/postrender/invalidate#posts)) sets an `og-fresh` cookie for that visitor naming the updated page. While that cookie is active (the slowest purge delay plus a few seconds), the edge bypasses its cache for that visitor on that page, while everyone else continues hitting the purged edge normally. `og-fresh` never counts as a credential.
+Any write that evicts its page ([Writes clear their page](/docs/postrender/invalidate#writes-clear-their-page)) sets an `og-fresh` cookie for that visitor naming the updated page. While that cookie is active (the slowest purge delay plus a few seconds), the edge bypasses its cache for that visitor on that page, while everyone else continues hitting the purged edge normally. `og-fresh` never counts as a credential.
 
-## Guarantees {#guarantees}
+## Guarantees
 
 The `PageFresh` formal model verifies each of these properties:
 

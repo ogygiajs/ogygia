@@ -46,7 +46,7 @@ For each flag, `flags.read` performs three steps:
 
 Reads never reject. Because each member carries a reference to its own instance, a single call can freely mix flags from multiple instances.
 
-If you need metadata beyond the variant value, call `flags.decisions(event, members)`. It performs the same read and returns each flag's full `Decision`: variant, payload, `by`, the answering adapter, its `reason` and `vendorId`, revision, `sticky`, `keep`, whether the decision is `recomputable` from the request, and evaluation duration. `flags.explain(event, members)` adds the full decision [trail](/docs/flags/overrides#why-did-it-decide-that) without recording a read or exposure, and returns `null` unless the request is authorized for QA tools.
+If you need metadata beyond the variant value, call `flags.decisions(event, members)`. It performs the same read and returns each flag's full `Decision`: variant, payload, `by`, the answering adapter, its `reason` and `vendorId`, revision, `sticky`, `keep`, whether the decision is `recomputable` from the request, and evaluation duration. `flags.explain(event, members)` adds the full decision [trail](/docs/flags/overrides#explaining-a-decision) without recording a read or exposure, and returns `null` unless the request is authorized for QA tools.
 
 ## In a load
 

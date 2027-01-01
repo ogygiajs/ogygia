@@ -24,7 +24,7 @@ test('checkout stays fast', async ({ page, ogygia }) => {
 });
 ```
 
-## Installation {#install}
+## Installation
 
 Install `@ogygia/testing` alongside Playwright, and add `testing()` from `@ogygia/testing/vite` next to `ogygia()` before `sveltekit()`. Most apps enable it only for test builds behind an environment variable. Include `devtools({ profiler: true })` from [`@ogygia/devtools`](/docs/devtools/overview) alongside it if you need `profile()`, server-side session recording, or main-thread CPU sampling via the dock. Hydration and browser-only session checks require only `testing()` ([what each setup measures](/docs/testing/setup#vite-plugin)).
 
@@ -57,7 +57,7 @@ export default defineConfig({
 
 [Setup](/docs/testing/setup) covers dev servers versus builds, every fixture option, lean testing, and troubleshooting when the testing API is unavailable.
 
-## First test {#a-first-test}
+## First test
 
 Because ogygia does not import Playwright directly, you pass your own `test` and `expect` into `withOgygia`. It returns an extended `test` with the `ogygia` fixture attached and an extended `expect` equipped with ogygia's matchers. Import both from this fixtures module in your specs.
 
@@ -119,7 +119,7 @@ The fixture provides four measurement methods and a settling helper. Every measu
 
 Vitest's browser mode runs test files inside the browser itself, where there is no filesystem access for the engine script and no driver to manage navigation, so use a Node-side runner instead. See [Other runners](/docs/testing/runners) for complete setup examples.
 
-## Package contents {#where-to-go-next}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
@@ -133,12 +133,12 @@ Vitest's browser mode runs test files inside the browser itself, where there is 
 | [Other runners](/docs/testing/runners) | `new Ogygia(driver)`, the driver contract, Puppeteer, Vitest and Jest, `playwrightDriver()`, and `turnOnDevtools()`. |
 | [`@ogygia/testing`](/docs/testing/api/testing) | Generated API reference. |
 
-## Integrations {#with-other-packages}
+## Integrations
 
 - *[@ogygia/devtools](/docs/devtools/overview)* captures the same telemetry in its interactive dock: `page()` mirrors the [Page tab](/docs/devtools/dock/page-load), `hydration()` mirrors the [Hydration tab](/docs/devtools/dock/regions#hydration), and `record()` mirrors the [Record tab](/docs/devtools/dock/record) with identical finding codes. Its [profiler](/docs/devtools/profiler/overview) backs both `profile()` and `record(…, { server: true })`.
 - *Regions* are tracked individually in `hydration()` and `record()` by component name and instance key (such as `Carousel#2`), complete with `t0` and `done` timestamps marking when each island began waking and finished hydrating. This lets a single report pinpoint which user action woke an `interaction` island.
 
-## Moved sections {#moved}
+## Moved sections
 
 These sections previously lived on a single Testing page and now have dedicated pages:
 

@@ -39,7 +39,7 @@ That is the entire setup for a single server process. Every cacheable page is ke
 
 Pages running experiments work the same way. If a render reads the `hero` experiment, the store keeps one copy per arm. A CDN in front can store the same copies and determine each visitor's arm on its own, serving the right variant straight from the edge.
 
-## Installation {#install}
+## Installation
 
 ```bash
 pnpm add @ogygia/postrender
@@ -47,7 +47,7 @@ pnpm add @ogygia/postrender
 
 There is no Vite plugin and nothing to add to `vite.config.ts`. Create the store once with `postrender({...})` in a server module and pass it to `ogygia.handle({ postrender })`. The store holds all runtime configuration: where pages are stored, which CDNs sit in front, and how to verify that a request actually came through them. [Getting started](/docs/postrender/getting-started) walks through storing your first page, and [Edges](/docs/postrender/edges) covers putting a CDN in front.
 
-## How it works {#how}
+## How it works
 
 Core already tracks every input a render reads, such as a listed cookie or header, the signed-in visitor, or a feature flag. Each of these inputs is called a *vary*. The page store uses that record to decide what is safe to cache and how to look it up on future requests.
 
@@ -59,7 +59,7 @@ Core already tracks every input a render reads, such as a listed cookie or heade
 
 See [How it works](/docs/postrender/how-it-works) for the full architecture and the guarantees the package provides.
 
-## Comparison {#compare}
+## Comparison
 
 Prerendering, CDN caching rules, and postrender all save rendered pages so you do not have to render them repeatedly. They differ in when rendering happens, which pages qualify, and how stale copies are cleared.
 
@@ -73,7 +73,7 @@ Prerendering, CDN caching rules, and postrender all save rendered pages so you d
 
 A standard CDN rule that caches HTML has no visibility into what a render actually read. It either risks serving one visitor's page to everyone else or forces you to bypass the cache entirely. The page store evaluates each response and tells the CDN exactly what it is allowed to cache, so you can keep your existing CDN and safely cache HTML on it.
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
@@ -96,11 +96,11 @@ A standard CDN rule that caches HTML has no visibility into what a render actual
 | [Release checklist](/docs/postrender/release-checklist) | What to verify on a real CDN before shipping, plus vendor behaviors not yet verified in production. |
 | [API](/docs/postrender/api/postrender) | Generated API reference for every package entry point. |
 
-## Integrations {#with-others}
+## Integrations
 
 - *[Request model](/docs/core/request-model)*: the page store keys cached copies on the varies that core records. Core's [verdict](/docs/core/caching) writes all cache headers from the page store's grant; the page store never writes `cache-control` directly.
 - *[Vary store](/docs/core/vary-store)*: each page is a resource in core's vary store. The vary store ensures only one render runs per copy at a time and prevents a render that started before an `evict()` from writing its result afterward.
 - *[@ogygia/flags](/docs/flags/overview)*: the store keys a copy on each flag the page reads, keeping one copy per experiment arm. The edge evaluates pure flags the same way origin does, and `evict({ varies })` doubles as a kill switch ([A/B test at the edge](/docs/postrender/recipes/ab-test-edge)).
-- *[@ogygia/router](/docs/router/overview)*: `config.postrender` in a route table works just like SvelteKit's ([Route policy](/docs/postrender/choose#router)), and router answers are cached as another form of the page ([Data and answers](/docs/postrender/data-and-remote)).
+- *[@ogygia/router](/docs/router/overview)*: `config.postrender` in a route table works just like SvelteKit's ([Route policy](/docs/postrender/choose#route-tables)), and router answers are cached as another form of the page ([Data and answers](/docs/postrender/data-and-remote)).
 - *[@ogygia/federation](/docs/federation/overview)*: an eviction announces a thaw to federated peers, and a peer's thaw evicts matching copies locally. On deploy, the thaw checks the page store for the previous build ID ([Cross-app thaw](/docs/federation/thaw)).
-- *[@ogygia/devtools](/docs/devtools/overview)*: browsers with devtools enabled always bypass the store ([Bypassing the store](/docs/postrender/debug#bypass)).
+- *[@ogygia/devtools](/docs/devtools/overview)*: browsers with devtools enabled always bypass the store ([Bypassing the store](/docs/postrender/debug#bypass-codes)).

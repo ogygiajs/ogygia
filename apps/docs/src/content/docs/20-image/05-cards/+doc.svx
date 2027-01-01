@@ -32,7 +32,7 @@ If your app defines a card without installing all three, the build fails with [`
 pnpm add satori satori-html @resvg/resvg-js
 ```
 
-## Card definition {#define}
+## Card definition
 
 Declare each card once in a module. `import.meta.og.image.card(component, options)` takes a relative path to a `.svelte` component and three required options:
 
@@ -55,13 +55,13 @@ export const ShareCard = import.meta.og.image.card<{
 });
 ```
 
-### Fonts are files {#fonts}
+### Fonts are files
 
 `satori` cannot access system fonts, so a card can only render text with the font files you explicitly list. Each entry can be a relative file path or a package subpath (such as `@fontsource/…/….woff`). Files must be `.woff`, `.ttf`, or `.otf`, since `satori` does not support WOFF2.
 
 The build reads each font's family name, weight, and style directly from the file metadata. In your component CSS, reference the internal family name stored in the font rather than its filename: `source-serif.woff` above declares the family `Source Serif 4`, so the CSS uses `font-family: 'Source Serif 4'`. An empty font list, a missing file, an unsupported format, or an unreadable font fails the build with [`image_card_font`](/e/image_card_font).
 
-## Card component {#component}
+## Card component
 
 The card component renders on the server with its props, just like a page. Its scoped styles and the styles of any child components it imports are included automatically, so you can author cards like regular Svelte components. Set the root element's width and height to match the card dimensions.
 
@@ -111,7 +111,7 @@ Any CSS property `satori` cannot render fails the build or request with [`image_
 </style>
 ```
 
-### Show an image in a card {#card-images}
+### Show an image in a card
 
 Cards can include images, but `satori` is never allowed to fetch them on its own (otherwise it could reach arbitrary or private network addresses). Instead, ogygia resolves every image reference in the rendered markup (`<img src>`, SVG `<image href>`, CSS `url()`, any element's `src`, or an SVG element's `href`) and hands the bytes directly to the renderer. Accepted sources are:
 
@@ -159,7 +159,7 @@ Before drawing, ogygia normalizes each image with `sharp`. Images larger than 26
 </style>
 ```
 
-## Page cards {#make}
+## Page cards
 
 Calling `ShareCard(props)` returns the card's descriptor. Run it on the server, either inside a `load` function or during SSR of a `csr = false` page. Because the server mints the descriptor's signed URL, calling a card maker in the browser fails with [`image_no_server`](/e/image_no_server). On hydrated pages (`csr = true`), create the card in `+page.server.ts` and pass the descriptor in `data`.
 
@@ -183,9 +183,9 @@ export async function load({ params }) {
 }
 ```
 
-### Put it in the head {#og-image}
+### Put it in the head
 
-The descriptor's `src` points to the full-size PNG for the card. Convert it to an absolute URL for `og:image` ([Make a URL absolute](/docs/image/urls#absolute)). Because a card descriptor is a regular image descriptor, you can also pass it to `<Img>` or `getImage()`, though those request resized AVIF and WebP variants. On dynamic pages, resizing a card requires an encoder that supports it (`sharp()`, or `[vercel(), sharp()]`). With `vercel()` alone or on Cloudflare Workers, use `data.share.src` directly or prerender the page ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+The descriptor's `src` points to the full-size PNG for the card. Convert it to an absolute URL for `og:image` ([Make a URL absolute](/docs/image/urls#usage)). Because a card descriptor is a regular image descriptor, you can also pass it to `<Img>` or `getImage()`, though those request resized AVIF and WebP variants. On dynamic pages, resizing a card requires an encoder that supports it (`sharp()`, or `[vercel(), sharp()]`). With `vercel()` alone or on Cloudflare Workers, use `data.share.src` directly or prerender the page ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 
 ```svelte title=src/routes/blog/[slug]/+page.svelte
 <script lang="ts">
@@ -215,7 +215,7 @@ This site generates a card for every documentation page using the same setup. Be
 
 <SharePreview pair title={metadata.title} category="@ogygia/image" description={metadata.summary} />
 
-## Output files {#where}
+## Output files
 
 A card is a pure function of its props and embedded images: identical props and image bytes produce the same PNG. Its ID includes a digest of every module, stylesheet, font, and renderer version involved, so editing a child component, its CSS, or a font automatically invalidates the URL.
 
@@ -226,7 +226,7 @@ A card is a pure function of its props and embedded images: identical props and 
 | rendered on request, Workers or edge | the build's static file, if a prerendered page generated the same card and props |
 | dev | the dev server, redrawn after each edit |
 
-*Cards containing remote images* are treated as remote assets because the upstream image can change. A live server caches and serves the rendered PNG until the end of the current `remote.maxAge` window (never `immutable`) and redraws it afterward. During a build, the filename is based on the fetched bytes, revalidated on each build. Cards that use only build assets are cached forever. If a remote host rejects an image inside a card, the card endpoint responds with the same HTTP status (`404`, `413`, `502`, or `504`; see [When the host fails](/docs/image/remote#refused)), or `503` if the fetch queue is full.
+*Cards containing remote images* are treated as remote assets because the upstream image can change. A live server caches and serves the rendered PNG until the end of the current `remote.maxAge` window (never `immutable`) and redraws it afterward. During a build, the filename is based on the fetched bytes, revalidated on each build. Cards that use only build assets are cached forever. If a remote host rejects an image inside a card, the card endpoint responds with the same HTTP status (`404`, `413`, `502`, or `504`; see [When the host fails](/docs/image/remote#remoteimage-when-the-host-fails)), or `503` if the fetch queue is full.
 
 *On Cloudflare Workers and other edge runtimes*, `satori` and `resvg` cannot run. A dynamic page still emits the card's URL, and the Worker serves the matching static file from the build whenever a prerendered page generated that exact card and props with no remote images (remote-backed build cards are named by their fetched bytes, which the Worker cannot know). Otherwise it returns `404` and logs [`image_no_encoder`](/e/image_no_encoder). Building a card-enabled app for an edge adapter logs a one-time notice about this. To serve cards on edge runtimes, prerender the pages that use them or include a prerendered page that references every card and prop combination your live pages need. The same rule applies to `<Img>` rendering a card: resized variants only exist if a prerendered page laid out the same card identically, and otherwise return `404`.
 

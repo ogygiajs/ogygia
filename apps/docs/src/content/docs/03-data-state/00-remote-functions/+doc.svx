@@ -9,7 +9,7 @@ related:
 
 Islands frequently need to communicate with the server to load a list, persist an update, or subscribe to a live counter. SvelteKit's [remote functions](https://svelte.dev/docs/kit/remote-functions) handle this directly, and because every island is a standard Svelte component, they work inside islands identically to how they work on a regular Kit page. All six primitives are supported: `query`, `query.batch`, `query.live`, `prerender`, `command`, and `form`. They replace hand-rolled API endpoints and `fetch` wrappers while keeping server-side validation intact.
 
-You only need the standard SvelteKit configuration: `kit.experimental.remoteFunctions` in `svelte.config.js`, plus Svelte's `compilerOptions.experimental.async` to use top-level `await` in components. If a remote function returns a [held region](/docs/regions/held-regions), also export ogygia's [`transport`](/docs/start/install#add-the-transport-hook) from `src/hooks.ts`.
+You only need the standard SvelteKit configuration: `kit.experimental.remoteFunctions` in `svelte.config.js`, plus Svelte's `compilerOptions.experimental.async` to use top-level `await` in components. If a remote function returns a [held region](/docs/regions/held-regions), also export ogygia's [`transport`](/docs/start/install#transport-hook) from `src/hooks.ts`.
 
 In the example below, an island awaits a remote query. The server awaits it during SSR as well, so the initial HTML arrives with the greeting already rendered.
 
@@ -45,7 +45,7 @@ An island consumes a `query` just like any SvelteKit component. Use `await` to r
 
 Because every island on a page shares one client runtime, they also share a single query cache. Two islands calling the same query with the same arguments automatically share one request and one cached result.
 
-### Why the island doesn't fetch twice {#seeding}
+### Why the island doesn't fetch twice
 
 In production builds, any query result awaited during server rendering is seeded into the HTML. When an island wakes and invokes that same query, it reads the seeded result directly instead of making a duplicate network request. This covers `query`, `query.live`, `prerender`, and `form` results. SvelteKit only performs this seeding on `csr = true` pages; ogygia extends it to `csr = false` pages.
 
@@ -89,7 +89,7 @@ export const reset = command(async () => {
 
 A `command` sends a POST request to its server endpoint. Invoke it from an event handler inside an island. Commands do not automatically refresh queries; you specify which queries to update using one of the patterns below.
 
-In production, POST requests pass through SvelteKit's origin check. If your app runs behind a reverse proxy, make sure `ORIGIN` is configured correctly (see [Install](/docs/start/install#production)), or every command and form will return `403`.
+In production, POST requests pass through SvelteKit's origin check. If your app runs behind a reverse proxy, make sure `ORIGIN` is configured correctly (see [Install](/docs/start/install#environment-variables)), or every command and form will return `403`.
 
 In the example below, clicking the button increments the server count and refreshes the query afterward.
 
@@ -111,13 +111,13 @@ In the example below, clicking the button increments the server count and refres
 </button>
 ```
 
-## Refreshing queries {#refresh}
+## Refreshing queries
 
 After a command or form mutates server state, any queries displaying that data need to be refreshed. You have three options, ordered from simplest to most network-efficient:
 
 - Call *`.refresh()`* on the query inside the island after the command settles. This issues a second round trip.
 - Piggyback the refresh on the mutation response: call *`submit().updates(query)`* on a form or `command(…).updates(query)` on a command, *paired with* `requested(query, limit).refreshAll()` inside the server handler. The refreshed value arrives in the same HTTP response. Calling `.updates()` alone only declares the query key without populating the response, and `limit` caps how many query instances a single request can refresh.
-- Return a *held region* from the command. Any `<Region>` on the page displaying that region repaints directly from the command's response. See [Repaint after a command](/docs/regions/live-regions#repaint-after-command). If concurrent commands can return the same region, attach a version so newer data is never overwritten by an older response: [Order answers with a version](/docs/regions/live-regions#version).
+- Return a *held region* from the command. Any `<Region>` on the page displaying that region repaints directly from the command's response. See [Repaint after a command](/docs/regions/live-regions#command-repaints). If concurrent commands can return the same region, attach a version so newer data is never overwritten by an older response: [Order answers with a version](/docs/regions/live-regions#command-repaints-order-responses-with-a-version).
 
 In the example below, clicking the like button piggybacks the query refresh onto the command so a single request both records the like and returns the updated count.
 
@@ -148,9 +148,9 @@ export const like = command(async () => {
 
 Spread a remote `form()` directly onto a `<form>` element inside an island. Without JavaScript (or before the island wakes), the form submits via a standard browser POST and reloads the page with the result. Once the island is hydrated, SvelteKit intercepts the submission and sends it with `fetch` without reloading.
 
-After a successful submission, SvelteKit refreshes the page's data. On `csr = false` pages, ogygia performs this as a *soft refresh*: it re-fetches the current page, merges `<head>`, and updates `page.data` along with seeded remote data in place. There is no body swap, no view transition, and no island remount, so islands keep their local state. See [Refresh the page's data](/docs/app/spa-router#invalidate) for full details. On SvelteKit 3, where `form()` calls `refreshAll()`, submission also refreshes every query held by the page's islands.
+After a successful submission, SvelteKit refreshes the page's data. On `csr = false` pages, ogygia performs this as a *soft refresh*: it re-fetches the current page, merges `<head>`, and updates `page.data` along with seeded remote data in place. There is no body swap, no view transition, and no island remount, so islands keep their local state. See [Refresh the page's data](/docs/app/spa-router#invalidation) for full details. On SvelteKit 3, where `form()` calls `refreshAll()`, submission also refreshes every query held by the page's islands.
 
-SvelteKit skips this automatic refresh when you handle updates explicitly: either by calling `.updates(…)` on the submission (even with zero arguments) or by refreshing queries inside the server handler with `requested(…).refreshAll()` as shown in [Refresh queries after a change](#refresh). In those cases, `page.data` retains its previous values until the next navigation or `invalidateAll()`.
+SvelteKit skips this automatic refresh when you handle updates explicitly: either by calling `.updates(…)` on the submission (even with zero arguments) or by refreshing queries inside the server handler with `requested(…).refreshAll()` as shown in [Refresh queries after a change](#refreshing-queries). In those cases, `page.data` retains its previous values until the next navigation or `invalidateAll()`.
 
 In the example below, a guestbook island submits new messages through a remote `form`.
 
@@ -178,9 +178,9 @@ export const sign = form(
 </form>
 ```
 
-## query.live {#live}
+## query.live
 
-`query.live` holds an open connection and pushes a new value each time the server yields one. Inside an island, `.current` reflects the latest value and triggers reactive updates on every tick. If you yield a held region instead of raw data, the server renders each update for you; see [Live regions](/docs/regions/live-regions#live-regions).
+`query.live` holds an open connection and pushes a new value each time the server yields one. Inside an island, `.current` reflects the latest value and triggers reactive updates on every tick. If you yield a held region instead of raw data, the server renders each update for you; see [Live regions](/docs/regions/live-regions#streaming-with-querylive).
 
 `query.batch` and `prerender` also work without any extra configuration. Any `prerender` result awaited by an island is seeded into the HTML just like a `query`, avoiding an extra fetch on wake.
 

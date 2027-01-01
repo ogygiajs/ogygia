@@ -150,7 +150,7 @@ Three additional helpers support transforms that rewrite imports, such as [`@ogy
 
 `b.definers(module, names)` registers factory calls that define module-lifetime state, such as `content()` or `defineFlags()`. During dev, each call in a server module is tagged with that module's current reload generation so definitions removed from source are cleaned up when the module hot-reloads.
 
-## Events, measurements and views {#events-and-measurements}
+## Events, measurements and views
 
 `b.events({ lazy })` compiles core's instrumentation events into both the browser runtime and server handle, covering island wakes, server renders, and navigations. When no plugin requests events, all emit calls are folded out of the build. Setting `lazy: true` defers measurement until a tool is opened; if multiple plugins call `b.events()`, measurement is lazy only if every caller sets `lazy: true`. `b.measure()` retains build-time measurement metadata, including per-island details, chunk contents, server source maps, and the module map. [`@ogygia/devtools`](/docs/devtools/overview) enables both.
 

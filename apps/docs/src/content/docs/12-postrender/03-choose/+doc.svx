@@ -20,7 +20,7 @@ export const config = {
 };
 ```
 
-## Policy keys {#keys}
+## Policy keys
 
 The policy uses the `RoutePostrender` type:
 
@@ -32,7 +32,7 @@ The policy uses the `RoutePostrender` type:
 
 ogygia reads `config.postrender` at build time and merges it the same way SvelteKit merges `config`: layouts first, and the page's own export last. Nothing is stripped from your module, and SvelteKit allows arbitrary keys inside `config`.
 
-## Writing the policy {#written-out}
+## Writing the policy
 
 Because the build extracts the policy statically from your source file, every value must be written as a literal. Booleans, numbers, strings, and plain objects or arrays of those literals all work. Variables, function calls, and spreads are only evaluated at runtime, so the build stops with [`kit_config_not_literal`](/e/kit_config_not_literal) and points to the offending path, such as `config.postrender.fresh.ttl`.
 
@@ -45,7 +45,7 @@ export const config = { postrender: { fresh: { ttl: TTL } } };
 
 The build knows to inspect the `postrender` key because `@ogygia/postrender` declares it in its `package.json`. Make sure `@ogygia/postrender` is listed directly in your app's `dependencies`. If it is only pulled in transitively through another package, the build skips the key, every SvelteKit route falls back to the store default, and the server logs [`route_config_key_unclaimed`](/e/route_config_key_unclaimed) once.
 
-## Opting a route out {#opt-out}
+## Opting a route out
 
 ```ts title=src/routes/checkout/+page.server.ts
 export const config = { postrender: { keep: false } };
@@ -53,7 +53,7 @@ export const config = { postrender: { keep: false } };
 
 A route with `keep: false` is never looked up and never stored; its requests are traced as `bypass` with the code `route_off`. Since renders that read visitor-specific data are already refused automatically, `keep: false` is mainly for routes that read nothing personal yet still need to run on every request, such as a page with a server-side hit counter or a render-time side effect.
 
-## Opting routes in {#opt-in}
+## Opting routes in
 
 To cache only routes that explicitly opt in, create the store with `routes: 'opt-in'`:
 
@@ -69,7 +69,7 @@ export const config = { postrender: { keep: true } };
 
 With `routes: 'opt-in'`, routes without a policy are skipped. Any `postrender` policy object opts the route in unless it sets `keep: false`. Opting in simply makes the route eligible; each render still goes through the standard safety checks before it is stored.
 
-## Requests with credentials {#with-credentials}
+## Requests with credentials
 
 Requests carrying credentials can receive already-stored copies, but they never store new ones. Credentials include an `authorization` header or any cookie that has no registered owner and is neither listed as a vary nor marked inert. The store plays it safe here because the render might have used the session in a way core could not observe.
 
@@ -83,7 +83,7 @@ Core still tracks what the render actually reads. If it touches the session, an 
 
 For cookies your renders never read at all, such as analytics or consent cookies, list them once in `vary.inert` instead so they stop counting as credentials across every route ([Inert cookies](/docs/core/request-model#inert-cookies)).
 
-## Freshness per route {#fresh}
+## Freshness per route
 
 A route's `fresh` config can shorten the store's `ttl` and `sie`, though it cannot extend them. Because `swr` is a separate serving mode, a route can set `swr` to any value, higher or lower than the store's default.
 
@@ -93,7 +93,7 @@ export const config = { postrender: { fresh: { ttl: 60, swr: 30, sie: 0 } } };
 
 See [Freshness](/docs/postrender/freshness) for how each window behaves.
 
-## Forms {#forms}
+## Forms
 
 During client-side navigation, the browser fetches a page's data (`__data.json`) or a router answer instead of the full HTML document. `forms` specifies which of these representations to cache alongside the document, each as its own resource:
 
@@ -103,7 +103,7 @@ export const config = { postrender: { forms: ['document', 'data'] } };
 
 All forms of a page share the page's resource tag, so calling `evict({ path })` clears every form at once. See [Data and answers](/docs/postrender/data-and-remote) for details.
 
-## Route tables {#router}
+## Route tables
 
 An [`@ogygia/router`](/docs/router/overview) route table accepts the same `postrender` object inside `config` at the table, layout, and page levels, merged in that order:
 
@@ -121,8 +121,8 @@ export const app = routes(
 );
 ```
 
-See [Set page options with config](/docs/router/pages#config) for more on router configuration.
+See [Set page options with config](/docs/router/pages#page-options) for more on router configuration.
 
-## Invalid values {#invalid}
+## Invalid values
 
 If a route policy contains an invalid value, such as an unknown key, a negative number, or an unrecognized form name, dev throws [`postrender_route_config_invalid`](/e/postrender_route_config_invalid) naming the route and the error. In production, the error is logged once per route and the route is not cached.

@@ -11,7 +11,7 @@ This guide is the fastest way to see ogygia in action: a plain server-rendered p
 
 ## 1. Add ogygia
 
-If you already completed [Install](/docs/start/install), jump straight to step 2. Otherwise, install `ogygia`, copy its agent skill into your repo, and ask your coding agent to wire ogygia into the app. That sets up the Vite plugin, the server handle, and both hook files. If you'd rather make those edits by hand, [Install](/docs/start/install#install-the-package) walks through each one.
+If you already completed [Install](/docs/start/install), jump straight to step 2. Otherwise, install `ogygia`, copy its agent skill into your repo, and ask your coding agent to wire ogygia into the app. That sets up the Vite plugin, the server handle, and both hook files. If you'd rather make those edits by hand, [Install](/docs/start/install#manual-install) walks through each one.
 
 ::: code-group
 
@@ -33,7 +33,7 @@ cp node_modules/ogygia/skill/SKILL.md .claude/skills/ogygia/
 
 Start by setting `csr = false` in a `+layout.ts` for one section of your app. Every route under that layout now ships as plain server HTML without SvelteKit's client runtime, while the rest of your app keeps working exactly as before.
 
-In a brand-new app, you can put this in the root `+layout.ts` to cover every route right away. In an existing app, it's better to migrate one route at a time, as explained in [Install](/docs/start/install#one-route).
+In a brand-new app, you can put this in the root `+layout.ts` to cover every route right away. In an existing app, it's better to migrate one route at a time, as explained in [Install](/docs/start/install#incremental-adoption).
 
 ```ts title=src/routes/demo/+layout.ts
 export const csr = false;

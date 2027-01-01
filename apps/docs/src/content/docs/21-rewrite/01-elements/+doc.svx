@@ -70,9 +70,9 @@ export const components = rewrite({
 
 - Each entry in `elements` has `name` (lower-cased tag name), `html` (outer HTML), and `restored` (whether ogygia will restore it for Svelte; see [Restored elements](/docs/rewrite/restored)).
 - Return one result per element in the same order: either `{ html, sheets }` or a plain HTML string.
-- *`ctx`* provides `kind` (`'document'` for a page, `'region'` for a region answer), `csr` (`true` when Kit hydrates the entire page; always `false` for region answers), `url`, `event` (SvelteKit's `RequestEvent`), `signal` (aborts if the request is cancelled), and `id()` (see [Ids](#ids)).
+- *`ctx`* provides `kind` (`'document'` for a page, `'region'` for a region answer), `csr` (`true` when Kit hydrates the entire page; always `false` for region answers), `url`, `event` (SvelteKit's `RequestEvent`), `signal` (aborts if the request is cancelled), and `id()` (see [Ids](#render-function-ids)).
 
-ogygia normalizes its internal marks inside each element's `html` starting from `0`, so identical elements produce identical bytes across pages and can be cached directly by `el.html`. Duplicate elements within a single batch are deduplicated and rendered once unless rendering invokes `ctx.id()` ([Ids](#ids)). ogygia does not cache results itself, so you can layer your own cache inside `render`:
+ogygia normalizes its internal marks inside each element's `html` starting from `0`, so identical elements produce identical bytes across pages and can be cached directly by `el.html`. Duplicate elements within a single batch are deduplicated and rendered once unless rendering invokes `ctx.id()` ([Ids](#render-function-ids)). ogygia does not cache results itself, so you can layer your own cache inside `render`:
 
 ```ts title=src/lib/server/components.ts
 import { rewrite, type RewriteResult } from '@ogygia/rewrite';
@@ -92,13 +92,13 @@ export const components = rewrite({
 });
 ```
 
-### Ids {#ids}
+### Ids
 
 `ctx.id()` returns a fresh unique identifier on every call, useful for generating `id` attributes paired with `for` or `aria-*` references. IDs are unique across the entire page, including dynamically loaded regions. Document responses count `"1"`, `"2"`, and so on; region answers and router-fetched pages prepend a short random prefix (such as `"k3x9ab2-1"`) so their IDs never collide with existing page elements or other responses, even across multiple servers.
 
 Identical elements in a batch are normally deduplicated, but if rendering calls `ctx.id()`, each duplicate is rendered again in a follow-up call so every instance receives unique IDs. Note that caching a rendered result across responses will replay the IDs from the original render. Generated IDs never contain `.`, `--`, or whitespace, and are never `"0"`, making them safe inside HTML comments and dot-delimited markers. You can continue calling `ctx.id()` after `render` resolves for as long as the request remains active.
 
-### Hold elements back {#hold}
+### Hold elements back
 
 `hold` excludes specific nested elements inside a matched element from your renderer, protecting markup it must not alter (such as a Svelte island placed inside a card's slot). It accepts the same selector forms as `match` for any tag name, or a predicate `(name, el)` where `el.restored` lets you hold only restored elements, for example `hold: (name, el) => el.restored && name === 'my-panel'`.
 
@@ -135,7 +135,7 @@ Each render result's `sheets` array contains `{ key, css, scope, attrs? }` entri
 
 Restored elements reference the stylesheets for their shadow roots by key in `og-shadow`, regardless of scope. Each stylesheet is constructed once and adopted by every shadow root referencing its key, allowing a single sheet to serve both the page and shadow roots. If a restored element references a key that is missing from the page, it renders unstyled and the browser logs [`restore_sheet_missing`](/e/restore_sheet_missing).
 
-Each sheet key is emitted at most once per response, taking the first declaration in the [resolution order below](#nested) and outputting tags in that order. While `<head>` is still open, sheets are injected there; after `<head>` closes, they are placed inline immediately before the chunk's first rewritten element so no element precedes its styles. Because styles inside a `<template>` or declarative shadow root cannot reach the document, sheets for elements inside one are emitted right after the enclosing template closes (even if it closes in a later chunk), following the same rule as stand-in styles and first-load marks. In region answers, sheets are emitted inline and moved into `<head>` by the browser runtime.
+Each sheet key is emitted at most once per response, taking the first declaration in the [resolution order below](#stylesheets-sheets-for-nested-components) and outputting tags in that order. While `<head>` is still open, sheets are injected there; after `<head>` closes, they are placed inline immediately before the chunk's first rewritten element so no element precedes its styles. Because styles inside a `<template>` or declarative shadow root cannot reach the document, sheets for elements inside one are emitted right after the enclosing template closes (even if it closes in a later chunk), following the same rule as stand-in styles and first-load marks. In region answers, sheets are emitted inline and moved into `<head>` by the browser runtime.
 
 Sheet keys must not contain HTML whitespace because `og-shadow` is whitespace-delimited; keys like `'a b'` fail the element with [`rewrite_element_failed`](/e/rewrite_element_failed) for both shadow and page sheets.
 
@@ -193,7 +193,7 @@ Attribute names must be valid plain names and cannot be `on…` event handlers, 
 
 Note that passing a `nonce` in `attrs` reflects the request that rendered the sheet, so it only matches the page's CSP on the initial document response. Region answers and router-fetched pages are separate requests whose sheets are inserted into the active page's `<head>`, where a nonce-based `style-src` policy will reject a different request's nonce. Avoid relying on sheet nonces outside document responses.
 
-### Sheets for nested components {#nested}
+### Sheets for nested components
 
 Component libraries often render nested child components inside a host's shadow tree, meaning the restored root needs those child stylesheets too. The optional `usedBy` field declares which elements require a sheet: a tag name (`'my-button'`), a class name (`'.sc-my-button'`), `'*'` (every restored element whose render included `og-shadow`), or an array of those.
 
@@ -224,7 +224,7 @@ A render failure never breaks the surrounding page:
 - If a batch throws or returns a mismatched result count, ogygia retries each element individually.
 - Any element that still fails falls back to ogygia's original server markup so it can render on the client, logging [`rewrite_element_failed`](/e/rewrite_element_failed) once per response and element name in all builds.
 - Results containing unclosed tags fail as well so they cannot swallow the rest of the document.
-- Results that strip or corrupt restoration marks (`og-h`, `og-c`, or child mark comments, often caused by sanitizers or allowlist serializers) fall back with [`rewrite_marks_lost`](/e/rewrite_marks_lost). Missing or duplicated [held](#hold) placeholders fail with [`rewrite_held_lost`](/e/rewrite_held_lost), and unclosed held elements fail with [`rewrite_held_unclosed`](/e/rewrite_held_unclosed).
+- Results that strip or corrupt restoration marks (`og-h`, `og-c`, or child mark comments, often caused by sanitizers or allowlist serializers) fall back with [`rewrite_marks_lost`](/e/rewrite_marks_lost). Missing or duplicated [held](#render-function-hold-elements-back) placeholders fail with [`rewrite_held_lost`](/e/rewrite_held_lost), and unclosed held elements fail with [`rewrite_held_unclosed`](/e/rewrite_held_unclosed).
 - Elements whose children HTML parsing would foster-parent or restructure (such as invalid content inside a `<table>`, reopened formatting elements, or stray end tags) are rendered but skipped for restoration with [`rewrite_host_unplanned`](/e/rewrite_host_unplanned). Close every element explicitly and keep table content inside cells or captions.
 - When a request is cancelled, ogygia skips retries and logs no warnings.
 

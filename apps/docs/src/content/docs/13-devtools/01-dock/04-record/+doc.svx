@@ -17,13 +17,13 @@ The *Record* tab is built for this. Click *● Record*, use the page as a real v
 
 <DockMock pair tab="record" />
 
-## Multi-page sessions {#across-loads}
+## Multi-page sessions
 
 Recordings survive full document loads, including standard links, form submissions, and manual reloads. As you leave a page, the dock stashes its recorded data in `sessionStorage`, and the next page automatically resumes the session. The final report puts every page onto one continuous timeline with page loads clearly marked, and islands retain the component names from the pages where they lived.
 
 Because the browser's CPU sampler cannot span across full document unloads, the main-thread breakdown and function names only reflect the final page you stopped on. Similarly, heap measurements come from that last page, so `heap-growth` tracks growth on the final page only. Every other metric spans the entire multi-page session. Client-side navigations handled by the [SPA router](/docs/app/spa-router) are not full page loads, so they don't interrupt CPU or heap tracking at all.
 
-## Server recording {#server}
+## Server recording
 
 When the profiler is enabled (`devtools({ profiler: true })`), *and the server* is checked by default. The server records concurrently over the same window as your browser, adding an *On the server, meanwhile* section to your session report:
 
@@ -48,7 +48,7 @@ Once you stop recording, the tab presents five sections:
 
 The report stays visible until you start a new recording, and each island's card surfaces its own slice under "in the last session".
 
-## Session findings {#findings}
+## Session findings
 
 | Code | Raised when |
 | --- | --- |
@@ -78,4 +78,4 @@ The report stays visible until you start a new recording, and each island's card
 
 ## Limits
 
-Just like the [Page tab](/docs/devtools/dock/page-load#unmeasured), the Record tab flags any browser APIs unavailable in your current browser: without interaction timing you won't see slow-interaction findings, and without the CPU sampler you won't see function names. Recordings run until you click *■ Stop*; closing the tab or browser discards an active recording. Clicking *■ Stop* more than once is harmless.
+Just like the [Page tab](/docs/devtools/dock/page-load#browser-support), the Record tab flags any browser APIs unavailable in your current browser: without interaction timing you won't see slow-interaction findings, and without the CPU sampler you won't see function names. Recordings run until you click *■ Stop*; closing the tab or browser discards an active recording. Clicking *■ Stop* more than once is harmless.

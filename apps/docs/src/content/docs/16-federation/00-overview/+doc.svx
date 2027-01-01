@@ -35,7 +35,7 @@ export const { cms } = federate({
 
 Because the browser loads the cms team's island code and CSS directly from that team's server, each peer needs an address visitors can reach, or its own public `ORIGIN` ([Asset origin](/docs/federation/islands#asset-origin)).
 
-## Installation {#install}
+## Installation
 
 Install the package in every app that participates in federation, both the app whose pages display fragments and every app that serves them. It builds on the [server router](/docs/router/overview), which is a peer dependency you install alongside it. Add `federation()` from `@ogygia/federation/vite` next to `ogygia()`, before `sveltekit()`. Include `router()` as well when the app defines route tables so their pages link their CSS properly.
 
@@ -57,7 +57,7 @@ export default defineConfig({
 
 The Vite plugin wires the federation endpoints into `ogygia.handle()`, so you do not need to write any route files by hand. It also preserves the exports that allow another app's page to hydrate this app's islands. From there, each app needs a key pair generated with [`mintKeys()`](/docs/federation/keys#make-a-key-pair) and a single `federate()` call imported by `hooks.server.ts` ([Setup](/docs/federation/setup)).
 
-## First shell {#a-first-shell}
+## First shell
 
 The app whose page displays fragments from other teams is the *shell*. Its `federate()` call lives in a server module, such as `src/lib/server/peers.ts` from the top of this page. Import that module from `hooks.server.ts` so it registers as soon as the server boots:
 
@@ -90,13 +90,13 @@ export const load: PageServerLoad = async () => ({
 <Region of={data.article} />
 ```
 
-On its side, the cms app needs its own `federate()` call that exposes its route table and lists the shell's public key ([Exposing routes](/docs/federation/exposing)). A region crosses SvelteKit's load boundary through the `transport` hook in `src/hooks.ts` from [setup](/docs/start/install#add-the-transport-hook).
+On its side, the cms app needs its own `federate()` call that exposes its route table and lists the shell's public key ([Exposing routes](/docs/federation/exposing)). A region crosses SvelteKit's load boundary through the `transport` hook in `src/hooks.ts` from [setup](/docs/start/install#transport-hook).
 
-## Module federation {#not-module-federation}
+## Module federation
 
 Module federation shares JavaScript modules between builds at runtime, which couples teams' bundlers, library versions, and upgrade schedules together. Fragment federation shares finished HTML and self-contained islands instead. Each team ships its own build with its own copy of Svelte (about 12 kB gzipped for each extra build on a page), and a foreign island hydrates through a function exported by the build that created it, closed over its own Svelte runtime. Teams can run different Svelte versions independently, and a broken dependency in one team's build cannot break another team's code.
 
-## Package contents {#where-to-go-next}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
@@ -115,7 +115,7 @@ Module federation shares JavaScript modules between builds at runtime, which cou
 | [Threat model](/docs/federation/security) | What the signatures protect against, what they do not, and what remains your responsibility. |
 | [`@ogygia/federation`](/docs/federation/api/federation) | The generated API reference, along with [`/shared`](/docs/federation/api/shared) and [`/vite`](/docs/federation/api/vite). |
 
-## Integrations {#with-other-packages}
+## Integrations
 
 - *[@ogygia/router](/docs/router/overview)* is what [`mount(peer)`](/docs/federation/mounts) plugs into: a single table entry serves another team's app under your layouts, with each request signed using the current visitor.
 - *[@ogygia/postrender](/docs/postrender/overview)* stores pages that baked a static fragment just like any other page. Publishing or deploying on the team that produced the fragment clears those stored copies ([Cross-app thaw](/docs/federation/thaw)); mounted pages are not cleared this way yet ([Stored pages](/docs/federation/mounts#stored-pages)). A deferred remote region lets a stored page keep personalized parts ([Stored pages](/docs/federation/remote-regions#stored-pages)).
@@ -145,7 +145,7 @@ Every diagnostic message the package prints has a code with its own documentatio
 
 These sections previously lived on the single Fragment federation page (`/docs/federation/guide`). Each now has its own dedicated page:
 
-- <a id="installing" href="/docs/federation/overview#install">Installation</a>, in Federation
+- <a id="installing" href="/docs/federation/overview#installation">Installation</a>, in Federation
 - <a id="one-identity-per-app-federate" href="/docs/federation/setup">App identity</a>, in Setup
 - <a id="a-remote-fragment-is-a-region" href="/docs/federation/remote-regions">Remote fragments</a>, in Remote regions
 - <a id="with-ogygias-regions" href="/docs/federation/remote-regions">Regions</a>, in Remote regions

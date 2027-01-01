@@ -45,7 +45,7 @@ declare global {
 export {};
 ```
 
-## Available fields {#fields}
+## Available fields
 
 | Field | What it holds |
 | --- | --- |
@@ -63,7 +63,7 @@ After a client-side navigation via the [SPA router](/docs/app/spa-router) or a s
 
 `page.form` is especially convenient for displaying form action results inside an island without passing extra props. Because a standard `<form method="POST">` triggers a full page load, the response arrives with `page.form` already populated.
 
-## Page seed {#seed}
+## Page seed
 
 ogygia delivers `page` to the browser via a small inline script (the page seed), emitted only when at least one island on the page reads `page`. Pages whose islands never read `page` ship no seed at all.
 
@@ -142,11 +142,11 @@ export const transport = {
 
 Components shared between islands and `csr = true` pages read the right `page` state in both environments. On ogygia pages, `page` is hydrated from the seed; on full-CSR pages, ogygia delegates to SvelteKit's native `page` store. Shared headers and footers can safely read `page.data` everywhere without conditional guards.
 
-## Regions outside the page {#outside}
+## Regions outside the page
 
 A [server island](/docs/regions/server-islands) or a region rendered by a remote function executes in its own HTTP request rather than the host page's request. Even so, it can still read the host page's data: ogygia fetches the host page through SvelteKit's data endpoint using the visitor's cookies and populates `page.url`, `route`, `params`, and `page.data` once per request. Without `datashake()`, every server island performs this lookup; with `datashake()` enabled, only server islands whose code reads `page.data` trigger it.
 
-Only server `load` functions participate in this lookup. Keys returned by universal loads (`+page.ts`, `+layout.ts`) are absent, and dev logs the missing key with [`outside_page_data_key`](/e/outside_page_data_key); move those values to a server load or pass them explicitly as props. If the lookup fails, the region renders with an empty `page.data` and logs [`outside_page_data_unavailable`](/e/outside_page_data_unavailable). See [Refresh a site header](/docs/regions/live-regions#refresh-a-header) for an example.
+Only server `load` functions participate in this lookup. Keys returned by universal loads (`+page.ts`, `+layout.ts`) are absent, and dev logs the missing key with [`outside_page_data_key`](/e/outside_page_data_key); move those values to a server load or pass them explicitly as props. If the lookup fails, the region renders with an empty `page.data` and logs [`outside_page_data_unavailable`](/e/outside_page_data_unavailable). See [Refresh a site header](/docs/regions/live-regions#header-refresh) for an example.
 
 ## Do and don't
 

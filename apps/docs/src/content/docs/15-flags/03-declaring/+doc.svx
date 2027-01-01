@@ -122,7 +122,7 @@ A sticky flag preserves a visitor's variant from one visit to the next. Its `kee
 | `keep` | When | How the variant is kept |
 | --- | --- | --- |
 | `'hash'` | The flag is pure | The variant depends solely on the flag's program and the browser id, so both your server and the edge recompute it without writing any cookie. Because stickiness comes from the hash, changing the split in a way that moves existing visitors requires incrementing `revision`. |
-| `'record'` | The flag is impure (vendor-backed, function-based, or `identity: 'user'`) | The variant is written to an [`og-a`](/docs/flags/caching#og-a) entry when response headers are built and read back on subsequent visits. |
+| `'record'` | The flag is impure (vendor-backed, function-based, or `identity: 'user'`) | The variant is written to an [`og-a`](/docs/flags/caching#og-a-stored-assignments) entry when response headers are built and read back on subsequent visits. |
 | `'none'` | The flag is not sticky | Evaluated fresh on every request. A hashed flag still yields the same variant for the same key. |
 
 A flag is *pure* when it has no `rule`, `target`, or `eligible` function, buckets on the browser id, and cannot be answered by any custom adapter. An adapter's `decide.handles` property declares which flags it can answer, so always scope vendor adapters to a specific list or prefix. An adapter that omits `handles` (or uses a function for it) is treated as potentially answering any flag, making every flag on the instance impure.

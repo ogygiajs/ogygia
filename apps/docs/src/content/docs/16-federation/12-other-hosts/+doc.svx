@@ -102,7 +102,7 @@ Error responses use the shape `{ "error": "<message>", "status": <code> }`.
 | 204 | A nested server island on the peer instructed the client to keep the fallback. |
 | 403 | An invalid signature or an expired URL, which the client runtime automatically renews. |
 | 404 | A peer name not configured on the shell. |
-| 429 | The visitor exceeded their region budget, accompanied by `Retry-After`, matching any [server island](/docs/regions/server-islands#limits). |
+| 429 | The visitor exceeded their region budget, accompanied by `Retry-After`, matching any [server island](/docs/regions/server-islands#limits-and-failures). |
 | 502 | A nested server island that the peer did not answer as a region, or an unusable response from the peer. |
 | 503, 504 | The peer's own 503 or 504, or a timeout/unreachable peer (504). |
 | Other 4xx and 5xx | The remote page's own 400+ status (such as a 404 or 500 inside a valid fragment document) returned with an empty body so the placeholder stays visible. Note that a 404 or 503 can come from either this case or the rows above. |

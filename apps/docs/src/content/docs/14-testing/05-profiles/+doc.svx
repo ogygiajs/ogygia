@@ -35,7 +35,7 @@ test('the product page renders quickly on the server', async ({
 
 `profile()` does not forward other profiler flags, so `weigh`, `cold`, `gc`, and `interval` remain at their defaults ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
 
-The profiler renders the path against your live server, follows up to five redirects, and profiles the final URL. See [Page profiles](/docs/devtools/profiler/recording#profile-a-page) for the full lifecycle and [Limits](/docs/devtools/profiler/recording#limits) for conditions that prevent profiling. If the profiler returns any status other than `200` (`401` for a wrong key, `404` when disabled or missing a secret, `409` while another recording is active, or `503` near the heap limit), `profile()` throws `"the profiler answered <status> for <path>"` with the start of the response body. Because `profile()` does not retry `409` and the server only runs one recording at a time, run profiling tests sequentially (using a single worker or `test.describe.serial`) rather than in parallel.
+The profiler renders the path against your live server, follows up to five redirects, and profiles the final URL. See [Page profiles](/docs/devtools/profiler/recording#page-profiles) for the full lifecycle and [Limits](/docs/devtools/profiler/recording#limits) for conditions that prevent profiling. If the profiler returns any status other than `200` (`401` for a wrong key, `404` when disabled or missing a secret, `409` while another recording is active, or `503` near the heap limit), `profile()` throws `"the profiler answered <status> for <path>"` with the start of the response body. Because `profile()` does not retry `409` and the server only runs one recording at a time, run profiling tests sequentially (using a single worker or `test.describe.serial`) rather than in parallel.
 
 ```ts title=tests/server-lean.spec.ts
 import { test, expect } from './fixtures';
@@ -52,14 +52,14 @@ test('the home page keeps its score', async ({ ogygia }) => {
 
 ## Report
 
-The returned object is the profiler's [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) with `kind` set to `'profile'` (the profiler's original `kind`, representing the recording mode, moves to `mode`). The primary fields used in assertions are typed:
+The returned object is the profiler's [JSON report](/docs/devtools/profiler/scripts#json-reports) with `kind` set to `'profile'` (the profiler's original `kind`, representing the recording mode, moves to `mode`). The primary fields used in assertions are typed:
 
 | Field | What it holds |
 | --- | --- |
 | `id` | The report's identifier on the profiler. |
 | `engine` | `{ version }` indicating the ogygia version that generated the report ([CI profiles](#ci-profiles)). Profilers prior to engine 3 omit this field. |
 | `target` | `{ page, runs }`: the profiled path and an array of timed render durations in milliseconds. |
-| `score` | `{ score, grade, categories, missing }`, representing the [page score](/docs/devtools/profiler/reading-reports#the-page-score), or `null`. |
+| `score` | `{ score, grade, categories, missing }`, representing the [page score](/docs/devtools/profiler/reading-reports#page-score), or `null`. |
 | `forecast` | `{ now_ms, after_ms }`: current median render time versus projected time after suggested fixes, or `null`. |
 | `findings` | Diagnostic findings, each with `severity`, `code`, `message`, and `fix`. See [Findings](/docs/devtools/profiler/findings) for all codes. |
 | `assets` | On a production build: `totals` (`js` loaded at start, `wire`, `lazy_js`) and the heaviest `files`. On the dev server: `{ missing }`, explaining why assets were not weighed. |
@@ -82,6 +82,6 @@ Follow these practices to keep server profiles comparable across CI runs:
 - *Match engine versions.* Each profile records `engine.version` (matching page reports). Because detectors evolve between versions, only compare profiles produced by the same engine version. Profilers older than engine 3 do not include `engine`.
 - *Profile a production build.* Dev server timings include Vite transform overhead and omit asset weighing ([Builds](/docs/testing/setup#builds)).
 - *Run enough iterations.* Both score and render time use the median across runs, so using 5 runs per profile smooths out jitter. Combining [several runs per side](/docs/testing/ci#several-runs) further stabilizes comparisons across test runs.
-- *Watch asset weighing stability.* The profiler weighs page assets within a time budget and records any skipped files in `assets.missed_why` (`budget`, `timeout`, `status 404`, `file cap`, or `error`). Because `profile()` does not pass `weigh=full`, call the profiler endpoint directly with [`weigh=full`](/docs/devtools/profiler/recording#page-parameters) if `assets.totals` must never vary.
+- *Watch asset weighing stability.* The profiler weighs page assets within a time budget and records any skipped files in `assets.missed_why` (`budget`, `timeout`, `status 404`, `file cap`, or `error`). Because `profile()` does not pass `weigh=full`, call the profiler endpoint directly with [`weigh=full`](/docs/devtools/profiler/recording#page-profiles-page-profile-parameters) if `assets.totals` must never vary.
 
 See [CI reports](/docs/testing/ci) to turn two runs of your test suite, profiles included, into a structured PR comparison comment.

@@ -15,9 +15,9 @@ The fastest feedback loop is to apply a fix and re-profile directly against your
 /__profiler/run?p=/products&runs=5&against=k61lc2ej
 ```
 
-## Since your last profile {#since-your-last-profile}
+## Since your last profile
 
-Whenever the server (or its [store](/docs/devtools/profiler/storage)) already holds an earlier profile for the same route, the new report opens with a concise delta summary (for example, "−68.6 ms since your last profile (163 → 94.4 ms), mostly: the `Promise.all` at `+page.server.ts:24`, −67.1 ms"). It distills the [line-by-line comparison](#compare-two-reports-line-by-line) down to the headline render change and the top three rows that genuinely moved:
+Whenever the server (or its [store](/docs/devtools/profiler/storage)) already holds an earlier profile for the same route, the new report opens with a concise delta summary (for example, "−68.6 ms since your last profile (163 → 94.4 ms), mostly: the `Promise.all` at `+page.server.ts:24`, −67.1 ms"). It distills the [line-by-line comparison](#line-by-line-comparison) down to the headline render change and the top three rows that genuinely moved:
 
 - Reports *no real change* when the render delta falls within the natural run-to-run spread.
 - Warns about run-order skew if the baseline profile leaked 8 MB or more per render, meaning the second profile ran on a heavier heap.
@@ -28,7 +28,7 @@ Whenever the server (or its [store](/docs/devtools/profiler/storage)) already ho
 
 Inline JSON responses from `POST /page?format=json` include this exact summary under `since`.
 
-## Report history {#compare-two-reports-and-history}
+## Report history
 
 Every page profile appends to that route's history. The dashboard's *Pages over time* chart tracks median render durations and page scores across runs, flagging sudden jumps, and each report links straight to *compare with the previous run*.
 
@@ -36,39 +36,39 @@ Opening `/__profiler/compare/<a>/<b>` places any two reports side by side: summa
 
 The comparison also diffs *paths to fix* by owner and file, showing before/after costs, constituent functions, and whether a path appeared or vanished. A brand-new path carrying a regression's full cost pinpoints the cause in one line, and a path whose cost doubled while gaining one function names the culprit immediately.
 
-## Line-by-line comparison {#compare-two-reports-line-by-line}
+## Line-by-line comparison
 
 Shows exactly which slow patterns were eliminated or introduced and compares hot lines before and after, normalized per render. Lines match by file path and source code text rather than line number, so inserting lines above an existing statement keeps its history intact, while rewriting a line appears as the old line fixed and the new line added. Tiny noisy patterns and negligible lines that flicker between runs are filtered out.
 
 Because every CPU, GC, allocation, component, function, and path metric is normalized per render, comparing a 3-run report against a 10-run report of the same code produces consistent numbers.
 
-*Where one render's time moved* diffs the two [line-level breakdowns](/docs/devtools/profiler/timeline#where-one-render-went-down-to-the-line), keeping only the deepest changed row in each branch. Rows with min–max ranges on both sides only count as changed when their ranges do not overlap. If overall render duration stayed flat (within run spread), CPU swings between two functions are labeled *shifted* rather than regressions, accounting for V8 inlining decisions moving samples between caller and callee (`newestReview −55 ms` alongside `load:96 +62 ms` is one swap, not two changes). I/O waits always keep their verdict, and rows adjacent to collapsed *N more* folds are bounded by the fold size so folded work is never misreported as fixed.
+*Where one render's time moved* diffs the two [line-level breakdowns](/docs/devtools/profiler/timeline#line-level-breakdown), keeping only the deepest changed row in each branch. Rows with min–max ranges on both sides only count as changed when their ranges do not overlap. If overall render duration stayed flat (within run spread), CPU swings between two functions are labeled *shifted* rather than regressions, accounting for V8 inlining decisions moving samples between caller and callee (`newestReview −55 ms` alongside `load:96 +62 ms` is one swap, not two changes). I/O waits always keep their verdict, and rows adjacent to collapsed *N more* folds are bounded by the fold size so folded work is never misreported as fixed.
 
 If both profiles ran on the same server process and the first leaked 8 MB or more per render, the page warns you to restart the server between runs before trusting the diff.
 
 ### Fix check
 
-Whenever slow patterns disappear or shrink, the comparison audits the earlier report's [forecast](/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast): it sums the forecasted savings of every completed fix (using the same deduplication rules) and compares that prediction against the actual median speedup ("expected to save about 360 ms per render, and the median render got 364 ms faster").
+Whenever slow patterns disappear or shrink, the comparison audits the earlier report's [forecast](/docs/devtools/profiler/slow-patterns#forecast): it sums the forecasted savings of every completed fix (using the same deduplication rules) and compares that prediction against the actual median speedup ("expected to save about 360 ms per render, and the median render got 364 ms faster").
 
 A forecasted item counts as completed once its pattern (or a pattern it covers) vanishes across all previously flagged lines, even if a new occurrence of the same pattern appears elsewhere; partial reductions count proportionally, and deleted unused data counts once absent from the new report.
 
 If actual speedup falls well short of the forecast, time likely shifted to another bottleneck, so scan the diff for a newly slower line or wait. When the run-order heap warning is active, the fix check advises restarting and re-profiling before drawing conclusions.
 
-## Site-wide fixes {#fix-once-faster-on-every-page}
+## Site-wide fixes
 
 A slow line inside a shared utility (like a price formatter or i18n lookup) slows down every route that imports it. Across the latest report for every profiled route on your server, the dashboard's *Fix once, faster on every page* lists up to 8 shared hot lines ranked by combined savings per render across all affected routes (for example, "`catalog.ts:34`, a key found by walking every entry: /deals \~49 ms, /search \~18 ms, \~67 ms in all"). Pattern savings are apportioned across lines by cost, while route-specific caching decisions (response caching and full-page caching) are excluded.
 
 Each report's JSON exposes up to 5 of these cross-page opportunities under `shared` so an agent working on one route knows which fixes pay off across the whole app.
 
-## Site view {#the-whole-site-the-request-cloud-and-the-layer-cake}
+## Site view
 
 `/__profiler/site` (*Whole site*) plots every captured request as a scatter dot (time on the X axis, duration on a logarithmic Y axis, color-coded by route, with trap-caught slow requests highlighted). Drag across any time slice to inspect hot functions from [always-on sampling](/docs/devtools/profiler/recording#always-on-sampling) during that exact window, turning "why did 3% of product requests spike at 2 PM?" into a quick drag selection.
 
 Beneath the scatter plot sits the layer cake: every route ranked by total cumulative time, split into CPU, outbound call waits, and other overhead, alongside request count, p50, and p95.
 
-On a persistent server, this view reads directly from in-process memory. On ephemeral or multi-instance hosts, point it at your [site sink](/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances) URL (via the UI or `/__profiler/site?from=<url>`) to analyze concatenated NDJSON collected across instances over days.
+On a persistent server, this view reads directly from in-process memory. On ephemeral or multi-instance hosts, point it at your [site sink](/docs/devtools/profiler/storage#site-sink) URL (via the UI or `/__profiler/site?from=<url>`) to analyze concatenated NDJSON collected across instances over days.
 
-## Hole statistics {#holes-on-this-server}
+## Hole statistics
 
 The dashboard's *Holes on this server* summarizes every server island rendered since process boot: request count, cache hits, render failures, average render duration, average render-slot wait time (with max in brackets), and each hole's share of total slot occupancy. Because each server process renders up to 4 holes concurrently and holds a slot across `await`s, a single slow hole can queue holes for every other visitor. Whenever queueing occurs, a banner above the table reports how many holes waited, for how long, and which holes held the slots.
 

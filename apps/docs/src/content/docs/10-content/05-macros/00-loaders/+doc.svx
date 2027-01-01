@@ -22,7 +22,7 @@ export const posts = content({
 
 Loaders are provided by `@ogygia/content`: register its `content()` plugin alongside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` (see [Install](/docs/content/overview#install)). Calling a loader macro without the plugin fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## Loader kinds {#kinds}
+## Loader kinds
 
 Each loader accepts a path relative to the current module (or a Git spec for `git()`) and matches its corresponding file types recursively:
 
@@ -56,13 +56,13 @@ export const notes = content({
 });
 ```
 
-## Lazy loading {#lazy}
+## Lazy loading
 
 The generated `import.meta.glob` is always lazy (`eager: false`), so every file becomes its own chunk and `get(id)` loads only the single requested entry. On serverless platforms, this keeps function bundles small and loads pages on demand rather than bundling the entire compiled corpus into one module.
 
 Full-collection reads (`refs()`, sidebar navigation, search indexing, or collections with [relations](/docs/content/collections#relations)) still load every file once, after which the collection caches the catalog in memory.
 
-## Folder order {#folder}
+## Folder order
 
 `folder()` reads a documentation directory structured with one folder per page (`+doc.svx`) and numeric `NN-` prefixes controlling sibling order:
 
@@ -95,11 +95,11 @@ The second argument to `folder()` and `git()` customizes directory parsing:
 | `convention` | `numbered()` | Controls sibling ordering: `numbered()` parses `NN-`, `dated()` parses date prefixes, or supply a custom convention (below). |
 | `format` | `markdown` | Transforms raw files into a source, `(raw) => source`, such as `(raw) => blocks(raw, registry)`. |
 
-`markdown()` and `json()` instead accept a single option, `id: (key) => string`, to customize entry ids; see [How entry ids are made](/docs/content/collections#ids).
+`markdown()` and `json()` instead accept a single option, `id: (key) => string`, to customize entry ids; see [How entry ids are made](/docs/content/collections#entry-ids).
 
 Because the directory form of `folder()` only matches `+doc.svx` and `+meta.json`, pass an explicit glob pattern alongside `page` when using other filenames.
 
-`numbered({ pad, contiguous, duplicates })` customizes numeric validation: `pad: 2` enforces two-digit prefixes, `contiguous: true` requires gapless numbering from `00`/`01` onward, and `duplicates: 'allow'` permits shared prefix numbers (breaking ties alphabetically), which is handy for external corpora you do not control. `dated({ format })` orders entries chronologically (oldest first) by a date prefix (default `'YYYY-MM-DD'`, or any separated arrangement of `YYYY`, `MM`, and `DD`) and strips the date from the id (`2026-08-13-release.md` becomes `release`). `dateOf(segment, format?)` extracts a `YYYY-MM-DD` date string from a single path segment (pass just the filename, e.g., `dateOf(ref.filePath!.split('/').pop()!)`, returning `null` if it does not start with a date). A date format missing any of the three components throws [`content_dated_format_invalid`](/e/content_dated_format_invalid). See [Dated posts](/docs/content/sites/outline#dated) for a full blog example.
+`numbered({ pad, contiguous, duplicates })` customizes numeric validation: `pad: 2` enforces two-digit prefixes, `contiguous: true` requires gapless numbering from `00`/`01` onward, and `duplicates: 'allow'` permits shared prefix numbers (breaking ties alphabetically), which is handy for external corpora you do not control. `dated({ format })` orders entries chronologically (oldest first) by a date prefix (default `'YYYY-MM-DD'`, or any separated arrangement of `YYYY`, `MM`, and `DD`) and strips the date from the id (`2026-08-13-release.md` becomes `release`). `dateOf(segment, format?)` extracts a `YYYY-MM-DD` date string from a single path segment (pass just the filename, e.g., `dateOf(ref.filePath!.split('/').pop()!)`, returning `null` if it does not start with a date). A date format missing any of the three components throws [`content_dated_format_invalid`](/e/content_dated_format_invalid). See [Dated posts](/docs/content/sites/outline#dated-posts) for a full blog example.
 
 To write a custom `Convention`, provide an object with three methods: `segment(raw)` returning `{ slug, order }`, `label(slug)` returning the fallback section label, and `verify(dir, segments, meta)` returning an array of error strings for a directory's siblings (an empty array passes).
 
@@ -118,13 +118,13 @@ export const blog = content({
 });
 ```
 
-## Git sources {#git}
+## Git sources
 
 `git(spec, opts?)` loads a collection directly from another GitHub repository without copying files or writing sync scripts. `spec` has the format `owner/repo`, optionally followed by `@ref` and `:path` (a subdirectory within the repo; omitting `:path` checks out the entire repository).
 
 `ref` can be a branch name, a tag, or a full 40-character commit SHA. Bare names resolve against the repository's branches and then tags; anything else (such as a pull request ref like `pull/1/head`) fails with [`content_git_ref_not_found`](/e/content_git_ref_not_found). A commit SHA pins the build to an exact commit and must be reachable from one of the repository's branches or tags (commits exclusive to forks or PRs are rejected). Abbreviated SHAs fail with [`content_git_short_sha`](/e/content_git_short_sha).
 
-At build time, the plugin performs a shallow checkout of the target path under `node_modules/.ogygia/content/` and turns the call into a `folder` source over its `.md`, `.svx`, and `+meta.json` files. `opts` accepts all [folder options](#folder-folder-options), allowing both plain `.md` repositories and `+doc.svx` corpora (like older versions of an ogygia docs site) to load cleanly. Because most external markdown repos do not use `+doc.svx` folders, you will usually specify `page` and `meta` as shown below; unmatched files (such as a root `README.md`) are skipped.
+At build time, the plugin performs a shallow checkout of the target path under `node_modules/.ogygia/content/` and turns the call into a `folder` source over its `.md`, `.svx`, and `+meta.json` files. `opts` accepts all [folder options](#folder-order-folder-options), allowing both plain `.md` repositories and `+doc.svx` corpora (like older versions of an ogygia docs site) to load cleanly. Because most external markdown repos do not use `+doc.svx` folders, you will usually specify `page` and `meta` as shown below; unmatched files (such as a root `README.md`) are skipped.
 
 The first build records the resolved commit under `node_modules/.ogygia/git/`, and subsequent builds reuse the cached checkout offline. Hosts that cache `node_modules` avoid re-cloning on every build. Because cached branch refs stay pinned to the recorded commit, delete `node_modules/.ogygia/git/` to pull newer commits from a branch, or pin intentionally with a tag or full SHA (`owner/repo@v2.1.0:docs`).
 
@@ -145,7 +145,7 @@ export const svelte = content({
 });
 ```
 
-## Presets {#preset}
+## Presets
 
 Loader macros also accept a build-time *`preset`* option naming a markdown variant configured in [`content({ presets })`](/docs/content/api/config#presets). Every file loaded by that collection compiles with the preset's settings merged on top of the app's base `markdown` options (such as different languages, meta parsers, or overrides) without affecting other collections.
 
@@ -163,7 +163,7 @@ export const blog = content({
 
 ## Rules
 
-- *Paths must be static string literals.* Passing a variable throws [`call_arg_not_literal`](/e/call_arg_not_literal), an interpolated template literal (`${…}`) throws [`call_arg_interpolated`](/e/call_arg_interpolated), and a compound expression (`'./a' + b`) throws [`call_arg_in_expression`](/e/call_arg_in_expression). For runtime data sources like a CMS or database, write a [custom source](/docs/content/collections#sources).
+- *Paths must be static string literals.* Passing a variable throws [`call_arg_not_literal`](/e/call_arg_not_literal), an interpolated template literal (`${…}`) throws [`call_arg_interpolated`](/e/call_arg_interpolated), and a compound expression (`'./a' + b`) throws [`call_arg_in_expression`](/e/call_arg_in_expression). For runtime data sources like a CMS or database, write a [custom source](/docs/content/collections#custom-sources).
 - *Only the four built-in loaders exist.* Calling an unknown loader such as `import.meta.og.loader.yaml()` throws [`content_loader_unknown`](/e/content_loader_unknown).
-- *Use loaders in `.ts`/`.js` modules only.* Inside a `.svelte` component's `<script>`, loader calls are not rewritten and fail at runtime; the build warns with [`content_loader_in_component`](/e/content_loader_in_component) (and [`regions()`](/docs/content/macros/regions) warns with [`content_regions_in_component`](/e/content_regions_in_component)). Inside a markdown file's `<script>`, either macro fails the build with [`macro_in_markup`](/e/macro_in_markup). Define collections in server-only `.ts` modules as described in [Collections](/docs/content/collections#define).
+- *Use loaders in `.ts`/`.js` modules only.* Inside a `.svelte` component's `<script>`, loader calls are not rewritten and fail at runtime; the build warns with [`content_loader_in_component`](/e/content_loader_in_component) (and [`regions()`](/docs/content/macros/regions) warns with [`content_regions_in_component`](/e/content_regions_in_component)). Inside a markdown file's `<script>`, either macro fails the build with [`macro_in_markup`](/e/macro_in_markup). Define collections in server-only `.ts` modules as described in [Collections](/docs/content/collections#collection-definition).
 - *Underlying builders are exported directly.* `markdown()`, `folder()`, and `json()` from `@ogygia/content` are the runtime helpers these macros expand into; call them directly whenever you need a custom `import.meta.glob`.

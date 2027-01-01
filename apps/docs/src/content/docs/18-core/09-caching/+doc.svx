@@ -58,7 +58,7 @@ Remote functions are the sole exception. SvelteKit stamps remote function respon
 
 ## Personal answers
 
-Any response that persists state is marked `private, no-store`. This covers every response where an owner's [`persist`](/docs/core/request-model#state-at-the-answer) hook wrote a cookie, including first visits that mint `og-vid`. Because the cookie belongs exclusively to one browser, no intermediate cache may store the response.
+Any response that persists state is marked `private, no-store`. This covers every response where an owner's [`persist`](/docs/core/request-model#cookies-an-owner-sets) hook wrote a cookie, including first visits that mint `og-vid`. Because the cookie belongs exclusively to one browser, no intermediate cache may store the response.
 
 ## Per-visitor answers
 
@@ -74,13 +74,13 @@ Core rewrites the headers using the same rules as [keyed answers](#keyed-answers
 
 If a page store saw the response and the app set no `cache-control`, it becomes `private, no-store`, just as any store-refused page does.
 
-## Shared varies {#shared-varies}
+## Shared varies
 
 Some varies evaluate to the same value for every request at a given moment, such as a global feature flag whose adapters inspect nothing on the request. Owners declare this with the `same` carrier ([carriers](/docs/core/request-model#vary-owners-carriers)). A `same` vary is neither keyed nor per-visitor, so a response that read only `same` varies follows the same verdict path as one that read no varies: it keeps your own `cache-control` or uses the page store's grant.
 
 Core still records the vary and its value. Page stores cache one copy per value and tag it with the vary name so invalidation reaches it, and all verdict lifetimes are capped at the vary's `changesAt`. Without a page store, ogygia does not retain copies, so updates reach your CDN only when you purge it yourself.
 
-## Keyed answers {#keyed-answers}
+## Keyed answers
 
 A page that read a listed `locale` cookie can be shared among visitors with the same `locale`, but only by a cache proven to key on `locale`. Without proof that the upstream cache keys on it, core keeps the response private on every code path.
 

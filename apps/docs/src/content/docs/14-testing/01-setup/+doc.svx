@@ -36,7 +36,7 @@ Which plugins you enable determines what a production build can measure:
 | `devtools()` with dock enabled (with or without `testing()`) | All of the above, plus `page().cpu`, session `cpu`, and `page().route`, because the dock instructs the server to send `Document-Policy: js-profiling` and the `og-route` `Server-Timing` header when the devtools cookie is active. |
 | `profiler: true` on either | Adds `profile()` and `record(…, { server: true })`, backed by the [SSR profiler](/docs/devtools/profiler/overview). |
 
-Accordingly, `devtools({ dock: false, profiler: true })` paired with `testing()` enables `profile()`, while leaving `page().cpu` and `page().route` as `null` on builds. On the dev server, `cpu` also requires the dock to be enabled, and `route` is never populated. The [installation example](/docs/testing/overview#install) enables `testing()` alongside the dock to cover every measurement. For a minimal setup covering only hydration and session checks:
+Accordingly, `devtools({ dock: false, profiler: true })` paired with `testing()` enables `profile()`, while leaving `page().cpu` and `page().route` as `null` on builds. On the dev server, `cpu` also requires the dock to be enabled, and `route` is never populated. The [installation example](/docs/testing/overview#installation) enables `testing()` alongside the dock to cover every measurement. For a minimal setup covering only hydration and session checks:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';

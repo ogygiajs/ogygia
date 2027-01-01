@@ -88,7 +88,7 @@ export const router = routes({
 });
 ```
 
-Wrapping a mount in `when(gate, mount(peer))` makes the route exist only for visitors allowed by the gate ([Conditional routes](/docs/router/routes#when)). Each peer keeps its own document cache; the `Readable` simply chooses among handles already created by `federate()`. If the `Readable` resolves to anything other than a peer handle, ogygia throws [`federation_mount_no_peer`](/e/federation_mount_no_peer).
+Wrapping a mount in `when(gate, mount(peer))` makes the route exist only for visitors allowed by the gate ([Conditional routes](/docs/router/routes#conditional-routes)). Each peer keeps its own document cache; the `Readable` simply chooses among handles already created by `federate()`. If the `Readable` resolves to anything other than a peer handle, ogygia throws [`federation_mount_no_peer`](/e/federation_mount_no_peer).
 
 ## Identity
 

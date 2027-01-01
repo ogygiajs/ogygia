@@ -45,7 +45,7 @@ Here `orders` represents your own data module.
 
 When a visitor is not signed in, the call carries `{}` (or `{ vid }` if the request has a browser ID). That object becomes the visitor on the peer, and the peer's own `visitor` function still does not run. If the receiving app sets `open: true`, all incoming claims are ignored regardless of whether they were signed ([Open endpoints](/docs/federation/keys#open-endpoints)). Claims are attached in-process only after signature verification succeeds, and the raw `x-og-user` header is stripped before your route table runs, preventing header spoofing. Note that a widget's `info.request` is the raw request and still contains that header ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 13), so widgets must always read identity from `info.user`.
 
-## Carried varies {#carried-varies}
+## Carried varies
 
 Suppose your shell reads the `hero` feature flag and gets `bold`, and a cms fragment on the same page also reads `hero`. If the cms evaluated the flag independently, the visitor might see `bold` in your chrome and `control` inside the fragment. Carrying varies solves this by forwarding the shell's evaluated value so the cms uses the exact same one.
 

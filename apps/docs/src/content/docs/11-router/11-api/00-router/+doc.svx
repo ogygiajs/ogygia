@@ -3,6 +3,6 @@ title: '@ogygia/router'
 summary: API reference for the server router, including routes, pages, layouts, loads, actions, and endpoints.
 ---
 
-This reference is generated directly from the package's `.d.ts` files on every build, so signatures, descriptions, and examples always stay in sync with the source. A few JSDoc descriptions lag behind the guide; wherever they differ, follow the guide. See [Where the API page is older than this guide](/docs/router/types#api-page).
+This reference is generated directly from the package's `.d.ts` files on every build, so signatures, descriptions, and examples always stay in sync with the source. A few JSDoc descriptions lag behind the guide; wherever they differ, follow the guide. See [Where the API page is older than this guide](/docs/router/types#helpers-outside-the-table-where-the-api-page-is-older-than-this-guide).
 
 > MODULE: @ogygia/router

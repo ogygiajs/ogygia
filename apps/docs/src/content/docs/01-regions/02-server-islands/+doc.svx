@@ -50,7 +50,7 @@ Click *↻* below to watch the full round trip. The frame reloads the same serve
   <ReplayFrame src="/demo/deferred" title="Server island demo" label="/demo/deferred · a server island" note="press ↻ to fetch the hole again" />
 </div>
 
-## Fallbacks {#fallback}
+## Fallbacks
 
 Pass an `ogygiaFallback` snippet at the call site to render placeholder content until the server HTML arrives. Without a fallback, the hole starts empty, which can cause a layout shift when the real content lands.
 
@@ -82,13 +82,13 @@ At build time, ogygia strips out the snippet so the component itself never recei
 </Greeting>
 ```
 
-## Request data {#request-event}
+## Request data
 
 Each server island renders inside its own incoming request from the browser. When it needs visitor-specific details like `locals`, cookies, or headers, call `requestEvent()` from `ogygia` to get SvelteKit's `RequestEvent`. Unlike SvelteKit's `$app/server` helper, `requestEvent()` works safely even in components that are also rendered on `csr = true` pages.
 
 Call `requestEvent()` synchronously during component initialization (before the first `await`), just like `getContext`. In the browser it returns `null`. The same helper also works in lakes, layouts, and during a client island's server render.
 
-A server island can set cookies via `event.cookies.set`, and they'll be included on its response. Any render that sets a cookie is treated as private to that visitor, so neither a `maxAge` cache nor a page store will cache it. Note that `event.setHeaders` does not apply to server islands because ogygia manages their response headers directly, and holes sharing a batched request can't set cookies at all (see [Batches](#batches)).
+A server island can set cookies via `event.cookies.set`, and they'll be included on its response. Any render that sets a cookie is treated as private to that visitor, so neither a `maxAge` cache nor a page store will cache it. Note that `event.setHeaders` does not apply to server islands because ogygia manages their response headers directly, and holes sharing a batched request can't set cookies at all (see [Batches](#fetch-timing-batches)).
 
 Even though the hole runs in its own request, `page.url`, `page.route`, `page.params`, and `page.data` still reflect the page the hole belongs to. ogygia resolves that page via SvelteKit's own data request using the visitor's cookies. Only server `load` functions are included there; keys from universal loads (`+page.ts`, `+layout.ts`) aren't available, and dev mode warns you if a hole reads one ([`outside_page_data_key`](/e/outside_page_data_key)).
 
@@ -120,7 +120,7 @@ export {};
 <a href="/account">{account.name}</a>
 ```
 
-## Kept fallbacks {#keep-fallback}
+## Kept fallbacks
 
 Often the fallback *is* what most visitors should see. An account slot, for example, might show a "Sign in" link for everyone who isn't logged in, so only signed-in users actually need personalized HTML. Re-rendering the exact same markup for every anonymous visitor and swapping it over itself is wasted work.
 
@@ -162,19 +162,19 @@ In this example, `AccountSlot` keeps the layout's "Sign in" link for anonymous v
 {@render children()}
 ```
 
-## Fetch timing {#fetch}
+## Fetch timing
 
 A server island loads its HTML on its `fetch` schedule, using the same timing keywords as a client island's `wake`: `'load'` (the default), `'idle'`, `'visible'`, `'interaction'`, or a media query. See [Timing and nesting](/docs/regions/timing-nesting) for the full list. Putting `fetch: 'visible'` on a below-the-fold hole means no server request is made until the visitor scrolls down to it.
 
 `fetch` controls when HTML arrives, whereas `wake` controls when client JavaScript runs. Since server islands ship no JS, combining `render: 'deferred'` with `wake` fails the build ([`hole_wake_removed`](/e/hole_wake_removed)) and tells you to use `fetch` instead. Likewise, `fetch: 'none'` fails the build ([`region_import_invalid`](/e/region_import_invalid)) because a deferred hole always fetches.
 
-On a full page load, multiple holes that fire at the same time are batched into a single HTTP request (a lone hole sends its own request). During an SPA navigation, the router batches the next page's `load` holes together as well. Each batch holds up to 32 holes and streams them back as each one finishes, avoiding request waterfalls. See [single-flight navigation](/docs/app/spa-router#single-flight).
+On a full page load, multiple holes that fire at the same time are batched into a single HTTP request (a lone hole sends its own request). During an SPA navigation, the router batches the next page's `load` holes together as well. Each batch holds up to 32 holes and streams them back as each one finishes, avoiding request waterfalls. See [single-flight navigation](/docs/app/spa-router#single-flight-holes).
 
-### Batches {#batches}
+### Batches
 
 Because a batched response flushes its HTTP headers before individual holes finish rendering, a hole inside a batch cannot set cookies. If it calls `event.cookies.set`, the call throws [`cookie_after_answer`](/e/cookie_after_answer), the server logs [`region_render_failed`](/e/region_render_failed), and the browser falls back to fetching that hole individually. That retry will deliver the cookie, but at the cost of an extra round trip and noisy error logs.
 
-If you need to set a cookie or write response headers, don't rely on a batched hole. There's no opt-out flag for batching; currently, only holes with `maxAge` or [`public`](#public) caching skip batches (since individual cacheable responses can't share a non-cacheable batch). Set cookies in the page's `load` function, a form action, or a dedicated endpoint instead.
+If you need to set a cookie or write response headers, don't rely on a batched hole. There's no opt-out flag for batching; currently, only holes with `maxAge` or [`public`](#caching-on-a-cdn) caching skip batches (since individual cacheable responses can't share a non-cacheable batch). Set cookies in the page's `load` function, a form action, or a dedicated endpoint instead.
 
 The same caveat applies to minting a browser ID on a first visit, since an ID created inside a batch can't be written to a cookie ([First visits](/docs/flags/identity#first-visits)).
 
@@ -196,7 +196,7 @@ Here, the unread count fetches while the browser is idle, and reviews wait until
 <Reviews />
 ```
 
-## On-demand loading {#on-demand}
+## On-demand loading
 
 With `fetch: 'interaction'`, a server island waits until the visitor actually reaches for it. This works nicely for large, occasionally used UI like deep navigation menus, filter drawers, or expandable panels, where the fallback shows a lightweight preview (like the first two menu levels).
 
@@ -218,7 +218,7 @@ The fetch triggers on the first hover, focus, touch, or keypress anywhere inside
 </nav>
 ```
 
-## Prefetching {#prefetch}
+## Prefetching
 
 `prefetch` decouples fetching a hole's HTML from swapping it into the page. The HTML is fetched on the `prefetch` schedule (`'load'`, `'idle'`, `'visible'`, or a media query) and held in memory, while the actual swap still waits for `fetch`. Pairing `fetch: 'interaction'` with `prefetch: 'idle'` means the HTML is already waiting in memory by the time the user hovers, making the swap instant.
 
@@ -241,7 +241,7 @@ The fetch triggers on the first hover, focus, touch, or keypress anywhere inside
 </nav>
 ```
 
-## Interactivity {#interactive}
+## Interactivity
 
 Server islands never ship JavaScript on their own. When part of a server island needs to be interactive, nest a normal `wake` client island inside the server island's component. The server island fetches the personalized HTML, and once it lands in the DOM, the nested client island wakes up on its own schedule.
 
@@ -271,7 +271,7 @@ Like `AccountMenu` above, `Cart` uses top-level `await`, so it requires Svelte's
 <CartButtons items={cart.items} />
 ```
 
-## Caching {#cache}
+## Caching
 
 By default, every server island renders fresh on each request with `Cache-Control: no-store`, which is the safe default for per-user or live data.
 
@@ -312,7 +312,7 @@ Your server also caches the rendered HTML for that same `maxAge`, keyed by the i
 
 When the [request model](/docs/core/request-model) is enabled, a render that reads a declared cookie, header, or other cacheable input is cached per distinct value and only served to matching requests. A render that reads visitor-specific data without a session isn't cached at all. This server cache lives in memory and caps out at 64 MB of HTML (see [Vary store](/docs/core/vary-store#server-islands)).
 
-## Caching on a CDN {#public}
+## Caching on a CDN
 
 If a server island shows the exact same content to every visitor (like a public price table), you can let your CDN cache it by setting both `sMaxAge` (the CDN TTL) and `public: 'same-for-every-visitor'` in its preset:
 
@@ -348,17 +348,17 @@ Configure your CDN to include the full URL and query string in its cache key, si
 
 If you ever need an emergency kill switch without redeploying, set `OGYGIA_PUBLIC_CACHE=off` on your server to downgrade all public holes to private responses (existing CDN entries will remain until purged or expired). To verify your public holes in automated tests, run with `OGYGIA_PUBLIC_CACHE=off`, load the page as two different users, and assert that both see the exact same output.
 
-## Prerendering {#prerender}
+## Prerendering
 
 Server islands work right out of the box on prerendered routes (`export const prerender = true`). At build time, SvelteKit writes a static HTML file containing each hole's fallback and signed URL. Your CDN serves that static shell immediately, and each server island fills in per visitor after load. This gives you partial prerendering without rendering the outer shell on your server.
 
-You still need a running server with `ogygia.handle()` to answer the hole requests, so a purely static `adapter-static` deployment can't serve them. Be sure to configure a stable `OGYGIA_SECRET` in production; otherwise a new deploy will sign with a different key and reject holes from previously prerendered pages. See [Partial prerendering](/docs/app/spa-router#ppr) for more, and [Postrender](/docs/postrender/personal-parts#server-island) for the same pattern on dynamically cached pages.
+You still need a running server with `ogygia.handle()` to answer the hole requests, so a purely static `adapter-static` deployment can't serve them. Be sure to configure a stable `OGYGIA_SECRET` in production; otherwise a new deploy will sign with a different key and reject holes from previously prerendered pages. See [Partial prerendering](/docs/app/spa-router#partial-prerendering-ppr) for more, and [Postrender](/docs/postrender/personal-parts#server-islands) for the same pattern on dynamically cached pages.
 
 ```ts title=src/routes/+page.ts
 export const prerender = true;
 ```
 
-## Limits and failures {#limits}
+## Limits and failures
 
 - **Props travel in the URL.** Serialized props are encoded into the signed URL up to 8192 characters. Exceeding that limit fails the render with [`hole_props_too_large`](/e/hole_props_too_large), so pass compact IDs and look up full records on the server.
 - **Props aren't encrypted.** They sit base64-encoded in the URL and page HTML (signed against tampering, not hidden), and renewable URLs replay them. Stick to routing keys (like an ID or locale) and fetch private data on the server.
@@ -377,7 +377,7 @@ Once the server HTML swaps in, the `<ogygia-region>` element gets `data-hydrated
 ## Do and don't
 
 - **Do** give every server island an `ogygiaFallback` sized to match its final content so the layout doesn't jump.
-- **Do** reach for server islands when part of a page needs to be personalized. During SPA navigation, the next page's `load` holes batch into a single request (though every hole still counts toward the [rate limit](#limits)).
+- **Do** reach for server islands when part of a page needs to be personalized. During SPA navigation, the next page's `load` holes batch into a single request (though every hole still counts toward the [rate limit](#limits-and-failures)).
 - **Do** call `keepFallback()` whenever the fallback is already right for the majority of visitors.
 - **Don't** use a server island for interactive UI; use a [client island](/docs/regions/client-islands) instead, or nest a `wake` island inside a server island when you need both.
 - **Don't** pass entire database records as props. Pass IDs and load the data on the server.

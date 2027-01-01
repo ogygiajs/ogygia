@@ -27,7 +27,7 @@ The most common fix is reading specific keys by name inside islands so [seed sha
 <span>{count}</span>
 ```
 
-## Data lineage {#who-reads-what-data-lineage-from-the-code}
+## Data lineage
 
 Lists every `page.data` key on one row: the `load` function that returned it (parsed from source), its byte size in the client seed, the upstream wait time that `load` spent per render, every component or island reading it, and a verdict.
 
@@ -38,18 +38,18 @@ Each key receives one of five verdicts:
 - *read by an island*: required on the client and shipped intentionally.
 - *server only, not shipped*: used during SSR and cleanly excluded from the client seed.
 - *server only, but shipped*: rendered on the server yet still serialized into the client seed because seed shaping couldn't statically prove no island reads it. Triggers `seed-server-only` when totaling 2 KB or more.
-- *nobody reads it*: fetched without any consumer, making its upstream wait pure waste. Triggers `key-unread`, pointing directly to the render rows producing only unread keys and their exact cost ([Unused data](/docs/devtools/profiler/slow-patterns#work-for-data-nothing-reads)).
+- *nobody reads it*: fetched without any consumer, making its upstream wait pure waste. Triggers `key-unread`, pointing directly to the render rows producing only unread keys and their exact cost ([Unused data](/docs/devtools/profiler/slow-patterns#unused-data)).
 - *unknown*: a reader couldn't be statically scanned, or an island consumes `page.data` whole. Keys with unknown readers are never falsely flagged as unread.
 
 In JSON reports, this table lives under `lineage`.
 
-## Data river {#the-data-river}
+## Data river
 
 Visualizes how data flows across four columns: upstream calls (weighted by wait time in ms), the `load` functions that issued them, the `page.data` keys returned (weighted by seed bytes), and the islands reading each key.
 
 Red bands immediately highlight keys fetched and shipped for no consumer. Loads whose source is unavailable show unknown keys, and islands reading `page.data` through an opaque helper pull in the entire seed (with a note beneath the diagram explaining how to shrink it). Load return keys are parsed from source (`return { products, flags }`), island reads come from the build, and byte counts come directly from the rendered HTML. In JSON reports, this is `river`.
 
-## Page seed {#the-seed-explained}
+## Page seed
 
 Breaks down every top-level `page.data` key serialized into the client seed, showing its byte size and *why it shipped*:
 
@@ -63,17 +63,17 @@ Related findings: `seed-whole`, `seed-explainer` (a single seed key of 20 KB or 
 
 `fp-unstable` flags any island whose fingerprint changed across profiled renders due to a non-deterministic prop (such as a timestamp or random ID). Because the SPA router uses fingerprints to keep live islands across navigations and fingerprints sit inside the HTML, unstable props force remounts on every navigation and bust HTML-keyed caches (CDNs, postrender, ETags). Derive the prop deterministically from inputs instead.
 
-## Oversized island data {#an-island-that-ships-all-the-page-data}
+## Oversized island data
 
 When an island reads `page.data` whole (via `Object.keys(page.data)`, object spread, or passing it to a helper), every key in `page.data` ships to the browser on every page view. The *ships all page data* pattern card (`seed-whole-read`) points to the exact line in the island and the bytes shipped. Read only the keys you need by name, as shown at the top of this page.
 
-## Document bytes {#the-document-byte-by-byte}
+## Document bytes
 
 Renders the full HTML document as a color-coded byte strip in exact wire order: `<head>` markup, inline styles, stylesheet links, ogygia runtime bootstrap, other scripts, page seed, remote seed, island props, holes manifest, individual island markup (hover for component name and bytes), lakes and holes, and static HTML. Declarative Shadow DOM emitted by a design system is accounted for wherever it appears. Clicking any category in the legend isolates it on the strip.
 
 When a browser visit is paired, hovering any segment estimates when those bytes arrived at the browser assuming steady download speed, making it obvious when a massive mid-body seed delays everything behind it. `dom-large` warns when the HTML exceeds 1,500 elements and calls out any island owning 30% or more of them. In JSON reports, this is `strip`.
 
-## Streamed documents {#streaming}
+## Streamed documents
 
 On streamed pages, the byte strip also annotates when each chunk left the server. Because the profiler invokes SvelteKit like a real browser navigation, streamed promises from `load` stream during profiling just as they do for visitors.
 
@@ -87,9 +87,9 @@ Lists every deferred hole rendered on the page, labeled by component and props (
 - `hole-cache` reports cache hit statistics for holes that do hit.
 - `hole-uncached` flags uncached holes taking 20 ms or more per render that might benefit from a `maxAge` if their output can be shared across visitors briefly.
 
-See the dashboard's *Holes on this server* table for process-wide aggregates ([Hole statistics](/docs/devtools/profiler/compare#holes-on-this-server)).
+See the dashboard's *Holes on this server* table for process-wide aggregates ([Hole statistics](/docs/devtools/profiler/compare#hole-statistics)).
 
-## Framework overhead {#ogygias-own-cost}
+## Framework overhead
 
 Reports the exact cost added by `ogygia.handle()`: HTML transform duration, counts of emitted islands and holes, and byte sizes for each side channel (page seed, island props, remote seed, function manifest, and context bridge), summarized in the `ogygia-cost` note (`ogygia` in JSON).
 

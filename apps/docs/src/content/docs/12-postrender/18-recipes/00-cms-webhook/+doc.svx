@@ -61,7 +61,7 @@ export const POST: RequestHandler = async ({ request }) => {
 ## What a visitor sees
 
 - Any page that displayed the entry re-renders on its next request and caches the updated result.
-- Any page that happened to be mid-render when the webhook arrived is not stored; waiting requests coalesce and render once more with fresh data ([While a page renders](/docs/postrender/invalidate#while-rendering)).
-- An editor who publishes via a form submission directly on the page sees their change immediately, even before the edge purge finishes propagating ([Read your own writes](/docs/postrender/freshness#read-your-writes)).
+- Any page that happened to be mid-render when the webhook arrived is not stored; waiting requests coalesce and render once more with fresh data ([While a page renders](/docs/postrender/invalidate#while-a-page-renders)).
+- An editor who publishes via a form submission directly on the page sees their change immediately, even before the edge purge finishes propagating ([Read your own writes](/docs/postrender/freshness#read-your-own-writes)).
 
 If your CMS webhook provides an array of modified entry IDs, evict each one individually. If it only notifies you that something changed without specifying which entry, fall back to `evict('all')`.

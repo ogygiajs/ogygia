@@ -40,7 +40,7 @@ export const load: PageServerLoad = async () => ({
 </Region>
 ```
 
-A region crosses SvelteKit's load boundary through the `transport` hook in `src/hooks.ts` (`export const transport = { ...ogygia.transport }`), which [setup](/docs/start/install#add-the-transport-hook) configures. A [server router](/docs/router/loads) load passes the region in-process with no extra wiring.
+A region crosses SvelteKit's load boundary through the `transport` hook in `src/hooks.ts` (`export const transport = { ...ogygia.transport }`), which [setup](/docs/start/install#transport-hook) configures. A [server router](/docs/router/loads) load passes the region in-process with no extra wiring.
 
 ## Arguments
 
@@ -69,11 +69,11 @@ Passing `render: 'deferred'` creates a hole, just like a local [server island](/
 
 Because the hole fetches from your origin with your cookies, the claims always reflect the visitor's live session at the moment the hole loads. The fragment's island code, CSS, and images still load directly from the peer's asset origin, just like a static region ([Asset origin](/docs/federation/islands#asset-origin)).
 
-The browser cannot tamper with the call. The hole's URL encodes the peer, target page or widget, and props, signed with your app's [`OGYGIA_SECRET`](/docs/regions/server-islands#limits). There is no open proxy turning arbitrary browser input into signed calls, and nothing to allowlist. Keep in mind that props are readable in the URL, so pass IDs rather than secrets. Hole responses are sent with `cache-control: no-store`.
+The browser cannot tamper with the call. The hole's URL encodes the peer, target page or widget, and props, signed with your app's [`OGYGIA_SECRET`](/docs/regions/server-islands#limits-and-failures). There is no open proxy turning arbitrary browser input into signed calls, and nothing to allowlist. Keep in mind that props are readable in the URL, so pass IDs rather than secrets. Hole responses are sent with `cache-control: no-store`.
 
 ## Stored pages
 
-A deferred remote region uses one of your app's own signed hole URLs, so its lifetime matches a local hole on the same page: 10 years on a page [stored by postrender](/docs/postrender/personal-parts#server-island), the cache lifetime on a shared-cacheable page, and the app's [`ttl`](/docs/reference/api#ogygiavite-ttl) everywhere else. If a stored copy outlives its URL, it renews the same way a local hole does ([Server islands](/docs/regions/server-islands#limits)). Keep `OGYGIA_SECRET` stable across deploys so stored pages do not hold URLs that the new build rejects.
+A deferred remote region uses one of your app's own signed hole URLs, so its lifetime matches a local hole on the same page: 10 years on a page [stored by postrender](/docs/postrender/personal-parts#server-islands), the cache lifetime on a shared-cacheable page, and the app's [`ttl`](/docs/reference/api#ogygiavite-ttl) everywhere else. If a stored copy outlives its URL, it renews the same way a local hole does ([Server islands](/docs/regions/server-islands#limits-and-failures)). Keep `OGYGIA_SECRET` stable across deploys so stored pages do not hold URLs that the new build rejects.
 
 This means a page containing deferred remote regions can be stored once and served to everyone, while each visitor's holes still fetch fresh HTML using claims from their own session. Static remote regions are the alternative on a stored page: baked directly into the stored HTML and cleared automatically by the peer's thaw notices.
 

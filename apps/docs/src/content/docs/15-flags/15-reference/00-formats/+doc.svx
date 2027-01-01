@@ -34,7 +34,7 @@ Every flag read during a render is recorded under a cache key name called a *var
 
 Access these vary keys programmatically via `member.vary` and `member.withValue.vary`.
 
-## og-a {#og-a}
+## og-a
 
 ```
 og-a    = "3." base64url(payload) "." base64url(mac)
@@ -47,7 +47,7 @@ mac     = HMAC-SHA256(secret, "flags:stored\0" payload), first 16 bytes
 
 The cookie is set with `HttpOnly`, `SameSite=Lax`, `path=/`, and `Max-Age` equal to `maxAge` days. If parsing fails or none of the configured secrets verify the MAC, the entire cookie is ignored.
 
-## og-exp and og-qa {#og-exp}
+## og-exp and og-qa
 
 QA overrides use the same signed envelope in both the `og-exp` cookie and the `og-qa` link parameter:
 
@@ -71,7 +71,7 @@ The `og-exp` query parameter accepts comma-separated `name:variant` pairs (such 
 | `holdout` | `1` (forced into holdouts) or `0` (forced out of holdouts). |
 | `fresh` | `1` assigns a new random identity for the request. |
 
-## The header option {#header}
+## The header option
 
 To log active flag variants in your CDN access logs, enable `defineFlags({ header: 'og-variants' })`. Every response that read flags from that instance (including page store hits) will carry the header:
 

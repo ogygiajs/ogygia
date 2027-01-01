@@ -10,7 +10,7 @@ On CloudFront, the edge half consists of two CloudFront Functions. The viewer-re
 
 Because CloudFront Functions cannot read CloudFront's cache directly, origin publishes lookup nodes to a CloudFront KeyValueStore, which the viewer-request function reads at runtime. Cache misses travel to origin over origin mTLS.
 
-## Functions {#functions}
+## Functions
 
 `cloudfrontFunction()` generates each function's complete source as a standalone file with no external imports. Generate both files at build time and deploy them through your infrastructure pipeline:
 
@@ -47,7 +47,7 @@ CloudFront Functions have a strict 10 KB code limit. If the generated output exc
 
 Minting `og-vid` at the edge is not yet supported on CloudFront (`CLOUDFRONT_MINTS` is `false`). When a first-time visitor requests a page depending on the browser ID, the request falls through to origin so origin can set it.
 
-## Origin half {#origin}
+## Origin half
 
 ```ts title=src/lib/server/postrender.ts
 import { mtls, postrender } from '@ogygia/postrender';
@@ -90,7 +90,7 @@ When origin grants a response to CloudFront, core's verdict sets `cache-control:
 
 Purges run as CloudFront invalidations of up to 3,000 paths per call, sending tags as `#<tag>` paths and prefixes as wildcards (the tag path format is not yet verified in production). Because invalidations can take up to a minute to propagate, the target assumes a 60-second purge delay.
 
-## Node publishing {#publication}
+## Node publishing
 
 Whenever origin stores a page or serves a cached hit, it queues the lookup nodes that page uses for the current build. Nodes are grouped by route: for each SvelteKit route (ignoring parameter names and matchers, so `/p/[id=integer]` and `/p/[slug]` collapse into one) and each walk step, the node read by most pages on that route is stored under the route key, while any outlier page gets its own key. This keeps KeyValueStore usage proportional to your routes rather than your total URLs. Pass the same `routes` list to `cloudfrontFunction()` so it can resolve them.
 
@@ -114,7 +114,7 @@ Writes stop 80 KB before the 5 MB store limit ([`postrender_kvs_full`](/e/postre
 
 The KeyValueStore endpoint format (`<account>.cloudfront-kvs.global.api.aws`), its `TotalSizeInBytes` field, and prefix filtering on `ListKeys` have not yet been verified against live AWS APIs.
 
-## Configuration check {#check}
+## Configuration check
 
 `check()` inspects your distribution and fails with [`postrender_cloudfront_config_unsafe`](/e/postrender_cloudfront_config_unsafe) (naming the failing field) unless all of these conditions hold:
 
@@ -132,7 +132,7 @@ Your IAM role requires `cloudfront:GetDistributionConfig`, permissions to read c
 
 Note that `check()` does not inspect other distributions that might point to the same origin, and the XML field names it reads for `OriginMtlsConfig` and `ResponseCompletionTimeout` are not yet verified against live AWS responses.
 
-## Views {#views}
+## Views
 
 The viewer-request function emits its view record via `cf.logCustomData()`. Forward your real-time logs through Kinesis to an endpoint in your app and pass each batch to `store.views({ target: 'cloudfront', lines })`. Entries with result type `Hit` count as edge views; `Miss` and `RefreshHit` represent origin trips, and other result types are ignored. Each record is capped at 800 bytes.
 

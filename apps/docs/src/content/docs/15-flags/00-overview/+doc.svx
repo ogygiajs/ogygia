@@ -40,7 +40,7 @@ export const load: PageServerLoad = async (event) => {
 };
 ```
 
-## Installation {#install}
+## Installation
 
 Install the package and add its `flags()` Vite plugin alongside `ogygia()`, before `sveltekit()`.
 
@@ -79,17 +79,17 @@ export const handle = ogygia.handle({
 
 [Getting started](/docs/flags/getting-started) walks through the complete setup step by step.
 
-## How it works {#how}
+## How it works
 
 You declare flags on an instance and read them in a single call. `flags.read(event, members)` resolves a variant for each flag, records those decisions so caches can key on them, and returns plain frozen values you can return directly from a load. The rest of the lifecycle happens automatically around that read:
 
 - *Choosing a variant* follows a strict priority order: QA overrides, values carried in from a federation shell, the flag's schedule, your adapters in order, and finally the flag's own split hashed from the browser id ([Decision order](/docs/flags/how-it-works#decision-order)).
-- *Sticky variants* that cannot be recomputed from the browser id alone are persisted once, when response headers are built, into a single signed cookie named `og-a` ([Caching](/docs/flags/caching#og-a)).
+- *Sticky variants* that cannot be recomputed from the browser id alone are persisted once, when response headers are built, into a single signed cookie named `og-a` ([Caching](/docs/flags/caching#og-a-stored-assignments)).
 - *Exposures* are dispatched once core confirms the response was a view, sending one exposure per flag read during that view ([Views and exposures](/docs/flags/exposures)).
 
 [How flags work](/docs/flags/how-it-works) traces a request from the browser through a CDN to your server, explaining what gets cached and what guarantees the package provides.
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
@@ -111,7 +111,7 @@ You declare flags on an instance and read them in a single call. `flags.read(eve
 | Recipes | [A/B test on a cached page](/docs/flags/recipes/ab-test), [percentage rollout](/docs/flags/recipes/rollout), [personalization from an audience](/docs/flags/recipes/audience), [kill switch](/docs/flags/recipes/kill-switch). |
 | [API](/docs/flags/api/flags) | The generated reference for every entry: [`/openfeature`](/docs/flags/api/openfeature), [`/ofrep`](/docs/flags/api/ofrep), [`/pure`](/docs/flags/api/pure), [`/testing`](/docs/flags/api/testing), [`/vite`](/docs/flags/api/vite), [`/inventory`](/docs/flags/api/inventory), [`/devtools`](/docs/flags/api/devtools). |
 
-## Integrations {#with-others}
+## Integrations
 
 - *[Request model](/docs/core/request-model)*: each flags instance registers with core as a vary owner. Core tracks what every request read, manages the browser id and response cookies, and writes the appropriate cache headers ([Caching](/docs/core/caching)).
 - *[@ogygia/postrender](/docs/postrender/overview)* stores one copy of a page per combination of flag values it read. When a flag signals `changes`, only the cached copies that read that flag are evicted.

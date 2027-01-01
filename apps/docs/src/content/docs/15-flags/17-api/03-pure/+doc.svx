@@ -3,6 +3,6 @@ title: '@ogygia/flags/pure'
 summary: decidePure() and readEntry() exported as both functions and source text so CDN edges evaluate pure flags identically to origin, plus program and manifest types.
 ---
 
-Generated directly from the package's `.d.ts` files on every build so signatures, descriptions, and examples stay in sync with the source. See [Caching](/docs/flags/caching#pure-flags) for how edges evaluate pure flags.
+Generated directly from the package's `.d.ts` files on every build so signatures, descriptions, and examples stay in sync with the source. See [Caching](/docs/flags/caching#pure-flags-decided-at-an-edge) for how edges evaluate pure flags.
 
 > MODULE: @ogygia/flags/pure

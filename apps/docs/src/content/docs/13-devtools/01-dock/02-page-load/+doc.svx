@@ -15,7 +15,7 @@ It reads the same browser visit data that the [profiler](/docs/devtools/profiler
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
 </script>
 
-## Web vitals {#vitals}
+## Web vitals
 
 The top row scores the page's five web vitals against standard thresholds as *good*, *needs work*, or *poor*:
 
@@ -35,11 +35,11 @@ On the dev server, modules load individually and pages compile on their first re
 
 ## Findings
 
-*Findings* lists every issue the browser caught, ordered worst-first. Each entry explains what happened with concrete numbers, suggests a fix, and tags the affected islands. Hover a finding to highlight those islands on the page (while the Lens overlay is on), or click an island chip to jump to [its card](/docs/devtools/dock/regions#card). If everything looks clean, the tab displays "Nothing the browser measured looks wrong on this visit."
+*Findings* lists every issue the browser caught, ordered worst-first. Each entry explains what happened with concrete numbers, suggests a fix, and tags the affected islands. Hover a finding to highlight those islands on the page (while the Lens overlay is on), or click an island chip to jump to [its card](/docs/devtools/dock/regions#island-card). If everything looks clean, the tab displays "Nothing the browser measured looks wrong on this visit."
 
 See [Page findings](/docs/devtools/dock/page-findings) for the complete catalog of findings, their triggers, and recommended fixes.
 
-## Island waterfall {#waterfall}
+## Island waterfall
 
 The island waterfall plots one row per woken island on the page's timeline, with vertical markers for FCP, LCP, DOMContentLoaded, and the load event. Each bar breaks down into three segments:
 
@@ -49,7 +49,7 @@ The island waterfall plots one row per woken island on the page's timeline, with
 
 Islands waking on `load` or `idle` below the initial viewport are tagged *below the fold*, and islands with hydration issues are marked *recovered* or *markup changed*. Before any island wakes, the section displays "No island has woken yet."
 
-## Hole waterfall {#holes}
+## Hole waterfall
 
 The hole waterfall shows one row per [server island](/docs/regions/server-islands) on the same timeline, split into browser and server phases:
 
@@ -60,7 +60,7 @@ The hole waterfall shows one row per [server island](/docs/regions/server-island
 
 When server timing isn't available (for instance, in an unmeasured browser; see below), render slot and server render collapse into a single *waiting on the server* segment. If the browser has no resource timing for the request at all, the bar appears as a single wait segment.
 
-The duration on the right shows how long visitors saw the hole's fallback. A hole that never resolved gets a red row with the failure reason ([`hole-failed`](/docs/devtools/dock/page-findings#holes)). Hover a row to highlight the hole on the page, or click to inspect it.
+The duration on the right shows how long visitors saw the hole's fallback. A hole that never resolved gets a red row with the failure reason ([`hole-failed`](/docs/devtools/dock/page-findings#holes-and-streaming)). Hover a row to highlight the hole on the page, or click to inspect it.
 
 The server's queue and render timings come from the hole response's `Server-Timing` header (`og-queue`, `og-render`). The server only sends this header to browsers that are actively measuring: on the dev server, in a browser with devtools enabled, or for a logged-in profiler user. Regular visitors never see internal server load details.
 
@@ -77,7 +77,7 @@ The browser's sampler requires the `Document-Policy: js-profiling` response head
 
 If the header is missing or the browser doesn't support the API, the section notes this and findings fall back to long-animation-frame data, which identifies the script rather than the exact function.
 
-## Render-blocking files {#blocking}
+## Render-blocking files
 
 *Blocked the first paint* lists every resource that held up the first paint, slowest first, along with its duration and size.
 
@@ -89,19 +89,19 @@ If the header is missing or the browser doesn't support the API, the section not
 
 UI that renders dynamically, like dropdown menus or dialogs, counts as unmatched until it is open. Open those elements and click *check again* to re-evaluate. The tab also re-checks automatically after each in-app navigation.
 
-## Since your last load {#since-last-load}
+## Since your last load
 
 Edit your code, reload the page, and *Since your last load* summarizes what shifted: findings fixed or introduced (per island), islands whose module load or hydration sped up or slowed down, and vitals that moved. When a vital changes, it calls out the sub-part responsible, using the same breakdown as its finding (for example, "LCP 2.9 s → 500 ms, mostly its download 2.7 s → 300 ms").
 
 Small run-to-run noise is filtered out using the same significance threshold as the profiler's "since your last profile" view, keeping both tools consistent. On the dev server, loads dominated by a first-time compile aren't treated as regressions. Each page's previous load is stored strictly in your tab's `sessionStorage`.
 
-## In-app navigations {#navigation}
+## In-app navigations
 
 After the [SPA router](/docs/app/spa-router) transitions to a new page, the Page tab updates to reflect that destination, measuring findings and island wakes from the navigation start. If an island exists on both pages with unchanged props, the router keeps it alive with no download or hydration needed; the tab lists it as kept so a page full of reused islands doesn't misleadingly report "nothing woke". The Styles section also updates to inspect the new page's stylesheets.
 
 The web vitals remain those of the initial document load (and are labeled accordingly), since client-side navigations don't produce new browser vital entries. The initial CPU trace also belongs to the first load, so click *record 5 s* if you want to sample the new page. Slow navigations generate their own [finding](/docs/devtools/dock/page-findings#navigation).
 
-## Browser support {#unmeasured}
+## Browser support
 
 Not all browsers expose every performance API. Whenever the current browser lacks a capability, the tab calls it out explicitly so missing data isn't mistaken for a clean bill of health:
 
@@ -114,7 +114,7 @@ Not all browsers expose every performance API. Whenever the current browser lack
 
 Safari, for instance, does not expose layout shifts, long tasks, or CPU sampling, so findings that depend on those metrics won't fire there. Use Chromium when auditing those areas.
 
-## Profiler tab {#profiler}
+## Profiler tab
 
 When TTFB is slow, the browser can't see what happened on the server. The dock's *Profiler* tab bridges that gap by running the [SSR profiler](/docs/devtools/profiler/overview) against the current page without making you leave it. Enable the profiler in `vite.config.ts` to use it:
 

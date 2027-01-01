@@ -14,8 +14,8 @@ Browsers never send or receive `og-*` headers. Every edge half strips all inboun
 
 | Header | Holds |
 | --- | --- |
-| `og-key` | The cache key the edge resolved ([grammar](/docs/postrender/edges#key)). Honored only on an authenticated edge connection. |
-| `og-rid` | The request ID embedded in the edge's log record. Origin tracks proved misses by this ID to detect [log gaps](/docs/postrender/views#gap). Honored only on an authenticated edge connection. |
+| `og-key` | The cache key the edge resolved ([grammar](/docs/postrender/edges#the-og-key-header)). Honored only on an authenticated edge connection. |
+| `og-rid` | The request ID embedded in the edge's log record. Origin tracks proved misses by this ID to detect [log gaps](/docs/postrender/views#missing-log-records). Honored only on an authenticated edge connection. |
 | `og-strip` | The edge's query-parameter strip list, allowing origin to detect conflicts with `vary.query`. |
 | `x-ogygia-purpose: warm` | Marks a background refresh initiated by the edge so it is never counted as a visitor view. |
 
@@ -38,7 +38,7 @@ Origin answers node-lookup requests with `204 No Content` and no body, placing t
 
 | Header or cookie | Holds |
 | --- | --- |
-| `x-ogygia-postrender` | Diagnostic outcome from the page store ([Debugging](/docs/postrender/debug#header)). Always sent in dev; enabled in production with `header: true`. |
+| `x-ogygia-postrender` | Diagnostic outcome from the page store ([Debugging](/docs/postrender/debug#the-x-ogygia-postrender-header)). Always sent in dev; enabled in production with `header: true`. |
 | `og-vid` | Browser ID minted by the edge (or origin) following the handle's `vid` rule. Any response setting `og-vid` is never stored. |
 | `og-fresh` | Set after a clearing write. Holds up to eight `.`-joined resource hashes, is `HttpOnly`, and expires after the slowest edge purge latency plus five seconds. The edge bypasses its cache for any resource listed in this cookie. |
 

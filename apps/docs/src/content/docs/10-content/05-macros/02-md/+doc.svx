@@ -29,13 +29,13 @@ Sometimes a short piece of prose belongs directly inside a component rather than
 
 `md` is provided by `@ogygia/content`: register its `content()` plugin alongside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` (see [Install](/docs/content/overview#install)). It works even without a `markdown` option, using the default [markdown settings](/docs/content/markdown#setup). Calling it without the plugin fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## Output {#renders}
+## Output
 
 `md()` supports every static feature of the markdown pipeline: headings with ids and anchor links, lists, emphasis, links, tables, callouts (`::: tip`), and syntax-highlighted code blocks. Common leading indentation is stripped automatically just like [`code`](/docs/content/macros/code#dedent), so you can indent your passage naturally inside the call.
 
 If the passage begins with a frontmatter block, it is parsed and discarded because there is no collection entry to attach it to.
 
-## Static content {#static}
+## Static content
 
 Because `md()` produces plain static HTML, the passage cannot contain dynamic Svelte features. If compiling the passage yields a `<script>` tag, a component tag, an island import, or a Svelte expression (such as an unescaped `{` in prose), the build fails with [`content_md_dynamic`](/e/content_md_dynamic). Tab groups (`::: code-group` and `::: tabs`) also fail this check because they compile into an interactive island. Component names inside backticks or code blocks are plain text and are allowed. If you need interactivity, place your interactive component beside the `<Region>`, or move the content into a `.svx` file in a collection.
 

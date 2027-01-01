@@ -67,7 +67,7 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 ```
 
-For every edge hit in the log batch, the flags owner at origin recomputes the visitor's arm and records an exposure. Keep an eye on `stats().views.cloudflare.matched`: if it drops below 0.99, your log stream is dropping records and the experiment will under-count ([Views](/docs/postrender/views#gap)).
+For every edge hit in the log batch, the flags owner at origin recomputes the visitor's arm and records an exposure. Keep an eye on `stats().views.cloudflare.matched`: if it drops below 0.99, your log stream is dropping records and the experiment will under-count ([Views](/docs/postrender/views#missing-log-records)).
 
 ## Ending the test
 

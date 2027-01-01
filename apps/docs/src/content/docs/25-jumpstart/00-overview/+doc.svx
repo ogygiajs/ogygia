@@ -22,7 +22,7 @@ export default defineConfig({
 });
 ```
 
-## Installation {#install}
+## Installation
 
 Install `@ogygia/jumpstart` and add `jumpstart()` next to `ogygia()`, before `sveltekit()`. Import it from the package root rather than `/vite`. It accepts a single option, [`external`](/docs/jumpstart/external), for packages that cannot be bundled. Any unrecognized option key fails the build with [`jumpstart_option_unknown`](/e/jumpstart_option_unknown) instead of being silently ignored.
 
@@ -102,12 +102,12 @@ Packages listed in `external` remain runtime imports and must be present in `nod
 
 The metric that matters is cold-start time from process launch to first response. Build your app with and without `jumpstart()`, start each build in a fresh process, and time the first request to both a heavy page and a lightweight page. As a quick sanity check, compare server file counts before and after with `find build/server -name '*.js' | wc -l`.
 
-## Integrations {#with-others}
+## Integrations
 
 - *[Content blocks](/docs/content/blocks).* Block registries are the primary use case for `jumpstart()`: CMS pages load their block chunk in one read, while non-CMS pages never touch it.
 - *[Image](/docs/image/deploy).* Both `sharp` and `@resvg/resvg-js` load native addons, so add `sharp` to `external` whenever your server encodes images at runtime, and add `@resvg/resvg-js` if your server renders [social cards](/docs/image/cards).
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |

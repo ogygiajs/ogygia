@@ -43,9 +43,9 @@ if (bad.length) {
 
 Unless noted otherwise, all thresholds below are normalized per render (total CPU, GC, and allocations divided by run count). "Busy" refers to active CPU time with the profiler's own overhead subtracted.
 
-Findings prefixed with "In the browser:" originate from paired browser visits and share their codes with the dock; see [Page findings](/docs/devtools/dock/page-findings) for that catalog. [Slow patterns](/docs/devtools/profiler/slow-patterns#slow-patterns) use their own codes under `patterns[].kind`.
+Findings prefixed with "In the browser:" originate from paired browser visits and share their codes with the dock; see [Page findings](/docs/devtools/dock/page-findings) for that catalog. [Slow patterns](/docs/devtools/profiler/slow-patterns#patterns) use their own codes under `patterns[].kind`.
 
-## Recording {#recording}
+## Recording
 
 | Code | Severity | Raised when |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Findings prefixed with "In the browser:" originate from paired browser visits an
 | `profiler-overhead` | info | The profiler's own CPU exceeded 5% of busy time and 5 ms (automatically subtracted from reported timings). |
 | `dev-mode` | info | Captured on the dev server, meaning timings include Vite's module loading and transforms. |
 
-## Time and waiting {#timing}
+## Time and waiting
 
 | Code | Severity | Raised when |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Findings prefixed with "In the browser:" originate from paired browser visits an
 | `component-cold-run` | info | A component's first render was significantly slower than subsequent runs (5 ms or more), pointing to a cold cache or lazy import. |
 | `component-variance` | warn | A component spiked to at least 3× its median and 10 ms higher on an individual run. |
 
-## CPU {#cpu}
+## CPU
 
 | Code | Severity | Raised when |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ Findings prefixed with "In the browser:" originate from paired browser visits an
 | `component-repeat` | warn | A component accounting for at least 20% of busy time and 5 ms rendered 20 or more times per page. |
 | `component-heavy` | warn | A single invocation of such a component (holding 20% or more of busy time) cost 20 ms or more. |
 | `hot-function` | warn | One app or dependency function held 20%+ of busy time, or three combined held 40%+ with the top at 12%+ (each at least 5 ms). |
-| `path-group` | info, warn | Multiple hot functions share a common caller ([Paths to fix](/docs/devtools/profiler/slow-patterns#paths-to-fix-hot-functions-that-share-a-caller)). Warns at 15% of busy time and 3 ms. |
+| `path-group` | info, warn | Multiple hot functions share a common caller ([Paths to fix](/docs/devtools/profiler/slow-patterns#paths-to-fix)). Warns at 15% of busy time and 3 ms. |
 | `hot-list` | info | A component rendered 20+ times under a single parent, accounting for at least 10% of busy time. |
 | `markup-heavy` | info | At least 70% of a component's self time (15%+ of busy and 5 ms+) went to Svelte template rendering. |
 | `logic-heavy` | info | At least 70% of a component's self time (15%+ of busy and 5 ms+) went to its `<script>` logic. |
@@ -109,7 +109,7 @@ Findings prefixed with "In the browser:" originate from paired browser visits an
 | `kit-etag` | info | SvelteKit's HTML ETag hash took at least 3% of busy time and 3 ms. |
 | `kit-uneval` | info | SvelteKit's `devalue.uneval` on server `load` data took at least 3% of busy time and 3 ms. |
 
-## Spans {#spans}
+## Spans
 
 Derived from [custom spans](/docs/devtools/profiler/spans). "Wall" counts overlapping concurrent spans once.
 
@@ -123,7 +123,7 @@ Derived from [custom spans](/docs/devtools/profiler/spans). "Wall" counts overla
 | `value-driven` | info | Span duration correlates strongly (R² ≥ 0.8 across 5+ spans) with a numeric attribute. |
 | `client-mark` | info | Summarizes browser [`mark()`](/docs/devtools/profiler/spans#mark) timings, highlighting the slowest and any failures. |
 
-## Memory {#memory}
+## Memory
 
 | Code | Severity | Raised when |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ Derived from [custom spans](/docs/devtools/profiler/spans). "Wall" counts overla
 | `mem-growth` | warn | Process RSS grew by more than 50 MB during the recording without retained memory explaining it. |
 | `loop-stall` | warn | Event loop p99 delay exceeded 50 ms. |
 
-## Page data and islands {#data}
+## Page data and islands
 
 | Code | Severity | Raised when |
 | --- | --- | --- |
@@ -167,7 +167,7 @@ Derived from [custom spans](/docs/devtools/profiler/spans). "Wall" counts overla
 | `client-hydrate` | info | Reports the slowest island to hydrate, splitting median wake into module load, queue wait (naming the island it waited behind), and hydration. |
 | `island-browser-read` | info | An island accesses a browser-only value during render. |
 
-## Page weight {#weight}
+## Page weight
 
 Reported only on compiled builds where page assets are weighed.
 
@@ -182,7 +182,7 @@ Reported only on compiled builds where page assets are weighed.
 | `assets-missed` | info | Some referenced assets could not be weighed (404, timeout, or weighing time budget; pass `weigh=full` to override the budget). |
 | `page-unweighed` | info | Asset weighing could not run at all. |
 
-## Browser {#browser}
+## Browser
 
 In addition to the browser codes documented in [Page findings](/docs/devtools/dock/page-findings), profiler reports emit these visit-level codes:
 

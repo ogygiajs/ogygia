@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-## Installation {#install}
+## Installation
 
 Install `@ogygia/devtools`, then add `devtools()` to `vite.config.ts` after `ogygia()` and before `sveltekit()`, as shown above. You don't need to touch `hooks.server.ts`: `ogygia.handle()` automatically runs the plugin's server side, which serves the profiler UI and injects the server's events into each page for the dock.
 
@@ -41,7 +41,7 @@ Install `@ogygia/devtools`, then add `devtools()` to `vite.config.ts` after `ogy
 pnpm add @ogygia/devtools
 ```
 
-Because your Vite plugin array is just JavaScript, you control exactly where the devtools are included. The recommended default is everywhere except production builds: the local dev server, plus any preview or QA build built in another mode (such as `vite build --mode staging`). Even when a build includes the plugin, visitors see nothing until a browser explicitly enables the devtools; [Builds](/docs/devtools/dock/overview#build) explains how that works. Keeping the profiler enabled in a production build is an advanced setup with specific trade-offs, covered in [Production](/docs/devtools/profiler/production).
+Because your Vite plugin array is just JavaScript, you control exactly where the devtools are included. The recommended default is everywhere except production builds: the local dev server, plus any preview or QA build built in another mode (such as `vite build --mode staging`). Even when a build includes the plugin, visitors see nothing until a browser explicitly enables the devtools; [Builds](/docs/devtools/dock/overview#builds) explains how that works. Keeping the profiler enabled in a production build is an advanced setup with specific trade-offs, covered in [Production](/docs/devtools/profiler/production).
 
 ## Options
 
@@ -76,7 +76,7 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-## Dev and builds {#where}
+## Dev and builds
 
 Devtools code is only compiled in when the plugin is present. When you omit it, the runtime's event calls, the dock UI, its styles, and the profiler are all stripped from the build, so your app pays zero overhead.
 
@@ -88,7 +88,7 @@ When the plugin is included, behavior depends on the environment:
 | A build, for a visitor | Invisible. No launcher, no page measurements, and no server events in the HTML. The runtime still keeps its events in memory. | No secret: `/__profiler` returns a plain 404. A secret shorter than 16 bytes: the request passes through to your app. 16 bytes or more: protected by login. |
 | A build, in a browser that turned it on | The launcher appears, the dock code loads when you open it, and pages are measured from the start of each load. | Uses the same login. Once logged in, the dock's Profiler and Record tabs can talk to it. |
 
-Whenever `vite build` runs with the dock enabled, it prints [`devtools_on_in_build`](/e/devtools_on_in_build) once so a dock left on accidentally gets caught before shipping. Its advice (only including the plugin when `mode !== 'production'`) is the standard setup. If you intentionally keep the profiler in production, disable just the dock with `dock: mode !== 'production'` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 22). See [Profiler: login](/docs/devtools/profiler/production#in-production) for details on profiler authentication.
+Whenever `vite build` runs with the dock enabled, it prints [`devtools_on_in_build`](/e/devtools_on_in_build) once so a dock left on accidentally gets caught before shipping. Its advice (only including the plugin when `mode !== 'production'`) is the standard setup. If you intentionally keep the profiler in production, disable just the dock with `dock: mode !== 'production'` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 22). See [Profiler: login](/docs/devtools/profiler/production#login) for details on profiler authentication.
 
 ## First look
 
@@ -96,7 +96,7 @@ Start the dev server and open any page with `csr = false`. Click *og devtools* i
 
 Next, open `/__profiler` in another tab and profile the same path to see where the server spent its time. When `profiler: true` is set, the dock's *Profiler* tab can run that same profile right from the page you're viewing.
 
-## Integrations {#with-others}
+## Integrations
 
 *[@ogygia/testing](/docs/testing/overview)* turns the dock's and profiler's measurements into assertions you can run in Playwright. Your app includes this plugin, and your tests pull in [the fixture defined in `tests/fixtures.ts`](/docs/testing/setup#playwright-fixture):
 
@@ -112,9 +112,9 @@ test('home stays light', async ({ page, ogygia }) => {
 
 Here, `hydration()` reads the same data shown in the dock's [Hydration tab](/docs/devtools/dock/regions#hydration), while `profile()` reads the profiler's report.
 
-If you want to run profiles from your own Node scripts, use `profilePage()` from `@ogygia/devtools/report` ([Profile from a script](/docs/devtools/profiler/scripts#profile-page)).
+If you want to run profiles from your own Node scripts, use `profilePage()` from `@ogygia/devtools/report` ([Profile from a script](/docs/devtools/profiler/scripts#profile-from-a-script)).
 
-## Next steps {#next}
+## Next steps
 
 The dock:
 

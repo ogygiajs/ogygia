@@ -28,7 +28,7 @@ Whether each island hydrated cleanly from the server's markup. The [Hydration ta
 | `restore-late` | A custom element upgraded before ogygia could restore its server-rendered children (typically because a blocking script defined it). Load the web component library as a module or with `defer`. |
 | `restore-mismatch` | A server-side transform altered a web component's children relative to what Svelte rendered, preventing ogygia from restoring them. |
 
-## Island wakes {#wakes}
+## Island wakes
 
 When each island woke up and what it cost the page.
 
@@ -49,7 +49,7 @@ When each island woke up and what it cost the page.
 | `fp-unstable` | An island's fingerprint changed since your previous load of the same page even though the underlying data may not have changed, usually because a prop is regenerated on every render. This forces the router to patch it on every navigation and breaks HTML-keyed caches. |
 | `dom-large` | The document contains 1,500 or more DOM elements. If a single island owns a large portion of them, the finding calls it out since it pays the hydration cost for every node. |
 
-## Code and files {#code}
+## Code and files
 
 What JavaScript and assets the page downloaded, and how they were served.
 
@@ -58,20 +58,20 @@ What JavaScript and assets the page downloaded, and how they were served.
 | `island-barrel` | *dev* An island imports a re-export barrel whole, pulling in every module behind it. Names the barrel and how many modules ride along. If [`barrels()`](/docs/barrels/report#why-a-barrel-stayed) is active in your app, it also explains why that barrel wasn't flattened and how to resolve it. |
 | `island-heavy-module` | *dev* A single module accounts for 40% or more of an island's code on an island of 30 KB or larger (unminified dev sizes). The island's card lists its heaviest modules too. |
 | `dev-two-copies` | *dev* A package is loaded twice: once pre-bundled by Vite and once raw from its package directory. Stateful modules end up duplicated, causing dev-only bugs. The fix names the `optimizeDeps` entry to update. |
-| `island-file-gone` | *build* An island couldn't fetch its content-hashed chunk and fell back to the current build's file, which happens when cached HTML outlives a deploy. Retain old `_app/immutable/` assets for as long as HTML stays cached, or purge cached HTML on deploy. See [Island files after a deploy](/docs/app/spa-router#ppr-island-files-after-a-deploy). |
+| `island-file-gone` | *build* An island couldn't fetch its content-hashed chunk and fell back to the current build's file, which happens when cached HTML outlives a deploy. Retain old `_app/immutable/` assets for as long as HTML stays cached, or purge cached HTML on deploy. See [Island files after a deploy](/docs/app/spa-router#partial-prerendering-ppr-island-files-after-a-deploy). |
 | `island-files-uncached` | *build*, *tab only* The server serves island chunks or the runtime without long-lived cache headers (`no-cache`, missing header, or `max-age` under a day). The tab sends one `HEAD` request per file and lists the heaviest first. Serve `_app/immutable/` with `cache-control: public, max-age=31536000, immutable`. |
 | `files-fetched-again` | The browser re-requested content-hashed files it already had, either revalidating with `304` or re-downloading them on reload. Where `island-files-uncached` checks the header, this finding reports the actual browser behavior. |
 | `uncompressed` | *build* Text assets arrived without gzip or brotli compression, totaling 20 KB or more (a warning at 100 KB). Enable compression at your server or edge. |
 | `preload-unused` | A `<link rel="preload">` fetched a resource that the browser then downloaded a second time because the preload attributes didn't match the real request. Font preloads need `crossorigin`, fetch preloads need `crossorigin` matching credentials mode, and JS modules should use `modulepreload`. |
 | `preload-never-used` | A preloaded asset remained unused three seconds after load, competing for bandwidth with resources needed above the fold. |
 
-## Holes and streaming {#holes}
+## Holes and streaming
 
 [Server islands](/docs/regions/server-islands) and streamed responses.
 
 | Code | Raised when |
 | --- | --- |
-| `hole-slow` | A server island above the fold displayed its fallback for a second or longer between FCP and swap (scroll-triggered holes are excluded). Splits the delay into client queue time, server render-slot wait, and server render time, tailoring the fix to the largest segment. See [the hole waterfall](/docs/devtools/dock/page-load#holes). |
+| `hole-slow` | A server island above the fold displayed its fallback for a second or longer between FCP and swap (scroll-triggered holes are excluded). Splits the delay into client queue time, server render-slot wait, and server render time, tailoring the fix to the largest segment. See [the hole waterfall](/docs/devtools/dock/page-load#hole-waterfall). |
 | `hole-failed` | A server island never resolved and remains on its fallback: the request was redirected or returned a full HTML page (something ahead of `ogygia.handle()` intercepted it), its capability was rejected (`403`), or every retry failed. |
 | `hole-batch-missed` | A batched request for multiple holes returned without some of them, forcing individual fallback fetches afterward. If middleware or a proxy in front of `ogygia.handle()` rejected the batch (`401`, `403`, `404`, `405`, or a redirect), allow `POST` requests through to the islands endpoint. |
 | `html-held-open` | The page painted early, but the HTML stream stayed open for 250 ms or more, delaying island hydration until the document finished streaming. When a streamed `load` promise caused the hold, names the `page.data` key that settled last. Either await it in `load` or move that section into a server island. |
@@ -124,7 +124,7 @@ Third-party scripts and stylesheets. Recognized services are categorized automat
 | `css-unscoped` | *tab only* ogygia compiles CSS for lakes, holes, and router pages itself. If a component's scoped styles fail to compile, ogygia falls back to shipping the raw CSS unscoped, meaning selectors like `.row` affect the entire document. The build flags these stylesheets, and the finding names the component and reason (check the build log for full details). |
 | `css-unmatched` | *tab only* At least half of the page's CSS rules, totaling 20 KB or more of rule text, currently match nothing on the page. Lists the stylesheets involved. Open dynamic UI like menus and dialogs, then click *check again*. |
 
-## Measurement {#this-page}
+## Measurement
 
 | Code | Raised when |
 | --- | --- |

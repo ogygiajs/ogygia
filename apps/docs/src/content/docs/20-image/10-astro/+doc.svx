@@ -21,7 +21,7 @@ If you are migrating a site from Astro, most of `astro:assets` has a direct coun
 <Img of={hero} preset="cover" alt="The harbor at dusk" />
 ```
 
-## Mapping {#map}
+## Mapping
 
 | Astro | ogygia |
 | --- | --- |
@@ -32,27 +32,27 @@ If you are migrating a site from Astro, most of `astro:assets` has a direct coun
 | `layout="full-width"` / `"constrained"` / `"fixed"` | `layout="fullWidth"` / `"constrained"` / `"fixed"` |
 | `loading="eager"` + `fetchpriority="high"` | `priority` |
 | `getImage({ src })` | `getImage(descriptor, { … })` |
-| `image()` in a markdown collection's schema | `v.custom<ImageDescriptor>(isImage)` with a `./` or `../` path ([Check it in the schema](/docs/image/markdown#schema)) |
-| `image()` in a JSON collection's schema | a `v.string()` field looked up via `import.meta.og.image.glob()` ([Images a JSON collection names](/docs/image/markdown#json)) |
+| `image()` in a markdown collection's schema | `v.custom<ImageDescriptor>(isImage)` with a `./` or `../` path ([Check it in the schema](/docs/image/markdown#frontmatter-images-check-it-in-the-schema)) |
+| `image()` in a JSON collection's schema | a `v.string()` field looked up via `import.meta.og.image.glob()` ([Images a JSON collection names](/docs/image/markdown#json-collections)) |
 | `import.meta.glob('./*.jpg', { eager: true })` | `import.meta.og.image.glob('./*.jpg')` |
 | `![alt](./photo.jpg)` in `.md` / `.mdx` | identical when both `content({ markdown })` and `image()` are enabled |
 | build-time encoded images with content-hashed filenames | prerendered variants built under `_app/immutable/og/`, named by their recipe |
 | GIFs styled narrower (`figure.gif { width: 33vw }`) | a dedicated preset wired via `image({ markdown: { animated: 'motion' } })` |
-| `image.domains`, `image.remotePatterns` | `image({ remote: { hosts } })` ([below](#remote)) |
+| `image.domains`, `image.remotePatterns` | `image({ remote: { hosts } })` ([below](#remote-images)) |
 
 ## Differences
 
 - *Frontmatter paths require `./` or `../`.* Astro's `image()` helper accepts bare relative paths like `cover.png`, whereas ogygia leaves bare strings untouched so they fail the `isImage` schema check. Most Astro posts already use `./cover.png`.
-- *Images must live under `src/`.* Referencing an image outside `src/` fails the build with [`image_outside_src`](/e/image_outside_src), and every raster image under `src/` is published as an asset ([Keep images under `src/`](/docs/image/show#src)).
+- *Images must live under `src/`.* Referencing an image outside `src/` fails the build with [`image_outside_src`](/e/image_outside_src), and every raster image under `src/` is published as an asset ([Keep images under `src/`](/docs/image/show#image-files-keep-images-under-src)).
 - *Prerendered image URLs stay stable across builds*, much like Astro's `_astro/` assets, without needing a signing secret. They live under `_app/immutable/og/` and are named by content hash and recipe rather than the original filename.
 - *Animated GIFs always convert to animated WebP*, never AVIF. There is no flag to disable this, and preset `formats` do not override it, meaning a GIF cover used for `og:image` also becomes animated WebP.
 - *`<Img>` forwards a fixed set of HTML attributes*: `class`, `id`, `style`, `title`, `crossorigin`, `referrerpolicy`, and `draggable`. Attributes like `data-*` or `aria-*` are not forwarded; wrap `<Img>` in your own element when you need them.
 - *MDX components are replaced by `.svx`.* Rename `.mdx` posts to `.md`, or to `.svx` if they embed interactive Svelte components. Remove Astro's custom image wiring (`import BlogImage from …` and `export const components = { img: BlogImage }`), because markdown `![]()` images render through `<Img>` automatically. Other MDX components (such as `<Tweet id="…">`) should become Svelte components in `.svx` or plain links.
 - *Collections belong in `.server.ts` modules*, loaded from `+page.server.ts` rather than universal `+page.ts` files. Both descriptors and awaited post bodies serialize cleanly to the page.
 
-## Remote images {#remote}
+## Remote images
 
-Astro's `image.domains` and `image.remotePatterns` merge into a single `image({ remote: { hosts } })` allowlist ([List the hosts you take images from](/docs/image/remote#hosts)):
+Astro's `image.domains` and `image.remotePatterns` merge into a single `image({ remote: { hosts } })` allowlist ([List the hosts you take images from](/docs/image/remote#allowed-hosts)):
 
 - `domains: ['images.example.com']` becomes `hosts: ['images.example.com']`.
 - `{ protocol: 'https', hostname: '**.example.com' }` becomes `'*.example.com'`, matching one or more subdomain levels just like Astro's `**.`.

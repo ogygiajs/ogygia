@@ -27,13 +27,13 @@ export const router = routes({
 export type App = typeof router.$infer;
 ```
 
-When written inline in the table, a load needs no manual type annotations: the route key types `c.params`, and the return value flows into the page's `data` type in [`App`](/docs/router/types#app). Because loads run exclusively on the server, they can safely query databases and read secrets.
+When written inline in the table, a load needs no manual type annotations: the route key types `c.params`, and the return value flows into the page's `data` type in [`App`](/docs/router/types#app-types). Because loads run exclusively on the server, they can safely query databases and read secrets.
 
-## Loads outside the table {#outside}
+## Loads outside the table
 
 If a load grows long and you want to move it into its own file, check it with `satisfies Load<'/pattern'>`. This infers `c.params` from the pattern while preserving the function's exact return type for `App`.
 
-Use `satisfies` rather than a `: Load<…>` annotation; [Type code written outside the table](/docs/router/types#helpers) explains why.
+Use `satisfies` rather than a `: Load<…>` annotation; [Type code written outside the table](/docs/router/types#helpers-outside-the-table) explains why.
 
 ```ts title=src/lib/server/post-load.ts
 import { error, type Load } from '@ogygia/router';
@@ -58,9 +58,9 @@ export const router = routes({
 
 A load checked against a specific pattern cannot be assigned to a route with incompatible parameters: placing `postLoad` on `/docs/[id]` is a type error. A load written outside a table without a pattern gets loose parameters (`Record<string, string | undefined>`) and can be attached to any route.
 
-## Data merging {#cascade}
+## Data merging
 
-A page's `data` object merges the output of every load on its branch in order: the [table-wide load](#table-load) first, then each layout load from outermost to innermost, and finally the page's own load. When two loads return the same key, the inner load wins. A load that returns `undefined` or a non-object value contributes nothing.
+A page's `data` object merges the output of every load on its branch in order: the [table-wide load](#table-wide-loads) first, then each layout load from outermost to innermost, and finally the page's own load. When two loads return the same key, the inner load wins. A load that returns `undefined` or a non-object value contributes nothing.
 
 Both the page component and all of its layouts receive that merged object, and `page.data` from `$app/state` exposes the same object, so any component on the page can read `page.data.user` just as in SvelteKit.
 
@@ -92,7 +92,7 @@ export const router = routes(
 // App['/dashboard']['data'] is { user, team, stats }
 ```
 
-## Shared loads {#share}
+## Shared loads
 
 All loads on a branch start in parallel, just like in SvelteKit, so a page with three loads waits for the slowest one rather than the sum of all three. When one load depends on another's result, wrap the shared function in `load()` and await it. A `load()` function executes *once per request*: the layout's own invocation and every `await` of it share the same promise and result. This gives you SvelteKit's `await parent()` without forcing you to wait on the entire parent layout.
 
@@ -127,17 +127,17 @@ export const router = routes(
 );
 ```
 
-Keep in mind that a layout guard like `admin` runs concurrently with the page's load, not ahead of it. If a page load has side effects or must not execute for unauthorized visitors, have that page load await the shared `session(c)` and check it too, or move the check into a [table-wide load](#table-load), which always runs first. Likewise, a layout guard never protects a form action: on a `POST`, the action runs after the table-wide load and before any layout or page load. Always check authorization inside the action itself or in the table-wide load.
+Keep in mind that a layout guard like `admin` runs concurrently with the page's load, not ahead of it. If a page load has side effects or must not execute for unauthorized visitors, have that page load await the shared `session(c)` and check it too, or move the check into a [table-wide load](#table-wide-loads), which always runs first. Likewise, a layout guard never protects a form action: on a `POST`, the action runs after the table-wide load and before any layout or page load. Always check authorization inside the action itself or in the table-wide load.
 
 Errors are memoized alongside values: if `session` throws, every `await session(c)` in that request receives the same rejection without re-running the function. Calling a shared load after its request has already ended rejects with the reason the request ended.
 
 Passing `load(fn)` directly into a page's `load` option infers the page's parameters just like a plain function. Outside a table, call `load('/pattern', fn)` to type `c.params` from the pattern.
 
-## Table-wide loads {#table-load}
+## Table-wide loads
 
-`routes(table, { load })` defines a load that runs before every matched route in the table, covering both pages and endpoints. It acts like SvelteKit's root `+layout.server.ts` without needing a layout component, making it ideal for authentication guards when there is no shared layout. It runs right after the route matches and any [`when()`](/docs/router/routes#when) gate passes, and the branch's layout and page loads only start once it finishes. Unmatched paths never run it.
+`routes(table, { load })` defines a load that runs before every matched route in the table, covering both pages and endpoints. It acts like SvelteKit's root `+layout.server.ts` without needing a layout component, making it ideal for authentication guards when there is no shared layout. It runs right after the route matches and any [`when()`](/docs/router/routes#conditional-routes) gate passes, and the branch's layout and page loads only start once it finishes. Unmatched paths never run it.
 
-- Throw [`redirect()`](/docs/router/errors#redirect) to redirect the visitor; no other loads run.
+- Throw [`redirect()`](/docs/router/errors#redirects) to redirect the visitor; no other loads run.
 - Throw [`error()`](/docs/router/errors#error-pages) to reject the request; no layout or page loads run, and the root error page renders with empty `data`.
 - Return a `Response` to send it immediately; no other loads or route handlers run.
 - Return a data object to merge it into every page's `data` as the outermost layer.
@@ -146,9 +146,9 @@ Its returned data is not yet included in the `App` type; see [Where inference st
 
 The guard below allows the login page through and protects every other route:
 
-- It checks `c.route.id` (the matched pattern) rather than `c.url.pathname`. Because the pattern stays identical under any [`base`](/docs/router/serve#base) or [`slash`](/docs/router/serve#slash) policy, the login page can never redirect to itself in a loop.
+- It checks `c.route.id` (the matched pattern) rather than `c.url.pathname`. Because the pattern stays identical under any [`base`](/docs/router/serve#table-options-mount-under-a-prefix-with-base) or [`slash`](/docs/router/serve#table-options-pick-a-trailing-slash-policy-with-slash) policy, the login page can never redirect to itself in a loop.
 - It constructs the login URL with `c.href()`, which automatically prepends `base`.
-- It returns a `401` `Response` for API endpoints instead of redirecting, since a redirect would send the [typed client](/docs/router/endpoints#client) to an HTML login page and attempt to parse it as endpoint data.
+- It returns a `401` `Response` for API endpoints instead of redirecting, since a redirect would send the [typed client](/docs/router/endpoints#typed-client) to an HTML login page and attempt to parse it as endpoint data.
 
 ```ts title=src/lib/router.ts
 import { routes, page, redirect } from '@ogygia/router';
@@ -183,7 +183,7 @@ export const router = routes(
 
 Endpoints do not receive the table-wide load's returned data. Pass values to them via `c.state` (the per-request scratch object, as shown with `c.state.user` above), or wrap the logic in a shared `load()` and await it inside the handler.
 
-## Responses from loads {#response}
+## Responses from loads
 
 A load function can return a `Response` directly instead of plain data. When it does, the router sends that response as-is and skips rendering. This is handy when a route occasionally needs to serve a file download or a custom redirect. In `App`, the `Response` union branch is stripped from `data`, so your page component only sees the data shape.
 
@@ -207,16 +207,16 @@ export const router = routes({
 });
 ```
 
-## Load timing {#when-loads-run}
+## Load timing
 
 - On every `GET` and `HEAD` request to a page.
 - After a form action on a `POST`: the action runs first, followed by every load, so the page re-renders with updated data alongside the action's `form` result.
-- When rendering an error page after an `error()` is thrown on the branch: the table-wide load and the loads of any layouts wrapping the error page run, while the failing page's own load does not. See [What data the error page gets](/docs/router/errors#error-data).
+- When rendering an error page after an `error()` is thrown on the branch: the table-wide load and the loads of any layouts wrapping the error page run, while the failing page's own load does not. See [What data the error page gets](/docs/router/errors#error-pages-what-data-the-error-page-gets).
 
 Layout and page loads never run when a `params` or `search` schema fails validation, because the router responds before they start. The table-wide load has already executed by then, since it runs before the page validates its schemas.
 
-## Invalidation {#refresh}
+## Invalidation
 
-There is no `depends()` API on router pages. Calling either `invalidate(url)` or `invalidateAll()` from `$app/navigation` re-fetches the page, running every load on its branch and updating any islands that read `page`. A [remote `form()`](/docs/data-state/remote-functions#forms) triggers the same refresh after a successful submission. See [Refresh the page's data](/docs/app/spa-router#invalidate).
+There is no `depends()` API on router pages. Calling either `invalidate(url)` or `invalidateAll()` from `$app/navigation` re-fetches the page, running every load on its branch and updating any islands that read `page`. A [remote `form()`](/docs/data-state/remote-functions#forms) triggers the same refresh after a successful submission. See [Refresh the page's data](/docs/app/spa-router#invalidation).
 
 Even with `ogygia({ router: false })`, both functions work the same way: the page is re-fetched and `page.data` updates.

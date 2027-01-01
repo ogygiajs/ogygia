@@ -48,7 +48,7 @@ The returned session report is plain JSON with `kind: 'session'`:
 | --- | --- |
 | `duration_ms` | Total duration of the recording in milliseconds. |
 | `counts` | Aggregate counters: `interactions`, `slow` (interactions taking 100 ms or more), `longtasks`, `longtask_ms`, `requests`, `request_bytes`, `errors`, `shifts` and `cls` (unexpected layout shifts without input), `mutations`, and `pages`. |
-| `findings` | Diagnostic findings with `code`, `severity`, `message`, `fix`, and `names` (the related islands). Codes match the Record tab's [session findings](/docs/devtools/dock/record#findings), plus `navigation-blocked`. |
+| `findings` | Diagnostic findings with `code`, `severity`, `message`, `fix`, and `names` (the related islands). Codes match the Record tab's [session findings](/docs/devtools/dock/record#session-findings), plus `navigation-blocked`. |
 | `interactions` | The twelve slowest interactions, each with `name`, `duration`, `target`, and `t`. |
 | `by_element` | Slowest interaction recorded on each interacted element (`0` for clicks faster than the browser's timing resolution). |
 | `by_island` | Per-island breakdown: clicks, slow interactions, requests triggered by those clicks, and DOM mutations. |
@@ -144,7 +144,7 @@ test('the login button never reloads the page', async ({
 
 ## Server recording
 
-Passing `server: true` records server-side activity concurrently with your browser actions: CPU usage across every handled request, outbound calls, and the request log itself. This requires `devtools({ profiler: true })` in the app and a `profilerKey` on production builds. The result is attached to `session.server` as the profiler's [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) augmented with a `window` object (`{ ms, requests, instances }`), where each request includes `method`, `path`, `route`, `ms`, `status`, and (when backed by a shared store) `cpu_ms`, `net_ms`, and `instance`.
+Passing `server: true` records server-side activity concurrently with your browser actions: CPU usage across every handled request, outbound calls, and the request log itself. This requires `devtools({ profiler: true })` in the app and a `profilerKey` on production builds. The result is attached to `session.server` as the profiler's [JSON report](/docs/devtools/profiler/scripts#json-reports) augmented with a `window` object (`{ ms, requests, instances }`), where each request includes `method`, `path`, `route`, `ms`, `status`, and (when backed by a shared store) `cpu_ms`, `net_ms`, and `instance`.
 
 Use the `serverBusyMs` budget key to cap server CPU time across the session. Note that the per-request `server-time` finding comes from `Server-Timing` headers rather than the recording window ([Report](#report)).
 
@@ -175,13 +175,13 @@ test('buying keeps the server quick', async ({
 });
 ```
 
-Under the hood, this opens a profiler [recording window](/docs/devtools/profiler/recording#windows) via `POST /__profiler/window/start` and closes it with `POST /__profiler/window/stop`. Because only one window can be active at a time, if another test holds the recorder (`409`), `record()` retries every 2 seconds for roughly a minute. Windows automatically close after 60 seconds, so keep server-recorded actions shorter than a minute, and await the specific response you care about inside `actions` rather than using a fixed timeout so slow responses do not arrive after the window closes.
+Under the hood, this opens a profiler [recording window](/docs/devtools/profiler/recording#recording-windows) via `POST /__profiler/window/start` and closes it with `POST /__profiler/window/stop`. Because only one window can be active at a time, if another test holds the recorder (`409`), `record()` retries every 2 seconds for roughly a minute. Windows automatically close after 60 seconds, so keep server-recorded actions shorter than a minute, and await the specific response you care about inside `actions` rather than using a fixed timeout so slow responses do not arrive after the window closes.
 
 If the server window fails to start or stop, the browser session report is still returned intact, with `session.server` set to `{ error }` containing the profiler's status and message.
 
 ### Serverless hosts
 
-On serverless platforms, the start request, your session's requests, and the stop request may hit different instances. Configuring a [shared store](/docs/devtools/profiler/storage#shared-report-storage) on the profiler keeps server recording working across instances:
+On serverless platforms, the start request, your session's requests, and the stop request may hit different instances. Configuring a [shared store](/docs/devtools/profiler/storage#stores) on the profiler keeps server recording working across instances:
 
 - The start endpoint returns a signed window ID, and the driver attaches it as an `x-og-window` header on every same-origin request the page sends until the window stops.
 - Each instance writes matching requests along with their `cpu_ms` to the shared store before responding.

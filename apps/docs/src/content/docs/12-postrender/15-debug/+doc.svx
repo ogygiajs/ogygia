@@ -14,7 +14,7 @@ curl -s -o /dev/null -D - http://localhost:4173/pricing \
   | grep -i -e x-ogygia-postrender -e cache-control -e last-modified -e etag
 ```
 
-## The x-ogygia-postrender header {#header}
+## The x-ogygia-postrender header
 
 The `x-ogygia-postrender` header tells you exactly what the page store did with a request. It is always enabled in dev; in production, opt in by setting `header: true`.
 
@@ -34,8 +34,8 @@ x-ogygia-postrender: bypass:query
 | `join` | Rendered by a concurrent request that arrived at the same moment, and served from what that request stored. |
 | `stored` | This request rendered the page and wrote it to the store. The next request will be a hit. |
 | `not-stored` | The page is cacheable, but this render did not write because another render of the same page is already writing it. |
-| `refused:<code>` | Rendered and sent to this visitor, but not stored for anyone else ([refusal codes](/docs/postrender/what-gets-stored#refusals)). |
-| `bypass:<code>` | The store was skipped entirely ([below](#bypass)). |
+| `refused:<code>` | Rendered and sent to this visitor, but not stored for anyone else ([refusal codes](/docs/postrender/what-gets-stored#refusal-codes)). |
+| `bypass:<code>` | The store was skipped entirely ([below](#bypass-codes)). |
 | `node` | A node read from an edge half, answered with no body. |
 
 Three other response headers provide useful context:
@@ -44,7 +44,7 @@ Three other response headers provide useful context:
 - `etag` changes whenever the stored bytes change.
 - `cache-control` reflects core's verdict for downstream caches. A copy the CDN may cache receives `public, s-maxage=…`, while a refused response receives `private, no-store`.
 
-## Dev server {#dev}
+## Dev server
 
 In `vite dev`, nothing is stored or served from the cache so every edit shows up right away. Even so, the store still evaluates every page it would look up, and the header tells you what a production build would do: `stored` for a page that would be cached, and `refused:<code>` for one that would be refused. The terminal logs each refusal once per route and code as `postrender_refused_<code>`, along with the route and a documentation link.
 
@@ -52,7 +52,7 @@ Keep in mind that your browser sends cookies to `localhost`, and a build never c
 
 To observe actual cache hits, build and preview the app with `pnpm build && pnpm preview`.
 
-## Bypass codes {#bypass}
+## Bypass codes
 
 A `bypass:<code>` value means the store was not consulted at all for this request:
 
@@ -68,17 +68,17 @@ A `bypass:<code>` value means the store was not consulted at all for this reques
 | `dev` | Dev server handling a request it does not evaluate. |
 | `node` | A node read from an edge half. |
 
-## Pages that aren't stored {#not-stored}
+## Pages that aren't stored
 
 Work through these checks in order:
 
 1. *Was the store consulted?* A `bypass:<code>` header explains why it was skipped.
-2. *Did the request carry credentials?* If so, you will see `refused:credentials`. Verify with `curl`, or switch the route to [`'with-credentials'`](/docs/postrender/choose#with-credentials).
-3. *What did the render read?* `refused:per_visitor_vary; vary="…"` points to the exact dependency, such as `locals.user`, an unlisted cookie, or `header:authorization`. Values the store can key on (like `flag@main:hero` or `cookie:theme`) never refuse a page; instead, you get one stored copy per value. Add a cookie to `vary.cookies` if you want to key on it, or move personalized UI into a [server island](/docs/postrender/personal-parts#server-island).
-4. *What did the response do?* Check for `set_cookie`, `app_cache_control`, `status`, `csp_nonce`, or a streaming code ([refusal codes](/docs/postrender/what-gets-stored#refusals)).
+2. *Did the request carry credentials?* If so, you will see `refused:credentials`. Verify with `curl`, or switch the route to [`'with-credentials'`](/docs/postrender/choose#requests-with-credentials).
+3. *What did the render read?* `refused:per_visitor_vary; vary="…"` points to the exact dependency, such as `locals.user`, an unlisted cookie, or `header:authorization`. Values the store can key on (like `flag@main:hero` or `cookie:theme`) never refuse a page; instead, you get one stored copy per value. Add a cookie to `vary.cookies` if you want to key on it, or move personalized UI into a [server island](/docs/postrender/personal-parts#server-islands).
+4. *What did the response do?* Check for `set_cookie`, `app_cache_control`, `status`, `csp_nonce`, or a streaming code ([refusal codes](/docs/postrender/what-gets-stored#refusal-codes)).
 5. *Is the backend healthy?* When the backend fails, every request falls back to rendering and logs [`postrender_store_failed`](/e/postrender_store_failed).
 
-## Stale pages {#stale}
+## Stale pages
 
 Start by locating where the stale copy lives:
 
@@ -88,12 +88,12 @@ Start by locating where the stale copy lives:
 
 If origin still holds the stale copy, verify how you triggered the eviction:
 
-- *Did the path match?* Paths are compared with exact spelling, including trailing slashes, so `/pricing/` does not match `/pricing` ([By path](/docs/postrender/invalidate#path)).
-- *Did it reach every process?* With `memory()`, an eviction only affects the process that executed it ([Backends](/docs/postrender/stores#shared)).
+- *Did the path match?* Paths are compared with exact spelling, including trailing slashes, so `/pricing/` does not match `/pricing` ([By path](/docs/postrender/invalidate#selectors-by-path)).
+- *Did it reach every process?* With `memory()`, an eviction only affects the process that executed it ([Backends](/docs/postrender/stores#one-process-or-many)).
 - *Did it run inside the server?* Calling evict from a standalone script runs against that script's own unwired store instance and throws [`postrender_not_wired`](/e/postrender_not_wired).
-- *Did a source eviction pass the exact same arguments?* See [Match the arguments](/docs/postrender/invalidate#source-args).
+- *Did a source eviction pass the exact same arguments?* See [Match the arguments](/docs/postrender/invalidate#selectors-by-data-source-matching-arguments).
 
-## Traces {#traces}
+## Traces
 
 Pass an `observe` callback to receive a structured trace for every request the page store evaluates. It runs after the response is sent and is never awaited:
 
@@ -119,7 +119,7 @@ Each trace includes:
 
 If your callback throws, the store logs [`postrender_observe_failed`](/e/postrender_observe_failed) once per continuous run of failures.
 
-## In devtools {#devtools}
+## In devtools
 
 When you want to inspect the cache state of the page currently open in your browser, open the [devtools](/docs/devtools/overview) dock and switch to the Wire tab. Its page store table displays, for each page:
 
@@ -133,7 +133,7 @@ While devtools are active, your browser always receives its own fresh render rat
 
 The same live event stream notifies devtools whenever an eviction or purge runs during a request you are inspecting.
 
-## stats() {#stats}
+## stats()
 
 ```ts
 store.stats();
@@ -143,13 +143,13 @@ store.stats();
 | --- | --- |
 | `routes` | Per-route counts of each outcome and each refusal code. |
 | `purges` | Per-edge counts of `queued`, `sent`, and `failed` purges. |
-| `views` | Per-edge metrics ingested by [`views()`](/docs/postrender/views#gap), including `matched`. |
+| `views` | Per-edge metrics ingested by [`views()`](/docs/postrender/views#missing-log-records), including `matched`. |
 | `store` | `moved` counts writes dropped because an eviction landed mid-render. `entries` and `bytes` are currently always 0. |
 | `published` | Per KeyValueStore edge (CloudFront), the number of keys written (puts and deletes) and the total bytes of the puts. |
 
 All counters are scoped to the current process since startup.
 
-## explain() {#explain}
+## explain()
 
 `store.explain(request)` tells you which resource a request resolves to and which dependencies its stored page walks:
 
@@ -168,7 +168,7 @@ Currently, it returns:
 
 `fresh`, `age`, `etag`, and `edge` are `null`, and the `owners` option is ignored.
 
-## probe() {#probe}
+## probe()
 
 Some CDN settings cannot be inspected through an API. `store.probe()` sends live requests through your CDN to verify them end to end:
 

@@ -13,14 +13,14 @@ Moving the cart count into its own region solves this. The surrounding page beco
 
 | Way | Where the visitor's HTML comes from | First paint | The page |
 | --- | --- | --- | --- |
-| [Server island](#server-island) | origin, fetched by the browser | the fallback, then the visitor's | kept, at every tier |
-| [Live lake](#live-lake) | origin, fetched by the browser | the canonical HTML, then the visitor's | kept, at every tier |
-| [`stitch: 'edge'`](#stitch-edge) | the CDN's include, or the browser where the CDN has none | the visitor's, at an ESI CDN | kept, at every tier |
-| [`stitch: 'serve'`](#stitch-serve) | origin, on every serve | the visitor's | kept at origin; per visitor toward the CDN |
+| [Server island](#server-islands) | origin, fetched by the browser | the fallback, then the visitor's | kept, at every tier |
+| [Live lake](#live-lakes) | origin, fetched by the browser | the canonical HTML, then the visitor's | kept, at every tier |
+| [`stitch: 'edge'`](#edge-stitching) | the CDN's include, or the browser where the CDN has none | the visitor's, at an ESI CDN | kept, at every tier |
+| [`stitch: 'serve'`](#origin-stitching) | origin, on every serve | the visitor's | kept at origin; per visitor toward the CDN |
 
 Start with a server island. Reach for a live lake when the signed-out markup makes a good first paint. If the initial paint itself must contain the visitor's personal HTML, use `stitch: 'edge'` on a CDN that supports stitching, or `stitch: 'serve'` when you do not have one.
 
-## Server islands {#server-island}
+## Server islands
 
 Mark an import with `render: 'deferred'` to turn it into a [server island](/docs/regions/server-islands). The page leaves a *hole* in its place: the stored HTML contains the fallback markup and a signed endpoint URL, and the browser fetches the visitor's HTML with their cookies once the page loads.
 
@@ -51,19 +51,19 @@ Mark an import with `render: 'deferred'` to turn it into a [server island](/docs
 <span>Cart ({count})</span>
 ```
 
-Because the hole renders in a separate request, its reads do not taint the enclosing page. The product page is stored once, and `CartCount` renders per visitor. Note that top-level `await` requires Svelte's async mode ([Read the visitor's request](/docs/regions/server-islands#request-event)).
+Because the hole renders in a separate request, its reads do not taint the enclosing page. The product page is stored once, and `CartCount` renders per visitor. Note that top-level `await` requires Svelte's async mode ([Read the visitor's request](/docs/regions/server-islands#request-data)).
 
-### Holes are kept too {#holes}
+### Holes are kept too
 
 A hole's response can itself be cached just like a page. It is stored as a `hole` resource whose ID is the region ID plus a hash of its props (the same payload signed into its URL). A hole that reads nothing personal is cached once, and a hole that reads a flag is cached once per arm. Holes that read the session are refused just like personal pages, and any hole whose URL is sealed to a session is refused with [`session_capability`](/e/postrender_refused_session_capability).
 
 Because holes do not belong to a specific route, they follow the store's default `routes` setting. When `routes: 'opt-in'` is set, holes are never cached.
 
-Keep `OGYGIA_SECRET` consistent across deploys. Hole URLs embedded in stored pages use a long-lived signature so cached copies do not expire prematurely, but rotating the secret on deploy will cause the new build to reject hole URLs in copies a CDN still holds ([Keep holes valid across deploys](/docs/app/spa-router#ppr-secret)).
+Keep `OGYGIA_SECRET` consistent across deploys. Hole URLs embedded in stored pages use a long-lived signature so cached copies do not expire prematurely, but rotating the secret on deploy will cause the new build to reject hole URLs in copies a CDN still holds ([Keep holes valid across deploys](/docs/app/spa-router#partial-prerendering-ppr-keep-holes-valid-across-deploys)).
 
-## Live lakes {#live-lake}
+## Live lakes
 
-A server island renders its fallback first. When the generic signed-out version is already a good first paint, such as a header showing "Sign in" until the session is checked, use a [live lake](/docs/regions/lakes#live): a lake marked `render: 'live'` inside an island.
+A server island renders its fallback first. When the generic signed-out version is already a good first paint, such as a header showing "Sign in" until the session is checked, use a [live lake](/docs/regions/lakes#live-lakes): a lake marked `render: 'live'` inside an island.
 
 ```svelte title=src/lib/Header.svelte
 <script>
@@ -82,7 +82,7 @@ If origin is serving stale copies during an outage, live parts refresh automatic
 
 A live lake must live inside an island that can mount it. Placing one at the top level of a page prevents it from ever refreshing, and dev warns with [`live_region_no_host`](/e/live_region_no_host).
 
-## Edge stitching {#stitch-edge}
+## Edge stitching
 
 Adding `stitch: 'edge'` to a server island lets the CDN fill the hole before the response reaches the browser, giving visitors personalized HTML on the first paint while keeping the surrounding page cached at the edge.
 
@@ -118,7 +118,7 @@ With `onerror="continue"`, an ESI CDN leaves the fallback slot empty if the incl
 
 A hole that reads a flag is cached once per arm on CDNs that run ogygia's edge code on the include (currently Cloudflare). On other CDNs, it remains private and costs a small origin render per view.
 
-## Origin stitching {#stitch-serve}
+## Origin stitching
 
 With `stitch: 'serve'`, origin fills the hole on every request. The surrounding page renders once and is stored; on each hit, origin renders only the hole for the current visitor and splices it into the stored HTML. Visitors get personalized HTML in the initial response and in view-source, with zero client JavaScript.
 
@@ -126,7 +126,7 @@ Because every response is personalized, it is sent as `private, no-store` withou
 
 If rendering the hole fails, times out, or is refused, the page falls back to the hole's fallback markup and lets the browser fetch it.
 
-## Held regions {#held}
+## Held regions
 
 A held region (`region()` on the server, `<Region of={…} />` in the template) renders directly into the page's HTML. Its reads count as the page's reads, and its source receipts are added to the page's tags, so it is cached, keyed, and evicted as part of the page with no extra setup. If a held region reads the session, it makes the entire page per visitor; turn it into a server island instead.
 

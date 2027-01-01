@@ -19,7 +19,7 @@ import { buildNav } from '$lib/server/nav-builder';
 export const nav = import.meta.og.bake(() => buildNav());
 ```
 
-## Macro list {#family}
+## Macro list
 
 Core `ogygia` compiles these macros out of the box in every app:
 
@@ -28,7 +28,7 @@ Core `ogygia` compiles these macros out of the box in every app:
 | [`wire({ encode, decode })`](/docs/macros/wire) | Enables class instances to cross into islands as one shared live object. |
 | [`$(fn)`](/docs/data-state/boundary#functions) | Transports a function and its captured values into islands; when passed a value, validates that it can cross. |
 | [`store(factory)`](/docs/data-state/boundary#stores-factory-stores) | Registers a store factory so custom store methods survive boundary crossings. |
-| [`source(fn)`](/docs/postrender/invalidate#sources) | Declares a data source so postrendered pages can be invalidated by function and arguments. |
+| [`source(fn)`](/docs/postrender/invalidate#selectors-by-data-source) | Declares a data source so postrendered pages can be invalidated by function and arguments. |
 
 Additional macros come from companion packages and activate when you add their Vite plugin alongside `ogygia()`:
 
@@ -39,11 +39,11 @@ Additional macros come from companion packages and activate when you add their V
 | [`code(source, lang, meta?)`](/docs/content/macros/code) | `@ogygia/content` | Compiles a syntax-highlighted snippet into a static region. |
 | [`md(text)`](/docs/content/macros/md) | `@ogygia/content` | Compiles a markdown string into a static region. |
 | [`regions(glob)`](/docs/content/macros/regions) | `@ogygia/content` | Builds a block registry from a folder of components. |
-| [`image(path, options?)`](/docs/image/show#macro) | `@ogygia/image` | Generates an image descriptor for `<Img>` at build time. |
-| [`image.glob(pattern, options?)`](/docs/image/show#glob) | `@ogygia/image` | Generates image descriptors for every file matching a glob. |
+| [`image(path, options?)`](/docs/image/show#image-files) | `@ogygia/image` | Generates an image descriptor for `<Img>` at build time. |
+| [`image.glob(pattern, options?)`](/docs/image/show#globs) | `@ogygia/image` | Generates image descriptors for every file matching a glob. |
 | [`image.card(component, options)`](/docs/image/cards) | `@ogygia/image` | Renders a social preview card from a Svelte component. |
 
-Regions themselves are not macros; you declare them with import attributes (`import { Header } from '$lib/ui' with { wake: 'load' }`). See [Client islands](/docs/regions/client-islands#named-and-barrel-imports).
+Regions themselves are not macros; you declare them with import attributes (`import { Header } from '$lib/ui' with { wake: 'load' }`). See [Client islands](/docs/regions/client-islands#package-and-barrel-imports).
 
 Custom plugins can also register their own names under `import.meta.og` using `b.macro()`; see [Macros](/docs/core/build#macros) in Build context.
 
@@ -58,7 +58,7 @@ To give TypeScript awareness of these macros, add triple-slash references to a `
 /// <reference types="@ogygia/image/types" />
 ```
 
-## Design {#why-import-meta}
+## Design
 
 These macros live under `import.meta` because they share the same mental model as Vite's `import.meta.glob`: compile-time calls that the bundler evaluates and replaces during the build. The same habits carry straight over: you never alias or pass the macro function around, and any arguments the build must inspect are written as static literals. Grouping everything under one namespace also gives you clean autocomplete and avoids naming collisions.
 

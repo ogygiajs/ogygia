@@ -25,7 +25,7 @@ The plugin works for any Svelte library, not just packages built for ogygia apps
 - *Working relative imports.* Relative `./util.ts` imports inside components are rewritten to `./util.js` so they resolve to the built modules beside them.
 - *Styles included.* Plain `.css` files under `src` are copied straight through to `dist`.
 
-## Installation {#install}
+## Installation
 
 ```bash
 pnpm add -D @ogygia/tsdown-plugin-svelte
@@ -39,7 +39,7 @@ pnpm add -D svelte2tsx typescript @sveltejs/vite-plugin-svelte
 
 `svelte2tsx` and `typescript` generate `.svelte.d.ts` declarations using your package's `tsconfig.json`. Note that `svelte2tsx` requires the classic TypeScript compiler (`typescript` 5 or 6), not the native port. You can skip those two dependencies by setting `dts: false`. `@sveltejs/vite-plugin-svelte` supplies the default preprocessor; you can omit it if you pass a custom `preprocess` option ([Options](/docs/tsdown-plugin-svelte/options)).
 
-## First config {#a-first-config}
+## First config
 
 Add `svelte()` to tsdown's `plugins` array:
 
@@ -86,11 +86,11 @@ Expose your components to Svelte-aware tooling with the `svelte` export conditio
 }
 ```
 
-## How it works {#how}
+## How it works
 
 The plugin hooks into two build lifecycle phases so tsdown stays responsible for your `.ts` modules and their declarations. During `buildStart`, it preprocesses every component, strips any remaining TypeScript from its template, and emits both the component and any `.css` files as build assets. During `writeBundle`, it runs `svelte2tsx` to generate component declarations and copies only the `.svelte.d.ts` files next to their components. See [How it works](/docs/tsdown-plugin-svelte/how-it-works) for a step-by-step breakdown.
 
-## Integrations {#with-others}
+## Integrations
 
 A component library packaged this way works out of the box with ogygia apps. Consuming apps can import `my-lib/Button.svelte` with their own `wake` attribute and let their build turn it into a region, with no extra ogygia setup required in your library. See [Packaging](/docs/reference/packaging) for additional details, including `ogygia.files` when your package declares marks of its own.
 
@@ -99,10 +99,10 @@ A component library packaged this way works out of the box with ogygia apps. Con
 - *`.mjs` output.* The plugin always rewrites relative `./x.ts` imports inside components to `./x.js`. If tsdown emits `.mjs` files (the default in recent versions), those imports will point to missing files without a build error. Set `fixedExtension: false` in a `"type": "module"` package as shown above, or configure `outExtensions: () => ({ js: '.js', dts: '.d.ts' })` ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 1).
 - *Rune modules.* A `.svelte.ts` file like `counter.svelte.ts` is handled directly by tsdown, which emits `counter.svelte.js` with runes preserved. Make sure it matches `entry` (which `src/**/*.ts` covers); the plugin leaves it alone.
 - *All files under `src` ship.* Every `.svelte` and `.css` file under `src` is emitted, including test fixtures. Keep non-shipped fixtures outside `src` or point the `src` option at a narrower directory.
-- *`tsconfig.json` required for types.* When `dts` is enabled, the package must have a `tsconfig.json` (or `jsconfig.json`) in `src` or an ancestor directory (usually `root`), otherwise the build fails with `Failed to locate tsconfig or jsconfig` ([Types](/docs/tsdown-plugin-svelte/options#dts-and-tsconfig), [#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 15).
+- *`tsconfig.json` required for types.* When `dts` is enabled, the package must have a `tsconfig.json` (or `jsconfig.json`) in `src` or an ancestor directory (usually `root`), otherwise the build fails with `Failed to locate tsconfig or jsconfig` ([Types](/docs/tsdown-plugin-svelte/options#types), [#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 15).
 - *Source output only.* This plugin ships uncompiled Svelte source for consumers to compile. If you want to compile `.svelte` components into an application bundle, use `@sveltejs/vite-plugin-svelte` or `rollup-plugin-svelte`.
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
@@ -112,9 +112,9 @@ A component library packaged this way works out of the box with ogygia apps. Con
 | [Markup stripping](/docs/tsdown-plugin-svelte/strip-markup-ts) | `strip_markup_ts` and `js_specifiers` for custom build tools shipping Svelte source. |
 | [API](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte) | The generated API reference. |
 
-## Moved sections {#moved}
+## Moved sections
 
 These sections of this page moved to new anchors:
 
-- <a id="where-to-go-next" href="#map">Next steps</a>, now Package contents
-- <a id="with-ogygia" href="#with-others">ogygia</a>, now Integrations
+- <a id="where-to-go-next" href="#package-contents">Next steps</a>, now Package contents
+- <a id="with-ogygia" href="#integrations">ogygia</a>, now Integrations

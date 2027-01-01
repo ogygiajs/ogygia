@@ -55,12 +55,12 @@ Every diagnostic code related to rewrites and where it is documented (`handle_tr
 
 | Code | Kind | When |
 | --- | --- | --- |
-| [`rewrite_plugin_missing`](/e/rewrite_plugin_missing) | error | A rewrite handle runs without `rewrite()` registered in `vite.config` ([Installation](/docs/rewrite/overview#install)). |
+| [`rewrite_plugin_missing`](/e/rewrite_plugin_missing) | error | A rewrite handle runs without `rewrite()` registered in `vite.config` ([Installation](/docs/rewrite/overview#installation)). |
 | [`rewrite_after_ogygia`](/e/rewrite_after_ogygia) | error | A rewrite handle is listed after `ogygia.handle()` ([Server handle](/docs/rewrite/overview#server-handle)). |
-| [`handle_transform_moved`](/e/handle_transform_moved) | error | The removed `ogygia.handle({ transform })` option was passed ([Why not transformPageChunk](/docs/rewrite/overview#transform-page-chunk)). |
+| [`handle_transform_moved`](/e/handle_transform_moved) | error | The removed `ogygia.handle({ transform })` option was passed ([Why not transformPageChunk](/docs/rewrite/overview#why-not-transformpagechunk)). |
 | [`rewrite_element_failed`](/e/rewrite_element_failed) | warning | An element still failed when retried individually ([Failures](/docs/rewrite/elements#failures)). |
 | [`rewrite_marks_lost`](/e/rewrite_marks_lost) | warning | A render stripped `og-h` or child marks ([Failures](/docs/rewrite/elements#failures)). |
-| [`rewrite_held_unclosed`](/e/rewrite_held_unclosed) | warning | A held element lacks an explicit end tag ([Hold](/docs/rewrite/elements#hold)). |
+| [`rewrite_held_unclosed`](/e/rewrite_held_unclosed) | warning | A held element lacks an explicit end tag ([Hold](/docs/rewrite/elements#render-function-hold-elements-back)). |
 | [`rewrite_host_unplanned`](/e/rewrite_host_unplanned) | warning | HTML parsing may restructure the element's children, so restoration was skipped ([Failures](/docs/rewrite/elements#failures)). |
 | [`rewrite_element_split`](/e/rewrite_element_split) | warning | A matched element spans multiple chunks of a streamed page ([Streaming](/docs/rewrite/elements#streaming)). |
 | [`rewrite_page_failed`](/e/rewrite_page_failed) | error | A `page` rewrite threw an error or dropped marks ([Failures](/docs/rewrite/page#failures)). |

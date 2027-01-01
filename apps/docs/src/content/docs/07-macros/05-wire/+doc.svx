@@ -9,7 +9,7 @@ related:
 
 Props passed into an island cross as *serialized copies* rather than live references. Plain data objects survive serialization intact, while class instances lose their prototype and methods. A class opts into crossing island boundaries by defining a codec on a static member named `wire`.
 
-`encode` converts a class instance into serializable plain data, and `decode` reconstructs an instance from that data. Because you provide both functions explicitly, ogygia never guesses from the class's structure. Once a class defines a `wire` codec, its instances can be passed as island props or context values, and every island receiving that instance shares *one live object* whose `$state` stays reactive across all of them. See [Share one live object](/docs/data-state/state-context#sharing-state) for a full page example.
+`encode` converts a class instance into serializable plain data, and `decode` reconstructs an instance from that data. Because you provide both functions explicitly, ogygia never guesses from the class's structure. Once a class defines a `wire` codec, its instances can be passed as island props or context values, and every island receiving that instance shares *one live object* whose `$state` stays reactive across all of them. See [Share one live object](/docs/data-state/state-context#shared-objects) for a full page example.
 
 ```ts title=src/lib/cart.svelte.ts
 export class Cart {
@@ -26,7 +26,7 @@ export class Cart {
 }
 ```
 
-## Codecs {#codec}
+## Codecs
 
 A codec accepts two required fields and two optional fields:
 
@@ -34,12 +34,12 @@ A codec accepts two required fields and two optional fields:
 | --- | --- |
 | `encode(instance)` | Returns serializable data to send across the boundary. Return plain data, using `$state.snapshot()` for `$state` fields. |
 | `decode(data)` | Reconstructs an instance from the encoded payload. Runs once per instance in the browser, and on the server when a server island receives it. |
-| `id` | A unique identifier that keeps the live instance alive across navigations in the same tab. See [Persistence across navigations](#continuity). |
+| `id` | A unique identifier that keeps the live instance alive across navigations in the same tab. See [Persistence across navigations](#persistence-across-navigations). |
 | `merge(live, fresh)` | Used with `id`: merges fresh server data (`fresh`) into the visitor's existing live instance (`live`). |
 
 TypeScript infers the types of `encode`, `decode`, and `merge` from one another so mismatches are caught directly in your editor.
 
-## Allowed places {#contract}
+## Allowed places
 
 `import.meta.og.wire(...)` is only valid in one syntactic position: a *static class property named `wire`* initialized to the call with exactly one argument. Any other form fails the build with [`macro_wire_misuse`](/e/macro_wire_misuse), reporting the file, line, and offending syntax:
 
@@ -52,7 +52,7 @@ The class must also be *exported* from a module compiled by your app: `export cl
 
 Islands that only receive a wired instance do not need to import its class explicitly; the build ensures the class module loads. If it cannot be loaded, the island fails with [`transportable_class_missing`](/e/transportable_class_missing), which you can resolve by importing the class as a runtime value.
 
-## Design {#why-a-call}
+## Design
 
 You might expect a computed property syntax like `static [import.meta.og.wire] = …`. TypeScript forbids this because computed keys on class properties require a literal type or `unique symbol`, neither of which `import.meta.og.wire` can be. The function-call form type-checks cleanly, and the build rewrites the entire member to the real symbol key in the compiled output:
 
@@ -62,11 +62,11 @@ static [Symbol.for('ogygia.wire')] = { encode, decode };
 
 Because the underlying symbol never appears in your source, there is nothing to import, alias, or accidentally leak; the compiler simply keys off the `wire` member name.
 
-## Persistence across navigations {#continuity}
+## Persistence across navigations
 
 By default, a wired instance lives only for the current page. Providing an `id` in the codec scopes the instance to the browser tab session, carrying the same live object across [SPA router](/docs/app/spa-router) navigations. On each destination page, the browser matches the incoming server snapshot against the existing live instance and calls `merge`. Without a `merge` function, the live instance wins so in-progress user edits are never clobbered by a fresh read. Write `merge` when you want to adopt fresher server fields.
 
-Each wired class must use a unique `id`; duplicate IDs log an error in the browser in every build ([`continuity_id_collision`](/e/continuity_id_collision)). See [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation) for full details.
+Each wired class must use a unique `id`; duplicate IDs log an error in the browser in every build ([`continuity_id_collision`](/e/continuity_id_collision)). See [Keep state across navigations](/docs/data-state/state-context#persistence-across-navigations) for full details.
 
 ```ts title=src/lib/cart.svelte.ts
 export class Cart {

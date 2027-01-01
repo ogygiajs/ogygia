@@ -22,7 +22,7 @@ On a `csr = false` route, nothing runs in the browser unless you opt it in. That
 
 On the server, `Counter` renders just like any other Svelte component, wrapped in an `<ogygia-region>` element. When its wake trigger fires in the browser, the runtime fetches its bundle and hydrates it in place over the server-rendered HTML. Anything you leave unmarked stays pure static HTML.
 
-## Wake schedules {#pick-when-it-wakes}
+## Wake schedules
 
 The `wake` value decides when an island downloads and runs its JavaScript: `'load'`, `'idle'`, `'visible'`, `'interaction'`, or a CSS media query like `'(max-width: 600px)'`. Check [Timing and nesting](/docs/regions/timing-nesting#schedules) for the exact semantics of each schedule, including `visible` root margins, download queuing, and click-replay limitations.
 
@@ -78,7 +78,7 @@ Here's a typical page layout where the menu wakes right away, the search box wai
 Passing props into an island works just like any Svelte component, with one constraint: the server has to serialize them into the HTML so the browser can read them back when the island wakes. That means props have to be serializable data:
 
 - **Serializable values:** anything [devalue](https://github.com/sveltejs/devalue) supports, including strings, numbers, booleans, `null`, `undefined`, plain objects and arrays, `Date`, `Map`, `Set`, `BigInt`, `URL`, `RegExp`, typed arrays, and shared or circular references.
-- **Shared live objects:** instances of a class that defines a wire codec. Every island receiving that instance shares the same live object. See [Sharing state](/docs/data-state/state-context#sharing-state).
+- **Shared live objects:** instances of a class that defines a wire codec. Every island receiving that instance shares the same live object. See [Sharing state](/docs/data-state/state-context#shared-objects).
 - **Children and snippets:** these cross as regions. Plain children freeze to static HTML, while named `{#snippet}` blocks hydrate inside the island. See [Snippets](/docs/regions/snippets).
 - **What doesn't cross:** functions (such as an `onSave` callback), promises, and plain class instances without a wire codec. Instead, handle the logic inside the island, call a [remote function](/docs/data-state/remote-functions), or wrap the function with [`import.meta.og.$`](/docs/data-state/boundary) so a handle can cross. Passing an unserializable value fails on the server with [`prop_not_serializable`](/e/prop_not_serializable). Inline function props are caught at build time, and nested callbacks at any depth are rejected during server render.
 
@@ -111,7 +111,7 @@ In this example, the layout passes the initial cart length into a badge island, 
 {@render children()}
 ```
 
-## Islands as values {#binding}
+## Islands as values
 
 When you mark an import, ogygia wraps the *imported binding itself*. Your template still writes `<Counter />`, but `Counter` now carries its island configuration wherever it goes. You can assign it to a variable, pass it around, store it in an object, or pick it dynamically inside an `{#each}` loop, and it stays an island.
 
@@ -147,7 +147,7 @@ Try it in the demo below. Four panels are rendered from a list, each picking its
 {/each}
 ```
 
-## Package and barrel imports {#named-and-barrel-imports}
+## Package and barrel imports
 
 Import attributes work on named imports too, so components exported from a barrel file (like a design system's `index.ts` or an npm package) work the exact same way. The island imports the component by export name and the bundler tree-shakes the rest, so marking one component from a hundred-component library only ships that one component. If you need the same component with two different schedules, alias it with `as`.
 
@@ -178,7 +178,7 @@ In this layout, `Header`, `Footer`, and `Ticker` wake on load, an aliased `SlowT
 <Footer updated={formatDate(new Date())} />
 ```
 
-## Boot islands {#boot-island}
+## Boot islands
 
 Because `+page.svelte` and `+layout.svelte` scripts never run in the browser on a `csr = false` route, any `onMount`, `$effect`, global listener, or analytics snippet written directly in a route file won't execute. Client-side code only runs inside islands.
 
@@ -213,11 +213,11 @@ If another island already imports a shared `.svelte.ts` store module, top-level 
 {@render children()}
 ```
 
-## Persistence across navigations {#keep}
+## Persistence across navigations
 
 Adding `keep: 'name'` lets an island survive SPA navigations. When the next page renders an island with the same `keep` name, ogygia moves the live DOM element and its component state into the new slot instead of remounting it, so something like an audio player keeps playing without interruption. The new page's props are pushed into the live component, so route-specific props still update cleanly.
 
-`keep` relies on the [SPA router](/docs/app/spa-router). If you disable the router with `ogygia({ router: false })`, every navigation is a full page reload, so nothing can persist and dev mode logs a warning ([`keep_without_router`](/e/keep_without_router)). Give each distinct persistent widget its own name. See [Keep a whole island](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands) for more.
+`keep` relies on the [SPA router](/docs/app/spa-router). If you disable the router with `ogygia({ router: false })`, every navigation is a full page reload, so nothing can persist and dev mode logs a warning ([`keep_without_router`](/e/keep_without_router)). Give each distinct persistent widget its own name. See [Keep a whole island](/docs/data-state/state-context#persistence-across-navigations-keep-a-whole-island) for more.
 
 Here, a player in the root layout keeps running across route changes while receiving each page's `track` prop:
 
@@ -234,11 +234,11 @@ Here, a player in the root layout keeps running across route changes while recei
 {@render children()}
 ```
 
-## Hydration state {#hydrated}
+## Hydration state
 
 Once an island finishes hydrating, its `<ogygia-region>` element receives a `data-hydrated` attribute and dispatches a bubbling `ogygia:hydrated` event. End-to-end tests can wait for the attribute, and external scripts can listen for the event.
 
-Inside the island itself, you can call [`hydratedBy()`](/docs/regions/timing-nesting#replayed-click) to check which schedule woke it up.
+Inside the island itself, you can call [`hydratedBy()`](/docs/regions/timing-nesting#interaction-wake-what-a-replayed-click-cant-do) to check which schedule woke it up.
 
 ```ts title=tests/cart.spec.ts
 import { test, expect } from '@playwright/test';
@@ -253,7 +253,7 @@ test('cart badge counts', async ({ page }) => {
 });
 ```
 
-## Inline islands {#inline}
+## Inline islands
 
 If you place an island inside a `<p>` tag, the component must render an inline element such as a `<span>`. If it renders a block element like a `<div>` or `<p>`, the browser's HTML parser will close the outer `<p>` and eject the block before any script runs, leaving the island wrapper empty and causing a duplicate copy to mount beside it. Dev mode catches this and names the offending island ([`island_block_in_inline`](/e/island_block_in_inline)). Either render a `<span>` or place the island outside the paragraph.
 
@@ -266,7 +266,7 @@ If you place an island inside a `<p>` tag, the component must render an inline e
 <span><button onclick={() => count++}>♥ {count}</button></span>
 ```
 
-## Foreign DOM edits {#when-another-script-edits-a-sleeping-island}
+## Foreign DOM edits
 
 A sleeping island can sit untouched for a while while third-party scripts run on the page, such as a design-system runtime, an A/B testing tool, or a browser translation extension. Some of those scripts mutate DOM nodes inside the island, like stripping whitespace or inserting comments. Because Svelte hydrates by walking the exact DOM structure it expects, those edits would normally break hydration, forcing a full re-render and losing the click that woke the island.
 
@@ -274,7 +274,7 @@ To guard against this, ogygia snapshots each island's original server markup as 
 
 Because healing reverts external DOM edits, third-party scripts should still avoid mutating inside `<ogygia-region>` elements. See [DOM ownership](/docs/regions/dom-ownership) for safe patterns when embedding third-party widgets.
 
-## Error handling {#failures}
+## Error handling
 
 If an island fails to load or hydrate, it stays on its server-rendered HTML instead of breaking the rest of the page:
 

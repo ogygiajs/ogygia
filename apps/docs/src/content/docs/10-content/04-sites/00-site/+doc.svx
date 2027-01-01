@@ -27,7 +27,7 @@ export const docs = site({
 });
 ```
 
-## Scaffold {#from-zero}
+## Scaffold
 
 A coding agent can scaffold a complete docs site for you. The `ogygia` package ships an agent skill with a "Scaffold a docs site" section detailing every file. Copy the skill into your project once, then ask your agent to scaffold the site:
 
@@ -44,11 +44,11 @@ The scaffold generates regular app code that you own and can modify freely:
 
 The sections below walk through how each of these pieces works.
 
-## Site definition {#define}
+## Site definition
 
-Place your collections and `site()` call inside a `.server.ts` file or under `src/lib/server/`. SvelteKit prevents client bundles from importing those files, guaranteeing the corpus never leaks to the browser (see [Collections](/docs/content/collections#define) for details).
+Place your collections and `site()` call inside a `.server.ts` file or under `src/lib/server/`. SvelteKit prevents client bundles from importing those files, guaranteeing the corpus never leaks to the browser (see [Collections](/docs/content/collections#collection-definition) for details).
 
-Passing a bare collection as `outline` arranges the sidebar automatically: a [folder](/docs/content/macros/loaders#folder) collection uses `NN-` prefixes for ordering and `+meta.json` files for section labels. See [Outline](/docs/content/sites/outline) when you need to combine multiple collections or arrange entries manually.
+Passing a bare collection as `outline` arranges the sidebar automatically: a [folder](/docs/content/macros/loaders#folder-order) collection uses `NN-` prefixes for ordering and `+meta.json` files for section labels. See [Outline](/docs/content/sites/outline) when you need to combine multiple collections or arrange entries manually.
 
 The `data` option provides site-level metadata. All three fields are required when you include `data`: `title` and `description` head `llms.txt`, and `origin` sets the canonical origin for the sitemap, `llms.txt`, and feeds (taking precedence over the request origin, which is unavailable during prerendering).
 
@@ -74,7 +74,7 @@ export const docs = site({
 });
 ```
 
-## Routing {#mount}
+## Routing
 
 A single catch-all route serves every page in the site. Its `+page.server.ts` exports two functions directly from your site handle:
 
@@ -95,9 +95,9 @@ export const load = docs.load;
 
 `load` does not need a configured mount prefix (`/docs` in this example) because it strips the matched slug from the end of the request URL (the same calculation `mountBase(url, slug)` performs if you ever need it directly). Other site methods do not have a request URL, so configure the prefix once via `site({ base })`; remotes, `docs.search`, and emissions all read from it. Remember to pass the same `base` prop to the shell component as well.
 
-## Rendering {#render}
+## Rendering
 
-Because page components cannot import server modules directly, they read site data through [remote functions](/docs/data-state/remote-functions). `remotes(docs)` creates them in a `.remote.ts` file: `meta` for the shell, `page` for individual pages, and `nav` and `search` for custom chrome. This requires SvelteKit's remote functions, Svelte's async mode, and ogygia's `transport` hook (see [Publish a first collection](/docs/content/overview#first) for those three settings, and [Remotes](/docs/content/sites/remotes) for remote options).
+Because page components cannot import server modules directly, they read site data through [remote functions](/docs/data-state/remote-functions). `remotes(docs)` creates them in a `.remote.ts` file: `meta` for the shell, `page` for individual pages, and `nav` and `search` for custom chrome. This requires SvelteKit's remote functions, Svelte's async mode, and ogygia's `transport` hook (see [Publish a first collection](/docs/content/overview#first-collection) for those three settings, and [Remotes](/docs/content/sites/remotes) for remote options).
 
 ```ts title=src/lib/docs.remote.ts
 import { remotes } from '@ogygia/content/server';
@@ -138,15 +138,15 @@ The layout wraps every page in `DocsShell`, providing a header with search and a
 </DocsShell>
 ```
 
-ogygia pages render with SvelteKit's client-side router disabled, and the shell, `<Doc>`, and body islands all assume this. Set `csr = false` for the entire docs section in `+layout.ts` (see [Move one route to islands](/docs/start/install#one-route) for what this changes):
+ogygia pages render with SvelteKit's client-side router disabled, and the shell, `<Doc>`, and body islands all assume this. Set `csr = false` for the entire docs section in `+layout.ts` (see [Move one route to islands](/docs/start/install#incremental-adoption) for what this changes):
 
 ```ts title=src/routes/docs/+layout.ts
 export const csr = false;
 ```
 
-## Page fields {#fields}
+## Page fields
 
-`site()` reads a small set of frontmatter fields by name. Your collection schema must preserve them or the site will not see them; `fields.page` from `@ogygia/content` preserves all of these plus `draft` (see [Layer several schemas](/docs/content/collections#schema-layers)).
+`site()` reads a small set of frontmatter fields by name. Your collection schema must preserve them or the site will not see them; `fields.page` from `@ogygia/content` preserves all of these plus `draft` (see [Layer several schemas](/docs/content/collections#schemas-layer-several-schemas)).
 
 | Field | What the site does with it |
 | --- | --- |
@@ -154,31 +154,31 @@ export const csr = false;
 | `summary` | Shown beneath the title, used as `<meta name="description">`, and displayed on "keep reading" cards and in `llms.txt`. |
 | `badge` | A small badge displayed next to the page name in the sidebar. |
 | `redirect_from` | One or more legacy addresses for the page. Each redirects here; see [Move a page without breaking links](/docs/content/sites/outline#redirects). |
-| `related` | Entry ids of suggested follow-up pages. Requires `relations: (self) => ({ related: self })` on the collection to resolve ids into entries; see [Prev and next](/docs/content/sites/outline#prev-next). |
+| `related` | Entry ids of suggested follow-up pages. Requires `relations: (self) => ({ related: self })` on the collection to resolve ids into entries; see [Prev and next](/docs/content/sites/outline#previous-and-next). |
 
 `draft` is not read directly by `site()`. Instead, hide drafts through your collection's `filter` (as shown above), which removes them uniformly from the sidebar, prerender list, search index, and direct URLs.
 
-## Site API {#reads}
+## Site API
 
 The object returned by `site()` (conventionally named after the site, like `docs` or `blog`) exposes server-side functions that all return plain data, so you can call them from loads, endpoints, remotes, or tests:
 
 | Function | Returns |
 | --- | --- |
-| `docs.nav({ base?, slug? })` | The [sidebar tree](#nav-tree) with every `href` prefixed by `base`. Pass `slug` to select a [version or language](/docs/content/sites/dimensions). |
+| `docs.nav({ base?, slug? })` | The [sidebar tree](#site-api-draw-your-own-sidebar-from-the-tree) with every `href` prefixed by `base`. Pass `slug` to select a [version or language](/docs/content/sites/dimensions). |
 | `docs.page(slug, { base? })` | A single page's view (detailed below), or `null` if the slug does not exist. |
 | `docs.meta({ base?, slug? })` | `{ nav, switcher, data }` in a single call, providing everything `DocsShell` needs. |
 | `docs.switcher(slug, { base? })` | Version and language picker data on a [dimensioned site](/docs/content/sites/dimensions), or `null` otherwise. |
 | `docs.search(q, options?)` | Ranked search results; see [Search](/docs/content/sites/search). |
 | `docs.entries()` | `[{ slug }]` for every page in reading order, followed by every `redirect_from` alias. |
-| `docs.load` | The SvelteKit route guard described in [Mount it on a route](#mount). |
+| `docs.load` | The SvelteKit route guard described in [Mount it on a route](#routing). |
 | `docs.check({ base? })` | Structured findings from all configured checks; see [Checks](/docs/content/sites/checks). |
 | `docs.emit.*` | `GET` route handlers for the sitemap, `llms.txt`, RSS feeds, raw markdown, and the search index; see [Emissions](/docs/content/sites/emit). |
 | `docs.outline` | The underlying outline instance for manual address resolution; see [Read the outline yourself](/docs/content/sites/outline#outline-api). |
 | `docs.data`, `docs.components` | The `data` and `components` options passed to `site()`. |
 
-`nav`, `page`, `meta`, `switcher`, and `check` also accept a `context` option; see [Show drafts to some visitors](#context).
+`nav`, `page`, `meta`, `switcher`, and `check` also accept a `context` option; see [Show drafts to some visitors](#drafts).
 
-### Read one page's view {#page-view}
+### Read one page's view
 
 `docs.page(slug)` returns a `PageView`. `<Doc>` renders all of these fields automatically, or you can consume them directly in a custom layout:
 
@@ -194,17 +194,17 @@ The object returned by `site()` (conventionally named after the site, like `docs
 | `coordinate` | On a dimensioned site, the active version/locale coordinate for this slug. |
 | `fallback` | On a dimensioned site, `{ axis, from, to }` when serving a fallback page from the default language, or `null` otherwise. |
 
-### Draw your own sidebar from the tree {#nav-tree}
+### Draw your own sidebar from the tree
 
-`docs.nav()` returns a `NavTree`: an array of items discriminated by `kind`. Groups contain nested `items` arrays matching your folder hierarchy. Custom [`sidebar` snippets](/docs/content/sites/shell#regions) receive this exact tree.
+`docs.nav()` returns a `NavTree`: an array of items discriminated by `kind`. Groups contain nested `items` arrays matching your folder hierarchy. Custom [`sidebar` snippets](/docs/content/sites/shell#docs-shell-replace-or-remove-a-region) receive this exact tree.
 
 | Kind | Fields |
 | --- | --- |
 | `leaf` | A page: `slug`, `href` (with `base` prepended), `title`, plus optional `summary` and `badge`. |
-| `group` | A sidebar group: `label`, `items`, plus optional `badge` and `collapsed` from the [outline](/docs/content/sites/outline#group-base). |
+| `group` | A sidebar group: `label`, `items`, plus optional `badge` and `collapsed` from the [outline](/docs/content/sites/outline#manual-outline-put-a-collection-under-a-path). |
 | `link` | A static link from the outline: `label` and `href` exactly as specified. |
 
-## Drafts {#context}
+## Drafts
 
 The `context` option inspects each incoming request and returns a plain *read context* object. That context is forwarded as the second argument to every collection's `filter`, letting a single site expose drafts to preview sessions while hiding them from public visitors. The empty object `{}` represents the public view used by remotes and prerendering. Always return `{}` (not `{ preview: false }`) for public requests so the site does not cache a duplicate copy of the public outline tree.
 
@@ -228,7 +228,7 @@ export const docs = site({
 });
 ```
 
-`load` invokes `context` automatically, as do `'query'` [remotes](/docs/content/sites/remotes#returns), so preview requests read drafts through `page`, `nav`, and `meta` with no extra wiring. Direct server calls accept the context explicitly (`docs.page(slug, { context })`). Because `'prerender'` remotes are baked once for everyone using the public view, routes that support previews must not be prerendered.
+`load` invokes `context` automatically, as do `'query'` [remotes](/docs/content/sites/remotes#remote-list), so preview requests read drafts through `page`, `nav`, and `meta` with no extra wiring. Direct server calls accept the context explicitly (`docs.page(slug, { context })`). Because `'prerender'` remotes are baked once for everyone using the public view, routes that support previews must not be prerendered.
 
 Note that inside a query remote, the request's `url` is the remote endpoint rather than the page URL. Any `context` function used by remotes should therefore inspect cookies or headers (like a preview cookie or session) instead of `url`. Reading `url` in that context logs [`content_remote_context_url`](/e/content_remote_context_url) during development.
 
@@ -241,24 +241,24 @@ export const { nav, meta, page } = remotes(docs, {
 });
 ```
 
-## Configuration {#options}
+## Configuration
 
 `site()` takes a single options object where `outline` is the only required field.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `outline` | required | Site structure: a collection, an array of [outline](/docs/content/sites/outline#spec) items, an `outline()` instance, or a [`dimensions()`](/docs/content/sites/dimensions) instance. |
+| `outline` | required | Site structure: a collection, an array of [outline](/docs/content/sites/outline#manual-outline) items, an `outline()` instance, or a [`dimensions()`](/docs/content/sites/dimensions) instance. |
 | `data` | none | `{ title, description, origin }` (all three required). [Emissions](/docs/content/sites/emit) read their defaults from this object. |
 | `base` | `''` | Default mount prefix used by `nav`, `page`, `meta`, `switcher`, `check`, emissions, `search`, and `remotes()` when no `base` is passed explicitly. |
-| `prevNext` | `'order'` | Controls "keep reading" suggestions (`trail.suggested`): `'order'` suggests the next page, `'graph'` suggests the page's `related` entries (falling back to the next page), and `false` disables suggestions. See [Prev and next](/docs/content/sites/outline#prev-next). |
+| `prevNext` | `'order'` | Controls "keep reading" suggestions (`trail.suggested`): `'order'` suggests the next page, `'graph'` suggests the page's `related` entries (falling back to the next page), and `false` disables suggestions. See [Prev and next](/docs/content/sites/outline#previous-and-next). |
 | `trail` | `'site'` | Set to `'group'` to stop previous/next navigation at the boundaries of each top-level section. |
 | `checks` | `[]` | Validators run per page in `load` and across the entire site in `check()`, such as `links()`. See [Checks](/docs/content/sites/checks). |
-| `context` | none | Derives a read context from each request. See [Show drafts to some visitors](#context). |
-| `components` | `{}` | Custom Svelte components that override how specific markdown elements render. See [Swap how markdown elements render](/docs/content/sites/shell#overrides). |
-| `search` | Orama | `{ engine }` swaps out the search engine used by `docs.search`. See [Use another engine](/docs/content/sites/search#engine). |
+| `context` | none | Derives a read context from each request. See [Show drafts to some visitors](#drafts). |
+| `components` | `{}` | Custom Svelte components that override how specific markdown elements render. See [Swap how markdown elements render](/docs/content/sites/shell#element-overrides). |
+| `search` | Orama | `{ engine }` swaps out the search engine used by `docs.search`. See [Use another engine](/docs/content/sites/search#other-engines). |
 | `redirects` | reads `data.redirect_from` | `(entry) => …` extracts legacy addresses (string, array, or empty) from a custom field. Only applies when `outline` is a collection or array; see [redirects](/docs/content/sites/outline#redirects). |
 
-## Next steps {#map}
+## Next steps
 
 - *[Sidebar](/docs/content/sites/outline)*: automatic and manual sidebar ordering, groups, redirects, and previous/next links.
 - *[Versioning and i18n](/docs/content/sites/dimensions)*: run a single site across multiple versions or languages with a built-in switcher.

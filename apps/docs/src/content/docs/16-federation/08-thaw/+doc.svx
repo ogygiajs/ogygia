@@ -35,7 +35,7 @@ Whenever a shell renders a static fragment, it registers the render (and therefo
 | --- | --- | --- |
 | `a:<peer>` | every page and widget from the peer | a deploy, or `postrender.invalidateWhere({ prefix })` |
 | `p:<peer>:<path>` | a page of the exposed table, at its own path (`base` included) | `postrender.invalidate('<path>')` with that exact path |
-| `r:<peer>:<receipt>` | each [data source](/docs/postrender/invalidate#sources) the fragment's render read | `postrender.invalidate(source, args)` |
+| `r:<peer>:<receipt>` | each [data source](/docs/postrender/invalidate#selectors-by-data-source) the fragment's render read | `postrender.invalidate(source, args)` |
 
 Only static regions created with `peer.page()` and `peer.widget()` attach these tags to the render. Pages served via [`mount()`](/docs/federation/mounts#stored-pages), `mount.kit()`, or raw `peer.doc()` calls are not currently tagged, so thaw notices from the peer will not clear stored copies of them ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11). Keep those routes out of postrender storage or invalidate them manually.
 
@@ -64,7 +64,7 @@ An app only accepts notices from peers whose public `key` it lists, so a shell m
 
 ## Delivery
 
-Each peer in the producer's `peers` map gets its own delivery queue, so sending notices never blocks or fails the publish action. If a peer fails to accept a notice, the producer retries up to 4 times with delays of 200 ms, 1 s, and 5 s (plus 20% jitter), waiting up to 5 seconds per attempt within a 30-second total budget. If all attempts fail, the producer logs [`federation_thaw_notice_failed`](/e/federation_thaw_notice_failed) and the peer continues serving its stored copy until postrender's [TTL](/docs/postrender/invalidate#ttl) expires. On runtimes that provide `waitUntil`, outbound deliveries are kept alive after the response completes.
+Each peer in the producer's `peers` map gets its own delivery queue, so sending notices never blocks or fails the publish action. If a peer fails to accept a notice, the producer retries up to 4 times with delays of 200 ms, 1 s, and 5 s (plus 20% jitter), waiting up to 5 seconds per attempt within a 30-second total budget. If all attempts fail, the producer logs [`federation_thaw_notice_failed`](/e/federation_thaw_notice_failed) and the peer continues serving its stored copy until postrender's [TTL](/docs/postrender/invalidate#when-nothing-evicts) expires. On runtimes that provide `waitUntil`, outbound deliveries are kept alive after the response completes.
 
 Note that thaw notices are always signed for the host of the peer's first `origin`, even if that peer configures an explicit `audience` option, so the receiving app's [`audience`](/docs/federation/keys#audience) must include that host ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 3).
 
@@ -73,7 +73,7 @@ Note that thaw notices are always signed for the host of the peer's first `origi
 Whenever a producer deploys a new build, every shell page that baked its fragments needs to be cleared so those pages do not keep referencing asset hashes from the previous build. With `deploy: 'auto'` (the default), the producer checks on the very first fragment or widget request it handles after booting: it asks postrender which build ID (`version.name` in SvelteKit) it last saw, and if the current build differs, it broadcasts `'all'` to every peer so each one clears all pages tagged `a:<producer>`.
 
 - *Only producers run this check.* Apps with neither `expose` nor `widgets` never send deploy notices.
-- *The producer needs postrender backed by a shared store.* Postrender persists the last seen build ID in its store. Without postrender nothing tracks builds, and the `memory()` backend starts empty on every boot, so it never detects a build change. Use `valkey()`, `upstash()`, or `cloudflareKv()` ([Backends](/docs/postrender/stores#shared)).
+- *The producer needs postrender backed by a shared store.* Postrender persists the last seen build ID in its store. Without postrender nothing tracks builds, and the `memory()` backend starts empty on every boot, so it never detects a build change. Use `valkey()`, `upstash()`, or `cloudflareKv()` ([Backends](/docs/postrender/stores#one-process-or-many)).
 - *Only one instance sends the broadcast.* The first instance to observe the new build updates the stored record and takes ownership of sending the notice, preventing ten replicas from broadcasting ten times.
 
 If the store check fails or some peers do not accept the notice, the producer retries on the next incoming fragment or widget request (including catalog fetches and requests that fail signature verification) at least 30 seconds after the previous attempt, with no background timer of its own. Direct visitor requests to the producer do not trigger retries, so an idle producer that nobody calls will not retry. Retries reuse the same notice ID and only target peers that have not yet acknowledged it, for up to 10 rounds. After that, the producer logs [`federation_deploy_thaw_undelivered`](/e/federation_deploy_thaw_undelivered) listing the unreachable peers.

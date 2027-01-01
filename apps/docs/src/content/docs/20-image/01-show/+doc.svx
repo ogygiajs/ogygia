@@ -7,7 +7,7 @@ related:
   - image/files
 ---
 
-Rendering an image takes two steps. First, `import.meta.og.image(path)` reads the file at build time and returns its *descriptor*: plain data holding the source URL, dimensions, and blur placeholder ([every field](/docs/image/options#descriptor)). Then `<Img>` takes that descriptor and renders it according to a preset or its own props.
+Rendering an image takes two steps. First, `import.meta.og.image(path)` reads the file at build time and returns its *descriptor*: plain data holding the source URL, dimensions, and blur placeholder ([every field](/docs/image/options#descriptors)). Then `<Img>` takes that descriptor and renders it according to a preset or its own props.
 
 ```svelte title=src/routes/+page.svelte
 <script lang="ts">
@@ -23,14 +23,14 @@ Rendering an image takes two steps. First, `import.meta.og.image(path)` reads th
 <Img of={avatar} layout="fixed" width={48} height={48} alt="" />
 ```
 
-## Image files {#macro}
+## Image files
 
 `import.meta.og.image(path, options?)` is a compile-time macro. The build rewrites each call into an asset import and transforms it into a descriptor, so it has zero runtime cost.
 
 - *Paths are relative to the calling file*, just like relative imports. Path aliases such as `$lib/…` are not resolved, so write `../lib/images/hero.jpg` instead. A path that does not match a file fails the build with [`image_not_found`](/e/image_not_found).
 - *Arguments must be inline literals*: a string literal for the path and, if you pass options, an object literal of plain values. Because the build evaluates calls statically before any code runs, passing a variable, function call, or `${…}` template expression fails with [`image_macro_not_literal`](/e/image_macro_not_literal). Passing zero arguments or more than two fails with [`image_macro_arity`](/e/image_macro_arity).
 - *Call it inside a `<script>` block* or a module: a `.ts` or `.js` file, a component's script, or a markdown page's script (`.svx`, `.md`). Calling it inside template markup fails the build with [`macro_in_markup`](/e/macro_in_markup).
-- *Options belong to the source itself*, regardless of which page displays it: `quality`, `placeholder`, `ops` (pixel operations), `warm`, `dark`, and `art`. See [Image options](/docs/image/options#source) for the full list. An unknown option key fails the build with [`image_option_unknown`](/e/image_option_unknown).
+- *Options belong to the source itself*, regardless of which page displays it: `quality`, `placeholder`, `ops` (pixel operations), `warm`, `dark`, and `art`. See [Image options](/docs/image/options#source-options) for the full list. An unknown option key fails the build with [`image_option_unknown`](/e/image_option_unknown).
 
 The macro reads PNG, JPEG, WebP, AVIF, GIF, TIFF, and SVG files. A file that cannot be decoded fails the build with [`image_decode_failed`](/e/image_decode_failed). Any image exceeding 268,402,689 pixels per frame (16383 × 16383), or an animation exceeding 4,294,967,296 total pixels across all frames, fails with [`image_too_large`](/e/image_too_large).
 
@@ -41,7 +41,7 @@ export const team = import.meta.og.image('./images/team.jpg', {
 });
 ```
 
-### Keep images under `src/` {#src}
+### Keep images under `src/`
 
 Source files must live under `src/`, outside `src/lib/server/` and outside test files (`*.test.*`, `*.spec.*`, `__tests__/`). Anything outside those bounds fails the build with [`image_outside_src`](/e/image_outside_src). The image endpoint loads the original file through SvelteKit's `read()`, which can only access assets bundled with the server, so the plugin registers every image under `src/` as a server asset.
 
@@ -56,7 +56,7 @@ src/
 static/logo.png            not usable by the macro
 ```
 
-## Globs {#glob}
+## Globs
 
 `import.meta.og.image.glob(pattern, options?)` reads every image matching a glob pattern and returns a record of descriptors keyed by the matched paths (as written in the pattern). Any options you pass apply to every matched file. A pattern that matches nothing fails the build with [`image_glob_empty`](/e/image_glob_empty), since an empty gallery almost always points to a typo.
 
@@ -89,12 +89,12 @@ Because `import.meta.og.image()` requires literal paths, globs are the right too
 | `width` | none | Display width in CSS pixels. Ignored for sizing when `layout` is `'fullWidth'`. |
 | `height` | none | Display height in CSS pixels. Combined with `width`, crops the generated files to that box. |
 | `aspect` | none | Target aspect ratio, such as `16 / 9` or `'16/9'`. Crops the generated files to match. |
-| `position` | `'center'` | Focal point to keep when cropping ([Crop to a shape](#crop)). |
+| `position` | `'center'` | Focal point to keep when cropping ([Crop to a shape](#cropping)). |
 | `sizes` | derived | Overrides the computed `sizes` attribute for layouts the built-in modes cannot express. |
 | `priority` | `false` | Marks the page's primary image: loads eagerly at high priority and adds a `<link rel="preload">` to the head. |
 | `placeholder` | `true` | Paints the blur placeholder behind the image until it finishes loading. |
 | `morph` | `false` | Assigns a view transition name so the image glides into the same source on the next page during client-side navigation. |
-| `art` | preset's | Alternate crops or source files for specific media conditions ([Art direction](/docs/image/twins#art)). |
+| `art` | preset's | Alternate crops or source files for specific media conditions ([Art direction](/docs/image/twins#small-screens)). |
 
 In addition to those props, `class`, `id`, `style`, `title`, `crossorigin`, `referrerpolicy`, and `draggable` pass through to the underlying `<img>`. Other attributes, including `data-*` and `aria-*`, are intentionally omitted: spreading arbitrary attributes onto an `<img>` causes Svelte to emit inline `onload` and `onerror` handlers, which a strict CSP blocks. If you need extra attributes, wrap `<Img>` in your own element.
 
@@ -121,7 +121,7 @@ A preset is a reusable configuration for how your site renders a category of ima
 
 Props passed directly to `<Img>` override the preset's values, making it easy to tweak a preset on a single page. Referencing an unknown preset fails at render time with [`image_preset_unknown`](/e/image_preset_unknown), while an invalid value inside a preset fails the build with [`image_option_invalid`](/e/image_option_invalid).
 
-Two preset names have special meaning to the plugin: `prose` is applied automatically to [markdown body images](/docs/image/markdown#body) whenever it is defined, and `markdown.animated` can point to a preset used for animated images in markdown.
+Two preset names have special meaning to the plugin: `prose` is applied automatically to [markdown body images](/docs/image/markdown#body-images) whenever it is defined, and `markdown.animated` can point to a preset used for animated images in markdown.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -202,11 +202,11 @@ The demo below renders the same photo in all three layouts: `constrained` at `wi
 
 <ReplayFrame pair resize src="/demo/image-layouts" title="Image layouts demo" label="/demo/image-layouts · drag the width" height={720} wide />
 
-## Cropping {#crop}
+## Cropping
 
 Pass an `aspect`, or both `width` and `height`, and every generated file is cropped to that ratio before it is served, so a square thumbnail downloads a square image. The `<img>` maintains the box with `object-fit: cover` and `aspect-ratio`, and generated widths never exceed what the source can cover at that ratio.
 
-`position` controls which part of the image the crop preserves: `'center'` (the default; `'centre'` is also accepted), `'top'`, `'bottom'`, `'left'`, `'right'`, or one of `sharp`'s content-aware modes, `'attention'` (most visually salient region) and `'entropy'` (highest detail density). Note that Cloudflare does not support `'entropy'` crops and Vercel cannot crop at all; see [What each encoder can make](/docs/image/deploy#encoders) for the full comparison.
+`position` controls which part of the image the crop preserves: `'center'` (the default; `'centre'` is also accepted), `'top'`, `'bottom'`, `'left'`, `'right'`, or one of `sharp`'s content-aware modes, `'attention'` (most visually salient region) and `'entropy'` (highest detail density). Note that Cloudflare does not support `'entropy'` crops and Vercel cannot crop at all; see [What each encoder can make](/docs/image/deploy#encoder-support) for the full comparison.
 
 Cropped filenames encode their position, so `top` and `attention` crops of the same source produce distinct files. SVGs are never cropped because they scale independently.
 
@@ -257,7 +257,7 @@ When a `priority` image has twins, it emits one preload per candidate set with t
 />
 ```
 
-## Morph transitions {#morph}
+## Morph transitions
 
 When you put `morph` on both a thumbnail and the corresponding hero of the same source image, client-side navigation between those pages gives both elements the same view transition name (`og-img-<source id>`), allowing the thumbnail to glide smoothly into the hero's position. This requires the [SPA router](/docs/app/spa-router) with view transitions enabled (which is the default).
 
@@ -290,7 +290,7 @@ Use `morph` on at most one instance of a given source per page, because duplicat
 />
 ```
 
-## Placeholders {#placeholder}
+## Placeholders
 
 Every descriptor includes a blur placeholder: a 16-pixel-wide WebP `data:` URL weighing a few hundred bytes. `<Img>` applies it as the `<img>` element's background stretched to cover the box, so visitors see the image's colors immediately while the real file paints over it.
 
@@ -318,7 +318,7 @@ In the demo below, clicking replay temporarily hides the loaded photo and fades 
 
 <BlurReplay pair of={harbor} />
 
-## HTML output {#html}
+## HTML output
 
 `<Img>` outputs a `<picture>` element containing one `<source>` for every format except the last (ordered best first), followed by an `<img>` carrying the final format as its `srcset` and fallback `src`. If there is only one format and no twins, it outputs a bare `<img>`. Explicit `width` and `height` attributes on the `<img>` reserve the layout box before any bytes arrive.
 
@@ -352,7 +352,7 @@ Here is the rendered HTML for a 1600 × 900 photo using `layout="fullWidth"` and
 </picture>
 ```
 
-### Sizes that stop the render {#invalid}
+### Sizes that stop the render
 
 Dimensions are whole pixels, so fractional values like `width={1000 / 3}` are rounded. Rendering stops with [`image_prop_invalid`](/e/image_prop_invalid) if any prop would produce an invalid variant:
 
@@ -407,10 +407,10 @@ The `Laid`, `LaidSource`, `LaidPreload`, `GetImageOptions`, and `LayoutRequest` 
 </section>
 ```
 
-## Images in islands {#islands}
+## Images in islands
 
 An `<Img>` inside a [client island](/docs/regions/client-islands) renders on the server first and preserves the server's signed URLs during hydration, reading them back from the DOM since the browser has no signing key.
 
-When an `<Img>` renders exclusively in the browser (for example, inside an `{#if}` block that opens after a click), it cannot sign new URLs. Instead, it uses static files from a [warmed preset](/docs/image/files#warm) if the build generated them, or encoder-generated URLs (`cloudflare()`, `vercel()`), and otherwise falls back to the original full-size asset. A `remoteImage()` rendered only in the browser falls back to its original URL. Whenever possible, render images on the server or warm the presets your islands display.
+When an `<Img>` renders exclusively in the browser (for example, inside an `{#if}` block that opens after a click), it cannot sign new URLs. Instead, it uses static files from a [warmed preset](/docs/image/files#warming-with-warm) if the build generated them, or encoder-generated URLs (`cloudflare()`, `vercel()`), and otherwise falls back to the original full-size asset. A `remoteImage()` rendered only in the browser falls back to its original URL. Whenever possible, render images on the server or warm the presets your islands display.
 
-`getImage()` behaves the same way in the browser. Share card makers cannot run in the browser at all and throw [`image_no_server`](/e/image_no_server), so create cards in a server `load` function and pass their descriptors down ([Social cards](/docs/image/cards#make)).
+`getImage()` behaves the same way in the browser. Share card makers cannot run in the browser at all and throw [`image_no_server`](/e/image_no_server), so create cards in a server `load` function and pass their descriptors down ([Social cards](/docs/image/cards#page-cards)).

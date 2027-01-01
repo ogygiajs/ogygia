@@ -45,4 +45,4 @@ Federation connects applications operated by separate teams. This page outlines 
 - *Clocks must stay synchronized.* Servers drifting more than `skewMs` apart will reject each other's calls.
 - *No automated key revocation list.* Retiring a compromised private key requires removing its public key from every peer that lists it ([Key rotation](/docs/federation/keys#key-rotation)). Store private keys in a secret manager, never in git.
 - *Open endpoints disable request signing.* Setting `open: true` allows any reachable caller to invoke `expose` and `widgets` ([Open endpoints](/docs/federation/keys#open-endpoints)).
-- *Deferred holes depend on `OGYGIA_SECRET`.* Anyone who holds that secret can mint valid hole URLs for your shell, so keep it secret and stable across deploys ([Server islands](/docs/regions/server-islands#limits)).
+- *Deferred holes depend on `OGYGIA_SECRET`.* Anyone who holds that secret can mint valid hole URLs for your shell, so keep it secret and stable across deploys ([Server islands](/docs/regions/server-islands#limits-and-failures)).

@@ -18,14 +18,14 @@ This guide introduces no new APIs. Instead, it maps each part of a dashboard to 
 | Interactive tile: a chart with tooltips, a sortable table | [Client island](/docs/regions/client-islands) (`wake`) |
 | Read-only tile: personal or per-request HTML | [Server island](/docs/regions/server-islands) (`render: 'deferred'`) |
 | Heavy static content inside a tile | [Lake](/docs/regions/lakes) (`wake: 'none'`) |
-| Global filters: date range, tenant, segment | One [wired class](/docs/data-state/state-context#sharing-state) provided via context |
+| Global filters: date range, tenant, segment | One [wired class](/docs/data-state/state-context#shared-objects) provided via context |
 | Tile data | [Remote functions](/docs/data-state/remote-functions) called inside the tile |
-| Ticking tile: live numbers, a feed | [`query.live` yielding held regions](/docs/regions/live-regions#live-regions) |
+| Ticking tile: live numbers, a feed | [`query.live` yielding held regions](/docs/regions/live-regions#streaming-with-querylive) |
 | A tile chosen by the server | [Held region](/docs/regions/held-regions) |
 
-The walkthrough below builds a dashboard from the top down. Because it uses remote functions and top-level `await` in components, enable `kit.experimental.remoteFunctions` and Svelte's `compilerOptions.experimental.async` in `svelte.config.js`, and wire up [`transport`](/docs/start/install#add-the-transport-hook) in `src/hooks.ts`.
+The walkthrough below builds a dashboard from the top down. Because it uses remote functions and top-level `await` in components, enable `kit.experimental.remoteFunctions` and Svelte's `compilerOptions.experimental.async` in `svelte.config.js`, and wire up [`transport`](/docs/start/install#transport-hook) in `src/hooks.ts`.
 
-## Shared filters {#filters}
+## Shared filters
 
 When the user changes the date range, every tile should update together. Model the filters as a single wired class and keep all shared UI state on it, including the active segment selected by clicking a chart. A typed context then exposes that instance to every tile.
 
@@ -142,7 +142,7 @@ This setup gives the tile four benefits with no extra boilerplate:
 - *No jarring spinners.* While a new request is in flight, Svelte keeps the previous value visible while `stats.loading` dims the tile.
 - *Request deduplication.* Two tiles calling `getStats('30d')` share a single network request and cache entry, since every island on the page shares one client runtime. You can put an expensive aggregate in one query and let a KPI card, a chart, and a table all read from it.
 
-### Cross-filter with a field write {#cross-filter}
+### Cross-filter with a field write
 
 Clicking a bar in the chart writes to `filters.segment`, and `TopProducts` passes that value into its own query. Neither tile needs to know about the other; the shared `Filters` object coordinates them directly.
 
@@ -192,7 +192,7 @@ Render `BarChart` inside a tile such as `Revenue` so it runs within that island 
 
 Not every tile needs client-side JavaScript. A read-only "recent orders" list works well as a [server island](/docs/regions/server-islands), rendering fresh HTML per request with zero client code. Tiles below the fold can use `fetch: 'visible'` so the server only renders them once they scroll into view.
 
-On a full page load, each server island makes its own request. During client-side navigation, [single-flight navigation](/docs/app/spa-router#single-flight) batches all `load`-scheduled holes into a single request.
+On a full page load, each server island makes its own request. During client-side navigation, [single-flight navigation](/docs/app/spa-router#single-flight-holes) batches all `load`-scheduled holes into a single request.
 
 Because a server island renders on its own endpoint, it cannot access the page's context or react to client-side filters; its props are fixed at initial page render. If a tile needs to respond to filter changes, make it a client island backed by a query instead.
 
@@ -211,15 +211,15 @@ Because a server island renders on its own endpoint, it cannot access the page's
 <AuditLog />
 ```
 
-### Keep heavy content out of a tile's bundle {#lakes}
+### Keep heavy content out of a tile's bundle
 
-An interactive tile might contain a large server-rendered SVG chart. Annotate the chart's import with `wake: 'none'` inside the tile to turn it into a [lake](/docs/regions/lakes): the tile's controls hydrate normally, while the chart's code stays out of the client bundle. If the chart needs to refresh later, mark it `render: 'live'` with a `wake` schedule (such as `wake: 'idle'`) instead of `wake: 'none'`, so the lake fetches fresh HTML whenever the tile remounts it (see [Keep a lake fresh](/docs/regions/lakes#live)).
+An interactive tile might contain a large server-rendered SVG chart. Annotate the chart's import with `wake: 'none'` inside the tile to turn it into a [lake](/docs/regions/lakes): the tile's controls hydrate normally, while the chart's code stays out of the client bundle. If the chart needs to refresh later, mark it `render: 'live'` with a `wake` schedule (such as `wake: 'idle'`) instead of `wake: 'none'`, so the lake fetches fresh HTML whenever the tile remounts it (see [Keep a lake fresh](/docs/regions/lakes#live-lakes)).
 
-### Let the server pick the tiles {#server-picked}
+### Let the server pick the tiles
 
 When visitors can customize their dashboard layout, the server already knows which widgets belong in each slot, so the browser does not need a client-side widget registry. Have a remote function return a `region(…)` for each slot and render `<Region of={…}>` on the page; the browser only downloads code for widgets actually placed on the screen. See [Held regions](/docs/regions/held-regions).
 
-## Live data {#live}
+## Live data
 
 For metrics that update on their own, like active user counts or a live activity feed, use `query.live` to push updates from the server. Yield a held region on each tick and let the server render the new markup.
 
@@ -251,7 +251,7 @@ export const activeUsers = query.live(
 <Region of={activeUsers(filters.range).current} />
 ```
 
-A region without a wake schedule morphs in place on each tick, keeping focus and open popovers intact. An interactive region stays mounted and receives updated props, preserving hover states or expanded rows. See [Live regions](/docs/regions/live-regions#live-regions) for both modes.
+A region without a wake schedule morphs in place on each tick, keeping focus and open popovers intact. An interactive region stays mounted and receives updated props, preserving hover states or expanded rows. See [Live regions](/docs/regions/live-regions#streaming-with-querylive) for both modes.
 
 Reserve `query.live` for data that changes independently on the server. For data that only changes in response to user actions, a regular query driven by `$derived` is simpler and cheaper.
 
@@ -259,11 +259,11 @@ Reserve `query.live` for data that changes independently on the server. For data
 
 Real dashboards move between views, from an overview down to an orders list and into a single order. With the [SPA router](/docs/app/spa-router), these stay real routes with shareable URLs, working Back navigation, and `load` functions rather than tangled modal state.
 
-- *Persistent filters.* Give the wired codec an `id`, and the same live `Filters` instance carries across navigations within the tab, so a detail page opens with the visitor's chosen date range. Without an `id`, each route starts fresh. For views meant to be shared by link, store filters in the URL and read them in `load`. See [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation).
-- *Persistent tiles.* Adding `with { wake: 'load', keep: 'chart' }` moves the live island into the next page instead of remounting it, preserving zoom level and fetched data while pushing in the next page's props. See [Client islands](/docs/regions/client-islands#keep).
-- *Restored forms.* A settings form left half-edited is automatically restored when the visitor navigates back to it in the same tab. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).
+- *Persistent filters.* Give the wired codec an `id`, and the same live `Filters` instance carries across navigations within the tab, so a detail page opens with the visitor's chosen date range. Without an `id`, each route starts fresh. For views meant to be shared by link, store filters in the URL and read them in `load`. See [Keep state across navigations](/docs/data-state/state-context#persistence-across-navigations).
+- *Persistent tiles.* Adding `with { wake: 'load', keep: 'chart' }` moves the live island into the next page instead of remounting it, preserving zoom level and fetched data while pushing in the next page's props. See [Client islands](/docs/regions/client-islands#persistence-across-navigations).
+- *Restored forms.* A settings form left half-edited is automatically restored when the visitor navigates back to it in the same tab. See [Half-filled forms](/docs/data-state/state-context#persistence-across-navigations-half-filled-forms).
 
-## Built-in parts {#dont-build}
+## Built-in parts
 
 Before building custom plumbing for any of the following, check whether ogygia already handles it:
 

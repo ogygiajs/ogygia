@@ -20,7 +20,7 @@ Whenever a client island reads `page.data`, ogygia embeds a serialized copy of i
 <p>Hello, {+++page.data.user+++.name}</p>
 ```
 
-## Installation {#install}
+## Installation
 
 Install `@ogygia/datashake` and register `datashake()` next to `ogygia()`, before `sveltekit()`. Import it from `@ogygia/datashake/vite`. It takes no options and requires no changes to `hooks.server.ts`.
 
@@ -62,7 +62,7 @@ export const load: PageServerLoad = async ({ params }) => ({
 
 ## Server islands
 
-A [server island](/docs/regions/server-islands) renders in its own request. If its component might access `page.data`, ogygia has to resolve the parent page and re-run its server `load` functions ([Regions outside the page](/docs/data-state/page-data#outside)). Without `datashake()`, ogygia cannot know whether a server island uses `page.data`, so every server island request triggers that lookup.
+A [server island](/docs/regions/server-islands) renders in its own request. If its component might access `page.data`, ogygia has to resolve the parent page and re-run its server `load` functions ([Regions outside the page](/docs/data-state/page-data#regions-outside-the-page)). Without `datashake()`, ogygia cannot know whether a server island uses `page.data`, so every server island request triggers that lookup.
 
 With `datashake()`, any server island that reads zero `page.data` keys skips the page lookup completely. Live lakes benefit from the same optimization.
 
@@ -91,9 +91,9 @@ export default defineConfig({
 
 ## Security
 
-Data shaking is a payload optimization, not a security boundary. Any key an island reads is embedded in the HTML, and unpinnable reads ship the entire `page.data` object. Treat `load` return values as visible to the browser just as you would on a `csr = true` page, and never return sensitive fields from `load`. See [Page data](/docs/data-state/page-data#seed).
+Data shaking is a payload optimization, not a security boundary. Any key an island reads is embedded in the HTML, and unpinnable reads ship the entire `page.data` object. Treat `load` return values as visible to the browser just as you would on a `csr = true` page, and never return sensitive fields from `load`. See [Page data](/docs/data-state/page-data#page-seed).
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |

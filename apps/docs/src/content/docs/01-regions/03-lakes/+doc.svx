@@ -37,7 +37,7 @@ A *lake* carves that static subtree back out. Mark its import with `wake: 'none'
 
 Here, the page mounts `Dashboard` as an island, so `Filters` hydrates along with it. `Report` is a lake: it renders once on the server and never ships client code.
 
-## Lakes inside islands {#watch-a-lake-inside-an-island}
+## Lakes inside islands
 
 The demo below is a live interactive island with a working counter. The snapshot inside it is a lake: plain server HTML lifted out during hydration and placed right back, with no JavaScript of its own.
 
@@ -49,7 +49,7 @@ The demo below is a live interactive island with a working counter. The snapshot
   <LakeDemo/>
 </div>
 
-## Use cases {#when-to-use-a-lake}
+## Use cases
 
 Reach for a lake whenever a subtree inside an island is heavy to bundle and never needs to update on the client, such as article prose, a large server-rendered chart, highlighted code blocks, or a grid of static cards.
 
@@ -82,11 +82,11 @@ In this example, `Article` is an island (so `Reactions` hydrates with it), `Pros
 <div class="prose">{@html html}</div>
 ```
 
-## Live lakes {#live}
+## Live lakes
 
 A standard lake holds onto the HTML it originally rendered with. If the parent island hides it and mounts it again later (for instance, with an `{#if}` block or tab switch), the lake reappears with that same cached HTML.
 
-A *live lake* can refresh itself. Mark the import with `render: 'live'`, and `wake` becomes its revalidation schedule (`'load'`, `'idle'`, `'visible'`, or a media query). Whenever the parent island remounts it, the lake immediately displays its previous HTML, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On pages served from [postrender](/docs/postrender/personal-parts#live-lake)'s cache, a live lake also revalidates on initial page load so a cached page's header can pick up visitor-specific data.
+A *live lake* can refresh itself. Mark the import with `render: 'live'`, and `wake` becomes its revalidation schedule (`'load'`, `'idle'`, `'visible'`, or a media query). Whenever the parent island remounts it, the lake immediately displays its previous HTML, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On pages served from [postrender](/docs/postrender/personal-parts#live-lakes)'s cache, a live lake also revalidates on initial page load so a cached page's header can pick up visitor-specific data.
 
 If a live lake contains a nested client island and remounts, that inner island waits for the fresh HTML and wakes with the updated props. If the fetch fails or is still retrying (such as when offline), the inner island wakes right away using the remembered HTML instead of stalling on the network. When fresh HTML arrives later, it swaps around the already-awake island, which keeps its current props and state until the next remount. Islands that wake on a cached postrender page before revalidation completes behave the same way.
 
@@ -102,7 +102,7 @@ Because a live lake's props have to be serialized for the server endpoint, `bind
 
 A live lake also needs a parent island to trigger remounts. Putting one at the top level of a regular page means it has no host island to revalidate it, which logs a dev warning ([`live_region_no_host`](/e/live_region_no_host)). Finally, `render: 'live'` only works in `.svelte` files and isn't allowed in `.ts` modules ([`held_render_live`](/e/held_render_live)).
 
-Don't confuse a live lake with a live region: if you want the server to push updated HTML whenever data changes via `query.live`, see [Live regions](/docs/regions/live-regions#live-regions).
+Don't confuse a live lake with a live region: if you want the server to push updated HTML whenever data changes via `query.live`, see [Live regions](/docs/regions/live-regions#streaming-with-querylive).
 
 In this example, `Sidebar` is a `wake: 'load'` island containing `Prices` as a live lake. Whenever the user toggles the panel open again, it shows the last prices immediately and refreshes them once the browser is idle:
 
@@ -145,7 +145,7 @@ export default defineConfig({
 <Sidebar />
 ```
 
-## Site chrome on Kit pages {#on-a-kit-page}
+## Site chrome on Kit pages
 
 Lakes are also great at the top of a layout for shared site chrome, because they keep working even on `csr = true` pages that SvelteKit hydrates. Mark your header import with `wake: 'none'`:
 
@@ -190,9 +190,9 @@ This lets you build one shared site header with static navigation links, deferre
 
 Because a lake has no client code, it always needs server-rendered HTML to adopt. If SvelteKit mounts a brand-new lake during a client-side navigation where the server never rendered it, ogygia will restore a previously rendered copy if one exists; otherwise the lake stays empty and dev mode logs a warning ([`lake_mounted_without_html`](/e/lake_mounted_without_html)).
 
-To avoid that, keep chrome lakes in a shared layout that persists across navigations, or serve those routes with `csr = false`. If you need to refresh a header after a server-side change (like switching languages), render it as a held region instead (see [Header refresh](/docs/regions/live-regions#refresh-a-header)).
+To avoid that, keep chrome lakes in a shared layout that persists across navigations, or serve those routes with `csr = false`. If you need to refresh a header after a server-side change (like switching languages), render it as a held region instead (see [Header refresh](/docs/regions/live-regions#header-refresh)).
 
-During SPA navigations with ogygia's router, a lake inside preserved layout chrome settles again automatically so any islands inside it can wake as expected (see [SPA router](/docs/app/spa-router#keep)).
+During SPA navigations with ogygia's router, a lake inside preserved layout chrome settles again automatically so any islands inside it can wake as expected (see [SPA router](/docs/app/spa-router#persistent-layout)).
 
 ## Do and don't
 

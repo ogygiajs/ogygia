@@ -9,7 +9,7 @@ related:
 
 Most debugging questions on an ogygia page come down to a single region. Is this component actually an island? Why did it wake up late? How much JavaScript did it cost? Did it flash during hydration? Each of the dock's region tabs looks at that question from a different angle, and the island card brings all of those angles together in one place.
 
-Every tab reflects the live state of the page right now. Hovering a row in the Hydration tab highlights its region on the page, and hovering in the Lens, Page, or Profiler tabs highlights it too while the overlay is active. Clicking a row in any of those four tabs opens the region's [card](#card).
+Every tab reflects the live state of the page right now. Hovering a row in the Hydration tab highlights its region on the page, and hovering in the Lens, Page, or Profiler tabs highlights it too while the overlay is active. Clicking a row in any of those four tabs opens the region's [card](#island-card).
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
@@ -30,23 +30,23 @@ Next to the buttons, the tab summarizes the total count of islands, lakes, and h
 | js + deps | On the dev server, an estimate of the island's code plus everything it imports. Always `0 B` for lakes and holes. |
 | state | `hydrated` or `cold` for an island, `filled` or `pending` for lakes and holes, and `cold (with its parent)` followed by `rides its parent` for a nested island. |
 
-Because the JS column is an unbundled dev estimate (and doesn't count cold islands until they load), it displays `—` in a build. Use the [Bytes tab](#bytes) for real build numbers. See [Region kinds](/docs/devtools/dock/overview#kinds) for a full explanation of each state.
+Because the JS column is an unbundled dev estimate (and doesn't count cold islands until they load), it displays `—` in a build. Use the [Bytes tab](#bytes) for real build numbers. See [Region kinds](/docs/devtools/dock/overview#region-kinds) for a full explanation of each state.
 
 If you already see the region you want to inspect on screen, click *pick on page* and then click the element. The overlay turns on while you pick and turns back off once you've selected it. Press *Esc* to cancel.
 
 <DockMock pair tab="lens" />
 
-## Island card {#card}
+## Island card
 
 Click any row in the Lens, Page, Hydration, or Profiler tab (or pick a region directly on the page) to open its card in place of the tab. (Clicking a Hydration row that has a markup diff expands the diff instead.) The card pulls together everything the dock knows about that single region. Click *‹ back* to return to the tab, or *scroll to it ›* to bring the region into view.
 
 Each section appears whenever it has data to show:
 
 - *lifecycle*: the island's progression (connected → scheduled → woke → hydrate → done, plus replay if an early click was replayed), with timestamps relative to when it connected and total hydration time. Regions that never run in the browser note that here.
-- *in the browser*: its entry from the [Page tab](/docs/devtools/dock/page-load#waterfall), including module download time, queue wait time, hydration time (and how much of it fell into long tasks), wake timestamp, any layout shift it triggered, and every Page finding that mentions it.
+- *in the browser*: its entry from the [Page tab](/docs/devtools/dock/page-load#island-waterfall), including module download time, queue wait time, hydration time (and how much of it fell into long tasks), wake timestamp, any layout shift it triggered, and every Page finding that mentions it.
 - *in the last session*: data from the [Record tab](/docs/devtools/dock/record), covering clicks, DOM mutations, slow interactions, and requests initiated by the island, split into server time and upstream wait time.
-- *on the server*: data from the latest [profile](/docs/devtools/dock/page-load#profiler) of this page, showing server render time, props size (and calling out any non-JSON value), how many page-seed values it references, browser hydration time seen by the profiler, and how often it recovered. If the component has a line that can only render in the browser, it points directly to it.
-- *cost*: in a build, its required chunks and their sizes, *only it* (bytes saved if you removed the island), *shared* (bytes shared with other islands and which ones), and any module loaded twice on the page. On the dev server, it shows unbundled code plus imports, heaviest modules, any [barrel](/docs/devtools/dock/page-findings#code) imported whole, and lines that render differently in the browser. When server events are present, it includes the props payload size, and once the entry loads, it shows wire and decoded sizes. (There is also a row for server HTML size, though the server doesn't emit that number yet, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
+- *on the server*: data from the latest [profile](/docs/devtools/dock/page-load#profiler-tab) of this page, showing server render time, props size (and calling out any non-JSON value), how many page-seed values it references, browser hydration time seen by the profiler, and how often it recovered. If the component has a line that can only render in the browser, it points directly to it.
+- *cost*: in a build, its required chunks and their sizes, *only it* (bytes saved if you removed the island), *shared* (bytes shared with other islands and which ones), and any module loaded twice on the page. On the dev server, it shows unbundled code plus imports, heaviest modules, any [barrel](/docs/devtools/dock/page-findings#code-and-files) imported whole, and lines that render differently in the browser. When server events are present, it includes the props payload size, and once the entry loads, it shows wire and decoded sizes. (There is also a row for server HTML size, though the server doesn't emit that number yet, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
 - *props*: the server props decoded into a collapsible tree. Shared objects (wired classes, stores, held regions) appear as chips labeled with their hub ID.
 - *identity*: its fingerprint, entry URL, mode, and current state.
 
@@ -87,7 +87,7 @@ The *Bytes* tab is your JavaScript byte ledger. It works slightly differently in
 - *only it*: bytes exclusive to this island, representing what you would save by removing it;
 - *shared*: bytes shared with other islands.
 
-The ogygia runtime gets its own row, and the *page* row deduplicates all files to show total wire and decoded bytes. Underneath, *shared files* highlights the largest chunks shared across multiple islands and names which islands depend on each. After running a [profile](/docs/devtools/dock/page-load#profiler) on the page, *loaded twice* also flags any module bundled in duplicate (for example, a package imported through two paths) when the page loads both copies.
+The ogygia runtime gets its own row, and the *page* row deduplicates all files to show total wire and decoded bytes. Underneath, *shared files* highlights the largest chunks shared across multiple islands and names which islands depend on each. After running a [profile](/docs/devtools/dock/page-load#profiler-tab) on the page, *loaded twice* also flags any module bundled in duplicate (for example, a package imported through two paths) when the page loads both copies.
 
 *On the dev server*, modules load individually and unminified, so the tab shows estimates instead. *wrapper* is the island's entry file, and *+deps* is the full graph of the component and its imports alongside a module count. Shared modules are counted under every island that imports them, so the total over-counts. Cold islands display `—` until they load. Run a production or preview build for accurate bundle numbers.
 
@@ -108,7 +108,7 @@ If the tab is empty and displays "no server crossings recorded", the page was se
 
 ## Hub
 
-The *Hub* tab lists live objects shared across multiple islands. Whenever a wired class, store, snippet, held region, or function crosses to the browser, it receives a single ID and is decoded once, so every island referencing it receives the exact same instance. See [Share one live object](/docs/data-state/state-context#sharing-state) and [Serialization](/docs/data-state/boundary).
+The *Hub* tab lists live objects shared across multiple islands. Whenever a wired class, store, snippet, held region, or function crosses to the browser, it receives a single ID and is decoded once, so every island referencing it receives the exact same instance. See [Share one live object](/docs/data-state/state-context#shared-objects) and [Serialization](/docs/data-state/boundary).
 
 Each row represents one shared object: its name (class or export name, or a short ID), its kind (`wire`, `store`, `derived` for a derived store's recipe, `snippet`, `region`, or `fn`), its scope, *held by* (how many times islands resolved it), and *reunited* (how many of those lookups reused the existing instance instead of creating a new one). Shared objects are sorted to the top with a summary count. The *dispose* section shows what an in-app navigation tore down, grouped by scope and object count.
 
@@ -135,4 +135,4 @@ The *Timeline* tab plots every island's lifecycle on a shared time axis, with on
 
 The timeline covers only the current page, resetting its axis after each in-app navigation. If a live region re-renders later, it keeps its original timestamps so it doesn't distort the scale.
 
-For a closer look at where time went relative to page paints, switch to the [Page tab's waterfall](/docs/devtools/dock/page-load#waterfall), which breaks each wake into module download, queue wait, and hydration. Use the Timeline tab to see the sequence of events, and the waterfall to see what took the time.
+For a closer look at where time went relative to page paints, switch to the [Page tab's waterfall](/docs/devtools/dock/page-load#island-waterfall), which breaks each wake into module download, queue wait, and hydration. Use the Timeline tab to see the sequence of events, and the waterfall to see what took the time.

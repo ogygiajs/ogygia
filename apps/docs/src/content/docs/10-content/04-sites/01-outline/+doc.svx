@@ -9,7 +9,7 @@ related:
 
 Every multi-page site needs a single source of truth for what goes where: which pages belong to which sidebar group, in what order they read, what URL each page lives at, and what comes next. The *outline* is that source of truth. You pass it as the `outline` option to [`site()`](/docs/content/sites/site), and every other feature reads from it: the sidebar, previous/next links, section labels, search, the sitemap, and the prerender list are all projections of one tree.
 
-For most sites, the first section below is all you need. A [folder](/docs/content/macros/loaders#folder) collection already encodes its ordering and section labels in its directory structure, so passing it directly builds the entire tree. Reach for a manual outline when you need to combine multiple collections, hand-pick the order of specific pages, or add external links to the sidebar.
+For most sites, the first section below is all you need. A [folder](/docs/content/macros/loaders#folder-order) collection already encodes its ordering and section labels in its directory structure, so passing it directly builds the entire tree. Reach for a manual outline when you need to combine multiple collections, hand-pick the order of specific pages, or add external links to the sidebar.
 
 ```ts title=src/lib/docs.server.ts
 import { content, site } from '@ogygia/content';
@@ -21,17 +21,17 @@ const guides = content({
 export const docs = site({ outline: guides });
 ```
 
-## Folder convention {#convention}
+## Folder convention
 
 When you pass a collection on its own, its entries are arranged automatically from their ids and sort order:
 
 - *Groups* are derived from folder segments in the entry id. For example, `start/install` and `start/overview` share a `Start` group, while a top-level id sits outside any group.
-- *Order* follows each entry's `order` field, which a [folder](/docs/content/macros/loaders#folder) collection extracts from `NN-` prefixes. Unordered siblings appear last, sorted alphabetically by id.
+- *Order* follows each entry's `order` field, which a [folder](/docs/content/macros/loaders#folder-order) collection extracts from `NN-` prefixes. Unordered siblings appear last, sorted alphabetically by id.
 - *Group labels* come from the folder's `+meta.json` (`{ "label": "Getting started" }`), falling back to the folder name in title case (`data-state` becomes `Data State`).
 - *Page titles* come from each entry's `title` field, falling back to its id. If a `badge` field is present, it renders beside the title.
 - *Folders with an index page* (`guide` alongside `guide/one`) become a group led by that page.
 
-Details on how `NN-` prefixes are validated and how `dated()` sorts by date live in the loader docs: see [Order a docs folder](/docs/content/macros/loaders#folder) and [Folder options](/docs/content/macros/loaders#folder-folder-options). Each page's URL slug is its entry id, so `03-routing/+doc.svx` is served at `/routing`.
+Details on how `NN-` prefixes are validated and how `dated()` sorts by date live in the loader docs: see [Order a docs folder](/docs/content/macros/loaders#folder-order) and [Folder options](/docs/content/macros/loaders#folder-order-folder-options). Each page's URL slug is its entry id, so `03-routing/+doc.svx` is served at `/routing`.
 
 ```
 content/docs/
@@ -43,11 +43,11 @@ content/docs/
     00-routing/+doc.svx   → /guides/routing, first in "Guides"
 ```
 
-## Manual outline {#spec}
+## Manual outline
 
 `outline()` takes an array of items, where each item can be any of five forms that mix and nest freely:
 
-- *A collection*: places every entry from that collection not yet placed, using the [folder convention](#convention).
+- *A collection*: places every entry from that collection not yet placed, using the [folder convention](#folder-convention).
 - *`pick(collection, ...patterns)`*: places selected entries from a collection as a flat list in the order you specify.
 - *`{ label, items }`*: defines a sidebar group, where `items` can be a collection, a `pick()`, a function, or a nested list of items.
 - *`{ label, href }`*: adds a plain link. Its `href` is used verbatim without prepending the site's mount prefix.
@@ -78,7 +78,7 @@ export const docs = site({
 });
 ```
 
-### Pick pages in order {#pick}
+### Pick pages in order
 
 `pick()` accepts both exact entry ids and glob patterns. A single `*` matches one path segment and `**` matches any depth, so `guides/*` matches direct children of `guides` while `guides/**` matches everything nested beneath it. Within each glob, matches keep the collection's own sort order; across patterns, entries appear in the exact order you list them.
 
@@ -100,7 +100,7 @@ export const docs = site({
 });
 ```
 
-### Put a collection under a path {#group-base}
+### Put a collection under a path
 
 Sidebar groups support four additional options:
 
@@ -109,13 +109,13 @@ Sidebar groups support four additional options:
 | `base` | Prepends a path segment to every slug in the group: `base: 'api'` serves entry `button` at `/api/button`. Useful when two collections share overlapping entry ids. |
 | `slug` | `(id) => string` transforms each entry id into a slug before `base` is prepended. For example, `slug: (id) => id.split('/').pop()!` serves `runes/state` at `/state` while keeping it inside the `Runes` sidebar group. Nested groups inherit this function unless they define their own. |
 | `badge` | Displays a badge next to the group label in the sidebar. |
-| `collapsed` | Controls initial disclosure state in the built-in `Sidebar`: `true` starts collapsed (expanding automatically when it contains the active page), `false` starts expanded. Also exposed in the [nav tree](/docs/content/sites/site#nav-tree) for custom sidebars. |
+| `collapsed` | Controls initial disclosure state in the built-in `Sidebar`: `true` starts collapsed (expanding automatically when it contains the active page), `false` starts expanded. Also exposed in the [nav tree](/docs/content/sites/site#site-api-draw-your-own-sidebar-from-the-tree) for custom sidebars. |
 
 ## Placement
 
 Every visible entry is placed in the outline exactly once. The outline evaluates your list from top to bottom: each item claims the entries it references, later items silently skip entries already placed, and a bare collection sweeps up whatever remains. This lets you `pick()` a few introductory pages into a "Start here" group and then include the collection afterward to catch the rest, without duplicating any page.
 
-## Build errors {#errors}
+## Build errors
 
 If the outline cannot be constructed, every read against it (the sidebar, a page, or the prerender entry list) throws [`content_outline_invalid`](/e/content_outline_invalid), aggregating every issue under the heading `outline could not be built`:
 
@@ -128,11 +128,11 @@ If the outline cannot be constructed, every read against it (the sidebar, a page
 
 During prerendering, these errors fail the build; in development, they surface on the page you open. Because of this check, reorganizing files is safe: either the tree updates automatically or the build points straight to the stale `pick()`. The [link check](/docs/content/sites/checks) catches any prose links pointing to old addresses.
 
-If a [live source](/docs/content/collections#live) update or a dev edit produces an invalid outline, the site retains the last working tree, logs [`content_outline_weave_failed`](/e/content_outline_weave_failed) with the list of issues, and retries on the next update.
+If a [live source](/docs/content/collections#live-sources) update or a dev edit produces an invalid outline, the site retains the last working tree, logs [`content_outline_weave_failed`](/e/content_outline_weave_failed) with the list of issues, and retries on the next update.
 
-## Dated posts {#dated}
+## Dated posts
 
-Blogs are ordered by date rather than numeric prefixes. Pass `dated()` as the folder loader's convention: a file like `2026-08-13-release.md` sorts chronologically (oldest first) and is served at `/release`. Because blog directories typically contain flat `.md` files instead of `+doc.svx` folders, also pass `page` (matching post files) and `meta` (matching section metadata files). Without `page`, every post fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file). See [Folder options](/docs/content/macros/loaders#folder-folder-options) for `dated()`, `dateOf()`, and related helpers.
+Blogs are ordered by date rather than numeric prefixes. Pass `dated()` as the folder loader's convention: a file like `2026-08-13-release.md` sorts chronologically (oldest first) and is served at `/release`. Because blog directories typically contain flat `.md` files instead of `+doc.svx` folders, also pass `page` (matching post files) and `meta` (matching section metadata files). Without `page`, every post fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file). See [Folder options](/docs/content/macros/loaders#folder-order-folder-options) for `dated()`, `dateOf()`, and related helpers.
 
 ```ts title=src/lib/blog.server.ts
 import { content, dated, fields, site } from '@ogygia/content';
@@ -156,7 +156,7 @@ export const blog = site({ outline: posts });
 
 When you move or rename a page, list its old addresses in frontmatter under `redirect_from` as either a single string or an array of strings. Each old address inherits the group's `base` just like the page's current slug.
 
-The site responds with a `308` redirect from every legacy address to the current one: [`docs.load`](/docs/content/sites/site#mount) handles the redirect at runtime, and `docs.entries()` includes every old address so prerendered builds emit static redirect pages. The [link check](/docs/content/sites/checks) also warns about prose links still pointing to old addresses.
+The site responds with a `308` redirect from every legacy address to the current one: [`docs.load`](/docs/content/sites/site#routing) handles the redirect at runtime, and `docs.entries()` includes every old address so prerendered builds emit static redirect pages. The [link check](/docs/content/sites/checks) also warns about prose links still pointing to old addresses.
 
 Make sure your schema preserves `redirect_from` (`fields.page` does by default). If your schema strips it, redirects will silently vanish. Two redirect mistakes fail the build: an alias that collides with a live page's slug, and an alias claimed by more than one page.
 
@@ -186,9 +186,9 @@ export const docs = site({
 });
 ```
 
-## Previous and next {#prev-next}
+## Previous and next
 
-Every page view includes `trail.prev` and `trail.next`, representing the adjacent pages in top-to-bottom sidebar order, rendered by [`<Pager>`](/docs/content/sites/shell#the-components) at the bottom of `<Doc>`. Two `site()` options customize this behavior:
+Every page view includes `trail.prev` and `trail.next`, representing the adjacent pages in top-to-bottom sidebar order, rendered by [`<Pager>`](/docs/content/sites/shell#components) at the bottom of `<Doc>`. Two `site()` options customize this behavior:
 
 - *`trail: 'site'`* (default) threads reading order across the entire site. Setting *`trail: 'group'`* stops previous and next links at the boundaries of each top-level sidebar group, preventing the last page of one topic from linking into the first page of an unrelated one.
 - *`prevNext`* controls the "keep reading" cards (`trail.suggested`). `'order'` (default) suggests the next page, `'graph'` suggests the pages listed in the page's `related` field (falling back to the next page if none are listed), and `false` hides suggestions entirely.
@@ -213,7 +213,7 @@ export const docs = site({
 
 ## Outline API
 
-`docs.outline` exposes the compiled outline for custom chrome and [custom checks](/docs/content/sites/checks#custom). Every method accepts an optional read context (defaulting to `{}`, the public view) as its final argument, except `neighbors`, which takes context third before `scope` (`'site'` or `'group'`, matching [`trail`](#prev-next)):
+`docs.outline` exposes the compiled outline for custom chrome and [custom checks](/docs/content/sites/checks#custom-checks). Every method accepts an optional read context (defaulting to `{}`, the public view) as its final argument, except `neighbors`, which takes context third before `scope` (`'site'` or `'group'`, matching [`trail`](#previous-and-next)):
 
 | Method | Returns |
 | --- | --- |
@@ -238,7 +238,7 @@ On a [dimensioned site](/docs/content/sites/dimensions), `docs.outline` is a `Di
 
 Use `isDimensioned(outline)` to narrow between standard and dimensioned outlines when you need those extra members; code calling only base `Outline` methods works with both unchanged.
 
-The outline builds lazily on its first read, caches once per distinct read context, and deduplicates concurrent reads. It only rebuilds when an underlying collection changes, such as from a [live source](/docs/content/collections#live) or a dev edit.
+The outline builds lazily on its first read, caches once per distinct read context, and deduplicates concurrent reads. It only rebuilds when an underlying collection changes, such as from a [live source](/docs/content/collections#live-sources) or a dev edit.
 
 `hrefOf(base, slug)` joins a mount prefix and a slug with a single slash (`hrefOf('/docs', 'routing')` returns `'/docs/routing'`, and `hrefOf('', 'routing')` returns `'/routing'`). Use it in custom chrome so links stay consistent under any mount prefix. For example, an endpoint that redirects visitors to the site's first page:
 
@@ -259,4 +259,4 @@ export const GET = async () => {
 - *Do* treat outline errors as real structural bugs: an unreachable page or a slug collision should fail early.
 - *Do* add `redirect_from` whenever you move a page, and verify that your schema preserves it.
 - *Don't* maintain a manual list of every page in your sidebar. New files appear automatically as soon as the collection detects them.
-- *Don't* put sort order in `+meta.json`. Ordering comes from `NN-` prefixes (or dates); `+meta.json` sets the section label and can disable prefix checking with `"ordered": false` (see [Folder options](/docs/content/macros/loaders#folder-folder-options)).
+- *Don't* put sort order in `+meta.json`. Ordering comes from `NN-` prefixes (or dates); `+meta.json` sets the section label and can disable prefix checking with `"ordered": false` (see [Folder options](/docs/content/macros/loaders#folder-order-folder-options)).

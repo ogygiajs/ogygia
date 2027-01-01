@@ -14,7 +14,7 @@ The test kits register [Vitest](https://vitest.dev) suites, so your app needs Vi
 pnpm add -D vitest
 ```
 
-## Emulator {#emulate}
+## Emulator
 
 `emulate()` runs your actual edge half directly in front of your built app:
 
@@ -43,11 +43,11 @@ When you pass an edge half as source text, it runs inside a VM context containin
 
 For local emulator runs only, build your app with the store's `edgeOrigin` pinned to `TEST_EDGE_CERT.pin`. Never ship that pin to production; if a configuration check sees it there, it logs [`postrender_edge_pin_unused`](/e/postrender_edge_pin_unused).
 
-## Backend conformance {#backend}
+## Backend conformance
 
-`backendConformance(make)` verifies that a custom backend upholds the storage contract ([Writing a backend](/docs/postrender/backends/custom#conformance)).
+`backendConformance(make)` verifies that a custom backend upholds the storage contract ([Writing a backend](/docs/postrender/backends/custom#conformance-tests)).
 
-## Edge conformance {#edge}
+## Edge conformance
 
 `edgeConformance()` runs the full suite of invariants every edge half must satisfy. It executes inside the emulator against a stand-in origin that grants responses through your origin half. Call it in a test file using the same origin half and edge half you plan to deploy:
 
@@ -83,7 +83,7 @@ The suite verifies that:
 - every request emits a log record that origin can parse;
 - a node read is never answered with page HTML, and a page is never stored as a node.
 
-## Edge and origin agreement {#differential}
+## Edge and origin agreement
 
 The edge evaluates a flag's arm using its own compiled copy of the program, while origin asks the flag's owner directly. If those two evaluations ever diverge, visitors can receive the wrong cached variant. `differential()` generates seeded requests and verifies, for every value you list, that the edge's evaluation matches what the owner computes at origin:
 
@@ -106,6 +106,6 @@ It also verifies that every cache key the edge constructs parses back to the exa
 
 Any mismatch fails the test with the specific dependency name and the exact request that triggered the divergence. Run this suite whenever you change an interpreter or alter where a dependency reads its input.
 
-## Real CDNs {#real}
+## Real CDNs
 
 The emulator models each CDN based on its documented behavior, which cannot guarantee how a live distribution behaves under real traffic. Those live verification steps live on the [release checklist](/docs/postrender/release-checklist). Before releasing, validate them against a real distribution with [`store.probe()`](/docs/postrender/debug#probe).

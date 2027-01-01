@@ -28,21 +28,21 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-See [Installation](/docs/devtools/overview#install) for setup details and [Options](/docs/devtools/overview#options) for all plugin options.
+See [Installation](/docs/devtools/overview#installation) for setup details and [Options](/docs/devtools/overview#options) for all plugin options.
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
 </script>
 
-## Dev server {#dev}
+## Dev server
 
-On the dev server, the dock is always enabled. Every page gets a small *og devtools* button in the bottom-right corner (on a `csr = true` page, only the Page tab is shown; see [below](#csr-true)). The dock's own bundle waits until the page has finished loading and the browser is idle before loading, so it doesn't skew the page load it is measuring. Clicking the button before then loads it immediately.
+On the dev server, the dock is always enabled. Every page gets a small *og devtools* button in the bottom-right corner (on a `csr = true` page, only the Page tab is shown; see [below](#kit-hydrated-pages)). The dock's own bundle waits until the page has finished loading and the browser is idle before loading, so it doesn't skew the page load it is measuring. Clicking the button before then loads it immediately.
 
 The dev server also supplies each island's component name and an estimated module size, which is why the tabs show readable names like `Counter` instead of hashed filenames.
 
 In dev mode, calling `ogygia.devtools.on()` or the other console helpers below simply reports that the dock is always on.
 
-## Builds {#build}
+## Builds
 
 In a build that includes the plugin, such as a QA or preview deploy, ordinary visitors see nothing. Their pages have no launcher, take no measurements, and receive no server events in the HTML. The only footprint is small: a tiny launcher check that looks for a cookie and exits early, plus the runtime's [event stream](/docs/devtools/dock/events), which buffers events in memory without transmitting them anywhere.
 
@@ -59,7 +59,7 @@ Either method sets an `og_devtools` cookie (path `/`, `SameSite=Lax`, 30 days). 
 
 - the launcher appears on every page, and the dock's code downloads when you open it;
 - pages are measured from the start of every load for the [Page tab](/docs/devtools/dock/page-load), and `ogygia.handle()` sends `Document-Policy: js-profiling` so the Page tab can sample the main thread;
-- the server embeds its events in each page for the Wire tab and island cards, and responds with `cache-control: private, no-store` so a shared cache never stores a copy with devtools data inside. Pages cached by [postrender](/docs/postrender/debug#bypass) are rendered fresh for you instead.
+- the server embeds its events in each page for the Wire tab and island cards, and responds with `cache-control: private, no-store` so a shared cache never stores a copy with devtools data inside. Pages cached by [postrender](/docs/postrender/debug#bypass-codes) are rendered fresh for you instead.
 
 Calling `ogygia.devtools.on()` displays the launcher immediately, and measurements begin on the next page load. Prerendered pages have no live server to inspect the cookie, so they show the launcher but don't include server events.
 
@@ -77,7 +77,7 @@ A few capabilities remain dev-only:
 - Kit-hydrated (`csr = true`) pages do not get the dock in a build.
 - Component names are preserved in builds, but module-by-module size estimates and the findings built on them (such as barrel imports and single heavy modules) require the dev server.
 
-## Window {#open}
+## Window
 
 Click the launcher or press *Alt+O* to open the dock, and press *Alt+O* again or click *✕* to close it. Once the dock's code has loaded (shortly after load on the dev server, or in a build as soon as you open it, or immediately if you left it open), the launcher tucks into the bottom edge and pops out on hover. You can drag it wherever you like, and it automatically sits above any fixed bottom bar (like a mobile tab bar) so it won't block your UI. Before the dock code loads in a build, the launcher is a simple button pinned at the bottom right that brightens on hover.
 
@@ -85,14 +85,14 @@ The panel opens near the launcher at 600 × 680 px. Drag it by the title bar or 
 
 Two extra buttons live in the title bar:
 
-- *trace* copies all buffered events to your clipboard as JSON ([the trace format](/docs/devtools/dock/events#trace)). If the browser blocks clipboard access (for instance, over plain `http` on a phone on your local network), it downloads `ogygia-trace-<time>.json` instead.
+- *trace* copies all buffered events to your clipboard as JSON ([the trace format](/docs/devtools/dock/events#traces)). If the browser blocks clipboard access (for instance, over plain `http` on a phone on your local network), it downloads `ogygia-trace-<time>.json` instead.
 - *hide* (builds only) disables the devtools in your browser.
 
 The dock renders inside a shadow root attached to `<html>`, stacked above everything else on the page. Your app's CSS cannot leak in, the dock's CSS cannot leak out, and SPA router swaps of `<body>` leave it untouched. Even on pages whose Content-Security-Policy disallows inline styles, the dock still renders styled.
 
-If you leave the dock open across a page reload, it paints its own UI during the load, and the browser may attribute that text to the page's first paint. The Page tab flags this when it happens ([`dock-in-paint`](/docs/devtools/dock/page-findings#this-page)). For clean paint metrics, close the dock, reload the page, and then reopen it; it still reads the same visit.
+If you leave the dock open across a page reload, it paints its own UI during the load, and the browser may attribute that text to the page's first paint. The Page tab flags this when it happens ([`dock-in-paint`](/docs/devtools/dock/page-findings#measurement)). For clean paint metrics, close the dock, reload the page, and then reopen it; it still reads the same visit.
 
-## Keyboard shortcuts {#keys}
+## Keyboard shortcuts
 
 | Keys | What they do |
 | --- | --- |
@@ -119,13 +119,13 @@ On macOS, *Option+O* produces the character `ø`, and because the dock checks fo
 | *Hub* | Which shared objects are held by multiple islands? | [Hub](/docs/devtools/dock/regions#hub) |
 | *Nav* | What did the last in-app navigation keep, patch, mount, and remove? | [Nav](/docs/devtools/dock/regions#nav) |
 | *Timeline* | When did each island connect, wake, and finish hydrating? | [Timeline](/docs/devtools/dock/regions#timeline) |
-| *Profiler* | Where did this page's server render spend its time? | [Profiler tab](/docs/devtools/dock/page-load#profiler) |
+| *Profiler* | Where did this page's server render spend its time? | [Profiler tab](/docs/devtools/dock/page-load#profiler-tab) |
 
-Clicking a region in the Lens, Page, or Profiler tab (or a Hydration row with no diff) opens its [island card](/docs/devtools/dock/regions#card), which brings together every tab's numbers for that single region.
+Clicking a region in the Lens, Page, or Profiler tab (or a Hydration row with no diff) opens its [island card](/docs/devtools/dock/regions#island-card), which brings together every tab's numbers for that single region.
 
 <DockMock pair tab="lens" />
 
-## Region kinds {#kinds}
+## Region kinds
 
 The dock inspects every `<ogygia-region>` element on the page and categorizes it using the two attributes written by the compiler. Each kind reports slightly different columns:
 
@@ -140,11 +140,11 @@ A nested island never wakes independently; it hydrates as part of its enclosing 
 
 Only client islands have a hydration status, a Bytes row, and a lifecycle timeline. Every region rendered by the server appears in the Wire tab along with its mode. Holes also get their own waterfall in the Page tab showing how long each one displayed its fallback, and the Wire tab lists the signed capability issued to each hole.
 
-## Kit-hydrated pages {#csr-true}
+## Kit-hydrated pages
 
 On a `csr = true` page, SvelteKit hydrates the entire document and ogygia's runtime never boots, so there are no islands, wire data, or byte ledgers to inspect. On the dev server, the dock still opens: its title bar displays `csr=true`, it explains why the island tabs are absent, and it shows only the Page tab with web vitals, files, third-party origins, and styles. In a build, `csr = true` pages do not mount the dock at all.
 
-## Error handling {#failures}
+## Error handling
 
 The dock is designed never to break your page. If something fails, it logs a message code to the browser console:
 
@@ -156,6 +156,6 @@ The dock is designed never to break your page. If something fails, it logs a mes
 
 The dock never mounts on the profiler's own routes (`/__profiler` and below), so it won't inspect itself.
 
-## Overhead {#cost}
+## Overhead
 
 Because the devtools measure the page they run on, they are engineered to stay out of the way. Enabling them adds the server's event payload to the HTML and a small measurement script to the page. A CI check loads a heavy benchmark page (17,000 elements, 30 islands) with devtools on and off and fails if enabling them adds more than 60 ms of main-thread time or 4 KB of HTML. While the dock is closed, nothing runs on an interval; while open, each tab takes only a few milliseconds per refresh and avoids causing long tasks.

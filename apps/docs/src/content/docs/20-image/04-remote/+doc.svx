@@ -35,7 +35,7 @@ Remote images fall into two categories based on when the URL is known:
 | at build | `import.meta.og.image('https://…')` | the build, into its cache, revalidated on each build | forever, named by its content hash |
 | only at request (a CMS entry) | `remoteImage(url, { width, height })` | the image endpoint on the first request, or the build when prerendering | `remote.maxAge` (default one day) at the image endpoint, or the CDN's own rules with `cloudflare()` links or `vercel()`; prerendered pages write the file once, named by its content hash |
 
-## Allowed hosts {#hosts}
+## Allowed hosts
 
 `image({ remote: { hosts } })` defines the allowlist; every other host is rejected. Each entry is a hostname, with an optional port when non-standard:
 
@@ -80,7 +80,7 @@ export default defineConfig({
 });
 ```
 
-### What every fetch checks {#fetch}
+### What every fetch checks
 
 Both the build and the live image endpoint apply the same checks to every remote request:
 
@@ -88,13 +88,13 @@ Both the build and the live image endpoint apply the same checks to every remote
 - *The response* must return `200` (or `304` when revalidating the build cache), be uncompressed (no `content-encoding` other than `identity`), carry an image `content-type`, and contain valid PNG, JPEG, WebP, AVIF, GIF, or TIFF bytes. Anything else, including `206` partial responses or gzipped images, is rejected.
 - *Private addresses.* An explicitly named host (`'cms.intranet.example'`, `'http://127.0.0.1:4100'`) is trusted wherever it resolves, so intranet services and local test servers work. A host matched only by a `*.` wildcard is only fetched if every resolved IP address is public, rejecting loopback, private, link-local (such as cloud metadata endpoints), shared, and reserved ranges. This check runs against the actual connected IP address, preventing DNS rebinding attacks. To allow a private host, list it explicitly by name.
 
-## Build-time images {#build}
+## Build-time images
 
 Pass an allowed URL directly to `import.meta.og.image()`. The build fetches it into its cache and treats it like any local image: its ID is the hash of its bytes, the original ships as a build asset, it gets a blur placeholder, `warm` works, and prerendered pages generate static variants during the build. All standard macro options work, including local `dark` or `art` twins.
 
 Passing a URL from an unlisted host fails the build with [`image_remote_host`](/e/image_remote_host), showing the config line to add. Globs only support local files, so build-time remote images must be referenced individually.
 
-In markdown, body images and frontmatter URLs on an allowed host automatically become descriptors ([Images in markdown](/docs/image/markdown#body)), while URLs on other hosts remain plain `<img>` tags or strings.
+In markdown, body images and frontmatter URLs on an allowed host automatically become descriptors ([Images in markdown](/docs/image/markdown#body-images)), while URLs on other hosts remain plain `<img>` tags or strings.
 
 ```svelte title=src/routes/+page.svelte
 <script lang="ts">
@@ -109,7 +109,7 @@ In markdown, body images and frontmatter URLs on an allowed host automatically b
 <Img of={hero} preset="cover" alt="The harbor at dusk" />
 ```
 
-### The build cache and offline builds {#cache}
+### The build cache and offline builds
 
 Build-time remote images are cached in `node_modules/.ogygia/image/remote/` alongside their `etag` and `last-modified` headers. Each build revalidates each URL once; a `304` response keeps the cached bytes without redownloading the file. Persist this directory across CI runs alongside the rest of your build cache. The dev server revalidates once per startup.
 
@@ -122,7 +122,7 @@ node_modules/.ogygia/image/remote/
   3f9a…c1.json    its URL, etag and last-modified
 ```
 
-## `remoteImage()` {#request}
+## `remoteImage()`
 
 When a CMS returns image URLs at request time, call `remoteImage(url, options)` inside a server `load` function to create a descriptor without a build step:
 
@@ -173,21 +173,21 @@ export async function load({ params }) {
 />
 ```
 
-### How the files are made {#request-files}
+### How the files are made
 
-- *On a live server and in dev*, the image endpoint fetches the remote URL on the first variant request, enforcing `hosts`, `maxBytes`, `timeout`, and redirect rules, and encodes the variant. The remote URL is embedded inside the signed variant path (`…/.remote/<the URL, base64url>.avif`), so no caller can coax the endpoint into fetching an unauthorized URL. Concurrent requests for different variants of the same URL share a single upstream fetch. At most 16 fetches run concurrently, with additional requests queued like endpoint encodes ([Limits](/docs/image/files#limits)).
+- *On a live server and in dev*, the image endpoint fetches the remote URL on the first variant request, enforcing `hosts`, `maxBytes`, `timeout`, and redirect rules, and encodes the variant. The remote URL is embedded inside the signed variant path (`…/.remote/<the URL, base64url>.avif`), so no caller can coax the endpoint into fetching an unauthorized URL. Concurrent requests for different variants of the same URL share a single upstream fetch. At most 16 fetches run concurrently, with additional requests queued like endpoint encodes ([Limits](/docs/image/files#signed-urls-how-many-files-are-made-at-once)).
 - *On a prerendered page*, the build fetches the URL into the same cache used for build-time remote images and emits static files named by the fetched bytes rather than the URL. If the remote bytes change, the next build produces new filenames. Prerendering a `remoteImage()` without `remote` configured fails the build with [`image_unsettled`](/e/image_unsettled), naming the host to add.
-- *With `cloudflare()` links*, variants resolve to `/cdn-cgi/image/<options>/https://images.cms.example.com/…`, fetched and transformed by Cloudflare's CDN. Your Cloudflare zone must allow that origin ([Cloudflare](/docs/image/deploy#cloudflare)). With `cloudflare({ links: false })`, the Worker endpoint fetches the URL itself and transforms it via the Images binding.
-- *With `vercel()`*, variants resolve to `/_vercel/image?url=https%3A%2F%2Fimages.cms.example.com%2F…`, and Vercel only fetches hosts listed in `images.remotePatterns` ([Vercel](/docs/image/deploy#vercel-remote)).
+- *With `cloudflare()` links*, variants resolve to `/cdn-cgi/image/<options>/https://images.cms.example.com/…`, fetched and transformed by Cloudflare's CDN. Your Cloudflare zone must allow that origin ([Cloudflare](/docs/image/deploy#cloudflare-workers)). With `cloudflare({ links: false })`, the Worker endpoint fetches the URL itself and transforms it via the Images binding.
+- *With `vercel()`*, variants resolve to `/_vercel/image?url=https%3A%2F%2Fimages.cms.example.com%2F…`, and Vercel only fetches hosts listed in `images.remotePatterns` ([Vercel](/docs/image/deploy#vercel-remote-images-on-vercel)).
 - *When rendered exclusively in the browser*, `remoteImage()` falls back to its original URL, since the client cannot validate hosts against the allowlist or sign URLs.
 
-### Files that expire {#max-age}
+### Files that expire
 
 Because the bytes behind a remote URL can change over time, variants generated by the live image endpoint are never cached forever. (Prerendered pages are an exception: the build fetches the URL once and writes static files alongside the page.) Each variant is stored and served until the end of its current `maxAge` window with `cache-control: public, max-age=<seconds left>, stale-while-revalidate=<maxAge>`, and never `immutable`. Once the window expires, the next request fetches the URL again.
 
 Window boundaries are staggered per URL so remote assets do not all expire simultaneously. If your CMS provides a revision identifier, pass it as `version` so each revision is treated as a distinct source with its own variants.
 
-### When the host fails {#refused}
+### When the host fails
 
 Error responses are never cached by browsers or CDNs (`no-store`). The server logs [`image_remote_refused`](/e/image_remote_refused) once per failing URL and backs off for 30 seconds before attempting to fetch that URL again, returning the same error status in the meantime.
 

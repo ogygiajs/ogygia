@@ -91,7 +91,7 @@ Links with invalid signatures or expired timestamps force nothing and log [`flag
 
 Use `member.force(variant)` to construct typed overrides for `qaLink` and tests; TypeScript rejects any variant not declared on the flag.
 
-## Explaining a decision {#why-did-it-decide-that}
+## Explaining a decision
 
 When a flag resolves to an unexpected variant, call `flags.explain(event, members)` to inspect how it got there. It returns each flag's `Decision` along with a `trail` listing every step evaluated in order.
 

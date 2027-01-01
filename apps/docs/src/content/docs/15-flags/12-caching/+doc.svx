@@ -19,7 +19,7 @@ Before serving a cached page, the page store asks the flags instance to evaluate
 
 | Read | Keyed |
 | --- | --- |
-| Any declared flag decided by any step except an override | Yes: recomputed from the request (a [shared flag](#shared-flags) does not even make the page private) |
+| Any declared flag decided by any step except an override | Yes: recomputed from the request (a [shared flag](#flags-the-same-for-everyone) does not even make the page private) |
 | A sticky assignment | Yes, keyed by its `og-a` entry |
 | A non-sticky assignment | No: its spec only exists during rendering |
 | Any forced variant (`og-exp`, QA link), or any read on an `og-as` request | No |
@@ -30,11 +30,11 @@ Because keyed reads are re-evaluated on every request, they handle fallback chan
 
 Keep in mind that adapter latency also applies to page store lookups: a flag backed by a remote adapter queries that adapter before serving a cached copy, whereas pure flags, `og-a` entries, and rules over request-header traits evaluate in microseconds.
 
-## Flags the same for everyone {#shared-flags}
+## Flags the same for everyone
 
 Not all flags depend on the visitor. Maintenance banners, global feature launches, and config switches managed by a platform team return the exact same value for every visitor, so pages reading them can be cached once for everyone, including at your CDN.
 
-Because `@ogygia/flags` cannot tell whether a custom adapter inspects cookies, an adapter opts in by declaring [`request: false`](/docs/flags/adapters#request). A flag is shared across all visitors when every adapter capable of answering it sets `request: false` and the declaration has no split, weights, `rule`, `target`, `eligible`, layer, traffic, or holdout. A plain `flags.flag('pf-panel')` backed by such an adapter qualifies:
+Because `@ogygia/flags` cannot tell whether a custom adapter inspects cookies, an adapter opts in by declaring [`request: false`](/docs/flags/adapters#deciding-request). A flag is shared across all visitors when every adapter capable of answering it sets `request: false` and the declaration has no split, weights, `rule`, `target`, `eligible`, layer, traffic, or holdout. A plain `flags.flag('pf-panel')` backed by such an adapter qualifies:
 
 ```ts title=src/lib/server/flags.ts
 import { defineFlags } from '@ogygia/flags';
@@ -52,11 +52,11 @@ When a shared flag changes, external caches must be invalidated. With a page sto
 
 Without a page store, ogygia holds no cached copies to evict, so your CDN serves the page until your `cache-control` expires. Either purge the CDN directly when flipping the flag or add a page store.
 
-## Server islands {#server-islands}
+## Server islands
 
 A server island configured with `maxAge` is cached on the server ([Vary store](/docs/core/vary-store#server-islands)) and keyed by its flag reads just like a full page. Keyed flag reads store one render per combination of flag values and only serve it to visitors who resolve to the same values. If a server island performs a per-visitor read (such as an override or a non-sticky assignment), it is only cached when its cache key identifies the visitor; for visitors without a session, it is never cached at all, preventing cross-visitor leakage even when requests arrive concurrently.
 
-## og-a, stored assignments {#og-a}
+## og-a, stored assignments
 
 Pure flags stay sticky automatically by hashing `og-vid`, requiring no extra cookie. Impure sticky flags (decided by a vendor, a custom rule, or a CMS assignment) cannot be recomputed from `og-vid` alone. The `stored()` adapter persists those assignments in a single signed cookie named `og-a`, containing one entry per flag:
 
@@ -99,7 +99,7 @@ Entries for deleted flags stay in `og-a` until they age out. Because `og-a` does
 
 Because `catalog()` and `changes` need the complete set of declared flags from the first request, the instance loads all declaring modules before its first decision. Awaiting `catalog()` at the top level of a declaring module throws `flags_catalog_in_declaration`. `catalog()` never hangs: any module load that fails to finish settles at its timeout bound and lists the modules still evaluating.
 
-## Pure flags: decided at an edge {#pure-flags}
+## Pure flags: decided at an edge
 
 An edge can serve a cached variant only if it can determine which variant the visitor belongs to. For vendor-backed flags, trait rules, or custom functions, the edge cannot compute the answer. A *pure* flag, however, depends exclusively on `og-vid` and the clock, allowing the edge to evaluate it locally.
 

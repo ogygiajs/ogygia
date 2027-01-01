@@ -10,7 +10,7 @@ A streamed page sends its shell immediately and streams slower regions as they f
 
 For that reason, the page store never shares the initial streamed response. Instead, it captures the settled HTML as it finishes and serves that complete copy to every subsequent request.
 
-## How it works {#flow}
+## How it works
 
 1. The first request renders and streams normally. Its trace records `refused:streamed`. The visitor receives the headers the render emitted, or `private, no-store` if the page reads a flag or another vary it is keyed on.
 2. As chunks flush out, the page store buffers a copy of the shell, each late chunk in order, and the closing tail.
@@ -19,7 +19,7 @@ For that reason, the page store never shares the initial streamed response. Inst
 
 Only streams that close cleanly without error cards or per-visitor reads are stored. The first streamed response is never granted to upstream caches. Because the stored copy keys on every read across the entire stream, a late region that reads a flag still produces one cached copy per arm.
 
-## Streams that aren't kept {#refusals}
+## Streams that aren't kept
 
 | How the stream ended | Kept? | Code |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Only streams that close cleanly without error cards or per-visitor reads are sto
 | A late part read the session | no | [`per_visitor_vary`](/e/postrender_refused_per_visitor_vary) |
 | The finished bytes are larger than the backend keeps | no | [`too_large`](/e/postrender_refused_too_large) |
 
-## Requests during a stream {#joiners}
+## Requests during a stream
 
 If a second request arrives while the first is still streaming, it does not wait for the first stream to finish (which would delay its time to first byte). Each request streams independently, and the first stream to close cleanly stores the page, even if the first visitor disconnected early.
 
@@ -38,7 +38,7 @@ Each process allows up to four concurrent streamed renders per page (`STREAM_REN
 
 If you evict the page while a stream is in progress, that stream is prevented from writing its copy afterward, both in the current process and in any other process sharing the backend.
 
-## Kit's streamed promises {#kit}
+## Kit's streamed promises
 
 When a SvelteKit `load` function returns an unawaited promise, SvelteKit streams it using its own inline resolution scripts. Because those scripts bake one render's resolution state into the HTML, the output cannot be safely replayed to other visitors, so the page store refuses it with [`stream_kit_unreplayable`](/e/postrender_refused_stream_kit_unreplayable).
 

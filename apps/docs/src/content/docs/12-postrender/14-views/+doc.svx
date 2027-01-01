@@ -12,7 +12,7 @@ Each edge half writes one log record per request (`og1&…`) for the CDN to capt
 
 This is the only way edge views are counted. Nothing on the request path reports views, and no edge half sends side-channel beacons back to origin.
 
-## Passing the lines {#ingest}
+## Passing the lines
 
 Point your CDN's log delivery at an endpoint in your app, and pass each batch of lines to `store.views()`:
 
@@ -40,7 +40,7 @@ Set `target` to the edge target's name (`'cloudflare'`, `'cloudfront'`, or `'aka
 
 `views()` expects an array of plain strings, so decompress and split the incoming log payload yourself before calling it.
 
-## Return value {#result}
+## Return value
 
 ```ts
 { lines: 120, records: 96, exposed: 41, dropped: { origin: 18, subrequest: 6 }, lost: 0 }
@@ -66,7 +66,7 @@ Set `target` to the edge target's name (`'cloudflare'`, `'cloudfront'`, or `'aka
 
 Core evaluates every view on its own. It reconstructs a request from the record's cookies and user agent, determines what the page depends on from the record's `og-key` (or from the store), and asks each owner to recompute every value. Core never trusts a variant straight from the log record. Any record ID seen within the last hour is deduplicated so it is not counted twice ([Edge hits](/docs/core/views#edge-hits)).
 
-## Missing log records {#gap}
+## Missing log records
 
 If your CDN samples fewer than 100% of requests, or if log deliveries start failing silently, your counts will drift low without warning. The store watches for this automatically.
 

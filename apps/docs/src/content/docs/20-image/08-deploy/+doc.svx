@@ -15,7 +15,7 @@ Prerendered pages are straightforward: the build encodes every variant with `sha
 | `cloudflare()` | Cloudflare's Image Transformations links, or the Worker's Images binding | Cloudflare Workers |
 | `vercel()` | Vercel's Image Optimization links, for plain resizes | Vercel, usually listed with `sharp()` after it |
 
-All three helpers are exported from `@ogygia/image/vite`. In development, the dev server always encodes locally with `sharp`, while still validating each request against your configured encoders' capabilities ([Why dev refuses more than production](#dev)).
+All three helpers are exported from `@ogygia/image/vite`. In development, the dev server always encodes locally with `sharp`, while still validating each request against your configured encoders' capabilities ([Why dev refuses more than production](#encoder-support-why-dev-refuses-more-than-production)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -32,9 +32,9 @@ export default defineConfig({
 });
 ```
 
-## Node and static hosts {#sharp}
+## Node and static hosts
 
-`sharp()` is the default encoder. Your app's image endpoint handles dynamic pages at runtime, while the build encodes every variant for prerendered pages. For Node server builds, list `sharp` in `dependencies` ([Where sharp must be listed](/docs/image/overview#sharp)). If you also use [`jumpstart()`](/docs/jumpstart/external), add `sharp` to `external` (and `@resvg/resvg-js` if you render social cards), because both load native addons.
+`sharp()` is the default encoder. Your app's image endpoint handles dynamic pages at runtime, while the build encodes every variant for prerendered pages. For Node server builds, list `sharp` in `dependencies` ([Where sharp must be listed](/docs/image/overview#install-where-sharp-must-be-listed)). If you also use [`jumpstart()`](/docs/jumpstart/external), add `sharp` to `external` (and `@resvg/resvg-js` if you render social cards), because both load native addons.
 
 By default, `sharp()` encodes AVIF at effort `2` (on a scale of `0` to `9`), which runs roughly twice as fast as effort `4` while producing files only about 0.2% larger. To trade build and encode time for smaller files, raise it with `sharp({ effort: { avif } })` using an integer from `0` to `9` (invalid values fail with [`image_option_invalid`](/e/image_option_invalid)). The effort setting applies everywhere `sharp` runs: builds, dev, and the live endpoint.
 
@@ -55,7 +55,7 @@ export default defineConfig({
 });
 ```
 
-## Runtimes without sharp {#edge}
+## Runtimes without sharp
 
 Because `sharp` is a native Node addon, runtimes that cannot load it (such as edge or Workers environments, or installs missing `sharp`'s binary) return `500` for runtime image requests and log [`image_no_encoder`](/e/image_no_encoder) once. Prerendered pages and warmed presets still work because the build emits them as static files.
 
@@ -67,7 +67,7 @@ The build detects edge adapters by package name (Cloudflare adapters, Deno adapt
 
 Note that `adapter-netlify` with `edge: true` and `adapter-vercel` with `runtime: 'edge'` are not detected as edge adapters, so configure their encoder explicitly. (In addition, `adapter-vercel`'s deprecated `runtime: 'edge'` cannot currently build an ogygia server because its bundle cannot import Node's `crypto` and `fs` modules.)
 
-## Cloudflare Workers {#cloudflare}
+## Cloudflare Workers
 
 With `adapter-cloudflare`, configure `encoder: cloudflare()`. Prerendered pages are still encoded at build time with `sharp` (so `sharp` only needs to be in `devDependencies`). Dynamic pages rendered by the Worker serve images in one of two modes:
 
@@ -113,13 +113,13 @@ Add the Images binding to your `wrangler.jsonc` alongside `main`, `assets`, and 
 
 If the Worker runs without that binding configured, endpoint requests return `500` and log [`image_binding_missing`](/e/image_binding_missing) once. Using `cloudflare()` with any adapter other than `adapter-cloudflare` or `adapter-cloudflare-workers` (including `adapter-auto`, which cannot receive platform-specific config) fails the build with [`image_option_invalid`](/e/image_option_invalid).
 
-### Links are not signed {#cloudflare-links}
+### Links are not signed
 
 When Image Transformations are enabled on a zone, anyone can request `/cdn-cgi/image` for your assets at arbitrary widths, qualities, or options, and Cloudflare bills each unique transformation. Keep your zone's transformation source policy at its default (this zone only) rather than "any origin". If you want every variant URL strictly signed, set `links: false` so requests go through the Worker's signed endpoint.
 
 In links mode, `remoteImage()` produces URLs like `/cdn-cgi/image/<options>/https://images.cms.example.com/…`, so you must add the CMS origin under Images > Transformations > Sources in the Cloudflare dashboard. Avoid enabling "any origin", which would allow anyone to proxy arbitrary images through your zone.
 
-### Cloudflare's files differ a little {#cloudflare-differences}
+### Cloudflare's files differ a little
 
 Cloudflare and `sharp` implement blur, sharpen, and resampling slightly differently, so output pixels will not be byte-identical. Animated images preserve all frames, except Cloudflare serves animations exceeding 50 megapixels across all frames untransformed. AVIF outputs larger than 1200 pixels on a side are returned as WebP or JPEG. Remote images are cropped with `fit=crop` so they are never upscaled. The Worker bundle never includes `sharp`.
 
@@ -161,7 +161,7 @@ export default defineConfig({
 });
 ```
 
-### Set Vercel's widths and qualities {#vercel-options}
+### Set Vercel's widths and qualities
 
 | Option | Default | What it does |
 | --- | --- | --- |
@@ -170,7 +170,7 @@ export default defineConfig({
 
 `VERCEL.images` produces the adapter's `images` configuration: `{ sizes, qualities, formats: ['image/avif', 'image/webp'], domains: [], localPatterns: [{ pathname: '^/_app/immutable/assets/.+$', search: '' }] }`.
 
-### What the build checks {#vercel-check}
+### What the build checks
 
 After `adapter-vercel` writes `.vercel/output/config.json`, the build inspects its `images` block and fails with [`image_vercel_config`](/e/image_vercel_config) (printing the exact config needed) if:
 
@@ -182,7 +182,7 @@ After `adapter-vercel` writes `.vercel/output/config.json`, the build inspects i
 
 If you customize `paths.base` or `appDir`, the error message outputs the exact `localPatterns` value to use.
 
-### Remote images on Vercel {#vercel-remote}
+### Remote images on Vercel
 
 `remoteImage()` emits `/_vercel/image?url=https%3A%2F%2Fimages.cms.example.com%2F…`, and Vercel only proxies hosts matched by `images.remotePatterns`. Because `vercel()` does not automatically know your `remote.hosts`, add matching entries to `remotePatterns`; the build verifies they cover every host in `remote.hosts` and no others.
 
@@ -207,22 +207,22 @@ export default {
 };
 ```
 
-### Links are not signed {#vercel-links}
+### Links are not signed
 
 Anyone can call `/_vercel/image` for your assets using any width in `sizes` and any quality in `qualities`, and Vercel bills per unique optimization. That is why the defaults stay tight: list only the widths and qualities your site actually uses. If you want strictly signed URLs, omit `vercel()` and rely on the signed `sharp()` endpoint instead.
 
-### Use `vercel()` without sharp {#vercel-alone}
+### Use `vercel()` without sharp
 
 If you configure `vercel()` by itself without `sharp()` after it, the serverless function ships no runtime encoder and drops `sharp` from the server bundle (keeping it only for build-time prerendering):
 
-- Dynamic pages requesting anything Vercel cannot handle fail to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the missing capability. In dev, all pages enforce this check ([see above](#dev)).
+- Dynamic pages requesting anything Vercel cannot handle fail to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the missing capability. In dev, all pages enforce this check ([see above](#encoder-support-why-dev-refuses-more-than-production)).
 - Animated images omit reduced-motion stills and log [`image_still_left_out`](/e/image_still_left_out), including on prerendered pages ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 - Dynamic share cards still render at their native size, but any card containing embedded images fails with [`image_card_source`](/e/image_card_source), since `sharp` is required to normalize card images.
 - Rendering a share card through `<Img>` or `getImage()` on a dynamic page requests resized AVIF and WebP variants that cannot be encoded, returning `500` with [`image_settle_failed`](/e/image_settle_failed) in production even though dev succeeds with `sharp` ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Use the card's `src` directly or prerender the page.
 
 Each width still emits two `<source>` rows (AVIF at quality 60, WebP at 80) so the browser selects the candidate and Vercel negotiates the format. Note that `vercel dev` does not run the image optimizer, so `/_vercel/image` links only resolve once deployed.
 
-## Encoder lists {#lists}
+## Encoder lists
 
 `encoder` accepts either a single encoder or an ordered priority list where the first capable encoder handles each variant. A valid list must follow three rules:
 
@@ -240,9 +240,9 @@ export const encoder = [vercel(), sharp()]; // fine
 // [cloudflare(), sharp()]   two encoders make files at the endpoint
 ```
 
-## Encoder support {#encoders}
+## Encoder support
 
-When a dynamic page requests a variant that none of your configured encoders can produce, rendering fails with [`image_encoder_cannot`](/e/image_encoder_cannot), naming both the encoder and the unsupported feature. You can switch to a supported position or operation, prerender the page, or warm the preset (since the build uses `sharp` for prerendered and warmed files). Keep in mind that prerendering or warming only resolves production; dev still checks against your runtime encoder list ([below](#dev)).
+When a dynamic page requests a variant that none of your configured encoders can produce, rendering fails with [`image_encoder_cannot`](/e/image_encoder_cannot), naming both the encoder and the unsupported feature. You can switch to a supported position or operation, prerender the page, or warm the preset (since the build uses `sharp` for prerendered and warmed files). Keep in mind that prerendering or warming only resolves production; dev still checks against your runtime encoder list ([below](#encoder-support-why-dev-refuses-more-than-production)).
 
 | A file that needs | sharp | Cloudflare (links and binding) | Vercel |
 | --- | --- | --- | --- |
@@ -269,7 +269,7 @@ When a dynamic page requests a variant that none of your configured encoders can
 | an animated source | yes | yes | no (sent as it is) |
 | a moving image's first frame | yes | `anim=false` | no |
 
-### Why dev refuses more than production {#dev}
+### Why dev refuses more than production
 
 Because no platform CDN runs locally, the dev server encodes every image with `sharp`, yet it validates each variant against your configured encoder list as if the page were dynamically rendered. As a result, a crop, operation, or format unsupported by your runtime encoders fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on every page in dev, even on prerendered pages or warmed presets that succeed in production because the build uses `sharp` ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 

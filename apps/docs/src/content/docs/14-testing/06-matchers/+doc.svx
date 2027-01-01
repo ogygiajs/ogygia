@@ -31,7 +31,7 @@ test('the pricing page holds its budget', async ({
 
 ## toHaveNoFindings
 
-`toHaveNoFindings({ severity?, ignore? })` passes when a report contains no findings at or above `severity` (`'info'`, `'warn'`, or `'error'`; by default, any finding fails), excluding any finding codes listed in `ignore`. It inspects the `findings` array of page, session, and profile reports, matching codes from [page findings](/docs/devtools/dock/page-findings), [session findings](/docs/devtools/dock/record#findings), and [profiler findings](/docs/devtools/profiler/findings). Hydration reports have no findings, so the matcher always passes on them.
+`toHaveNoFindings({ severity?, ignore? })` passes when a report contains no findings at or above `severity` (`'info'`, `'warn'`, or `'error'`; by default, any finding fails), excluding any finding codes listed in `ignore`. It inspects the `findings` array of page, session, and profile reports, matching codes from [page findings](/docs/devtools/dock/page-findings), [session findings](/docs/devtools/dock/record#session-findings), and [profiler findings](/docs/devtools/profiler/findings). Hydration reports have no findings, so the matcher always passes on them.
 
 When it fails, the output lists every matching finding:
 

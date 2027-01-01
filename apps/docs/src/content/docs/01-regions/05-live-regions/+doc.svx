@@ -9,7 +9,7 @@ related:
 
 Because a [held region](/docs/regions/held-regions) is just a value, the server can send updated versions of it whenever the underlying data changes. This page covers three ways to refresh a region already on screen: streaming updates over `query.live`, returning an updated region from a `command`, and refreshing a `query` on demand. Every approach updates the region in place so any islands inside it keep their client state.
 
-Quick naming note: a *live region* (covered here) is a held region pushed repeatedly by `query.live`. A *live lake* (`render: 'live'`) is a lake inside an island that refetches fresh HTML whenever its parent remounts it; see [Lakes](/docs/regions/lakes#live) for that one.
+Quick naming note: a *live region* (covered here) is a held region pushed repeatedly by `query.live`. A *live lake* (`render: 'live'`) is a lake inside an island that refetches fresh HTML whenever its parent remounts it; see [Lakes](/docs/regions/lakes#live-lakes) for that one.
 
 Here's the simplest case, a `query.live` generator that yields a fresh region every time stats change:
 
@@ -31,7 +31,7 @@ export const stats = query.live(
 );
 ```
 
-## Streaming with query.live {#live-regions}
+## Streaming with query.live
 
 A `query.live` stream can yield held regions continuously. Each `yield` sends the newly rendered HTML over the existing live connection without triggering an extra HTTP fetch per update.
 
@@ -59,7 +59,7 @@ Because the live connection runs in the browser, the component consuming `stats(
 <Stats id="main" />
 ```
 
-## Command repaints {#repaint-after-command}
+## Command repaints
 
 When a `command` returns a held region, the re-rendered HTML rides back in the command's own response. Any `<Region>` on the page displaying that same region updates immediately with no follow-up request, letting you mutate data and repaint the UI in a single round trip.
 
@@ -125,7 +125,7 @@ export const addOne = () => count++;
 <BadgePanel />
 ```
 
-### Order responses with a version {#version}
+### Order responses with a version
 
 If two commands targeting the same region overlap in flight, their responses can arrive out of order. Without extra context, the browser keeps whichever response arrived last, even if it was rendered from stale data. Passing `{ version }` as the third argument to `region()` lets the browser keep only the newest data:
 
@@ -133,7 +133,7 @@ If two commands targeting the same region overlap in flight, their responses can
 - Responses with equal versions, or without a version, fall back to arrival order.
 - Use a monotonically increasing value whenever the record changes, such as an `updatedAt` timestamp or revision counter. `Date` instances, numbers, and ISO date strings all work; anything `Date.parse()` can't parse throws [`region_version_invalid`](/e/region_version_invalid).
 - Versioning only applies to held regions updated on the page (inline regions have nothing on screen to compare against).
-- The third argument accepts either a [schedule function](/docs/regions/held-regions#schedule) or `{ version }`, not both.
+- The third argument accepts either a [schedule function](/docs/regions/held-regions#per-value-schedules) or `{ version }`, not both.
 
 ```ts title=src/lib/rename.remote.ts
 import { command } from '$app/server';
@@ -155,7 +155,7 @@ export const rename = command(
 );
 ```
 
-## Header refresh {#refresh-a-header}
+## Header refresh
 
 A site header is often static markup with interactive islands and server islands tucked inside (like a [lake](/docs/regions/lakes)). When something the header depends on changes without a page navigation, such as switching languages or signing in, render the header as a held region from a `query` and call `.refresh()` on it from a `command`. The freshly rendered header rides back on the command's response.
 

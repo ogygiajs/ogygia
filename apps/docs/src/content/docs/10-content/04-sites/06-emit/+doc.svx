@@ -24,9 +24,9 @@ export const GET = docs.emit.sitemap({ base: '/docs' });
 | `emit.llms(options?)` | `llms.txt` markdown index of the site | `/llms.txt` |
 | `emit.raw(options?)` | Each page's raw markdown source | `/docs/[...slug].md` |
 | `emit.rss(options)` | RSS 2.0 XML feed | `/blog/rss.xml` |
-| `emit.search()` | Static JSON search index | `/docs/search.json`; see [Search](/docs/content/sites/search#static) |
+| `emit.search()` | Static JSON search index | `/docs/search.json`; see [Search](/docs/content/sites/search#static-index) |
 
-Every emitter except RSS uses the public view, excluding drafts and pages visible only under a [read context](/docs/content/sites/site#context). `emit.rss` outputs exactly the items returned by its `items` callback.
+Every emitter except RSS uses the public view, excluding drafts and pages visible only under a [read context](/docs/content/sites/site#drafts). `emit.rss` outputs exactly the items returned by its `items` callback.
 
 ## Origin
 
@@ -56,7 +56,7 @@ export const docs = site({
 
 `emit.sitemap({ base?, origin? })` outputs every page in the sidebar tree in reading order as `<url><loc>…</loc></url>` entries prefixed with `origin` and `base`. Plain external or static links in the outline are excluded. The response uses `content-type: application/xml`.
 
-## llms.txt {#llms}
+## llms.txt
 
 `emit.llms({ base?, origin?, title?, description? })` generates an [llms.txt](https://llmstxt.org) index: an `#` title heading, a blockquote description, and bulleted links with page summaries. Top-level pages and links appear under `## Pages`, while each top-level sidebar group gets its own `##` heading containing all pages nested beneath it. `title` defaults to `site.data.title` (falling back to `Documentation`), and `description` defaults to `site.data.description`. The response uses `text/plain`.
 
@@ -82,7 +82,7 @@ Here is a trimmed preview of the generated output (in the actual file, each grou
 - [Install](https://example.com/docs/start/install): Add Example to an app.
 ```
 
-## Raw markdown {#raw}
+## Raw markdown
 
 `emit.raw({ frontmatter? })` serves each page's original markdown source for "copy as markdown" controls or LLM ingestion. Unlike the other emitters, it returns both `GET` and `entries`, mounted on a rest route ending in `.md` with a parameter named `slug`:
 
@@ -97,7 +97,7 @@ Requesting `/docs/routing.md` then returns the raw source of `/docs/routing`. Th
 
 - Frontmatter is stripped by default since it holds site metadata rather than prose; pass `frontmatter: 'keep'` to include it.
 - Only entries with a markdown source are served. JSON or CMS entries without a source are omitted from `entries` (so prerendering skips them) and return `404` on `GET`, just like unknown slugs.
-- On a [dimensioned site](/docs/content/sites/dimensions#matrix), every version and language coordinate is served at its own prefixed `.md` path.
+- On a [dimensioned site](/docs/content/sites/dimensions#cross-version-behavior), every version and language coordinate is served at its own prefixed `.md` path.
 - Responses are served as `text/markdown; charset=utf-8`.
 
 ## RSS

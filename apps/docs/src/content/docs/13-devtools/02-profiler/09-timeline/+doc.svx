@@ -35,7 +35,7 @@ export const load: PageServerLoad = async ({ params }) => {
 };
 ```
 
-## Time breakdown {#where-the-time-went}
+## Time breakdown
 
 A single summary bar divides the entire recording window by what the process was doing: your application code, npm packages, Svelte, SvelteKit, ogygia, Node core, garbage collection, and *idle / waiting*. Read this bar first to diagnose the class of problem:
 
@@ -44,7 +44,7 @@ A single summary bar divides the entire recording window by what the process was
 
 The report's one-word `verdict` summarizes this split: `waiting` (more than 50% idle), `compute-bound` (more than 60% busy CPU), or `mixed`.
 
-## Critical path {#why-this-render-took-n-ms-the-critical-path}
+## Critical path
 
 Page and single-request reports open with a full end-to-end walk of one render, classifying every millisecond into one of three states:
 
@@ -59,7 +59,7 @@ This same walk feeds two additional breakdowns:
 - *Phases* divide the render across request stages: hooks, load functions, component rendering, ogygia's transform, and SvelteKit's routing/response. Each wait is attributed to the phase that preceded it, so "load: 2 ms CPU + 210 ms waiting" immediately tells you the page is data-bound rather than render-bound. Handles imported into `hooks.server.ts` from other modules count under hooks (including post-`await resolve()` work), and library continuations after an `await` roll up to whichever phase last called into that library. The `phases` note summarizes this split.
 - *Awaits in a row* flags consecutive calls with no overlap, showing the exact time saved by running them in parallel (sum minus longest). The profiler leaves it to you to verify data independence, raising `sequential-awaits` whenever parallelizing would save at least 5 ms and 5% of the render.
 
-## Line-level breakdown {#where-one-render-went-down-to-the-line}
+## Line-level breakdown
 
 A hierarchical tree that accounts for every millisecond of one render, summing cleanly at each level. The root splits by request stage (hooks, load functions, component render, etc.), then drills into each *load file*, then into who held time (your function, a library, or an awaited call), and finally down to individual source lines. Minor rows collapse into an expandable *N more* group (never hiding more than 10% of their level) so nothing disappears.
 
@@ -73,7 +73,7 @@ Rows can carry contextual badges:
 
 - *alone* (or *N ms alone*) on a wait: duration when nothing else was in flight, representing the minimum time speeding up this call would save. *always beside other calls* means speeding it up alone won't shorten the render unless its peers speed up too.
 - *each call: X ms their side (…), Y ms network, Z ms body*: per-call breakdown using the upstream's `Server-Timing` header (nested entries deduplicated).
-- *→ keys*: the `page.data` keys fed by that row's lines, read from load source. Unread keys appear struck through, and *nothing reads it* flags rows whose entire cost was wasted ([Unused data](/docs/devtools/profiler/slow-patterns#work-for-data-nothing-reads)).
+- *→ keys*: the `page.data` keys fed by that row's lines, read from load source. Unread keys appear struck through, and *nothing reads it* flags rows whose entire cost was wasted ([Unused data](/docs/devtools/profiler/slow-patterns#unused-data)).
 - *N renders* on a component: how many times it rendered during one page render.
 - *a–b ms over renders*: min-to-max spread across timed runs, helping you distinguish real changes from noise.
 - *N ms cold*: standout cost during the initial cold render.
@@ -81,7 +81,7 @@ Rows can carry contextual badges:
 
 In JSON reports, this tree lives under `drill`.
 
-## Load waterfalls {#load-functions-and-the-parent-chain}
+## Load waterfalls
 
 Below the timeline, page profiles render one lane per SvelteKit `load` function (`+layout.server.ts`, `+page.server.ts`, or universal `+page.ts`), spanning from its first CPU sample or wait to its last on the render clock. Badges indicate *server* vs. *universal* and flag *await parent()* when a load calls `parent()`. Custom [`span()`](/docs/devtools/profiler/spans) waits also count toward their load's lane.
 
@@ -102,7 +102,7 @@ Internal API calls made through SvelteKit's `event.fetch` bypass the network and
 
 If a universal `load` waits 5 ms or longer, `universal-load` reminds you that universal loads re-run in the browser during client-side navigation and require serializable returns. Convert server-only loads to `+page.server.ts`.
 
-## Causality graph {#who-waited-for-whom-the-causality-graph}
+## Causality graph
 
 *Awaits* plots outbound calls and custom spans as lane boxes connected by arrows whenever one call begins immediately after another finishes (within 5 ms, with nothing else in flight). Chains of arrows expose sequential `await` dependencies, annotating each arrow with the gap duration and (when sourcemapped) the exact `await` line that triggered the next call.
 
@@ -112,13 +112,13 @@ A text list beneath the diagram orders the longest chains first. Long single-lan
 
 Beneath the causality graph, *What if…* lets you simulate changes to any call: _parallel_ overlaps it with the call it waited on, _cache_ makes it instantaneous, and _remove_ drops it entirely. The model recomputes wall-clock time and highlights the new critical chain while holding CPU time constant. While it is a simulation, testing hypotheses like "parallelizing those eight product calls cuts 412 ms down to 260 ms" helps you validate a plan before editing code.
 
-## Raw samples {#slice-it-the-samples-themselves}
+## Raw samples
 
 *Slice it* exposes the unaggregated CPU samples of the render as a density strip (grey for general CPU, green for Svelte components, yellow ticks for GC pauses). Drag across any time window to inspect only that slice: *self* functions, *owners* on the stack, and active components. Hover any timestamp to read its full call stack from outermost frame down.
 
 This is indispensable when a function that looks modest across the whole render (say, 12%) actually accounts for 90% of a specific 80 ms spike. To stay compact (a few hundred kilobytes instead of megabytes), consecutive identical leaf samples are folded and stride-sampled past 20,000 entries while preserving durations. In JSON reports, this lives under `stacks` as a frame table with parent pointers and three parallel arrays (`t_ms`, `d_ms`, `leaf`).
 
-## Render sequence {#step-through-it-the-render-as-a-sequence}
+## Render sequence
 
 Walks through the render as an ordered sequence of steps: component A ran, the server waited on call B, component C ran, and so on. Each step shows its end time, cumulative CPU, hottest leaf function, concurrent in-flight calls, enclosing span, and midpoint call stack. Navigate with the slider, arrow keys, or jump targets for the longest steps. Adjacent steps with the same owner merge automatically, and beyond 80 steps the smallest fold into neighbors (noting how many were absorbed). In JSON reports, this is `steps`.
 
@@ -130,11 +130,11 @@ Sequential waterfalls stand out immediately as staircases with zero overlap. Wit
 
 Network-driven findings include `n-plus-one` (repeated calls to the same normalized endpoint like `/products/:id`), `sequential-network` (back-to-back calls occupying over half the window while CPU is under 60%), `slow-upstream` (one host taking over 20% of the window), `network-errors`, and `mostly-waiting`.
 
-## Upstream Server-Timing {#whose-wait-is-it-the-upstreams-own-server-timing}
+## Upstream Server-Timing
 
 If an upstream service returns a `Server-Timing` header, the profiler parses it and renders those sub-timings directly inside the call bar ("GET api/catalog waited 220 ms; their side says db 180 ms, render 20 ms"). On the slowest such call of at least 20 ms, `upstream-split` reports how much time went to the upstream's own work versus network transit and framework overhead. Nested `Server-Timing` entries (such as `db 21` inside `render 30`) are deduplicated automatically. Any SvelteKit service running this profiler with [`serverTiming`](/docs/devtools/profiler/configuration#server-timing) enabled already emits compatible headers.
 
-## Nested traces {#nested-traces-inside-the-upstream}
+## Nested traces
 
 During recordings, outbound requests automatically include an `x-og-trace` header. If the upstream service also runs the ogygia profiler with `serverTiming` enabled, it returns a compact execution summary in the response header: its own wall time, CPU time, wait time, call count, matched route, and top outbound calls. Expanding that call in the waterfall shows both services in one report ("40 ms upstream CPU, 200 ms upstream database, 60 ms network").
 
@@ -144,7 +144,7 @@ Only enable `serverTiming` on deployments accessible exclusively to your own cli
 
 Beyond HTTP, server renders also wait on filesystem reads, timers (`setTimeout`), DNS lookups, and raw TCP sockets. This table tracks those waits via `async_hooks` and attributes each one to the nearest frame in _your_ code, so a slow `readManifest` surfaces by name instead of hiding inside "idle". Each row lists the function, wait type (`timer`, `fs`, `dns`, or `tcp`), call count, and total duration. When your breakdown shows high idle time but the HTTP waterfall looks clean, check here. In JSON reports, this is `waiting`.
 
-## Concurrent requests {#the-instance-was-not-alone}
+## Concurrent requests
 
 Because Node runs a single event loop, any other request active on the same instance during your recording competes for the same CPU, inflating wall-clock time without showing up in your request's call stack. This section lists overlapping requests, how long each overlapped the window, and an upper bound on the CPU it could have consumed (including the page's own deferred server holes, clearly marked). `busy-instance` warns when other requests overlapped at least 10% of the window (rely on CPU numbers instead of wall time, or profile a quiet instance), `self-fetch` notes requests to the same server, and `holes-in-flight` notes the page's own holes executing concurrently. In JSON reports, this is `contention`.
 
@@ -152,7 +152,7 @@ Because the V8 sampler sees the entire process, samples whose stacks originate u
 
 Traffic hitting the exact same route runs the same code paths, so timestamps are used instead: any timed run overlapped by an external request to the same path is discarded (provided at least one clean run remains, with the profiler running up to twice the requested runs if fewer than two are clean). `runs-set-aside` notes how many were excluded, or warns if every run was overlapped. On AWS Lambda, where each instance handles one request at a time, neither overlap occurs.
 
-## Cold starts {#cold-start-the-first-render-on-its-own}
+## Cold starts
 
 Before timed runs begin, a page profile captures the initial cold render in its own coarse window and reports the extra cost beyond a warm render *per file*: module loading, compilation, and first-hit cache initialization. On serverless hosts, every new container pays this exact cost on its first request, making "slow first byte on cold previews" easy to trace down to specific files. Pass `cold=0` to skip it.
 
@@ -160,15 +160,15 @@ Before timed runs begin, a page profile captures the initial cold render in its 
 
 On AWS Lambda (including Amplify SSR), the report also surfaces container startup overhead: time from process boot to the first request, Node's share, instance age, and prior request count, raising `cold-instance` when startup reaches 100 ms or more.
 
-## Per-run variance {#per-run-a-cache-not-a-slow-component}
+## Per-run variance
 
 Page profiles add a *per run* column (`min · median · max`) to the components table. A component taking 90 ms on run 1 and 2 ms thereafter signals a cold cache or lazy import and gets tagged *cold 1st* (`component-cold-run`). A component spiking unpredictably on a single run (at least 3× its median and 10 ms higher) gets tagged *varies* (`component-variance`). In both cases, look at caching or external state rather than optimizing the component template.
 
-## Instance aging {#slower-each-run-the-instance-is-aging}
+## Instance aging
 
-If successive renders grow steadily slower, `slower-each-run` flags the trend with the average milliseconds added per render alongside the first and last run durations. Triggering requires at least 4 warm runs (excluding a cold first run), agreement across at least 75% of run pairs, and an increase of at least 3 ms and 5% over the first run, preventing one-off spikes from false-triggering. When the same report also detects memory kept per render, it links straight to [Retained memory](/docs/devtools/profiler/memory#memory-kept-after-every-render) as the probable culprit. On long-lived servers, this degradation continues until the process restarts.
+If successive renders grow steadily slower, `slower-each-run` flags the trend with the average milliseconds added per render alongside the first and last run durations. Triggering requires at least 4 warm runs (excluding a cold first run), agreement across at least 75% of run pairs, and an increase of at least 3 ms and 5% over the first run, preventing one-off spikes from false-triggering. When the same report also detects memory kept per render, it links straight to [Retained memory](/docs/devtools/profiler/memory#retained-memory) as the probable culprit. On long-lived servers, this degradation continues until the process restarts.
 
-## Profiler overhead {#what-the-profiler-takes-out-of-every-number}
+## Profiler overhead
 
 Every timing in a report reflects what your app would have spent without the profiler attached. The profiler identifies its own frames (I/O hooks, fetch wrappers, internal reads) and excludes them from busy time, along with any Node or V8 calls (like `dispatch` or `performance.now`) whose nearest non-core caller is the profiler (identical Node calls made by your own app remain attributed to you). Profiler-triggered GC pause time is subtracted proportionally to the profiler's share of allocations preceding each pause.
 

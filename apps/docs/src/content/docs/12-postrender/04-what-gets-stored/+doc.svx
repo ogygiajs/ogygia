@@ -15,7 +15,7 @@ The store makes two decisions for every request. Before rendering, it inspects t
 x-ogygia-postrender: refused:per_visitor_vary; vary="locals.user"
 ```
 
-## Requests the store answers {#requests}
+## Requests the store answers
 
 The store looks up a request only when all of the following are true:
 
@@ -30,9 +30,9 @@ Only a `GET` request can write a new copy to the store, and only when it has no 
 
 Any request the store skips is traced as `bypass` and renders normally. If a `GET` is bypassed because of an owner's bypass cookie, the response is marked `private, no-store` so upstream caches never keep a QA preview.
 
-A successful write (`POST`, `PUT`, `PATCH`, or `DELETE`) against a page or router answer evicts that page at origin. The request waits for the origin eviction to finish and queues the edge purge ([Writes clear their page](/docs/postrender/invalidate#posts)).
+A successful write (`POST`, `PUT`, `PATCH`, or `DELETE`) against a page or router answer evicts that page at origin. The request waits for the origin eviction to finish and queues the edge purge ([Writes clear their page](/docs/postrender/invalidate#writes-clear-their-page)).
 
-## Page ids {#key}
+## Page ids
 
 The store caches copies of a *resource*, represented as `{ kind, host, id }`. For a page, `id` is its canonical path plus any query parameters listed in `vary.query`, sorted alphabetically. For example, if your listing page reads `?page=`:
 
@@ -52,11 +52,11 @@ Requests map to resource IDs like this:
 | `/list?page=2&utm_source=mail` | Not stored, because `utm_source` isn't listed. |
 | `/list/__data.json?x-sveltekit-invalidated=01` | `/list#data:01` (with `forms: ['document', 'data']`) |
 
-Each listed parameter creates a distinct resource. A request containing any unlisted parameter renders normally without being stored, so a search page reading `?q=` without listing it stays accurate and uncached. If marketing or tracking parameters are preventing cache hits, configure your edge to strip them before they reach origin ([Stripping](/docs/postrender/edges#strip)).
+Each listed parameter creates a distinct resource. A request containing any unlisted parameter renders normally without being stored, so a search page reading `?q=` without listing it stays accurate and uncached. If marketing or tracking parameters are preventing cache hits, configure your edge to strip them before they reach origin ([Stripping](/docs/postrender/edges#stripped-parameters)).
 
 The request host is also part of the resource, so two hostnames served by the same app never share cached copies.
 
-## What a render can read {#reads}
+## What a render can read
 
 A render can safely read any input that core knows how to distinguish, and the store keeps one copy per unique value read:
 
@@ -74,15 +74,15 @@ Only inputs the render actually accesses matter. A page that never reads the ses
 
 See [Request model](/docs/core/request-model#varies) for more on varies and their owners.
 
-## Credentials {#credentials}
+## Credentials
 
 A request counts as having *credentials* if it sends an `authorization` header, or any cookie that has no registered owner and is neither listed as a vary nor marked inert. Because the render might use those credentials in a way core cannot detect, requests with credentials can receive stored copies but cannot store new ones, and are traced as `refused:credentials`.
 
 Since browsers almost always send cookies, test caching behavior with `curl` or a private browsing window.
 
-To allow credentialed requests to populate the store on a specific route, set [`keep: 'with-credentials'`](/docs/postrender/choose#with-credentials). To stop a specific cookie from counting as a credential anywhere, add it to `vary.inert`.
+To allow credentialed requests to populate the store on a specific route, set [`keep: 'with-credentials'`](/docs/postrender/choose#requests-with-credentials). To stop a specific cookie from counting as a credential anywhere, add it to `vary.inert`.
 
-## Answers the store keeps {#response}
+## Answers the store keeps
 
 After rendering completes, the response is stored only when all of these conditions hold:
 
@@ -96,15 +96,15 @@ After rendering completes, the response is stored only when all of these conditi
 
 A `404` or `410` is treated as an authoritative response and evicts any stored copies of that page, ensuring an outage cannot resurrect a deleted page from stale cache.
 
-## What a stored copy holds {#kept}
+## What a stored copy holds
 
 Each stored copy contains the response body, shared headers, status code, an `etag` computed over the body and tags, freshness metadata, and invalidation tags. It also records the timestamp when the render read its data, which is served as `last-modified`. It never stores `Set-Cookie` or any `og-*` headers.
 
-Every stored HTML copy includes an embedded marker, identical across all tiers. Live regions and live lakes check for this marker and fetch fresh state on mount when running inside a stored document ([Personal parts](/docs/postrender/personal-parts#live-lake)). Refused responses do not include the marker.
+Every stored HTML copy includes an embedded marker, identical across all tiers. Live regions and live lakes check for this marker and fetch fresh state on mount when running inside a stored document ([Personal parts](/docs/postrender/personal-parts#live-lakes)). Refused responses do not include the marker.
 
 Conditional requests (`If-None-Match`) are answered directly from the stored copy with a `304`. The `304` includes `etag`, `last-modified`, and the edge grant so revalidating CDNs receive a fresh lifetime.
 
-## Refusal codes {#refusals}
+## Refusal codes
 
 Each refusal code maps to a message, `postrender_refused_<code>`, with its own reference page.
 

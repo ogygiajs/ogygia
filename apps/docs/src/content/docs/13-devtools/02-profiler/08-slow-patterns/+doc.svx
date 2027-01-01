@@ -27,7 +27,7 @@ const usd = +++ new Intl.NumberFormat('en-US', {
 export const price_fast = (n: number) => usd.format(n);
 ```
 
-## Patterns {#slow-patterns}
+## Patterns
 
 The `kind` column matches `patterns[].kind` in the JSON report.
 
@@ -59,8 +59,8 @@ The `kind` column matches `patterns[].kind` in the JSON report.
 | blocking disk | `sync-io` | Blocking the event loop with synchronous disk I/O (`readFileSync` and similar) on a hot line. |
 | yields per item | `yield-per-item` | A loop that unnecessarily `await`s on every iteration, yielding to the event loop per item. |
 | cache never hits | `cache-never-hits` | A memoization pattern (`M.get(k)`, early return, `M.set(k, …)`) whose miss branch runs nearly as often as the function itself, detected via V8 call counts (which survive inlining). Usually caused by using a newly allocated object as the cache key. |
-| kept after render | `kept-per-render` | Allocations that remain live after a warm render ([Retained memory](/docs/devtools/profiler/memory#memory-kept-after-every-render)). |
-| ships all page data | `seed-whole-read` | An island reading `page.data` as a whole object ([Oversized island data](/docs/devtools/profiler/page-data#an-island-that-ships-all-the-page-data)). |
+| kept after render | `kept-per-render` | Allocations that remain live after a warm render ([Retained memory](/docs/devtools/profiler/memory#retained-memory)). |
+| ships all page data | `seed-whole-read` | An island reading `page.data` as a whole object ([Oversized island data](/docs/devtools/profiler/page-data#oversized-island-data)). |
 
 ## Recognition
 
@@ -72,7 +72,7 @@ Inlining can also cause a callee's samples to land on an adjacent line in the ca
 
 Both CPU and wait figures are normalized per render (dividing total CPU across all runs by the run count).
 
-## Forecast {#after-all-of-it-the-forecast}
+## Forecast
 
 Above the pattern cards, the forecast estimates what a single render will take once every detected issue is fixed (e.g., "about 514 ms → 163 ms"). Rather than naively summing every card, it deduplicates overlapping savings:
 
@@ -88,21 +88,21 @@ Above the pattern cards, the forecast estimates what a single render will take o
 
 *Interactive fix checklist.* Directly beneath the forecast, a checklist lets you uncheck any fix you don't plan to make and immediately recalculates the projected render time (carrying along any covered fixes), letting you answer "is fixing the network waits alone enough?" without re-profiling.
 
-The forecast is continuously validated against real hand-applied fixes. Across three benchmark pages (I/O-bound, mixed, and CPU-bound), forecasted times land within a few percent of measured fixed builds on freshly started servers: 33.4 ms forecast vs. 34.3 ms measured, 169 ms vs. 155 ms, and 397 ms vs. 384 ms. On builds compiled without source maps, fewer lines are visible, and the forecast notes that it is partial ([Builds without source maps](/docs/devtools/profiler/production#a-build-without-sourcemaps)).
+The forecast is continuously validated against real hand-applied fixes. Across three benchmark pages (I/O-bound, mixed, and CPU-bound), forecasted times land within a few percent of measured fixed builds on freshly started servers: 33.4 ms forecast vs. 34.3 ms measured, 169 ms vs. 155 ms, and 397 ms vs. 384 ms. On builds compiled without source maps, fewer lines are visible, and the forecast notes that it is partial ([Builds without source maps](/docs/devtools/profiler/production#builds-without-source-maps)).
 
-Once you ship your fixes, [line-by-line comparisons](/docs/devtools/profiler/compare#compare-two-reports-line-by-line) verify whether the actual speedup matched what the forecast predicted.
+Once you ship your fixes, [line-by-line comparisons](/docs/devtools/profiler/compare#line-by-line-comparison) verify whether the actual speedup matched what the forecast predicted.
 
-## Hot lines {#the-exact-lines}
+## Hot lines
 
 *Hot lines* ranks up to 40 of your own costliest source lines per render, combining every cost onto a single row: CPU time (both self time and time inside libraries called from that line), bytes allocated, GC pause time triggered by those allocations, and bytes retained alive.
 
 Because V8 CPU profiles don't record which caller line invoked a library function, the profiler matches the library's function name or import alias against the calling function's source. Since heap sampling is per function rather than per line, a function's memory figures appear on its hottest line with a clear note. Dependency lines are never listed on their own; their cost rolls up into the line of your own code that called them.
 
-## Unused data {#work-for-data-nothing-reads}
+## Unused data
 
-Any rows in the [line-level breakdown](/docs/devtools/profiler/timeline#where-one-render-went-down-to-the-line) that only produce unread `page.data` keys are summed into a single headline (for example, "newestReview 55 ms (CPU) → freshest, GET api/live 16 ms (waiting) → live\_at, 71 ms of one render for nothing"). When significant, this appears in [First fixes](/docs/devtools/profiler/reading-reports#start-here) and triggers the `key-unread` warning, suppressing any nested slow patterns since removing the unused work is better than optimizing it. See [Data lineage](/docs/devtools/profiler/page-data#who-reads-what-data-lineage-from-the-code) for how readers are detected.
+Any rows in the [line-level breakdown](/docs/devtools/profiler/timeline#line-level-breakdown) that only produce unread `page.data` keys are summed into a single headline (for example, "newestReview 55 ms (CPU) → freshest, GET api/live 16 ms (waiting) → live\_at, 71 ms of one render for nothing"). When significant, this appears in [First fixes](/docs/devtools/profiler/reading-reports#first-fixes) and triggers the `key-unread` warning, suppressing any nested slow patterns since removing the unused work is better than optimizing it. See [Data lineage](/docs/devtools/profiler/page-data#data-lineage) for how readers are detected.
 
-## Paths to fix {#paths-to-fix-hot-functions-that-share-a-caller}
+## Paths to fix
 
 Once you fix the single two-second bottleneck, you are often left with a dozen smaller hot functions that all share *one common caller*. If `walk`, `format`, and `sortRows` all execute under `buildTree`, optimizing or caching `buildTree` once eliminates all three together.
 
