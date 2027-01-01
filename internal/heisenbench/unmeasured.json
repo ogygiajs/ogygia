@@ -1205,6 +1205,10 @@
 			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/browser/rules.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/router.ts > RouterHistory > #copied",
+			"reason": "browser only: one map read and one read of the Navigation API's current entry key, constant work; proven in packages/core/test/browser/router-history-copy.test.ts (#2887)"
+		},
+		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > rule_parse_upgraded > details",
 			"reason": "a rule's message wording (dev and e2e only), constant text; said in packages/core/test/browser/inert-parse.test.ts"
 		},

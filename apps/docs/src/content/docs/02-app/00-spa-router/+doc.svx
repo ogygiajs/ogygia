@@ -149,6 +149,8 @@ Importing `$app/navigation` inside an island also exposes a few functions not ex
 
 SvelteKit's shallow routing helpers (`pushState` and `replaceState`) have no equivalent here. Calling them is a no-op that logs [`shallow_routing_unsupported`](/e/shallow_routing_unsupported) to the console. Use `goto()` instead, or store the state in the URL.
 
+Your own `history.pushState` calls still work, and each entry they push is one of the visitor's steps. An entry pushed with the current state copied into it, as `history.pushState({ ...history.state, tab: 2 }, '', url)` does, is an entry of its own: the router tells it apart from the entry it copied by the browser's key for each entry. Known limit: a browser without the Navigation API has no key, so the copy reads as the entry it copied. To be safe there, push a state of your own instead of a copy.
+
 When `router: false` is set, `goto()` performs a full page load, `preloadData()` and `preloadCode()` insert [speculation](#speculation-rules) hints, and `beforeNavigate`/`afterNavigate` never fire.
 
 In the example below, a search island navigates to the results page as the visitor types, replacing the current history entry on each keystroke.
