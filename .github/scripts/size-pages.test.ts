@@ -71,7 +71,7 @@ test('the build filters name every page app by its package once, and the planner
 	]);
 	const plan = readFileSync(join(REPO, '.github/scripts/ci-plan.ts'), 'utf8');
 	const job = readFileSync(join(REPO, '.github/workflows/e2e.yml'), 'utf8');
-	assert.match(plan, /page_packages\(/);
+	assert.match(plan, /page_plan\(/);
 	assert.equal((job.match(/size-pages\.ts/g) ?? []).length, 2);
 	for (const p of PAGES) {
 		const dir = p.app.split('/').pop()!;
