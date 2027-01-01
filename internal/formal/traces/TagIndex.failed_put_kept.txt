@@ -1,8 +1,9 @@
-TagIndex, with the planted bug failed_put_kept: a render a clear by source ended while its put was out keeps its page stored when the put fails after it landed (the connection drops after the script ran): nothing takes it back out, and a GET after the clear answered is served the page from before it
+TagIndex, with the planted bug failed_put_kept: a put that fails is not counted as one that may have written, so a render a clear ended while its put was out, whose put failed after it landed (the connection dropped after the write), keeps its page stored: nothing evicts it again, and a GET after the clear answered is served the page from before it (#3083)
 It breaks NotKept.
 
 1. It starts.
      rcall = "none"
+     byid = FALSE
      rcame = 0
      bph = "none"
      rstale = FALSE
@@ -18,7 +19,7 @@ It breaks NotKept.
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
      ptag = <<"none", "none">>
-2. Miss.
+2. Get.
      rph: "idle"
        -> "render"
      rtag: "none"
@@ -30,6 +31,8 @@ It breaks NotKept.
        -> "sent"
      rph: "render"
        -> "put"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
 4. Publish.
      rstale: FALSE
        -> TRUE
@@ -49,6 +52,8 @@ It breaks NotKept.
 6. Owed by.
      rcall: "sent"
        -> "half"
+     byid: FALSE
+       -> TRUE
      idx: [t1 |-> FALSE, t2 |-> FALSE]
        -> [t1 |-> TRUE, t2 |-> FALSE]
 7. Owed by.
@@ -65,8 +70,6 @@ It breaks NotKept.
        -> "idle"
      rtag: "t1"
        -> "none"
-     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
-       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
 9. Owed by.
      pph: <<"landed", "idle">>
        -> <<"done", "idle">>

@@ -4,7 +4,8 @@
 import { bench } from '@bench/heisenbench/bench';
 import { clearRouteConfig } from '@ogygia/core/plugin/testing';
 import type { Ctx } from '../src/ctx.ts';
-import { load, routes } from '../src/index.ts';
+import { READ } from '@ogygia/core/server';
+import { load, routes, when } from '../src/index.ts';
 
 type Table = Parameters<typeof routes>[0];
 type Handler = (c: Ctx) => Response | Promise<Response>;
@@ -92,6 +93,42 @@ bench(
 			const reqs: Array<() => Request> = [];
 			for (let i = 0; i < 20; i++)
 				reqs.push(() => new Request(`http://example.test${paths[i % paths.length]}`));
+			return { app, reqs };
+		},
+		teardown: () => clearRouteConfig()
+	}
+);
+
+// (gated entries: a flag read for the request, and a predicate over `c`; a closed gate falls
+// through to the rest of the app)
+bench(
+	'routes().fetch: forty requests to gated endpoints (a readable flag, a predicate)',
+	async ({ app, reqs }) => {
+		let ok = 0;
+		for (const r of reqs) {
+			const res = await app.fetch(r());
+			if (res && res.status < 400) ok++;
+		}
+		return ok;
+	},
+	{
+		setup: () => {
+			clearRouteConfig();
+			const beta = {
+				[READ]: async (c: { request: Request }) => c.request.headers.get('x-beta') === '1'
+			};
+			const app = routes({
+				'/checkout-v2': when(beta as never, { GET: (c: Ctx) => c.json({ v: 2 }) }),
+				'/api/export': when((c: Ctx) => c.url.searchParams.has('key'), {
+					GET: (c: Ctx) => c.text('a,b')
+				})
+			} as unknown as Table);
+			const reqs: Array<() => Request> = [];
+			for (let i = 0; i < 40; i++) {
+				const path = i % 2 === 0 ? '/checkout-v2' : `/api/export${i % 4 === 1 ? '?key=k' : ''}`;
+				const headers: Record<string, string> = i % 4 === 0 ? { 'x-beta': '1' } : {};
+				reqs.push(() => new Request(`http://example.test${path}`, { headers }));
+			}
 			return { app, reqs };
 		},
 		teardown: () => clearRouteConfig()

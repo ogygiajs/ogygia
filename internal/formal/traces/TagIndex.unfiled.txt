@@ -3,6 +3,7 @@ It breaks Filed.
 
 1. It starts.
      rcall = "none"
+     byid = FALSE
      rcame = 0
      bph = "none"
      rstale = FALSE
@@ -18,7 +19,7 @@ It breaks Filed.
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
      ptag = <<"none", "none">>
-2. Miss.
+2. Get.
      rph: "idle"
        -> "render"
      rtag: "none"
@@ -30,9 +31,13 @@ It breaks Filed.
        -> "sent"
      rph: "render"
        -> "put"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
 4. Owed by.
      rcall: "sent"
        -> "half"
+     byid: FALSE
+       -> TRUE
 5. Owed by.
      rcall: "half"
        -> "landed"

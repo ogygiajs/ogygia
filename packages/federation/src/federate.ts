@@ -4,6 +4,7 @@ import { fed_app } from './app.ts';
 import { drop_answer, peer_fetch } from './hop.ts';
 import { warn } from './messages.ts';
 import { PeerHandle } from './peer.ts';
+import { vary_names } from './carry.ts';
 import { set_federation, current_federation } from './registry.ts';
 import {
 	configured_audience,
@@ -41,7 +42,7 @@ export class SourceCapture {
 }
 
 /**
- * `federate({ name, key, peers, visitor, expose?, widgets? })`: the app's one federation identity,
+ * `federate({ name, key, peers, vary?, expose?, widgets? })`: the app's one federation identity,
  * called once in or under hooks.server.ts. Returns the peer handles keyed by their config names:
  * `const { cms, dash } = federate({ … })`. Exposing a table or widgets while no peer has a key
  * (and without `open`) lets nobody call, so it warns (`federation_open_without_keys`).
@@ -85,7 +86,7 @@ export function federate<P extends Record<string, PeerConfig>>(
 		code_origins: Object.values(config.peers ?? {})
 			.flatMap((p) => p.origin)
 			.map((o) => new URL(o).origin),
-		visitor: config.visitor,
+		vary: vary_names(config.vary),
 		expose: config.expose,
 		base: config.base ?? '',
 		widgets,

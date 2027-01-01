@@ -30,13 +30,15 @@ const NEEDS: Readonly<Record<string, Needs>> = {
 	'./internal/messages': 'plain',
 	'./internal/register': 'plain',
 	'./internal/reconcile': 'plain',
+	'./internal/edge-key': 'plain',
 	'./server': 'svelte',
 	'./plugin': 'svelte',
 	'./plugin/utils': 'plain',
 	'./plugin/css': 'vite',
 	'./plugin/testing': 'plain',
 	'./plugin/client': 'plain',
-	'./events': 'plain'
+	'./events': 'plain',
+	'./edge-cookie': 'plain'
 };
 
 /** The snippet codec's modules, which every wire format imports. */

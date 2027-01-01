@@ -1,7 +1,7 @@
 ---- MODULE RenderCachePromise ----
 \* What the server's render cache owes the calls that render a region through it, from the JSDoc of
 \* `cached_render` and `render_cache_key` (packages/core/src/server/render-cache.ts) and the flags
-\* docs (apps/docs/src/content/docs/15-flags/10-caching), with no mechanism. A call asks for a
+\* docs (apps/docs/src/content/docs/15-flags/12-caching), with no mechanism. A call asks for a
 \* region's render, cached under a key (the region and the visitor's session) or not at all; it ends
 \* with an answer (some render's HTML, or none), with its render's failure, or by leaving.
 EXTENDS Prelude
@@ -33,11 +33,11 @@ SharedAlike(joined, got, rendered) == joined => got = rendered
 \* flight's signal." A shared render's signal is aborted exactly when no call waits on it.
 StopsWhenAllLeft(aborted, waiting) == aborted <=> ~waiting
 
-\* The flags docs: "When a render reads a flag, it's kept only if that key names the visitor. For
-\* a visitor without a session it isn't kept at all, so two visitors in different variants never
-\* share a render, and a visitor who asks while another bucket's render is in flight gets their
-\* own." A render that read the visitor is kept only under a session, and a visitor without one
-\* gets only their own.
+\* The flags docs: "A render that read a flag per visitor (a forced variant, an assignment that
+\* isn't sticky) is kept only if its key names the visitor. For a visitor without a session it isn't
+\* kept at all, so two visitors in different variants never share a render, and a visitor who asks
+\* while another visitor's render is in flight gets their own." A render that read the visitor is
+\* kept only under a session, and a visitor without one gets only their own.
 KeptOnlyNamed(kept_personal, named) == kept_personal => named
 OwnVariant(got_personal, anonymous, by, self) == (got_personal /\ anonymous) => by = self
 

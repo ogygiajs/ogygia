@@ -5,9 +5,13 @@
 import { bench } from '@bench/heisenbench/bench';
 import * as v from 'valibot';
 import { defineRun, registry, type Registry } from '@ogygia/machine';
-// (the site layer reaches the package's own Svelte components, written for experimental.async:
-// Heisenbench compiles them with the package's svelte.config.js)
-import { content, folder, json, type Source, type SourceEntry } from '../src/index.ts';
+// (each from its own module, never the package's index: the index also loads the site's components,
+// and the search box's code loader starts a resource-timing observer when its module loads, whose
+// callback Node runs inside a measuring window)
+import { content } from '../src/factory.ts';
+import { folder } from '../src/folder.ts';
+import { json } from '../src/formats.ts';
+import type { Source, SourceEntry } from '../src/source.ts';
 import { site } from '../src/site/site.ts';
 import { dimensions } from '../src/site/dimensions.ts';
 import { create_search, type SearchEngine } from '../src/site/search.ts';

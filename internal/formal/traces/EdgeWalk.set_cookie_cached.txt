@@ -1,0 +1,30 @@
+EdgeWalk, with the planted bug set_cookie_cached: the edge adds the minted `og-vid`'s `Set-Cookie` before it stores the answer, so every visitor served the copy gets that visitor's id
+It breaks MintNeverCached.
+
+1. It starts.
+     bad = {}
+     node = "none"
+     persisted = FALSE
+     honoured = FALSE
+     h = 1
+     purged = 0
+     fill = [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     ev = "none"
+     edge = ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+     cookied = FALSE
+     trips = 0
+     urlkeyed = FALSE
+     seeker = "a"
+     seek = "idle"
+2. Ask.
+     node: "none"
+       -> "x1"
+     fill: [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+       -> [x |-> 1, v |-> "A", kv |-> "A", kx |-> 1, ver |-> 0, on |-> TRUE, store |-> TRUE, at |-> "pre", teach |-> 1, mint |-> TRUE]
+3. Owed by.
+     fill: [x |-> 1, v |-> "A", kv |-> "A", kx |-> 1, ver |-> 0, on |-> TRUE, store |-> TRUE, at |-> "pre", teach |-> 1, mint |-> TRUE]
+       -> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     edge: ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+       -> ([val |-> "A", x |-> 1] :> [x |-> 1, v |-> "A", kv |-> "A", kx |-> 1, ver |-> 0, kind |-> "leaf"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+     cookied: FALSE
+       -> TRUE

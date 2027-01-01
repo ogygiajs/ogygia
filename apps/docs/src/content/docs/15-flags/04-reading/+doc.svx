@@ -1,0 +1,188 @@
+---
+title: Reading flags
+summary: 'flags.read(event, members) picks a variant for each flag and returns plain frozen values. Call it from loads, components, server islands, held regions, streamed pages, remote functions and the router.'
+related:
+  - flags/declaring
+  - flags/caching
+  - regions/server-islands
+---
+
+You read flags with one call, `flags.read(event, members)`. Pass it anything that carries the request, such as a Kit `RequestEvent` or the router's context, and an object of flags. You get back an object of their values, with the same keys.
+
+```ts title=src/routes/+page.server.ts
+import { flags, hero, newSearch, checkout } from '$lib/server/flags';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+  const { hero: variant, search, cta } = await flags.read(event, {
+    hero,
+    search: newSearch,
+    cta: checkout.withValue
+  });
+  return { variant, search, buttonText: cta.value.buttonText };
+};
+```
+
+## The read
+
+Each kind of member reads as a different value.
+
+| Member | Value |
+| --- | --- |
+| A boolean flag | `true` or `false` |
+| A variant flag or experiment | Its variant, such as `'bold'` |
+| `flag.withValue` | `{ variant, value }`, the payload checked by the flag's schema |
+| `flag.pick(map)` | `map[variant]` |
+| An [assignment](/docs/flags/traits#assignments) | Its variant id |
+| `undefined` | `undefined`, and nothing is read |
+
+The values are frozen, plain and serializable, so you can return them from a load as they are. Destructure them right at the call. A flag you read counts as an exposure even if you never use it, and under `noUnusedLocals` an unused one is a type error, so you'll notice.
+
+For each flag, the read does three things:
+
+- *It picks the variant*, in the [decision order](/docs/flags/how-it-works#decision-order). A flag is decided once per request, so reading it again anywhere in the same request returns the first answer. Flags read in the same tick share one call per vendor ([Batching](/docs/flags/adapters#deciding-batching-and-the-budget)).
+- *It records what it read*, for the render running now and for the request, so caches know the page depends on this flag ([Keyed and per-visitor reads](/docs/flags/how-it-works#keyed-and-per-visitor-reads)).
+- *It returns the value.* Nothing is written or sent yet. `og-a` is written when the response headers are built, and exposures are sent once the response turns out to be a view.
+
+A read never rejects. Each member is read by its own instance, so one call can mix flags from different instances.
+
+When you need more than the value, `flags.decisions(event, members)` does the same read but returns each flag's `Decision`: the variant, the payload, `by`, the adapter that answered, its `reason` and `vendorId`, the revision, `sticky`, `keep`, whether it can be worked out again from the request (`recomputable`), and how long it took. `flags.explain(event, members)` adds each decision's [trail](/docs/flags/overrides#why-did-it-decide-that), and doesn't count as a read. It returns `null` unless the request is allowed to see QA tools.
+
+## In a load
+
+A server load is the usual place. Read there, return the values, and pass them to components as props. That works for static server HTML, client islands and lakes alike. A client island gets its variant as a prop and hydrates against HTML rendered from it, so the browser never has to decide anything.
+
+```svelte title=src/routes/+page.svelte
+<script lang="ts">
+  import HeroCta from '$lib/HeroCta.svelte' with { wake: 'visible' };
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+</script>
+
+<HeroCta variant={data.variant} />
+```
+
+Deep in a tree, hand the values down with ogygia's [`createContext`](/docs/data-state/state-context).
+
+## In a component
+
+With Svelte's async mode, a component's `<script>` can read during the server render. Get the event with `requestEvent()` from `ogygia` before the first `await`.
+
+```svelte title=src/lib/HeroTest.svelte
+<script lang="ts">
+  import { requestEvent, keepFallback } from 'ogygia';
+  import { flags, hero } from '$lib/server/flags';
+
+  const { hero: variant } = await flags.read(requestEvent()!, { hero });
+  if (variant === 'control') keepFallback();
+</script>
+
+<section class="hero bold">Everything you need, today</section>
+```
+
+Without async mode a component can't await. Read in a load and pass a prop instead, or use a held region.
+
+## In a server island
+
+A server island (`render: 'deferred'`) is its own request, with the visitor's cookies, so it reads flags like any server code. It can import `$lib/server/flags`, because its client half imports no component.
+
+That makes it a good way to test one part of a cached page. The example above is one: imported with `render: 'deferred'` into a page that reads no flag, the page is stored once, and only the island varies by variant ([A/B test on a cached page](/docs/flags/recipes/ab-test)).
+
+- With a `maxAge`, the server island cache keeps one render per value of the flags it read.
+- A hole's exposure counts only the flags its page didn't already count ([Views and exposures](/docs/flags/exposures#what-is-counted)).
+- A `public` server island renders as a stranger, with none of the visitor's cookies or headers, so it can't read a flag. Core warns with [`public_hole_read_visitor`](/e/public_hole_read_visitor). Pass the variant as a prop from the page instead.
+
+## In a held region
+
+To hand the visitor's variant around as a component, pick between regions. A pick whose values are regions reads as a region, so a remote `query` can return it as a [held region](/docs/regions/held-regions).
+
+```ts title=src/lib/hero.remote.ts
+import { query, getRequestEvent } from '$app/server';
+import { region } from 'ogygia';
+import { flags, hero } from '$lib/server/flags';
+import Plain from '$lib/HeroPlain.svelte' with { region: 'raw' };
+import Bold from '$lib/HeroBold.svelte' with { wake: 'visible' };
+
+const heroPick = hero.pick({
+  control: region(Plain, {}),
+  bold: region(Bold, { cta: 'Go' })
+});
+
+export const heroRegion = query(
+  async () => (await flags.read(getRequestEvent(), { r: heroPick })).r
+);
+```
+
+In async mode, the query resolves during the server render, and the page is cached per value of `hero`. Without async mode, the browser runs the query. That's a remote call, which is never a view, so count the view from the page's load with `flags.track(event, '$view', { assignments: [hero] })`.
+
+## In streamed pages and late regions
+
+A streamed page sends its headers before it has finished rendering. A read that happens before then gets its cookie written with those headers. A read after that, in a late region or after a streamed page's first `yield`, still picks a variant, is recorded and counts as part of the view. But a sticky variant it would write can't be sent anymore, and core warns with [`state_after_answer`](/e/state_after_answer). Read the flag in the load first, and the late read returns the same decision.
+
+```ts title=src/lib/server/router.ts
+import { routes, page, type Ctx } from '@ogygia/router';
+import { region } from 'ogygia';
+import { flags, hero } from '$lib/server/flags';
+import Plain from '$lib/HeroPlain.svelte' with { region: 'raw' };
+import Bold from '$lib/HeroBold.svelte' with { wake: 'visible' };
+
+export const router = routes({
+  '/': page(async function* (c: Ctx) {
+    const f = await flags.read(c, { hero }); // before the first yield: persisted with the headers
+    yield region(f.hero === 'bold' ? Bold : Plain, {});
+  })
+});
+```
+
+A stream that finishes whole is stored once, keyed on every flag it read, including the ones read after the headers went out.
+
+## In remote functions
+
+`query`, `form` and `command` read with `getRequestEvent()`.
+
+```ts title=src/lib/checkout.remote.ts
+import * as v from 'valibot';
+import { form, getRequestEvent } from '$app/server';
+import { flags, checkout } from '$lib/server/flags';
+
+export const signup = form(v.object({ email: v.string() }), async (data) => {
+  const event = getRequestEvent();
+  const { checkout: arm } = await flags.read(event, { checkout });
+  await flags.track(event, 'signup', { assignments: [checkout] });
+  return { express: arm === 'express', email: data.email };
+});
+```
+
+A remote call is never a view. The page store caches a remote `query` on its own, once per value of what it read. It's private at an edge unless the edge proved it looked up its cache by those same values.
+
+## In the router
+
+Every member is a `Readable` of its own value, so the [server router](/docs/router/overview) can read it with the request.
+
+```ts title=src/lib/server/router.ts
+import { routes, page, when } from '@ogygia/router';
+import { flags, hero, newNav } from '$lib/server/flags';
+import Home from './Home.svelte';
+import HomeBold from './HomeBold.svelte';
+import Nav from './Nav.svelte';
+import Beta from './Beta.svelte';
+
+export const router = routes({
+  '/': page(hero.pick({ control: Home, bold: HomeBold })),
+  '/nav': when(newNav, page(Nav)),
+  '/beta': when(async (c) => (await flags.read(c, { newNav })).newNav, page(Beta))
+});
+```
+
+A boolean flag is a `Readable<boolean>`, so `when()` takes it as a gate directly. A variant flag needs a pick first, such as `hero.pick({ control: false, bold: true })`. Router responses count as views, and a router prefetch is a view flagged `prefetch`.
+
+## Where a read can't go
+
+- *Prerendered code.* A prerendered page is built once, for nobody in particular, so a read there would give everyone the build's variant. The flags plugin fails the build for a read it can see in a route that exports `prerender = true`, and a read it can't see throws at run time. Both are [`flags_read_while_prerendering`](/e/flags_read_while_prerendering). Read in a server island instead, or make the route dynamic. The same goes for `prerender()` remote functions and `import.meta.og.bake`.
+- *The browser.* `@ogygia/flags` throws [`flags_imported_in_browser`](/e/flags_imported_in_browser) in a browser bundle.
+- *A `rewrite()` pass.* It only gets the HTML, without the request. Render a `data-` attribute in the page and read that.
+- *Before `ogygia.handle()`.* A handle that runs before ogygia's has no request for flags to attach to, so the read fails with [`flags_not_wired`](/e/flags_not_wired).
+- *After the request.* A read whose promise outlives its request warns with [`flags_read_after_end`](/e/flags_read_after_end), and answers with what the request already decided, or the control. Await every read inside the request.
+
+A `+server.ts` endpoint can read flags. It isn't a view, and a cacheable response from it stays private unless an edge proved it looked up its cache by the same values.

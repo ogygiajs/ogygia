@@ -11,4 +11,4 @@ It breaks OnlyThePeer.
      mem = {}
 2. Hop.
      last: [kind |-> "none"]
-       -> [kind |-> "hop", answer |-> "redirect", elsewhere |-> TRUE, failed |-> TRUE]
+       -> [kind |-> "hop", before |-> {}, answer |-> "redirect", elsewhere |-> TRUE, failed |-> TRUE, who |-> "va", claims |-> {<<"hop", "control">>}, after |-> {}]

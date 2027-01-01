@@ -1,337 +1,417 @@
 /**
- * THE FLAG RIG (internal/notes/FORMAL.md, "Rigs"): the real `flag()` and `prime_flags`
- * (packages/flags/src/index.ts, with the source's health in source-health.ts) driven along every
- * step of the design FlagDecide (internal/formal/designs/FlagDecide.tla), comparing what each read
- * answers, what each prime holds, what the request marks, records, sends and gates, and what the
- * server says, with the design's state after each step.
+ * THE DECIDE RIG (internal/notes/FORMAL.md, "Rigs"): real chains of a real instance (the session's
+ * pipeline, packages/flags/src/session.ts; its memo, its reads and notes; `persist` and `viewed`,
+ * packages/flags/src/instance.ts; `og-a`, packages/flags/src/stored.ts; the floor,
+ * packages/flags/src/model.ts) over `overrides()`, `carried()`, a held vendor and `stored()`, with
+ * core's seam faked by packages/flags/src/testing-app.ts, driven along every step of the design
+ * FlagDecide (internal/formal/designs/FlagDecide.tla), comparing each chain's memo, its reads and
+ * what they returned, its vary notes, its vendor calls, what its persist wrote, its exposures and
+ * every browser's `og-a` with the design's state after each step.
  *
- * Each walk starts from a fresh copy of the flags module (its source's streak and its said-once
- * messages are the process's), with one flag weighted over `control` and `treat`, a source, an
- * override gate and an exposure sink of the rig's own (`batch: { max: 1 }`, so each exposure goes
- * out at once). A request is primed as the plugin primes it, with no visitor. Its source call
- * waits on a gate the rig opens with the design's answer, rejects with an error of its own, or never
- * settles. A read builds its context from the design's choice: a visitor whose id hashes into the
- * design's bucket (or none), `?og-exp` in its URL, a gate that refuses it, a carried claim. The
- * deadline passes when the rig moves the fake clock by it.
+ * The design's experiment is `lab.experiment('exp', { control, treat }, lanes [0, 1))` in a layer of
+ * two lanes, with a schedule that ends at `END`; the world's other member is
+ * `lab.experiment('other', lanes [1, 2))`, declared once the design loads it; its holdout is the
+ * instance's, 50 %, once the design turns it on. The adapters are, in order, `overrides()` (its
+ * gate refuses a URL that carries `blocked`), `carried()`, a vendor that handles `exp` (its calls
+ * wait on gates the rig opens with the design's answer, or never; its timeout is `TIMEOUT`, fired by
+ * the fake clock) and `stored()`. A world is an instance (a deploy); `og-a` is each browser's, kept
+ * by the rig across chains. Visitor `k1` is an id in the member's lanes, held by the holdout and
+ * split into the treatment; `k2` an id outside them, split into the treatment; nobody has no
+ * `og-vid`. A chain is a test request made at its first read (its URL carries the design's
+ * override, its hop the carried control; a chain started spent has its budget spent first), and
+ * its answer is the request's persist and end (a view: a document; else its scope just ends).
  */
 import { vi } from 'vitest';
-import { startPlugin } from '@ogygia/core/plugin/testing';
-import { fnv1a32 } from '@ogygia/core/plugin/utils';
-import server from '../src/server.ts';
+import {
+	carried,
+	defineAdapter,
+	defineFlags,
+	overrides,
+	stored,
+	type Decision,
+	type FlagEvent,
+	type Query
+} from '../src/index.ts';
+import { instance_of } from '../src/instance.ts';
+import { pct } from '../src/pure-core.ts';
+import { decode } from '../src/stored.ts';
+import type { ServerApp } from '@ogygia/core/plugin';
+import { testRequest, type TestRequest } from '../src/testing.ts';
 
 export const { rig_bug_plan, rig_clean_plans, rig_of, rig_plan } =
 	await import('../../../internal/formal/src/rigs.ts');
 
 export const NAME = 'FlagDecide';
-const FLAG = 'rig-flag';
-/** How long a request waits for its source (index.ts `SOURCE_DEADLINE_MS`, the docs' "at most 1
- *  second"). */
-const DEADLINE_MS = 1_000;
-const CLAIMS = Symbol.for('ogygia.claims');
-const RESOLVED = Symbol.for('ogygia.flags.resolved');
 
+type Memo = { v: string; by: string };
 type State = {
 	started: number;
 	phase: string;
+	jar: Record<string, string>;
+	hold: boolean;
+	past: boolean;
+	loaded: boolean;
 	who: string;
 	ovr: string;
 	car: string;
-	map: string;
+	spent: boolean;
 	call: string;
 	timer: string;
-	second: string;
 	asks: number;
-	open: boolean;
-	memo: string;
+	kept: string;
+	waiting: boolean;
+	memo: Memo;
 	reads: number;
 	got: string;
+	noted: number;
+	valued: number;
+	wrote: string;
+	viewed: boolean;
 	sent: number;
 	sentv: string;
-	marks: number;
-	recorded: string;
-	gates: number;
-	said: Array<[number, string]>;
-	unprimed: number;
 };
 export type Plan = { states: State[]; walks: number[][]; sizes: Readonly<Record<string, string>> };
 
-type Flags = typeof import('../src/index.ts');
-type ReadCtx = {
-	request: Request;
-	url: URL;
-	visitor?: { sub: string };
-	qa: boolean;
-};
-
-const { app } = startPlugin(server, { name: '@ogygia/flags' });
-
-/** An id whose bucket for the flag is `variant`: the docs' hash of `name:id` into 10,000 buckets,
- *  the first half the control's (the flag's weights are one to one). */
-function id_in(variant: string): string {
-	for (let i = 0; ; i++) {
-		const id = `rig-${i}`;
-		const bucket = fnv1a32(`${FLAG}:${id}`) % 10000;
-		if ((bucket < 5000 ? 'control' : 'treat') === variant) return id;
-	}
-}
-const IDS: Readonly<Record<string, string>> = { vc: id_in('control'), vt: id_in('treat') };
+const END = Date.UTC(2027, 0, 1);
+const TIMEOUT = 1000;
+const SECRET = 'rig-secret';
+const VARY = 'flag@rig:exp';
 
 const flush = async () => {
-	for (let i = 0; i < 6; i++) await new Promise<void>((r) => setImmediate(r));
+	for (let i = 0; i < 8; i++) await new Promise<void>((r) => setImmediate(r));
 };
 
-/** One request of the rig's. */
-class Req {
-	readonly request = new Request('http://x/p');
-	readonly url = new URL(this.request.url);
-	asks = 0;
-	gate: PromiseWithResolvers<Record<string, string>> | null = null;
-	readonly error: Error;
-	readonly n: number;
-	primed: 'none' | 'pending' | 'done' = 'none';
-	second: 'none' | 'pending' | 'done' = 'none';
+/** A visitor's id: `k1` in lane 0, held at 50 %, split into the treatment; `k2` in lane 1, not
+ *  held, split into the treatment. */
+/** A mint rule no rig request without an `og-vid` meets: such a visitor gets none (a request with
+ *  one carries the consent that keeps it). */
+const NO_CONSENT = { days: 400, requires: { cookie: 'og-consent' } };
+
+const ID: Record<string, string> = (() => {
+	const find = (lane: number, held: boolean) => {
+		for (let n = 0; ; n++) {
+			const c = `visitor-w${n}`;
+			if (Math.floor((pct(`\0llab~0:${c}`) * 2) / 10000) !== lane) continue;
+			if (pct(`\0hrig~0:${c}`) < 5000 !== held) continue;
+			if (pct(`exp~0:${c}`) < 5000) continue;
+			return c;
+		}
+	};
+	return { k1: find(0, true), k2: find(1, false), nobody: '' };
+})();
+
+type Layered = ReturnType<typeof defineFlags> & {
+	layer(n: string, s: object): { experiment(n: string, s: object): object };
+};
+
+/** One world's instance: its experiment, and the vendor's calls. */
+type World = { flags: Layered; exp: object };
+
+type Call = { gate: PromiseWithResolvers<Record<string, string>>; done: boolean };
+
+class Rig {
+	readonly jar: Record<string, string | undefined> = {};
+	readonly calls: Call[] = [];
+	readonly worlds = new Map<string, World>();
+	hold = false;
+	past = false;
+	loaded = false;
+	started = 0;
+	phase = 'idle';
+	spent = false;
+	who = 'none';
+	t: TestRequest | null = null;
+	world: World | null = null;
+	reading: { done: boolean } | null = null;
 	got = 'none';
-	marks = 0;
-	gates = 0;
-	sent: string[] = [];
-	ctx: ReadCtx | null = null;
-	constructor(n: number) {
-		this.n = n;
-		this.error = new Error(`source of request ${n} threw`);
+	reads = 0;
+	noted = 0;
+	valued = 0;
+	wrote = 'none';
+	sent = 0;
+	sentv = 'none';
+	asks = 0;
+	memo: Memo | null = null;
+	/** Which outcome a vendor answer the design leaves unseen takes: each walk tries the next. */
+	static turn = 0;
+
+	world_of(): World {
+		const key = `${this.hold}/${this.loaded}`;
+		let w = this.worlds.get(key);
+		if (w) return w;
+		const vendor = defineAdapter({
+			name: 'vendor',
+			decide: {
+				needs: 'none',
+				timeout: TIMEOUT,
+				handles: ['exp'],
+				run: (queries: readonly Query[]) => {
+					const gate = Promise.withResolvers<Record<string, string>>();
+					if (queries.some((q) => q.name === 'exp')) {
+						this.calls.push({ gate, done: false });
+						this.asks++;
+					}
+					return gate.promise;
+				}
+			}
+		});
+		const flags = defineFlags({
+			id: 'rig',
+			budget: 3_600_000,
+			...(this.hold ? { holdout: { pct: 50 } } : {}),
+			adapters: [
+				overrides({ allow: (e) => !e.url.searchParams.has('blocked'), cookie: false }),
+				carried(),
+				vendor,
+				stored({ secret: SECRET })
+			]
+		} as never) as unknown as Layered;
+		// (nobody: a visitor who gave no consent, so core mints no id)
+		instance_of(flags).test_mint = NO_CONSENT;
+		const lab = flags.layer('lab', { lanes: 2 });
+		const exp = lab.experiment('exp', {
+			variants: { control: 1, treat: 1 },
+			schedule: { end: END },
+			lanes: [0, 1]
+		});
+		if (this.loaded) lab.experiment('other', { variants: { control: 1, on: 1 }, lanes: [1, 2] });
+		w = { flags, exp };
+		this.worlds.set(key, w);
+		return w;
+	}
+
+	app(): ServerApp<unknown> {
+		return instance_of(this.world!.flags).app_or_null()!;
+	}
+
+	read(): void {
+		const r = { done: false };
+		this.reading = r;
+		void this.world!.flags.decisions(this.t!.event, { m: this.world!.exp as never }).then((d) => {
+			r.done = true;
+			this.reads++;
+			this.got = (d.m as Decision).variant;
+		});
+	}
+
+	open_call(): Call | undefined {
+		return this.calls.find((c) => !c.done);
+	}
+
+	async step(step: Step): Promise<void> {
+		switch (step.kind) {
+			case 'start':
+				this.started++;
+				this.phase = 'open';
+				this.spent = step.spent;
+				this.who = 'none';
+				this.t = null;
+				this.reading = null;
+				this.got = 'none';
+				this.reads = 0;
+				this.noted = 0;
+				this.valued = 0;
+				this.wrote = 'none';
+				this.sent = 0;
+				this.sentv = 'none';
+				this.asks = 0;
+				this.memo = null;
+				break;
+			case 'change':
+				this.phase = 'idle';
+				if (step.what === 'hold') this.hold = true;
+				else if (step.what === 'past') this.past = true;
+				else if (step.what === 'loaded') this.loaded = true;
+				else for (const w of Object.keys(this.jar)) this.jar[w] = undefined;
+				break;
+			case 'first': {
+				this.who = step.w;
+				this.world = this.world_of();
+				const url = new URL('https://example.com/');
+				if (step.o !== 'none') {
+					url.searchParams.set('og-exp', `exp:${step.o === 'typo' ? 'typo' : 'treat'}`);
+					if (step.o === 'blocked') url.searchParams.set('blocked', '1');
+				}
+				const og_a = this.jar[step.w];
+				this.t = testRequest(this.world.flags, {
+					url: url.href,
+					...(ID[step.w] ? { browser: ID[step.w] } : {}),
+					cookies: {
+						...(ID[step.w] ? { 'og-consent': 'yes' } : {}),
+						...(og_a === undefined ? {} : { 'og-a': og_a })
+					},
+					now: this.past ? END : END - 60_000,
+					...(step.c === 'control' ? { hop: { [VARY]: 'control' } } : {})
+				});
+				const app = this.app();
+				const vary = app.vary.bind(app);
+				const request = this.t.event.request;
+				app.vary = (req: Request, name: string, value?: string) => {
+					if (req === request && name === VARY) {
+						this.noted++;
+						if (value !== undefined) this.valued++;
+					}
+					vary(req, name, value);
+				};
+				if (this.spent) {
+					const s = instance_of(this.world.flags).session_of(this.t.event)!;
+					s.budget.$go('running');
+					s.spend();
+				}
+				this.read();
+				await flush();
+				vi.advanceTimersByTime(0);
+				break;
+			}
+			case 'again':
+				this.read();
+				break;
+			case 'vendor': {
+				const call = this.open_call()!;
+				call.done = true;
+				if (step.a === 'throws') call.gate.reject(new Error('the vendor failed'));
+				else call.gate.resolve(step.a === 'nothing' ? {} : { exp: step.a });
+				break;
+			}
+			case 'hangs':
+				this.open_call()!.done = true;
+				break;
+			case 'times-out':
+				vi.advanceTimersByTime(TIMEOUT);
+				break;
+			case 'answer': {
+				this.phase = 'answered';
+				const t = this.t;
+				if (!t) break;
+				const line = t.answer()['og-a'];
+				this.wrote = 'none';
+				if (line !== undefined) {
+					this.jar[this.who] = line;
+					const p = decode(line, [SECRET]);
+					this.wrote = (p.state === 'ok' && p.entries.get('exp')?.variant) || 'none';
+				}
+				this.memo = memo_of(this);
+				if (step.view) {
+					const events = await t.end();
+					const mine = events.filter(
+						(e): e is Extract<FlagEvent, { kind: 'exposure' }> =>
+							e.kind === 'exposure' && e.flag === 'exp'
+					);
+					this.sent += mine.length;
+					if (mine.length) this.sentv = mine.at(-1)!.variant;
+				} else this.app().requestScope(t.event.request).close();
+				this.phase = 'answered';
+				break;
+			}
+		}
+		await flush();
 	}
 }
 
-class Rig {
-	readonly reqs: Req[] = [];
-	readonly warns: unknown[][] = [];
-	readonly events: Array<{ variant: string }> = [];
-	readonly said: Array<[number, string]> = [];
-	flags!: Flags;
-	read!: (c: ReadCtx) => string;
-
-	get now(): Req {
-		return this.reqs.at(-1)!;
-	}
-
-	async start(): Promise<void> {
-		vi.resetModules();
-		this.flags = await import('../src/index.ts');
-		(await import('../src/app.ts')).set_flags_app(app);
-		const f = this.flags.flag(FLAG, { control: 1, treat: 1 });
-		this.read = (c) => f(c as never);
-		this.flags.decide({
-			source: (_queries, c) => {
-				const req = this.reqs.find((r) => r.request === c.request)!;
-				req.asks++;
-				req.gate = Promise.withResolvers();
-				return req.gate.promise;
-			},
-			overrides: (c) => {
-				const req = this.reqs.find((r) => r.request === c.request)!;
-				req.gates++;
-				return (c as ReadCtx).qa;
-			},
-			exposure: (events) => {
-				for (const e of events) this.events.push(e);
-			},
-			batch: { max: 1 }
-		});
-	}
-
-	starts(): void {
-		this.reqs.push(new Req(this.reqs.length + 1));
-	}
-
-	primes(second: boolean): void {
-		const req = this.now;
-		const c = { request: req.request, url: req.url };
-		if (second) req.second = 'pending';
-		else req.primed = 'pending';
-		void this.flags.prime_flags(c).then(() => {
-			if (second) req.second = 'done';
-			else req.primed = 'done';
-		});
-	}
-
-	reads(who: string, ovr: string, car: string): void {
-		const req = this.now;
-		if (req.ctx === null) {
-			const url =
-				ovr === 'none'
-					? req.url
-					: new URL(`${req.url.href}?og-exp=${FLAG}:${ovr === 'typo' ? 'bold' : 'treat'}`);
-			req.ctx = {
-				request: req.request,
-				url,
-				...(who === 'nobody' ? {} : { visitor: { sub: IDS[who]! } }),
-				qa: ovr !== 'blocked'
-			};
-			if (car === 'control')
-				(req.request as unknown as Record<symbol, unknown>)[CLAIMS] = {
-					experiments: { [FLAG]: 'control' }
-				};
-		}
-		req.got = this.read(req.ctx);
-	}
-
-	answers(a: string): void {
-		const gate = this.now.gate!;
-		if (a === 'throws') gate.reject(this.now.error);
-		else gate.resolve({ [FLAG]: a === 'typo' ? 'bold' : a });
-	}
-
-	fires(): void {
-		vi.advanceTimersByTime(DEADLINE_MS);
-	}
+function memo_of(rig: Rig): Memo | null {
+	if (!rig.t || !rig.world) return null;
+	const d = instance_of(rig.world.flags).session_if(rig.t.event.request)?.peek('exp');
+	return d ? { v: d.variant, by: d.by } : null;
 }
 
 type Step =
-	| { kind: 'starts' }
-	| { kind: 'primes' }
-	| { kind: 'primes again' }
-	| { kind: 'reads'; who: string; ovr: string; car: string }
-	| { kind: 'answers'; a: string }
-	| { kind: 'hangs' }
-	| { kind: 'fires' }
-	| { kind: 'returns' };
+	| { kind: 'start'; spent: boolean }
+	| { kind: 'change'; what: string }
+	| { kind: 'first'; w: string; o: string; c: string }
+	| { kind: 'again' | 'hangs' | 'times-out' }
+	| { kind: 'vendor'; a: string }
+	| { kind: 'answer'; view: boolean };
 
-const late_answer = (map: string) => (map === 'empty' ? 'typo' : map);
+const UNSEEN = ['typo', 'nothing', 'throws'];
 
-function step_of(s: State, t: State): Step {
-	if (t.started > s.started) return { kind: 'starts' };
-	if (t.reads > s.reads) return { kind: 'reads', who: t.who, ovr: t.ovr, car: t.car };
-	if (s.second === 'none' && t.second !== 'none') return { kind: 'primes again' };
-	if (s.phase === 'new' && t.phase === 'priming') return { kind: 'primes' };
-	if (s.timer === 'set' && t.timer === 'fired') return { kind: 'fires' };
-	if (s.call === 'out' && t.call === 'ended') {
-		if (t.map === 'empty' || t.map === 'priming') {
-			const threw = t.said.length > s.said.length || t.open;
-			return { kind: 'answers', a: threw ? 'throws' : 'typo' };
+function step_of(s: State, t: State, turn: number): Step {
+	if (t.started === s.started + 1) return { kind: 'start', spent: t.spent };
+	if ((s.call === 'out' || s.call === 'late') && t.call === 'ended') {
+		if (s.call === 'out') {
+			if (t.kept === 'control' || t.kept === 'treat' || t.kept === 'typo')
+				return { kind: 'vendor', a: t.kept };
+			if (t.waiting) return { kind: 'vendor', a: 'throws' };
+			return { kind: 'vendor', a: UNSEEN[turn % 3]! };
 		}
-		return { kind: 'answers', a: t.map };
+		if (t.kept !== s.kept) return { kind: 'vendor', a: t.kept };
+		return { kind: 'vendor', a: ['control', 'treat', ...UNSEEN][turn % 5]! };
 	}
-	if (s.call === 'late' && t.call === 'ended')
-		return { kind: 'answers', a: t.map !== s.map ? late_answer(t.map) : 'treat' };
 	if (t.call === 'hung' && s.call !== 'hung') return { kind: 'hangs' };
-	return { kind: 'returns' };
+	if (s.timer === 'set' && t.timer === 'fired') return { kind: 'times-out' };
+	if (t.hold !== s.hold) return { kind: 'change', what: 'hold' };
+	if (t.past !== s.past) return { kind: 'change', what: 'past' };
+	if (t.loaded !== s.loaded) return { kind: 'change', what: 'loaded' };
+	if (t.phase === 'idle') return { kind: 'change', what: 'dropped' };
+	if (s.phase === 'open' && t.phase === 'answered') return { kind: 'answer', view: t.viewed };
+	if (s.reads === 0 && !s.waiting && t.who !== 'none' && s.who === 'none')
+		return { kind: 'first', w: t.who, o: t.ovr, c: t.car };
+	if (t.reads === s.reads + 1 && s.reads > 0) return { kind: 'again' };
+	throw new Error(`formal: no step of the rig's from ${JSON.stringify(s)} to ${JSON.stringify(t)}`);
 }
 
-const describe_step = (step: Step): string => JSON.stringify(step);
-
-function prime_now(req: Req): string {
-	const p = (req.request as unknown as Record<symbol, unknown>)[RESOLVED] as
-		| { kind: 'priming' }
-		| { kind: 'resolved'; map: Record<string, { variant: string }> }
-		| undefined;
-	if (p === undefined) return 'unset';
-	if (p.kind === 'priming') return 'priming';
-	return p.map[FLAG]?.variant ?? 'empty';
-}
-
-/** The failures said since `from`, by request and kind: a deadline is the current request's. */
-const said_since = (rig: Rig, from: number): Array<[number, string]> =>
-	rig.warns
-		.slice(from)
-		.filter((a) => String(a[0]).includes('flags_source_failed'))
-		.map((a): [number, string] => {
-			const e = a[1];
-			if (e instanceof DOMException && e.name === 'TimeoutError')
-				return [rig.reqs.length, 'timeout'];
-			const r = rig.reqs.find((q) => q.error === e);
-			return r ? [r.n, 'threw'] : [0, `other: ${String(e)}`];
-		});
-
-/** What differs between the code and the design in state `t`, or null. */
 function differs(rig: Rig, t: State): string | null {
-	const said = rig.said;
-	if (JSON.stringify(said) !== JSON.stringify(t.said))
-		return `flags_source_failed was said ${JSON.stringify(said)}, the design ${JSON.stringify(t.said)}`;
-	const unprimed = rig.warns.filter((a) => String(a[0]).includes('flags_source_unprimed')).length;
-	if (unprimed !== t.unprimed)
-		return `flags_source_unprimed was said ${unprimed} times, the design ${t.unprimed}`;
-	const others = rig.warns.filter((a) => !/flags_source_(failed|unprimed)/.test(String(a[0])));
-	if (others.length > 0) return `the server said ${String(others[0]![0])}`;
-	if (t.started === 0) return rig.reqs.length === 0 ? null : 'a request started the design has not';
-	const req = rig.now;
-	if (req.asks !== t.asks) return `the source was asked ${req.asks} times, the design ${t.asks}`;
-	const primed = t.phase === 'primed' ? 'done' : t.phase === 'priming' ? 'pending' : 'none';
-	if (req.primed !== primed) return `the plugin's prime is ${req.primed}, the design's ${primed}`;
-	if (!(t.second === 'waiting' && t.map !== 'priming')) {
-		const second = t.second === 'returned' ? 'done' : t.second === 'waiting' ? 'pending' : 'none';
-		if (req.second !== second) return `the second prime is ${req.second}, the design's ${second}`;
+	if (rig.started !== t.started) return `${rig.started} chains, the design's ${t.started}`;
+	for (const w of Object.keys(t.jar)) {
+		const raw = rig.jar[w];
+		const p = raw === undefined ? null : decode(raw, [SECRET]);
+		const got = (p?.state === 'ok' && p.entries.get('exp')?.variant) || 'none';
+		if (got !== t.jar[w]) return `${w}'s og-a holds exp ${got}, the design's ${t.jar[w]}`;
 	}
-	const map = prime_now(req);
-	const want_map = t.map === 'typo' ? 'bold' : t.map;
-	if (map !== want_map) return `the request keeps ${map} of the source, the design ${want_map}`;
-	if (req.got !== t.got) return `the last read answered ${req.got}, the design ${t.got}`;
-	const marks = req.marks;
-	if (marks !== t.marks)
-		return `the request was marked per visitor ${marks} times, the design ${t.marks}`;
-	const recorded = app.facts(req.request).assignments[FLAG] ?? 'none';
-	if (recorded !== t.recorded) return `the request records ${recorded}, the design ${t.recorded}`;
-	if (req.sent.length !== t.sent)
-		return `the request sent ${req.sent.length} exposures, the design ${t.sent}`;
-	if (t.sent > 0 && req.sent.at(-1) !== t.sentv)
-		return `the request's exposure says ${req.sent.at(-1)}, the design ${t.sentv}`;
-	if (req.gates !== t.gates)
-		return `the override gate ran ${req.gates} times, the design ${t.gates}`;
+	if (t.phase === 'idle') return null;
+	if (rig.phase !== t.phase) return `the chain is ${rig.phase}, the design's ${t.phase}`;
+	const waiting = rig.reading !== null && !rig.reading.done;
+	if (waiting !== t.waiting)
+		return `the read is ${waiting ? '' : 'not '}waiting, the design's ${t.waiting}`;
+	if (rig.reads !== t.reads) return `${rig.reads} reads, the design's ${t.reads}`;
+	if (t.reads > 0 && !t.waiting && rig.got !== t.got)
+		return `the last read got ${rig.got}, the design's ${t.got}`;
+	const memo = t.phase === 'answered' ? rig.memo : memo_of(rig);
+	const want = t.memo.by === 'none' ? null : t.memo;
+	if (JSON.stringify(memo) !== JSON.stringify(want))
+		return `the memo is ${JSON.stringify(memo)}, the design's ${JSON.stringify(want)}`;
+	const kept = memo?.by === 'adapter' ? memo.v : 'none';
+	if (kept !== t.kept) return `the vendor's answer kept is ${kept}, the design's ${t.kept}`;
+	if (rig.asks !== t.asks) return `the vendor was asked ${rig.asks} times, the design's ${t.asks}`;
+	const out = rig.open_call() !== undefined && rig.asks > 0;
+	const want_out = t.call === 'out' || t.call === 'late';
+	if (out !== want_out && t.call !== 'hung')
+		return `a vendor call is ${out ? '' : 'not '}out, the design's ${t.call}`;
+	if (rig.noted !== t.noted)
+		return `the vary was noted ${rig.noted} times, the design's ${t.noted}`;
+	if (rig.valued !== t.valued)
+		return `the vary was noted with its value ${rig.valued} times, the design's ${t.valued}`;
+	if (rig.wrote !== t.wrote) return `the persist wrote ${rig.wrote}, the design's ${t.wrote}`;
+	if (rig.sent !== t.sent) return `${rig.sent} exposures, the design's ${t.sent}`;
+	if (t.sent > 0 && rig.sentv !== t.sentv)
+		return `the exposure is of ${rig.sentv}, the design's ${t.sentv}`;
 	return null;
 }
 
-/** Walks `path` of `plan` from a fresh flags module; what differed, or null. */
-async function walk(plan: Plan, path: number[]): Promise<string | null> {
+async function walk(plan: Plan, path: number[], turn: number): Promise<string | null> {
 	const rig = new Rig();
-	await rig.start();
-	const warn = vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
-		rig.warns.push(a);
-	});
-	const marks = vi.spyOn(app, 'perVisitor').mockImplementation((request, reason) => {
-		const req = rig.reqs.find((r) => r.request === request);
-		if (req && reason === `flag:${FLAG}`) req.marks++;
-	});
+	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	try {
-		const first = plan.states[path[0]!]!;
-		const at_start = differs(rig, first);
-		if (at_start) return `at the start: ${at_start}`;
+		const d0 = differs(rig, plan.states[path[0]!]!);
+		if (d0) return `at the start: ${d0}`;
 		for (let i = 1; i < path.length; i++) {
 			const s = plan.states[path[i - 1]!]!;
 			const t = plan.states[path[i]!]!;
-			const step = step_of(s, t);
-			const seen = rig.events.length;
-			const heard = rig.warns.length;
-			switch (step.kind) {
-				case 'starts':
-					rig.starts();
-					break;
-				case 'primes':
-					rig.primes(false);
-					break;
-				case 'primes again':
-					rig.primes(true);
-					break;
-				case 'reads':
-					rig.reads(step.who, step.ovr, step.car);
-					break;
-				case 'answers':
-					rig.answers(step.a);
-					break;
-				case 'fires':
-					rig.fires();
-					break;
-				case 'hangs':
-				case 'returns':
-					break;
-			}
-			await flush();
-			for (const e of rig.events.slice(seen)) rig.now.sent.push(e.variant);
-			rig.said.push(...said_since(rig, heard));
+			const step = step_of(s, t, turn + i);
+			await rig.step(step);
 			const d = differs(rig, t);
-			if (d !== null) return `step ${i}, ${describe_step(step)}: ${d}`;
+			if (d !== null) {
+				const moved = Object.keys(t).filter(
+					(k) => JSON.stringify(s[k as keyof State]) !== JSON.stringify(t[k as keyof State])
+				);
+				return `step ${i}, ${JSON.stringify(step)} (the design moved ${moved.map((k) => `${k} to ${JSON.stringify(t[k as keyof State])}`).join(', ')}): ${d}`;
+			}
 		}
 		return null;
 	} finally {
 		warn.mockRestore();
-		marks.mockRestore();
+		if (rig.t && rig.phase === 'open') rig.app().requestScope(rig.t.event.request).close();
+		for (const c of rig.calls) if (!c.done) c.gate.resolve({});
+		await flush();
 	}
 }
 
@@ -340,13 +420,14 @@ export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[
 	const out: string[] = [];
 	const t0 = process.hrtime.bigint();
 	try {
-		for (const path of plan.walks) {
-			const d = await walk(plan, path);
+		for (const [n, path] of plan.walks.entries()) {
+			const d = await walk(plan, path, n);
 			if (d === null) continue;
 			const steps = path
 				.slice(1)
 				.map(
-					(x, i) => `  ${i + 1}. ${describe_step(step_of(plan.states[path[i]!]!, plan.states[x]!))}`
+					(x, i) =>
+						`  ${i + 1}. ${JSON.stringify(step_of(plan.states[path[i]!]!, plan.states[x]!, n + i + 1))}`
 				);
 			out.push([d, 'the walk:', ...steps].join('\n'));
 			if (stop_at_first) break;
@@ -365,7 +446,7 @@ export const told = (): string[] => {
 	return planted.filter((b) => !today.includes(b) && !unseen.includes(b));
 };
 
-/** Holds time for the walks. */
+/** Holds time for the walks: the vendor's timeout is the fake clock's. */
 export function rig_setup(): void {
 	vi.useFakeTimers({
 		toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']

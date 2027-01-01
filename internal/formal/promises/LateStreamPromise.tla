@@ -35,6 +35,13 @@ OwnPart(shows_html, shows_card, resolved, failed) ==
     /\ shows_html => resolved
     /\ shows_card => failed
 
+\* The flags docs' exposures page: "A view counts a name only after its read, and every read before
+\* the request's scope ends: a late region's read is counted." A view taken once a stream closed
+\* whole counts exactly the varies its parts read; one not yet taken counts none.
+ExposedAfterRead(taken, counted, read, closed) ==
+    /\ taken => counted = read
+    /\ closed => taken
+
 \* until_drained: "It ends only when every source ended and a last take finds none: no slot is left
 \* that nothing fills."
 Drained(closed, unfilled) == closed => ~unfilled

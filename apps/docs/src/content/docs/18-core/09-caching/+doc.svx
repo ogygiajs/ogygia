@@ -1,0 +1,168 @@
+---
+title: Caching
+summary: 'With the request model on, core writes every response''s cache headers itself, once, as the response leaves. It decides from what the render read, the cookies it sets, and what a page store and the edge in front allow. Plugins never write cache-control.'
+related:
+  - core/request-model
+  - core/vary-store
+  - postrender/overview
+---
+
+A response that read a cookie, a flag or the visitor mustn't land in a shared cache as if it were everyone's. A response a CDN may keep should say for how long. When several plugins touch one request and each has an opinion about caching, the only safe rule is a single writer. Core alone writes `cache-control`; plugins never write it.
+
+Core writes the headers once, as the response leaves, after every plugin's `response` stage. It does that on every kind of response: a page Kit rendered, a response a plugin gave in its `request` or `page` stage, a page store hit, a server island, a remote function call, a data request, a router answer and a `304`. The docs call that decision the *verdict*.
+
+The verdict only runs when the app opted into the [request model](/docs/core/request-model). An app with no varies, no persisted state and no page store gets its headers as it set them.
+
+A plugin doesn't set headers. It puts what it knows in the request facts, and core decides. Here a page store says how long shared caches may keep the page:
+
+```ts title=src/server.ts
+import { defineServer } from '@ogygia/core/plugin';
+
+export default defineServer({
+  response(ctx) {
+    // a page store that kept this page: how long shared caches may keep it
+    ctx.facts.grant = {
+      sMaxage: 300,
+      sie: 600,
+      headers: {},
+      tags: ['p:/pricing']
+    };
+  }
+});
+```
+
+## The verdict
+
+Core looks at five things:
+
+- whether the response persists state, or is [private](/docs/core/context#request-facts) to one browser;
+- what it read: nothing, only per-visitor varies, or a keyed vary or a listed query parameter;
+- the page store's *grant* in `facts.grant`, what it allows shared caches: none, a grant, or `'refused'`;
+- whether the edge in front proved the response's key ([below](#edge-proof));
+- the app's own `cache-control`, recorded before any plugin's `response` stage ran.
+
+One table, `VERDICT`, turns those into a row:
+
+| Row | When | Headers |
+| --- | --- | --- |
+| personal | The response persists state. | `private, no-store`, and `Cookie` added to `Vary`. |
+| proved | It read a keyed vary, a grant was given, the edge proved the key, and the app didn't say `private` or `no-store`. | `public, max-age=0, s-maxage=…`, the grant's stale windows and headers, and `Vary: og-key`. |
+| private | It read a per-visitor vary and isn't a no store, or it read a keyed vary and any of the above is missing. | `private`, the app's `max-age` when allowed, and `Vary` naming what was read. |
+| granted | It read nothing keyed, a grant was given, and the app set no `cache-control`. | `public, s-maxage=…`, the grant's stale windows and headers, capped at a [shared vary](#shared-varies)'s `changesAt`. |
+| no store | It read nothing keyed or something per visitor, a page store saw it, and the app set no `cache-control`. | `private, no-store`. |
+| unchanged | Anything else. | As the app set them. |
+
+On a response that read no vary at all, the app's own `cache-control` wins over a grant or a refusal.
+
+Remote functions are the one exception. Kit stamps a remote function's response `private, no-store`, and a remote function can't set headers, so core treats that stamp as Kit's default and not as something the app chose. With a grant, the grant decides. With none, the response keeps Kit's headers.
+
+## Personal answers
+
+An answer that persists state is `private, no-store`. That's any response an owner's [`persist`](/docs/core/request-model#state-at-the-answer) wrote a cookie for, including the first visit that mints `og-vid`. The cookie is meant for one browser, so nothing between origin and that browser may keep the response.
+
+## Per-visitor answers
+
+Say a page sets `cache-control: public, s-maxage=3600` in its load, and a tester opens it with a QA link that forces a flag variant. That page is one visitor's. No cache can tell it apart from the page everyone else gets, so a CDN that kept it would hand the forced variant to everyone for an hour. The same goes for a page that read a visitor's own cookie, or a flag decided from one.
+
+An answer that read a per-visitor vary is private, with or without a page store. Your own `public` doesn't change that, and neither does a page store's grant. The page leaves as:
+
+```txt
+cache-control: private, max-age=0
+```
+
+Core rewrites the headers the same way it does for a [keyed answer](#keyed-answers): `public`, `s-maxage` and `proxy-revalidate` come out, every other directive you set stays, and the RFC 9213 fields are deleted. `max-age` is `0` because no `Vary` can name what the page read, so the browser has to ask again too. It keeps a `max-age` only when the app itself said `private`, as a server island of the visitor's own with a `maxAge` does: `private, max-age=60` stays as you set it.
+
+One a page store saw, where the app set no `cache-control`, is `private, no-store`, as a page the store refused always is.
+
+## Shared varies {#shared-varies}
+
+Some varies are the same for every request at one time, like a flag only adapters that read nothing of the request answer. An owner says so with the carrier `same` ([carriers](/docs/core/request-model#vary-owners-carriers)). A vary that is the same for every request is neither keyed nor per-visitor. A response that read only such varies takes the row of one that read none: it keeps your own `cache-control`, or gets the page store's grant.
+
+The vary is still recorded with its value. A page store keeps one copy per value and tags it with the vary, so evicting the vary by name reaches it. No lifetime the verdict writes reaches past the vary's `changesAt` either. Without a page store, nothing in ogygia keeps a copy, so a change reaches your CDN only when you purge it yourself.
+
+## Keyed answers {#keyed-answers}
+
+A page that read the listed `locale` cookie can be shared with everyone who has the same `locale`, but only by a cache that keys on `locale`. Without proof that the cache in front does, core keeps the response private. A keyed answer is private unless its edge proved it, on every answer path.
+
+The private row rewrites the headers so that only the visitor's browser may keep the copy:
+
+- `public`, `s-maxage`, `proxy-revalidate` and the app's own `private` and `max-age` come out, and `private` goes first. Every other directive the app set stays.
+- A private keyed answer's `Vary` names what its keyed varies were read from, and nothing else. That's `Cookie` when one came from a cookie, the header's name when one came from a header, and nothing for the listed query, which is in the URL already.
+- It keeps the app's `max-age` only when every keyed vary came from a cookie or the listed query. That's the `max-age` the app set, before any plugin ran. When a keyed vary came from a header, or from nothing the request carries (an owner with no carrier), or the page also read something per visitor, the response gets `max-age=0`, because the browser's cache can't tell those values apart.
+- The RFC 9213 fields (`CDN-Cache-Control` and `<CDN>-CDN-Cache-Control`) are deleted, and `max-age` comes out of `Surrogate-Control`.
+
+So a page that read the listed `locale` cookie, with `cache-control: public, max-age=60` from its load and no edge in front, leaves as:
+
+```txt
+cache-control: private, max-age=60
+vary: Cookie
+```
+
+## Edge proof
+
+For a keyed response to be public, the CDN in front has to have keyed it the way origin would. Otherwise a CDN that ignores `locale` would hand the French page to everyone.
+
+The page store's edge function works out each vary's value from the request with its [carrier](/docs/core/request-model#vary-owners-carriers), and sends what it found in the `og-key` header. The page store puts that in `facts.edge`: the varies with their values, a hash of the edge source it used for each, and the resource it keyed. That's only worth something if the request really came from the edge. So the page store also sets `facts.edgeProof` when the connection presented the edge's pinned client certificate (mTLS). Without that *edge proof*, `facts.edge` counts for nothing.
+
+A keyed answer is public only when the edge that forwarded it proved every keyed vary origin read, with equal values and equal source hashes, on a connection whose edge proof held. A source hash that differs means the edge ran another build's rules. When the value an edge keyed on differs from the value origin decided, the answer is private and nothing is stored under that key. A vary with no carrier can't be proved.
+
+A URL with a listed query parameter is public only when the edge proved the resource it keyed, and the URL has no unlisted parameter.
+
+## Proved answers
+
+A proved public answer carries `Vary: og-key`, and its shared lifetime goes only to the header the proving edge reads, when its edge has one. With such an edge (the grant's `targeted`), `cache-control` is `private, max-age=0` and the lifetime sits in the grant's `headers` alone, so no cache other than that edge keeps the copy. Otherwise `cache-control` carries it:
+
+```txt
+cache-control: public, max-age=0, s-maxage=300, stale-if-error=600
+vary: og-key
+```
+
+A browser never gets a fresh public keyed copy: the answer carries `max-age=0`. A browser has no `og-key` to key on, so it has to ask again.
+
+A public answer never carries `Vary: Cookie`. Core takes it out, since a shared cache keyed on the whole cookie header would keep a copy per visitor.
+
+## Lifetimes
+
+An experiment that ends at midnight shouldn't keep serving its variant from a cache at 12:05. An owner says when a value may change on its own with `changesAt`, and the grant's `until` says when the stored copy must go. No lifetime the verdict writes, fresh or stale, reaches past the earliest `changesAt` of the keyed varies, or of the [shared](#shared-varies) ones. `s-maxage`, `stale-while-revalidate` and `stale-if-error` are each capped at the seconds left until the earliest of those times.
+
+## Grants
+
+A page store puts what it allows in `facts.grant`, never in a header:
+
+| Field | Meaning |
+| --- | --- |
+| `sMaxage` | Seconds a shared cache may keep the copy, which is what remains of the stored copy's life. |
+| `swr`, `sie` | Seconds a stale copy may be served while one refresh replaces it, and while renders fail. |
+| `until` | Epoch ms past which no copy may be served, such as the earliest `changesAt`. |
+| `read` | Epoch ms the stored copy read its data. Every cache tier ages the copy from it. |
+| `headers` | Response headers its edges keep copies by (a tag header, an edge's own lifetime header). Never `cache-control`. |
+| `tags`, `tagsCut` | The edge tags it filed, and the optional ones that didn't fit an edge's budget. |
+| `targeted` | Every edge in front reads its lifetime from a header of its own in `headers`. |
+
+`'refused'` means the page store saw the response and won't let shared caches keep it.
+
+## Edge headers
+
+When the page store has an edge in front (`facts.edgeTarget`), the response also tells the edge how to key the next request for this page:
+
+- `og-vary` lists every vary the response read, in the order it read them, as a structured header (RFC 8941). A keyed vary with a carrier lists its edge sources as parameters, plus `x`, the hash of those sources, which the edge sends back in `og-key`. A vary with no carrier, or a per-visitor one, is its bare name.
+- `og-bypass` lists the owners' `bypass` cookies. A request that carries one is never answered from a shared cache.
+
+| `og-vary` parameter | Edge source |
+| --- | --- |
+| `c` | A cookie. |
+| `h` | A header. |
+| `e`, `r` | A cookie entry and its revision. |
+| `p`, `k` | A program and the cookie it hashes. |
+| `m` | The days a key cookie the edge mints lives. |
+| `x` | The hash of the vary's sources. |
+
+## After the verdict
+
+The verdict is the last thing written to the headers. No stage after the verdict makes a private answer public.
+
+Some responses have headers that can't be changed, such as a `Response` an endpoint got from `fetch()`. An answer whose headers cannot be changed is rebuilt before core writes its headers: core copies it, body and all, into one whose headers can change.
+
+A streamed page can read a keyed vary after its public headers already left, in a late region or a later part of the stream. Those headers can't be made private again, so the server warns with [`keyed_after_public_headers`](/e/keyed_after_public_headers) once per route. Read the vary before the stream starts.
+
+In dev and e2e builds, core also checks itself. It reports [`rule_keyed_public_narrowed`](/e/rule_keyed_public_narrowed) when an app set `public` on a response the verdict made private, and [`rule_answer_not_owned`](/e/rule_answer_not_owned) when a response that read a keyed vary left without going through the verdict.

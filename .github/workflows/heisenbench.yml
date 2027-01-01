@@ -124,13 +124,14 @@ jobs:
   # on functions this PR adds with neither (and no exemption in internal/heisenbench/unmeasured.json).
   # On a PR it runs only the benches and tests that can change its verdict; a push to main, the
   # manual and the weekly runs run everything and list what was unmeasured before in the job summary, not failed. An exemption
-  # that names no function any more fails it too.
+  # that names no function any more fails it too. A full run took 24 to 29 minutes on main before
+  # 0.20's flags and postrender tests; with them it passed 40, so the cap is 60.
   unmeasured:
     if: >-
       github.event_name != 'pull_request' || (github.event.action != 'labeled' &&
       !github.event.pull_request.draft && !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     permissions:
       contents: read
     env:

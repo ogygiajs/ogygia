@@ -72,19 +72,17 @@ The shaping happens in the build. On the dev server the seed ships all of `page.
 
 ## Postrender
 
-[`postrender()`](/docs/postrender/overview) requires `datashake()`. Without the shaping, every server island on a stored page would look the page up, running its server loads on every fetch, which is the render the stored page was meant to save. Listing `postrender()` without `datashake()` fails the build with [`plugin_needs_plugin`](/e/plugin_needs_plugin), naming the line to add.
+If you keep pages with [postrender](/docs/postrender/overview), list `datashake()` too. Without the shaping, every server island on a stored page looks the page up, running its server loads on every fetch, which is the render the stored page was meant to save.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
-import { postrender } from '@ogygia/postrender/vite';
 import { datashake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [
     ogygia(),
-    postrender(),
     +++datashake()+++,
     sveltekit()
   ]

@@ -8,12 +8,14 @@ import { render } from 'svelte/server';
 import { normalize_hashes } from './_normalize-hashes.ts';
 import { setContext, type Component } from 'svelte';
 
-const build = vi.hoisted(() => ({ known: new Set<string>() }));
+const build = vi.hoisted(() => ({ known: new Set<string>(), minted: [] as unknown[] }));
 vi.mock('ogygia:server/region-endpoint', async (original) => ({
 	...((await original()) as object),
 	hole_css: (entry: string) => [`/holes/${entry}.css`],
-	mint_server_region: (entry: string, props: unknown, ttl: number, wakes: boolean) =>
-		`/__ogygia__?id=${entry}&p=${encodeURIComponent(JSON.stringify(props))}&ttl=${ttl}&w=${wakes}`,
+	mint_server_region: (entry: string, props: unknown, ttl: number, wakes: boolean) => {
+		build.minted.push(props);
+		return `/__ogygia__?id=${entry}&p=${encodeURIComponent(JSON.stringify(props))}&ttl=${ttl}&w=${wakes}`;
+	},
 	make_region_endpoint: (entry: string, props: unknown) =>
 		`/__ogygia__?lake=${entry}&p=${encodeURIComponent(JSON.stringify(props))}`,
 	reuse_known_region: (fp: string) => build.known.delete(fp)
@@ -153,6 +155,7 @@ afterEach(() => {
 	error_csr_true_routes.clear();
 	page.error = null;
 	build.known.clear();
+	build.minted.length = 0;
 	tail = null;
 });
 
@@ -634,5 +637,44 @@ test('the real hashes: what the tables show as placeholders, for a few inputs', 
 		);
 	} finally {
 		vi.restoreAllMocks();
+	}
+});
+
+test("an island's live snippet that holds a lake renders it as a lake, with the lake's island inside, as the island's own template would", async () => {
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const { default: LakeWithIsland } = await import('./_fixtures/AwakeLakeOuter.svelte');
+	const s = og_portable(snippet('<u>x</u>') as never, LakeWithIsland as never, {}, LIVE_ENTRY);
+	let body: string;
+	try {
+		body = out([{ ...ISLAND, __component: SnippetProp, __props: { s } }]).split(
+			'<!-- body -->'
+		)[1]!;
+	} finally {
+		vi.restoreAllMocks();
+	}
+	const lake = /<ogygia-region [^>]*entry="lake-in-island"[^>]*>([\s\S]*)<\/ogygia-snippet>/.exec(
+		body
+	);
+	expect(lake, body).not.toBeNull();
+	expect(lake![0]).toContain('wake="none"');
+	expect(lake![1]).toContain('<b data-tiny="">tiny</b>');
+});
+
+test("a server region's props cross with each live snippet in them frozen to the HTML it renders", () => {
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		out([{ ...HOLE, __props: { q: 'x', s: live() } }]);
+	} finally {
+		vi.restoreAllMocks();
+	}
+	const minted = build.minted as Array<{
+		q: string;
+		s: { __ogRegion?: { m: string; h?: string } };
+	}>;
+	expect(minted.length).toBeGreaterThan(0);
+	for (const props of minted) {
+		expect(props.q).toBe('x');
+		expect(props.s.__ogRegion?.m).toBe('static');
+		expect(props.s.__ogRegion?.h).toContain('<u>live</u>');
 	}
 });

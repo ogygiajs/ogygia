@@ -1,0 +1,50 @@
+DeployThaw, with the planted bug snapshot_after_evict: the snapshot of the build before's pages is written after their evict, so it finds none and `warm` renders nothing for the new build
+It breaks WarmSeesPrevious.
+
+1. It starts.
+     phase = "unchecked"
+     snap = "none"
+     stage = "none"
+     heard = "none"
+     answers = 0
+     marker = "before"
+     old = "kept"
+     due = TRUE
+     first = "before"
+     drain = FALSE
+     warns = 0
+     read = "unread"
+     ids = 0
+     named = {}
+     sends = [p1 |-> "none", p2 |-> "none"]
+     rounds = 0
+     owed = {}
+     producer = TRUE
+2. Request.
+     phase: "unchecked"
+       -> "checking"
+     stage: "none"
+       -> "asking"
+3. Store answers.
+     snap: "none"
+       -> "empty"
+     stage: "asking"
+       -> "sending"
+     heard: "none"
+       -> "other"
+     answers: 0
+       -> 1
+     marker: "before"
+       -> "this"
+     old: "kept"
+       -> "evicted"
+     drain: FALSE
+       -> TRUE
+     ids: 0
+       -> 1
+     sends: [p1 |-> "none", p2 |-> "none"]
+       -> [p1 |-> "out", p2 |-> "out"]
+     rounds: 0
+       -> 1
+     owed: {}
+       -> {"p1", "p2"}

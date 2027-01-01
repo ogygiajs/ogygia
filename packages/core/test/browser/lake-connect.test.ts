@@ -13,8 +13,7 @@ function arms(built = true) {
 		idle: built ? (fire) => asked.idle.push(fire) : null,
 		visible: () => {},
 		media: () => false,
-		fetch_revalidate: () => asked.fetch++,
-		wake_children: () => {}
+		fetch_revalidate: () => asked.fetch++
 	};
 	return { arm, asked };
 }

@@ -1,10 +1,11 @@
 /**
  * The shell's OWN v2 router — the headline API: a whole remote app mounted under shell
- * chrome with ONE table entry, identity + experiments declared ONCE at the table.
+ * chrome with ONE table entry. Identity is the handle's `visitor` (hooks.server.ts), read here as
+ * `c.visitor`; the csr arm rides the cms peer's hops (`vary` in federation.server.ts).
  */
 import { routes, layout } from '@ogygia/router';
 import { mount } from '@ogygia/federation';
-import { cms, session } from './federation.server.ts';
+import { cms } from './federation.server.ts';
 import ShellChrome from './ShellChrome.svelte';
 import ShellError from './ShellError.svelte';
 
@@ -21,13 +22,7 @@ export const shell_router = routes(
 			'/cms/[...rest]': mount(cms)
 		})
 	},
-	{
-		base: '',
-		// THE identity — resolved once per request, read everywhere as `c.visitor`; every
-		// mount signs it into its hops (on-behalf-of, never via the browser).
-		visitor: () => session()
-		// (No table-wide `flags:` here on purpose: pre-deciding a flag is a flag READ, which would
-		// disqualify the anonymous home from FREEZING. A flag a page actually reads still auto-carries
-		// into that page's mount hop.)
-	}
+	// (A hop's claims are built without a read, so carrying the csr arm to the cms reads nothing
+	// on the shell's own pages: the anonymous home stays storable.)
+	{ base: '' }
 );
