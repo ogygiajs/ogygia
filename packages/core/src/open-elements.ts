@@ -751,6 +751,11 @@ export class OpenElements {
 		return this.#form;
 	}
 
+	/** How many HTML templates are open. */
+	get templates(): number {
+		return this.#template_modes.length;
+	}
+
 	/** How many elements are open. */
 	get height(): number {
 		return this.#names.length;

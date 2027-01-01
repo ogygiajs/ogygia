@@ -10709,6 +10709,10 @@
 			"reason": "module constant: IMPLIED_CLOSERS takes those names, once when the module loads"
 		},
 		{
+			"id": "packages/core/src/open-elements.ts > OpenElements > get templates",
+			"reason": "constant work: the length of the template insertion modes; proven in packages/core/test/template-depth-differential.test.ts"
+		},
+		{
 			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > space_in",
 			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/test/profiler-page-beacon-parity.test.ts"
 		},
