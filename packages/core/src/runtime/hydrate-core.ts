@@ -1282,15 +1282,23 @@ export async function wake_island(
 		app && head_on && !(KIT_PAGES && kit_hydrates_page()) && snippets_pending(el)
 			? head!.mark_head()
 			: null;
-	link.hydrated(el, app);
-	if (!app) return;
-	link.mounted(el);
-	const t_done = clock.mono();
-	// (Svelte's `hydrate()` runs `$effect` and onMount in a microtask it queued during the call; one
-	// awaited now runs after it — mounted means they ran)
-	await Promise.resolve();
-	const t_mounted = clock.mono();
-	$await(turn.wait(snippets_settled(el, visit, snippet_head)), throw_mount_failure(app));
+	let t_done: number;
+	let t_mounted: number;
+	let settled: Promise<void> | null = null;
+	try {
+		link.hydrated(el, app);
+		if (!app) return;
+		link.mounted(el);
+		t_done = clock.mono();
+		// (Svelte's `hydrate()` runs `$effect` and onMount in a microtask it queued during the call; one
+		// awaited now runs after it — mounted means they ran)
+		await Promise.resolve();
+		t_mounted = clock.mono();
+		settled = snippets_settled(el, visit, snippet_head);
+	} finally {
+		if (settled === null) snippet_head?.stop();
+	}
+	$await(turn.wait(settled), throw_mount_failure(app));
 	const failed = app.mount_failure?.();
 	if (failed) {
 		link.taken_down(el);
