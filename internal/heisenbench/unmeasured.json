@@ -61,7 +61,7 @@
 			"reason": "browser, once per recorded hole sidecar: one innerHTML into an inert template (#2523)"
 		},
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run > then:0~61cab5",
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run > then:0~61cab5",
 			"reason": "the noscript scan's load, once per page: keeps the loaded module (#2523)"
 		},
 		{
@@ -77,11 +77,11 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > import_again:0~c17c55",
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run > import_again:0~c17c55",
 			"reason": "the noscript scan's dynamic import, once per page that parses a noscript: a module load, no work of its own (#2523)"
 		},
 		{
-			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run",
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~c6e735 > run",
 			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
 		},
 		{
@@ -12125,7 +12125,7 @@
 			"reason": "browser only: the once-per-page reload message itself (the boot's message, a page-owned sink), constant work; proven in packages/core/test/import-again.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~791fc4 > then:0~5c8f88",
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~131ecb > then:0~5c8f88",
 			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move and its owner's word on a stuck file; proven in packages/core/test/import-again.test.ts"
 		},
 		{
